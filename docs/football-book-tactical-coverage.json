@@ -249,6 +249,12 @@
       "symbol": "resolveDirectFlickChoice",
       "test": "scripts/simulate-high-press-v6.mjs",
       "scope": "Stuss i direkte oppspill med kildebelagt heading, separat dybdespiss og kjent pressdekning/høy linje. Samme fase, ikke målt luftduell."
+    },
+    "FD": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveFirstDefenderDecision",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Forsinkelse kontra tidlig gjenvinning ved kjent pasningsutvei, verifisert sikring og kampstilling. Samme eksisterende utfallsporter; ikke målt avstand eller tid."
     }
   },
   "entries": [
@@ -260,10 +266,11 @@
       "evidence": [
         "P",
         "A",
-        "G"
+        "G",
+        "FD"
       ],
-      "implemented": "Førstepress inngår i samordnet presskjede; dokumenterte reaksjonsegenskaper kan endre tidsvindu for spesifikke forsvarsoppgaver.",
-      "nextCheck": "Undersøk separat 1F-valg om å forsinke eller gå på ballvinning, kroppsstilling og situasjonsavhengig avstand. Ikke innfør manusets meterverdier som universelle grenser."
+      "implemented": "Førstepress inngår i samordnet presskjede; dokumenterte reaksjonsegenskaper kan endre tidsvindu for spesifikke forsvarsoppgaver. Forsinkelse foreslått som avgrenset bytte mellom press- og sikringssannsynlighet; CI gjenstår.",
+      "nextCheck": "Bekreft CI og ligaaktivering; kontroller styringsvalg, kroppsstilling og avstandsgeometri separat."
     },
     {
       "id": "steering",
