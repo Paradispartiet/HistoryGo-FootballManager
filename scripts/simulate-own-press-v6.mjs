@@ -2322,3 +2322,56 @@ try{
 }finally{Math.random=pinRandom;}
 
 console.log("OK: v6 own press, midblock, counterpress, known escape, non-stacked xG");
+
+
+// First defender: deliberate delay trades immediate regains for protection.
+// Use an authored third-man exit, not an inferred opponent pattern.
+const delayXI=eleven.map(p=>p.position==="ST"?{...p,roleId:"pressing_forward",matchScore:80}:
+  p.position==="DM"?{...p,matchScore:55}:p);
+const delaySession=session("midfield_press_trap",{lineupSnapshot:delayXI,
+  opponent:knownExit("third_man").opponent,causalFirstDefenderDecisionVersion:1});
+const immediateSession={...delaySession,causalFirstDefenderDecisionVersion:undefined};
+const delayed=resolve(delaySession,.99,.99);
+const immediate=resolve(immediateSession,.99,.99);
+assert.equal(delayed.evidence.firstDefender.choice,"delay");
+assert.equal(delayed.evidence.firstDefender.firstDefenderId,delayXI.find(p=>p.position==="ST").playerId);
+assert.equal(delayed.evidence.firstDefender.supportingPlayerIds.length,2);
+assert.ok(delayed.probability<immediate.probability);
+assert.ok(delayed.containmentProbability>immediate.containmentProbability);
+assert.ok(delayed.evidence.firstDefender.delay.escapeProbability<delayed.evidence.firstDefender.immediatePress.escapeProbability);
+assert.equal(delayed.xgDeltaAgainst,immediate.xgDeltaAgainst);
+assert.match(delayed.cause,/forsinkelse/);
+const protectionMid=(delayed.containmentProbability+immediate.containmentProbability)/2;
+assert.equal(resolve(delaySession,.99,protectionMid).status,"contained");
+assert.equal(resolve(immediateSession,.99,protectionMid).status,"escaped");
+const pressureMid=(delayed.probability+immediate.probability)/2;
+assert.equal(resolve(immediateSession,pressureMid,0).status,"regain");
+assert.equal(resolve(delaySession,pressureMid,0).status,"contained");
+let delayPressDraws=0,delayCoverDraws=0;
+const delayedRegain=resolveOwnPressAgainstOpponent(delaySession,{pressureRoll:()=>{delayPressDraws++;return 0;},
+  protectionRoll:()=>{delayCoverDraws++;return .99;}});
+assert.equal(delayedRegain.status,"regain");
+assert.equal(delayPressDraws,1);
+assert.equal(delayCoverDraws,0);
+const delayedContained=resolveOwnPressAgainstOpponent(delaySession,{pressureRoll:()=>{delayPressDraws++;return .99;},
+  protectionRoll:()=>{delayCoverDraws++;return 0;}});
+assert.equal(delayedContained.status,"contained");
+assert.equal(delayPressDraws,2);
+assert.equal(delayCoverDraws,1);
+assert.equal(delayedContained.side,null);
+assert.equal(delayedContained.xgDeltaFor,0);
+assert.equal(delayedContained.xgDeltaAgainst,.02);
+for(const variant of [
+  {...delaySession,score:{for:0,against:1}},
+  {...delaySession,score:undefined},
+  {...delaySession,opponent},
+  {...delaySession,lineupSnapshot:delayXI.map(p=>p.position==="DM"?{...p,matchScore:75}:p)},
+  {...delaySession,lineupSnapshot:delayXI.map(p=>p.position==="DM"?{...p,matchScore:20}:p)},
+  {...delaySession,lineupSnapshot:delayXI.map(p=>p.position==="ST"?{...p,roleId:"linking_striker"}:p)},
+  {...delaySession,lineupSnapshot:delayXI.map(p=>p.position==="DM"?{...p,roleId:"deep_playmaker"}:p)},
+  {...delaySession,lineupSnapshot:delayXI.map(p=>p.position==="DM"?{...p,matchFitKnown:false}:p)},
+  {...delaySession,opponent:{...delaySession.opponent,tacticalBehaviour:{pressEscapeRoute:"third_man",pressEscapeTiming:{}}}}
+]){
+  assert.deepEqual(resolve(variant,.99,.55),resolve({...variant,causalFirstDefenderDecisionVersion:undefined},.99,.55));
+}
+console.log("OK: first-defender delay trades regain for containment, legacy fallback and existing terminal xG");
