@@ -1,6 +1,7 @@
 // Focused deterministic regression for matchday v6's first playable situation.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { sourcedAerialSkillsForPlayer, createLineupSnapshot } from "../src/football-player-stats.js";
 import { resolveHighPressBuildUp, annotateHighPressBuildUpChances }
   from "../src/football-matchday-high-press-v6.js";
 import { advanceMatchClock, finalizeMatchdaySession }
@@ -345,3 +346,56 @@ try{
   assert.equal(turnPeriod.tacticalXg,undefined);
 }finally{Math.random=roll;}
 console.log("OK: meeting-forward v2 turn, depth role, known cover, legacy and single-phase xG");
+
+
+// Direct flick-on: real Brann cover/line, synthetic two-striker XI.
+const flickXI = meetingXI.map(p=>p.playerId==="st"
+  ? {...p,matchScore:100,sourcedAerialSkills:["heading"]}
+  : p.playerId==="am" ? {...p,position:"ST",roleId:"channel_runner",matchScore:100}
+  : ["gk","cb"].includes(p.playerId) ? {...p,matchScore:100}
+  : ["dm","cm"].includes(p.playerId) ? {...p,matchScore:10} : p);
+const flickSession=session({selectedTacticId:"direct_second_balls",tacticSnapshot:{id:"direct_second_balls"},
+  causalDirectFlickVersion:1,lineupSnapshot:flickXI,opponent:brannOpponent});
+let flickDraws=0;
+const flickPhase=resolveHighPressBuildUp(flickSession,{rng:()=>{flickDraws++;return .01;}});
+assert.equal(flickDraws,1);
+assert.equal(flickPhase.route,"direct_outlet");
+assert.equal(flickPhase.evidence.directFlick.forwardId,"st");
+assert.equal(flickPhase.evidence.directFlick.runnerId,"am");
+assert.equal(flickPhase.evidence.support.length,4);
+assert.equal(new Set(flickPhase.evidence.support.map(p=>p.playerId)).size,4);
+assert.ok(flickPhase.evidence.directFlick.probability>flickPhase.evidence.directFlick.baselineProbability);
+assert.equal(flickPhase.xgDeltaFor,.09);
+assert.equal(flickPhase.xgDeltaAgainst,-.02);
+assert.match(flickPhase.cause,/stusser/);
+const flickFailure=resolveHighPressBuildUp(flickSession,{rng:()=>.99});
+assert.equal(flickFailure.status,"turnover");
+assert.equal(flickFailure.steps[2].result,"blocked");
+assert.equal(flickFailure.xgDeltaFor,0);
+assert.equal(flickFailure.xgDeltaAgainst,.04);
+for(const other of [
+  {...flickSession,lineupSnapshot:flickXI.map(p=>p.playerId==="st"?{...p,sourcedAerialSkills:[]}:p)},
+  {...flickSession,lineupSnapshot:flickXI.map(p=>p.playerId==="am"?{...p,roleId:"box_striker"}:p)},
+  {...flickSession,lineupSnapshot:flickXI.map(p=>["dm","cm"].includes(p.playerId)?{...p,matchScore:95}:p)},
+  {...flickSession,opponent:unknownBrann},
+  {...flickSession,opponent:{...brannOpponent,styleTraits:{...brannOpponent.styleTraits,highLine:undefined}}},
+  {...flickSession,lineupSnapshot:flickXI.slice(0,10)},
+  {...flickSession,selectedTacticId:"direct_counter_442",tacticSnapshot:{id:"direct_counter_442"}}
+]){
+  assert.deepEqual(resolveHighPressBuildUp(other,{rng:()=>.42}),
+    resolveHighPressBuildUp({...other,causalDirectFlickVersion:undefined},{rng:()=>.42}));
+}
+const documentedHeader={id:"header",strengths:["heading"],attributes:{provenance:{heading:"belagt"}}};
+assert.deepEqual(sourcedAerialSkillsForPlayer(documentedHeader),["heading"]);
+assert.deepEqual(sourcedAerialSkillsForPlayer({...documentedHeader,attributes:{}}),[]);
+assert.deepEqual(sourcedAerialSkillsForPlayer({...documentedHeader,strengths:[]}),[]);
+assert.deepEqual(createLineupSnapshot({assignments:[{player:documentedHeader,slot:{position:"ST"},
+  role:{id:"linking_striker"},fit:{matchScore:90}}]})[0].sourcedAerialSkills,["heading"]);
+try{
+  Math.random=()=>.01;
+  const flickPeriod=advanceMatchClock(flickSession).timeline[0];
+  assert.equal(flickPeriod.tacticalPhase.evidence.directFlick.runnerId,"am");
+  assert.equal(Math.round((flickPeriod.expectedGoals.for-flickPeriod.baselineExpectedGoals.for)*100)/100,flickPeriod.tacticalPhase.xgDeltaFor);
+  assert.equal(flickPeriod.tacticalXg,undefined);
+}finally{Math.random=roll;}
+console.log("OK: direct flick-on, heading provenance, alternative roles, legacy and single-phase xG");
