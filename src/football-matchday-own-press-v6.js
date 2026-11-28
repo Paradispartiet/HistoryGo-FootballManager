@@ -1334,6 +1334,41 @@ function resolveRegainCounterpress(session, shape, profile, pressResult, pressPr
   };
 }
 
+// One tactical decision within the existing collective press. No extra
+// draw, spatial claim or individual skill inferred from an assigned role.
+export function resolveFirstDefenderDecision(session, route, counter, escapeEvidence, players, cover, targetFlank, pressProbability, containment) {
+  if (session?.causalFirstDefenderDecisionVersion !== 1 ||
+      !["front_press","midfield_trap"].includes(route) ||
+      !["third_man","switch_play"].includes(counter) || escapeEvidence !== "supported" ||
+      !hasVerifiedLineup(session.lineupSnapshot) ||
+      session.opponent?.tacticalBehaviour?.pressEscapeTiming != null ||
+      session.opponent?.tacticalBehaviour?.pressEscapeActionSequence != null) return null;
+  const score = session.score;
+  if (!finite(score?.for) || !finite(score?.against) ||
+      score.for < 0 || score.against < 0 || score.for < score.against) return null;
+  const first = players[0];
+  if (!first || first.position !== "ST" || first.roleId !== "pressing_forward" ||
+      first.matchScore < 65) return null;
+  const reply = defensiveReplyForPressExit(counter, session.lineupSnapshot,
+    session.teamFitSnapshot?.tacticalProfile, "preflight", targetFlank);
+  const ids = reply?.evidence?.supportingPlayerIds;
+  if (reply?.roleReadiness !== "supported_by_roles" || !Array.isArray(ids) || !ids.length ||
+      !finite(cover.weakestCoverFit) || cover.weakestCoverFit < 45 || cover.weakestCoverFit >= 65) return null;
+  // Sacrifice some immediate regain probability for time to reorganise.
+  // These bounded numbers are provisional game heuristics, not measured
+  // delays. Only select delay if total escape risk actually decreases.
+  const delayedPress = clamp(pressProbability - 0.08, 0.12, 0.85);
+  const delayedContainment = clamp(containment + 0.14, 0.12, 0.88);
+  const pressEscape = (1 - pressProbability) * (1 - containment);
+  const delayEscape = (1 - delayedPress) * (1 - delayedContainment);
+  if (!(delayedPress < pressProbability && delayEscape < pressEscape)) return null;
+  return {choice:"delay", firstDefenderId:first.playerId, supportingPlayerIds:ids,
+    coverFit:cover.weakestCoverFit, pressProbability:delayedPress, containmentProbability:delayedContainment,
+    immediatePress:{regainProbability:round3(pressProbability),containmentProbability:round3(containment),escapeProbability:round3(pressEscape)},
+    delay:{regainProbability:round3(delayedPress),containmentProbability:round3(delayedContainment),escapeProbability:round3(delayEscape)},
+    basis:"simulated_role_fit_tradeoff_not_measured_position_or_time"};
+}
+
 export function resolveOwnPressAgainstOpponent(session, {
   pressureRoll = Math.random,
   protectionRoll = Math.random
@@ -1433,7 +1468,7 @@ export function resolveOwnPressAgainstOpponent(session, {
   const targetFlank = explicitlyTargeted ? targetFlankInput :
     adaptiveChoice?.flank || null;
   const documentedEscape = escapeEvidence === "supported";
-  const pressProbability = clamp(
+  let pressProbability = clamp(
     0.53 + (avgFit - 65) * 0.004 +
       (Math.min(...metrics) - 65) * 0.003 +
       (weakestFit - 60) * 0.001 -
@@ -1441,10 +1476,8 @@ export function resolveOwnPressAgainstOpponent(session, {
       (documentedEscape ? keeperModel?.pressPenalty ?? 0.15 : 0),
     0.12, 0.85
   );
-  const pressResult = Number(pressureRoll());
-  if (!finite(pressResult)) return null;
-  const regained = clamp(pressResult, 0, 0.999999999) < pressProbability;
-  // Rest defence is evaluated only if the opponent gets beyond the press.
+  // Preflight cover is available for the first-defender decision; only a
+  // failed press actually uses the containment draw.
   const baseCover = routeCoverEvidence(counter, escapeEvidence,
     session.lineupSnapshot, profile, targetFlank,
     // Explicit aggregate timing retains precedence for older fixtures/saves.
@@ -1486,13 +1519,23 @@ export function resolveOwnPressAgainstOpponent(session, {
       (avgFit - 65) * 0.001 -
       (threat - 70) * 0.004, 0.12, 0.88
   );
-  const containment = clamp(
+  let containment = clamp(
     0.48 + (restDefense - 65) * 0.005 +
       (balance - 65) * 0.002 +
       (avgFit - 65) * 0.001 -
       (threat - 70) * 0.004 +
       appliedCover.adjustment, 0.12, 0.88
   );
+  const firstDefender = !keeperModel && !routeChoice?.redistribution &&
+    resolveFirstDefenderDecision(session, route, counter, escapeEvidence, players,
+      appliedCover, targetFlank, pressProbability, containment);
+  if (firstDefender) {
+    pressProbability = firstDefender.pressProbability;
+    containment = firstDefender.containmentProbability;
+  }
+  const pressResult = Number(pressureRoll());
+  if (!finite(pressResult)) return null;
+  const regained = clamp(pressResult, 0, 0.999999999) < pressProbability;
   const protection = regained ? null : Number(protectionRoll());
   if (!regained && !finite(protection)) return null;
   const contained = !regained && clamp(protection, 0, 0.999999999) < containment;
@@ -1560,7 +1603,12 @@ export function resolveOwnPressAgainstOpponent(session, {
   const terminalConcededXg = regainLost ? 0 : outcome === "regain" ? -0.01 :
     outcome === "contained" ? 0.02 :
       round3(baseEscapeXg + routeXgOffset);
-  const phaseActions = keeperModel ? [
+  const phaseActions = firstDefender ? [
+    "Førsteforsvareren holder igjen og forsøker å forsinke oppspillet",
+    "Midtbanen forsøker å rekke tilbake i sikring",
+    "Pressleddet forsøker å stenge neste pasning når støtten er på plass",
+    "Bakre ledd forsøker å kontrollere gjennombruddsrommet"
+  ] : keeperModel ? [
     "Keeperen og tre stoppere danner et situasjonsavhengig oppspillsledd",
     "Vårt fremste pressledd forsøker å stenge keeperens og stoppernes pasningsvinkler",
     "Midtbanen forsøker å stenge den ledige sentrale mottakeren",
@@ -1585,7 +1633,7 @@ export function resolveOwnPressAgainstOpponent(session, {
     // The terminal outcome owns this single risk; no separate bonus for
     // stage two or for each player in the pressing unit.
     xgDeltaAgainst: terminalConcededXg,
-    cause: regainLost ? config.regain + " Motstanderens ballnære gjenvinningspress tar ballen tilbake før vi kan etablere angrep." :
+    cause: (firstDefender ? "Førsteforsvareren velger forsinkelse fremfor umiddelbart press. " : "") + (regainLost ? config.regain + " Motstanderens ballnære gjenvinningspress tar ballen tilbake før vi kan etablere angrep." :
       regained ? config.regain + (regainCounterpress ? " Vi finner støtte og spiller oss fri fra motpresset." : "") :
       (contained
         ? counterplay?.containedCause ||
@@ -1630,7 +1678,7 @@ export function resolveOwnPressAgainstOpponent(session, {
           ? " I simuleringen stopper motpresset støttepasningen, og ingen alternativ utvei er verifisert."
           : "") +
       (terminalFinish ? " " + terminalFinish.explanation : "") +
-      (keeperModel && !regained ? " Keeperens deltakelse gir motstanderen en ekstra oppspillsspiller; sentral sikring og bakrom må dekkes samtidig." : ""),
+      (keeperModel && !regained ? " Keeperens deltakelse gir motstanderen en ekstra oppspillsspiller; sentral sikring og bakrom må dekkes samtidig." : "")),
     steps: regainCounterpress ? [...steps, ...regainCounterpress.steps.slice(1)] : steps,
     counterplay: counterplay && directSecondBall
       ? { ...counterplay, directSecondBall } : counterplay,
@@ -1638,6 +1686,7 @@ export function resolveOwnPressAgainstOpponent(session, {
       opponentTrigger: config.opponentMetric, opponentValue: scenario,
       ...(scopedDirect ? { opponentTriggerBasis: "documented_direct_high_press_escape" } : {}),
       ...(keeperModel ? {keeperBuildUp: {...keeperModel,selectedOutlet:routeChoice?.route || null}} : {}),
+      ...(firstDefender ? {firstDefender} : {}),
       pressResistance: resistance, transitionThreat: threat,
       opponentEscapeRoute: shape?.pressEscapeRoute || "unknown",
       ...(routePolicyRequested ? { opponentRouteAdaptation: routeAdaptation } : {}),
