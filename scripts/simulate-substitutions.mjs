@@ -117,17 +117,19 @@ console.log("1. Benken");
 
   const available = availableSubstitutions(session);
   check("alle fire er tilgjengelige før første bytte", available.bench.length === 4);
-  const header={...benchPlayers[0],strengths:["heading"],attributes:{...benchPlayers[0].attributes,
-    provenance:{heading:"belagt"}}};
+  const header={...benchPlayers[0],strengths:["heading","hold_up_play"],attributes:{...benchPlayers[0].attributes,
+    provenance:{heading:"belagt",hold_up_play:"belagt"}}};
   const aerialBench=createBenchSnapshot({benchPlayers:[header],teamFit,tactic,roles});
   check("kildebelagt heading følger benkespiller", aerialBench[0].sourcedAerialSkills?.includes("heading"));
   const slot=session.lineupSnapshot[0];
   const after=applySubstitution({...session,benchSnapshot:aerialBench},{outPlayerId:slot.playerId,inPlayerId:header.id,minute:60});
   check("heading følger spilleren inn, ikke plassen", after.lineupSnapshot.find(p=>p.playerId===header.id)?.sourcedAerialSkills?.includes("heading"));
+  check("ballholding følger spilleren inn", after.lineupSnapshot.find(p=>p.playerId===header.id)?.sourcedHoldUpSkills?.includes("hold_up_play"));
   const unverifiedBench=createBenchSnapshot({benchPlayers:[{...header,attributes:{...header.attributes,provenance:{}}}],teamFit,tactic,roles});
-  const without=applySubstitution({...session,lineupSnapshot:session.lineupSnapshot.map(p=>p.playerId===slot.playerId?{...p,sourcedAerialSkills:["heading"]}:p),
+  const without=applySubstitution({...session,lineupSnapshot:session.lineupSnapshot.map(p=>p.playerId===slot.playerId?{...p,sourcedAerialSkills:["heading"],sourcedHoldUpSkills:["hold_up_play"]}:p),
     benchSnapshot:unverifiedBench},{outPlayerId:slot.playerId,inPlayerId:header.id,minute:60});
   check("innbytter arver ikke heading fra spilleren som går ut", without.lineupSnapshot.find(p=>p.playerId===header.id)?.sourcedAerialSkills?.length===0);
+  check("innbytter arver ikke ballholding fra spilleren som går ut", without.lineupSnapshot.find(p=>p.playerId===header.id)?.sourcedHoldUpSkills?.length===0);
 }
 
 // ---- 2) Plassen avgjør, ikke klassen --------------------------------------
