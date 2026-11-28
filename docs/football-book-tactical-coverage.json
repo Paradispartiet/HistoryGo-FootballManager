@@ -242,7 +242,7 @@
       "file": "src/football-matchday-high-press-v6.js",
       "symbol": "resolveMeetingForwardChoice",
       "test": "scripts/simulate-high-press-v6.mjs",
-      "scope": "Avgrenset valg mellom sentralt og bredt avlegg ved dokumentert kollektiv pasningsdekning og komplett verifisert XI. Ingen mottaksorientering, stuss eller vending. V2: vending og dybdepasning med eksplisitt høy linje, kjent kollektiv dekning og dokumenterte dribling/vision-styrker; ingen målt mottaksorientering."
+      "scope": "Avgrenset valg mellom sentralt og bredt avlegg ved dokumentert kollektiv pasningsdekning og komplett verifisert XI. Ingen mottaksorientering, stuss eller vending. V2: vending og dybdepasning med eksplisitt høy linje, kjent kollektiv dekning og dokumenterte dribling/vision-styrker; ingen målt mottaksorientering. V3: kildebelagt ballholding og midtbanestøtte i tålmodig oppbygging, separat retained-utfall uten sjansetilskrivning."
     },
     "DF": {
       "file": "src/football-matchday-high-press-v6.js",
@@ -423,8 +423,8 @@
         "MF",
         "DF"
       ],
-      "implemented": "Opp–tilbake–gjennom, spillvending, direkte oppspill og andreball er representert. Motorutvidelse v1 foreslått: sammenligner sentralt og bredt avlegg fra faktisk møtende spiss i samme oppspillsfase; CI gjenstår. V2 foreslått: vending og frigjøring av separat dybdespiss med dokumenterte kreative ferdigheter, kjent kollektiv dekning og høy linje; ikke bekreftet i CI. Avgrenset stussvariant foreslått i direkte oppspill; CI gjenstår.",
-      "nextCheck": "Kontroller CI, reell ligaaktivering og separat behold-ball/støtte; mottaksorientering er ikke modellert."
+      "implemented": "Opp–tilbake–gjennom, spillvending, direkte oppspill og andreball er representert. Motorutvidelse v1 foreslått: sammenligner sentralt og bredt avlegg fra faktisk møtende spiss i samme oppspillsfase; CI gjenstår. V2 foreslått: vending og frigjøring av separat dybdespiss med dokumenterte kreative ferdigheter, kjent kollektiv dekning og høy linje; ikke bekreftet i CI. Avgrenset stussvariant foreslått i direkte oppspill; CI gjenstår. V3 foreslått: skjerming og tilbakespill ved svakt gjennombruddsalternativ og ikke-tapende kampstilling; CI gjenstår.",
+      "nextCheck": "Kontroller CI og ligaaktivering for v3, samt mottaksorientering og faktisk støttebevegelse."
     },
     {
       "id": "portrait_bergkamp_henry_debruyne_haaland",
@@ -1616,8 +1616,8 @@
         "MF",
         "DF"
       ],
-      "implemented": "Møtende spiss og falsk nier har rollefit; avlegg til tredjemann inngår i oppspills- og blokkfasen, kreativt gjennombrudd kan være alternativ for dokumentert spiller. Motorutvidelse v1 foreslått: sammenligner sentralt og bredt avlegg fra faktisk møtende spiss i samme oppspillsfase; CI gjenstår. V2 foreslått: vending og frigjøring av separat dybdespiss med dokumenterte kreative ferdigheter, kjent kollektiv dekning og høy linje; ikke bekreftet i CI. Avgrenset stussvariant foreslått i direkte oppspill; CI gjenstår.",
-      "nextCheck": "Kontroller CI, reell ligaaktivering og separat behold-ball/støtte; mottaksorientering er ikke modellert."
+      "implemented": "Møtende spiss og falsk nier har rollefit; avlegg til tredjemann inngår i oppspills- og blokkfasen, kreativt gjennombrudd kan være alternativ for dokumentert spiller. Motorutvidelse v1 foreslått: sammenligner sentralt og bredt avlegg fra faktisk møtende spiss i samme oppspillsfase; CI gjenstår. V2 foreslått: vending og frigjøring av separat dybdespiss med dokumenterte kreative ferdigheter, kjent kollektiv dekning og høy linje; ikke bekreftet i CI. Avgrenset stussvariant foreslått i direkte oppspill; CI gjenstår. V3 foreslått: skjerming og tilbakespill ved svakt gjennombruddsalternativ og ikke-tapende kampstilling; CI gjenstår.",
+      "nextCheck": "Kontroller CI og ligaaktivering for v3, samt mottaksorientering og faktisk støttebevegelse."
     },
     {
       "id": "portrait_hidegkuti",
