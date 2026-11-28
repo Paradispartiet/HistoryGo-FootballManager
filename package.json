@@ -29,6 +29,7 @@
     "sim:v6-lineup-sensitivity": "node scripts/simulate-v6-lineup-formation-sensitivity.mjs",
     "sim:mini-season": "node scripts/simulate-mini-season.mjs",
     "sim:league-season": "node scripts/simulate-real-league-season.mjs",
+    "sim:meeting-forward-real-lineups": "node scripts/simulate-meeting-forward-real-lineups.mjs",
     "sim:mode-isolation": "node scripts/simulate-mode-isolation.mjs",
     "sim:player-identity-migration": "node scripts/simulate-player-identity-migration.mjs",
     "build": "tsc",
