@@ -181,20 +181,20 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
     make("wide_layoff", wide, ["buildUpScore","balanceScore","widthScore"], laneCover === "central" ? 0.10 : 0.20)
   ];
   // v2: a turn is a simulated alternative, not an observed receiving angle.
-  // Only a documented creative striker, explicit high line and known wide
+  // Only a documented creative striker, explicit high line and known collective
   // cover permit this candidate. A distinct depth runner must actually start.
   const depthRunner = best(["ST"], ["channel_runner", "advanced_forward"]);
   const highLine = session.opponent?.styleTraits?.highLine;
   const depth = profile.depthScore;
   if (session.causalMeetingForwardDecisionVersion === 2 &&
-      laneCover === "wide" && finite(highLine) && highLine >= 62 && highLine <= 100 &&
+      finite(highLine) && highLine >= 62 && highLine <= 100 &&
       finite(depth) && depth >= 0 && depth <= 100 &&
       depthRunner && depthRunner.playerId !== forward.playerId &&
       ["dribbling", "vision"].every(skill => forward.sourcedCreativeSkills?.includes(skill))) {
     // A turn adds execution risk even where the opponent covers wide.
     // Same existing route probability, no extra roll, no extra xG.
     alternatives.push(make("turn_and_release", depthRunner,
-      ["buildUpScore", "depthScore"], 0.05));
+      ["buildUpScore", "depthScore"], laneCover === "central" ? 0.25 : 0.05));
   }
   const selected = alternatives.slice().sort((a,b) => b.probability-a.probability ||
     Number(b.choice === (laneCover === "central" ? "wide_layoff" : "central_layoff")) -
