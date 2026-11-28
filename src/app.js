@@ -11246,8 +11246,34 @@ function renderMatchLive() {
   // Klasse, ikke id: beholderen lages av JS og finnes ikke i index.html.
   const host = document.querySelector(".matchday-live-view");
   if (!session || !host) return;
-  host.replaceChildren();
-  appendMatchScoreboard(host, session);
+  // The live controls must stay connected while a user is tapping them.
+  // Replacing the whole host every 45–260 ms cancels pointer/focus sequences.
+  const fresh = document.createElement("div");
+  appendMatchScoreboard(fresh, session);
+  const currentBar = host.querySelector(":scope > .matchday-live-controls");
+  const nextBar = fresh.querySelector(":scope > .matchday-live-controls");
+  const currentButtons = currentBar ? [...currentBar.querySelectorAll("button")] : [];
+  const nextButtons = nextBar ? [...nextBar.querySelectorAll("button")] : [];
+  if (currentBar && nextBar && currentButtons.length === nextButtons.length) {
+    // Keep the existing bar and its listeners in place. Replace only its
+    // dynamic siblings, preserving the original order on both sides.
+    for (const child of [...host.children]) {
+      if (child !== currentBar) child.remove();
+    }
+    while (fresh.firstElementChild !== nextBar) {
+      host.insertBefore(fresh.firstElementChild, currentBar);
+    }
+    nextBar.remove();
+    host.append(...fresh.children);
+    currentButtons.forEach((button, index) => {
+      const next = nextButtons[index];
+      if (button.textContent !== next.textContent) button.textContent = next.textContent;
+      if (button.className !== next.className) button.className = next.className;
+    });
+  } else {
+    // Phase transitions can legitimately change which controls are available.
+    host.replaceChildren(...fresh.children);
+  }
   const summary = document.querySelector(".match-plan-switcher > summary");
   if (summary) {
     const planId = session.activePlanSnapshot?.id || session.selectedTacticId;

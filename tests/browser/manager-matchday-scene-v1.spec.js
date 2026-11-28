@@ -171,8 +171,24 @@ test("kampforberedelsen går videre til eksisterende avspark", async ({ page }) 
   await prepareAndOpenPreMatch(page);
   await expect(page.locator("#matchdayCommand .matchday-scene")).toHaveAttribute("data-phase", "pre_match");
   await expect(page.locator("#matchdayCommand .matchday-scene-action")).toHaveText("Start kampen");
+  // Advance the actual live timer across multiple ticks. The controls must
+  // remain the same connected DOM nodes, not merely look identical.
+  await page.clock.install();
   await page.locator("#matchdayCommand .matchday-scene-action").click();
   await expect(page.locator("#matchdayCommand .matchday-scene")).toHaveAttribute("data-phase", "live");
+  const result = page.locator("#matchdayResult");
+  const pause = await result.getByRole("button", {name:"Pause", exact:true}).elementHandle();
+  const skip = await result.getByRole("button", {name:"Hopp til pausen"}).elementHandle();
+  const clock = result.locator(".matchday-live-view .matchday-clock");
+  const before = await clock.textContent();
+  await page.clock.runFor(390);
+  await expect(clock).not.toHaveText(before);
+  expect(await pause.evaluate(node => node.isConnected)).toBe(true);
+  expect(await skip.evaluate(node => node.isConnected)).toBe(true);
+  await result.getByRole("button", {name:"Pause", exact:true}).click();
+  await expect(result.getByRole("button", {name:"Spill av", exact:true})).toBeVisible();
+  await result.getByRole("button", {name:"Hopp til pausen"}).click();
+  await expect(result.locator(".matchday-event-card .matchday-decision-button").first()).toBeEnabled();
 });
 
 test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ page }) => {
