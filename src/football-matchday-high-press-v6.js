@@ -144,7 +144,7 @@ function buildUpProbability(players, metricValues, pressure, workload, coverPena
 // an actual linking striker AND two distinct, role-suitable layoff options.
 // Never interpret missing cover as an available outlet. No extra RNG or xG.
 export function resolveMeetingForwardChoice(session, pressure, workload) {
-  if (session?.causalMeetingForwardDecisionVersion !== 1 ||
+  if (![1, 2].includes(session?.causalMeetingForwardDecisionVersion) ||
       selectedRoute(session)?.name !== "third_man" || !finite(pressure)) return null;
   const shape = session.opponent?.tacticalBehaviour;
   const laneCover = shape?.passingLaneCover;
@@ -180,10 +180,26 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
     make("central_layoff", central, ["buildUpScore","balanceScore"], laneCover === "central" ? 0.20 : 0),
     make("wide_layoff", wide, ["buildUpScore","balanceScore","widthScore"], laneCover === "central" ? 0.10 : 0.20)
   ];
+  // v2: a turn is a simulated alternative, not an observed receiving angle.
+  // Only a documented creative striker, explicit high line and known collective
+  // cover permit this candidate. A distinct depth runner must actually start.
+  const depthRunner = best(["ST"], ["channel_runner", "advanced_forward"]);
+  const highLine = session.opponent?.styleTraits?.highLine;
+  const depth = profile.depthScore;
+  if (session.causalMeetingForwardDecisionVersion === 2 &&
+      finite(highLine) && highLine >= 62 && highLine <= 100 &&
+      finite(depth) && depth >= 0 && depth <= 100 &&
+      depthRunner && depthRunner.playerId !== forward.playerId &&
+      ["dribbling", "vision"].every(skill => forward.sourcedCreativeSkills?.includes(skill))) {
+    // A turn adds execution risk even where the opponent covers wide.
+    // Same existing route probability, no extra roll, no extra xG.
+    alternatives.push(make("turn_and_release", depthRunner,
+      ["buildUpScore", "depthScore"], laneCover === "central" ? 0.25 : 0.05));
+  }
   const selected = alternatives.slice().sort((a,b) => b.probability-a.probability ||
     Number(b.choice === (laneCover === "central" ? "wide_layoff" : "central_layoff")) -
     Number(a.choice === (laneCover === "central" ? "wide_layoff" : "central_layoff")))[0];
-  return {...selected, forward, alternatives: alternatives.map(a => ({
+  return {...selected, forward, version: alternatives.length > 2 ? 2 : 1, alternatives: alternatives.map(a => ({
     choice: a.choice, receiverId: a.receiver.playerId, coverPenalty: a.penalty,
     probability: Math.round(a.probability*1000)/1000
   }))};
@@ -221,15 +237,18 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   const actions = meeting ? [
     "Keeper trekker til seg første pressledd",
     "Stopper forsøker oppspill på møtende spiss",
-    meeting.choice === "wide_layoff" ? "Spissen forsøker avlegg ut mot bred kant" : "Spissen forsøker avlegg til sentral støtte",
-    "Mottakeren forsøker å spille laget forbi presset"
+    meeting.choice === "turn_and_release" ? "Spissen forsøker å vende med ballen" :
+      meeting.choice === "wide_layoff" ? "Spissen forsøker avlegg ut mot bred kant" : "Spissen forsøker avlegg til sentral støtte",
+    meeting.choice === "turn_and_release" ? "Spissen forsøker å frigjøre bakromsspissen" :
+      "Mottakeren forsøker å spille laget forbi presset"
   ] : route.actions;
   const rawRoll = Number(rng());
   // An invalid RNG must not create certainty or a phantom success.
   if (!finite(rawRoll)) return null;
   const succeeded = clamp(rawRoll, 0, 0.999999999) < probability;
   const attacking = succeeded;
-  const failureStep = coveredLane ? route.name === "third_man" ? 2 : 1 : actions.length - 1;
+  const failureStep = meeting?.choice === "turn_and_release" ? 2 :
+    coveredLane ? route.name === "third_man" ? 2 : 1 : actions.length - 1;
   const steps = actions.map((action, i) => ({
     action,
     result: succeeded || i < failureStep ? "available" : "blocked"
@@ -247,9 +266,12 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     side: attacking ? "for" : "against",
     probability: Math.round(probability * 1000) / 1000,
     cause: succeeded ? meeting
-      ? meeting.choice === "wide_layoff" ? "Møtende spiss legger av mot bredde; laget spiller seg forbi presset." : "Møtende spiss legger av til sentral støtte; laget spiller seg forbi presset."
+      ? meeting.choice === "turn_and_release" ? "Møtende spiss vender med ballen og frigjør bakromsspissen."
+        : meeting.choice === "wide_layoff" ? "Møtende spiss legger av mot bredde; laget spiller seg forbi presset." : "Møtende spiss legger av til sentral støtte; laget spiller seg forbi presset."
       : route.success
-      : meeting ? "Oppspill og valgt avlegg lykkes ikke mot presset; ballen tapes."
+      : meeting ? meeting.choice === "turn_and_release"
+        ? "Oppspill og vendingsforsøk lykkes ikke mot presset; ballen tapes."
+        : "Oppspill og valgt avlegg lykkes ikke mot presset; ballen tapes."
       : coveredLane
         ? "Samordnet press og dokumentert pasningsdekning bryter kjeden."
         : "Utførelsen lykkes ikke mot presset; ballen tapes før neste angrep.",
@@ -268,7 +290,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
       })),
       metricNames,
       ...(meeting ? {meetingForward: {
-        version: 1,
+        version: meeting.version,
         choice: meeting.choice,
         forwardId: meeting.forward.playerId,
         receiverId: meeting.receiver.playerId,

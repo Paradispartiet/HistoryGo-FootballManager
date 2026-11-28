@@ -292,3 +292,56 @@ try {
   assert.equal(period.tacticalXg,undefined);
 } finally { Math.random=roll; }
 console.log("OK: meeting-forward choice, known cover, role suitability, fallback and single-phase xG");
+
+
+// v2: explicit high line and wide cover, sourced creative strengths, and a
+// second striker with a real depth role. Synthetic fixture, not club history.
+const turningXI = meetingXI.map(p => p.playerId === "st"
+  ? {...p,matchScore:90,sourcedCreativeSkills:["dribbling","vision"]}
+  : p.playerId === "am" ? {...p,position:"ST",roleId:"channel_runner",matchScore:95}
+  : ["dm","cm"].includes(p.playerId) ? {...p,matchScore:45} : p);
+const turningSession = {...meetingSession,causalMeetingForwardDecisionVersion:2,
+  lineupSnapshot:turningXI,
+  opponent:{...wideCover,styleTraits:{...wideCover.styleTraits,highLine:75}}};
+let turnDraws=0;
+const turning = resolveHighPressBuildUp(turningSession,{rng:()=>{turnDraws++;return .01;}});
+assert.equal(turnDraws,1);
+assert.equal(turning.evidence.meetingForward.version,2);
+assert.equal(turning.evidence.meetingForward.choice,"turn_and_release");
+assert.equal(turning.evidence.meetingForward.receiverId,"am");
+assert.equal(turning.evidence.meetingForward.alternatives.length,3);
+assert.equal(new Set(turning.evidence.support.map(p=>p.playerId)).size,4);
+assert.equal(turning.xgDeltaFor,.12);
+assert.equal(turning.xgDeltaAgainst,-.02);
+assert.match(turning.cause,/vender/);
+const turnFailure = resolveHighPressBuildUp(turningSession,{rng:()=>.99});
+assert.equal(turnFailure.status,"turnover");
+assert.equal(turnFailure.xgDeltaFor,0);
+assert.equal(turnFailure.xgDeltaAgainst,.04);
+assert.equal(turnFailure.steps[2].result,"blocked");
+const turnLowFit={...turningSession,lineupSnapshot:turningXI.map(p=>p.playerId==="am"?{...p,matchScore:10}:p)};
+assert.notEqual(resolveHighPressBuildUp(turnLowFit,{rng:()=>.01}).evidence.meetingForward.choice,"turn_and_release");
+const turnFallbacks=[
+  {...turningSession,lineupSnapshot:turningXI.map(p=>p.playerId==="st"?{...p,sourcedCreativeSkills:["vision"]}:p)},
+  {...turningSession,lineupSnapshot:turningXI.map(p=>p.playerId==="am"?{...p,roleId:"box_striker"}:p)},
+  {...turningSession,opponent:{...turningSession.opponent,styleTraits:{...turningSession.opponent.styleTraits,highLine:undefined}}},
+  {...turningSession,opponent:{...turningSession.opponent,styleTraits:{...turningSession.opponent.styleTraits,highLine:61}}},
+  {...turningSession,teamFitSnapshot:{...turningSession.teamFitSnapshot,tacticalProfile:{...turningSession.teamFitSnapshot.tacticalProfile,depthScore:null}}}
+];
+for(const noTurn of turnFallbacks){
+  assert.deepEqual(resolveHighPressBuildUp(noTurn,{rng:()=>.42}),
+    resolveHighPressBuildUp({...noTurn,causalMeetingForwardDecisionVersion:1},{rng:()=>.42}));
+}
+const centralTurn = resolveHighPressBuildUp({...turningSession,opponent:{...turningSession.opponent,
+  tacticalBehaviour:{pressCoordination:"collective",passingLaneCover:"central"}}},{rng:()=>.01});
+assert.notEqual(centralTurn.evidence.meetingForward.choice,"turn_and_release");
+assert.equal(centralTurn.evidence.meetingForward.alternatives.find(a=>a.choice==="turn_and_release").coverPenalty,.25);
+assert.equal(resolveHighPressBuildUp({...turningSession,causalMeetingForwardDecisionVersion:1},{rng:()=>.01}).evidence.meetingForward.alternatives.length,2);
+try{
+  Math.random=()=>.01;
+  const turnPeriod=advanceMatchClock(turningSession).timeline[0];
+  assert.equal(turnPeriod.tacticalPhase.evidence.meetingForward.choice,"turn_and_release");
+  assert.equal(Math.round((turnPeriod.expectedGoals.for-turnPeriod.baselineExpectedGoals.for)*100)/100,turnPeriod.tacticalPhase.xgDeltaFor);
+  assert.equal(turnPeriod.tacticalXg,undefined);
+}finally{Math.random=roll;}
+console.log("OK: meeting-forward v2 turn, depth role, known cover, legacy and single-phase xG");
