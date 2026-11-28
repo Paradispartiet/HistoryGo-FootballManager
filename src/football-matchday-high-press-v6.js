@@ -205,6 +205,45 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
   }))};
 }
 
+// A direct-plan aerial flick is a game-model candidate, not an observed
+// aerial duel. Require a source-backed heading skill and distinct runners.
+export function resolveDirectFlickChoice(session, pressure, workload, baselineProbability) {
+  const plan = session?.activePlanSnapshot?.id || session?.tacticSnapshot?.id || session?.selectedTacticId;
+  const shape = session?.opponent?.tacticalBehaviour;
+  const line = session?.opponent?.styleTraits?.highLine;
+  if (session?.causalDirectFlickVersion !== 1 || plan !== "direct_second_balls" ||
+      shape?.pressCoordination !== "collective" ||
+      !["central", "wide"].includes(shape.passingLaneCover) ||
+      !finite(line) || line < 62 || line > 100 || !finite(pressure) ||
+      !finite(baselineProbability)) return null;
+  const lineup = session.lineupSnapshot;
+  const profile = session.teamFitSnapshot?.tacticalProfile;
+  if (!Array.isArray(lineup) || lineup.length !== 11 ||
+      lineup.some(p => !p?.playerId || p.matchFitKnown !== true ||
+        !finite(p.matchScore) || p.matchScore < 0 || p.matchScore > 100) ||
+      new Set(lineup.map(p=>p.playerId)).size !== 11 ||
+      !["depthScore","balanceScore","restDefenseScore"].every(k=>
+        finite(profile?.[k]) && profile[k]>=0 && profile[k]<=100)) return null;
+  const best = (positions, roles, predicate = () => true) => lineup.filter(p=>
+    positions.includes(p.position) && (!roles || roles.includes(p.roleId)) && predicate(p))
+    .sort((a,b)=>b.matchScore-a.matchScore || String(a.playerId).localeCompare(String(b.playerId)))[0];
+  const passer = best(["GK","CB"]);
+  const forward = best(["ST"],["linking_striker","target_striker"],
+    p=>Array.isArray(p.sourcedAerialSkills) && p.sourcedAerialSkills.includes("heading"));
+  const runner = best(["ST"],["channel_runner","advanced_forward"]);
+  const support = best(["DM","CM"],["balancing_six","holding_midfielder","box_to_box","pressing_midfielder","deep_playmaker","regista"]);
+  if (!passer || !forward || !runner || !support) return null;
+  const players = [passer,forward,runner,support];
+  const metricNames = ["depthScore","balanceScore"];
+  const metricValues = metricNames.map(k=>profile[k]);
+  // Extra timing demand, not empirical accuracy. Compare against the
+  // existing direct outlet rather than awarding a heading bonus.
+  const probability = buildUpProbability(players,metricValues,pressure,workload,0.02);
+  if (probability <= baselineProbability) return null;
+  return {players,metricNames,metricValues,probability,forward,runner,support,
+    baselineProbability};
+}
+
 export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   if (!session || typeof session !== "object") return null;
   const route = selectedRoute(session);
@@ -232,9 +271,22 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     metricNames = meeting.metricNames;
     metricValues = meeting.metricValues;
   }
-  const probability = meeting?.probability ??
+  const baselineProbability = meeting?.probability ??
     buildUpProbability(players, metricValues, pressure, workload, coveredLane ? 0.2 : 0);
-  const actions = meeting ? [
+  const flick = route.name === "direct_outlet" ?
+    resolveDirectFlickChoice(session, pressure, workload, baselineProbability) : null;
+  if (flick) {
+    players = flick.players;
+    metricNames = flick.metricNames;
+    metricValues = flick.metricValues;
+  }
+  const probability = flick?.probability ?? baselineProbability;
+  const actions = flick ? [
+    "Ballfører vurderer direkte oppspill under press",
+    "Ballfører forsøker et løftet oppspill mot hodesterk spiss",
+    "Spissen forsøker å stusse ballen mot bakromsløperen",
+    "Bakromsløperen forsøker å kontrollere ballen med midtbanestøtte"
+  ] : meeting ? [
     "Keeper trekker til seg første pressledd",
     "Stopper forsøker oppspill på møtende spiss",
     meeting.choice === "turn_and_release" ? "Spissen forsøker å vende med ballen" :
@@ -247,7 +299,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   if (!finite(rawRoll)) return null;
   const succeeded = clamp(rawRoll, 0, 0.999999999) < probability;
   const attacking = succeeded;
-  const failureStep = meeting?.choice === "turn_and_release" ? 2 :
+  const failureStep = flick || meeting?.choice === "turn_and_release" ? 2 :
     coveredLane ? route.name === "third_man" ? 2 : 1 : actions.length - 1;
   const steps = actions.map((action, i) => ({
     action,
@@ -265,11 +317,11 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     status: succeeded ? "breakthrough" : "turnover",
     side: attacking ? "for" : "against",
     probability: Math.round(probability * 1000) / 1000,
-    cause: succeeded ? meeting
+    cause: succeeded ? flick ? "Spissen stusser oppspillet videre til bakromsløperen." : meeting
       ? meeting.choice === "turn_and_release" ? "Møtende spiss vender med ballen og frigjør bakromsspissen."
         : meeting.choice === "wide_layoff" ? "Møtende spiss legger av mot bredde; laget spiller seg forbi presset." : "Møtende spiss legger av til sentral støtte; laget spiller seg forbi presset."
       : route.success
-      : meeting ? meeting.choice === "turn_and_release"
+      : flick ? "Det direkte oppspillet med stuss lykkes ikke; ballen tapes." : meeting ? meeting.choice === "turn_and_release"
         ? "Oppspill og vendingsforsøk lykkes ikke mot presset; ballen tapes."
         : "Oppspill og valgt avlegg lykkes ikke mot presset; ballen tapes."
       : coveredLane
@@ -289,6 +341,13 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
         matchScore: player.matchScore
       })),
       metricNames,
+      ...(flick ? {directFlick: {
+        version: 1, forwardId: flick.forward.playerId, runnerId: flick.runner.playerId,
+        supportId: flick.support.playerId, skill: "heading",
+        baselineProbability: Math.round(flick.baselineProbability*1000)/1000,
+        probability: Math.round(flick.probability*1000)/1000,
+        basis: "simulated_direct_plan_and_sourced_heading_not_observed"
+      }} : {}),
       ...(meeting ? {meetingForward: {
         version: meeting.version,
         choice: meeting.choice,
