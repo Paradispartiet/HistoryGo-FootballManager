@@ -326,13 +326,16 @@ const turnFallbacks=[
   {...turningSession,lineupSnapshot:turningXI.map(p=>p.playerId==="am"?{...p,roleId:"box_striker"}:p)},
   {...turningSession,opponent:{...turningSession.opponent,styleTraits:{...turningSession.opponent.styleTraits,highLine:undefined}}},
   {...turningSession,opponent:{...turningSession.opponent,styleTraits:{...turningSession.opponent.styleTraits,highLine:61}}},
-  {...turningSession,opponent:{...turningSession.opponent,tacticalBehaviour:{pressCoordination:"collective",passingLaneCover:"central"}}},
   {...turningSession,teamFitSnapshot:{...turningSession.teamFitSnapshot,tacticalProfile:{...turningSession.teamFitSnapshot.tacticalProfile,depthScore:null}}}
 ];
 for(const noTurn of turnFallbacks){
   assert.deepEqual(resolveHighPressBuildUp(noTurn,{rng:()=>.42}),
     resolveHighPressBuildUp({...noTurn,causalMeetingForwardDecisionVersion:1},{rng:()=>.42}));
 }
+const centralTurn = resolveHighPressBuildUp({...turningSession,opponent:{...turningSession.opponent,
+  tacticalBehaviour:{pressCoordination:"collective",passingLaneCover:"central"}}},{rng:()=>.01});
+assert.notEqual(centralTurn.evidence.meetingForward.choice,"turn_and_release");
+assert.equal(centralTurn.evidence.meetingForward.alternatives.find(a=>a.choice==="turn_and_release").coverPenalty,.25);
 assert.equal(resolveHighPressBuildUp({...turningSession,causalMeetingForwardDecisionVersion:1},{rng:()=>.01}).evidence.meetingForward.alternatives.length,2);
 try{
   Math.random=()=>.01;
