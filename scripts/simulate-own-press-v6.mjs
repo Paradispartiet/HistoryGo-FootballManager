@@ -2375,3 +2375,52 @@ for(const variant of [
   assert.deepEqual(resolve(variant,.99,.55),resolve({...variant,causalFirstDefenderDecisionVersion:undefined},.99,.55));
 }
 console.log("OK: first-defender delay trades regain for containment, legacy fallback and existing terminal xG");
+
+
+// League activation: use actual authored club profiles and valid 4-3-3 slots.
+// Player identities and role fits remain synthetic, not historical evidence.
+const fdFormations=JSON.parse(readFileSync(new URL("../data/football_formations.json",import.meta.url),"utf8")).formations;
+const fdRoles=JSON.parse(readFileSync(new URL("../data/football_roles.json",import.meta.url),"utf8")).roles;
+const fdFormation=fdFormations.find(x=>x.id==="4-3-3");
+const fdRoleMap={GK:"line_keeper",CB:"ball_playing_centre_back",DM:"balancing_six",
+  CM:"pressing_midfielder",ST:"pressing_forward",LW:"wide_dribbler",RW:"inverted_winger",
+  LB:"support_fullback",RB:"support_fullback"};
+function fdLeagueXI(fits={}){
+  return fdFormation.slots.map(slot=>{
+    const roleId=fdRoleMap[slot.position];
+    assert.ok(fdRoles.some(r=>r.id===roleId && r.validPositions.includes(slot.position)));
+    return {slotId:slot.slotId,playerId:"fd-fixture-"+slot.slotId,position:slot.position,
+      roleId,matchFitKnown:true,matchScore:fits[slot.slotId]??80};
+  });
+}
+const fdMolde=leagueProfiles.find(p=>p.clubId==="molde");
+const fdGlimt=leagueProfiles.find(p=>p.clubId==="bodo_glimt");
+assert.equal(fdMolde.tacticalBehaviour.pressEscapeRoute,"switch_play");
+assert.deepEqual(fdGlimt.tacticalBehaviour.pressEscapeCandidateRoutes,["third_man","switch_play"]);
+const fdLeagueCases=[
+  {club:fdMolde,route:"switch_play",fits:{lb:55,rb:80}},
+  {club:fdGlimt,route:"third_man",fits:{dm:55,lb:84,rb:75}}
+];
+for(const {club,route,fits} of fdLeagueCases){
+  const s=session("midfield_press_trap",{selectedFormationId:fdFormation.id,
+    opponent:{...club,id:club.clubId,strength:72},lineupSnapshot:fdLeagueXI(fits),
+    causalOpponentRouteAdaptationVersion:1,causalOpponentSequenceVersion:1,
+    causalFirstDefenderDecisionVersion:1});
+  const old={...s,causalFirstDefenderDecisionVersion:undefined};
+  const actual=resolve(s,.99,.99),base=resolve(old,.99,.99);
+  assert.equal(actual.counterplay.pathwayId,route);
+  assert.equal(actual.evidence.firstDefender.choice,"delay");
+  assert.equal(actual.evidence.firstDefender.firstDefenderId,"fd-fixture-st");
+  assert.ok(actual.evidence.firstDefender.delay.escapeProbability<actual.evidence.firstDefender.immediatePress.escapeProbability);
+  assert.equal(actual.xgDeltaAgainst,base.xgDeltaAgainst);
+  const coverDraw=(actual.containmentProbability+base.containmentProbability)/2;
+  assert.equal(resolve(s,.99,coverDraw).status,"contained");
+  assert.equal(resolve(old,.99,coverDraw).status,"escaped");
+  const behind={...s,score:{for:0,against:1}};
+  assert.deepEqual(resolve(behind,.99,.99),resolve({...behind,causalFirstDefenderDecisionVersion:undefined},.99,.99));
+  const played=advanceMatchClock(s).timeline[0];
+  assert.equal(played.tacticalPhase.evidence.firstDefender.choice,"delay");
+  assert.equal(played.tacticalXg,undefined);
+  assert.equal(Math.round((played.expectedGoals.against-played.baselineExpectedGoals.against)*100)/100,played.tacticalPhase.xgDeltaAgainst);
+  console.log("OK: first-defender league profile "+club.clubId+" / "+route+" / 4-3-3");
+}
