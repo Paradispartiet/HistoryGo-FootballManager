@@ -21,7 +21,7 @@
 
 import { calculatePlayerMatchFit } from "./football-fit-engine.js";
 import { sourcedTeamSkillTendencies } from "./football-team-fit-engine.js";
-import { sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer } from "./football-player-stats.js";
+import { sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer, sourcedAerialSkillsForPlayer } from "./football-player-stats.js";
 
 // Fire på benken, tre bytter. Du kan ikke bruke alle — valget skal koste noe.
 export const MAX_SUBSTITUTIONS = 3;
@@ -150,6 +150,7 @@ export function createBenchSnapshot({ benchPlayers, teamFit, tactic, roles = [],
         sourcedRecoverySkills: sourcedRecoverySkillsForPlayer(player),
         sourcedDefensiveReactionSkills: sourcedDefensiveReactionSkillsForPlayer(player),
         sourcedCreativeSkills: sourcedCreativeSkillsForPlayer(player),
+        sourcedAerialSkills: sourcedAerialSkillsForPlayer(player),
         fitBySlot
       };
     });
@@ -346,6 +347,7 @@ export function applySubstitution(session, { outPlayerId, inPlayerId, minute = 0
               ?.sourcedDefensiveReactionSkills || []
           ],
           sourcedCreativeSkills: [...asArray(incoming?.sourcedCreativeSkills)],
+          sourcedAerialSkills: [...asArray(incoming?.sourcedAerialSkills)],
           sourcedMetricBonuses: { ...evaluation.sourcedMetricBonusesAfter },
           // Den som kommer inn har egen friskhet, aldri den utbyttede spillerens.
           startFreshness: Number.isFinite(incoming?.startFreshness) ? incoming.startFreshness : undefined,
