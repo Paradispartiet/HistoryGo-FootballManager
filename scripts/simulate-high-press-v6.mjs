@@ -1,7 +1,7 @@
 // Focused deterministic regression for matchday v6's first playable situation.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sourcedAerialSkillsForPlayer, createLineupSnapshot } from "../src/football-player-stats.js";
+import { sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, createLineupSnapshot } from "../src/football-player-stats.js";
 import { resolveHighPressBuildUp, annotateHighPressBuildUpChances }
   from "../src/football-matchday-high-press-v6.js";
 import { advanceMatchClock, finalizeMatchdaySession }
@@ -399,3 +399,53 @@ try{
   assert.equal(flickPeriod.tacticalXg,undefined);
 }finally{Math.random=roll;}
 console.log("OK: direct flick-on, heading provenance, alternative roles, legacy and single-phase xG");
+
+
+// v3: patient build-up can retain possession rather than force a chance.
+const retentionXI=meetingXI.map(p=>p.playerId==="st"?
+  {...p,matchScore:90,sourcedHoldUpSkills:["hold_up_play"]}:
+  p.playerId==="dm"?{...p,matchScore:90}:p.playerId==="lw"?{...p,matchScore:10}:p);
+const retentionSession={...meetingSession,causalMeetingForwardDecisionVersion:3,
+  lineupSnapshot:retentionXI,score:{for:1,against:0}};
+let retainDraws=0;
+const retained=resolveHighPressBuildUp(retentionSession,{rng:()=>{retainDraws++;return .01;}});
+assert.equal(retainDraws,1);
+assert.equal(retained.status,"retained");
+assert.equal(retained.side,null);
+assert.equal(retained.evidence.meetingForward.version,3);
+assert.equal(retained.evidence.meetingForward.choice,"shield_and_recycle");
+assert.equal(retained.evidence.meetingForward.receiverId,"dm");
+assert.equal(retained.xgDeltaFor,0);
+assert.equal(retained.xgDeltaAgainst,0);
+assert.deepEqual(annotateHighPressBuildUpChances(existing,retained),existing);
+const retainFailure=resolveHighPressBuildUp(retentionSession,{rng:()=>.99});
+assert.equal(retainFailure.status,"turnover");
+assert.equal(retainFailure.side,"against");
+assert.equal(retainFailure.xgDeltaFor,0);
+assert.equal(retainFailure.xgDeltaAgainst,.04);
+assert.match(retainFailure.cause,/skjerming/);
+for(const fallback of [
+  {...retentionSession,score:{for:0,against:1}},
+  {...retentionSession,score:undefined},
+  {...retentionSession,lineupSnapshot:retentionXI.map(p=>p.playerId==="st"?{...p,sourcedHoldUpSkills:[]}:p)},
+  {...retentionSession,lineupSnapshot:retentionXI.map(p=>["dm","cm"].includes(p.playerId)?{...p,roleId:"pressing_midfielder"}:p)},
+  {...retentionSession,opponent:unknownBrann},
+  {...retentionSession,selectedTacticId:"central_possession_4231",tacticSnapshot:{id:"central_possession_4231"}},
+  {...retentionSession,lineupSnapshot:retentionXI.map(p=>p.playerId==="lw"?{...p,matchScore:100}:p)}
+]){
+  assert.deepEqual(resolveHighPressBuildUp(fallback,{rng:()=>.42}),
+    resolveHighPressBuildUp({...fallback,causalMeetingForwardDecisionVersion:2},{rng:()=>.42}));
+}
+assert.equal(resolveHighPressBuildUp({...retentionSession,causalMeetingForwardDecisionVersion:2},{rng:()=>.01}).status,"breakthrough");
+assert.deepEqual(sourcedHoldUpSkillsForPlayer({strengths:["hold_up_play"],attributes:{provenance:{hold_up_play:"belagt"}}}),["hold_up_play"]);
+assert.deepEqual(sourcedHoldUpSkillsForPlayer({strengths:["hold_up_play"],attributes:{provenance:{}}}),[]);
+try{
+  Math.random=()=>.01;
+  const period=advanceMatchClock(retentionSession).timeline[0];
+  assert.equal(period.tacticalPhase.status,"retained");
+  assert.equal(period.tacticalPhase.transition,undefined);
+  assert.equal(period.expectedGoals.for,period.baselineExpectedGoals.for);
+  assert.equal(period.expectedGoals.against,period.baselineExpectedGoals.against);
+  assert.equal(period.tacticalXg,undefined);
+}finally{Math.random=roll;}
+console.log("OK: meeting-forward v3 retention, provenance, score, support and no extra xG");
