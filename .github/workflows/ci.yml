@@ -194,6 +194,7 @@ jobs:
           node scripts/simulate-manager-football-learning-loop-v1.mjs
           npm run sim:role-familiarity
           npm run sim:league-season
+          npm run sim:meeting-forward-real-lineups
           npm run sim:mode-isolation
           npm run sim:player-identity-migration
           npm run sim:first-time
