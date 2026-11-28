@@ -1,4 +1,4 @@
-import { createLineupSnapshot, attributeGoal, createMatchPlayerStats, sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer } from "./football-player-stats.js";
+import { createLineupSnapshot, attributeGoal, createMatchPlayerStats, sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer, sourcedAerialSkillsForPlayer } from "./football-player-stats.js";
 import { applySubstitution, aggregateSourcedMetricBonuses, createBenchSnapshot, playedPlayersFor, sourcedMetricBonusesForAssignment } from "./football-substitutions.js";
 import { evaluateTrainingDecisionSupport } from "./football-training-week.js";
 import { buildMatchExplanation } from "./football-match-explanation-engine.js";
@@ -1815,6 +1815,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalTransitionsVersion: 1,
     // New matches only: compare documented support roles before the same high-press phase.
     causalMeetingForwardDecisionVersion: 2,
+    causalDirectFlickVersion: 1,
     // Activate causal compact-block actions only for newly started matches.
     causalCompactBlockVersion: 1,
     // Only new matches opt in to pre-chance pressing/escape sequences.
@@ -2063,6 +2064,7 @@ export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamF
         sourcedRecoverySkills: sourcedRecoverySkillsForPlayer(assignments[i].player),
         sourcedDefensiveReactionSkills: sourcedDefensiveReactionSkillsForPlayer(assignments[i].player),
         sourcedCreativeSkills: sourcedCreativeSkillsForPlayer(assignments[i].player),
+        sourcedAerialSkills: sourcedAerialSkillsForPlayer(assignments[i].player),
         sourcedMetricBonuses: sourcedMetricBonusesForAssignment(assignments[i], nextPlan)
       }));
       const activeBonuses = aggregateSourcedMetricBonuses(updatedLineup);
