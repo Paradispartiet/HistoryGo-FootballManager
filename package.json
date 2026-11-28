@@ -14,7 +14,7 @@
     "audit:historical-opponents": "node scripts/audit-historical-opponents.mjs",
     "sim:matchday": "node scripts/simulate-matchday-v02.mjs",
     "audit:meeting-forward-league-coverage": "node scripts/audit-meeting-forward-league-coverage.mjs",
-    "sim:high-press-v6": "node scripts/simulate-high-press-v6.mjs && npm run audit:meeting-forward-league-coverage",
+    "sim:high-press-v6": "node scripts/simulate-high-press-v6.mjs",
     "sim:turnovers-v6": "node scripts/simulate-turnovers-v6.mjs",
     "sim:compact-block-v6": "node scripts/simulate-compact-block-v6.mjs",
     "sim:own-press-v6": "node scripts/simulate-own-press-v6.mjs",
