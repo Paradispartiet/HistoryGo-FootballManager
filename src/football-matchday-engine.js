@@ -1823,6 +1823,9 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalFirstDefenderDecisionVersion: 1,
     causalFirstDefenderSteeringVersion: 1,
     causalDefensiveTriangleVersion: 1,
+    causalFirstDefenderDuelVersion: 1,
+    causalCollectivePressTriggerVersion: 1,
+    causalCollectiveRestPressVersion: 1,
     // v7.1: new matches can adapt a KNOWN switch-play route after an
     // evidenced opponent reaction; existing saves retain their prior logic.
     causalOpponentFlankAdaptationVersion: 1,
