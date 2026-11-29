@@ -180,6 +180,19 @@ function ensureTacticsSelectors() {
       })
     }),
     createSelectedField({
+      label: "Markeringsforsvar",
+      valueId: "teamSelectedMarkingSystem",
+      actionId: "teamChangeMarkingSystem",
+      actionLabel: "Endre markering",
+      onOpen: (trigger) => openManagerTeamChoiceDrawer({
+        source: form,
+        title: "Formasjon og kampplan",
+        eyebrow: "Lag · Oppstilling",
+        detail: "Velg markeringsforsvar sammen med formasjon og kampplan.",
+        trigger
+      })
+    }),
+    createSelectedField({
       label: "Kampplan",
       valueId: "teamSelectedTactic",
       actionId: "teamChangeTactic",
@@ -376,6 +389,7 @@ function syncSelectedState() {
   const systemTactic = document.getElementById("teamSystemTactic");
   setTextIfChanged(formationValue, formation);
   setTextIfChanged(tacticValue, tactic);
+  setTextIfChanged(document.getElementById("teamSelectedMarkingSystem"), selectedOptionLabel(document.getElementById("markingSystemSelect"), "Ikke valgt"));
   setTextIfChanged(systemFormation, formation);
   setTextIfChanged(systemTactic, tactic);
 
@@ -417,7 +431,7 @@ function boot() {
   installSelectedStateContract();
 
   document.addEventListener("change", (event) => {
-    if (event.target?.matches?.("#formationSelect, #tacticSelect")) queueMicrotask(syncSelectedState);
+    if (event.target?.matches?.("#formationSelect, #tacticSelect, #markingSystemSelect")) queueMicrotask(syncSelectedState);
   });
   document.addEventListener("click", (event) => {
     if (event.target?.closest?.("#lineupSlots, #lineupPlayerChoices, #lineupRoleChoices, #trainingPrograms, #weeklyTrainingOptions, #individualTrainingPicker")) {
