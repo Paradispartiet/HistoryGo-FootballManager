@@ -164,7 +164,7 @@ function ensureTacticsSelectors() {
 
   const state = node("section", "manager-team-selected-state manager-team-tactics-selected");
   state.id = "teamTacticsSelectedState";
-  state.setAttribute("aria-label", "Valgt formasjon og kampplan");
+  state.setAttribute("aria-label", "Valgt formasjon, kampplan og markeringsforsvar");
   state.append(
     createSelectedField({
       label: "Formasjon",
@@ -180,19 +180,6 @@ function ensureTacticsSelectors() {
       })
     }),
     createSelectedField({
-      label: "Markeringsforsvar",
-      valueId: "teamSelectedMarkingSystem",
-      actionId: "teamChangeMarkingSystem",
-      actionLabel: "Endre markering",
-      onOpen: (trigger) => openManagerTeamChoiceDrawer({
-        source: form,
-        title: "Formasjon og kampplan",
-        eyebrow: "Lag · Oppstilling",
-        detail: "Velg markeringsforsvar sammen med formasjon og kampplan.",
-        trigger
-      })
-    }),
-    createSelectedField({
       label: "Kampplan",
       valueId: "teamSelectedTactic",
       actionId: "teamChangeTactic",
@@ -202,6 +189,19 @@ function ensureTacticsSelectors() {
         title: "Formasjon og kampplan",
         eyebrow: "Lag · Oppstilling",
         detail: "Formasjon og kampplan bruker de eksisterende taktikkdataene. Ingenting er fjernet; alternativene er flyttet ut av hovedscenen.",
+        trigger
+      })
+    }),
+    createSelectedField({
+      label: "Markeringsforsvar",
+      valueId: "teamSelectedMarkingSystem",
+      actionId: "teamChangeMarkingSystem",
+      actionLabel: "Endre markering",
+      onOpen: (trigger) => openManagerTeamChoiceDrawer({
+        source: form,
+        title: "Formasjon og kampplan",
+        eyebrow: "Lag · Oppstilling",
+        detail: "Velg markeringsforsvar sammen med formasjon og kampplan.",
         trigger
       })
     })
