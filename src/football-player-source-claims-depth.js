@@ -3194,3 +3194,33 @@ export function applySourceDepthClaimsToPlayer(player) {
 export function applySourceDepthClaims(players) {
   return (Array.isArray(players) ? players : []).map(applySourceDepthClaimsToPlayer);
 }
+
+
+// Additional documented career skills on already populated profiles.
+// Kept separate from the fill-empty register above; only append explicitly
+// evidenced skills, never overwrite values, positions or earlier claims.
+export const SOURCE_DEPTH_ADDITIONS = Object.freeze([
+  Object.freeze({
+    playerId: "age_hareide", careerContext: "Molde and playing career, 1970–1987",
+    strengths: Object.freeze(["marking","tackling","heading","duels"]),
+    source: "https://snl.no/%C3%85ge_Hareide", sourceKind: "encyclopedia",
+    claim: "SNL (Holm/Sundby), Karriere som spiller: «taklings- og hodesterk duell- og markeringsspiller». Describes his playing career, not his later coaching work."
+  }),
+  Object.freeze({
+    playerId: "bjorn_inge_utvik", careerContext: "Sogndal, 2014, age 18",
+    strengths: Object.freeze(["marking","pace","aggression","leadership"]),
+    source: "https://www.aftenbladet.no/sport/i/aw255E/se-opp-for-disse-talentene", sourceKind: "press",
+    claim: "Endre Romøren (Sogn Avis), in the Sogndal section: «markeringssterk, rask og aggressiv»; also says he directed teammates. Career evidence at age 18, not an assessment of his Sarpsborg period."
+  })
+]);
+const ADDITIONS_BY_ID=new Map(SOURCE_DEPTH_ADDITIONS.map(record=>[record.playerId,record]));
+export function applySourceDepthAdditionsToPlayer(player){
+  const record=ADDITIONS_BY_ID.get(player?.id);
+  if(!record)return player;
+  const strengths=Array.isArray(player.strengths)?player.strengths:[];
+  const merged=[...new Set([...strengths,...record.strengths])];
+  return merged.length===strengths.length?player:{...player,strengths:merged};
+}
+export function applySourceDepthAdditions(players){
+  return (Array.isArray(players)?players:[]).map(applySourceDepthAdditionsToPlayer);
+}
