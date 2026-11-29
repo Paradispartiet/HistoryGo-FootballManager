@@ -303,6 +303,12 @@
       "symbol": "resolveCollectiveSideShift",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Eksplisitt ballnær forskyvning og separat sikring av bakre stolpe i eksisterende spillvending/innleggsfase. Én trekning, to eksisterende porter."
+    },
+    "RH": {
+      "file": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveDefensiveRunnerHandoff",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Eksplisitt overlevering av scenarioløper fra stopper til motsatt back; tidsluke og mottakerbekreftelse påvirker eksisterende bokseksponering uten dobbeltstraff."
     }
   },
   "entries": [
@@ -344,10 +350,11 @@
         "A",
         "G",
         "L",
-        "X"
+        "X",
+        "RH"
       ],
-      "implemented": "Dokumentert marking/tackling kan påvirke tidsbruk ved relevante oppgaver; løps- og boksdekning påvirker sjansevindu.",
-      "nextCheck": "Undersøk markeringstetthet, forsvarstriangel og bytte mellom rom- og mannsansvar. Ingen bevis for komplett markeringsmodell."
+      "implemented": "Dokumentert marking/tackling kan påvirke tidsbruk ved relevante oppgaver; løps- og boksdekning påvirker sjansevindu. Scenariobundet overlevering av løper fra sentral boks til bakre stolpe er foreslått; CI gjenstår.",
+      "nextCheck": "Bekreft CI og faktisk aktivering; undersøk valgbare sone-/mannsorienterte ansvar og andre overleveringssituasjoner."
     },
     {
       "id": "blocking",

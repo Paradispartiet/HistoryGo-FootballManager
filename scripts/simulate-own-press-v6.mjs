@@ -2902,3 +2902,64 @@ assert.equal(shiftClock.timeline[0].tacticalPhase.evidence.collectiveSideShift.f
 assert.equal(shiftClock.timeline[0].tacticalXg,undefined);
 assert.equal(Math.round((shiftClock.timeline[0].expectedGoals.against-shiftClock.timeline[0].baselineExpectedGoals.against)*100)/100,shiftClock.timeline[0].tacticalPhase.xgDeltaAgainst);
 console.log("OK: coordinated side shift and far post cover, mirrored roles, independent gates, one draw");
+
+
+// A runner can be unmarked despite both backs reaching their zones on time.
+// The receiving defender must acknowledge and take over before release.
+const handoffXI=glimtLineup.map(p=>({...p,sourcedDefensiveReactionSkills:["positioning","marking"]}));
+const handoffCB=handoffXI.find(p=>p.position==="CB");
+const runnerHandoffFixture=(flank="left",takeover=2.4,acknowledged=true,farTime=2)=>{
+  const base=shiftFixture(flank,1,1,farTime);
+  const far=flank==="left"?shiftRight:shiftLeft;
+  return {...base,lineupSnapshot:handoffXI,causalDefensiveRunnerHandoffVersion:1,
+    opponent:{...base.opponent,tacticalBehaviour:{...base.opponent.tacticalBehaviour,
+      runnerHandoffCue:{basis:"authored_scenario",pattern:"central_switch_early_cross",
+        targetFlank:flank,fromZone:"central_box",toZone:"far_post",
+        scenarioRunnerId:"scenario-far-post-runner",fromDefenderId:handoffCB.playerId,
+        toDefenderId:far.playerId,releaseSeconds:2.5,takeoverSeconds:takeover,
+        receiverAcknowledged:acknowledged}}}};
+};
+const handoffGood=runnerHandoffFixture();
+const handoffLate=runnerHandoffFixture("left",2.8);
+const handoffSilent=runnerHandoffFixture("left",2.4,false);
+const handoffRun=(s,draw=.19)=>resolveOpponentSwitchCrossSequence(s,{rng:()=>draw});
+const hg=handoffRun(handoffGood),hl=handoffRun(handoffLate),hs=handoffRun(handoffSilent);
+assert.equal(hg.evidence.runnerHandoff.status,"continuous");
+assert.equal(hl.evidence.runnerHandoff.status,"uncovered");
+assert.equal(hl.evidence.runnerHandoff.gapSeconds,.3);
+assert.equal(hs.evidence.runnerHandoff.status,"uncovered");
+assert.equal(hs.evidence.runnerHandoff.gapSeconds,0);
+assert.equal(hg.evidence.crossProbability,.396);
+assert.equal(hl.evidence.crossProbability,hg.evidence.crossProbability);
+assert.equal(hg.evidence.conditionalBoxProbability,.428);
+assert.equal(hl.evidence.conditionalBoxProbability,.528);
+assert.equal(hs.evidence.conditionalBoxProbability,.528);
+assert.equal(hg.status,"box_contained");
+assert.equal(hl.status,"breakthrough");
+assert.equal(hs.status,"breakthrough");
+const mirroredHandoff=handoffRun(runnerHandoffFixture("right"));
+assert.equal(mirroredHandoff.evidence.runnerHandoff.toDefenderId,shiftLeft.playerId);
+assert.equal(mirroredHandoff.probability,hg.probability);
+const alreadyLate=handoffRun(runnerHandoffFixture("left",3.8,false,3.5));
+assert.equal(alreadyLate.evidence.runnerHandoff,undefined);
+assert.equal(alreadyLate.evidence.conditionalBoxProbability,.528);
+assert.equal(handoffRun(handoffLate,.99).evidence.runnerHandoff,undefined);
+const hCue=handoffGood.opponent.tacticalBehaviour.runnerHandoffCue;
+const replaceHandoff=cue=>({...handoffGood,opponent:{...handoffGood.opponent,tacticalBehaviour:{...handoffGood.opponent.tacticalBehaviour,runnerHandoffCue:cue}}});
+for(const s of [
+  replaceHandoff(undefined),
+  replaceHandoff({...hCue,fromDefenderId:shiftPivot.playerId}),
+  replaceHandoff({...hCue,takeoverSeconds:1}),
+  replaceHandoff({...hCue,releaseSeconds:3.5}),
+  replaceHandoff({...hCue,targetFlank:"right"}),
+  replaceHandoff({...hCue,scenarioRunnerId:""}),
+  {...handoffGood,lineupSnapshot:handoffXI.map(p=>p.playerId===handoffCB.playerId?{...p,sourcedDefensiveReactionSkills:[]}:p)}
+]){
+  assert.deepEqual(handoffRun(s),handoffRun({...s,causalDefensiveRunnerHandoffVersion:undefined}));
+}
+let handoffDraws=0;
+resolveOpponentSwitchCrossSequence(handoffLate,{rng:()=>{handoffDraws++;return .19;}});
+assert.equal(handoffDraws,1);
+assert.equal(hl.xgDeltaAgainst,.07);
+assert.equal(hg.xgDeltaAgainst,-.02);
+console.log("OK: runner handoff continuity, acknowledgement, mirrored zones and no double penalty");
