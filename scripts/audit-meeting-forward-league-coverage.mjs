@@ -30,12 +30,21 @@ function skills(p) {
     retain: arr(p.strengths).includes("hold_up_play") && p.attributes?.provenance?.hold_up_play === "belagt"
   };
 }
+// Readiness for a future receiving model, NOT an observed body angle or scan.
+const receivingTokens = ["first_touch","vision","game_reading","anticipation","composure","decisions","balance","agility"];
+function receiving(p) {
+  const direct = receivingTokens.filter(k=>arr(p.strengths).includes(k) && p.attributes?.provenance?.[k] === "belagt");
+  const firstTouch = direct.includes("first_touch");
+  const perceptionCue = ["vision","game_reading","anticipation"].some(k=>direct.includes(k));
+  return {direct,firstTouch,perceptionCue,combined:firstTouch&&perceptionCue};
+}
 function inspect(pool) {
   const strikers = pool.map(p => byId.get(typeof p === "string" ? p : p.id)).filter(p => p && eligible(p));
   const rows = strikers.map(p => ({ id: p.id, name: p.name, ...skills(p),
-    preferredRoles: arr(p.preferredRoles) }));
+    preferredRoles: arr(p.preferredRoles), receiving: receiving(p) }));
   return { strikers: rows.length, turn: rows.filter(p => p.turn),
-    flick: rows.filter(p => p.flick), retain: rows.filter(p => p.retain) };
+    flick: rows.filter(p => p.flick), retain: rows.filter(p => p.retain),
+    receiving: rows.filter(p=>p.receiving.direct.length>0).map(p=>({id:p.id,name:p.name,...p.receiving})) };
 }
 function pressing(p) {
   const t = p.styleTraits;
@@ -63,8 +72,11 @@ for (const c of clubRows) for (const scope of [c.playablePool, c.noVisitBaseSqua
     assert.ok(scope[action].every(p => skills(byId.get(p.id))[action]));
   }
 }
+const receivingCoverage = scope => Object.fromEntries(["firstTouch","perceptionCue","combined"].map(key=>
+  [key,clubRows.filter(c=>c[scope].receiving.some(p=>p[key])).length]));
 const summary = {
   clubs: clubRows.length,
+  receivingClubCoverage: {playablePool:receivingCoverage("playablePool"),noVisitBaseSquad:receivingCoverage("noVisitBaseSquad")},
   opponentsWithPressAndCover: opponentRows.filter(p => p.pressPhase && p.knownCover).map(p => p.id),
   opponentsWithPressCoverAndHighLine: opponentRows.filter(p => p.pressPhase && p.knownCover && p.highLine).map(p => p.id),
   playableClubCoverage: Object.fromEntries(["turn", "flick", "retain"].map(action =>

@@ -2778,3 +2778,188 @@ for(const variant of [
   assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalFalsePressVersion:undefined},.99,.99));
 }
 console.log("OK: false press invitation, opponent refusal, trap success/failure and single phase");
+
+
+// One-level defensive line choice uses the actual Rosenborg run pattern,
+// with synthetic ball-pressure cues and source-skilled defensive players.
+const lineXI=glimtLineup.map(p=>p.position==="CB"?{...p,sourcedDefensiveReactionSkills:["positioning"]}:p);
+const lineFixture=(ballPressure,primaryThreat,line="medium")=>({...runFixture,
+  lineupSnapshot:lineXI,causalDynamicDefensiveLineVersion:1,
+  tacticSnapshot:{id:"wide_fast_433",defensiveLine:line},
+  opponent:{...rbkOpponent,tacticalBehaviour:{...rbkOpponent.tacticalBehaviour,
+    defensiveLineCue:{basis:"authored_scenario",pattern:"coordinated_433_breakthrough",ballPressure,primaryThreat}}}});
+const lineRun=(s,draw=.99)=>resolveOpponentRunSequence(s,{rng:()=>draw});
+const stepFixture=lineFixture("closed","between_lines");
+const dropFixture=lineFixture("open","depth");
+const holdFixture=lineFixture("open","between_lines");
+const stepLine=lineRun(stepFixture),dropLine=lineRun(dropFixture),holdLine=lineRun(holdFixture);
+const baseLine=lineRun({...stepFixture,causalDynamicDefensiveLineVersion:undefined});
+assert.equal(stepLine.evidence.dynamicLine.choice,"step_up");
+assert.equal(stepLine.evidence.dynamicLine.effectiveLine,"medium_high");
+assert.equal(dropLine.evidence.dynamicLine.choice,"drop");
+assert.equal(dropLine.evidence.dynamicLine.effectiveLine,"medium_low");
+assert.equal(holdLine.evidence.dynamicLine.choice,"hold");
+assert.equal(holdLine.probability,baseLine.probability);
+assert.ok(stepLine.evidence.dynamicLine.depthChange>0);
+assert.ok(stepLine.evidence.dynamicLine.betweenLinesChange<0);
+assert.ok(dropLine.evidence.dynamicLine.depthChange<0);
+assert.ok(dropLine.evidence.dynamicLine.betweenLinesChange>0);
+assert.ok(stepLine.probability<baseLine.probability);
+assert.ok(dropLine.probability<baseLine.probability);
+assert.equal(stepLine.evidence.defensiveLine,"medium");
+assert.equal(stepFixture.tacticSnapshot.defensiveLine,"medium");
+assert.equal(lineRun(lineFixture("closed","between_lines","high")).evidence.dynamicLine.choice,"hold");
+assert.equal(lineRun(lineFixture("open","depth","low")).evidence.dynamicLine.choice,"hold");
+const lineDraw=(stepLine.probability+baseLine.probability)/2;
+assert.equal(lineRun(stepFixture,lineDraw).status,"contained");
+assert.equal(lineRun({...stepFixture,causalDynamicDefensiveLineVersion:undefined},lineDraw).status,"breakthrough");
+assert.equal(lineRun(stepFixture,0).xgDeltaAgainst,.06);
+assert.equal(lineRun(stepFixture,.99).xgDeltaAgainst,-.03);
+let lineDraws=0;
+resolveOpponentRunSequence(stepFixture,{rng:()=>{lineDraws++;return .99;}});
+assert.equal(lineDraws,1);
+for(const variant of [
+  {...stepFixture,lineupSnapshot:lineXI.map(p=>p.position==="CB"?{...p,sourcedDefensiveReactionSkills:[]}:p)},
+  {...stepFixture,lineupSnapshot:lineXI.map(p=>p.position==="DM"?{...p,roleId:"deep_playmaker"}:p)},
+  {...stepFixture,opponent:rbkOpponent},
+  lineFixture("unknown","depth"),
+  {...stepFixture,score:undefined},
+  {...stepFixture,lineupSnapshot:lineXI.map(p=>p.position==="LB"?{...p,matchScore:60}:p)}
+]){
+  assert.deepEqual(lineRun(variant),lineRun({...variant,causalDynamicDefensiveLineVersion:undefined}));
+}
+const lineClock=advanceMatchClock({...stepFixture,id:"dynamic-line-clock"});
+assert.equal(lineClock.timeline[0].tacticalPhase.evidence.dynamicLine.choice,"step_up");
+assert.equal(lineClock.timeline[0].tacticalXg,undefined);
+assert.equal(Math.round((lineClock.timeline[0].expectedGoals.against-lineClock.timeline[0].baselineExpectedGoals.against)*100)/100,lineClock.timeline[0].tacticalPhase.xgDeltaAgainst);
+assert.equal(lineClock.tacticSnapshot.defensiveLine,"medium");
+console.log("OK: dynamic line step/drop/hold, space tradeoff, one terminal draw and clock integration");
+
+
+// Side shift: independent ball-side closure and far-post cover in the
+// existing switch/cross sequence. Explicit fictional timing cues.
+const shiftLeft=glimtLineup.find(p=>p.position==="LB");
+const shiftRight=glimtLineup.find(p=>p.position==="RB");
+const shiftPivot=glimtLineup.find(p=>p.position==="DM");
+const shiftFixture=(flank="left",nearTime=1,screenTime=1,farTime=2)=> {
+  const near=flank==="left"?shiftLeft:shiftRight,far=flank==="left"?shiftRight:shiftLeft;
+  return {...godsetFixture,causalCollectiveSideShiftVersion:1,
+    opponent:{...godsetOpponent,tacticalBehaviour:{...godsetOpponent.tacticalBehaviour,
+      sideShiftCue:{basis:"authored_scenario",pattern:"central_switch_early_cross",
+        coordinateFrame:"defending_goal_y0_right_xmax",targetFlank:flank,farPostRunner:true,
+        nearDefenderId:near.playerId,farDefenderId:far.playerId,screenId:shiftPivot.playerId,
+        deliveryDeadlineSeconds:2,farPostDeadlineSeconds:3,
+        arrivalSecondsByPlayerId:{[near.playerId]:nearTime,[far.playerId]:farTime,[shiftPivot.playerId]:screenTime}}}}};
+};
+const shiftRun=(s,draw=.99)=>resolveOpponentSwitchCrossSequence(s,{rng:()=>draw});
+const goodShift=shiftRun(shiftFixture());
+const lateNear=shiftRun(shiftFixture("left",2.5,1,2));
+const lateScreen=shiftRun(shiftFixture("left",1,2.5,2));
+const lateFar=shiftRun(shiftFixture("left",1,1,3.5));
+const lateBoth=shiftRun(shiftFixture("left",2.5,1,3.5));
+assert.equal(goodShift.evidence.collectiveSideShift.deliveryStatus,"coordinated");
+assert.equal(goodShift.evidence.collectiveSideShift.farPostStatus,"covered");
+assert.equal(goodShift.evidence.crossProbability,.396);
+assert.equal(goodShift.evidence.conditionalBoxProbability,.428);
+assert.equal(lateNear.evidence.crossProbability,.516);
+assert.equal(lateScreen.evidence.crossProbability,.516);
+assert.equal(lateNear.evidence.conditionalBoxProbability,.428);
+assert.equal(lateFar.evidence.crossProbability,.396);
+assert.equal(lateFar.evidence.conditionalBoxProbability,.528);
+assert.equal(lateBoth.evidence.crossProbability,.516);
+assert.equal(lateBoth.evidence.conditionalBoxProbability,.528);
+const mirroredShift=shiftRun(shiftFixture("right"));
+assert.equal(mirroredShift.evidence.collectiveSideShift.nearDefenderId,shiftRight.playerId);
+assert.equal(mirroredShift.evidence.collectiveSideShift.farDefenderId,shiftLeft.playerId);
+assert.equal(mirroredShift.probability,goodShift.probability);
+assert.equal(shiftRun(shiftFixture(),.45).status,"wide_contained");
+assert.equal(shiftRun(shiftFixture("left",2.5),.45).status,"box_contained");
+assert.equal(shiftRun(shiftFixture(),.19).status,"box_contained");
+assert.equal(shiftRun(shiftFixture("left",1,1,3.5),.19).status,"breakthrough");
+const shiftValid=shiftFixture();
+const shiftCue=shiftValid.opponent.tacticalBehaviour.sideShiftCue;
+const replaceShiftCue=cue=>({...shiftValid,opponent:{...shiftValid.opponent,tacticalBehaviour:{...shiftValid.opponent.tacticalBehaviour,sideShiftCue:cue}}});
+for(const s of [
+  {...shiftValid,causalCollectiveSideShiftVersion:undefined},
+  replaceShiftCue(undefined),
+  replaceShiftCue({...shiftCue,targetFlank:"unknown"}),
+  replaceShiftCue({...shiftCue,farDefenderId:shiftLeft.playerId}),
+  replaceShiftCue({...shiftCue,farPostRunner:false}),
+  replaceShiftCue({...shiftCue,farPostDeadlineSeconds:1}),
+  replaceShiftCue({...shiftCue,arrivalSecondsByPlayerId:{}}),
+  {...shiftValid,lineupSnapshot:glimtLineup.map(p=>p.position==="RB"?{...p,roleId:"overlapping_fullback"}:p)}
+]){
+  const legacy={...s,causalCollectiveSideShiftVersion:undefined};
+  assert.deepEqual(shiftRun(s),shiftRun(legacy));
+}
+let shiftDraws=0;
+const shiftDrawPhase=resolveOpponentSwitchCrossSequence(shiftValid,{rng:()=>{shiftDraws++;return .1;}});
+assert.equal(shiftDraws,1);
+assert.equal(shiftDrawPhase.evidence.eventCount,1);
+const shiftClock=advanceMatchClock({...shiftValid,id:"side-shift-clock"});
+assert.equal(shiftClock.timeline[0].tacticalPhase.situation,"opponent_switch_cross");
+assert.equal(shiftClock.timeline[0].tacticalPhase.evidence.collectiveSideShift.farPostStatus,"covered");
+assert.equal(shiftClock.timeline[0].tacticalXg,undefined);
+assert.equal(Math.round((shiftClock.timeline[0].expectedGoals.against-shiftClock.timeline[0].baselineExpectedGoals.against)*100)/100,shiftClock.timeline[0].tacticalPhase.xgDeltaAgainst);
+console.log("OK: coordinated side shift and far post cover, mirrored roles, independent gates, one draw");
+
+
+// A runner can be unmarked despite both backs reaching their zones on time.
+// The receiving defender must acknowledge and take over before release.
+const handoffXI=glimtLineup.map(p=>({...p,sourcedDefensiveReactionSkills:["positioning","marking"]}));
+const handoffCB=handoffXI.find(p=>p.position==="CB");
+const runnerHandoffFixture=(flank="left",takeover=2.4,acknowledged=true,farTime=2)=>{
+  const base=shiftFixture(flank,1,1,farTime);
+  const far=flank==="left"?shiftRight:shiftLeft;
+  return {...base,lineupSnapshot:handoffXI,causalDefensiveRunnerHandoffVersion:1,
+    opponent:{...base.opponent,tacticalBehaviour:{...base.opponent.tacticalBehaviour,
+      runnerHandoffCue:{basis:"authored_scenario",pattern:"central_switch_early_cross",
+        targetFlank:flank,fromZone:"central_box",toZone:"far_post",
+        scenarioRunnerId:"scenario-far-post-runner",fromDefenderId:handoffCB.playerId,
+        toDefenderId:far.playerId,releaseSeconds:2.5,takeoverSeconds:takeover,
+        receiverAcknowledged:acknowledged}}}};
+};
+const handoffGood=runnerHandoffFixture();
+const handoffLate=runnerHandoffFixture("left",2.8);
+const handoffSilent=runnerHandoffFixture("left",2.4,false);
+const handoffRun=(s,draw=.19)=>resolveOpponentSwitchCrossSequence(s,{rng:()=>draw});
+const hg=handoffRun(handoffGood),hl=handoffRun(handoffLate),hs=handoffRun(handoffSilent);
+assert.equal(hg.evidence.runnerHandoff.status,"continuous");
+assert.equal(hl.evidence.runnerHandoff.status,"uncovered");
+assert.equal(hl.evidence.runnerHandoff.gapSeconds,.3);
+assert.equal(hs.evidence.runnerHandoff.status,"uncovered");
+assert.equal(hs.evidence.runnerHandoff.gapSeconds,0);
+assert.equal(hg.evidence.crossProbability,.396);
+assert.equal(hl.evidence.crossProbability,hg.evidence.crossProbability);
+assert.equal(hg.evidence.conditionalBoxProbability,.428);
+assert.equal(hl.evidence.conditionalBoxProbability,.528);
+assert.equal(hs.evidence.conditionalBoxProbability,.528);
+assert.equal(hg.status,"box_contained");
+assert.equal(hl.status,"breakthrough");
+assert.equal(hs.status,"breakthrough");
+const mirroredHandoff=handoffRun(runnerHandoffFixture("right"));
+assert.equal(mirroredHandoff.evidence.runnerHandoff.toDefenderId,shiftLeft.playerId);
+assert.equal(mirroredHandoff.probability,hg.probability);
+const alreadyLate=handoffRun(runnerHandoffFixture("left",3.8,false,3.5));
+assert.equal(alreadyLate.evidence.runnerHandoff,undefined);
+assert.equal(alreadyLate.evidence.conditionalBoxProbability,.528);
+assert.equal(handoffRun(handoffLate,.99).evidence.runnerHandoff,undefined);
+const hCue=handoffGood.opponent.tacticalBehaviour.runnerHandoffCue;
+const replaceHandoff=cue=>({...handoffGood,opponent:{...handoffGood.opponent,tacticalBehaviour:{...handoffGood.opponent.tacticalBehaviour,runnerHandoffCue:cue}}});
+for(const s of [
+  replaceHandoff(undefined),
+  replaceHandoff({...hCue,fromDefenderId:shiftPivot.playerId}),
+  replaceHandoff({...hCue,takeoverSeconds:1}),
+  replaceHandoff({...hCue,releaseSeconds:3.5}),
+  replaceHandoff({...hCue,targetFlank:"right"}),
+  replaceHandoff({...hCue,scenarioRunnerId:""}),
+  {...handoffGood,lineupSnapshot:handoffXI.map(p=>p.playerId===handoffCB.playerId?{...p,sourcedDefensiveReactionSkills:[]}:p)}
+]){
+  assert.deepEqual(handoffRun(s),handoffRun({...s,causalDefensiveRunnerHandoffVersion:undefined}));
+}
+let handoffDraws=0;
+resolveOpponentSwitchCrossSequence(handoffLate,{rng:()=>{handoffDraws++;return .19;}});
+assert.equal(handoffDraws,1);
+assert.equal(hl.xgDeltaAgainst,.07);
+assert.equal(hg.xgDeltaAgainst,-.02);
+console.log("OK: runner handoff continuity, acknowledgement, mirrored zones and no double penalty");
