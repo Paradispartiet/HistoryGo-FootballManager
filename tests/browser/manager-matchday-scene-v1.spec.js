@@ -958,14 +958,20 @@ test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ pag
 test("markeringsforsvar lagres per modus og endres i kampens beslutningspauser", async ({page})=>{
   test.setTimeout(60_000);
   await page.locator('.main-nav [data-tab-target="tactics"]').click();
+  await page.locator("#teamChangeMarkingSystem").click();
   const selector=page.locator("#markingSystemSelect");
   await expect(selector).toBeVisible();
   await expect(selector).toHaveValue("");
   await selector.selectOption("zonal");
   await expect(selector).toHaveValue("zonal");
+  await page.getByRole("button",{name:"Ferdig",exact:true}).click();
+  await expect(page.locator("#teamSelectedMarkingSystem")).toHaveText("Soneforsvar");
   await page.reload();
   await page.locator('.main-nav [data-tab-target="tactics"]').click();
+  await expect(page.locator("#teamSelectedMarkingSystem")).toHaveText("Soneforsvar");
+  await page.locator("#teamChangeMarkingSystem").click();
   await expect(selector).toHaveValue("zonal");
+  await page.getByRole("button",{name:"Ferdig",exact:true}).click();
   await prepareAndOpenPreMatch(page);
   const live=page.locator("#matchdayMarkingSystemSelect");
   await expect(live).toHaveValue("zonal");
