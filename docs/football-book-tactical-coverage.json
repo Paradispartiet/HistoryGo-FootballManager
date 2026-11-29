@@ -255,6 +255,12 @@
       "symbol": "resolveFirstDefenderDecision",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Forsinkelse kontra tidlig gjenvinning ved kjent pasningsutvei, verifisert sikring og kampstilling. Samme eksisterende utfallsporter; ikke målt avstand eller tid."
+    },
+    "FS": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveFirstDefenderSteering",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Styringsforsøk mellom to kjente utveier med positivt verifisert sikring og kildebelagt defensiv ferdighet; samme trekk og eksisterende sikring. Ingen målt kroppsstilling."
     }
   },
   "entries": [
@@ -280,10 +286,11 @@
       "evidence": [
         "P",
         "G",
-        "M"
+        "M",
+        "FS"
       ],
-      "implemented": "Frontpress styrer første oppspill til én side, midtbanefelle inviterer inn sentralt; kjent utvei og sikring påvirker resultat. Dedikert skjerm kan motstå avledning.",
-      "nextCheck": "Kontroller styringsvalg inn/ut av banen betinget av egen sikring, farlig rom, ballførers muligheter og side. Ikke likestill motstanderens utvei med vårt valgte pressmål."
+      "implemented": "Frontpress styrer første oppspill til én side, midtbanefelle inviterer inn sentralt; kjent utvei og sikring påvirker resultat. Dedikert skjerm kan motstå avledning. Foreslått styringsforsøk skiller ønsket korridor fra faktisk valgt utvei; vellykket styring bruker eksisterende bedre sikring, mislykket forsøk beholder motstanderens utvei.",
+      "nextCheck": "Bekreft CI og ligaaktivering. Kontroller faktisk kroppsstilling, ballførerens retning og sikringsgeometri separat."
     },
     {
       "id": "marking",
