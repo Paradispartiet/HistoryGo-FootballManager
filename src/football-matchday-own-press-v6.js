@@ -1,5 +1,6 @@
 import { resolvePressEscapeEvidence } from "./football-live-tactical-exchange.js";
 import { opponentPressWorkload } from "./football-matchday-high-press-v6.js";
+import { tirednessOf } from "./football-substitutions.js";
 
 // Kampmotor v6: own collective pressing versus an opponent's build-up.
 // The outcome of ONE linked chain is priced before period chance generation.
@@ -1588,6 +1589,59 @@ export function resolveCollectivePressTrigger(session,route,counter,escapeEviden
     basis:"authored_collective_cue_and_response_window_not_observed"};
 }
 
+// Rest press is a temporary block decision, not a permanent plan switch.
+// No new fitness state: use existing minutes/freshness and executed phases.
+export function resolveCollectiveRestPress(session,route,counter,escapeEvidence,players,cover,pressProbability,containment) {
+  if(session?.causalCollectiveRestPressVersion!==1||
+    !["front_press","midfield_trap"].includes(route)||
+    !["third_man","switch_play"].includes(counter)||escapeEvidence!=="supported"||
+    !hasVerifiedLineup(session.lineupSnapshot)||!finite(pressProbability)||!finite(containment)||
+    !finite(cover.weakestCoverFit)||cover.weakestCoverFit<65||
+    session.managerPressCounter)return null;
+  const shape=session.opponent?.tacticalBehaviour;
+  if(shape?.pressEscapeTiming!=null||shape?.pressEscapeActionSequence!=null||
+    shape?.firstDefenderDuel!=null||shape?.collectivePressTrigger!=null||
+    shape?.keeperBuildUpPattern!=null)return null;
+  const score=session.score,profile=session.teamFitSnapshot?.tacticalProfile;
+  if(!finite(score?.for)||!finite(score?.against)||score.for<=score.against||score.against<0||
+    !finite(profile?.balanceScore)||profile.balanceScore<70||
+    !finite(profile?.restDefenseScore)||profile.restDefenseScore<70)return null;
+  const history=session.timeline;
+  if(!Array.isArray(history)||history.length<2)return null;
+  const last=history.slice(-2);
+  const activeIds=players.map(p=>p.playerId);
+  if(!last.every((p,i)=>p?.segment===history.length-2+i&&
+    finite(p.range?.from)&&finite(p.range?.to)&&p.range.from>=1&&p.range.to<=90&&p.range.to>=p.range.from&&
+    finite(p.expectedGoals?.for)&&finite(p.expectedGoals?.against)&&
+    p.tacticalPhase?.situation==="our_press_vs_opponent_build_up"&&
+    p.tacticalPhase.route===route&&
+    ["regain","regain_lost","contained","escaped"].includes(p.tacticalPhase.status)&&
+    !p.tacticalPhase.evidence?.restPress&&
+    Array.isArray(p.tacticalPhase.evidence?.support)&&
+    p.tacticalPhase.evidence.support.filter(s=>activeIds.includes(s.playerId)).length>=2)||
+    last[0].range.to>=last[1].range.from)return null;
+  const minute=last[1].range.to;
+  if(minute<45||minute>=90||
+    !players.every(p=>finite(p.startFreshness)&&p.startFreshness>=0&&p.startFreshness<=100&&
+      finite(p.onFrom)&&p.onFrom>=0&&p.onFrom<=minute))return null;
+  const tiredness=players.map(p=>({playerId:p.playerId,minutes:minute-p.onFrom,
+    tiredness:round3(tirednessOf(p,minute))}));
+  const average=tiredness.reduce((sum,p)=>sum+p.tiredness,0)/tiredness.length;
+  if(average<.35)return null;
+  // A protected block gives up early regains and has one containment gate.
+  // Only use if the modeled risk of conceding a breakthrough is no higher.
+  // The .18 transfer represents a lower, compact block in the game, NOT
+  // measured recovery, intensity or a permanent increase in player stamina.
+  const block=clamp(containment+.18,.12,.88);
+  const activeRisk=(1-pressProbability)*(1-containment);
+  const blockRisk=1-block;
+  if(blockRisk>activeRisk)return null;
+  return {choice:"rest_press",minute,activeSegments:last.map(p=>p.segment),
+    tiredness,averageTiredness:round3(average),regainProbability:0,
+    containmentProbability:block,activeEscapeProbability:round3(activeRisk),
+    blockEscapeProbability:round3(blockRisk),basis:"completed_simulated_press_periods_and_existing_tiredness"};
+}
+
 export function resolveOwnPressAgainstOpponent(session, {
   pressureRoll = Math.random,
   protectionRoll = Math.random
@@ -1766,16 +1820,19 @@ export function resolveOwnPressAgainstOpponent(session, {
       (threat - 70) * 0.004 +
       appliedCover.adjustment, 0.12, 0.88
   );
-  const trigger=!steering&&!keeperModel&&!routeChoice&&
+  const restPress=!steering&&!keeperModel&&!routeChoice?.redistribution&&
+    resolveCollectiveRestPress(session,route,counter,escapeEvidence,players,appliedCover,pressProbability,containment);
+  if(restPress){pressProbability=0;containment=restPress.containmentProbability;}
+  const trigger=!restPress&&!steering&&!keeperModel&&!routeChoice&&
     resolveCollectivePressTrigger(session,route,counter,escapeEvidence,players,appliedCover,pressProbability);
   if(trigger)pressProbability=trigger.pressProbability;
-  const duel=!trigger&&!steering&&!keeperModel&&!routeChoice&&
+  const duel=!restPress&&!trigger&&!steering&&!keeperModel&&!routeChoice&&
     resolveFirstDefenderDuel(session,route,counter,escapeEvidence,players,appliedCover,pressProbability,containment);
   if(duel){
     pressProbability=duel.regainProbability;
     containment=duel.containmentProbability;
   }
-  const firstDefender = !trigger && !duel && !steering && !keeperModel && !routeChoice?.redistribution &&
+  const firstDefender = !restPress && !trigger && !duel && !steering && !keeperModel && !routeChoice?.redistribution &&
     resolveFirstDefenderDecision(session, route, counter, escapeEvidence, players,
       appliedCover, targetFlank, pressProbability, containment);
   if (firstDefender) {
@@ -1783,7 +1840,7 @@ export function resolveOwnPressAgainstOpponent(session, {
     containment = firstDefender.containmentProbability;
   }
   const regained = clamp(pressResult, 0, 0.999999999) < pressProbability;
-  const protection = regained ? null : Number(protectionRoll());
+  const protection = regained ? null : restPress ? pressResult : Number(protectionRoll());
   if (!regained && !finite(protection)) return null;
   const contained = !regained && clamp(protection, 0, 0.999999999) < containment;
   const regainCounterpress = regained
@@ -1850,7 +1907,12 @@ export function resolveOwnPressAgainstOpponent(session, {
   const terminalConcededXg = regainLost ? 0 : outcome === "regain" ? -0.01 :
     outcome === "contained" ? 0.02 :
       round3(baseEscapeXg + routeXgOffset);
-  const phaseActions = trigger ? [
+  const phaseActions = restPress ? [
+    "Laget avstår fra å jage den første pasningen etter gjentatte aktive pressperioder",
+    "Fremste ledd skjermer det sentrale pasningsrommet",
+    "Midtbanen og bakre ledd holder en kompakt sikringsstruktur",
+    "Forsvaret forsøker å stoppe gjennombrudd uten tidlig ballvinning"
+  ] : trigger ? [
     trigger.label+" utløser det avtalte pressforsøket",
     "Førsteforsvarer forsøker å nå ballfører innen signalets tidsvindu",
     "Pressende midtbanespiller forsøker å stenge neste pasningsrom samtidig",
@@ -1880,7 +1942,8 @@ export function resolveOwnPressAgainstOpponent(session, {
   ] : config.steps;
   const steps = phaseActions.map((action, i) => ({
     action,
-    result: regained ? "completed" :
+    result: restPress ? i<3?"completed":contained?"contained":"exposed" :
+      regained ? "completed" :
       i === 0 ? "completed" :
         i === 1 ? "bypassed" :
           i === 2 ? "failed" : contained ? "contained" : "exposed"
@@ -1897,13 +1960,16 @@ export function resolveOwnPressAgainstOpponent(session, {
     // The terminal outcome owns this single risk; no separate bonus for
     // stage two or for each player in the pressing unit.
     xgDeltaAgainst: terminalConcededXg,
-    cause: (trigger ? trigger.label + (trigger.status==="coordinated"?
+    cause: (restPress ? "Etter to aktive pressperioder velger laget hvilepress på grunn av kampstilling og modellert spillerbelastning. " : "") + (trigger ? trigger.label + (trigger.status==="coordinated"?
       ": pressleddet reagerer innenfor det beskrevne tidsvinduet. ":
       ": minst én forsvarer reagerer for sent; gjenvinningsmuligheten reduseres. ") : "") + (duel ? (duel.choice==="tackle"?"Taklingsforsøk ved løs førsteberøring. ":
       duel.choice==="intercept"?"Avskjæringsforsøk ved kjent åpen pasningsbane. ":
       "Førsteforsvareren avventer og beskytter rommet. ") : "") + (firstDefender ? "Førsteforsvareren velger forsinkelse fremfor umiddelbart press. " : "") + (regainLost ? config.regain + " Motstanderens ballnære gjenvinningspress tar ballen tilbake før vi kan etablere angrep." :
       regained ? config.regain + (regainCounterpress ? " Vi finner støtte og spiller oss fri fra motpresset." : "") :
-      (contained
+      (restPress ? contained
+        ? "Den kompakte blokken stanser gjennombruddet uten tidlig ballvinning."
+        : "Motstanderen finner gjennombrudd selv om laget holder igjen."
+      : contained
         ? counterplay?.containedCause ||
           "Motstanderen spiller seg ut av første press, men restforsvaret stanser overgangen."
         : counterplay?.escapedCause ||
@@ -1960,6 +2026,7 @@ export function resolveOwnPressAgainstOpponent(session, {
       opponentTrigger: config.opponentMetric, opponentValue: scenario,
       ...(scopedDirect ? { opponentTriggerBasis: "documented_direct_high_press_escape" } : {}),
       ...(keeperModel ? {keeperBuildUp: {...keeperModel,selectedOutlet:routeChoice?.route || null}} : {}),
+      ...(restPress?{restPress:{...restPress,result:contained?"contained":"escaped",randomDraws:1}}:{}),
       ...(trigger?{collectivePressTrigger:{...trigger,result:regained?"regain":contained?"contained":"escaped"}}:{}),
       ...(duel?{firstDefenderDuel:{...duel,result:regained?"regain":contained?"contained":"bypassed"}}:{}),
       ...(firstDefender ? {firstDefender} : {}),
