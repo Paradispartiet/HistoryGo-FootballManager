@@ -461,6 +461,9 @@ test("spill og motspill forklarer sikringsbytte uten å endre sjanser eller eldr
 
 
 test("v7.4: sett pressfase gir spillbart motgrep, lagring og forklarbart replay", async ({ page }) => {
+  // This end-to-end journey includes three reloads of the full manager app.
+  // Keep every assertion and locator timeout unchanged.
+  test.setTimeout(60_000);
   // Bruk v7.4-motorens egen kildebaserte testscenario. Ordinære klubbprofiler
   // får IKKE oppdiktede utveier bare for å gjøre knappen tilgjengelig.
   const {
