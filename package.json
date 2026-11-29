@@ -123,7 +123,8 @@
     "audit:manager-legacy-cleanup-v1": "node scripts/audit-manager-legacy-cleanup-v1.mjs",
     "sim:manager-legacy-cleanup-v1": "node scripts/simulate-manager-legacy-cleanup-v1.mjs",
     "audit:source-depth-claims": "node scripts/audit-source-depth-claims.mjs",
-    "audit:eliteserien-staff-coverage": "node scripts/audit-eliteserien-staff-coverage.mjs"
+    "audit:eliteserien-staff-coverage": "node scripts/audit-eliteserien-staff-coverage.mjs",
+    "sim:league-marking-real-lineups": "node scripts/simulate-league-marking-real-lineups.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",

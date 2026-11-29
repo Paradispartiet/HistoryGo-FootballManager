@@ -1,0 +1,120 @@
+// Controlled phase trials with actual catalogue players from legal club pools.
+// These are constructed XIs, not historical match lineups or empirical frequencies.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { calculateTeamFit } from "../dist/index.js";
+import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
+import { resolveClubSquadAccess, listPlayableClubPoolPlayers } from "../src/football-club-squad.js";
+import { createMatchdaySession, advanceMatchClock } from "../src/football-matchday-engine.js";
+import { resolveOpponentSwitchCrossSequence } from "../src/football-matchday-sequence-v8.js";
+
+const read = name => JSON.parse(readFileSync(new URL("../data/"+name+".json", import.meta.url), "utf8"));
+const players = read("football_players").players;
+const clubs = read("football_clubs").clubs;
+const roles = read("football_roles").roles;
+const formations = read("football_formations").formations.filter(f => f.id==="4-3-3");
+const plans = read("football_tactics").tactics.filter(t => t.id==="wide_fast_433");
+const profiles = read("football_league_club_profiles").profiles;
+const national = new Set((read("football_unlocks").placeUnlocks || [])
+  .filter(p => String(p.placeRole || "").includes("national")).map(p => p.placeId));
+const candidateIds = new Set(players.filter(p => !(p.sourcePlaceIds || []).some(id => national.has(id))).map(p => p.id));
+const attrs = derivePlayerAttributeIndex(players, { catalogue:normalizeAttributeCatalogue(read("football_attributes")), roles }).profiles;
+const byId = new Map(players.map(p => [p.id, {...p,attributes:attrs[p.id]}]));
+const clubById = new Map(clubs.map(c => [c.id,c]));
+const opponents = profiles.filter(p => p.tacticalBehaviour?.attackingRunPattern==="central_switch_early_cross")
+  .map(p => ({...p,id:p.clubId,name:clubById.get(p.clubId).name,strength:clubById.get(p.clubId).strength}));
+const arr = v => Array.isArray(v) ? v : [];
+const roleFor = {GK:"line_keeper",CB:"ball_playing_centre_back",LB:"support_fullback",RB:"support_fullback",
+  DM:"balancing_six",CM:"box_to_box",LW:"wide_dribbler",RW:"wide_dribbler",ST:"linking_striker"};
+function assign(formation, roster, plan, requireMarkers = false) {
+  const slots = formation.slots.map(s => ({...s,roleId:s.slotId === "rst" ? "channel_runner" : roleFor[s.position]}));
+  assert.ok(slots.every(s => roles.some(r => r.id === s.roleId && r.validPositions.includes(s.position))));
+  const valid = (p,s) => !arr(p.poorFits).includes(s.position) &&
+    [...arr(p.naturalPositions),...arr(p.usablePositions)].includes(s.position);
+  const desired = p => plan.id === "direct_second_balls" ? ["heading"] : ["dribbling","vision","hold_up_play"];
+  const priority = (p,s) => (arr(p.naturalPositions).includes(s.position) ? 2 : 0) +
+    Number(arr(p.preferredRoles).includes(s.roleId)) +
+    (s.roleId === "linking_striker" ? desired(p).filter(k => arr(p.strengths).includes(k) && p.attributes?.provenance?.[k] === "belagt").length*4 : 0);
+  const choices = new Map(slots.map(s => [s.slotId, roster.filter(p => valid(p,s) && (!requireMarkers || s.position!=="CB" || (arr(p.strengths).includes("marking") && p.attributes?.provenance?.marking==="belagt"))).sort((a,b) => priority(b,s)-priority(a,s)||a.id.localeCompare(b.id))]));
+  // Bipartite matching, so an early selection cannot falsely make a legal XI impossible.
+  const assigned = new Map(), owner = new Map();
+  function match(s, seen) {
+    for (const p of choices.get(s.slotId)) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      if (!owner.has(p.id) || match(owner.get(p.id),seen)) {
+        assigned.set(s.slotId,p.id); owner.set(p.id,s); return true;
+      }
+    }
+    return false;
+  }
+  const order = [...slots].sort((a,b) =>
+    Number(a.roleId==="linking_striker")-Number(b.roleId==="linking_striker") ||
+    choices.get(a.slotId).length-choices.get(b.slotId).length || a.slotId.localeCompare(b.slotId));
+  if (!order.every(s => match(s,new Set()))) return null;
+  assert.equal(new Set(assigned.values()).size,11);
+  return Object.fromEntries(slots.map(s => [s.slotId,{playerId:assigned.get(s.slotId),roleId:s.roleId}]));
+}
+
+assert.equal(formations.length,1);
+assert.equal(plans.length,1);
+assert.ok(opponents.length>0);
+const formation=formations[0],plan=plans[0];
+const stats={clubs:clubs.length,opponents:opponents.map(p=>p.id),setups:0,missingXI:0,
+  sourceMarkerSetups:0,missingMarkerXI:0,phaseTrials:0,clockTrials:0,
+  directActivation:{},liveActivation:{},fallback:{},examples:[],gaps:[]};
+const add=(map,key)=>{map[key]=(map[key]||0)+1};
+const choices=[null,"zonal","man_oriented","hybrid"];
+for(const club of clubs){
+  const access=resolveClubSquadAccess({club,players,candidateIds,unlockedPlaceIds:[],squadSize:15});
+  const scopes={base:arr(access?.baseSquad).map(id=>byId.get(id)).filter(Boolean),
+    pool:listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean)};
+  for(const [scope,roster] of Object.entries(scopes))for(const requireMarkers of [false,true]){
+    const lineup=assign(formation,roster,plan,requireMarkers);
+    if(!lineup){
+      stats[requireMarkers?"missingMarkerXI":"missingXI"]++;
+      stats.gaps.push({club:club.id,scope,requireMarkers});continue;
+    }
+    const fit=calculateTeamFit({lineup,formation,tactic:plan,players:roster,roles});
+    assert.equal(fit.completeCount,11);
+    stats.setups++;if(requireMarkers)stats.sourceMarkerSetups++;
+    for(const opponent of opponents){
+      if(opponent.id===club.id)continue;
+      const reference=createMatchdaySession({teamFit:fit,formation,tactic:plan,opponent,roles,activeClassifications:[]});
+      assert.equal(reference.lineupSnapshot.length,11);
+      assert.ok(reference.lineupSnapshot.every(p=>roster.some(r=>r.id===p.playerId)));
+      if(requireMarkers)assert.ok(reference.lineupSnapshot.filter(p=>p.position==="CB").every(p=>p.sourcedDefensiveReactionSkills?.includes("marking")));
+      for(const system of choices){
+        const session=createMatchdaySession({teamFit:fit,formation,tactic:{...plan,markingSystem:system},opponent,roles,activeClassifications:[]});
+        assert.equal(session.markingSystem,system);
+        for(const roll of [.01,.99]){
+          const phase=resolveOpponentSwitchCrossSequence(session,{rng:()=>roll});
+          const baseline=resolveOpponentSwitchCrossSequence({...session,causalLeagueMarkingSystemVersion:undefined},{rng:()=>roll});
+          const evidence=phase?.evidence?.leagueMarkingSystem;
+          stats.phaseTrials++;
+          if(evidence){
+            assert.equal(evidence.system,system);
+            assert.equal(phase.evidence.crossProbability,baseline.evidence.crossProbability);
+            assert.equal(phase.evidence.randomDraws,1);
+            assert.equal(evidence.targetFlank,null);
+            if(evidence.choice==="track_box_runs")assert.equal(evidence.sourceBackedMarkerIds.length,2);
+            add(stats.directActivation,system+"/"+evidence.choice);
+            if(stats.examples.length<12&&!stats.examples.some(e=>e.system===system&&e.choice===evidence.choice))stats.examples.push({club:club.id,scope,system,choice:evidence.choice,probability:phase.probability,baseline:baseline.probability,defenders:evidence.sourceBackedMarkerIds});
+          }else{
+            assert.deepEqual(phase,baseline);add(stats.fallback,system??"unset");
+          }
+        }
+        const period=advanceMatchClock(session).timeline[0];
+        assert.ok(Number.isFinite(period.expectedGoals.for)&&Number.isFinite(period.expectedGoals.against));
+        const phase=period.tacticalPhase;
+        const active=phase?.evidence?.leagueMarkingSystem;
+        add(stats.liveActivation,(system??"unset")+"/"+(active?.choice||phase?.situation||"none"));
+        if(active){assert.equal(period.tacticalXg,undefined);assert.equal(active.system,system);}
+        stats.clockTrials++;
+      }
+    }
+  }
+}
+assert.ok(stats.setups>0&&stats.phaseTrials>0);
+assert.equal(stats.phaseTrials,2*stats.clockTrials);
+console.log("LEAGUE_MARKING_REAL_LINEUPS "+JSON.stringify(stats));
