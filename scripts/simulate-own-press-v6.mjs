@@ -2424,3 +2424,54 @@ for(const {club,route,fits} of fdLeagueCases){
   assert.equal(Math.round((played.expectedGoals.against-played.baselineExpectedGoals.against)*100)/100,played.tacticalPhase.xgDeltaAgainst);
   console.log("OK: first-defender league profile "+club.clubId+" / "+route+" / 4-3-3");
 }
+
+
+// Steering: do not equate the opponent's preferred outlet with our desired
+// pressing direction. Both alternative corridors must be verified, and an
+// actual documented defensive skill must support the pressing forward.
+const fdSteeringXI=fdLeagueXI({dm:65,lb:90,rb:85,st:95}).map(p=>
+  p.position==="ST"?{...p,sourcedDefensiveReactionSkills:["positioning"]}:p);
+const fdSteeringSession=session("midfield_press_trap",{
+  opponent:{...fdGlimt,id:fdGlimt.clubId,strength:72},lineupSnapshot:fdSteeringXI,
+  causalOpponentRouteAdaptationVersion:1,causalOpponentSequenceVersion:1,
+  causalFirstDefenderDecisionVersion:1,causalFirstDefenderSteeringVersion:1});
+const fdNoSteering={...fdSteeringSession,causalFirstDefenderSteeringVersion:undefined};
+const fdSteerBase=resolve(fdNoSteering,.99,.99);
+const fdSteerFailure=resolve(fdSteeringSession,.99,.99);
+const fdSteerInfo=fdSteerFailure.evidence.firstDefenderSteering;
+assert.equal(fdSteerBase.counterplay.pathwayId,"third_man");
+assert.equal(fdSteerInfo.targetRoute,"switch_play");
+assert.equal(fdSteerInfo.originalRoute,"third_man");
+assert.equal(fdSteerInfo.result,"opponent_keeps_outlet");
+assert.equal(fdSteerFailure.counterplay.pathwayId,"third_man");
+assert.ok(fdSteerInfo.steeringEscapeProbability<fdSteerInfo.immediateEscapeProbability);
+const fdSteerDraw=fdSteerInfo.regainProbability+(1-fdSteerInfo.regainProbability)*.1;
+let fdSteerPressDraws=0,fdSteerProtectionDraws=0;
+const fdSteerSuccess=resolveOwnPressAgainstOpponent(fdSteeringSession,{
+  pressureRoll:()=>{fdSteerPressDraws++;return fdSteerDraw;},
+  protectionRoll:()=>{fdSteerProtectionDraws++;return .99;}});
+assert.equal(fdSteerSuccess.evidence.firstDefenderSteering.result,"redirected");
+assert.equal(fdSteerSuccess.counterplay.pathwayId,"switch_play");
+assert.equal(fdSteerSuccess.evidence.opponentRouteAdaptation.selectedRoute,"switch_play");
+assert.equal(fdSteerSuccess.counterplay.simulatedTargetFlank,"right");
+assert.equal(fdSteerPressDraws,1);
+assert.equal(fdSteerProtectionDraws,1);
+assert.ok(fdSteerSuccess.containmentProbability>fdSteerFailure.containmentProbability);
+assert.equal(fdSteerSuccess.xgDeltaFor,0);
+assert.equal(fdSteerSuccess.xgDeltaAgainst,fdSteerFailure.xgDeltaAgainst);
+const fdSteerCoverDraw=(fdSteerSuccess.containmentProbability+fdSteerFailure.containmentProbability)/2;
+assert.equal(resolve(fdSteeringSession,fdSteerDraw,fdSteerCoverDraw).status,"contained");
+assert.equal(resolve(fdSteeringSession,.99,fdSteerCoverDraw).status,"escaped");
+const fdSteerRegain=resolve(fdSteeringSession,0,.99);
+assert.equal(fdSteerRegain.evidence.firstDefenderSteering.result,"regain_before_outlet");
+assert.equal(fdSteerRegain.status,"regain");
+for(const variant of [
+  {...fdSteeringSession,lineupSnapshot:fdSteeringXI.map(p=>p.position==="ST"?{...p,sourcedDefensiveReactionSkills:[]}:p)},
+  {...fdSteeringSession,lineupSnapshot:fdSteeringXI.map(p=>p.position==="DM"?{...p,matchScore:85}:p)},
+  {...fdSteeringSession,managerPressCounter:{route:"third_man"}},
+  {...fdSteeringSession,opponent:{...fdMolde,id:"molde",strength:72}},
+  {...fdSteeringSession,lineupSnapshot:fdSteeringXI.map(p=>p.position==="RB"?{...p,roleId:"overlapping_fullback"}:p)}
+]){
+  assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalFirstDefenderSteeringVersion:undefined},.99,.99));
+}
+console.log("OK: first-defender steering uses known alternative corridors, one press roll, one protection roll and existing terminal xG");
