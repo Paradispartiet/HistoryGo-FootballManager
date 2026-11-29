@@ -2601,3 +2601,67 @@ for(const fallback of [
   assert.deepEqual(resolve(fallback,.99,.99),resolve({...fallback,causalFirstDefenderDuelVersion:undefined},.99,.99));
 }
 console.log("OK: first-defender duel choice with authored cue, failed-tackle cost and no new draws");
+
+
+// Press signals are authored, collective timing windows rather than
+// unconditional individual bonuses. Test all four named opportunities.
+const cueXI=duelXI.map(p=>p.playerId===duelST||p.playerId===triangleThird?
+  {...p,sourcedDefensiveReactionSkills:["anticipation","positioning"]}:p);
+const cueResponses=Object.fromEntries([duelST,triangleThird].map(id=>[id,{
+  recognitionSeconds:.6,movementSeconds:.5}]));
+const pressCueFixture=(signal,changes={})=>session("midfield_press_trap",{
+  lineupSnapshot:cueXI,causalCollectivePressTriggerVersion:1,
+  causalFirstDefenderDecisionVersion:1,causalFirstDefenderDuelVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{pressEscapeRoute:"third_man",
+    collectivePressTrigger:{basis:"authored_scenario",route:"third_man",signal,
+      firstDefenderId:duelST,supportDefenderId:triangleThird,windowSeconds:1,
+      responsesByPlayerId:cueResponses}}},...changes});
+for(const signal of ["loose_touch","backward_pass","back_to_goal","aerial_ball"]){
+  const s=pressCueFixture(signal);
+  const base=resolve({...s,causalCollectivePressTriggerVersion:undefined},.99,.99);
+  const timely=resolve(s,.99,.99);
+  assert.equal(timely.evidence.collectivePressTrigger.signal,signal);
+  assert.equal(timely.evidence.collectivePressTrigger.status,"coordinated");
+  assert.equal(timely.evidence.collectivePressTrigger.timings.length,2);
+  assert.ok(timely.evidence.collectivePressTrigger.timings.every(t=>t.onTime&&t.secondsSaved>0));
+  assert.equal(timely.probability,base.probability);
+  assert.equal(timely.containmentProbability,base.containmentProbability);
+  const lateSession={...s,lineupSnapshot:cueXI.map(p=>p.playerId===triangleThird?
+    {...p,sourcedDefensiveReactionSkills:[]}:p)};
+  const late=resolve(lateSession,.99,.99);
+  assert.equal(late.evidence.collectivePressTrigger.status,"missed_window");
+  assert.ok(late.probability<timely.probability);
+  assert.equal(late.containmentProbability,timely.containmentProbability);
+  assert.equal(late.xgDeltaAgainst,timely.xgDeltaAgainst);
+  assert.equal(late.evidence.firstDefenderDuel,undefined);
+  const draw=(late.probability+timely.probability)/2;
+  assert.equal(resolve(s,draw,.99).status,"regain");
+  assert.equal(resolve(lateSession,draw,.99).status,"escaped");
+}
+const pressCue=pressCueFixture("backward_pass");
+const cueShape=pressCue.opponent.tacticalBehaviour;
+function changedPressCue(changes){
+  return {...pressCue,opponent:{...pressCue.opponent,tacticalBehaviour:{...cueShape,
+    collectivePressTrigger:{...cueShape.collectivePressTrigger,...changes}}}};
+}
+for(const variant of [
+  changedPressCue({windowSeconds:0}),
+  changedPressCue({windowSeconds:NaN}),
+  changedPressCue({supportDefenderId:duelST}),
+  changedPressCue({responsesByPlayerId:{}}),
+  changedPressCue({responsesByPlayerId:{...cueResponses,[triangleThird]:{recognitionSeconds:-1,movementSeconds:.5}}}),
+  changedPressCue({signal:"unknown"}),
+  changedPressCue({basis:"inferred_from_team_score"}),
+  {...pressCue,opponent:{...pressCue.opponent,tacticalBehaviour:{...cueShape,firstDefenderDuel:{}}}},
+  {...pressCue,lineupSnapshot:cueXI.map(p=>p.playerId===triangleThird?{...p,matchFitKnown:false}:p)}
+]){
+  assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalCollectivePressTriggerVersion:undefined},.99,.99));
+}
+let cuePressDraws=0,cueCoverDraws=0;
+resolveOwnPressAgainstOpponent(pressCue,{pressureRoll:()=>{cuePressDraws++;return 0;},
+  protectionRoll:()=>{cueCoverDraws++;return .99;}});
+assert.equal(cuePressDraws,1);assert.equal(cueCoverDraws,0);
+resolveOwnPressAgainstOpponent(pressCue,{pressureRoll:()=>{cuePressDraws++;return .99;},
+  protectionRoll:()=>{cueCoverDraws++;return .99;}});
+assert.equal(cuePressDraws,2);assert.equal(cueCoverDraws,1);
+console.log("OK: four authored collective press signals, timing, source skill, non-stacking and fallback");
