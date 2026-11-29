@@ -309,6 +309,12 @@
       "symbol": "resolveDefensiveRunnerHandoff",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Eksplisitt overlevering av scenarioløper fra stopper til motsatt back; tidsluke og mottakerbekreftelse påvirker eksisterende bokseksponering uten dobbeltstraff."
+    },
+    "MS": {
+      "file": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveDefensiveMarkingSystem",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Eksplisitt valgt sone-, mannsorientert eller hybrid ansvar ved to scenarioløpere. Valg-API og historikk i kampmotoren; én eksisterende boksport."
     }
   },
   "entries": [
@@ -2214,9 +2220,11 @@
       "chapterId": "out_of_possession",
       "title": "Markeringstyper og kollektivt press",
       "status": "unverified",
-      "evidence": [],
-      "implemented": "Soneforsvar og mann-mot-mann omtales i kunnskapslaget. De undersøkte motorfunksjonene dokumenterer ikke alle manusets markeringsmodeller som valgbare, forskjellige egne forsvarsregler.",
-      "nextCheck": "Kartlegg eksakte taktikktagger og motorbruk for rigid/fleksibel mann, rom- og posisjonsorientering. Ikke inferer mannsmarkering fra høy intensitet eller sonemarkering fra pasningsspill."
+      "evidence": [
+        "MS"
+      ],
+      "implemented": "Soneforsvar og mann-mot-mann omtales i kunnskapslaget. De undersøkte motorfunksjonene dokumenterer ikke alle manusets markeringsmodeller som valgbare, forskjellige egne forsvarsregler. Motor-API for tre eksplisitte markeringssystemer og avgrenset forskjellig ansvar i innleggsfasen er foreslått.",
+      "nextCheck": "Bekreft CI; koble valget til kampplanens brukergrensesnitt og lagring, og verifiser ordinær ligaaktivering. Ingen full markeringsmodell."
     },
     {
       "id": "counter_signal",
