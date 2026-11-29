@@ -141,6 +141,7 @@ jobs:
         run: |
           npm run sim:matchday
           npm run sim:high-press-v6
+          npm run audit:meeting-forward-league-coverage
           npm run sim:turnovers-v6
           npm run sim:compact-block-v6
           npm run sim:own-press-v6
