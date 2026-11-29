@@ -315,6 +315,12 @@
       "symbol": "resolveDefensiveMarkingSystem",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Eksplisitt valgt sone-, mannsorientert eller hybrid ansvar ved to scenarioløpere. Valg-API og historikk i kampmotoren; én eksisterende boksport."
+    },
+    "MUI": {
+      "file": "src/app.js",
+      "symbol": "appendMatchMarkingControl",
+      "test": "tests/browser/manager-matchday-scene-v1.spec.js",
+      "scope": "Eksplisitt valg ved kampplanen, per-modus lagring, endring før avspark og i beslutningspause, kamprapport."
     }
   },
   "entries": [
@@ -2221,10 +2227,11 @@
       "title": "Markeringstyper og kollektivt press",
       "status": "unverified",
       "evidence": [
-        "MS"
+        "MS",
+        "MUI"
       ],
-      "implemented": "Soneforsvar og mann-mot-mann omtales i kunnskapslaget. De undersøkte motorfunksjonene dokumenterer ikke alle manusets markeringsmodeller som valgbare, forskjellige egne forsvarsregler. Motor-API for tre eksplisitte markeringssystemer og avgrenset forskjellig ansvar i innleggsfasen er foreslått.",
-      "nextCheck": "Bekreft CI; koble valget til kampplanens brukergrensesnitt og lagring, og verifiser ordinær ligaaktivering. Ingen full markeringsmodell."
+      "implemented": "Soneforsvar og mann-mot-mann omtales i kunnskapslaget. De undersøkte motorfunksjonene dokumenterer ikke alle manusets markeringsmodeller som valgbare, forskjellige egne forsvarsregler. Motor-API for tre eksplisitte markeringssystemer og avgrenset forskjellig ansvar i innleggsfasen er foreslått. Menyvalg og historikk er foreslått i eksisterende taktikk- og kampplanflate, med modusisolert lagring.",
+      "nextCheck": "Bekreft CI og faktisk ligaaktivering; utvid den avgrensede markeringsmodellen til flere kampfaser."
     },
     {
       "id": "counter_signal",
