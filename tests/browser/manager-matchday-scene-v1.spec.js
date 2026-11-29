@@ -953,3 +953,44 @@ test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ pag
     await expect(plan).toContainText(`${expected.for}–${expected.against}`);
   }
 });
+
+
+test("markeringsforsvar lagres per modus og endres i kampens beslutningspauser", async ({page})=>{
+  test.setTimeout(60_000);
+  await page.locator('.main-nav [data-tab-target="tactics"]').click();
+  await page.locator("#teamChangeMarkingSystem").click();
+  const selector=page.locator("#markingSystemSelect");
+  await expect(selector).toBeVisible();
+  await expect(selector).toHaveValue("");
+  await selector.selectOption("zonal");
+  await expect(selector).toHaveValue("zonal");
+  await page.getByRole("button",{name:"Ferdig",exact:true}).click();
+  await expect(page.locator("#teamSelectedMarkingSystem")).toHaveText("Soneforsvar");
+  await page.reload();
+  await page.locator('.main-nav [data-tab-target="tactics"]').click();
+  await expect(page.locator("#teamSelectedMarkingSystem")).toHaveText("Soneforsvar");
+  await page.locator("#teamChangeMarkingSystem").click();
+  await expect(selector).toHaveValue("zonal");
+  await page.getByRole("button",{name:"Ferdig",exact:true}).click();
+  await prepareAndOpenPreMatch(page);
+  const live=page.locator("#matchdayMarkingSystemSelect");
+  await expect(live).toHaveValue("zonal");
+  await live.selectOption("man_oriented");
+  await expect(live).toHaveValue("man_oriented");
+  await page.locator(".matchday-kickoff-button").click();
+  const result=page.locator("#matchdayResult");
+  await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  const summary=result.locator("details.match-plan-switcher > summary").first();
+  await expect(summary).toBeVisible();
+  const plan=summary.locator("..");
+  if (await plan.getAttribute("open")===null) await summary.click();
+  await expect(live).toHaveValue("man_oriented");
+  await live.selectOption("hybrid");
+  await expect(live).toHaveValue("hybrid");
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league);
+  expect(saved.selectedMarkingSystem).toBe("hybrid");
+  expect(saved.matchday.session.markingSystem).toBe("hybrid");
+  expect(saved.matchday.session.markingSystemChanges.map(c=>c.to)).toEqual(["man_oriented","hybrid"]);
+  expect(saved.matchday.session.markingSystemChanges[1].afterSegments).toBeGreaterThan(0);
+  await expectNoHorizontalOverflow(page);
+});

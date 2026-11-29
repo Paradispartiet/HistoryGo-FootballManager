@@ -164,7 +164,7 @@ function ensureTacticsSelectors() {
 
   const state = node("section", "manager-team-selected-state manager-team-tactics-selected");
   state.id = "teamTacticsSelectedState";
-  state.setAttribute("aria-label", "Valgt formasjon og kampplan");
+  state.setAttribute("aria-label", "Valgt formasjon, kampplan og markeringsforsvar");
   state.append(
     createSelectedField({
       label: "Formasjon",
@@ -189,6 +189,19 @@ function ensureTacticsSelectors() {
         title: "Formasjon og kampplan",
         eyebrow: "Lag · Oppstilling",
         detail: "Formasjon og kampplan bruker de eksisterende taktikkdataene. Ingenting er fjernet; alternativene er flyttet ut av hovedscenen.",
+        trigger
+      })
+    }),
+    createSelectedField({
+      label: "Markeringsforsvar",
+      valueId: "teamSelectedMarkingSystem",
+      actionId: "teamChangeMarkingSystem",
+      actionLabel: "Endre markering",
+      onOpen: (trigger) => openManagerTeamChoiceDrawer({
+        source: form,
+        title: "Formasjon og kampplan",
+        eyebrow: "Lag · Oppstilling",
+        detail: "Velg markeringsforsvar sammen med formasjon og kampplan.",
         trigger
       })
     })
@@ -376,6 +389,7 @@ function syncSelectedState() {
   const systemTactic = document.getElementById("teamSystemTactic");
   setTextIfChanged(formationValue, formation);
   setTextIfChanged(tacticValue, tactic);
+  setTextIfChanged(document.getElementById("teamSelectedMarkingSystem"), selectedOptionLabel(document.getElementById("markingSystemSelect"), "Ikke valgt"));
   setTextIfChanged(systemFormation, formation);
   setTextIfChanged(systemTactic, tactic);
 
@@ -417,7 +431,7 @@ function boot() {
   installSelectedStateContract();
 
   document.addEventListener("change", (event) => {
-    if (event.target?.matches?.("#formationSelect, #tacticSelect")) queueMicrotask(syncSelectedState);
+    if (event.target?.matches?.("#formationSelect, #tacticSelect, #markingSystemSelect")) queueMicrotask(syncSelectedState);
   });
   document.addEventListener("click", (event) => {
     if (event.target?.closest?.("#lineupSlots, #lineupPlayerChoices, #lineupRoleChoices, #trainingPrograms, #weeklyTrainingOptions, #individualTrainingPicker")) {

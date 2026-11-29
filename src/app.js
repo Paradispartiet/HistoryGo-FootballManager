@@ -35,6 +35,8 @@ import {
   advanceMatchClock,
   logMatchMoment,
   applyMatchPlanChange,
+  applyMatchMarkingSystem,
+  MATCH_MARKING_SYSTEMS,
   applyMatchdaySubstitution,
   applyMatchPressCounter,
   applyOpponentAdaptation,
@@ -479,6 +481,7 @@ const state = {
   // Peker på en hgFootball-formation.id (felles state, ingen parallell id).
   selectedFormationId: null,
   selectedTacticId: null,
+  selectedMarkingSystem: null,
   selectedSlotId: null,
   lineup: {},
   // slotId -> { x, y } i prosent innenfor banen, for gjeldende formasjon.
@@ -609,6 +612,7 @@ const state = {
 const elements = {
   formationSelect: document.querySelector("#formationSelect"),
   tacticSelect: document.querySelector("#tacticSelect"),
+  markingSystemSelect: document.querySelector("#markingSystemSelect"),
   teamStatus: document.querySelector("#teamStatus"),
   roleFitAverage: document.querySelector("#roleFitAverage"),
   tacticFitAverage: document.querySelector("#tacticFitAverage"),
@@ -4455,7 +4459,7 @@ function playMatchday() {
   state.matchday.session = createMatchdaySession({
     teamFit,
     formation,
-    tactic: getTactic(),
+    tactic: { ...getTactic(), markingSystem: validMarkingSystem(state.selectedMarkingSystem) },
     activeClassifications,
     coachContext,
     // Mini Season v0.1: aktiv prøveperiode styrer motstanderen etter den
@@ -8151,6 +8155,14 @@ function renderControls() {
 
   elements.formationSelect.value = state.selectedFormationId;
   elements.tacticSelect.value = state.selectedTacticId;
+  if (elements.markingSystemSelect) {
+    const live = state.matchday?.session;
+    const active = live && live.phase !== "resolved";
+    elements.markingSystemSelect.value = validMarkingSystem(active ? live.markingSystem : state.selectedMarkingSystem) || "";
+    elements.markingSystemSelect.disabled = Boolean(active);
+    const hint = document.querySelector("#markingSystemHint");
+    if (hint) hint.textContent = active ? "Endres i kampens kampplan." : "Påvirker foreløpig avgrensede markeringssituasjoner.";
+  }
 
   // Kampplanens formasjonsarv sto tidligere i selve navnet («Bredt og hurtig
   // 4-3-3»), og fikk kampplanvelgeren til å se ut som en formasjonsvelger nummer
@@ -10870,6 +10882,7 @@ function renderMatchdaySessionPreMatch(container, session) {
     card.append(warning);
   }
 
+  appendMatchMarkingControl(card, session);
   const kickoff = document.createElement("button");
   kickoff.type = "button";
   kickoff.className = "matchday-kickoff-button";
@@ -11012,7 +11025,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
 
   // Kampplanen kan byttes midt i kampen. Den står under grepene fordi den er
   // det større taktiske valget, ikke et alternativ til hendelsen foran deg.
-  appendMatchPlanSwitcher(card, session);
+  appendMatchPlanSwitcher(card, session, periodSeen);
   appendMatchSubstitutions(card, session);
   appendMatchPressCounter(card, session, periodSeen);
   container.append(card);
@@ -11566,7 +11579,50 @@ function appendMatchMinuteLog(parent, session) {
 
 // Bytt kampplan underveis. Viser kampbildet slik det leses nå, gjeldende plan,
 // og planene rangert etter hva som passer situasjonen — med prisen synlig.
-function appendMatchPlanSwitcher(card, session) {
+const MARKING_SYSTEM_LABELS = Object.freeze({
+  zonal: "Soneforsvar", man_oriented: "Mannsorientert", hybrid: "Kombinert"
+});
+function validMarkingSystem(value) {
+  return MATCH_MARKING_SYSTEMS.includes(value) ? value : null;
+}
+function appendMatchMarkingControl(parent, session) {
+  if (session?.causalDefensiveMarkingSystemVersion !== 1 || session.phase === "resolved") return;
+  const field = document.createElement("p");
+  field.className = "pitch-control-field";
+  const label = document.createElement("label");
+  label.htmlFor = "matchdayMarkingSystemSelect";
+  label.textContent = "Markeringsforsvar";
+  const select = document.createElement("select");
+  select.id = "matchdayMarkingSystemSelect";
+  select.setAttribute("aria-describedby", "matchdayMarkingSystemHint");
+  const empty = document.createElement("option");
+  empty.value = ""; empty.textContent = "Ikke valgt"; empty.disabled = true;
+  select.append(empty);
+  MATCH_MARKING_SYSTEMS.forEach(system => {
+    const option = document.createElement("option");
+    option.value = system; option.textContent = MARKING_SYSTEM_LABELS[system]; select.append(option);
+  });
+  select.value = validMarkingSystem(session.markingSystem) || "";
+  const hint = document.createElement("small");
+  hint.id = "matchdayMarkingSystemHint";
+  hint.className = "muted-text";
+  hint.textContent = "Valget gjelder kommende perioder; foreløpig bare avgrensede markeringssituasjoner.";
+  select.addEventListener("change", () => {
+    const live = state.matchday?.session;
+    if (!live || live.phase === "resolved" ||
+        (live.phase !== "pre_match" && Number(live.liveMinute) < currentPeriodEndMinute(live))) return;
+    const system = validMarkingSystem(select.value);
+    const next = applyMatchMarkingSystem(live, system);
+    if (next === live) return;
+    state.matchday.session = next;
+    state.selectedMarkingSystem = system;
+    saveMatchdayState();
+    renderApp();
+  });
+  field.append(label, select, hint);
+  parent.append(field);
+}
+function appendMatchPlanSwitcher(card, session, periodSeen = false) {
   const plans = Array.isArray(state.tactics) ? state.tactics : [];
   if (!plans.length) return;
 
@@ -11590,6 +11646,7 @@ function appendMatchPlanSwitcher(card, session) {
     : "";
   lead.textContent = `${currentPlan?.intent ? currentPlan.intent + " " : ""}${matchupNote} Et bytte koster omstilling – laget må finne formen på nytt.`.trim();
   wrap.append(lead);
+  if (periodSeen) appendMatchMarkingControl(wrap, session);
 
   // Explain the actual football: four linked moves, opponent counter, our reply.
   // This is a scenario, never a claim that all four moves occurred in the match.
@@ -12079,6 +12136,15 @@ function renderMatchdayReport(container, lastMatch) {
   appendMatchdayDecisionLog(body, report.decisions, "Managergrep i kampen");
   appendTacticalPossessionLog(body, lastMatch?.decisions, "Gjenvinning, balltap og kontringer");
   appendMatchPlanChangeLog(body, lastMatch);
+  const markingChanges = Array.isArray(lastMatch?.markingSystemChanges) ? lastMatch.markingSystemChanges : [];
+  if (lastMatch?.markingSystem || markingChanges.length) {
+    appendMatchdaySubheading(body, "Markeringsforsvar");
+    appendMatchdayList(body, [
+      "Sluttvalg: " + (MARKING_SYSTEM_LABELS[lastMatch.markingSystem] || "Ikke valgt"),
+      ...markingChanges.map(change => "Etter " + change.afterSegments + " perioder: " +
+        (MARKING_SYSTEM_LABELS[change.from] || "Ikke valgt") + " → " + (MARKING_SYSTEM_LABELS[change.to] || "Ikke valgt"))
+    ]);
+  }
   appendSubstitutionLog(body, lastMatch);
   appendOpponentAdjustmentLog(body, lastMatch);
   if (Array.isArray(lastMatch?.minuteLog) && lastMatch.minuteLog.length) {
@@ -17484,6 +17550,11 @@ function bindFormationAndTacticControls() {
 
   elements.tacticSelect.addEventListener("change", (event) => {
     state.selectedTacticId = event.target.value;
+    renderApp();
+  });
+  elements.markingSystemSelect?.addEventListener("change", event => {
+    if (state.matchday?.session && state.matchday.session.phase !== "resolved") return;
+    state.selectedMarkingSystem = validMarkingSystem(event.target.value);
     renderApp();
   });
 }

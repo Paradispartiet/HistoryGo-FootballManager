@@ -205,12 +205,12 @@ test("valgdraweren returnerer fokus og har ingen alvorlige tilgjengelighetsbrudd
   await expect(opener).toBeFocused();
 });
 
-test("mobil Lag samler formasjon og kampplan på én lesbar rad uten å miste valg", async ({ page }) => {
+test("mobil Lag samler formasjon og kampplan på én lesbar rad med markeringsvalg under", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openTeam(page);
   const selected = page.locator("#teamTacticsSelectedState");
   const fields = selected.locator(".manager-team-selected-field");
-  await expect(fields).toHaveCount(2);
+  await expect(fields).toHaveCount(3);
   const cards = await fields.evaluateAll((items) => items.map((item) => {
     const rect = item.getBoundingClientRect();
     return { left: rect.left, top: rect.top, width: rect.width };
@@ -218,8 +218,11 @@ test("mobil Lag samler formasjon og kampplan på én lesbar rad uten å miste va
   expect(cards[0].top).toBeCloseTo(cards[1].top, 0);
   expect(cards[0].left).toBeLessThan(cards[1].left);
   expect(cards.every((item) => item.width >= 120)).toBe(true);
+  expect(cards[2].top).toBeGreaterThan(cards[0].top);
+  expect(cards[2].left).toBeCloseTo(cards[0].left, 0);
+  expect(cards[2].width).toBeGreaterThan(cards[0].width);
 
-  for (const id of ["teamSelectedFormation", "teamSelectedTactic"]) {
+  for (const id of ["teamSelectedFormation", "teamSelectedTactic", "teamSelectedMarkingSystem"]) {
     const value = page.locator("#" + id);
     await expect(value).not.toBeEmpty();
     const readable = await value.evaluate((el) =>
@@ -228,7 +231,7 @@ test("mobil Lag samler formasjon og kampplan på én lesbar rad uten å miste va
     );
     expect(readable, id + " must wrap instead of truncating the selection").toBe(true);
   }
-  for (const id of ["teamChangeFormation", "teamChangeTactic"]) {
+  for (const id of ["teamChangeFormation", "teamChangeTactic", "teamChangeMarkingSystem"]) {
     const action = page.locator("#" + id);
     const height = await action.evaluate((el) => el.getBoundingClientRect().height);
     expect(height, id + " must remain finger-friendly").toBeGreaterThanOrEqual(44);
@@ -248,6 +251,8 @@ test("mobil Lag samler formasjon og kampplan på én lesbar rad uten å miste va
   }));
   expect(narrow[1].top).toBeGreaterThan(narrow[0].top);
   expect(narrow[1].left).toBeCloseTo(narrow[0].left, 0);
+  expect(narrow[2].top).toBeGreaterThan(narrow[1].top);
+  expect(narrow[2].left).toBeCloseTo(narrow[0].left, 0);
   await expectNoHorizontalOverflow(page);
 });
 
