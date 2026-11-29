@@ -6,8 +6,12 @@
 // kilde. Overlayet får bare endre `strengths`.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { derivePlayerAttributeIndex, normalizeAttributeCatalogue } from "../src/football-player-attributes.js";
+import { sourcedDefensiveReactionSkillsForPlayer } from "../src/football-player-stats.js";
 import {
   SOURCE_DEPTH_DOCUMENTED,
+  SOURCE_DEPTH_ADDITIONS,
+  applySourceDepthAdditionsToPlayer,
   applySourceDepthClaims,
   applySourceDepthClaimsToPlayer
 } from "../src/football-player-source-claims-depth.js";
@@ -110,3 +114,23 @@ console.log(JSON.stringify({
   afterCount,
   clubsDeepened
 }, null, 2));
+
+const copy=JSON.parse(JSON.stringify(players));
+const {profiles}=derivePlayerAttributeIndex(copy,{
+  catalogue:normalizeAttributeCatalogue(read("football_attributes.json")),roles:read("football_roles.json").roles
+});
+const effectiveById=new Map(copy.map(p=>[p.id,p]));
+ok(new Set(SOURCE_DEPTH_ADDITIONS.map(r=>r.playerId)).size===SOURCE_DEPTH_ADDITIONS.length,"duplicate additions");
+for(const record of SOURCE_DEPTH_ADDITIONS){
+  const player=byId.get(record.playerId);
+  ok(Boolean(player)&&player.strengths.length>0,"addition must target populated existing profile");
+  ok(record.strengths.every(k=>validStrengths.has(k)),"valid addition tokens");
+  ok(/^https:\/\//.test(record.source)&&allowedSourceKinds.has(record.sourceKind)&&record.claim.includes("«")&&record.careerContext.length>0,"documented addition");
+  const after=applySourceDepthAdditionsToPlayer(player);
+  assert.deepEqual(after.strengths,[...new Set([...player.strengths,...record.strengths])]);
+  assert.deepEqual({...after,strengths:null},{...player,strengths:null});
+  assert.deepEqual(applySourceDepthAdditionsToPlayer(after),after);
+  for(const skill of record.strengths)assert.equal(profiles[player.id].provenance[skill],"belagt");
+  assert.ok(sourcedDefensiveReactionSkillsForPlayer({...effectiveById.get(player.id),attributes:profiles[player.id]}).includes("marking"));
+}
+console.log("DEFENSIVE_SOURCE_ADDITIONS "+JSON.stringify(SOURCE_DEPTH_ADDITIONS.map(r=>({playerId:r.playerId,skills:r.strengths}))));
