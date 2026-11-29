@@ -122,6 +122,7 @@
     "sim:manager-visual-identity-v1": "node scripts/simulate-manager-visual-identity-v1.mjs",
     "audit:manager-legacy-cleanup-v1": "node scripts/audit-manager-legacy-cleanup-v1.mjs",
     "sim:manager-legacy-cleanup-v1": "node scripts/simulate-manager-legacy-cleanup-v1.mjs",
+    "audit:defensive-marking-coverage": "node scripts/audit-defensive-marking-coverage.mjs",
     "audit:source-depth-claims": "node scripts/audit-source-depth-claims.mjs",
     "audit:eliteserien-staff-coverage": "node scripts/audit-eliteserien-staff-coverage.mjs"
   },
