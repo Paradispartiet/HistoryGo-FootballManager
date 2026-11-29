@@ -2424,3 +2424,294 @@ for(const {club,route,fits} of fdLeagueCases){
   assert.equal(Math.round((played.expectedGoals.against-played.baselineExpectedGoals.against)*100)/100,played.tacticalPhase.xgDeltaAgainst);
   console.log("OK: first-defender league profile "+club.clubId+" / "+route+" / 4-3-3");
 }
+
+
+// Steering: do not equate the opponent's preferred outlet with our desired
+// pressing direction. Both alternative corridors must be verified, and an
+// actual documented defensive skill must support the pressing forward.
+const fdSteeringXI=fdLeagueXI({dm:65,lb:90,rb:85,st:95}).map(p=>
+  p.position==="ST"?{...p,sourcedDefensiveReactionSkills:["positioning"]}:p);
+const fdSteeringSession=session("midfield_press_trap",{
+  opponent:{...fdGlimt,id:fdGlimt.clubId,strength:72},lineupSnapshot:fdSteeringXI,
+  causalOpponentRouteAdaptationVersion:1,causalOpponentSequenceVersion:1,
+  causalFirstDefenderDecisionVersion:1,causalFirstDefenderSteeringVersion:1});
+const fdNoSteering={...fdSteeringSession,causalFirstDefenderSteeringVersion:undefined};
+const fdSteerBase=resolve(fdNoSteering,.99,.99);
+const fdSteerFailure=resolve(fdSteeringSession,.99,.99);
+const fdSteerInfo=fdSteerFailure.evidence.firstDefenderSteering;
+assert.equal(fdSteerBase.counterplay.pathwayId,"third_man");
+assert.equal(fdSteerInfo.targetRoute,"switch_play");
+assert.equal(fdSteerInfo.originalRoute,"third_man");
+assert.equal(fdSteerInfo.result,"opponent_keeps_outlet");
+assert.equal(fdSteerFailure.counterplay.pathwayId,"third_man");
+assert.ok(fdSteerInfo.steeringEscapeProbability<fdSteerInfo.immediateEscapeProbability);
+const fdSteerDraw=fdSteerInfo.regainProbability+(1-fdSteerInfo.regainProbability)*.1;
+let fdSteerPressDraws=0,fdSteerProtectionDraws=0;
+const fdSteerSuccess=resolveOwnPressAgainstOpponent(fdSteeringSession,{
+  pressureRoll:()=>{fdSteerPressDraws++;return fdSteerDraw;},
+  protectionRoll:()=>{fdSteerProtectionDraws++;return .99;}});
+assert.equal(fdSteerSuccess.evidence.firstDefenderSteering.result,"redirected");
+assert.equal(fdSteerSuccess.counterplay.pathwayId,"switch_play");
+assert.equal(fdSteerSuccess.evidence.opponentRouteAdaptation.selectedRoute,"switch_play");
+assert.equal(fdSteerSuccess.counterplay.simulatedTargetFlank,"right");
+assert.equal(fdSteerPressDraws,1);
+assert.equal(fdSteerProtectionDraws,1);
+assert.ok(fdSteerSuccess.containmentProbability>fdSteerFailure.containmentProbability);
+assert.equal(fdSteerSuccess.xgDeltaFor,0);
+assert.equal(fdSteerSuccess.xgDeltaAgainst,fdSteerFailure.xgDeltaAgainst);
+const fdSteerCoverDraw=(fdSteerSuccess.containmentProbability+fdSteerFailure.containmentProbability)/2;
+assert.equal(resolve(fdSteeringSession,fdSteerDraw,fdSteerCoverDraw).status,"contained");
+assert.equal(resolve(fdSteeringSession,.99,fdSteerCoverDraw).status,"escaped");
+const fdSteerRegain=resolve(fdSteeringSession,0,.99);
+assert.equal(fdSteerRegain.evidence.firstDefenderSteering.result,"regain_before_outlet");
+assert.equal(fdSteerRegain.status,"regain");
+for(const variant of [
+  {...fdSteeringSession,lineupSnapshot:fdSteeringXI.map(p=>p.position==="ST"?{...p,sourcedDefensiveReactionSkills:[]}:p)},
+  {...fdSteeringSession,lineupSnapshot:fdSteeringXI.map(p=>p.position==="DM"?{...p,matchScore:85}:p)},
+  {...fdSteeringSession,managerPressCounter:{route:"third_man"}},
+  {...fdSteeringSession,opponent:{...fdMolde,id:"molde",strength:72}},
+  {...fdSteeringSession,lineupSnapshot:fdSteeringXI.map(p=>p.position==="RB"?{...p,roleId:"overlapping_fullback"}:p)}
+]){
+  assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalFirstDefenderSteeringVersion:undefined},.99,.99));
+}
+console.log("OK: first-defender steering uses known alternative corridors, one press roll, one protection roll and existing terminal xG");
+
+
+// Explicit scenario geometry at the end of a third-man sequence. The two
+// covering defenders use the very same destinations as the travel calculation.
+const triangleXI=eleven.map(p=>p.position==="ST"?{...p,roleId:"pressing_forward"}:p);
+const triangleFirst=triangleXI.find(p=>p.position==="ST").playerId;
+const triangleSecond=centralIds[0],triangleThird=centralIds[1];
+const triangleResponses=(second,third)=>Object.fromEntries(
+  [[triangleSecond,second],[triangleThird,third]].map(([id,p])=>[id,{
+    recognitionDelaySeconds:.2,triggerActionId:"receive",coverMovement:{
+      basis:"authored_pitch_geometry",startMeters:{x:p.x,y:p.y+1},
+      coverMeters:p,averageSpeedMetersPerSecond:4}
+  }]));
+const triangleContract={basis:"authored_defensive_triangle",coordinateFrame:"defending_goal_y0_right_xmax",
+  checkpoint:"end_of_sequence",firstDefenderId:triangleFirst,secondDefenderId:triangleSecond,
+  thirdDefenderId:triangleThird,ballMeters:{x:34,y:57},firstDefenderMeters:{x:34,y:55},
+  scenarioLimits:{maxPressDistanceMeters:3,minSupportDistanceMeters:4,maxSupportDistanceMeters:9,
+    minSupportAngleDegrees:40,maxSupportAngleDegrees:100}};
+const triangleTimeline=(second,third,contract=triangleContract)=>({
+  ...geometricTimeline(triangleResponses(second,third)),defensiveTriangle:contract});
+const triangleTrial=(sequence,draw=.99,enabled=true)=>resolve(session("midfield_press_trap",{
+  lineupSnapshot:triangleXI,causalDefensiveTriangleVersion:enabled?1:undefined,
+  opponent:{...opponent,tacticalBehaviour:{pressEscapeRoute:"third_man",pressEscapeActionSequence:sequence}}
+}),.99,draw);
+const triangleGood=triangleTimeline({x:30,y:50},{x:38,y:50});
+const triangleSameSide=triangleTimeline({x:30,y:50},{x:31,y:50});
+const triangleAligned=triangleTrial(triangleGood);
+const triangleMisaligned=triangleTrial(triangleSameSide);
+assert.equal(triangleAligned.evidence.routeCoverTiming.status,"in_time");
+assert.equal(triangleMisaligned.evidence.routeCoverTiming.status,"in_time");
+assert.equal(triangleAligned.evidence.defensiveTriangle.status,"aligned");
+assert.equal(triangleMisaligned.evidence.defensiveTriangle.status,"misaligned");
+assert.equal(triangleMisaligned.evidence.defensiveTriangle.separateSides,false);
+assert.equal(triangleAligned.routeCoverAdjustment,noWindow.routeCoverAdjustment);
+assert.equal(triangleMisaligned.routeCoverAdjustment,0);
+assert.equal(triangleAligned.probability,triangleMisaligned.probability);
+assert.equal(triangleAligned.xgDeltaAgainst,triangleMisaligned.xgDeltaAgainst);
+assert.equal(triangleAligned.counterplay.defensiveReply.defensiveTriangle.status,"aligned");
+assert.match(triangleMisaligned.cause,/forsvarstriangelet/);
+const triangleRoll=(triangleAligned.containmentProbability+triangleMisaligned.containmentProbability)/2;
+assert.equal(triangleTrial(triangleGood,triangleRoll).status,"contained");
+assert.equal(triangleTrial(triangleSameSide,triangleRoll).status,"escaped");
+for(const variant of [
+  triangleTimeline({x:30,y:50},{x:38,y:50},{...triangleContract,secondDefenderId:triangleFirst}),
+  triangleTimeline({x:30,y:50},{x:38,y:50},{...triangleContract,ballMeters:{x:100,y:57}}),
+  triangleTimeline({x:30,y:50},{x:38,y:50},{...triangleContract,scenarioLimits:{}}),
+  triangleTimeline({x:30,y:50},{x:38,y:50},{...triangleContract,checkpoint:"unknown"})
+]){
+  const result=triangleTrial(variant);
+  assert.equal(result.evidence.defensiveTriangle.status,"invalid_or_incomplete");
+  assert.equal(result.routeCoverAdjustment,noWindow.routeCoverAdjustment);
+}
+assert.equal(triangleTrial(triangleSameSide,.99,false).evidence.defensiveTriangle,undefined);
+assert.equal(triangleTrial(triangleSameSide,.99,false).routeCoverAdjustment,noWindow.routeCoverAdjustment);
+assert.equal(triangleTrial({...triangleGood,defensiveTriangle:undefined}).evidence.defensiveTriangle,undefined);
+const triangleTooWide=triangleTrial(triangleTimeline({x:25,y:50},{x:43,y:50}));
+assert.equal(triangleTooWide.evidence.defensiveTriangle.distanceOk,false);
+assert.equal(triangleTooWide.routeCoverAdjustment,0);
+const triangleTooFlat=triangleTrial(triangleTimeline({x:30,y:54},{x:38,y:54}));
+assert.equal(triangleTooFlat.evidence.defensiveTriangle.angleOk,false);
+assert.equal(triangleTooFlat.routeCoverAdjustment,0);
+console.log("OK: authored defensive triangle gates existing specialist cover without new rolls or xG");
+
+
+// Authored first-contact decisions. No claim of a real opponent's touch.
+const duelXI=triangleXI.map(p=>p.position==="ST"?{...p,matchScore:85,
+  sourcedDefensiveReactionSkills:["tackling","positioning","anticipation"]}:p);
+const duelST=duelXI.find(p=>p.position==="ST").playerId;
+const duelFixture=(signal,changes={})=>session("midfield_press_trap",{
+  lineupSnapshot:duelXI,causalFirstDefenderDecisionVersion:1,
+  causalFirstDefenderDuelVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{pressEscapeRoute:"third_man",
+    firstDefenderDuel:{basis:"authored_scenario",route:"third_man",firstDefenderId:duelST,signal}}},
+  ...changes});
+const tackleSession=duelFixture("loose_touch");
+const interceptSession=duelFixture("exposed_passing_lane");
+const holdSession=duelFixture("controlled_touch");
+const duelBase=resolve({...tackleSession,causalFirstDefenderDuelVersion:undefined},.99,.99);
+const tacklePhase=resolve(tackleSession,.99,.99);
+const interceptPhase=resolve(interceptSession,.99,.99);
+const holdPhase=resolve(holdSession,.99,.99);
+assert.equal(tacklePhase.evidence.firstDefenderDuel.choice,"tackle");
+assert.equal(interceptPhase.evidence.firstDefenderDuel.choice,"intercept");
+assert.equal(holdPhase.evidence.firstDefenderDuel.choice,"hold_position");
+assert.ok(tacklePhase.probability>duelBase.probability);
+assert.ok(tacklePhase.containmentProbability<interceptPhase.containmentProbability);
+assert.ok(interceptPhase.probability>duelBase.probability);
+assert.ok(holdPhase.probability<duelBase.probability);
+assert.ok(holdPhase.containmentProbability>duelBase.containmentProbability);
+for(const phase of [tacklePhase,interceptPhase,holdPhase]){
+  assert.equal(phase.xgDeltaAgainst,duelBase.xgDeltaAgainst);
+  assert.equal(phase.evidence.firstDefender,undefined);
+  assert.equal(phase.evidence.firstDefenderDuel.result,"bypassed");
+}
+const duelPressure=(tacklePhase.probability+duelBase.probability)/2;
+assert.equal(resolve(tackleSession,duelPressure,.99).status,"regain");
+assert.equal(resolve({...tackleSession,causalFirstDefenderDuelVersion:undefined},duelPressure,.99).status,"escaped");
+const duelProtection=(tacklePhase.containmentProbability+duelBase.containmentProbability)/2;
+assert.equal(resolve(tackleSession,.99,duelProtection).status,"escaped");
+assert.equal(resolve({...tackleSession,causalFirstDefenderDuelVersion:undefined},.99,duelProtection).status,"contained");
+let duelDraws=0,duelProtectionDraws=0;
+const duelWon=resolveOwnPressAgainstOpponent(tackleSession,{
+  pressureRoll:()=>{duelDraws++;return 0;},
+  protectionRoll:()=>{duelProtectionDraws++;return .99;}});
+assert.equal(duelWon.evidence.firstDefenderDuel.result,"regain");
+assert.equal(duelDraws,1);
+assert.equal(duelProtectionDraws,0);
+const duelBypassed=resolveOwnPressAgainstOpponent(tackleSession,{
+  pressureRoll:()=>{duelDraws++;return .99;},
+  protectionRoll:()=>{duelProtectionDraws++;return .99;}});
+assert.equal(duelBypassed.evidence.firstDefenderDuel.result,"bypassed");
+assert.equal(duelDraws,2);
+assert.equal(duelProtectionDraws,1);
+const noTackle=duelFixture("loose_touch",{lineupSnapshot:duelXI.map(p=>p.position==="ST"?{...p,sourcedDefensiveReactionSkills:[]}:p)});
+assert.equal(resolve(noTackle,.99,.99).evidence.firstDefenderDuel.choice,"hold_position");
+for(const fallback of [
+  duelFixture("unknown"),
+  duelFixture("controlled_touch",{score:{for:0,against:1}}),
+  duelFixture("loose_touch",{lineupSnapshot:duelXI.map(p=>p.position==="DM"?{...p,matchFitKnown:false}:p)}),
+  {...tackleSession,opponent:{...tackleSession.opponent,tacticalBehaviour:{pressEscapeRoute:"third_man"}}},
+  {...tackleSession,opponent:{...tackleSession.opponent,tacticalBehaviour:{...tackleSession.opponent.tacticalBehaviour,
+    firstDefenderDuel:{...tackleSession.opponent.tacticalBehaviour.firstDefenderDuel,firstDefenderId:"wrong"}}}}
+]){
+  assert.deepEqual(resolve(fallback,.99,.99),resolve({...fallback,causalFirstDefenderDuelVersion:undefined},.99,.99));
+}
+console.log("OK: first-defender duel choice with authored cue, failed-tackle cost and no new draws");
+
+
+// Press signals are authored, collective timing windows rather than
+// unconditional individual bonuses. Test all four named opportunities.
+const cueXI=duelXI.map(p=>p.playerId===duelST||p.playerId===triangleThird?
+  {...p,sourcedDefensiveReactionSkills:["anticipation","positioning"]}:p);
+const cueResponses=Object.fromEntries([duelST,triangleThird].map(id=>[id,{
+  recognitionSeconds:.6,movementSeconds:.5}]));
+const pressCueFixture=(signal,changes={})=>session("midfield_press_trap",{
+  lineupSnapshot:cueXI,causalCollectivePressTriggerVersion:1,
+  causalFirstDefenderDecisionVersion:1,causalFirstDefenderDuelVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{pressEscapeRoute:"third_man",
+    collectivePressTrigger:{basis:"authored_scenario",route:"third_man",signal,
+      firstDefenderId:duelST,supportDefenderId:triangleThird,windowSeconds:1,
+      responsesByPlayerId:cueResponses}}},...changes});
+for(const signal of ["loose_touch","backward_pass","back_to_goal","aerial_ball"]){
+  const s=pressCueFixture(signal);
+  const base=resolve({...s,causalCollectivePressTriggerVersion:undefined},.99,.99);
+  const timely=resolve(s,.99,.99);
+  assert.equal(timely.evidence.collectivePressTrigger.signal,signal);
+  assert.equal(timely.evidence.collectivePressTrigger.status,"coordinated");
+  assert.equal(timely.evidence.collectivePressTrigger.timings.length,2);
+  assert.ok(timely.evidence.collectivePressTrigger.timings.every(t=>t.onTime&&t.secondsSaved>0));
+  assert.equal(timely.probability,base.probability);
+  assert.equal(timely.containmentProbability,base.containmentProbability);
+  const lateSession={...s,lineupSnapshot:cueXI.map(p=>p.playerId===triangleThird?
+    {...p,sourcedDefensiveReactionSkills:[]}:p)};
+  const late=resolve(lateSession,.99,.99);
+  assert.equal(late.evidence.collectivePressTrigger.status,"missed_window");
+  assert.ok(late.probability<timely.probability);
+  assert.equal(late.containmentProbability,timely.containmentProbability);
+  assert.equal(late.xgDeltaAgainst,timely.xgDeltaAgainst);
+  assert.equal(late.evidence.firstDefenderDuel,undefined);
+  const draw=(late.probability+timely.probability)/2;
+  assert.equal(resolve(s,draw,.99).status,"regain");
+  assert.equal(resolve(lateSession,draw,.99).status,"escaped");
+}
+const pressCue=pressCueFixture("backward_pass");
+const cueShape=pressCue.opponent.tacticalBehaviour;
+function changedPressCue(changes){
+  return {...pressCue,opponent:{...pressCue.opponent,tacticalBehaviour:{...cueShape,
+    collectivePressTrigger:{...cueShape.collectivePressTrigger,...changes}}}};
+}
+for(const variant of [
+  changedPressCue({windowSeconds:0}),
+  changedPressCue({windowSeconds:NaN}),
+  changedPressCue({supportDefenderId:duelST}),
+  changedPressCue({responsesByPlayerId:{}}),
+  changedPressCue({responsesByPlayerId:{...cueResponses,[triangleThird]:{recognitionSeconds:-1,movementSeconds:.5}}}),
+  changedPressCue({signal:"unknown"}),
+  changedPressCue({basis:"inferred_from_team_score"}),
+  {...pressCue,opponent:{...pressCue.opponent,tacticalBehaviour:{...cueShape,firstDefenderDuel:{}}}},
+  {...pressCue,lineupSnapshot:cueXI.map(p=>p.playerId===triangleThird?{...p,matchFitKnown:false}:p)}
+]){
+  assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalCollectivePressTriggerVersion:undefined},.99,.99));
+}
+let cuePressDraws=0,cueCoverDraws=0;
+resolveOwnPressAgainstOpponent(pressCue,{pressureRoll:()=>{cuePressDraws++;return 0;},
+  protectionRoll:()=>{cueCoverDraws++;return .99;}});
+assert.equal(cuePressDraws,1);assert.equal(cueCoverDraws,0);
+resolveOwnPressAgainstOpponent(pressCue,{pressureRoll:()=>{cuePressDraws++;return .99;},
+  protectionRoll:()=>{cueCoverDraws++;return .99;}});
+assert.equal(cuePressDraws,2);assert.equal(cueCoverDraws,1);
+console.log("OK: four authored collective press signals, timing, source skill, non-stacking and fallback");
+
+
+// Rest press is a temporary block after executed pressing phases. Use an
+// existing league profile, legal 4-3-3 and synthetic role fits/freshness.
+const restPressXI=fdLeagueXI().map(p=>({...p,matchScore:65,startFreshness:20,onFrom:0}));
+const restPressBase=session("midfield_press_trap",{
+  opponent:{...fdMolde,id:"molde",strength:72},lineupSnapshot:restPressXI,
+  score:{for:1,against:0},causalCollectiveRestPressVersion:1});
+restPressBase.teamFitSnapshot={...restPressBase.teamFitSnapshot,
+  tacticalProfile:{...restPressBase.teamFitSnapshot.tacticalProfile,
+    pressScore:65,balanceScore:70,restDefenseScore:70}};
+const restPressPlayed=resolve(restPressBase,.99,.99);
+assert.equal(restPressPlayed.evidence.restPress,undefined);
+const restPressPeriod=(segment,from,to,phase)=>({segment,range:{from,to},
+  expectedGoals:{for:.1,against:.1},tacticalPhase:phase});
+const restPressHistory=[restPressPeriod(0,1,30,restPressPlayed),restPressPeriod(1,31,60,restPressPlayed)];
+const restPressSession={...restPressBase,timeline:restPressHistory};
+const restPressActive=resolve({...restPressSession,causalCollectiveRestPressVersion:undefined},.99,.99);
+const restPressFailure=resolve(restPressSession,.99,.99);
+const restPressSuccess=resolve(restPressSession,0,.99);
+assert.equal(restPressFailure.evidence.restPress.choice,"rest_press");
+assert.equal(restPressFailure.evidence.restPress.result,"escaped");
+assert.equal(restPressSuccess.evidence.restPress.result,"contained");
+assert.equal(restPressSuccess.probability,0);
+assert.equal(restPressSuccess.status,"contained");
+assert.equal(restPressSuccess.xgDeltaFor,0);
+assert.equal(restPressSuccess.side,null);
+assert.ok(restPressSuccess.evidence.restPress.averageTiredness>=.35);
+assert.ok(restPressSuccess.evidence.restPress.blockEscapeProbability<=restPressSuccess.evidence.restPress.activeEscapeProbability);
+assert.ok(restPressSuccess.containmentProbability>restPressActive.containmentProbability);
+assert.equal(restPressFailure.xgDeltaAgainst,restPressActive.xgDeltaAgainst);
+let restPressDraws=0,restPressCoverDraws=0;
+resolveOwnPressAgainstOpponent(restPressSession,{pressureRoll:()=>{restPressDraws++;return 0;},
+  protectionRoll:()=>{restPressCoverDraws++;return .99;}});
+assert.equal(restPressDraws,1);assert.equal(restPressCoverDraws,0);
+for(const variant of [
+  {...restPressSession,score:{for:0,against:0}},
+  {...restPressSession,score:{for:0,against:1}},
+  {...restPressSession,timeline:restPressHistory.slice(0,1)},
+  {...restPressSession,timeline:[...restPressHistory,restPressPeriod(2,61,75,restPressSuccess)]},
+  {...restPressSession,lineupSnapshot:restPressXI.map(p=>({...p,onFrom:60,startFreshness:100}))},
+  {...restPressSession,lineupSnapshot:restPressXI.map(p=>({...p,startFreshness:undefined}))},
+  {...restPressSession,timeline:restPressHistory.map(p=>({...p,expectedGoals:undefined}))},
+  {...restPressSession,managerPressCounter:{route:"third_man"}},
+  {...restPressSession,opponent:{...opponent,tacticalBehaviour:{}}}
+]){
+  assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalCollectiveRestPressVersion:undefined},.99,.99));
+}
+assert.deepEqual(restPressSession.lineupSnapshot,restPressXI);
+console.log("OK: temporary rest press uses existing fatigue and completed pressure phases, no early regain or extra draw");

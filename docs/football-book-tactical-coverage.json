@@ -255,6 +255,36 @@
       "symbol": "resolveFirstDefenderDecision",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Forsinkelse kontra tidlig gjenvinning ved kjent pasningsutvei, verifisert sikring og kampstilling. Samme eksisterende utfallsporter; ikke målt avstand eller tid."
+    },
+    "FS": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveFirstDefenderSteering",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Styringsforsøk mellom to kjente utveier med positivt verifisert sikring og kildebelagt defensiv ferdighet; samme trekk og eksisterende sikring. Ingen målt kroppsstilling."
+    },
+    "DT": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "evaluateDefensiveTriangle",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Eksplisitt geometrisk kontrakt i sentralt tredjemannsscenario; 1F, 2F og 3F, dybde, scenarioavstander og vinkel. Feil geometri kan fjerne eksisterende spesialistdekning."
+    },
+    "FDU": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveFirstDefenderDuel",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Takling/avskjæring/avventing ved eksplisitt scenariocue, dokumentert ferdighet og sikring; eksisterende utfallsporter, ingen observerte dueller."
+    },
+    "CPT": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveCollectivePressTrigger",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Fire eksplisitte pressignaler i midtbanefelle; felles reaksjonsvindu og eksisterende kildebelagt timing. Sen respons kan redusere gjenvinningsmuligheten; ingen ny xG eller trekning."
+    },
+    "RP": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveCollectiveRestPress",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Midlertidig hvilepress ved ledelse, to utførte pressperioder, eksisterende tirednessOf og sterk sikring. Én terminal port, ingen ny energi- eller xG-bonus."
     }
   },
   "entries": [
@@ -267,10 +297,11 @@
         "P",
         "A",
         "G",
-        "FD"
+        "FD",
+        "FDU"
       ],
-      "implemented": "Førstepress inngår i samordnet presskjede; dokumenterte reaksjonsegenskaper kan endre tidsvindu for spesifikke forsvarsoppgaver. Forsinkelse foreslått som avgrenset bytte mellom press- og sikringssannsynlighet; CI gjenstår.",
-      "nextCheck": "Bekreft CI og ligaaktivering; kontroller styringsvalg, kroppsstilling og avstandsgeometri separat."
+      "implemented": "Førstepress inngår i samordnet presskjede; dokumenterte reaksjonsegenskaper kan endre tidsvindu for spesifikke forsvarsoppgaver. Forsinkelse foreslått som avgrenset bytte mellom press- og sikringssannsynlighet; CI gjenstår. Foreslått scenariobundet valg mellom takling, avskjæring og avventing.",
+      "nextCheck": "Bekreft CI, undersøk ligaaktivering og utvid til flere duellsituasjoner med eksplisitte cues; frispark/kort er ikke modellert i denne mekanikken."
     },
     {
       "id": "steering",
@@ -280,10 +311,11 @@
       "evidence": [
         "P",
         "G",
-        "M"
+        "M",
+        "FS"
       ],
-      "implemented": "Frontpress styrer første oppspill til én side, midtbanefelle inviterer inn sentralt; kjent utvei og sikring påvirker resultat. Dedikert skjerm kan motstå avledning.",
-      "nextCheck": "Kontroller styringsvalg inn/ut av banen betinget av egen sikring, farlig rom, ballførers muligheter og side. Ikke likestill motstanderens utvei med vårt valgte pressmål."
+      "implemented": "Frontpress styrer første oppspill til én side, midtbanefelle inviterer inn sentralt; kjent utvei og sikring påvirker resultat. Dedikert skjerm kan motstå avledning. Foreslått styringsforsøk skiller ønsket korridor fra faktisk valgt utvei; vellykket styring bruker eksisterende bedre sikring, mislykket forsøk beholder motstanderens utvei.",
+      "nextCheck": "Bekreft CI og ligaaktivering. Kontroller faktisk kroppsstilling, ballførerens retning og sikringsgeometri separat."
     },
     {
       "id": "marking",
@@ -321,10 +353,11 @@
         "G",
         "A",
         "L",
-        "M"
+        "M",
+        "DT"
       ],
-      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes.",
-      "nextCheck": "Kontroller generell 1F–2F–3F-geometri, vinkel/dybde og samtidighet utenfor eksplisitt scenario. Bevar kildeavstandene som eksempler."
+      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes. Foreslått avgrenset forsvarstriangel i eksplisitt geometrisk scenario; ingen generell posisjonsmotor.",
+      "nextCheck": "Bekreft CI; utvid først ved dokumenterte posisjoner og bevegelsesforløp i flere scenarioer."
     },
     {
       "id": "duels",
@@ -334,10 +367,11 @@
       "evidence": [
         "M",
         "P",
-        "A"
+        "A",
+        "FDU"
       ],
-      "implemented": "Motstanderens utfordring og etterfølgende pasningsrom kan stoppes; individuell relevant defensiv reaksjon kan hjelpe i avgrenset oppgave.",
-      "nextCheck": "Kontroller beslutning om opphold, forsinkelse eller takling ved 1v1, 2v1 og 3v2; vurder undertall uten å anta kontinuerlige spillerkoordinater."
+      "implemented": "Motstanderens utfordring og etterfølgende pasningsrom kan stoppes; individuell relevant defensiv reaksjon kan hjelpe i avgrenset oppgave. Foreslått scenariobundet valg mellom takling, avskjæring og avventing.",
+      "nextCheck": "Bekreft CI, undersøk ligaaktivering og utvid til flere duellsituasjoner med eksplisitte cues; frispark/kort er ikke modellert i denne mekanikken."
     },
     {
       "id": "back_to_goal",
@@ -361,10 +395,11 @@
       "evidence": [
         "P",
         "A",
-        "G"
+        "G",
+        "FDU"
       ],
-      "implemented": "Pasningsdekning, tidsfrister og reaksjon på konkrete handlinger kan påvirke gjenvinning/inneslutning.",
-      "nextCheck": "Kontroller særskilt avskjæring av pasningsbane, start mens ballen går, risiko ved undertall og forskjell mellom å bryte og å følge."
+      "implemented": "Pasningsdekning, tidsfrister og reaksjon på konkrete handlinger kan påvirke gjenvinning/inneslutning. Foreslått scenariobundet valg mellom takling, avskjæring og avventing.",
+      "nextCheck": "Bekreft CI, undersøk ligaaktivering og utvid til flere duellsituasjoner med eksplisitte cues; frispark/kort er ikke modellert i denne mekanikken."
     },
     {
       "id": "risk_balance",
@@ -2100,10 +2135,11 @@
       "evidence": [
         "P",
         "T",
-        "L"
+        "L",
+        "RP"
       ],
-      "implemented": "Høyt frontpress, midtbanefelle og lav blokk har forskjellige kjeder; forsvarslinje påvirker bakromsrisiko. Kampplanene har egne pressing-, defensiveLine- og intensity-felt.",
-      "nextCheck": "Kontroller automatisk og managerstyrt veksling mellom aktivt press og hvilepress. Ikke konstruer 15-minutters bølger som obligatorisk mønster."
+      "implemented": "Høyt frontpress, midtbanefelle og lav blokk har forskjellige kjeder; forsvarslinje påvirker bakromsrisiko. Kampplanene har egne pressing-, defensiveLine- og intensity-felt. Foreslått midlertidig hvilepress basert på gjennomført presshistorikk, kampstilling og eksisterende spillerbelastning.",
+      "nextCheck": "Bekreft CI, ligaaktivering og overgang tilbake til aktivt press; falskt press og faktisk redusert fysisk belastning gjenstår."
     },
     {
       "id": "lock_press",
@@ -2125,10 +2161,11 @@
       "evidence": [
         "P",
         "A",
-        "G"
+        "G",
+        "CPT"
       ],
-      "implemented": "Avgrensede planutløsere og eksplicitte handlingsvinduer finnes; reaksjon ved førsteberøring kan avhenge av dokumenterte egenskaper.",
-      "nextCheck": "Kontroller om dårlig touch, bakoverpasning, feilvendt mottaker og luftball fungerer som egne signaler i generell kampflyt. Hvilepress og falskt press ikke bekreftet."
+      "implemented": "Avgrensede planutløsere og eksplicitte handlingsvinduer finnes; reaksjon ved førsteberøring kan avhenge av dokumenterte egenskaper. Foreslått kollektivt reaksjonsvindu ved fire eksplisitte scenariocues; CI gjenstår.",
+      "nextCheck": "Bekreft CI; kartlegg hvordan cues oppstår i ordinær kampflyt; hvilepress og falskt press gjenstår."
     },
     {
       "id": "pump_and_drop",
