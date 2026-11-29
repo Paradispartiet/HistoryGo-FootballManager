@@ -977,9 +977,9 @@ function resolveOverlapMarking(session,backs,screen,wide,finish){
   const clamp=v=>Math.max(.12,Math.min(.82,v));
   const box=[...backs,...screen];
   // Same underlying fit; a bounded cost for uneven responsibility units.
-  // Zone cover prices a weak individual in the shared box. Tracking prices
+  // Shared zones provisionally halve individual mismatch cost. Tracking prices
   // the weaker of the two distinct runner/space-cover units instead.
-  const zoneCost=Math.min(.06,Math.max(0,mean(box)-Math.min(...box.map(p=>p.matchScore)))*.003);
+  const zoneCost=Math.min(.06,Math.max(0,mean(box)-Math.min(...box.map(p=>p.matchScore)))*.0015);
   const markerIds=backs.filter(p=>Array.isArray(p.sourcedDefensiveReactionSkills)&&p.sourcedDefensiveReactionSkills.includes("marking")).map(p=>p.playerId);
   const manCost=Math.min(.06,Math.max(0,mean(box)-Math.min(mean(backs),mean(screen)))*.003);
   const zonal={choice:"box_zones",probability:clamp(finish+zoneCost),coverIds:box.map(p=>p.playerId)};
