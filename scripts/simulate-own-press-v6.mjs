@@ -1968,6 +1968,8 @@ for(const p of [vz,vm,vh]){
   assert.ok(p.evidence.overlapMarking.probability-p.evidence.overlapMarking.baseline<=.06000001);
 }
 assert.ok(vm.probability<vz.probability);
+const vikingWeakScreenXI=vikingMarkedXI.map(p=>p.position==='CB'?{...p,matchScore:95}:p.position==='DM'?{...p,matchScore:55}:p.position==='CM'?{...p,matchScore:55}:p);
+assert.equal(vikingMarked('hybrid',{lineupSnapshot:vikingWeakScreenXI}).evidence.overlapMarking.choice,'box_zones');
 const vikingNoMarkers=vikingMarkedXI.map(p=>({...p,sourcedDefensiveReactionSkills:[]}));
 assert.deepEqual(vikingMarked("man_oriented",{lineupSnapshot:vikingNoMarkers}),vikingMarked(null,{lineupSnapshot:vikingNoMarkers}));
 assert.equal(vikingMarked("hybrid",{lineupSnapshot:vikingNoMarkers}).evidence.overlapMarking.choice,"box_zones");
