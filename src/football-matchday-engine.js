@@ -1884,6 +1884,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalCollectiveSideShiftVersion: 1,
     causalDefensiveRunnerHandoffVersion: 1,
     causalDefensiveMarkingSystemVersion: 1,
+    causalLeagueMarkingSystemVersion: 1,
     markingSystem: MATCH_MARKING_SYSTEMS.includes(tactic?.markingSystem)?tactic.markingSystem:null,
     markingSystemChanges: [],
     causalOpponentZonalShiftVersion: 1,
