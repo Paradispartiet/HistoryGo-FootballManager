@@ -2834,3 +2834,71 @@ assert.equal(lineClock.timeline[0].tacticalXg,undefined);
 assert.equal(Math.round((lineClock.timeline[0].expectedGoals.against-lineClock.timeline[0].baselineExpectedGoals.against)*100)/100,lineClock.timeline[0].tacticalPhase.xgDeltaAgainst);
 assert.equal(lineClock.tacticSnapshot.defensiveLine,"medium");
 console.log("OK: dynamic line step/drop/hold, space tradeoff, one terminal draw and clock integration");
+
+
+// Side shift: independent ball-side closure and far-post cover in the
+// existing switch/cross sequence. Explicit fictional timing cues.
+const shiftLeft=glimtLineup.find(p=>p.position==="LB");
+const shiftRight=glimtLineup.find(p=>p.position==="RB");
+const shiftPivot=glimtLineup.find(p=>p.position==="DM");
+const shiftFixture=(flank="left",nearTime=1,screenTime=1,farTime=2)=> {
+  const near=flank==="left"?shiftLeft:shiftRight,far=flank==="left"?shiftRight:shiftLeft;
+  return {...godsetFixture,causalCollectiveSideShiftVersion:1,
+    opponent:{...godsetOpponent,tacticalBehaviour:{...godsetOpponent.tacticalBehaviour,
+      sideShiftCue:{basis:"authored_scenario",pattern:"central_switch_early_cross",
+        coordinateFrame:"defending_goal_y0_right_xmax",targetFlank:flank,farPostRunner:true,
+        nearDefenderId:near.playerId,farDefenderId:far.playerId,screenId:shiftPivot.playerId,
+        deliveryDeadlineSeconds:2,farPostDeadlineSeconds:3,
+        arrivalSecondsByPlayerId:{[near.playerId]:nearTime,[far.playerId]:farTime,[shiftPivot.playerId]:screenTime}}}}};
+};
+const shiftRun=(s,draw=.99)=>resolveOpponentSwitchCrossSequence(s,{rng:()=>draw});
+const goodShift=shiftRun(shiftFixture());
+const lateNear=shiftRun(shiftFixture("left",2.5,1,2));
+const lateScreen=shiftRun(shiftFixture("left",1,2.5,2));
+const lateFar=shiftRun(shiftFixture("left",1,1,3.5));
+const lateBoth=shiftRun(shiftFixture("left",2.5,1,3.5));
+assert.equal(goodShift.evidence.collectiveSideShift.deliveryStatus,"coordinated");
+assert.equal(goodShift.evidence.collectiveSideShift.farPostStatus,"covered");
+assert.equal(goodShift.evidence.crossProbability,.396);
+assert.equal(goodShift.evidence.conditionalBoxProbability,.428);
+assert.equal(lateNear.evidence.crossProbability,.516);
+assert.equal(lateScreen.evidence.crossProbability,.516);
+assert.equal(lateNear.evidence.conditionalBoxProbability,.428);
+assert.equal(lateFar.evidence.crossProbability,.396);
+assert.equal(lateFar.evidence.conditionalBoxProbability,.528);
+assert.equal(lateBoth.evidence.crossProbability,.516);
+assert.equal(lateBoth.evidence.conditionalBoxProbability,.528);
+const mirroredShift=shiftRun(shiftFixture("right"));
+assert.equal(mirroredShift.evidence.collectiveSideShift.nearDefenderId,shiftRight.playerId);
+assert.equal(mirroredShift.evidence.collectiveSideShift.farDefenderId,shiftLeft.playerId);
+assert.equal(mirroredShift.probability,goodShift.probability);
+assert.equal(shiftRun(shiftFixture(),.45).status,"wide_contained");
+assert.equal(shiftRun(shiftFixture("left",2.5),.45).status,"box_contained");
+assert.equal(shiftRun(shiftFixture(),.19).status,"box_contained");
+assert.equal(shiftRun(shiftFixture("left",1,1,3.5),.19).status,"breakthrough");
+const shiftValid=shiftFixture();
+const shiftCue=shiftValid.opponent.tacticalBehaviour.sideShiftCue;
+const replaceShiftCue=cue=>({...shiftValid,opponent:{...shiftValid.opponent,tacticalBehaviour:{...shiftValid.opponent.tacticalBehaviour,sideShiftCue:cue}}});
+for(const s of [
+  {...shiftValid,causalCollectiveSideShiftVersion:undefined},
+  replaceShiftCue(undefined),
+  replaceShiftCue({...shiftCue,targetFlank:"unknown"}),
+  replaceShiftCue({...shiftCue,farDefenderId:shiftLeft.playerId}),
+  replaceShiftCue({...shiftCue,farPostRunner:false}),
+  replaceShiftCue({...shiftCue,farPostDeadlineSeconds:1}),
+  replaceShiftCue({...shiftCue,arrivalSecondsByPlayerId:{}}),
+  {...shiftValid,lineupSnapshot:glimtLineup.map(p=>p.position==="RB"?{...p,roleId:"overlapping_fullback"}:p)}
+]){
+  const legacy={...s,causalCollectiveSideShiftVersion:undefined};
+  assert.deepEqual(shiftRun(s),shiftRun(legacy));
+}
+let shiftDraws=0;
+const shiftDrawPhase=resolveOpponentSwitchCrossSequence(shiftValid,{rng:()=>{shiftDraws++;return .1;}});
+assert.equal(shiftDraws,1);
+assert.equal(shiftDrawPhase.evidence.eventCount,1);
+const shiftClock=advanceMatchClock({...shiftValid,id:"side-shift-clock"});
+assert.equal(shiftClock.timeline[0].tacticalPhase.situation,"opponent_switch_cross");
+assert.equal(shiftClock.timeline[0].tacticalPhase.evidence.collectiveSideShift.farPostStatus,"covered");
+assert.equal(shiftClock.timeline[0].tacticalXg,undefined);
+assert.equal(Math.round((shiftClock.timeline[0].expectedGoals.against-shiftClock.timeline[0].baselineExpectedGoals.against)*100)/100,shiftClock.timeline[0].tacticalPhase.xgDeltaAgainst);
+console.log("OK: coordinated side shift and far post cover, mirrored roles, independent gates, one draw");

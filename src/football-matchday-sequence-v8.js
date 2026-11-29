@@ -345,6 +345,53 @@ function crossRecoveryRelease(session, profile, backs, centre, lineup, roll, cro
   };
 }
 
+// A switch demands two DIFFERENT tasks: close the delivery corridor and
+// preserve far-post protection. Scenario timing is explicit, not inferred
+// from a formation or an opponent's historic style.
+export function resolveCollectiveSideShift(session,left,right,centre,backs,crossProbability,boxProbability) {
+  if(session?.causalCollectiveSideShiftVersion!==1||
+    !verifiedMatchLineup(session.lineupSnapshot)||
+    left.length!==1||right.length!==1||centre.length!==1||backs.length!==2||
+    !finite(crossProbability)||!finite(boxProbability))return null;
+  const cue=session.opponent?.tacticalBehaviour?.sideShiftCue;
+  if(cue?.basis!=="authored_scenario"||cue.pattern!=="central_switch_early_cross"||
+    cue.coordinateFrame!=="defending_goal_y0_right_xmax"||
+    !["left","right"].includes(cue.targetFlank)||cue.farPostRunner!==true||
+    !finite(cue.deliveryDeadlineSeconds)||cue.deliveryDeadlineSeconds<=0||
+    !finite(cue.farPostDeadlineSeconds)||cue.farPostDeadlineSeconds<cue.deliveryDeadlineSeconds||
+    cue.farPostDeadlineSeconds>20)return null;
+  const near=cue.targetFlank==="left"?left[0]:right[0];
+  const far=cue.targetFlank==="left"?right[0]:left[0];
+  const pivot=centre[0],unit=[near,far,pivot,...backs];
+  if(new Set(unit.map(p=>p.playerId)).size!==5||
+    near.roleId!=="support_fullback"||far.roleId!=="support_fullback"||
+    pivot.roleId!=="balancing_six"||unit.some(p=>p.matchScore<65)||
+    cue.nearDefenderId!==near.playerId||cue.farDefenderId!==far.playerId||
+    cue.screenId!==pivot.playerId)return null;
+  const times=cue.arrivalSecondsByPlayerId;
+  if(!times||typeof times!=="object"||Array.isArray(times)||
+    Object.keys(times).length!==3||![near,pivot,far].every(p=>
+      Object.prototype.hasOwnProperty.call(times,p.playerId)&&
+      finite(times[p.playerId])&&times[p.playerId]>=0&&times[p.playerId]<=20))return null;
+  const nearReady=times[near.playerId]<=cue.deliveryDeadlineSeconds;
+  const screenReady=times[pivot.playerId]<=cue.deliveryDeadlineSeconds;
+  const farReady=times[far.playerId]<=cue.farPostDeadlineSeconds;
+  const coordinated=nearReady&&screenReady;
+  const clamp=p=>Math.max(.12,Math.min(.82,p));
+  // Credit an explicitly timed joint closure once, only at the delivery
+  // gate. Late cover at the far post changes ONLY conditional box exposure.
+  // These are bounded game adjustments, not measured crossing frequencies.
+  const cross=clamp(crossProbability+(coordinated?-.06:.06));
+  const box=clamp(boxProbability+(farReady?0:.10));
+  return {basis:"authored_side_shift_timing_not_observed",targetFlank:cue.targetFlank,
+    nearDefenderId:near.playerId,farDefenderId:far.playerId,screenId:pivot.playerId,
+    deliveryDeadlineSeconds:cue.deliveryDeadlineSeconds,farPostDeadlineSeconds:cue.farPostDeadlineSeconds,
+    arrivalSecondsByPlayerId:{...times},nearReady,screenReady,farReady,
+    deliveryStatus:coordinated?"coordinated":"late",
+    farPostStatus:farReady?"covered":"late",
+    crossProbability:cross,boxProbability:box};
+}
+
 export function resolveOpponentSwitchCrossSequence(session, { rng = Math.random } = {}) {
   if (session?.causalOpponentSwitchCrossVersion !== 1 ||
       session.opponent?.tacticalBehaviour?.attackingRunPattern !== "central_switch_early_cross" ||
@@ -364,10 +411,12 @@ export function resolveOpponentSwitchCrossSequence(session, { rng = Math.random 
   const average = ps => ps.reduce((n,p)=>n+p.matchScore,0)/ps.length;
   const floor = ps => Math.min(...ps.map(p=>p.matchScore));
   const clamp = v => Math.max(0.12,Math.min(0.82,v));
-  const crossProbability = clamp(0.54 - (widthScore-65)*0.004 -
+  let crossProbability = clamp(0.54 - (widthScore-65)*0.004 -
     (balanceScore-65)*0.002 - (average(wideUnit)-65)*0.003 - (floor(wideUnit)-65)*0.002);
-  const boxProbability = clamp(0.52 - (restDefenseScore-65)*0.004 -
+  let boxProbability = clamp(0.52 - (restDefenseScore-65)*0.004 -
     (balanceScore-65)*0.002 - (average(boxUnit)-65)*0.003 - (floor(boxUnit)-65)*0.002);
+  const sideShift=resolveCollectiveSideShift(session,left,right,centre,backs,crossProbability,boxProbability);
+  if(sideShift){crossProbability=sideShift.crossProbability;boxProbability=sideShift.boxProbability;}
   const draw = rng();
   if (!finite(draw)) return null;
   const roll = Math.max(0,Math.min(0.999999999,draw));
@@ -390,11 +439,11 @@ export function resolveOpponentSwitchCrossSequence(session, { rng = Math.random 
     side:chanceWindow?"against":counterattack?"for":null,
     probability:Math.round(crossProbability*boxProbability*1000)/1000,
     xgDeltaFor:counterattack?0.06:0, xgDeltaAgainst:chanceWindow?0.07:status==="wide_contained"?-0.03:-0.02,
-    cause:counterattack?"Innlegget brytes, og kontrollert gjenvinning frigjør en fremoverpasning til bakromsspissen før motstanderen organiserer seg.":status==="wide_contained"
+    cause:(sideShift?(sideShift.deliveryStatus==="coordinated"?"Ballnær back og sekser forskyver i tide. ":"Ballnær forskyvning kommer for sent. ") + (crossAvailable&&!sideShift.farReady?"Motsatt back rekker ikke å sikre bakre stolpe. ":""):"")+(counterattack?"Innlegget brytes, og kontrollert gjenvinning frigjør en fremoverpasning til bakromsspissen før motstanderen organiserer seg.":status==="wide_contained"
       ?"Kantforsvaret stenger innleggsvinduet etter spillvendingen."
       :status==="box_contained"
         ?"Innlegget kommer frem til boksen, men stopperne og midtbanestøtten kontrollerer avslutningsrommet."
-        :"Spillvendingen frigjør kanten, og samtidige boksløp åpner et avslutningsvindu.",
+        :"Spillvendingen frigjør kanten, og samtidige boksløp åpner et avslutningsvindu."),
     steps:[...actions.map((action,index)=>({action,order:index+1,
       result:status==="wide_contained"?(index===0?"simulated_available":index===1?"countered":"not_reached"):
         ["box_contained","counterattack"].includes(status)?(index===3?"countered":"simulated_available"):"simulated_available"})),
@@ -404,7 +453,8 @@ export function resolveOpponentSwitchCrossSequence(session, { rng = Math.random 
       nextManagerResponse:"Forskyv mot kanten tidlig, men la stopperne og sekseren sikre innløpene.",
       automaticallyExecuted:false},
     evidence:{basis:"sourced_opponent_pattern_bounded_game_heuristic_not_observed",
-      opponentPattern:"central_switch_early_cross",targetFlank:null,
+      opponentPattern:"central_switch_early_cross",targetFlank:sideShift?.targetFlank??null,
+      ...(sideShift?{collectiveSideShift:sideShift}:{}),
       crossProbability:Math.round(crossProbability*1000)/1000,
       conditionalBoxProbability:Math.round(boxProbability*1000)/1000,
       widthScore,balanceScore,restDefenseScore,
