@@ -215,6 +215,40 @@ export function resolveDynamicDefensiveLine(session,line,centreBacks,screen,supp
     basis:"authored_ball_pressure_and_space_tradeoff_not_tracking"};
 }
 
+// Collective pattern only: no observed runner IDs, target flank or tracking.
+export function resolveRunMarkingSystem(session, centreBacks, screen, left, right, baseRisk) {
+  const system=session?.markingSystem, shape=session?.opponent?.tacticalBehaviour;
+  if(session?.causalRunMarkingSystemVersion!==1||
+    !["zonal","man_oriented","hybrid"].includes(system)||
+    shape?.attackingRunPattern!=="coordinated_433_breakthrough"||
+    ["defensiveLineCue","runnerHandoffCue","sideShiftCue","markingSystemCue"].some(k=>shape[k]!=null)||
+    !verifiedMatchLineup(session.lineupSnapshot)||!finite(baseRisk)||
+    centreBacks.length!==2||screen.length!==1||left.length!==1||right.length!==1)return null;
+  const unit=[...centreBacks,...screen,...left,...right];
+  if(new Set(unit.map(p=>p.playerId)).size!==5||unit.some(p=>p.matchScore<55)||
+    screen[0].position!=="DM"||screen[0].roleId!=="balancing_six"||
+    left[0].roleId!=="support_fullback"||right[0].roleId!=="support_fullback")return null;
+  const mean=ps=>ps.reduce((sum,p)=>sum+p.matchScore,0)/ps.length;
+  const baseline=Math.max(.12,Math.min(.82,baseRisk));
+  // Reallocate the same five players. Only the imbalance between the two
+  // responsibility units adds risk; do not count their general fit twice.
+  const option=(choice,primary,cover)=>{
+    const imbalance=Math.max(0,mean(unit)-Math.min(mean(primary),mean(cover)));
+    const penalty=Math.min(.06,imbalance*.003);
+    return {choice,primaryIds:primary.map(p=>p.playerId),coverIds:cover.map(p=>p.playerId),
+      imbalance,penalty,probability:Math.min(.82,baseline+penalty)};
+  };
+  const zonal=option("hold_zones",[...centreBacks,...screen],[...left,...right]);
+  const markers=centreBacks.filter(p=>p.sourcedDefensiveReactionSkills?.includes("marking"));
+  const man=markers.length===2?option("track_runs",centreBacks,[...screen,...left,...right]):null;
+  if(system==="man_oriented"&&!man)return null;
+  const selected=system==="zonal"?zonal:system==="man_oriented"?man:
+    man&&man.probability<zonal.probability?man:zonal;
+  return {system,choice:selected.choice,probability:selected.probability,baseline,
+    alternatives:{zonal,man_oriented:man},sourceBackedMarkerIds:markers.map(p=>p.playerId),
+    targetFlank:null,basis:"documented_collective_pattern_authored_responsibility_model_not_tracking"};
+}
+
 export function resolveOpponentRunSequence(session, { rng = Math.random, minute } = {}) {
   if (session?.causalOpponentRunVersion !== 1 ||
       session.opponent?.tacticalBehaviour?.attackingRunPattern !== "coordinated_433_breakthrough" ||
@@ -243,7 +277,8 @@ export function resolveOpponentRunSequence(session, { rng = Math.random, minute 
     (avg - 65) * 0.004 - (floor - 65) * 0.001 -
     (Math.min(...metrics) - 65) * 0.003;
   const dynamicLine=resolveDynamicDefensiveLine(session,line,centreBacks,screen,support,baseRisk);
-  const probability=dynamicLine?.probability??Math.max(.12,Math.min(.82,baseRisk));
+  const runMarking=resolveRunMarkingSystem(session,centreBacks,screen,left,right,baseRisk);
+  const probability=dynamicLine?.probability??runMarking?.probability??Math.max(.12,Math.min(.82,baseRisk));
   const draw = rng();
   if (!finite(draw)) return null;
   const breakthrough = Math.max(0, Math.min(0.999999999, draw)) < probability;
@@ -254,7 +289,7 @@ export function resolveOpponentRunSequence(session, { rng = Math.random, minute 
     side: breakthrough ? "against" : null,
     probability: Math.round(probability * 1000) / 1000,
     xgDeltaFor: 0, xgDeltaAgainst: breakthrough ? 0.06 : -0.03,
-    cause: (dynamicLine?.choice==="step_up"
+    cause: (runMarking? (runMarking.choice==="track_runs"? "Stopperne har løperansvar, mens sekseren og backene sikrer rom. ": "Stopperne og sekseren holder sentrale soner; backene sikrer hver sin side. "):"") + (dynamicLine?.choice==="step_up"
       ? "Ballfører er under press; forsvarslinjen støter samlet ett nivå for å komprimere mellomrommet. "
       : dynamicLine?.choice==="drop"
         ? "Ballfører kan spille fremover; forsvarslinjen faller av ett nivå for å beskytte bakrommet. "
@@ -274,6 +309,7 @@ export function resolveOpponentRunSequence(session, { rng = Math.random, minute 
       opponentPattern: "coordinated_433_breakthrough", defensiveLine: line,
       lineExposure: BREAKTHROUGH_LINE_EXPOSURE[line],
       ...(dynamicLine?{dynamicLine}:{}),
+      ...(runMarking?{runMarking}:{}),
       balanceScore: metrics[0], restDefenseScore: metrics[1], weakestCoverFit: floor,
       supportingPlayers: support.map(({playerId, roleId, position, matchScore}) =>
         ({playerId, roleId, position, matchScore})),

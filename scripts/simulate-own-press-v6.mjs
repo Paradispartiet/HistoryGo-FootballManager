@@ -1346,6 +1346,43 @@ try{
   assert.equal(specialised.timeline[0].tacticalPhase.situation,"our_press_vs_opponent_build_up","specialist phase retains priority");
 }finally{Math.random=runRandom;}
 
+
+// Rosenborg: compare the same five defenders with different responsibility
+// units. Synthetic skill/fit fixtures, not historical player observations.
+const runMarkingXI=(cb,dm,fb,marked=true)=>glimtLineup.map(p=>({...p,
+  matchScore:p.position==="CB"?cb:p.position==="DM"?dm:["LB","RB"].includes(p.position)?fb:p.position==="CM"?55:p.matchScore,
+  sourcedDefensiveReactionSkills:p.position==="CB"&&marked?["marking"]:[]}));
+const markedRuns=(system,xi,extra={},roll=.43)=>runSequence({
+  causalRunMarkingSystemVersion:1,markingSystem:system,lineupSnapshot:xi,...extra},roll);
+for(const [xi,preferred] of [[runMarkingXI(90,60,80),"hold_zones"],[runMarkingXI(75,95,55),"track_runs"]]){
+  const z=markedRuns("zonal",xi),m=markedRuns("man_oriented",xi),h=markedRuns("hybrid",xi);
+  assert.equal(z.evidence.runMarking.choice,"hold_zones");
+  assert.equal(m.evidence.runMarking.choice,"track_runs");
+  assert.equal(h.evidence.runMarking.choice,preferred);
+  assert.equal(h.probability,Math.min(z.probability,m.probability));
+  for(const p of [z,m,h]){
+    assert.equal(p.evidence.randomDraws,1);
+    assert.equal(p.evidence.eventCount,1);
+    assert.equal(p.evidence.runMarking.targetFlank,null);
+    assert.ok(p.evidence.runMarking.probability-p.evidence.runMarking.baseline<=.06000001);
+  }
+}
+const noRunMarkers=runMarkingXI(75,95,55,false);
+assert.deepEqual(markedRuns("man_oriented",noRunMarkers),markedRuns(null,noRunMarkers));
+assert.equal(markedRuns("hybrid",noRunMarkers).evidence.runMarking.choice,"hold_zones");
+assert.deepEqual(markedRuns("zonal",noRunMarkers,{causalRunMarkingSystemVersion:undefined}),markedRuns(null,noRunMarkers));
+const runCueOpponent={...rbkOpponent,tacticalBehaviour:{...rbkOpponent.tacticalBehaviour,defensiveLineCue:{basis:"authored_scenario"}}};
+assert.deepEqual(markedRuns("zonal",noRunMarkers,{opponent:runCueOpponent}),markedRuns(null,noRunMarkers,{opponent:runCueOpponent}));
+let markingRunDraws=0;
+const runMarkingClockFixture={...runFixture,causalRunMarkingSystemVersion:1,markingSystem:"hybrid",lineupSnapshot:runMarkingXI(75,95,55)};
+resolveOpponentRunSequence(runMarkingClockFixture,{rng:()=>{markingRunDraws++;return .4;}});
+assert.equal(markingRunDraws,1);
+const markingRunPeriod=advanceMatchClock(runMarkingClockFixture).timeline[0];
+assert.equal(markingRunPeriod.tacticalPhase.evidence.runMarking.choice,"track_runs");
+assert.equal(markingRunPeriod.tacticalXg,undefined);
+for(const side of ["for","against"])assert.equal(Math.round((markingRunPeriod.expectedGoals[side]-markingRunPeriod.baselineExpectedGoals[side])*100)/100,
+  markingRunPeriod.tacticalPhase[side==="for"?"xgDeltaFor":"xgDeltaAgainst"]);
+
 // Late-match fatigue: use the same tiredness curve as substitutions.
 const fatigueLineup = glimtLineup.map(p => ({...p,startFreshness:100,onFrom:0}));
 const fatigueFixture = {...runFixture,causalOpponentRunFatigueVersion:1,lineupSnapshot:fatigueLineup,timeline:[]};
