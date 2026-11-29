@@ -2665,3 +2665,53 @@ resolveOwnPressAgainstOpponent(pressCue,{pressureRoll:()=>{cuePressDraws++;retur
   protectionRoll:()=>{cueCoverDraws++;return .99;}});
 assert.equal(cuePressDraws,2);assert.equal(cueCoverDraws,1);
 console.log("OK: four authored collective press signals, timing, source skill, non-stacking and fallback");
+
+
+// Rest press is a temporary block after executed pressing phases. Use an
+// existing league profile, legal 4-3-3 and synthetic role fits/freshness.
+const restPressXI=fdLeagueXI().map(p=>({...p,matchScore:65,startFreshness:20,onFrom:0}));
+const restPressBase=session("midfield_press_trap",{
+  opponent:{...fdMolde,id:"molde",strength:72},lineupSnapshot:restPressXI,
+  score:{for:1,against:0},causalCollectiveRestPressVersion:1});
+restPressBase.teamFitSnapshot={...restPressBase.teamFitSnapshot,
+  tacticalProfile:{...restPressBase.teamFitSnapshot.tacticalProfile,
+    pressScore:65,balanceScore:70,restDefenseScore:70}};
+const restPressPlayed=resolve(restPressBase,.99,.99);
+assert.equal(restPressPlayed.evidence.restPress,undefined);
+const restPressPeriod=(segment,from,to,phase)=>({segment,range:{from,to},
+  expectedGoals:{for:.1,against:.1},tacticalPhase:phase});
+const restPressHistory=[restPressPeriod(0,1,30,restPressPlayed),restPressPeriod(1,31,60,restPressPlayed)];
+const restPressSession={...restPressBase,timeline:restPressHistory};
+const restPressActive=resolve({...restPressSession,causalCollectiveRestPressVersion:undefined},.99,.99);
+const restPressFailure=resolve(restPressSession,.99,.99);
+const restPressSuccess=resolve(restPressSession,0,.99);
+assert.equal(restPressFailure.evidence.restPress.choice,"rest_press");
+assert.equal(restPressFailure.evidence.restPress.result,"escaped");
+assert.equal(restPressSuccess.evidence.restPress.result,"contained");
+assert.equal(restPressSuccess.probability,0);
+assert.equal(restPressSuccess.status,"contained");
+assert.equal(restPressSuccess.xgDeltaFor,0);
+assert.equal(restPressSuccess.side,null);
+assert.ok(restPressSuccess.evidence.restPress.averageTiredness>=.35);
+assert.ok(restPressSuccess.evidence.restPress.blockEscapeProbability<=restPressSuccess.evidence.restPress.activeEscapeProbability);
+assert.ok(restPressSuccess.containmentProbability>restPressActive.containmentProbability);
+assert.equal(restPressFailure.xgDeltaAgainst,restPressActive.xgDeltaAgainst);
+let restPressDraws=0,restPressCoverDraws=0;
+resolveOwnPressAgainstOpponent(restPressSession,{pressureRoll:()=>{restPressDraws++;return 0;},
+  protectionRoll:()=>{restPressCoverDraws++;return .99;}});
+assert.equal(restPressDraws,1);assert.equal(restPressCoverDraws,0);
+for(const variant of [
+  {...restPressSession,score:{for:0,against:0}},
+  {...restPressSession,score:{for:0,against:1}},
+  {...restPressSession,timeline:restPressHistory.slice(0,1)},
+  {...restPressSession,timeline:[...restPressHistory,restPressPeriod(2,61,75,restPressSuccess)]},
+  {...restPressSession,lineupSnapshot:restPressXI.map(p=>({...p,onFrom:60,startFreshness:100}))},
+  {...restPressSession,lineupSnapshot:restPressXI.map(p=>({...p,startFreshness:undefined}))},
+  {...restPressSession,timeline:restPressHistory.map(p=>({...p,expectedGoals:undefined}))},
+  {...restPressSession,managerPressCounter:{route:"third_man"}},
+  {...restPressSession,opponent:{...opponent,tacticalBehaviour:{}}}
+]){
+  assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalCollectiveRestPressVersion:undefined},.99,.99));
+}
+assert.deepEqual(restPressSession.lineupSnapshot,restPressXI);
+console.log("OK: temporary rest press uses existing fatigue and completed pressure phases, no early regain or extra draw");
