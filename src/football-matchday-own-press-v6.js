@@ -1642,6 +1642,53 @@ export function resolveCollectiveRestPress(session,route,counter,escapeEvidence,
     blockEscapeProbability:round3(blockRisk),basis:"completed_simulated_press_periods_and_existing_tiredness"};
 }
 
+// False pressing invites a central pass without assuming the opponent
+// accepts it. Use one existing draw for the invitation and initial regain.
+export function resolveFalsePress(session,route,counter,escapeEvidence,players,cover,pressProbability,containment,draw) {
+  if(session?.causalFalsePressVersion!==1||route!=="midfield_trap"||
+    counter!=="third_man"||escapeEvidence!=="supported"||
+    !hasVerifiedLineup(session.lineupSnapshot)||!finite(cover.weakestCoverFit)||
+    cover.weakestCoverFit<70||!finite(draw)||!finite(pressProbability)||!finite(containment)||
+    session.managerPressCounter)return null;
+  const shape=session.opponent?.tacticalBehaviour;
+  const cue=shape?.falsePress;
+  if(cue?.basis!=="authored_scenario"||cue.route!==counter||
+    cue.invitedPass!=="central_receiver"||shape.pressEscapeRoute!==counter||
+    shape.pressEscapeTiming!=null||shape.pressEscapeActionSequence!=null||
+    shape.pressEscapeCandidateRoutes!=null||shape.firstDefenderDuel!=null||
+    shape.collectivePressTrigger!=null||shape.keeperBuildUpPattern!=null||
+    !Array.isArray(cue.opponentAlternatives)||cue.opponentAlternatives.length!==2||
+    !["accept","recycle"].every(x=>cue.opponentAlternatives.includes(x))||
+    !finite(cue.acceptanceProbability)||cue.acceptanceProbability<.2||cue.acceptanceProbability>.9)return null;
+  const score=session.score;
+  if(!finite(score?.for)||!finite(score?.against)||score.for<score.against||score.against<0)return null;
+  const first=players[0],reply=defensiveReplyForPressExit(counter,session.lineupSnapshot,
+    session.teamFitSnapshot?.tacticalProfile,"preflight");
+  const second=session.lineupSnapshot.find(p=>p.playerId===cue.supportDefenderId);
+  const reads=p=>Array.isArray(p?.sourcedDefensiveReactionSkills)&&
+    p.sourcedDefensiveReactionSkills.some(s=>["anticipation","game_reading","defensive_reading"].includes(s));
+  if(first?.playerId!==cue.firstDefenderId||first.position!=="ST"||
+    first.roleId!=="pressing_forward"||first.matchScore<75||!reads(first)||
+    second?.roleId!=="pressing_midfielder"||second.matchScore<70||!reads(second)||
+    first.playerId===second.playerId||reply?.roleReadiness!=="supported_by_roles"||
+    !reply.evidence.thirdRunnerTrackedBy.includes(second.playerId))return null;
+  // Conditional gain if the trap is accepted, at the cost of exposed space.
+  // The invitation's probability is explicitly authored, not inferred.
+  const acceptance=cue.acceptanceProbability;
+  const conditionalRegain=clamp(pressProbability+.10,.12,.85);
+  const trapContainment=clamp(containment-.10,.12,.88);
+  const regain=acceptance*conditionalRegain;
+  const escape=acceptance*(1-conditionalRegain)*(1-trapContainment);
+  const baselineEscape=(1-pressProbability)*(1-containment);
+  if(regain<pressProbability*.65||escape>=baselineEscape)return null;
+  return {choice:"false_press",invitedPass:cue.invitedPass,firstDefenderId:first.playerId,
+    supportDefenderId:second.playerId,acceptanceProbability:acceptance,
+    conditionalRegainProbability:conditionalRegain,regainProbability:regain,
+    containmentProbability:trapContainment,baselineEscapeProbability:round3(baselineEscape),
+    escapeProbability:round3(escape),opponentDecision:clamp(draw,0,.999999999)<acceptance?"accept":"recycle",
+    basis:"authored_invitation_and_two_opponent_options_not_observed"};
+}
+
 export function resolveOwnPressAgainstOpponent(session, {
   pressureRoll = Math.random,
   protectionRoll = Math.random
@@ -1820,33 +1867,37 @@ export function resolveOwnPressAgainstOpponent(session, {
       (threat - 70) * 0.004 +
       appliedCover.adjustment, 0.12, 0.88
   );
-  const restPress=!steering&&!keeperModel&&!routeChoice?.redistribution&&
+  const falsePress=!steering&&!keeperModel&&!routeChoice&&
+    resolveFalsePress(session,route,counter,escapeEvidence,players,appliedCover,pressProbability,containment,pressResult);
+  const recycled=falsePress?.opponentDecision==="recycle";
+  if(falsePress){pressProbability=falsePress.regainProbability;containment=falsePress.containmentProbability;}
+  const restPress=!falsePress&&!steering&&!keeperModel&&!routeChoice?.redistribution&&
     resolveCollectiveRestPress(session,route,counter,escapeEvidence,players,appliedCover,pressProbability,containment);
   if(restPress){pressProbability=0;containment=restPress.containmentProbability;}
-  const trigger=!restPress&&!steering&&!keeperModel&&!routeChoice&&
+  const trigger=!falsePress&&!restPress&&!steering&&!keeperModel&&!routeChoice&&
     resolveCollectivePressTrigger(session,route,counter,escapeEvidence,players,appliedCover,pressProbability);
   if(trigger)pressProbability=trigger.pressProbability;
-  const duel=!restPress&&!trigger&&!steering&&!keeperModel&&!routeChoice&&
+  const duel=!falsePress&&!restPress&&!trigger&&!steering&&!keeperModel&&!routeChoice&&
     resolveFirstDefenderDuel(session,route,counter,escapeEvidence,players,appliedCover,pressProbability,containment);
   if(duel){
     pressProbability=duel.regainProbability;
     containment=duel.containmentProbability;
   }
-  const firstDefender = !restPress && !trigger && !duel && !steering && !keeperModel && !routeChoice?.redistribution &&
+  const firstDefender = !falsePress && !restPress && !trigger && !duel && !steering && !keeperModel && !routeChoice?.redistribution &&
     resolveFirstDefenderDecision(session, route, counter, escapeEvidence, players,
       appliedCover, targetFlank, pressProbability, containment);
   if (firstDefender) {
     pressProbability = firstDefender.pressProbability;
     containment = firstDefender.containmentProbability;
   }
-  const regained = clamp(pressResult, 0, 0.999999999) < pressProbability;
-  const protection = regained ? null : restPress ? pressResult : Number(protectionRoll());
-  if (!regained && !finite(protection)) return null;
-  const contained = !regained && clamp(protection, 0, 0.999999999) < containment;
+  const regained = !recycled && clamp(pressResult, 0, 0.999999999) < pressProbability;
+  const protection = regained || recycled ? null : restPress ? pressResult : Number(protectionRoll());
+  if (!regained && !recycled && !finite(protection)) return null;
+  const contained = !recycled && !regained && clamp(protection, 0, 0.999999999) < containment;
   const regainCounterpress = regained
     ? resolveRegainCounterpress(session, shape, profile, pressResult, pressProbability) : null;
   const regainLost = regainCounterpress?.status === "regain_lost";
-  const outcome = regainLost ? "regain_lost" : regained ? "regain" : contained ? "contained" : "escaped";
+  const outcome = recycled ? "recycled" : regainLost ? "regain_lost" : regained ? "regain" : contained ? "contained" : "escaped";
   const directSecondBall = traceDirectSecondBall && !regained ? {
     basis: "simulated_game_heuristic_not_observed",
     opponentSupport: coordinatedSecondBall ? "authored_coordinated" : "unknown",
@@ -1861,7 +1912,7 @@ export function resolveOwnPressAgainstOpponent(session, {
     opponentSupportContestation: contestedCover,
     eventCount: 1
   } : null;
-  const originalCounterplay = counterplayForPressExit(counter, escapeEvidence,
+  const originalCounterplay = recycled ? null : counterplayForPressExit(counter, escapeEvidence,
     outcome, session.lineupSnapshot, profile, appliedCover, targetFlank, adaptiveChoice,
     routeChoice?.flankChoice ? "weakest_verified_cover" : "weakest_verified_flank");
   const phaseContinuity = routeChoice &&
@@ -1904,10 +1955,15 @@ export function resolveOwnPressAgainstOpponent(session, {
   const routeXgOffset = pricedRoute
     ? terminalFinish?.routeOffsetXg ?? PRESS_EXIT_TERMINAL_XG_OFFSET[pricedRoute]
     : 0;
-  const terminalConcededXg = regainLost ? 0 : outcome === "regain" ? -0.01 :
+  const terminalConcededXg = recycled || regainLost ? 0 : outcome === "regain" ? -0.01 :
     outcome === "contained" ? 0.02 :
       round3(baseEscapeXg + routeXgOffset);
-  const phaseActions = restPress ? [
+  const phaseActions = falsePress ? [
+    "Førsteforsvareren viser en tilsynelatende åpen sentral pasning",
+    recycled?"Motstanderen avstår fra invitasjonen og spiller tilbake":"Motstanderen tar den inviterte pasningen",
+    "Presspiss og midtbanespiller stenger mottakerens pasningsrom",
+    "Restforsvaret sikrer dersom pressfellen brytes"
+  ] : restPress ? [
     "Laget avstår fra å jage den første pasningen etter gjentatte aktive pressperioder",
     "Fremste ledd skjermer det sentrale pasningsrommet",
     "Midtbanen og bakre ledd holder en kompakt sikringsstruktur",
@@ -1942,7 +1998,7 @@ export function resolveOwnPressAgainstOpponent(session, {
   ] : config.steps;
   const steps = phaseActions.map((action, i) => ({
     action,
-    result: restPress ? i<3?"completed":contained?"contained":"exposed" :
+    result: recycled ? i<2?"completed":"not_reached" : restPress ? i<3?"completed":contained?"contained":"exposed" :
       regained ? "completed" :
       i === 0 ? "completed" :
         i === 1 ? "bypassed" :
@@ -1960,7 +2016,8 @@ export function resolveOwnPressAgainstOpponent(session, {
     // The terminal outcome owns this single risk; no separate bonus for
     // stage two or for each player in the pressing unit.
     xgDeltaAgainst: terminalConcededXg,
-    cause: (restPress ? "Etter to aktive pressperioder velger laget hvilepress på grunn av kampstilling og modellert spillerbelastning. " : "") + (trigger ? trigger.label + (trigger.status==="coordinated"?
+    cause: recycled ? "Motstanderen avstår fra den inviterte pasningen. Ingen pressfelle, ballvinning eller gjennombrudd oppstår i dette forløpet." :
+      (falsePress ? "Falskt press: motstanderen tar den inviterte sentrale pasningen. " : "") + (restPress ? "Etter to aktive pressperioder velger laget hvilepress på grunn av kampstilling og modellert spillerbelastning. " : "") + (trigger ? trigger.label + (trigger.status==="coordinated"?
       ": pressleddet reagerer innenfor det beskrevne tidsvinduet. ":
       ": minst én forsvarer reagerer for sent; gjenvinningsmuligheten reduseres. ") : "") + (duel ? (duel.choice==="tackle"?"Taklingsforsøk ved løs førsteberøring. ":
       duel.choice==="intercept"?"Avskjæringsforsøk ved kjent åpen pasningsbane. ":
@@ -2026,6 +2083,7 @@ export function resolveOwnPressAgainstOpponent(session, {
       opponentTrigger: config.opponentMetric, opponentValue: scenario,
       ...(scopedDirect ? { opponentTriggerBasis: "documented_direct_high_press_escape" } : {}),
       ...(keeperModel ? {keeperBuildUp: {...keeperModel,selectedOutlet:routeChoice?.route || null}} : {}),
+      ...(falsePress?{falsePress:{...falsePress,result:outcome,randomDraws:regained||recycled?1:2}}:{}),
       ...(restPress?{restPress:{...restPress,result:contained?"contained":"escaped",randomDraws:1}}:{}),
       ...(trigger?{collectivePressTrigger:{...trigger,result:regained?"regain":contained?"contained":"escaped"}}:{}),
       ...(duel?{firstDefenderDuel:{...duel,result:regained?"regain":contained?"contained":"bypassed"}}:{}),
