@@ -273,6 +273,12 @@
       "symbol": "resolveFirstDefenderDuel",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Takling/avskjæring/avventing ved eksplisitt scenariocue, dokumentert ferdighet og sikring; eksisterende utfallsporter, ingen observerte dueller."
+    },
+    "CPT": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveCollectivePressTrigger",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Fire eksplisitte pressignaler i midtbanefelle; felles reaksjonsvindu og eksisterende kildebelagt timing. Sen respons kan redusere gjenvinningsmuligheten; ingen ny xG eller trekning."
     }
   },
   "entries": [
@@ -2148,10 +2154,11 @@
       "evidence": [
         "P",
         "A",
-        "G"
+        "G",
+        "CPT"
       ],
-      "implemented": "Avgrensede planutløsere og eksplicitte handlingsvinduer finnes; reaksjon ved førsteberøring kan avhenge av dokumenterte egenskaper.",
-      "nextCheck": "Kontroller om dårlig touch, bakoverpasning, feilvendt mottaker og luftball fungerer som egne signaler i generell kampflyt. Hvilepress og falskt press ikke bekreftet."
+      "implemented": "Avgrensede planutløsere og eksplicitte handlingsvinduer finnes; reaksjon ved førsteberøring kan avhenge av dokumenterte egenskaper. Foreslått kollektivt reaksjonsvindu ved fire eksplisitte scenariocues; CI gjenstår.",
+      "nextCheck": "Bekreft CI; kartlegg hvordan cues oppstår i ordinær kampflyt; hvilepress og falskt press gjenstår."
     },
     {
       "id": "pump_and_drop",
