@@ -1295,6 +1295,35 @@ export function annotateOpponentSelectiveTransitionChances(chances,phase){
 // Helstrup 2023: high wingbacks pin the outside defenders while a false
 // nine and other receivers occupy between-lines space. One simulated
 // attack, not observed tracking, opponent players or a measured sequence.
+// False nine: following into midfield can close the receiving space but
+// exposes depth. Compare the same entry/depth gates, not extra events.
+function resolveWingbackPinMarking(session,backs,mids,wideUnit,central,wide,depth){
+  const system=session.markingSystem;
+  if(session.causalWingbackPinMarkingVersion!==1||
+    !["zonal","man_oriented","hybrid"].includes(system)||
+    backs.length!==2||mids.length!==2||wideUnit.length!==4||
+    !mids.some(p=>p.position==="DM"&&["balancing_six","holding_midfielder"].includes(p.roleId))||
+    new Set([...backs,...mids,...wideUnit].map(p=>p.playerId)).size!==8||
+    [...backs,...mids,...wideUnit].some(p=>p.matchScore<55))return null;
+  const clamp=v=>Math.max(.12,Math.min(.82,v));
+  const markers=backs.filter(p=>Array.isArray(p.sourcedDefensiveReactionSkills)&&p.sourcedDefensiveReactionSkills.includes("marking"));
+  // Explicit provisional trade-off, not observed spatial data. With two
+  // documented markers either CB may take responsibility; the weakest
+  // remaining CB fit bounds the exposure. No target identity is inferred.
+  const weakest=Math.min(...backs.map(p=>p.matchScore));
+  const make=(choice,c,d)=>({choice,central:c,depth:d,entry:Math.max(c,wide),risk:Math.max(c,wide)*d});
+  const zonal=make("screen_and_hold_depth",central,depth);
+  const man=markers.length===2?make("follow_receiver_cover_depth",
+    clamp(central-Math.min(.06,.03+Math.max(0,weakest-65)*.001)),
+    clamp(depth+Math.min(.06,.012+Math.max(0,75-weakest)*.002))):null;
+  if(system==="man_oriented"&&!man)return null;
+  const selected=system==="zonal"?zonal:system==="man_oriented"?man:
+    man&&man.risk<zonal.risk?man:zonal;
+  return {system,...selected,alternatives:{zonal,man_oriented:man},
+    sourceBackedMarkerIds:markers.map(p=>p.playerId),screenIds:mids.map(p=>p.playerId),
+    opponentPlayerId:null,basis:"authored_receiving_space_depth_tradeoff_not_tracking"};
+}
+
 export function resolveOpponentWingbackPin(session,{rng=Math.random}={}){
   if(session?.causalOpponentWingbackPinVersion!==1||
     session.opponent?.tacticalBehaviour?.attackingRunPattern!=="wingback_pin_false_nine"||
@@ -1320,13 +1349,15 @@ export function resolveOpponentWingbackPin(session,{rng=Math.random}={}){
   const pinPressure=clamp(0.55-(wideFit-65)*0.005-(balanceScore-65)*0.002);
   const dedicated=mids.some(p=>["balancing_six","holding_midfielder"].includes(p.roleId));
   const centralBase=clamp(0.54-(avg(mids)-65)*0.005-(balanceScore-65)*0.003-(dedicated?0.06:0));
-  const central=clamp(centralBase+Math.max(0,pinPressure-0.40)*0.30);
+  const baseCentral=clamp(centralBase+Math.max(0,pinPressure-0.40)*0.30);
   const wide=clamp(0.52-(wideFit-65)*0.005-(balanceScore-65)*0.002);
+  const baseDepth=clamp(0.51-(avg(backs)-65)*0.005-(restDefenseScore-65)*0.003+
+    BREAKTHROUGH_LINE_EXPOSURE[line]);
+  const marking=resolveWingbackPinMarking(session,backs,mids,[...left,...right,...lw,...rw],baseCentral,wide,baseDepth);
+  const central=marking?.central??baseCentral,depth=marking?.depth??baseDepth;
   const route=central>wide+0.02?"between_lines":wide>central+0.02?"wide":null;
   const flank=route==="wide"?(leftFit+2<rightFit?"left":rightFit+2<leftFit?"right":null):null;
   const entry=Math.max(central,wide);
-  const depth=clamp(0.51-(avg(backs)-65)*0.005-(restDefenseScore-65)*0.003+
-    BREAKTHROUGH_LINE_EXPOSURE[line]);
   const draw=rng();if(!finite(draw))return null;
   const roll=Math.max(0,Math.min(0.999999999,draw));
   const entered=roll<entry,success=entered&&roll<entry*depth;
@@ -1340,9 +1371,9 @@ export function resolveOpponentWingbackPin(session,{rng=Math.random}={}){
     !entered?"not_reached":"simulated_available",!entered?"not_reached":success?"simulated_available":"countered"];
   return {version:6,situation:"opponent_wingback_pin",planId:plan.id,route:"wingback_pin_false_nine",status,
     side:success?"against":null,probability:round(entry*depth),xgDeltaFor:0,xgDeltaAgainst:success?0.07:entered?-0.02:-0.03,
-    cause:success?"Bredde og bevegelser mellom leddene åpner et mottak; neste løp truer bakrommet.":
+    cause:(marking?(marking.choice==="follow_receiver_cover_depth"?"Løperansvar kan stenge mottaket, men krever ekstra dybdesikring. ":"Midtbanen skjermer mellomrommet mens stopperne holder dybden. "):"")+(success?"Bredde og bevegelser mellom leddene åpner et mottak; neste løp truer bakrommet.":
       entered?"Motstanderen finner mottaket, men stopperne bevarer dybden og avverger gjennomspillet.":
-      "Kantstøtte og sentral skjerming nekter motstanderen et fremoverrettet mottak.",
+      "Kantstøtte og sentral skjerming nekter motstanderen et fremoverrettet mottak."),
     steps:actions.map((action,i)=>({action,order:i+1,result:results[i]})),
     counterplay:{status:success?"not_triggered":"simulated_counter",counter:"Fordel bredde, mellomrom og dybde",
       nextManagerResponse:"La kantstøtten hjelpe backen, skjerm møtende spiss med midtbanen og behold stoppernes dybde.",automaticallyExecuted:false},
@@ -1350,6 +1381,7 @@ export function resolveOpponentWingbackPin(session,{rng=Math.random}={}){
       opponentPlayerId:null,sourceSpace:route,targetFlank:flank,pinPressure:round(pinPressure),
       centralEntryWithoutPin:round(centralBase),centralEntryProbability:round(central),wideEntryProbability:round(wide),
       entryProbability:round(entry),conditionalDepthProbability:round(depth),dedicatedCover:dedicated,
+      ...(marking?{wingbackPinMarking:marking}:{}),
       wideCover:[...left,...right,...lw,...rw].map(p=>p.playerId),centralCover:mids.map(p=>p.playerId),
       depthCover:backs.map(p=>p.playerId),supportingPlayers:[...left,...right,...lw,...rw,...mids,...backs]
         .map(({playerId,position,roleId,matchScore})=>({playerId,position,roleId,matchScore})),eventCount:1,randomDraws:1}};
