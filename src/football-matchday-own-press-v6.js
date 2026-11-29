@@ -1369,6 +1369,50 @@ export function resolveFirstDefenderDecision(session, route, counter, escapeEvid
     basis:"simulated_role_fit_tradeoff_not_measured_position_or_time"};
 }
 
+// Steering is an attempt to influence a known opponent choice, not a claim
+// that an open corridor can be inferred from static formations. Reserve a
+// portion of the existing failed-press roll for a successful steering action.
+export function resolveFirstDefenderSteering(session, route, routeChoice, players, profile, pressure, baseContainment) {
+  if (session?.causalFirstDefenderSteeringVersion !== 1 ||
+      !["front_press","midfield_trap"].includes(route) || !routeChoice ||
+      routeChoice.redistribution || session.managerPressCounter ||
+      !hasVerifiedLineup(session.lineupSnapshot) ||
+      !finite(pressure) || !finite(baseContainment)) return null;
+  const shape = session.opponent?.tacticalBehaviour;
+  if (shape?.pressEscape !== "supported" || shape.pressEscapeTiming != null ||
+      shape.pressEscapeActionSequence != null || shape.pressEscapeTargetPolicy != null ||
+      shape.keeperBuildUpPattern != null) return null;
+  const candidates = routeChoice.candidates;
+  if (!Array.isArray(candidates) || candidates.length !== 2 ||
+      !["third_man","switch_play"].every(r=>candidates.some(c=>c.route===r)) ||
+      candidates.some(c=>c.roleReadiness!=="supported_by_roles" || !finite(c.coverAdjustment))) return null;
+  const first = players[0];
+  if (first?.roleId !== "pressing_forward" || first.position !== "ST" || first.matchScore < 75 ||
+      !Array.isArray(first.sourcedDefensiveReactionSkills) ||
+      !first.sourcedDefensiveReactionSkills.some(s=>["positioning","anticipation","game_reading","defensive_reading"].includes(s))) return null;
+  const original = candidates.find(c=>c.route===routeChoice.route);
+  const target = candidates.find(c=>c.route!==routeChoice.route);
+  if (!original || !target || target.coverAdjustment-original.coverAdjustment < 0.015) return null;
+  const originalCover = routeCoverEvidence(original.route,"supported",session.lineupSnapshot,profile,original.targetFlank,null);
+  const targetCover = routeCoverEvidence(target.route,"supported",session.lineupSnapshot,profile,target.targetFlank,null);
+  // Leave the separately modelled weak-cover delay decision intact.
+  if (!finite(originalCover.weakestCoverFit) || originalCover.weakestCoverFit < 65 ||
+      !finite(targetCover.weakestCoverFit) || targetCover.weakestCoverFit <= originalCover.weakestCoverFit) return null;
+  const steerProbability=clamp(0.55+(first.matchScore-75)*0.008,0.55,0.75);
+  const regainProbability=clamp(pressure-0.01,0.12,0.85);
+  const oldContainment=clamp(baseContainment+originalCover.adjustment,0.12,0.88);
+  const newContainment=clamp(baseContainment+targetCover.adjustment,0.12,0.88);
+  const originalRisk=(1-pressure)*(1-oldContainment);
+  const steeringRisk=(1-regainProbability)*(1-(steerProbability*newContainment+(1-steerProbability)*oldContainment));
+  if (!(regainProbability<pressure && steeringRisk<originalRisk)) return null;
+  return {firstDefenderId:first.playerId, originalRoute:original.route,
+    targetRoute:target.route,targetFlank:target.targetFlank,
+    originalCoverFit:originalCover.weakestCoverFit,targetCoverFit:targetCover.weakestCoverFit,
+    regainProbability,conditionalSteeringProbability:steerProbability,
+    immediateEscapeProbability:round3(originalRisk),steeringEscapeProbability:round3(steeringRisk),
+    basis:"simulated_steering_of_two_known_outlets_not_measured_body_orientation"};
+}
+
 export function resolveOwnPressAgainstOpponent(session, {
   pressureRoll = Math.random,
   protectionRoll = Math.random
@@ -1438,12 +1482,12 @@ export function resolveOwnPressAgainstOpponent(session, {
     !Object.prototype.hasOwnProperty.call(shape, "pressEscapeRoute") &&
     !Object.prototype.hasOwnProperty.call(shape, "pressEscapeTargetFlank") &&
     shape.pressEscapeTiming == null && shape.pressEscapeActionSequence == null;
-  const routeChoice = routePolicyRequested
+  let routeChoice = routePolicyRequested
     ? selectVerifiedWeakOutlet(shape, session.lineupSnapshot, profile,
         session.causalOpponentSequenceVersion === 1,
         session.causalManagerPressCounterVersion === 1
           ? session.managerPressCounter : null) : null;
-  const counter = routeChoice?.route || shape?.pressEscapeRoute;
+  let counter = routeChoice?.route || shape?.pressEscapeRoute;
   // Both a known authored outlet and simulated live pressEscape describe
   // one documented route through the press. "isolated" is stronger direct
   // evidence than an older route label; unknown data awards no free bypass.
@@ -1463,9 +1507,9 @@ export function resolveOwnPressAgainstOpponent(session, {
   const canAdapt = adaptationRequested &&
     opponent?.tacticalBehaviour?.pressEscapeTiming == null &&
     opponent?.tacticalBehaviour?.pressEscapeActionSequence == null;
-  const adaptiveChoice = routeChoice?.flankChoice ||
+  let adaptiveChoice = routeChoice?.flankChoice ||
     (canAdapt ? selectVerifiedWeakFlank(session.lineupSnapshot, profile) : null);
-  const targetFlank = explicitlyTargeted ? targetFlankInput :
+  let targetFlank = explicitlyTargeted ? targetFlankInput :
     adaptiveChoice?.flank || null;
   const documentedEscape = escapeEvidence === "supported";
   let pressProbability = clamp(
@@ -1476,6 +1520,26 @@ export function resolveOwnPressAgainstOpponent(session, {
       (documentedEscape ? keeperModel?.pressPenalty ?? 0.15 : 0),
     0.12, 0.85
   );
+  const pressResult = Number(pressureRoll());
+  if (!finite(pressResult)) return null;
+  const preflightContainment = 0.48 + (restDefense - 65) * 0.005 +
+    (balance - 65) * 0.002 + (avgFit - 65) * 0.001 - (threat - 70) * 0.004;
+  const steering = !keeperModel && resolveFirstDefenderSteering(session, route, routeChoice,
+    players, profile, pressProbability, preflightContainment);
+  if (steering) {
+    pressProbability=steering.regainProbability;
+    const normalized=clamp(pressResult,0,0.999999999);
+    const redirected=normalized>=pressProbability &&
+      (normalized-pressProbability)/(1-pressProbability)<steering.conditionalSteeringProbability;
+    steering.result=normalized<pressProbability?"regain_before_outlet":redirected?"redirected":"opponent_keeps_outlet";
+    if (redirected) {
+      counter=steering.targetRoute;
+      targetFlank=steering.targetFlank;
+      adaptiveChoice=counter==="switch_play"?selectVerifiedWeakFlank(session.lineupSnapshot,profile):null;
+      routeChoice={...routeChoice,route:counter,flankChoice:adaptiveChoice,
+        basis:"simulated_first_defender_redirection_between_known_outlets"};
+    }
+  }
   // Preflight cover is available for the first-defender decision; only a
   // failed press actually uses the containment draw.
   const baseCover = routeCoverEvidence(counter, escapeEvidence,
@@ -1526,15 +1590,13 @@ export function resolveOwnPressAgainstOpponent(session, {
       (threat - 70) * 0.004 +
       appliedCover.adjustment, 0.12, 0.88
   );
-  const firstDefender = !keeperModel && !routeChoice?.redistribution &&
+  const firstDefender = !steering && !keeperModel && !routeChoice?.redistribution &&
     resolveFirstDefenderDecision(session, route, counter, escapeEvidence, players,
       appliedCover, targetFlank, pressProbability, containment);
   if (firstDefender) {
     pressProbability = firstDefender.pressProbability;
     containment = firstDefender.containmentProbability;
   }
-  const pressResult = Number(pressureRoll());
-  if (!finite(pressResult)) return null;
   const regained = clamp(pressResult, 0, 0.999999999) < pressProbability;
   const protection = regained ? null : Number(protectionRoll());
   if (!regained && !finite(protection)) return null;
@@ -1603,7 +1665,12 @@ export function resolveOwnPressAgainstOpponent(session, {
   const terminalConcededXg = regainLost ? 0 : outcome === "regain" ? -0.01 :
     outcome === "contained" ? 0.02 :
       round3(baseEscapeXg + routeXgOffset);
-  const phaseActions = firstDefender ? [
+  const phaseActions = steering ? [
+    "Førsteforsvareren forsøker å stenge den svakere sikrede utveien",
+    "Pressleddet forsøker å lede oppspillet mot den bedre sikrede korridoren",
+    "Midtbanen og kantleddet forsøker å følge den faktiske pasningen",
+    "Restforsvaret forsøker å stoppe gjennombruddet i den valgte korridoren"
+  ] : firstDefender ? [
     "Førsteforsvareren holder igjen og forsøker å forsinke oppspillet",
     "Midtbanen forsøker å rekke tilbake i sikring",
     "Pressleddet forsøker å stenge neste pasning når støtten er på plass",
@@ -1647,7 +1714,12 @@ export function resolveOwnPressAgainstOpponent(session, {
           (targetFlank === "left" ? "venstre" : "høyre") +
           " kant ut fra kjent forsvarsrolle og rollepassform."
         : "") +
-      (routeChoice && !regained
+      (steering && !regained
+        ? steering.result === "redirected"
+          ? " Førsteforsvarerens styringsforsøk leder i simuleringen oppspillet til den bedre sikrede korridoren."
+          : " Styringsforsøket lykkes ikke; motstanderen beholder sin foretrukne utvei."
+        : "") +
+      (routeChoice && !regained && steering?.result !== "redirected"
         ? " Blant kjente utveier valgte motstanderen " +
           (counter === "third_man" ? "tredjemann sentralt" :
             counter === "switch_play" ? "sideskift" : "direkte utspill") +
@@ -1687,6 +1759,7 @@ export function resolveOwnPressAgainstOpponent(session, {
       ...(scopedDirect ? { opponentTriggerBasis: "documented_direct_high_press_escape" } : {}),
       ...(keeperModel ? {keeperBuildUp: {...keeperModel,selectedOutlet:routeChoice?.route || null}} : {}),
       ...(firstDefender ? {firstDefender} : {}),
+      ...(steering ? {firstDefenderSteering:steering} : {}),
       pressResistance: resistance, transitionThreat: threat,
       opponentEscapeRoute: shape?.pressEscapeRoute || "unknown",
       ...(routePolicyRequested ? { opponentRouteAdaptation: routeAdaptation } : {}),
