@@ -297,6 +297,12 @@
       "symbol": "resolveDynamicDefensiveLine",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Midlertidig ett-nivås støt/fall/hold ved eksplisitt ballpress og bakroms-/mellomromstrussel; eksisterende linjeeksponering, én terminal trekning."
+    },
+    "CSS": {
+      "file": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveCollectiveSideShift",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Eksplisitt ballnær forskyvning og separat sikring av bakre stolpe i eksisterende spillvending/innleggsfase. Én trekning, to eksisterende porter."
     }
   },
   "entries": [
@@ -366,10 +372,11 @@
         "A",
         "L",
         "M",
-        "DT"
+        "DT",
+        "CSS"
       ],
-      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes. Foreslått avgrenset forsvarstriangel i eksplisitt geometrisk scenario; ingen generell posisjonsmotor.",
-      "nextCheck": "Bekreft CI; utvid først ved dokumenterte posisjoner og bevegelsesforløp i flere scenarioer."
+      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes. Foreslått avgrenset forsvarstriangel i eksplisitt geometrisk scenario; ingen generell posisjonsmotor. Sideforskyvning og motsatt backs bakre-stolpe-sikring er foreslått med separat scenariotiming i eksisterende innleggsfase.",
+      "nextCheck": "Bekreft CI; utvid til overlevering, andre flankesituasjoner og ordinær kampflyt uten oppdiktede koordinater."
     },
     {
       "id": "duels",
