@@ -267,6 +267,12 @@
       "symbol": "evaluateDefensiveTriangle",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Eksplisitt geometrisk kontrakt i sentralt tredjemannsscenario; 1F, 2F og 3F, dybde, scenarioavstander og vinkel. Feil geometri kan fjerne eksisterende spesialistdekning."
+    },
+    "FDU": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveFirstDefenderDuel",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Takling/avskjæring/avventing ved eksplisitt scenariocue, dokumentert ferdighet og sikring; eksisterende utfallsporter, ingen observerte dueller."
     }
   },
   "entries": [
@@ -279,10 +285,11 @@
         "P",
         "A",
         "G",
-        "FD"
+        "FD",
+        "FDU"
       ],
-      "implemented": "Førstepress inngår i samordnet presskjede; dokumenterte reaksjonsegenskaper kan endre tidsvindu for spesifikke forsvarsoppgaver. Forsinkelse foreslått som avgrenset bytte mellom press- og sikringssannsynlighet; CI gjenstår.",
-      "nextCheck": "Bekreft CI og ligaaktivering; kontroller styringsvalg, kroppsstilling og avstandsgeometri separat."
+      "implemented": "Førstepress inngår i samordnet presskjede; dokumenterte reaksjonsegenskaper kan endre tidsvindu for spesifikke forsvarsoppgaver. Forsinkelse foreslått som avgrenset bytte mellom press- og sikringssannsynlighet; CI gjenstår. Foreslått scenariobundet valg mellom takling, avskjæring og avventing.",
+      "nextCheck": "Bekreft CI, undersøk ligaaktivering og utvid til flere duellsituasjoner med eksplisitte cues; frispark/kort er ikke modellert i denne mekanikken."
     },
     {
       "id": "steering",
@@ -348,10 +355,11 @@
       "evidence": [
         "M",
         "P",
-        "A"
+        "A",
+        "FDU"
       ],
-      "implemented": "Motstanderens utfordring og etterfølgende pasningsrom kan stoppes; individuell relevant defensiv reaksjon kan hjelpe i avgrenset oppgave.",
-      "nextCheck": "Kontroller beslutning om opphold, forsinkelse eller takling ved 1v1, 2v1 og 3v2; vurder undertall uten å anta kontinuerlige spillerkoordinater."
+      "implemented": "Motstanderens utfordring og etterfølgende pasningsrom kan stoppes; individuell relevant defensiv reaksjon kan hjelpe i avgrenset oppgave. Foreslått scenariobundet valg mellom takling, avskjæring og avventing.",
+      "nextCheck": "Bekreft CI, undersøk ligaaktivering og utvid til flere duellsituasjoner med eksplisitte cues; frispark/kort er ikke modellert i denne mekanikken."
     },
     {
       "id": "back_to_goal",
@@ -375,10 +383,11 @@
       "evidence": [
         "P",
         "A",
-        "G"
+        "G",
+        "FDU"
       ],
-      "implemented": "Pasningsdekning, tidsfrister og reaksjon på konkrete handlinger kan påvirke gjenvinning/inneslutning.",
-      "nextCheck": "Kontroller særskilt avskjæring av pasningsbane, start mens ballen går, risiko ved undertall og forskjell mellom å bryte og å følge."
+      "implemented": "Pasningsdekning, tidsfrister og reaksjon på konkrete handlinger kan påvirke gjenvinning/inneslutning. Foreslått scenariobundet valg mellom takling, avskjæring og avventing.",
+      "nextCheck": "Bekreft CI, undersøk ligaaktivering og utvid til flere duellsituasjoner med eksplisitte cues; frispark/kort er ikke modellert i denne mekanikken."
     },
     {
       "id": "risk_balance",
