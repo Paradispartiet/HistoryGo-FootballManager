@@ -285,6 +285,12 @@
       "symbol": "resolveCollectiveRestPress",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Midlertidig hvilepress ved ledelse, to utførte pressperioder, eksisterende tirednessOf og sterk sikring. Én terminal port, ingen ny energi- eller xG-bonus."
+    },
+    "FP": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveFalsePress",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Eksplisitt invitert sentral pasning med motstanderens valg om å akseptere eller resirkulere. Kildebelagt lesning og sikring, eksisterende utfallsporter, null taktisk xG ved avslag."
     }
   },
   "entries": [
@@ -2162,10 +2168,11 @@
         "P",
         "A",
         "G",
-        "CPT"
+        "CPT",
+        "FP"
       ],
-      "implemented": "Avgrensede planutløsere og eksplicitte handlingsvinduer finnes; reaksjon ved førsteberøring kan avhenge av dokumenterte egenskaper. Foreslått kollektivt reaksjonsvindu ved fire eksplisitte scenariocues; CI gjenstår.",
-      "nextCheck": "Bekreft CI; kartlegg hvordan cues oppstår i ordinær kampflyt; hvilepress og falskt press gjenstår."
+      "implemented": "Avgrensede planutløsere og eksplicitte handlingsvinduer finnes; reaksjon ved førsteberøring kan avhenge av dokumenterte egenskaper. Foreslått kollektivt reaksjonsvindu ved fire eksplisitte scenariocues; CI gjenstår. Falskt press modellert som eksplisitt invitasjon med alternativ om å spille tilbake; CI gjenstår.",
+      "nextCheck": "Bekreft falskt press i CI; verifiser hvordan pressignaler og invitasjoner oppstår i ordinær kampflyt. Tidligere pressutløsere og hvilepress har bestått CI og er merget, ikke fullstendig ligaaktivering."
     },
     {
       "id": "pump_and_drop",
