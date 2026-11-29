@@ -1012,6 +1012,34 @@ function resolveVikingShortCombination(planId,units,roll,weight){
 
 // Schou-era offensive fullbacks: a sourced general principle, not an observed
 // flank, exact combination, opponent XI or measured historical probability.
+// Overlap: the wide gate remains independent of the box responsibility.
+function resolveOverlapMarking(session,backs,screen,wide,finish){
+  const system=session.markingSystem;
+  if(session.causalOverlapMarkingVersion!==1||
+    !["zonal","man_oriented","hybrid"].includes(system)||
+    backs.length!==2||screen.length!==1||wide.length<2||
+    screen[0].position!=="DM"||screen[0].roleId!=="balancing_six"||
+    new Set([...backs,...screen,...wide].map(p=>p.playerId)).size!==3+wide.length||
+    [...backs,...screen,...wide].some(p=>p.matchScore<55))return null;
+  const mean=ps=>ps.reduce((sum,p)=>sum+p.matchScore,0)/ps.length;
+  const clamp=v=>Math.max(.12,Math.min(.82,v));
+  const box=[...backs,...screen];
+  // Same underlying fit; a bounded cost for uneven responsibility units.
+  // Shared zones provisionally halve individual mismatch cost. Tracking prices
+  // the weaker of the two distinct runner/space-cover units instead.
+  const zoneCost=Math.min(.06,Math.max(0,mean(box)-Math.min(...box.map(p=>p.matchScore)))*.0015);
+  const markerIds=backs.filter(p=>Array.isArray(p.sourcedDefensiveReactionSkills)&&p.sourcedDefensiveReactionSkills.includes("marking")).map(p=>p.playerId);
+  const manCost=Math.min(.06,Math.max(0,mean(box)-Math.min(mean(backs),mean(screen)))*.003);
+  const zonal={choice:"box_zones",probability:clamp(finish+zoneCost),coverIds:box.map(p=>p.playerId)};
+  const man=markerIds.length===2?{choice:"box_runner_tracking",probability:clamp(finish+manCost),markerIds,coverIds:screen.map(p=>p.playerId)}:null;
+  if(system==="man_oriented"&&!man)return null;
+  const selected=system==="zonal"?zonal:system==="man_oriented"?man:
+    man&&man.probability<zonal.probability?man:zonal;
+  return {system,choice:selected.choice,probability:selected.probability,baseline:finish,
+    alternatives:{zonal,man_oriented:man},sourceBackedMarkerIds:markerIds,
+    wideSupportIds:wide.map(p=>p.playerId),basis:"authored_box_responsibility_not_observed"};
+}
+
 export function resolveOpponentFullbackOverlap(session,{rng=Math.random}={}){
   if(session?.causalOpponentFullbackOverlapVersion!==1||
       session.opponent?.tacticalBehaviour?.attackingRunPattern!=="rehearsed_fullback_overlap"||
@@ -1038,7 +1066,9 @@ export function resolveOpponentFullbackOverlap(session,{rng=Math.random}={}){
   const box=[...backs,...screen];
   const boxFit=box.reduce((sum,p)=>sum+p.matchScore,0)/box.length;
   const overlap=clamp(0.58-(wideCover-65)*0.006-(balanceScore-65)*0.002);
-  const finish=clamp(0.51-(boxFit-65)*0.004-(restDefenseScore-65)*0.004);
+  const baseFinish=clamp(0.51-(boxFit-65)*0.004-(restDefenseScore-65)*0.004);
+  const marking=resolveOverlapMarking(session,backs,screen,wide,baseFinish);
+  const finish=marking?.probability??baseFinish;
   const draw=rng();if(!finite(draw))return null;
   const rawRoll=Math.max(0,Math.min(0.999999999,draw));
   const shortUnits=session.causalOpponentShortCombinationVersion===1&&
@@ -1057,9 +1087,9 @@ export function resolveOpponentFullbackOverlap(session,{rng=Math.random}={}){
   return {version:6,situation:"opponent_fullback_overlap",planId,route:"rehearsed_fullback_overlap",
     status,side:success?"against":null,probability:rounded(overlap*finish),
     xgDeltaFor:0,xgDeltaAgainst:success?0.07:available?-0.02:-0.03,
-    cause:success?"Kant og overlappende back skaper innleggsrom, og motstanderen finner et avslutningsvindu.":
+    cause:(marking&&available?(marking.choice==="box_runner_tracking"?"Stopperne følger boksløp med sekseren i romsikring. ":"Stopperne og sekseren deler boksens soner. "):"")+(success?"Kant og overlappende back skaper innleggsrom, og motstanderen finner et avslutningsvindu.":
       available?"Overlappingen kommer frem, men stopperne og sentral sikring kontrollerer boksen.":
-      "Kantstøtten og backen fordeler dekningen og stanser overlappingen.",
+      "Kantstøtten og backen fordeler dekningen og stanser overlappingen."),
     steps:actions.map((action,i)=>({action,order:i+1,result:i===0||success||(available&&i<3)?"simulated_available":
       !available&&i>1?"not_reached":"countered"})),
     counterplay:{status:success?"not_triggered":"simulated_counter",
@@ -1069,7 +1099,7 @@ export function resolveOpponentFullbackOverlap(session,{rng=Math.random}={}){
     evidence:{basis:"sourced_overlap_principle_generic_game_hypothesis_not_observed",opponentPattern:"rehearsed_fullback_overlap",
       opponentPlayerId:null,targetFlank:flank,flankSelectionBasis:"simulated_weakest_verified_wide_unit",
       leftCover:rounded(leftCover),rightCover:rounded(rightCover),overlapProbability:rounded(overlap),
-      conditionalBoxProbability:rounded(finish),wideSupport:wide.map(p=>p.playerId),boxSupport:box.map(p=>p.playerId),
+      conditionalBoxProbability:rounded(finish),...(marking?{overlapMarking:marking}:{}),wideSupport:wide.map(p=>p.playerId),boxSupport:box.map(p=>p.playerId),
       supportingPlayers:[...wide,...box].map(({playerId,position,roleId,matchScore})=>({playerId,position,roleId,matchScore})),
       ...(shortUnits?{shortCombinationWeight:shortWeight,selectedPattern:"rehearsed_fullback_overlap"}:{}),
       eventCount:1,randomDraws:1}};

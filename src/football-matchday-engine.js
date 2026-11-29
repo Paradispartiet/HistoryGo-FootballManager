@@ -1895,6 +1895,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalSourcedCreativeBreakthroughVersion: 1,
     causalOpponentCreativeAlternativeVersion: 1,
     causalOpponentFullbackOverlapVersion: 1,
+    causalOverlapMarkingVersion: 1,
     causalOpponentShortCombinationVersion: 1,
     causalOpponentAttackAdaptationVersion: 1,
     causalOpponentThreeSpaceVersion: 1,

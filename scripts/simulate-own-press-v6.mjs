@@ -1953,6 +1953,34 @@ try{
   assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(vikingOverlapSeed))).timeline[0].tacticalPhase,period.tacticalPhase);
 }finally{Math.random=vikingOverlapRandom;}
 
+
+// Marking changes only the conditional box gate, never route or wide gate.
+const vikingMarkedXI=glimtLineup.map(p=>p.position==="CB"?{...p,matchScore:p.playerId==="glimt-test-1"?55:95,sourcedDefensiveReactionSkills:["marking"]}:p);
+const vikingMarked=(system,changes={},roll=.1)=>vikingOverlap(roll,{causalOverlapMarkingVersion:1,markingSystem:system,lineupSnapshot:vikingMarkedXI,...changes});
+const vz=vikingMarked("zonal"),vm=vikingMarked("man_oriented"),vh=vikingMarked("hybrid"),vn=vikingMarked(null);
+assert.equal(vz.evidence.overlapMarking.choice,"box_zones");
+assert.equal(vm.evidence.overlapMarking.choice,"box_runner_tracking");
+assert.equal(vh.evidence.overlapMarking.choice,"box_runner_tracking");
+for(const p of [vz,vm,vh]){
+  assert.equal(p.evidence.overlapProbability,vn.evidence.overlapProbability);
+  assert.equal(p.evidence.randomDraws,1);
+  assert.equal(p.evidence.targetFlank,vn.evidence.targetFlank);
+  assert.ok(p.evidence.overlapMarking.probability-p.evidence.overlapMarking.baseline<=.06000001);
+}
+assert.ok(vm.probability<vz.probability);
+const vikingWeakScreenXI=vikingMarkedXI.map(p=>p.position==='CB'?{...p,matchScore:95}:p.position==='DM'?{...p,matchScore:55}:p.position==='CM'?{...p,matchScore:55}:p);
+assert.equal(vikingMarked('hybrid',{lineupSnapshot:vikingWeakScreenXI}).evidence.overlapMarking.choice,'box_zones');
+const vikingNoMarkers=vikingMarkedXI.map(p=>({...p,sourcedDefensiveReactionSkills:[]}));
+assert.deepEqual(vikingMarked("man_oriented",{lineupSnapshot:vikingNoMarkers}),vikingMarked(null,{lineupSnapshot:vikingNoMarkers}));
+assert.equal(vikingMarked("hybrid",{lineupSnapshot:vikingNoMarkers}).evidence.overlapMarking.choice,"box_zones");
+assert.deepEqual(vikingMarked("zonal",{causalOverlapMarkingVersion:undefined}),vn);
+assert.deepEqual(vikingMarked("hybrid",{causalOpponentShortCombinationVersion:1},.02),
+  vikingMarked(null,{causalOpponentShortCombinationVersion:1},.02));
+const vikingMarkedPeriod=advanceMatchClock({...vikingOverlapSeed,causalOverlapMarkingVersion:1,markingSystem:"hybrid",lineupSnapshot:vikingMarkedXI}).timeline[0];
+assert.equal(vikingMarkedPeriod.tacticalPhase.evidence.overlapMarking.choice,"box_runner_tracking");
+assert.equal(vikingMarkedPeriod.tacticalXg,undefined);
+assert.equal(Math.round((vikingMarkedPeriod.expectedGoals.against-vikingMarkedPeriod.baselineExpectedGoals.against)*100)/100,vikingMarkedPeriod.tacticalPhase.xgDeltaAgainst);
+
 // Viking short-pass alternative uses the same period draw as overlap.
 const vikingShortFixture={...vikingOverlapFixture,causalOpponentShortCombinationVersion:1};
 const vikingShort=(draw,changes={})=>resolveOpponentFullbackOverlap({...vikingShortFixture,...changes},{rng:()=>draw});
