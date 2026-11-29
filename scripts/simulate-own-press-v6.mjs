@@ -2537,3 +2537,67 @@ const triangleTooFlat=triangleTrial(triangleTimeline({x:30,y:54},{x:38,y:54}));
 assert.equal(triangleTooFlat.evidence.defensiveTriangle.angleOk,false);
 assert.equal(triangleTooFlat.routeCoverAdjustment,0);
 console.log("OK: authored defensive triangle gates existing specialist cover without new rolls or xG");
+
+
+// Authored first-contact decisions. No claim of a real opponent's touch.
+const duelXI=triangleXI.map(p=>p.position==="ST"?{...p,matchScore:85,
+  sourcedDefensiveReactionSkills:["tackling","positioning","anticipation"]}:p);
+const duelST=duelXI.find(p=>p.position==="ST").playerId;
+const duelFixture=(signal,changes={})=>session("midfield_press_trap",{
+  lineupSnapshot:duelXI,causalFirstDefenderDecisionVersion:1,
+  causalFirstDefenderDuelVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{pressEscapeRoute:"third_man",
+    firstDefenderDuel:{basis:"authored_scenario",route:"third_man",firstDefenderId:duelST,signal}}},
+  ...changes});
+const tackleSession=duelFixture("loose_touch");
+const interceptSession=duelFixture("exposed_passing_lane");
+const holdSession=duelFixture("controlled_touch");
+const duelBase=resolve({...tackleSession,causalFirstDefenderDuelVersion:undefined},.99,.99);
+const tacklePhase=resolve(tackleSession,.99,.99);
+const interceptPhase=resolve(interceptSession,.99,.99);
+const holdPhase=resolve(holdSession,.99,.99);
+assert.equal(tacklePhase.evidence.firstDefenderDuel.choice,"tackle");
+assert.equal(interceptPhase.evidence.firstDefenderDuel.choice,"intercept");
+assert.equal(holdPhase.evidence.firstDefenderDuel.choice,"hold_position");
+assert.ok(tacklePhase.probability>duelBase.probability);
+assert.ok(tacklePhase.containmentProbability<interceptPhase.containmentProbability);
+assert.ok(interceptPhase.probability>duelBase.probability);
+assert.ok(holdPhase.probability<duelBase.probability);
+assert.ok(holdPhase.containmentProbability>duelBase.containmentProbability);
+for(const phase of [tacklePhase,interceptPhase,holdPhase]){
+  assert.equal(phase.xgDeltaAgainst,duelBase.xgDeltaAgainst);
+  assert.equal(phase.evidence.firstDefender,undefined);
+  assert.equal(phase.evidence.firstDefenderDuel.result,"bypassed");
+}
+const duelPressure=(tacklePhase.probability+duelBase.probability)/2;
+assert.equal(resolve(tackleSession,duelPressure,.99).status,"regain");
+assert.equal(resolve({...tackleSession,causalFirstDefenderDuelVersion:undefined},duelPressure,.99).status,"escaped");
+const duelProtection=(tacklePhase.containmentProbability+duelBase.containmentProbability)/2;
+assert.equal(resolve(tackleSession,.99,duelProtection).status,"escaped");
+assert.equal(resolve({...tackleSession,causalFirstDefenderDuelVersion:undefined},.99,duelProtection).status,"contained");
+let duelDraws=0,duelProtectionDraws=0;
+const duelWon=resolveOwnPressAgainstOpponent(tackleSession,{
+  pressureRoll:()=>{duelDraws++;return 0;},
+  protectionRoll:()=>{duelProtectionDraws++;return .99;}});
+assert.equal(duelWon.evidence.firstDefenderDuel.result,"regain");
+assert.equal(duelDraws,1);
+assert.equal(duelProtectionDraws,0);
+const duelBypassed=resolveOwnPressAgainstOpponent(tackleSession,{
+  pressureRoll:()=>{duelDraws++;return .99;},
+  protectionRoll:()=>{duelProtectionDraws++;return .99;}});
+assert.equal(duelBypassed.evidence.firstDefenderDuel.result,"bypassed");
+assert.equal(duelDraws,2);
+assert.equal(duelProtectionDraws,1);
+const noTackle=duelFixture("loose_touch",{lineupSnapshot:duelXI.map(p=>p.position==="ST"?{...p,sourcedDefensiveReactionSkills:[]}:p)});
+assert.equal(resolve(noTackle,.99,.99).evidence.firstDefenderDuel.choice,"hold_position");
+for(const fallback of [
+  duelFixture("unknown"),
+  duelFixture("controlled_touch",{score:{for:0,against:1}}),
+  duelFixture("loose_touch",{lineupSnapshot:duelXI.map(p=>p.position==="DM"?{...p,matchFitKnown:false}:p)}),
+  {...tackleSession,opponent:{...tackleSession.opponent,tacticalBehaviour:{pressEscapeRoute:"third_man"}}},
+  {...tackleSession,opponent:{...tackleSession.opponent,tacticalBehaviour:{...tackleSession.opponent.tacticalBehaviour,
+    firstDefenderDuel:{...tackleSession.opponent.tacticalBehaviour.firstDefenderDuel,firstDefenderId:"wrong"}}}}
+]){
+  assert.deepEqual(resolve(fallback,.99,.99),resolve({...fallback,causalFirstDefenderDuelVersion:undefined},.99,.99));
+}
+console.log("OK: first-defender duel choice with authored cue, failed-tackle cost and no new draws");
