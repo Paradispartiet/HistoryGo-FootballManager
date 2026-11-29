@@ -336,3 +336,12 @@ html.has-manager-team-choice-drawer body {
     margin-top: .1rem;
   }
 }
+
+/* Keep the original two-column mobile choice row, then full-width marking. */
+@media (min-width: 360px) and (max-width: 760px) {
+  .manager-team-tactics-selected .manager-team-selected-field:nth-child(2) { border-right: 0; }
+  .manager-team-tactics-selected .manager-team-selected-field:last-child {
+    grid-column: 1 / -1;
+    border-top: 1px solid rgba(255,255,255,.1);
+  }
+}
