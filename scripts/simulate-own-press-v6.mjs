@@ -5,7 +5,7 @@ import { resolveOpponentRunSequence, resolveOpponentSwitchCrossSequence, annotat
 import { readFileSync } from "node:fs";
 import { resolveOwnPressAgainstOpponent, annotateOwnPressChances }
   from "../src/football-matchday-own-press-v6.js";
-import { advanceMatchClock, finalizeMatchdaySession, generateMatchdayEvents, applyOpponentAdaptation }
+import { advanceMatchClock, finalizeMatchdaySession, generateMatchdayEvents, applyOpponentAdaptation, applyMatchMarkingSystem }
   from "../src/football-matchday-engine.js";
 import { highPressPhaseRoll, resolveHighPressBuildUp, opponentPressWorkload }
   from "../src/football-matchday-high-press-v6.js";
@@ -2963,3 +2963,69 @@ assert.equal(handoffDraws,1);
 assert.equal(hl.xgDeltaAgainst,.07);
 assert.equal(hg.xgDeltaAgainst,-.02);
 console.log("OK: runner handoff continuity, acknowledgement, mirrored zones and no double penalty");
+
+
+// The explicit manager selection is independent of formation and plan.
+// Same two runners, different defensive responsibilities, one box gate.
+const markingFixture=(system,changes={})=>{
+  const base=runnerHandoffFixture("left",2.8,true,2);
+  const cue={basis:"authored_scenario",pattern:"central_switch_early_cross",
+    targetFlank:"left",scenarioRunnerId:"scenario-far-post-runner",
+    secondScenarioRunnerId:"scenario-central-runner",
+    followDefenderId:handoffCB.playerId,replacementDefenderId:shiftPivot.playerId,
+    followArrivalSeconds:2.7,replacementArrivalSeconds:2.2,
+    secondRunnerDeadlineSeconds:2.5,centralZoneCoveredIfHold:true,...changes};
+  return applyMatchMarkingSystem({...base,causalDefensiveMarkingSystemVersion:1,
+    opponent:{...base.opponent,tacticalBehaviour:{...base.opponent.tacticalBehaviour,markingSystemCue:cue}}},system);
+};
+const markingRun=(s,draw=.19)=>resolveOpponentSwitchCrossSequence(s,{rng:()=>draw});
+const mz=markingRun(markingFixture("zonal"));
+const mm=markingRun(markingFixture("man_oriented"));
+const mh=markingRun(markingFixture("hybrid"));
+assert.equal(mz.evidence.markingSystem.choice,"handoff");
+assert.equal(mz.evidence.markingSystem.runnerCovered,false);
+assert.equal(mz.evidence.markingSystem.centralCovered,true);
+assert.equal(mm.evidence.markingSystem.choice,"follow");
+assert.equal(mm.evidence.markingSystem.runnerCovered,true);
+assert.equal(mm.evidence.markingSystem.centralCovered,true);
+assert.equal(mh.evidence.markingSystem.choice,"follow");
+assert.equal(mz.evidence.conditionalBoxProbability,.528);
+assert.equal(mm.evidence.conditionalBoxProbability,.428);
+assert.equal(mh.evidence.conditionalBoxProbability,.428);
+assert.equal(mz.status,"breakthrough");
+assert.equal(mm.status,"box_contained");
+assert.equal(mh.status,"box_contained");
+const exposedMan=markingRun(markingFixture("man_oriented",{replacementArrivalSeconds:2.9}));
+assert.equal(exposedMan.evidence.markingSystem.centralCovered,false);
+assert.equal(exposedMan.evidence.conditionalBoxProbability,.528);
+const exposedBoth=markingRun(markingFixture("man_oriented",{followArrivalSeconds:3.5,replacementArrivalSeconds:2.9}));
+assert.equal(exposedBoth.evidence.conditionalBoxProbability,.528);
+const hybridHold=markingRun(markingFixture("hybrid",{replacementArrivalSeconds:2.9}));
+assert.equal(hybridHold.evidence.markingSystem.choice,"handoff");
+assert.equal(hybridHold.status,"breakthrough");
+for(const s of [
+  markingFixture("unknown"),
+  markingFixture("zonal",{secondScenarioRunnerId:"scenario-far-post-runner"}),
+  markingFixture("hybrid",{replacementDefenderId:shiftLeft.playerId}),
+  markingFixture("man_oriented",{followArrivalSeconds:NaN}),
+  markingFixture("zonal",{centralZoneCoveredIfHold:undefined})
+]){
+  assert.deepEqual(markingRun(s),markingRun({...s,causalDefensiveMarkingSystemVersion:undefined}));
+}
+const selectedMarking=markingFixture("zonal");
+const changedMarking=applyMatchMarkingSystem(selectedMarking,"hybrid");
+assert.equal(changedMarking.markingSystem,"hybrid");
+assert.equal(selectedMarking.markingSystem,"zonal");
+assert.equal(changedMarking.markingSystemChanges.length,2);
+assert.deepEqual(changedMarking.tacticSnapshot,selectedMarking.tacticSnapshot);
+assert.equal(applyMatchMarkingSystem(changedMarking,"bad"),changedMarking);
+assert.equal(applyMatchMarkingSystem(changedMarking,"hybrid"),changedMarking);
+const resolvedMarking={...changedMarking,phase:"resolved"};
+assert.equal(applyMatchMarkingSystem(resolvedMarking,"zonal"),resolvedMarking);
+let markingDraws=0;
+resolveOpponentSwitchCrossSequence(changedMarking,{rng:()=>{markingDraws++;return .19;}});
+assert.equal(markingDraws,1);
+assert.equal(markingRun(changedMarking,.99).evidence.markingSystem,undefined);
+const restoredMarking=JSON.parse(JSON.stringify(changedMarking));
+assert.deepEqual(markingRun(restoredMarking),markingRun(changedMarking));
+console.log("OK: selected zonal/man/hybrid marking, distinct responsibilities, one draw and no double penalty");

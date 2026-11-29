@@ -1716,6 +1716,15 @@ export function resolveMatchdayDecision({ event, option, tacticalProfile, matchE
 
 // Oppretter en ny kampdagsesjon med motstander, snapshots og genererte
 // hendelser. app.js eier lagringen (localStorage) og faseflyten.
+export const MATCH_MARKING_SYSTEMS=Object.freeze(["zonal","man_oriented","hybrid"]);
+
+export function applyMatchMarkingSystem(session,system) {
+  if(session?.causalDefensiveMarkingSystemVersion!==1||session.phase==="resolved"||
+    !MATCH_MARKING_SYSTEMS.includes(system)||session.markingSystem===system)return session;
+  return {...session,markingSystem:system,markingSystemChanges:[...asArray(session.markingSystemChanges),
+    {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
+}
+
 export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
@@ -1874,6 +1883,9 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalOpponentSwitchCrossVersion: 1,
     causalCollectiveSideShiftVersion: 1,
     causalDefensiveRunnerHandoffVersion: 1,
+    causalDefensiveMarkingSystemVersion: 1,
+    markingSystem: MATCH_MARKING_SYSTEMS.includes(tactic?.markingSystem)?tactic.markingSystem:null,
+    markingSystemChanges: [],
     causalOpponentZonalShiftVersion: 1,
     causalOpponentRehearsedOutletVersion: 1,
     causalOpponentDirectSecondBallVersion: 1,
@@ -3185,6 +3197,8 @@ export function finalizeMatchdaySession(session) {
     substitutions: substitutions.map((entry) => ({ ...entry })),
     minuteLog: asArray(session.minuteLog).map((entry) => ({ ...entry })),
     activePlanSnapshot: session.activePlanSnapshot || session.tacticSnapshot || null,
+    ...(session.causalDefensiveMarkingSystemVersion===1?{markingSystem:session.markingSystem??null,
+      markingSystemChanges:asArray(session.markingSystemChanges).map(entry=>({...entry}))}:{}),
     decisionTotals: totals,
     bestDecision: bestDecision
       ? { label: bestDecision.optionLabel, eventTitle: bestDecision.eventTitle, tone: bestDecision.tone }
