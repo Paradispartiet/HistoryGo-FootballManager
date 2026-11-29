@@ -27,7 +27,7 @@ const opponents = profiles.filter(p => p.tacticalBehaviour?.pressCoordination ==
 const arr = v => Array.isArray(v) ? v : [];
 const roleFor = {GK:"line_keeper",CB:"ball_playing_centre_back",LB:"support_fullback",RB:"support_fullback",
   DM:"balancing_six",CM:"box_to_box",LW:"wide_dribbler",RW:"wide_dribbler",ST:"linking_striker"};
-function assign(formation, roster, plan) {
+function assign(formation, roster, plan, pinnedForwardId = null) {
   const slots = formation.slots.map(s => ({...s,roleId:s.slotId === "rst" ? "channel_runner" : roleFor[s.position]}));
   assert.ok(slots.every(s => roles.some(r => r.id === s.roleId && r.validPositions.includes(s.position))));
   const valid = (p,s) => !arr(p.poorFits).includes(s.position) &&
@@ -36,7 +36,7 @@ function assign(formation, roster, plan) {
   const priority = (p,s) => (arr(p.naturalPositions).includes(s.position) ? 2 : 0) +
     Number(arr(p.preferredRoles).includes(s.roleId)) +
     (s.roleId === "linking_striker" ? desired(p).filter(k => arr(p.strengths).includes(k) && p.attributes?.provenance?.[k] === "belagt").length*4 : 0);
-  const choices = new Map(slots.map(s => [s.slotId, roster.filter(p => valid(p,s)).sort((a,b) => priority(b,s)-priority(a,s)||a.id.localeCompare(b.id))]));
+  const choices = new Map(slots.map(s => [s.slotId, roster.filter(p => valid(p,s) && (!pinnedForwardId || (s.roleId === "linking_striker" ? p.id === pinnedForwardId : p.id !== pinnedForwardId))).sort((a,b) => priority(b,s)-priority(a,s)||a.id.localeCompare(b.id))]));
   // Bipartite matching, so an early selection cannot falsely make a legal XI impossible.
   const assigned = new Map(), owner = new Map();
   function match(s, seen) {
@@ -117,3 +117,54 @@ for (const club of clubs) {
 assert.ok(setups>0 && trials>0,"actual catalogue must yield testable setups");
 assert.equal(trials,2*liveTrials);
 console.log("MEETING_FORWARD_REAL_LINEUPS "+JSON.stringify({clubs:clubs.length,opponents:opponents.map(p=>p.id),setups,missingXI,trials,liveTrials,selections,outcomes,liveSelections,samples,gaps}));
+
+// Separate targeted probes: a legal preferred XI may not include the only
+// source-backed specialist. Pin each eligible real player individually and
+// leave all other slots subject to the same positional matching rules.
+const targeted = {};
+const sourceSkill = (p,k) => arr(p.strengths).includes(k) && p.attributes?.provenance?.[k] === "belagt";
+const targets = [
+  {action:"turn_and_release",plan:"patient_build_up",formation:"4-4-2",skills:["dribbling","vision"]},
+  {action:"direct_flick",plan:"direct_second_balls",formation:"4-4-2",skills:["heading"]},
+  {action:"shield_and_recycle",plan:"patient_build_up",formation:"4-3-3",skills:["hold_up_play"]}
+];
+for(const target of targets) {
+  const tally = {candidates:0,legalXI:0,noLegalXI:0,matchups:0,selected:0,offered:0,choices:{},examples:[],selectedExamples:[]};
+  const formation=formations.find(f=>f.id===target.formation);
+  const tactic=plans.find(t=>t.id===target.plan);
+  for(const club of clubs) {
+    const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+    for(const forward of roster.filter(p=>[...arr(p.naturalPositions),...arr(p.usablePositions)].includes("ST") &&
+      !arr(p.poorFits).includes("ST") && target.skills.every(k=>sourceSkill(p,k)))) {
+      tally.candidates++;
+      const lineup=assign(formation,roster,tactic,forward.id);
+      if(!lineup){tally.noLegalXI++;continue;}
+      tally.legalXI++;
+      const fit=calculateTeamFit({lineup,formation,tactic,players:roster,roles});
+      assert.equal(fit.completeCount,11);
+      for(const opponent of opponents) {
+        if(opponent.id===club.id)continue;
+        const kickoff=createMatchdaySession({teamFit:fit,formation,tactic,opponent,roles,activeClassifications:[]});
+        assert.ok(kickoff.lineupSnapshot.some(p=>p.playerId===forward.id&&p.roleId==="linking_striker"));
+        const phase=resolveHighPressBuildUp(kickoff,{rng:()=>.01});
+        const choice=actionFor(phase);
+        const evidence=phase?.evidence?.meetingForward || phase?.evidence?.directFlick;
+        const offered=choice===target.action||arr(evidence?.alternatives).some(a=>a.choice===target.action);
+        tally.matchups++;add(tally.choices,choice);
+        if(offered)tally.offered++;
+        const sample={club:club.id,opponent:opponent.id,playerId:forward.id,playerName:forward.name,choice,offered,evidence:evidence||null};
+        if(tally.examples.length<4)tally.examples.push(sample);
+        if(choice===target.action){
+          tally.selected++;
+          if(tally.selectedExamples.length<4)tally.selectedExamples.push(sample);
+          assert.equal(evidence.forwardId,forward.id);
+          if(phase.status==="retained"){assert.equal(phase.xgDeltaFor,0);assert.equal(phase.xgDeltaAgainst,0);}
+        }
+      }
+    }
+  }
+  assert.equal(tally.candidates,tally.legalXI+tally.noLegalXI);
+  assert.ok(tally.selected<=tally.offered&&tally.offered<=tally.matchups);
+  targeted[target.action]=tally;
+}
+console.log("MEETING_FORWARD_TARGETED "+JSON.stringify(targeted));
