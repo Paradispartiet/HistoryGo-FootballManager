@@ -1472,6 +1472,61 @@ export function resolveFirstDefenderSteering(session, route, routeChoice, player
     basis:"simulated_steering_of_two_known_outlets_not_measured_body_orientation"};
 }
 
+// Explicit first-contact cue in a synthetic/authored phase. Do not infer a
+// loose touch, open passing lane or opponent orientation from fit scores.
+export function resolveFirstDefenderDuel(session, route, counter, escapeEvidence, players, cover, pressProbability, containment) {
+  if (session?.causalFirstDefenderDuelVersion!==1 ||
+      !["front_press","midfield_trap"].includes(route) ||
+      counter!=="third_man" || escapeEvidence!=="supported" ||
+      !hasVerifiedLineup(session.lineupSnapshot) ||
+      !finite(pressProbability)||!finite(containment)) return null;
+  const shape=session.opponent?.tacticalBehaviour;
+  const cue=shape?.firstDefenderDuel;
+  if (cue?.basis!=="authored_scenario" || cue.route!==counter ||
+      shape.pressEscapeRoute!==counter || shape.pressEscapeTiming!=null ||
+      shape.pressEscapeActionSequence!=null || shape.pressEscapeCandidateRoutes!=null ||
+      !["loose_touch","exposed_passing_lane","controlled_touch"].includes(cue.signal)) return null;
+  const first=players[0];
+  if (!first || first.playerId!==cue.firstDefenderId || first.position!=="ST" ||
+      first.roleId!=="pressing_forward" || first.matchScore<65 ||
+      !finite(cover.weakestCoverFit)||cover.weakestCoverFit<45) return null;
+  const score=session.score;
+  if(!finite(score?.for)||!finite(score?.against)||score.for<0||score.against<0) return null;
+  const skills=Array.isArray(first.sourcedDefensiveReactionSkills)?first.sourcedDefensiveReactionSkills:[];
+  const reply=defensiveReplyForPressExit(counter,session.lineupSnapshot,session.teamFitSnapshot?.tacticalProfile,"preflight");
+  if(reply?.roleReadiness!=="supported_by_roles")return null;
+  // Alternative allocations of the EXISTING two probability gates.
+  // A failed tackle leaves more space than a failed interception. Waiting
+  // sacrifices immediate regains for containment. Numbers are game policy.
+  const candidate=(choice,dp,dc)=>{
+    const p=clamp(pressProbability+dp,.12,.85),q=clamp(containment+dc,.12,.88);
+    return {choice,regainProbability:p,containmentProbability:q,escapeProbability:(1-p)*(1-q)};
+  };
+  const baseline=candidate("collective_press",0,0);
+  const options=[baseline];
+  if(score.for>=score.against)
+    options.push(candidate("hold_position",-.08,.14));
+  if(cover.weakestCoverFit>=65&&first.matchScore>=75&&cue.signal==="loose_touch"&&skills.includes("tackling"))
+    options.push(candidate("tackle",.09,-.06));
+  if(cover.weakestCoverFit>=65&&first.matchScore>=75&&cue.signal==="exposed_passing_lane"&&
+      skills.includes("positioning")&&skills.some(s=>["anticipation","game_reading","defensive_reading"].includes(s)))
+    options.push(candidate("intercept",.06,-.025));
+  // On a documented attacking cue consider the corresponding intervention
+  // only if its total breach risk does not rise (or chasing a goal).
+  // Otherwise prefer conservative containment if that lowers breach risk.
+  const proactive=options.find(o=>["tackle","intercept"].includes(o.choice)&&
+    o.regainProbability>baseline.regainProbability&&
+    (score.for<score.against||o.escapeProbability<=baseline.escapeProbability));
+  const hold=options.find(o=>o.choice==="hold_position"&&o.regainProbability<baseline.regainProbability&&o.escapeProbability<baseline.escapeProbability);
+  const chosen=proactive||hold;
+  if(!chosen)return null;
+  return {...chosen,signal:cue.signal,firstDefenderId:first.playerId,
+    supportingPlayerIds:reply.evidence.supportingPlayerIds,
+    alternatives:options.map(o=>({...o,regainProbability:round3(o.regainProbability),
+      containmentProbability:round3(o.containmentProbability),escapeProbability:round3(o.escapeProbability)})),
+    basis:"authored_cue_and_sourced_role_tradeoff_not_observed"};
+}
+
 export function resolveOwnPressAgainstOpponent(session, {
   pressureRoll = Math.random,
   protectionRoll = Math.random
@@ -1650,7 +1705,13 @@ export function resolveOwnPressAgainstOpponent(session, {
       (threat - 70) * 0.004 +
       appliedCover.adjustment, 0.12, 0.88
   );
-  const firstDefender = !steering && !keeperModel && !routeChoice?.redistribution &&
+  const duel=!steering&&!keeperModel&&!routeChoice&&
+    resolveFirstDefenderDuel(session,route,counter,escapeEvidence,players,appliedCover,pressProbability,containment);
+  if(duel){
+    pressProbability=duel.regainProbability;
+    containment=duel.containmentProbability;
+  }
+  const firstDefender = !duel && !steering && !keeperModel && !routeChoice?.redistribution &&
     resolveFirstDefenderDecision(session, route, counter, escapeEvidence, players,
       appliedCover, targetFlank, pressProbability, containment);
   if (firstDefender) {
@@ -1725,7 +1786,14 @@ export function resolveOwnPressAgainstOpponent(session, {
   const terminalConcededXg = regainLost ? 0 : outcome === "regain" ? -0.01 :
     outcome === "contained" ? 0.02 :
       round3(baseEscapeXg + routeXgOffset);
-  const phaseActions = steering ? [
+  const phaseActions = duel ? [
+    duel.choice==="tackle"?"Førsteforsvareren reagerer på en løs førsteberøring og forsøker takling":
+      duel.choice==="intercept"?"Førsteforsvareren leser den åpne pasningsbanen og forsøker avskjæring":
+      "Førsteforsvareren holder posisjonen og avventer en tryggere mulighet",
+    "Neste forsvarer forsøker å stenge støttepasningen",
+    "Tredje forsvarer forsøker å sikre neste rom",
+    "Bakre ledd forsøker å stoppe et eventuelt gjennombrudd"
+  ] : steering ? [
     "Førsteforsvareren forsøker å stenge den svakere sikrede utveien",
     "Pressleddet forsøker å lede oppspillet mot den bedre sikrede korridoren",
     "Midtbanen og kantleddet forsøker å følge den faktiske pasningen",
@@ -1760,7 +1828,9 @@ export function resolveOwnPressAgainstOpponent(session, {
     // The terminal outcome owns this single risk; no separate bonus for
     // stage two or for each player in the pressing unit.
     xgDeltaAgainst: terminalConcededXg,
-    cause: (firstDefender ? "Førsteforsvareren velger forsinkelse fremfor umiddelbart press. " : "") + (regainLost ? config.regain + " Motstanderens ballnære gjenvinningspress tar ballen tilbake før vi kan etablere angrep." :
+    cause: (duel ? (duel.choice==="tackle"?"Taklingsforsøk ved løs førsteberøring. ":
+      duel.choice==="intercept"?"Avskjæringsforsøk ved kjent åpen pasningsbane. ":
+      "Førsteforsvareren avventer og beskytter rommet. ") : "") + (firstDefender ? "Førsteforsvareren velger forsinkelse fremfor umiddelbart press. " : "") + (regainLost ? config.regain + " Motstanderens ballnære gjenvinningspress tar ballen tilbake før vi kan etablere angrep." :
       regained ? config.regain + (regainCounterpress ? " Vi finner støtte og spiller oss fri fra motpresset." : "") :
       (contained
         ? counterplay?.containedCause ||
@@ -1819,6 +1889,7 @@ export function resolveOwnPressAgainstOpponent(session, {
       opponentTrigger: config.opponentMetric, opponentValue: scenario,
       ...(scopedDirect ? { opponentTriggerBasis: "documented_direct_high_press_escape" } : {}),
       ...(keeperModel ? {keeperBuildUp: {...keeperModel,selectedOutlet:routeChoice?.route || null}} : {}),
+      ...(duel?{firstDefenderDuel:{...duel,result:regained?"regain":contained?"contained":"bypassed"}}:{}),
       ...(firstDefender ? {firstDefender} : {}),
       ...(steering ? {firstDefenderSteering:steering} : {}),
       pressResistance: resistance, transitionThreat: threat,
