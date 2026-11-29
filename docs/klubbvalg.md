@@ -2929,3 +2929,5 @@ spillere etter migreringen.
 
 ### Kongsvinger – dokumentert venstrekant (2026-11-29)
 Markus Flores: [KILs laguttak mot Odd i 2025](https://www.kil.no/nyheter/klart-for-ny-kamp-her-er-laget-mot-odd) dokumenterer LW som brukbar posisjon og Kongsvinger-tilknytning etter overgangen fra Ull/Kisa. Ingen ny klasse, styrke, hovedposisjon eller stadionopplåsing.
+
+Migreringskontroll: klubbtilknytninger, klubbregister, grunntropp, klubbvalg og formasjonsmatching bestod den isolerte migreringsjobben (GitHub Actions 46237637742). Ordinær PR-CI kreves fortsatt før merge.
