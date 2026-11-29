@@ -2778,3 +2778,59 @@ for(const variant of [
   assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalFalsePressVersion:undefined},.99,.99));
 }
 console.log("OK: false press invitation, opponent refusal, trap success/failure and single phase");
+
+
+// One-level defensive line choice uses the actual Rosenborg run pattern,
+// with synthetic ball-pressure cues and source-skilled defensive players.
+const lineXI=glimtLineup.map(p=>p.position==="CB"?{...p,sourcedDefensiveReactionSkills:["positioning"]}:p);
+const lineFixture=(ballPressure,primaryThreat,line="medium")=>({...runFixture,
+  lineupSnapshot:lineXI,causalDynamicDefensiveLineVersion:1,
+  tacticSnapshot:{id:"wide_fast_433",defensiveLine:line},
+  opponent:{...rbkOpponent,tacticalBehaviour:{...rbkOpponent.tacticalBehaviour,
+    defensiveLineCue:{basis:"authored_scenario",pattern:"coordinated_433_breakthrough",ballPressure,primaryThreat}}}});
+const lineRun=(s,draw=.99)=>resolveOpponentRunSequence(s,{rng:()=>draw});
+const stepFixture=lineFixture("closed","between_lines");
+const dropFixture=lineFixture("open","depth");
+const holdFixture=lineFixture("open","between_lines");
+const stepLine=lineRun(stepFixture),dropLine=lineRun(dropFixture),holdLine=lineRun(holdFixture);
+const baseLine=lineRun({...stepFixture,causalDynamicDefensiveLineVersion:undefined});
+assert.equal(stepLine.evidence.dynamicLine.choice,"step_up");
+assert.equal(stepLine.evidence.dynamicLine.effectiveLine,"medium_high");
+assert.equal(dropLine.evidence.dynamicLine.choice,"drop");
+assert.equal(dropLine.evidence.dynamicLine.effectiveLine,"medium_low");
+assert.equal(holdLine.evidence.dynamicLine.choice,"hold");
+assert.equal(holdLine.probability,baseLine.probability);
+assert.ok(stepLine.evidence.dynamicLine.depthChange>0);
+assert.ok(stepLine.evidence.dynamicLine.betweenLinesChange<0);
+assert.ok(dropLine.evidence.dynamicLine.depthChange<0);
+assert.ok(dropLine.evidence.dynamicLine.betweenLinesChange>0);
+assert.ok(stepLine.probability<baseLine.probability);
+assert.ok(dropLine.probability<baseLine.probability);
+assert.equal(stepLine.evidence.defensiveLine,"medium");
+assert.equal(stepFixture.tacticSnapshot.defensiveLine,"medium");
+assert.equal(lineRun(lineFixture("closed","between_lines","high")).evidence.dynamicLine.choice,"hold");
+assert.equal(lineRun(lineFixture("open","depth","low")).evidence.dynamicLine.choice,"hold");
+const lineDraw=(stepLine.probability+baseLine.probability)/2;
+assert.equal(lineRun(stepFixture,lineDraw).status,"contained");
+assert.equal(lineRun({...stepFixture,causalDynamicDefensiveLineVersion:undefined},lineDraw).status,"breakthrough");
+assert.equal(lineRun(stepFixture,0).xgDeltaAgainst,.06);
+assert.equal(lineRun(stepFixture,.99).xgDeltaAgainst,-.03);
+let lineDraws=0;
+resolveOpponentRunSequence(stepFixture,{rng:()=>{lineDraws++;return .99;}});
+assert.equal(lineDraws,1);
+for(const variant of [
+  {...stepFixture,lineupSnapshot:lineXI.map(p=>p.position==="CB"?{...p,sourcedDefensiveReactionSkills:[]}:p)},
+  {...stepFixture,lineupSnapshot:lineXI.map(p=>p.position==="DM"?{...p,roleId:"deep_playmaker"}:p)},
+  {...stepFixture,opponent:rbkOpponent},
+  lineFixture("unknown","depth"),
+  {...stepFixture,score:undefined},
+  {...stepFixture,lineupSnapshot:lineXI.map(p=>p.position==="LB"?{...p,matchScore:60}:p)}
+]){
+  assert.deepEqual(lineRun(variant),lineRun({...variant,causalDynamicDefensiveLineVersion:undefined}));
+}
+const lineClock=advanceMatchClock({...stepFixture,id:"dynamic-line-clock"});
+assert.equal(lineClock.timeline[0].tacticalPhase.evidence.dynamicLine.choice,"step_up");
+assert.equal(lineClock.timeline[0].tacticalXg,undefined);
+assert.equal(Math.round((lineClock.timeline[0].expectedGoals.against-lineClock.timeline[0].baselineExpectedGoals.against)*100)/100,lineClock.timeline[0].tacticalPhase.xgDeltaAgainst);
+assert.equal(lineClock.tacticSnapshot.defensiveLine,"medium");
+console.log("OK: dynamic line step/drop/hold, space tradeoff, one terminal draw and clock integration");

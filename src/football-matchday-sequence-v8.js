@@ -169,6 +169,52 @@ function opponentRunFatigue(session, support, minute) {
     basis: "simulated_repeat_workload_and_existing_match_tiredness" };
 }
 
+// A temporary movement of the defensive line during one existing run
+// sequence. Explicit ball-pressure and threat cues, not tracking estimates.
+export function resolveDynamicDefensiveLine(session,line,centreBacks,screen,support,baseRisk) {
+  if(session?.causalDynamicDefensiveLineVersion!==1||
+    !verifiedMatchLineup(session.lineupSnapshot)||!finite(baseRisk)||
+    centreBacks.length!==2||screen.length!==1||support.length!==5||
+    new Set(support.map(p=>p.playerId)).size!==5||
+    support.some(p=>p.matchScore<65))return null;
+  const cue=session.opponent?.tacticalBehaviour?.defensiveLineCue;
+  if(cue?.basis!=="authored_scenario"||cue.pattern!=="coordinated_433_breakthrough"||
+    !["open","closed"].includes(cue.ballPressure)||
+    !["depth","between_lines"].includes(cue.primaryThreat))return null;
+  const reads=p=>Array.isArray(p.sourcedDefensiveReactionSkills)&&
+    p.sourcedDefensiveReactionSkills.some(s=>["positioning","anticipation","game_reading","defensive_reading"].includes(s));
+  if(!centreBacks.every(p=>p.position==="CB"&&p.matchScore>=70&&reads(p))||
+    screen[0].roleId!=="balancing_six"||screen[0].matchScore<70)return null;
+  const score=session.score;
+  if(!finite(score?.for)||!finite(score?.against)||score.for<0||score.against<0)return null;
+  const levels=Object.keys(BREAKTHROUGH_LINE_EXPOSURE);
+  const index=levels.indexOf(line);
+  if(index<0)return null;
+  // The depth term reuses the existing .06 step. An opposing between-lines
+  // term explicitly prices the space yielded by dropping deeper. The weights
+  // are provisional game policy for the two scenario cues, not match data.
+  const depthWeight=cue.primaryThreat==="depth"?.8:.25;
+  const options=[{choice:"hold",line,depthChange:0,betweenLinesChange:0,probability:Math.max(.12,Math.min(.82,baseRisk))}];
+  for(const [choice,direction] of [["step_up",1],["drop",-1]]){
+    if(!levels[index+direction])continue;
+    if(choice==="step_up"&&(cue.ballPressure!=="closed"||cue.primaryThreat!=="between_lines"))continue;
+    if(choice==="drop"&&(cue.ballPressure!=="open"||cue.primaryThreat!=="depth"))continue;
+    const depthChange=BREAKTHROUGH_LINE_EXPOSURE[levels[index+direction]]-BREAKTHROUGH_LINE_EXPOSURE[line];
+    const betweenLinesChange=-direction*.10;
+    const probability=Math.max(.12,Math.min(.82,baseRisk+depthWeight*depthChange+(1-depthWeight)*betweenLinesChange));
+    options.push({choice,line:levels[index+direction],depthChange,betweenLinesChange,probability});
+  }
+  const chosen=options.reduce((a,b)=>b.probability<a.probability-1e-9?b:a);
+  const rounded=n=>Math.round(n*1000)/1000;
+  return {choice:chosen.choice,configuredLine:line,effectiveLine:chosen.line,
+    ballPressure:cue.ballPressure,primaryThreat:cue.primaryThreat,depthWeight,
+    depthChange:rounded(chosen.depthChange),betweenLinesChange:rounded(chosen.betweenLinesChange),
+    probability:chosen.probability,
+    alternatives:options.map(o=>({...o,depthChange:rounded(o.depthChange),betweenLinesChange:rounded(o.betweenLinesChange),probability:rounded(o.probability)})),
+    defenderIds:centreBacks.map(p=>p.playerId),screenId:screen[0].playerId,
+    basis:"authored_ball_pressure_and_space_tradeoff_not_tracking"};
+}
+
 export function resolveOpponentRunSequence(session, { rng = Math.random, minute } = {}) {
   if (session?.causalOpponentRunVersion !== 1 ||
       session.opponent?.tacticalBehaviour?.attackingRunPattern !== "coordinated_433_breakthrough" ||
@@ -192,11 +238,12 @@ export function resolveOpponentRunSequence(session, { rng = Math.random, minute 
   // Bounded game heuristic, not an empirical rate. One draw for the complete
   // combination, no individual opponent skill or additional formation penalty.
   const fatigue = opponentRunFatigue(session, support, minute);
-  const probability = Math.max(0.12, Math.min(0.82,
-    0.50 + BREAKTHROUGH_LINE_EXPOSURE[line] +
+  const baseRisk=0.50 + BREAKTHROUGH_LINE_EXPOSURE[line] +
     (fatigue?.defendingFatigue || 0) - (fatigue?.opponentRunLoad || 0) -
     (avg - 65) * 0.004 - (floor - 65) * 0.001 -
-    (Math.min(...metrics) - 65) * 0.003));
+    (Math.min(...metrics) - 65) * 0.003;
+  const dynamicLine=resolveDynamicDefensiveLine(session,line,centreBacks,screen,support,baseRisk);
+  const probability=dynamicLine?.probability??Math.max(.12,Math.min(.82,baseRisk));
   const draw = rng();
   if (!finite(draw)) return null;
   const breakthrough = Math.max(0, Math.min(0.999999999, draw)) < probability;
@@ -207,9 +254,13 @@ export function resolveOpponentRunSequence(session, { rng = Math.random, minute 
     side: breakthrough ? "against" : null,
     probability: Math.round(probability * 1000) / 1000,
     xgDeltaFor: 0, xgDeltaAgainst: breakthrough ? 0.06 : -0.03,
-    cause: breakthrough
+    cause: (dynamicLine?.choice==="step_up"
+      ? "Ballfører er under press; forsvarslinjen støter samlet ett nivå for å komprimere mellomrommet. "
+      : dynamicLine?.choice==="drop"
+        ? "Ballfører kan spille fremover; forsvarslinjen faller av ett nivå for å beskytte bakrommet. "
+        : "") + (breakthrough
       ? "Motstanderens motsatte bevegelser og støtte åpner et gjennombruddsvindu bak eller mellom forsvarsleddene."
-      : "Stopperne holder dybden, midtbanen skjermer avlegget og backene sikrer løpsrommet.",
+      : "Stopperne holder dybden, midtbanen skjermer avlegget og backene sikrer løpsrommet."),
     steps: COORDINATED_RUNS.map((action, index) => ({
       action, order: index + 1,
       result: breakthrough || index === 0 ? "simulated_available" :
@@ -222,6 +273,7 @@ export function resolveOpponentRunSequence(session, { rng = Math.random, minute 
     evidence: { basis: "sourced_opponent_pattern_bounded_game_heuristic_not_observed",
       opponentPattern: "coordinated_433_breakthrough", defensiveLine: line,
       lineExposure: BREAKTHROUGH_LINE_EXPOSURE[line],
+      ...(dynamicLine?{dynamicLine}:{}),
       balanceScore: metrics[0], restDefenseScore: metrics[1], weakestCoverFit: floor,
       supportingPlayers: support.map(({playerId, roleId, position, matchScore}) =>
         ({playerId, roleId, position, matchScore})),
