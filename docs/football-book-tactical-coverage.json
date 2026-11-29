@@ -261,6 +261,12 @@
       "symbol": "resolveFirstDefenderSteering",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Styringsforsøk mellom to kjente utveier med positivt verifisert sikring og kildebelagt defensiv ferdighet; samme trekk og eksisterende sikring. Ingen målt kroppsstilling."
+    },
+    "DT": {
+      "file": "src/football-matchday-own-press-v6.js",
+      "symbol": "evaluateDefensiveTriangle",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Eksplisitt geometrisk kontrakt i sentralt tredjemannsscenario; 1F, 2F og 3F, dybde, scenarioavstander og vinkel. Feil geometri kan fjerne eksisterende spesialistdekning."
     }
   },
   "entries": [
@@ -328,10 +334,11 @@
         "G",
         "A",
         "L",
-        "M"
+        "M",
+        "DT"
       ],
-      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes.",
-      "nextCheck": "Kontroller generell 1F–2F–3F-geometri, vinkel/dybde og samtidighet utenfor eksplisitt scenario. Bevar kildeavstandene som eksempler."
+      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes. Foreslått avgrenset forsvarstriangel i eksplisitt geometrisk scenario; ingen generell posisjonsmotor.",
+      "nextCheck": "Bekreft CI; utvid først ved dokumenterte posisjoner og bevegelsesforløp i flere scenarioer."
     },
     {
       "id": "duels",
