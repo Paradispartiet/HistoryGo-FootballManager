@@ -11,7 +11,7 @@ export const MODE_SESSION_VERSION = "mode-sessions.v1";
 export const MODES = Object.freeze(["league", "scenario", "training", "national"]);
 
 export const SESSION_STATE_FIELDS = Object.freeze([
-  "selectedFormationId", "selectedTacticId", "lineup", "slotPositions",
+  "selectedFormationId", "selectedTacticId", "selectedMarkingSystem", "lineup", "slotPositions",
   "weeklyTrainingFocus", "weeklyTrainingProgram", "individualTraining", "trainingWeek",
   "opponentAnalysisPlan", "trainingExerciseHypothesis", "trainingProblemSuggestion", "medicalRehabilitationPlan",
   "activeKnowledgeFocusId", "completedKnowledgeFocusIds", "clubWeekState",
@@ -101,6 +101,7 @@ export function applyModeSession(state, session) {
 export function createSecondarySession(league, mode) {
   const session = cloneSessionValue(isObject(league) ? league : {});
   session.matchday = { lastMatch: null, session: null };
+  session.selectedMarkingSystem = null;
   // En scenario- eller landslagsøkt arver ikke klubbens scoringsliste.
   session.playerSeasonStats = { rows: [], matchIds: [] };
   // Slitasjen fra klubbsesongen følger ikke med inn i et scenario eller til
