@@ -144,7 +144,7 @@ function buildUpProbability(players, metricValues, pressure, workload, coverPena
 // an actual linking striker AND two distinct, role-suitable layoff options.
 // Never interpret missing cover as an available outlet. No extra RNG or xG.
 export function resolveMeetingForwardChoice(session, pressure, workload) {
-  if (![1, 2, 3].includes(session?.causalMeetingForwardDecisionVersion) ||
+  if (![1, 2, 3, 4].includes(session?.causalMeetingForwardDecisionVersion) ||
       selectedRoute(session)?.name !== "third_man" || !finite(pressure)) return null;
   const shape = session.opponent?.tacticalBehaviour;
   const laneCover = shape?.passingLaneCover;
@@ -167,7 +167,16 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
     "regista","box_to_box","classic_ten","free_creator","pressing_midfielder"]);
   const wide = best(["LW","RW"], ["wide_dribbler"]);
   if (!keeper || !stopper || !forward || !central || !wide) return null;
+  // Every candidate shares the same covered central reception. A documented
+  // first touch AND a perception cue can mitigate a small portion of that
+  // penalty, once per candidate, not grant an extra phase or xG. 0.03 is a
+  // provisional game coefficient, not measured skill or body orientation.
+  const cues = ["vision","game_reading","anticipation"].filter(k=>forward.sourcedReceivingSkills?.includes(k));
+  const receiving = session.causalMeetingForwardDecisionVersion === 4 && laneCover === "central" &&
+    forward.sourcedReceivingSkills?.includes("first_touch") && cues.length
+    ? {skills:["first_touch",...cues],coverRelief:0.03,basis:"source_backed_receiving_cues_not_observed_orientation"} : null;
   const make = (choice, receiver, metricNames, penalty) => {
+    penalty = Math.max(0,penalty-(receiving?.coverRelief||0));
     const players = [keeper, stopper, forward, receiver];
     const metricValues = metricNames.map(key => profile[key]);
     return {choice, receiver, players, metricNames, metricValues, penalty,
@@ -205,7 +214,7 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
   const planId = session.activePlanSnapshot?.id || session.tacticSnapshot?.id || session.selectedTacticId;
   const support = best(["DM","CM"], ["balancing_six","holding_midfielder","deep_playmaker","regista","box_to_box"]);
   const score = session.score;
-  if (session.causalMeetingForwardDecisionVersion === 3 &&
+  if (session.causalMeetingForwardDecisionVersion >= 3 &&
       planId === "patient_build_up" && finite(score?.for) && finite(score?.against) &&
       score.for >= 0 && score.against >= 0 && score.for >= score.against &&
       forward.sourcedHoldUpSkills?.includes("hold_up_play") && support &&
@@ -219,7 +228,7 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
       selected = retain;
     }
   }
-  return {...selected, forward, version: selected.choice === "shield_and_recycle" ? 3 : alternatives.length > 2 ? 2 : 1, alternatives: alternatives.map(a => ({
+  return {...selected, forward, ...(receiving ? {receiving} : {}), version: receiving ? 4 : selected.choice === "shield_and_recycle" ? 3 : alternatives.length > 2 ? 2 : 1, alternatives: alternatives.map(a => ({
     choice: a.choice, receiverId: a.receiver.playerId, coverPenalty: a.penalty,
     probability: Math.round(a.probability*1000)/1000
   }))};
@@ -378,6 +387,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
         forwardId: meeting.forward.playerId,
         receiverId: meeting.receiver.playerId,
         alternatives: meeting.alternatives,
+        ...(meeting.receiving ? {receiving:meeting.receiving} : {}),
         basis: "simulated_role_fit_and_documented_collective_cover_not_tracking"
       }} : {}),
       metricValues,

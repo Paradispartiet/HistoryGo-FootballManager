@@ -163,6 +163,13 @@ export function sourcedHoldUpSkillsForPlayer(player) {
   return strengths.includes("hold_up_play") && player?.attributes?.provenance?.hold_up_play === "belagt" ? ["hold_up_play"] : [];
 }
 
+// A source-backed qualitative receiving cue, not an observed body angle.
+export function sourcedReceivingSkillsForPlayer(player) {
+  const strengths = Array.isArray(player?.strengths) ? player.strengths : [];
+  return ["first_touch","vision","game_reading","anticipation"].filter(skill =>
+    strengths.includes(skill) && player?.attributes?.provenance?.[skill] === "belagt");
+}
+
 export function createLineupSnapshot(teamFit, { freshnessByPlayerId = {} } = {}) {
   const assignments = Array.isArray(teamFit?.assignments) ? teamFit.assignments : [];
   return assignments
@@ -181,6 +188,7 @@ export function createLineupSnapshot(teamFit, { freshnessByPlayerId = {} } = {})
       sourcedCreativeSkills: sourcedCreativeSkillsForPlayer(assignment.player),
       sourcedAerialSkills: sourcedAerialSkillsForPlayer(assignment.player),
       sourcedHoldUpSkills: sourcedHoldUpSkillsForPlayer(assignment.player),
+      sourcedReceivingSkills: sourcedReceivingSkillsForPlayer(assignment.player),
       // Fra hvilket minutt spilleren har vært på banen. Startellever: 0.
       onFrom: 0,
       // Friskheten han STARTET kampen med. En som allerede var sliten før

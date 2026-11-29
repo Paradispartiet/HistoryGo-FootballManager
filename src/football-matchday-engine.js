@@ -1,4 +1,4 @@
-import { createLineupSnapshot, attributeGoal, createMatchPlayerStats, sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer, sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer } from "./football-player-stats.js";
+import { createLineupSnapshot, attributeGoal, createMatchPlayerStats, sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer, sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, sourcedReceivingSkillsForPlayer } from "./football-player-stats.js";
 import { applySubstitution, aggregateSourcedMetricBonuses, createBenchSnapshot, playedPlayersFor, sourcedMetricBonusesForAssignment } from "./football-substitutions.js";
 import { evaluateTrainingDecisionSupport } from "./football-training-week.js";
 import { buildMatchExplanation } from "./football-match-explanation-engine.js";
@@ -1814,7 +1814,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     // original v6 build-up model until their match is completed.
     causalTransitionsVersion: 1,
     // New matches only: compare documented support roles before the same high-press phase.
-    causalMeetingForwardDecisionVersion: 3,
+    causalMeetingForwardDecisionVersion: 4,
     causalDirectFlickVersion: 1,
     // Activate causal compact-block actions only for newly started matches.
     causalCompactBlockVersion: 1,
@@ -2076,6 +2076,7 @@ export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamF
         sourcedCreativeSkills: sourcedCreativeSkillsForPlayer(assignments[i].player),
         sourcedAerialSkills: sourcedAerialSkillsForPlayer(assignments[i].player),
         sourcedHoldUpSkills: sourcedHoldUpSkillsForPlayer(assignments[i].player),
+        sourcedReceivingSkills: sourcedReceivingSkillsForPlayer(assignments[i].player),
         sourcedMetricBonuses: sourcedMetricBonusesForAssignment(assignments[i], nextPlan)
       }));
       const activeBonuses = aggregateSourcedMetricBonuses(updatedLineup);

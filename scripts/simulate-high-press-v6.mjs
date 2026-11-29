@@ -1,7 +1,7 @@
 // Focused deterministic regression for matchday v6's first playable situation.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, createLineupSnapshot } from "../src/football-player-stats.js";
+import { sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, sourcedReceivingSkillsForPlayer, createLineupSnapshot } from "../src/football-player-stats.js";
 import { resolveHighPressBuildUp, annotateHighPressBuildUpChances }
   from "../src/football-matchday-high-press-v6.js";
 import { advanceMatchClock, finalizeMatchdaySession }
@@ -449,3 +449,42 @@ try{
   assert.equal(period.tacticalXg,undefined);
 }finally{Math.random=roll;}
 console.log("OK: meeting-forward v3 retention, provenance, score, support and no extra xG");
+
+// v4: common covered-feed mitigation, not a fabricated receiving angle.
+const receivingXI=meetingXI.map(p=>p.playerId==="st"?{...p,sourcedReceivingSkills:["first_touch","game_reading"]}:p);
+const receivingSession={...meetingSession,causalMeetingForwardDecisionVersion:4,lineupSnapshot:receivingXI};
+let receivingDraws=0;
+const received=resolveHighPressBuildUp(receivingSession,{rng:()=>{receivingDraws++;return .01;}});
+const beforeReceiving=resolveHighPressBuildUp({...receivingSession,causalMeetingForwardDecisionVersion:3},{rng:()=>.01});
+assert.equal(receivingDraws,1);
+assert.equal(received.evidence.meetingForward.version,4);
+assert.equal(received.evidence.meetingForward.receiving.coverRelief,.03);
+assert.equal(received.evidence.meetingForward.alternatives.length,beforeReceiving.evidence.meetingForward.alternatives.length);
+for(const candidate of received.evidence.meetingForward.alternatives){
+  const old=beforeReceiving.evidence.meetingForward.alternatives.find(a=>a.choice===candidate.choice);
+  assert.ok(Math.abs(old.coverPenalty-candidate.coverPenalty-.03)<1e-9);
+  assert.ok(candidate.probability>=old.probability);
+}
+assert.equal(received.xgDeltaFor,beforeReceiving.xgDeltaFor);
+assert.equal(received.xgDeltaAgainst,beforeReceiving.xgDeltaAgainst);
+for(const fallback of [
+  {...receivingSession,lineupSnapshot:receivingXI.map(p=>p.playerId==="st"?{...p,sourcedReceivingSkills:["first_touch"]}:p)},
+  {...receivingSession,lineupSnapshot:receivingXI.map(p=>p.playerId==="st"?{...p,sourcedReceivingSkills:["vision"]}:p)},
+  {...receivingSession,opponent:wideCover},
+  {...receivingSession,opponent:unknownBrann}
+]){
+  assert.deepEqual(resolveHighPressBuildUp(fallback,{rng:()=>.42}),
+    resolveHighPressBuildUp({...fallback,causalMeetingForwardDecisionVersion:3},{rng:()=>.42}));
+}
+assert.deepEqual(sourcedReceivingSkillsForPlayer({strengths:["first_touch","vision"],attributes:{provenance:{first_touch:"belagt",vision:"utledet"}}}),["first_touch"]);
+assert.deepEqual(sourcedReceivingSkillsForPlayer({strengths:["first_touch"],attributes:{provenance:{}}}),[]);
+const receivingFailed=resolveHighPressBuildUp(receivingSession,{rng:()=>.99});
+assert.equal(receivingFailed.status,"turnover");
+assert.equal(receivingFailed.xgDeltaFor,0);
+try{
+  Math.random=()=>.01;
+  const period=advanceMatchClock(receivingSession).timeline[0];
+  assert.equal(period.tacticalPhase.evidence.meetingForward.receiving.coverRelief,.03);
+  assert.equal(period.tacticalXg,undefined);
+}finally{Math.random=roll;}
+console.log("OK: source-backed receiving v4, common feed, one roll and legacy fallback");
