@@ -2475,3 +2475,65 @@ for(const variant of [
   assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalFirstDefenderSteeringVersion:undefined},.99,.99));
 }
 console.log("OK: first-defender steering uses known alternative corridors, one press roll, one protection roll and existing terminal xG");
+
+
+// Explicit scenario geometry at the end of a third-man sequence. The two
+// covering defenders use the very same destinations as the travel calculation.
+const triangleXI=eleven.map(p=>p.position==="ST"?{...p,roleId:"pressing_forward"}:p);
+const triangleFirst=triangleXI.find(p=>p.position==="ST").playerId;
+const triangleSecond=centralIds[0],triangleThird=centralIds[1];
+const triangleResponses=(second,third)=>Object.fromEntries(
+  [[triangleSecond,second],[triangleThird,third]].map(([id,p])=>[id,{
+    recognitionDelaySeconds:.2,triggerActionId:"receive",coverMovement:{
+      basis:"authored_pitch_geometry",startMeters:{x:p.x,y:p.y+1},
+      coverMeters:p,averageSpeedMetersPerSecond:4}
+  }]));
+const triangleContract={basis:"authored_defensive_triangle",coordinateFrame:"defending_goal_y0_right_xmax",
+  checkpoint:"end_of_sequence",firstDefenderId:triangleFirst,secondDefenderId:triangleSecond,
+  thirdDefenderId:triangleThird,ballMeters:{x:34,y:57},firstDefenderMeters:{x:34,y:55},
+  scenarioLimits:{maxPressDistanceMeters:3,minSupportDistanceMeters:4,maxSupportDistanceMeters:9,
+    minSupportAngleDegrees:40,maxSupportAngleDegrees:100}};
+const triangleTimeline=(second,third,contract=triangleContract)=>({
+  ...geometricTimeline(triangleResponses(second,third)),defensiveTriangle:contract});
+const triangleTrial=(sequence,draw=.99,enabled=true)=>resolve(session("midfield_press_trap",{
+  lineupSnapshot:triangleXI,causalDefensiveTriangleVersion:enabled?1:undefined,
+  opponent:{...opponent,tacticalBehaviour:{pressEscapeRoute:"third_man",pressEscapeActionSequence:sequence}}
+}),.99,draw);
+const triangleGood=triangleTimeline({x:30,y:50},{x:38,y:50});
+const triangleSameSide=triangleTimeline({x:30,y:50},{x:31,y:50});
+const triangleAligned=triangleTrial(triangleGood);
+const triangleMisaligned=triangleTrial(triangleSameSide);
+assert.equal(triangleAligned.evidence.routeCoverTiming.status,"in_time");
+assert.equal(triangleMisaligned.evidence.routeCoverTiming.status,"in_time");
+assert.equal(triangleAligned.evidence.defensiveTriangle.status,"aligned");
+assert.equal(triangleMisaligned.evidence.defensiveTriangle.status,"misaligned");
+assert.equal(triangleMisaligned.evidence.defensiveTriangle.separateSides,false);
+assert.equal(triangleAligned.routeCoverAdjustment,noWindow.routeCoverAdjustment);
+assert.equal(triangleMisaligned.routeCoverAdjustment,0);
+assert.equal(triangleAligned.probability,triangleMisaligned.probability);
+assert.equal(triangleAligned.xgDeltaAgainst,triangleMisaligned.xgDeltaAgainst);
+assert.equal(triangleAligned.counterplay.defensiveReply.defensiveTriangle.status,"aligned");
+assert.match(triangleMisaligned.cause,/forsvarstriangelet/);
+const triangleRoll=(triangleAligned.containmentProbability+triangleMisaligned.containmentProbability)/2;
+assert.equal(triangleTrial(triangleGood,triangleRoll).status,"contained");
+assert.equal(triangleTrial(triangleSameSide,triangleRoll).status,"escaped");
+for(const variant of [
+  triangleTimeline({x:30,y:50},{x:38,y:50},{...triangleContract,secondDefenderId:triangleFirst}),
+  triangleTimeline({x:30,y:50},{x:38,y:50},{...triangleContract,ballMeters:{x:100,y:57}}),
+  triangleTimeline({x:30,y:50},{x:38,y:50},{...triangleContract,scenarioLimits:{}}),
+  triangleTimeline({x:30,y:50},{x:38,y:50},{...triangleContract,checkpoint:"unknown"})
+]){
+  const result=triangleTrial(variant);
+  assert.equal(result.evidence.defensiveTriangle.status,"invalid_or_incomplete");
+  assert.equal(result.routeCoverAdjustment,noWindow.routeCoverAdjustment);
+}
+assert.equal(triangleTrial(triangleSameSide,.99,false).evidence.defensiveTriangle,undefined);
+assert.equal(triangleTrial(triangleSameSide,.99,false).routeCoverAdjustment,noWindow.routeCoverAdjustment);
+assert.equal(triangleTrial({...triangleGood,defensiveTriangle:undefined}).evidence.defensiveTriangle,undefined);
+const triangleTooWide=triangleTrial(triangleTimeline({x:25,y:50},{x:43,y:50}));
+assert.equal(triangleTooWide.evidence.defensiveTriangle.distanceOk,false);
+assert.equal(triangleTooWide.routeCoverAdjustment,0);
+const triangleTooFlat=triangleTrial(triangleTimeline({x:30,y:54},{x:38,y:54}));
+assert.equal(triangleTooFlat.evidence.defensiveTriangle.angleOk,false);
+assert.equal(triangleTooFlat.routeCoverAdjustment,0);
+console.log("OK: authored defensive triangle gates existing specialist cover without new rolls or xG");
