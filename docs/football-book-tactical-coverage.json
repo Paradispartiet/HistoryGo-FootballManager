@@ -321,6 +321,12 @@
       "symbol": "appendMatchMarkingControl",
       "test": "tests/browser/manager-matchday-scene-v1.spec.js",
       "scope": "Eksplisitt valg ved kampplanen, per-modus lagring, endring før avspark og i beslutningspause, kamprapport."
+    },
+    "LMS": {
+      "file": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveLeagueMarkingSystem",
+      "test": "scripts/simulate-own-press-v6.mjs",
+      "scope": "Rollebasert markeringsvalg mot dokumentert spillvending/innlegg uten eksplisitte scenariocues, kildebelagt marking kreves for individuell oppfølging. Én eksisterende boksport."
     }
   },
   "entries": [
@@ -2228,10 +2234,11 @@
       "status": "unverified",
       "evidence": [
         "MS",
-        "MUI"
+        "MUI",
+        "LMS"
       ],
-      "implemented": "Soneforsvar og mann-mot-mann omtales i kunnskapslaget. De undersøkte motorfunksjonene dokumenterer ikke alle manusets markeringsmodeller som valgbare, forskjellige egne forsvarsregler. Motor-API for tre eksplisitte markeringssystemer og avgrenset forskjellig ansvar i innleggsfasen er foreslått. Menyvalg og historikk er foreslått i eksisterende taktikk- og kampplanflate, med modusisolert lagring.",
-      "nextCheck": "Bekreft CI og faktisk ligaaktivering; utvid den avgrensede markeringsmodellen til flere kampfaser."
+      "implemented": "Soneforsvar og mann-mot-mann omtales i kunnskapslaget. De undersøkte motorfunksjonene dokumenterer ikke alle manusets markeringsmodeller som valgbare, forskjellige egne forsvarsregler. Motor-API for tre eksplisitte markeringssystemer og avgrenset forskjellig ansvar i innleggsfasen er foreslått. Menyvalg og historikk er foreslått i eksisterende taktikk- og kampplanflate, med modusisolert lagring. Avgrenset rollebasert ordinær ligavariant foreslått mot Strømsgodsets eksisterende mønster.",
+      "nextCheck": "Bekreft CI, lovlige katalogellevere og faktisk fasevalg i ordinær kampflyt; utvid til flere dokumenterte mønstre."
     },
     {
       "id": "counter_signal",
