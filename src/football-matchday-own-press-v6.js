@@ -704,7 +704,62 @@ function specialistRecoveryWindow(route, playerIds, timing, lineup, targetFlank)
 // Unknown scouting/fit gets 0, never a fictitious weakness or free bonus.
 // Existing aggregate rest-defence/balance metrics remain the base probability;
 // this additional term measures route-specific COORDINATION, once per phase.
-function routeCoverEvidence(opponentRoute, escapeEvidence, lineup, profile, targetFlank, timingInput) {
+// Optional scenario contract at the END of the authored third-man sequence.
+// The two cover endpoints are the same endpoints used for travel timing.
+// No positions, universal distances or body angles are inferred from roles.
+export function evaluateDefensiveTriangle(sequence, ids, lineup) {
+  const t=sequence?.defensiveTriangle;
+  if (t == null) return null;
+  const invalid={status:"invalid_or_incomplete",basis:"authored_defensive_triangle"};
+  const pitch=sequence.pitchDimensionsMeters;
+  const point=p=>p && finite(p.x)&&finite(p.y)&&p.x>=0&&p.x<=pitch.widthMeters&&p.y>=0&&p.y<=pitch.lengthMeters;
+  if (sequence.basis!=="authored_action_sequence" || sequence.route!=="third_man" ||
+      t.basis!=="authored_defensive_triangle" || t.coordinateFrame!=="defending_goal_y0_right_xmax" ||
+      t.checkpoint!=="end_of_sequence" ||
+      !pitch || !finite(pitch.widthMeters)||pitch.widthMeters<45||pitch.widthMeters>90||
+      !finite(pitch.lengthMeters)||pitch.lengthMeters<90||pitch.lengthMeters>120||
+      !hasVerifiedLineup(lineup)||ids.length!==2 ||
+      new Set([t.firstDefenderId,t.secondDefenderId,t.thirdDefenderId]).size!==3 ||
+      !ids.includes(t.secondDefenderId)||!ids.includes(t.thirdDefenderId)||
+      ids.includes(t.firstDefenderId)||!point(t.ballMeters)||!point(t.firstDefenderMeters)) return invalid;
+  const first=lineup.find(p=>p.playerId===t.firstDefenderId);
+  const second=lineup.find(p=>p.playerId===t.secondDefenderId);
+  const third=lineup.find(p=>p.playerId===t.thirdDefenderId);
+  if (first?.roleId!=="pressing_forward"||first.position!=="ST"||
+      second?.roleId!=="balancing_six"||third?.roleId!=="pressing_midfielder") return invalid;
+  const response=id=>sequence.defenderResponsesByPlayerId?.[id];
+  const p2=response(t.secondDefenderId),p3=response(t.thirdDefenderId);
+  if (p2?.coverMovement?.basis!=="authored_pitch_geometry"||
+      p3?.coverMovement?.basis!=="authored_pitch_geometry"||
+      !authoredCoverMove(p2,sequence)||!authoredCoverMove(p3,sequence)) return invalid;
+  const a=t.firstDefenderMeters,b=p2.coverMovement.coverMeters,d=p3.coverMovement.coverMeters;
+  const limits=t.scenarioLimits;
+  if (!limits||!finite(limits.maxPressDistanceMeters)||limits.maxPressDistanceMeters<=0||
+      limits.maxPressDistanceMeters>15||
+      !finite(limits.minSupportDistanceMeters)||limits.minSupportDistanceMeters<=0||
+      !finite(limits.maxSupportDistanceMeters)||limits.maxSupportDistanceMeters<limits.minSupportDistanceMeters||
+      limits.maxSupportDistanceMeters>40||
+      !finite(limits.minSupportAngleDegrees)||limits.minSupportAngleDegrees<=0||
+      !finite(limits.maxSupportAngleDegrees)||limits.maxSupportAngleDegrees>180||
+      limits.maxSupportAngleDegrees<limits.minSupportAngleDegrees) return invalid;
+  const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  const pressDistance=dist(a,t.ballMeters), secondDistance=dist(a,b),thirdDistance=dist(a,d);
+  if (!secondDistance||!thirdDistance) return {status:"misaligned",basis:t.basis,reason:"overlapping_defenders"};
+  const angle=Math.acos(clamp(((b.x-a.x)*(d.x-a.x)+(b.y-a.y)*(d.y-a.y))/(secondDistance*thirdDistance),-1,1))*180/Math.PI;
+  const depth=a.y<t.ballMeters.y&&b.y<a.y&&d.y<a.y;
+  const separation=(b.x-a.x)*(d.x-a.x)<0;
+  const distanceOk=pressDistance<=limits.maxPressDistanceMeters&&
+    [secondDistance,thirdDistance].every(v=>v>=limits.minSupportDistanceMeters&&v<=limits.maxSupportDistanceMeters);
+  const angleOk=angle>=limits.minSupportAngleDegrees&&angle<=limits.maxSupportAngleDegrees;
+  return {status:depth&&separation&&distanceOk&&angleOk?"aligned":"misaligned",
+    basis:t.basis,checkpoint:t.checkpoint,firstDefenderId:t.firstDefenderId,
+    secondDefenderId:t.secondDefenderId,thirdDefenderId:t.thirdDefenderId,
+    pressDistanceMeters:round3(pressDistance),secondDistanceMeters:round3(secondDistance),
+    thirdDistanceMeters:round3(thirdDistance),supportAngleDegrees:round3(angle),
+    depthOk:depth,separateSides:separation,distanceOk,angleOk};
+}
+
+function routeCoverEvidence(opponentRoute, escapeEvidence, lineup, profile, targetFlank, timingInput, triangleEnabled=false) {
   const neutral = { adjustment: 0, weakestCoverFit: null, timing: {
     status: "not_applicable", basis: null, attackWindowSeconds: null,
     latestRecoverySeconds: null, marginSeconds: null
@@ -725,8 +780,11 @@ function routeCoverEvidence(opponentRoute, escapeEvidence, lineup, profile, targ
   // late coordination forfeits ONLY the specialist term already earned.
   const timing = specialistRecoveryWindow(opponentRoute, ids, timingInput, lineup, targetFlank);
   const specialistAdjustment = clamp((weakestCoverFit - 60) * 0.0015, 0, 0.03);
+  const triangle=triangleEnabled&&opponentRoute==="third_man"&&timing.status==="in_time"
+    ? evaluateDefensiveTriangle(timingInput,ids,lineup):null;
   return {
-    adjustment: ["late", "wrong_corridor"].includes(timing.status)
+    ...(triangle?{triangle}:{}),
+    adjustment: ["late", "wrong_corridor"].includes(timing.status) || triangle?.status==="misaligned"
       ? 0 : specialistAdjustment,
     weakestCoverFit,
     timing
@@ -832,6 +890,7 @@ function counterplayForPressExit(opponentRoute, escapeEvidence, outcome, lineup,
       } } : {}),
       containmentAdjustment: round3(cover.adjustment),
       weakestCoverFit: cover.weakestCoverFit,
+      ...(cover.triangle ? {defensiveTriangle:cover.triangle}:{}),
       coverTiming: cover.timing,
       coverTimingExplanation: explainDefensiveCoverTiming(cover.timing)
     },
@@ -1547,7 +1606,8 @@ export function resolveOwnPressAgainstOpponent(session, {
     // Explicit aggregate timing retains precedence for older fixtures/saves.
     // A four-action in-match sequence is an alternate, never an extra modifier.
     opponent?.tacticalBehaviour?.pressEscapeTiming ??
-      opponent?.tacticalBehaviour?.pressEscapeActionSequence);
+      opponent?.tacticalBehaviour?.pressEscapeActionSequence,
+      session.causalDefensiveTriangleVersion===1);
   // One single existing specialist cover gate. Its redistributed amount is
   // taken from the OTHER candidate, never stacked onto this outcome.
   const selectedCover = routeChoice?.redistribution
@@ -1749,6 +1809,7 @@ export function resolveOwnPressAgainstOpponent(session, {
         : secondBallRelease?.status === "blocked_by_counterpress"
           ? " I simuleringen stopper motpresset støttepasningen, og ingen alternativ utvei er verifisert."
           : "") +
+      (appliedCover.triangle?.status==="misaligned" && !regained ? " Sikringsspillerne rekker frem, men oppfyller ikke scenarioets krav til forsvarstriangelet." : "") +
       (terminalFinish ? " " + terminalFinish.explanation : "") +
       (keeperModel && !regained ? " Keeperens deltakelse gir motstanderen en ekstra oppspillsspiller; sentral sikring og bakrom må dekkes samtidig." : "")),
     steps: regainCounterpress ? [...steps, ...regainCounterpress.steps.slice(1)] : steps,
@@ -1786,6 +1847,7 @@ export function resolveOwnPressAgainstOpponent(session, {
         terminalXgAgainst: terminalConcededXg,
         eventCount: 1
       } } : {}),
+      ...(appliedCover.triangle?{defensiveTriangle:appliedCover.triangle}:{}),
       routeCoverFitFloor: cover.weakestCoverFit,
       routeCoverTiming: cover.timing,
       support: players.map(p => ({
