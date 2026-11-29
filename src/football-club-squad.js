@@ -30,7 +30,9 @@ export const CLUB_SEASON_COVERAGE_TARGET = Object.freeze({
   LB: 2,
   CB: 4,
   RB: 2,
-  CM: 4,
+  // 4-3-3 requires a DM distinct from its two CMs. Retain four midfield slots.
+  DM: 1,
+  CM: 3,
   LW: 2,
   ST: 2,
   RW: 2

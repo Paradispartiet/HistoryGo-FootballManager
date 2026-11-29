@@ -182,6 +182,29 @@ const syntheticPlayers = playableSeed.map((player) => ({
 const synthetic = resolveClubSquadAccess({ club: syntheticClub, players: syntheticPlayers, unlockedPlaceIds: [], squadSize: REQUIRED });
 check("spillbar pool kan finnes uten stadion", synthetic.mode === "base" && synthetic.baseSquad.length === REQUIRED);
 
+// A four-CM target could pick a 20-player squad with no legal DM at all.
+const valerenga = clubById.get("valerenga");
+const valerengaAccess = resolveClubSquadAccess({ club: valerenga, players, unlockedPlaceIds: [], candidateIds, squadSize: REQUIRED });
+check("Vålerenga: 20 spillere i grunntroppen", valerengaAccess.baseSquad.length === CLUB_BASE_SQUAD_TARGET);
+const formationPositions = {
+  "4-3-3":["GK","LB","CB","CB","RB","DM","CM","CM","LW","ST","RW"],
+  "4-4-2":["GK","LB","CB","CB","RB","LW","CM","CM","RW","ST","ST"]
+};
+for (const [formation, positions] of Object.entries(formationPositions)) {
+  const owners = new Map();
+  function match(slot, seen) {
+    for (const id of valerengaAccess.baseSquad) {
+      const player = byId.get(id);
+      if (!player || seen.has(id) || (player.poorFits || []).includes(positions[slot]) ||
+          ![...(player.naturalPositions || []), ...(player.usablePositions || [])].includes(positions[slot])) continue;
+      seen.add(id);
+      if (!owners.has(id) || match(owners.get(id), seen)) { owners.set(id, slot); return true; }
+    }
+    return false;
+  }
+  positions.forEach((_, slot) => match(slot, new Set()));
+  check("Vålerenga: komplett posisjonsriktig " + formation, owners.size === 11, String(owners.size));
+}
 const rosenborg = clubById.get("rosenborg");
 const rosenborgAccess = resolveClubSquadAccess({ club: rosenborg, players, unlockedPlaceIds: [], candidateIds, squadSize: REQUIRED });
 check("Rosenborg får 20-manns rotasjonsdybde", rosenborgAccess.baseSquad.length === CLUB_BASE_SQUAD_TARGET,
