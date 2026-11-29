@@ -2386,6 +2386,37 @@ try{
   assert.equal(next.tacticalPhase.situation,"opponent_selective_transition");
 }finally{Math.random=pinRandom;}
 
+
+// Tromsø: man-follow can deny central reception at the cost of depth;
+// wide entry is unchanged. Hybrid is neither an automatic bonus nor a label.
+const pinMarkXI=(cb,mid,marked=true)=>glimtLineup.map(p=>({...p,
+  matchScore:p.position==="CB"?cb:["DM","CM"].includes(p.position)?mid:p.matchScore,
+  sourcedDefensiveReactionSkills:p.position==="CB"&&marked?["marking"]:[]}));
+const pinMarked=(system,xi,extra={},roll=.1)=>pinRun(roll,{
+  causalWingbackPinMarkingVersion:1,markingSystem:system,lineupSnapshot:xi,...extra});
+for(const [xi,choice] of [[pinMarkXI(90,55),"follow_receiver_cover_depth"],[pinMarkXI(75,95),"screen_and_hold_depth"]]){
+  const z=pinMarked("zonal",xi),m=pinMarked("man_oriented",xi),h=pinMarked("hybrid",xi),n=pinMarked(null,xi);
+  assert.equal(h.evidence.wingbackPinMarking.choice,choice);
+  assert.equal(h.probability,Math.min(z.probability,m.probability));
+  assert.equal(z.probability,n.probability);
+  assert.ok(m.evidence.centralEntryProbability<z.evidence.centralEntryProbability);
+  assert.ok(m.evidence.conditionalDepthProbability>z.evidence.conditionalDepthProbability);
+  for(const p of [z,m,h]){
+    assert.equal(p.evidence.wideEntryProbability,n.evidence.wideEntryProbability);
+    assert.equal(p.evidence.pinPressure,n.evidence.pinPressure);
+    assert.equal(p.evidence.randomDraws,1);
+    assert.equal(p.evidence.eventCount,1);
+  }
+}
+const pinUnmarked=pinMarkXI(90,55,false);
+assert.deepEqual(pinMarked("man_oriented",pinUnmarked),pinMarked(null,pinUnmarked));
+assert.equal(pinMarked("hybrid",pinUnmarked).evidence.wingbackPinMarking.choice,"screen_and_hold_depth");
+assert.deepEqual(pinMarked("zonal",pinUnmarked,{causalWingbackPinMarkingVersion:undefined}),pinMarked(null,pinUnmarked));
+const pinMarkClock=advanceMatchClock({...pinClock,causalWingbackPinMarkingVersion:1,markingSystem:"hybrid",lineupSnapshot:pinMarkXI(90,55)}).timeline[0];
+assert.equal(pinMarkClock.tacticalPhase.evidence.wingbackPinMarking.choice,"follow_receiver_cover_depth");
+assert.equal(pinMarkClock.tacticalXg,undefined);
+assert.equal(Math.round((pinMarkClock.expectedGoals.against-pinMarkClock.baselineExpectedGoals.against)*100)/100,pinMarkClock.tacticalPhase.xgDeltaAgainst);
+
 console.log("OK: v6 own press, midblock, counterpress, known escape, non-stacked xG");
 
 
