@@ -2715,3 +2715,66 @@ for(const variant of [
 }
 assert.deepEqual(restPressSession.lineupSnapshot,restPressXI);
 console.log("OK: temporary rest press uses existing fatigue and completed pressure phases, no early regain or extra draw");
+
+
+// False pressure: invited pass is not a guaranteed action. One draw chooses
+// refusal or acceptance/regain; the existing protection draw is used only
+// on an accepted pass that defeats the trap.
+const falsePressFixture=session("midfield_press_trap",{
+  lineupSnapshot:cueXI,causalFalsePressVersion:1,
+  causalFirstDefenderDecisionVersion:1,causalCollectiveRestPressVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{pressEscapeRoute:"third_man",
+    falsePress:{basis:"authored_scenario",route:"third_man",invitedPass:"central_receiver",
+      firstDefenderId:duelST,supportDefenderId:triangleThird,
+      opponentAlternatives:["accept","recycle"],acceptanceProbability:.8}}}});
+const falsePressLegacy={...falsePressFixture,causalFalsePressVersion:undefined};
+const falsePressBase=resolve(falsePressLegacy,.99,.99);
+const falsePressRecycle=resolve(falsePressFixture,.99,.99);
+const falsePressWin=resolve(falsePressFixture,0,.99);
+assert.equal(falsePressRecycle.status,"recycled");
+assert.equal(falsePressRecycle.evidence.falsePress.opponentDecision,"recycle");
+assert.equal(falsePressRecycle.side,null);
+assert.equal(falsePressRecycle.xgDeltaFor,0);
+assert.equal(falsePressRecycle.xgDeltaAgainst,0);
+assert.equal(falsePressRecycle.counterplay,null);
+assert.deepEqual(falsePressRecycle.steps.slice(2).map(s=>s.result),["not_reached","not_reached"]);
+assert.equal(annotateOwnPressChances([{side:"against",quality:.2}],falsePressRecycle)[0].tacticalMoment,undefined);
+assert.equal(falsePressWin.status,"regain");
+assert.equal(falsePressWin.evidence.falsePress.opponentDecision,"accept");
+assert.ok(falsePressWin.evidence.falsePress.conditionalRegainProbability>falsePressBase.probability);
+assert.ok(falsePressWin.containmentProbability<falsePressBase.containmentProbability);
+assert.ok(falsePressWin.evidence.falsePress.escapeProbability<falsePressWin.evidence.falsePress.baselineEscapeProbability);
+const falsePressFailDraw=(falsePressWin.evidence.falsePress.regainProbability+.8)/2;
+const falsePressEscape=resolve(falsePressFixture,falsePressFailDraw,.99);
+const falsePressContained=resolve(falsePressFixture,falsePressFailDraw,0);
+assert.equal(falsePressEscape.status,"escaped");
+assert.equal(falsePressEscape.evidence.falsePress.opponentDecision,"accept");
+assert.equal(falsePressEscape.xgDeltaAgainst,falsePressBase.xgDeltaAgainst);
+assert.equal(falsePressContained.status,"contained");
+assert.equal(falsePressContained.xgDeltaFor,0);
+for(const [draw,expected,coverDraws] of [[0,"regain",0],[.99,"recycled",0],[falsePressFailDraw,"escaped",1]]){
+  let draws=0,covers=0;
+  const phase=resolveOwnPressAgainstOpponent(falsePressFixture,{pressureRoll:()=>{draws++;return draw;},
+    protectionRoll:()=>{covers++;return .99;}});
+  assert.equal(phase.status,expected);assert.equal(draws,1);assert.equal(covers,coverDraws);
+}
+const falseShape=falsePressFixture.opponent.tacticalBehaviour;
+function changedFalsePress(changes){
+  return {...falsePressFixture,opponent:{...falsePressFixture.opponent,tacticalBehaviour:{
+    ...falseShape,falsePress:{...falseShape.falsePress,...changes}}}};
+}
+for(const variant of [
+  changedFalsePress({acceptanceProbability:NaN}),
+  changedFalsePress({acceptanceProbability:.1}),
+  changedFalsePress({opponentAlternatives:["accept","accept"]}),
+  changedFalsePress({supportDefenderId:duelST}),
+  changedFalsePress({invitedPass:"unknown"}),
+  {...falsePressFixture,score:{for:0,against:1}},
+  {...falsePressFixture,lineupSnapshot:cueXI.map(p=>p.playerId===triangleThird?
+    {...p,sourcedDefensiveReactionSkills:[]}:p)},
+  {...falsePressFixture,opponent:{...falsePressFixture.opponent,tacticalBehaviour:{
+    ...falseShape,collectivePressTrigger:{}}}}
+]){
+  assert.deepEqual(resolve(variant,.99,.99),resolve({...variant,causalFalsePressVersion:undefined},.99,.99));
+}
+console.log("OK: false press invitation, opponent refusal, trap success/failure and single phase");
