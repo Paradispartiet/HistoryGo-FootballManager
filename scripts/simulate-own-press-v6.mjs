@@ -3029,3 +3029,42 @@ assert.equal(markingRun(changedMarking,.99).evidence.markingSystem,undefined);
 const restoredMarking=JSON.parse(JSON.stringify(changedMarking));
 assert.deepEqual(markingRun(restoredMarking),markingRun(changedMarking));
 console.log("OK: selected zonal/man/hybrid marking, distinct responsibilities, one draw and no double penalty");
+
+
+// Ordinary profile without scenario coordinates: verified role units and
+// actual marking evidence select different responsibility models.
+const leagueMarkingXI=glimtLineup.map(p=>p.position==="CB"?
+  {...p,matchScore:90,sourcedDefensiveReactionSkills:["marking"]}:
+  ["LB","RB"].includes(p.position)?{...p,matchScore:60}:p);
+const leagueMarkingFixture=system=>({...godsetFixture,causalDefensiveMarkingSystemVersion:1,
+  causalLeagueMarkingSystemVersion:1,markingSystem:system,lineupSnapshot:leagueMarkingXI});
+const leagueMarkingRun=(s,draw=.99)=>resolveOpponentSwitchCrossSequence(s,{rng:()=>draw});
+const lmZ=leagueMarkingRun(leagueMarkingFixture("zonal"));
+const lmM=leagueMarkingRun(leagueMarkingFixture("man_oriented"));
+const lmH=leagueMarkingRun(leagueMarkingFixture("hybrid"));
+const lmBase=leagueMarkingRun(leagueMarkingFixture(null));
+assert.equal(lmZ.evidence.leagueMarkingSystem.choice,"zone_cover");
+assert.equal(lmM.evidence.leagueMarkingSystem.choice,"track_box_runs");
+assert.equal(lmM.evidence.leagueMarkingSystem.sourceBackedMarkerIds.length,2);
+assert.equal(lmM.evidence.leagueMarkingSystem.targetFlank,null);
+assert.equal(lmZ.evidence.crossProbability,lmM.evidence.crossProbability);
+assert.equal(lmZ.evidence.crossProbability,lmBase.evidence.crossProbability);
+assert.notEqual(lmZ.evidence.conditionalBoxProbability,lmM.evidence.conditionalBoxProbability);
+assert.ok(lmH.probability<=lmM.probability&&lmH.probability<=lmZ.probability);
+const lmRoll=(lmZ.probability+lmM.probability)/2;
+assert.notEqual(leagueMarkingRun(leagueMarkingFixture("zonal"),lmRoll).status,
+  leagueMarkingRun(leagueMarkingFixture("man_oriented"),lmRoll).status);
+assert.equal(leagueMarkingRun(leagueMarkingFixture("zonal"),0).xgDeltaAgainst,.07);
+let lmDraws=0;
+resolveOpponentSwitchCrossSequence(leagueMarkingFixture("hybrid"),{rng:()=>{lmDraws++;return .99;}});
+assert.equal(lmDraws,1);
+for(const s of [
+  leagueMarkingFixture("unknown"),
+  {...leagueMarkingFixture("man_oriented"),lineupSnapshot:leagueMarkingXI.map(p=>({...p,sourcedDefensiveReactionSkills:[]}))},
+  {...leagueMarkingFixture("zonal"),lineupSnapshot:leagueMarkingXI.map(p=>p.position==="LB"?{...p,roleId:"overlapping_fullback"}:p)},
+  {...shiftFixture(),causalLeagueMarkingSystemVersion:1,markingSystem:"zonal"},
+  {...leagueMarkingFixture("zonal"),causalLeagueMarkingSystemVersion:undefined}
+]){
+  assert.deepEqual(leagueMarkingRun(s),leagueMarkingRun({...s,causalLeagueMarkingSystemVersion:undefined}));
+}
+console.log("OK: ordinary league marking with known switch-cross pattern, source-backed marking and no scenario cues");
