@@ -79,7 +79,7 @@ const trackingChoices=new Set(["track_box_runs","track_runs","box_runner_trackin
 const round=n=>Math.round(n*100)/100;
 for(const opponent of opponents){
   const pattern=opponent.tacticalBehaviour.attackingRunPattern,meta=patterns[pattern],plan=planById.get(meta.plan);
-  const report=stats.patternStats[pattern]={opponent:opponent.id,plan:plan.id,clubsChecked:0,setups:0,sourceMarkerSetups:0,missingXI:0,missingMarkerXI:0,phaseTrials:0,clockTrials:0,directActivation:{},clockActivation:{},fallback:{},noPhase:{},directPhase:{},markerXI:[]};
+  const report=stats.patternStats[pattern]={opponent:opponent.id,plan:plan.id,clubsChecked:0,setups:0,sourceMarkerSetups:0,missingXI:0,missingMarkerXI:0,phaseTrials:0,clockTrials:0,directActivation:{},clockActivation:{},clockMarkingActivation:{},fallback:{},noPhase:{},directPhase:{},markerXI:[]};
   for(const club of clubs){
     if(club.id===opponent.id)continue;
     report.clubsChecked++;
@@ -129,6 +129,7 @@ for(const opponent of opponents){
         const phase=period.tacticalPhase,active=phase?.evidence?.[meta.evidence];
         add(report.clockActivation,(system??"unset")+"/"+(active?.choice||phase?.situation||"none"));
         if(active){
+          add(report.clockMarkingActivation,system+"/"+active.choice);
           assert.equal(active.system,system);assert.equal(period.tacticalXg,undefined);
           for(const side of ["for","against"])assert.equal(round(period.expectedGoals[side]-period.baselineExpectedGoals[side]),phase[side==="for"?"xgDeltaFor":"xgDeltaAgainst"]);
         }
@@ -148,8 +149,7 @@ const sums={};for(const report of Object.values(stats.patternStats))for(const ke
 const activationCoverage=Object.entries(stats.patternStats).map(([pattern,report])=>{
   const systems=["zonal","man_oriented","hybrid"].map(system=>{
     const direct=Object.entries(report.directActivation).filter(([k])=>k.startsWith(system+"/")).reduce((n,[,v])=>n+v,0);
-    const clock=Object.entries(report.clockActivation).filter(([k])=>
-      k.startsWith(system+"/")&&Object.hasOwn(report.directActivation,k)).reduce((n,[,v])=>n+v,0);
+    const clock=Object.entries(report.clockMarkingActivation).filter(([k])=>k.startsWith(system+"/")).reduce((n,[,v])=>n+v,0);
     return {system,direct,clock,status:direct===0?"not_exercised":clock===0?"resolver_only":"clock_and_resolver"};
   });
   // Zone coverage needs no sourced man-marking pair; a zero here would
