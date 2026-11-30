@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5). Utvidet med 16 fagavsnitt om dødballer (Fotballboka 2.0, bolk 6). Utvidet med 16 fagavsnitt om dynamisk formasjonslære (Fotballboka 2.0, bolk 7).",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5). Utvidet med 16 fagavsnitt om dødballer (Fotballboka 2.0, bolk 6). Utvidet med 16 fagavsnitt om dynamisk formasjonslære (Fotballboka 2.0, bolk 7). Utvidet med 16 fagavsnitt om kampstyring og taktiske motgrep (Fotballboka 2.0, bolk 8).",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -4597,6 +4597,150 @@
       "id": "v2_shape_change_contract",
       "chapterId": "v2_dynamic_matchups",
       "title": "Strukturskifte – rolleoverføring og kontrollspørsmål",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_diagnosis_signal",
+      "chapterId": "v2_match_diagnosis",
+      "title": "Symptom, årsak og gjentakelse",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_diagnosis_phase",
+      "chapterId": "v2_match_diagnosis",
+      "title": "Diagnose etter fase og banedel",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_diagnosis_outcome",
+      "chapterId": "v2_match_diagnosis",
+      "title": "Resultat, sjansekvalitet og kontroll",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_diagnosis_hypothesis",
+      "chapterId": "v2_match_diagnosis",
+      "title": "Fra hypotese til kontrollert justering",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_countermeasure_buildup",
+      "chapterId": "v2_match_countermeasures",
+      "title": "Motgrep ved låst oppspill",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_countermeasure_low_block",
+      "chapterId": "v2_match_countermeasures",
+      "title": "Motgrep mot lav blokk og sviktende sjanseskaping",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_countermeasure_press",
+      "chapterId": "v2_match_countermeasures",
+      "title": "Motgrep ved brutt press og åpne mellomrom",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_countermeasure_opponent",
+      "chapterId": "v2_match_countermeasures",
+      "title": "Motstanderens motsvar og reversering",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_protect_lead",
+      "chapterId": "v2_scoreline_risk",
+      "title": "Lede kampen – kontroll uten automatisk tilbaketrekning",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_chase_goal",
+      "chapterId": "v2_scoreline_risk",
+      "title": "Jage mål – øke angrepstrusselen med en plan for tap",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_draw_objective",
+      "chapterId": "v2_scoreline_risk",
+      "title": "Uavgjort, turneringssituasjon og kampmål",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_tempo_fatigue",
+      "chapterId": "v2_scoreline_risk",
+      "title": "Tid, tempo og kapasitet – når intensiteten må endres",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_substitution_function",
+      "chapterId": "v2_substitutions_numbers",
+      "title": "Spillerbytte – funksjon før posisjonsnavn",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_substitution_timing",
+      "chapterId": "v2_substitutions_numbers",
+      "title": "Tidspunkt, byttevindu og kommunikasjon",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_red_card_underload",
+      "chapterId": "v2_substitutions_numbers",
+      "title": "Permanent utvisning – omorganisering med ti spillere",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_man_advantage",
+      "chapterId": "v2_substitutions_numbers",
+      "title": "Spille i overtall – gjøre den ekstra spilleren relevant",
       "status": "pending",
       "evidence": [],
       "implemented": "",
