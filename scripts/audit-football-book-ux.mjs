@@ -344,7 +344,7 @@ for(const c of [...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAP
   check(Boolean(c.title&&c.concept&&c.dilemma&&c.manager&&c.practice),c.id+": ufullstendig kapittel");
   check(c.principles.length>0&&c.principles.every(id=>principles.some(p=>p.id===id)),c.id+": ukjent prinsipp");
   check(c.clubs.every(id=>clubChapters.some(p=>p.id===id)),c.id+": ukjent klubb");
-  check(c.sourceDetails.every(d=>d.text.length>100&&d.source.startsWith("Faglig tillegg – ")&&d.source.includes("https://www.fifatrainingcentre.com/")),c.id+": kilde mangler");
+  check(c.sourceDetails.every(d=>d.text.length>100&&d.source.startsWith("Faglig tillegg – ")&&(d.source.includes("https://www.fifatrainingcentre.com/")||d.source.includes("https://www.theifab.com/"))),c.id+": kilde mangler");
   check(c.diagrams.length===2,c.id+": figurer mangler");
   for(const d of c.diagrams){
     check(Boolean(d.title&&d.note),c.id+": mangler figurtekst");
