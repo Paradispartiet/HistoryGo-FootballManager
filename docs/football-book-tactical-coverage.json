@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel.",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0).",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -3647,6 +3647,132 @@
       ],
       "implemented": "Belastning, restitusjon og avgrenset handlings-/reaksjonstid finnes.",
       "nextCheck": "Kontroller gjentatt kvalitet på fotballhandlinger under tretthet; ikke hevde empirisk periodisering eller automatisk treningsdose."
+    },
+    {
+      "id": "v2_five_lanes",
+      "chapterId": "v2_space_geometry",
+      "title": "Fem lengdekorridorer og relativ bredde",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_relative_spaces",
+      "chapterId": "v2_space_geometry",
+      "title": "Framrom, mellomrom, bakrom og siderom",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_accessible_space",
+      "chapterId": "v2_space_geometry",
+      "title": "Fra ledig areal til spillbart rom",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_space_layers",
+      "chapterId": "v2_space_geometry",
+      "title": "Rom på ball-, ledd- og lagnivå",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_numerical_superiority",
+      "chapterId": "v2_superiority",
+      "title": "Numerisk overtall – flere tilgjengelige aktører",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_positional_superiority",
+      "chapterId": "v2_superiority",
+      "title": "Posisjonelt overtall – frihet uten flere spillere",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_qualitative_superiority",
+      "chapterId": "v2_superiority",
+      "title": "Kvalitativt overtall – en relevant individuell fordel",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_dynamic_superiority",
+      "chapterId": "v2_superiority",
+      "title": "Dynamisk overtall – komme i fart mot et ledd i bevegelse",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_cover_shadow",
+      "chapterId": "v2_passing_access",
+      "title": "Pasningsskyggen – flytt ball eller mottaker",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_body_orientation",
+      "chapterId": "v2_passing_access",
+      "title": "Orientering før mottak og neste handling",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_receiving_timing",
+      "chapterId": "v2_passing_access",
+      "title": "Timing – møt sent eller vent i riktig rom",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_pin_and_release",
+      "chapterId": "v2_coordinated_space",
+      "title": "Binde, trekke og frigjøre",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_fourth_player",
+      "chapterId": "v2_coordinated_space",
+      "title": "Tredjemann og fjerdemann – neste forbindelse",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_attract_switch",
+      "chapterId": "v2_coordinated_space",
+      "title": "Lokke, forskyve og vende spillet",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
     }
   ]
 }
