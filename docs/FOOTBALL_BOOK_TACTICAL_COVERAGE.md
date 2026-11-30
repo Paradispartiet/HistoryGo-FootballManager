@@ -187,3 +187,12 @@ Kontroll av 60 ligaprofiler: ingen har markingSystemCue; Strømsgodset har centr
 ## Motorutvidelse 2m – markeringsansvar ved direkte spill og andreball
 
 Lillestrøms eksisterende dokumenterte angrepsmønster `direct_duel_second_ball` har separat første duell og to betingede andreballporter (etter vunnet eller tapt første duell). Markeringsvalget endrer bare andreballportene; det gir ingen antatt luftstyrke. Sone fordeler andreballrommet mellom de to midtbanespillerne, mannsorientering krever to kildebelagte markeringsstoppere og en balanserende sekser med midtbanestøtte. Kombinert velger lavest modellert ubalansekostnad. Vektene 0,0015 og 0,003 og maksimal kostnad 0,06 er foreløpig spillkalibrering, ikke historiske frekvenser. Samme ene trekning, samme første duell og terminal xG; kreativt alternativ er uendret. Manglende belegg beholder grunnmodellen for mannsorientering. Regresjoner skrevet med syntetiske ferdighetsprofiler og faktisk klubbprofil, inkludert ordinær kampklokke. CI og lovlige katalogellevere gjenstår.
+
+
+## Motorutvidelse – markering mot falsk nier og vingbackbredde
+
+Tromsøs eksisterende `wingback_pin_false_nine`-fase skiller bredde, sentralt mottak og bakrom. Sonevarianten lar midtbanen skjerme og stopperne holde dybden (grunnmodell). Mannsorientering kan redusere sentral mottaksrisiko med 0,03–0,06, men øker betinget dybderisiko med 0,012–0,06 avhengig av svakeste stopperfit. Krever to kildebelagte markeringsstoppere, egen defensiv midtbanerolle og verifiserte åtte forsvarende spillere. Kombinert sammenligner samlet inngangs- og dybderisiko. Vektene er foreløpige spillparametre, ikke observerte kampfrekvenser. Breddeporten og motstanderens vingbackpress endres ikke; ingen ekstra trekning eller xG, ingen antatt løperidentitet. Regresjoner skrevet med faktisk klubbprofil, syntetiske ferdighetsprofiler, manglende markering og ordinær kampklokke. CI og reelle laguttak gjenstår.
+
+## Motorutvidelse – markeringsansvar i Stabæks tre rom
+
+Samme eksisterende åpnings- og pasningsport; markeringsvalg påvirker kun bakromsløpet og det separate sene løpet. Sone beholder grunnmodellen. Mannsorientering krever to kildebelagte markører og separat defensiv midtbane: mindre bakromsrisiko (0,02–0,06), men større risiko for sent løp (0,012–0,06). Hybrid sammenligner samlet betinget risiko inklusive eksisterende dribleforskyvning. Ingen ekstra trekning, xG, identitet eller tracking. Vektene er foreløpig spillkalibrering. Regresjoner skrevet; CI og faktiske laguttak gjenstår.
