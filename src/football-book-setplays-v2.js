@@ -629,8 +629,8 @@ export const SETPLAYS_V2_CHAPTERS = [
       {
         "id": "v2_throw_triangle",
         "title": "Innkast – støttetrekant, rotasjon og sidebytte",
-        "text": "En møtende spiller, en innvendig støtte og et dybdeløp gir kasteren flere ulike valg. Dersom forsvarerne låser ballside, kan en kort kombinasjon frigjøre en pasning til motsatt side. Direkte mottak fra innkast gir ikke offsideforseelse, men neste pasning følger vanlige offsideregler. Det kan ikke scores direkte fra innkast. Motstandere skal holde minst to meters avstand til stedet der kastet tas.",
-        "source": "Faglig tillegg – redaksjonell syntese. Throw-ins: Generating attempts at goal in the attacking half – https://www.fifatrainingcentre.com/en/game/tournaments/fu17wwcfu17wwc/2026/throw-ins-generating-attempts-at-goal-in-the-attacking-half.php; IFAB regel 15 – innkast – https://www.theifab.com/laws/latest/the-throw-in/"
+        "text": "En møtende spiller, en innvendig støtte og et dybdeløp gir kasteren flere ulike valg. Dersom forsvarerne låser ballside, kan en kort kombinasjon frigjøre en pasning til motsatt side. Direkte mottak fra innkast gir ikke offsideforseelse, men neste pasning følger vanlige offsideregler. Det kan ikke scores direkte fra innkast. Motstandere skal holde minst to meters avstand til stedet der kastet tas. Ved bevisst forsinkelse kan dommeren etter 2026/27-reglene signalisere en femsekunders nedtelling; dersom igangsettingen ikke er utført innen fristen etter protokollen, tildeles innkast til motstanderen. Nedtellingen starter ikke automatisk når ballen går ut.",
+        "source": "Faglig tillegg – redaksjonell syntese. Throw-ins: Generating attempts at goal in the attacking half – https://www.fifatrainingcentre.com/en/game/tournaments/fu17wwcfu17wwc/2026/throw-ins-generating-attempts-at-goal-in-the-attacking-half.php; IFAB regel 15 – innkast – https://www.theifab.com/laws/latest/the-throw-in/; IFAB – https://www.theifab.com/laws/latest/throw-in-and-goal-kick-countdown-protocol/"
       },
       {
         "id": "v2_throw_long",
@@ -641,14 +641,14 @@ export const SETPLAYS_V2_CHAPTERS = [
       {
         "id": "v2_goal_kick_restart",
         "title": "Målspark – kort oppbygging eller målrettet direkte spill",
-        "text": "Et målspark kan spilles til medspiller inne i eget straffefelt når ballen er i spill etter et spark der den tydelig beveger seg. Motstanderne skal i utgangspunktet være utenfor straffefeltet til ballen er i spill. Keeper og stoppere kan lokke press for å frigjøre en mottaker, eller velge en direkte pasning med planlagt duell- og andreballstøtte. Direkte mottak fra målspark gir ikke offsideforseelse.",
-        "source": "Faglig tillegg – redaksjonell syntese. Building from goal kicks – https://www.fifatrainingcentre.com/en/game/game-insights/building-from-goal-kicks.php; IFAB regel 16 – målspark – https://www.theifab.com/laws/latest/the-goal-kick/"
+        "text": "Et målspark kan spilles til medspiller inne i eget straffefelt når ballen er i spill etter et spark der den tydelig beveger seg. Motstanderne skal i utgangspunktet være utenfor straffefeltet til ballen er i spill. Keeper og stoppere kan lokke press for å frigjøre en mottaker, eller velge en direkte pasning med planlagt duell- og andreballstøtte. Direkte mottak fra målspark gir ikke offsideforseelse. Ved bevisst forsinkelse kan dommeren etter 2026/27-reglene signalisere en femsekunders nedtelling; dersom igangsettingen ikke er utført innen fristen etter protokollen, tildeles corner til motstanderen. Nedtellingen starter ikke automatisk når ballen går ut.",
+        "source": "Faglig tillegg – redaksjonell syntese. Building from goal kicks – https://www.fifatrainingcentre.com/en/game/game-insights/building-from-goal-kicks.php; IFAB regel 16 – målspark – https://www.theifab.com/laws/latest/the-goal-kick/; IFAB – https://www.theifab.com/laws/latest/throw-in-and-goal-kick-countdown-protocol/"
       },
       {
         "id": "v2_penalty_decisions",
         "title": "Straffespark – avslutningsstrategi, keeper og retur",
-        "text": "Sparkeren kan velge en planlagt plassering eller lese keeperens bevegelse innenfor lovlige rammer. Keeperen kan velge side eller vente, og må ved sparket ha minst en del av én fot i kontakt med, på linje med eller bak mållinjen. Ved ordinært straffespark skal øvrige spillere holde lovlig posisjon til sparket, deretter kan de reagere på en spillbar retur. Sparkeren kan ikke berøre ballen på nytt før en annen spiller har berørt den; i straffesparkkonkurranse finnes ikke ordinært returspill.",
-        "source": "Faglig tillegg – redaksjonell syntese. Messi’s penalties at the FIFA World Cup 2022 – https://www.fifatrainingcentre.com/en/game/game-analysis/set-plays/set-play-routines/messi-penalties-at-the-fifa-world-cup-2022-seven-steps-to-immortality.php; IFAB regel 14 – straffespark – https://www.theifab.com/laws/latest/the-penalty-kick/"
+        "text": "Sparkeren kan velge en planlagt plassering eller lese keeperens bevegelse innenfor lovlige rammer. Keeperen kan velge side eller vente, og må ved sparket ha minst en del av én fot i kontakt med, på linje med eller bak mållinjen. Ved ordinært straffespark skal øvrige spillere holde lovlig posisjon til sparket, deretter kan de reagere på en spillbar retur. Sparkeren kan ikke bevisst spille ballen på nytt før en annen spiller har berørt den. Etter 2026/27-reglene gir utilsiktet umiddelbar dobbeltberøring nytt spark dersom ballen går i mål; ellers indirekte frispark (i straffesparkkonkurranse registreres sparket som bom). I straffesparkkonkurranse finnes ikke ordinært returspill.",
+        "source": "Faglig tillegg – redaksjonell syntese. Messi’s penalties at the FIFA World Cup 2022 – https://www.fifatrainingcentre.com/en/game/game-analysis/set-plays/set-play-routines/messi-penalties-at-the-fifa-world-cup-2022-seven-steps-to-immortality.php; IFAB regel 14 – straffespark – https://www.theifab.com/laws/latest/the-penalty-kick/; IFAB 2026/27 – https://www.theifab.com/law-changes/latest/"
       }
     ],
     "diagrams": [
@@ -718,16 +718,16 @@ export const SETPLAYS_V2_CHAPTERS = [
       {
         "kind": "pitch",
         "title": "Straffespark – keeper, sparker og returansvar",
-        "note": "Ved ordinært straffespark venter øvrige spillere lovlig utenfor feltet og buen, bak merket.",
+        "note": "Ved ordinært straffespark venter øvrige spillere lovlig utenfor feltet og buen, bak merket. Skjematisk plassering av ball og sparkere; ikke målsatt.",
         "players": [
           [
-            79,
+            89.5,
             50,
             "Sparker",
             "a"
           ],
           [
-            98,
+            100,
             50,
             "Keeper",
             "d"
@@ -759,15 +759,15 @@ export const SETPLAYS_V2_CHAPTERS = [
         ],
         "arrows": [
           [
-            79,
+            89.5,
             50,
-            98,
+            100,
             34
           ],
           [
-            79,
+            89.5,
             50,
-            98,
+            100,
             66
           ]
         ]
@@ -801,6 +801,14 @@ export const SETPLAYS_V2_CHAPTERS = [
       {
         "title": "IFAB regel 14 – straffespark",
         "url": "https://www.theifab.com/laws/latest/the-penalty-kick/"
+      },
+      {
+        "title": "IFAB – nedtellingsprotokoll ved innkast og målspark",
+        "url": "https://www.theifab.com/laws/latest/throw-in-and-goal-kick-countdown-protocol/"
+      },
+      {
+        "title": "IFAB – regelendringer 2026/27",
+        "url": "https://www.theifab.com/law-changes/latest/"
       }
     ]
   }
