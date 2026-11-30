@@ -1783,6 +1783,35 @@ try{
   assert.equal(advanceMatchClock({...lskSeed,causalOpponentDirectSecondBallVersion:undefined}).timeline[0].tacticalPhase,undefined);
 }finally{Math.random=lskRandom;}
 
+
+// LSK marking: two distinct conditional second-ball gates, no aerial bonus.
+const lskMarkXI=(cb,dm,cm,marked=true)=>glimtLineup.map(p=>({...p,
+  matchScore:p.position==="CB"?cb:p.position==="DM"?dm:p.position==="CM"?cm:p.matchScore,
+  sourcedDefensiveReactionSkills:p.position==="CB"&&marked?["marking"]:[]}));
+const lskMarked=(system,xi,extra={},draw=.55)=>lskRun(draw,{
+  causalSecondBallMarkingVersion:1,markingSystem:system,lineupSnapshot:xi,...extra});
+for(const [xi,choice] of [[lskMarkXI(75,95,55),"track_targets_screen_recovery"],[lskMarkXI(95,55,55),"shared_second_ball_zones"]]){
+  const z=lskMarked("zonal",xi),m=lskMarked("man_oriented",xi),h=lskMarked("hybrid",xi),n=lskMarked(null,xi);
+  assert.equal(h.evidence.secondBallMarking.choice,choice);
+  assert.equal(h.probability,Math.min(z.probability,m.probability));
+  for(const p of [z,m,h]){
+    assert.equal(p.evidence.firstDuelProbability,n.evidence.firstDuelProbability);
+    assert.equal(p.evidence.randomDraws,1);
+    assert.equal(p.evidence.eventCount,1);
+    assert.ok(p.evidence.secondBallMarking.cost<=.06);
+  }
+}
+const lskUnmarked=lskMarkXI(75,95,55,false);
+assert.deepEqual(lskMarked("man_oriented",lskUnmarked),lskMarked(null,lskUnmarked));
+assert.equal(lskMarked("hybrid",lskUnmarked).evidence.secondBallMarking.choice,"shared_second_ball_zones");
+assert.deepEqual(lskMarked("zonal",lskUnmarked,{causalSecondBallMarkingVersion:undefined}),lskMarked(null,lskUnmarked));
+const lskMarkClock=advanceMatchClock({...lskSeed,causalSecondBallMarkingVersion:1,markingSystem:"hybrid",lineupSnapshot:lskMarkXI(75,95,55)}).timeline[0];
+assert.equal(lskMarkClock.tacticalPhase.evidence.secondBallMarking.choice,"track_targets_screen_recovery");
+assert.equal(lskMarkClock.tacticalXg,undefined);
+assert.equal(Math.round((lskMarkClock.expectedGoals.against-lskMarkClock.baselineExpectedGoals.against)*100)/100,lskMarkClock.tacticalPhase.xgDeltaAgainst);
+assert.deepEqual(lskMarked("hybrid",lskMarkXI(75,95,55),{causalOpponentCreativeAlternativeVersion:1},.01),
+  lskMarked(null,lskMarkXI(75,95,55),{causalOpponentCreativeAlternativeVersion:1},.01));
+
 // Only the existing scheduled dead-ball situation replaces the open-play phase.
 const lskDeadFixture={...lskFixture,causalOpponentSetPieceVersion:1,events:[{id:"opp_set_piece_threat"}]};
 const lskDead=(draw,changes={})=>resolveOpponentSetPiece({...lskDeadFixture,...changes},{rng:()=>draw});

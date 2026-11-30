@@ -829,6 +829,34 @@ export function annotateOpponentCreativeAttackChances(chances,phase){
       label:"Individuelt gjennombrudd imot",basis:"simulated_anonymous_creativity",keyAction:phase.steps[1].action}}:c);
 }
 
+// Marking reallocates responsibility for loose-ball recovery, not aerial skill.
+// The first duel and the existing creative alternative stay unchanged.
+function resolveSecondBallMarking(session,backs,screen,baseWon,baseLost){
+  const system=session.markingSystem;
+  if(session.causalSecondBallMarkingVersion!==1||
+    !["zonal","man_oriented","hybrid"].includes(system)||
+    backs.length!==2||screen.length!==2||
+    !screen.some(p=>p.position==="DM"&&p.roleId==="balancing_six")||
+    new Set([...backs,...screen].map(p=>p.playerId)).size!==4||
+    [...backs,...screen].some(p=>p.matchScore<55))return null;
+  const mean=ps=>ps.reduce((sum,p)=>sum+p.matchScore,0)/ps.length;
+  const clamp=v=>Math.max(.12,Math.min(.82,v));
+  // Provisional mismatch costs: shared zone recovery versus two midfielders
+  // left responsible for loose-ball space while the CBs track opponents.
+  const zoneCost=Math.min(.06,(mean(screen)-Math.min(...screen.map(p=>p.matchScore)))*.0015);
+  const manCost=Math.min(.06,Math.max(0,mean([...backs,...screen])-mean(screen))*.003);
+  const markers=backs.filter(p=>Array.isArray(p.sourcedDefensiveReactionSkills)&&p.sourcedDefensiveReactionSkills.includes("marking"));
+  const make=(choice,cost,ids)=>({choice,cost,afterWon:clamp(baseWon+cost),afterLost:clamp(baseLost+cost),recoveryIds:ids});
+  const zonal=make("shared_second_ball_zones",zoneCost,screen.map(p=>p.playerId));
+  const man=markers.length===2?make("track_targets_screen_recovery",manCost,screen.map(p=>p.playerId)):null;
+  if(system==="man_oriented"&&!man)return null;
+  const selected=system==="zonal"?zonal:system==="man_oriented"?man:
+    man&&man.cost<zonal.cost?man:zonal;
+  return {system,...selected,baselineAfterWon:baseWon,baselineAfterLost:baseLost,
+    sourceBackedMarkerIds:markers.map(p=>p.playerId),
+    alternatives:{zonal,man_oriented:man},basis:"authored_loose_ball_responsibility_not_observed"};
+}
+
 export function resolveOpponentDirectSecondBall(session,{rng=Math.random}={}){
   if(session?.causalOpponentDirectSecondBallVersion!==1 ||
       session.opponent?.tacticalBehaviour?.attackingRunPattern!=="direct_duel_second_ball" ||
@@ -847,7 +875,9 @@ export function resolveOpponentDirectSecondBall(session,{rng=Math.random}={}){
   // Positional match fit is a proxy, not a measured aerial-duel attribute.
   const first=clamp(0.54-(avg(backs)-65)*0.004-(floor(backs)-65)*0.001-(balanceScore-65)*0.002);
   const cover=(avg(screen)-65)*0.003+(floor(screen)-65)*0.001+(restDefenseScore-65)*0.004;
-  const afterWon=clamp(0.62-cover),afterLost=clamp(0.38-cover);
+  const baseWon=clamp(0.62-cover),baseLost=clamp(0.38-cover);
+  const marking=resolveSecondBallMarking(session,backs,screen,baseWon,baseLost);
+  const afterWon=marking?.afterWon??baseWon,afterLost=marking?.afterLost??baseLost;
   const draw=rng();
   if(!finite(draw))return null;
   const rawRoll=Math.max(0,Math.min(0.999999999,draw));
@@ -877,7 +907,8 @@ export function resolveOpponentDirectSecondBall(session,{rng=Math.random}={}){
   return {version:6,situation:"opponent_direct_second_ball",planId:plan.id,
     route:"direct_duel_second_ball",status,side:secondWon?"against":null,
     probability:rounded(first*afterWon+(1-first)*afterLost),xgDeltaFor:0,
-    xgDeltaAgainst:secondWon?(firstWon?0.07:0.04):-0.03,cause,
+    xgDeltaAgainst:secondWon?(firstWon?0.07:0.04):-0.03,
+    cause:(marking?(marking.choice==="track_targets_screen_recovery"?"Stopperne har løperansvar; midtbanen sikrer nedfallet. ":"Midtbanen fordeler andreballrommet i soner. "):"")+cause,
     steps:actions.map((action,index)=>({action,order:index+1,result:index===0?"simulated_available":
       index===1?(firstWon?"simulated_available":"countered"):
       index===2?(secondWon?"simulated_available":"countered"):
@@ -891,7 +922,7 @@ export function resolveOpponentDirectSecondBall(session,{rng=Math.random}={}){
       firstDuelProbability:rounded(first),secondBallAfterWonDuelProbability:rounded(afterWon),
       secondBallAfterLostDuelProbability:rounded(afterLost),firstDuelWonByOpponent:firstWon,
       secondBallWonByOpponent:secondWon,duelCover:backs.map(p=>p.playerId),
-      secondBallCover:screen.map(p=>p.playerId),
+      secondBallCover:screen.map(p=>p.playerId),...(marking?{secondBallMarking:marking}:{}),
       supportingPlayers:[...backs,...screen].map(({playerId,position,roleId,matchScore})=>({playerId,position,roleId,matchScore})),
       ...(creativeEnabled?{creativeAlternativeWeight:creativeWeight,selectedPattern:"direct_duel_second_ball"}:{}),
       eventCount:1,randomDraws:1}};
