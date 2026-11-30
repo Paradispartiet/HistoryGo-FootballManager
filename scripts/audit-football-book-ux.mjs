@@ -15,6 +15,7 @@ import { TRANSITIONS_V2_CHAPTERS } from "../src/football-book-transitions-v2.js"
 import { SETPLAYS_V2_CHAPTERS } from "../src/football-book-setplays-v2.js";
 import { FORMATIONS_V2_CHAPTERS } from "../src/football-book-formations-v2.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
+import { ANALYSIS_V2_CHAPTERS } from "../src/football-book-analysis-v2.js";
 import { SCHOOL_CHAPTERS } from "../src/football-book-schools.js";
 import { ROLE_CHAPTERS } from "../src/football-book-roles.js";
 import { PHASE_CHAPTERS } from "../src/football-book-phases.js";
@@ -348,7 +349,8 @@ check(TRANSITIONS_V2_CHAPTERS.length===4,"Overgangsspill 2.0: kapitler mangler")
 check(SETPLAYS_V2_CHAPTERS.length===4,"Dødballer 2.0: kapitler mangler");
 check(FORMATIONS_V2_CHAPTERS.length===4,"Formasjonslære 2.0: kapitler mangler");
 check(MATCH_MANAGEMENT_V2_CHAPTERS.length===4,"Kampstyring 2.0: kapitler mangler");
-for(const c of [...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS,...TRANSITIONS_V2_CHAPTERS,...SETPLAYS_V2_CHAPTERS,...FORMATIONS_V2_CHAPTERS,...MATCH_MANAGEMENT_V2_CHAPTERS]){
+check(ANALYSIS_V2_CHAPTERS.length===4,"Kampanalyse 2.0: kapitler mangler");
+for(const c of [...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS,...TRANSITIONS_V2_CHAPTERS,...SETPLAYS_V2_CHAPTERS,...FORMATIONS_V2_CHAPTERS,...MATCH_MANAGEMENT_V2_CHAPTERS,...ANALYSIS_V2_CHAPTERS]){
   check(Boolean(c.title&&c.concept&&c.dilemma&&c.manager&&c.practice),c.id+": ufullstendig kapittel");
   check(c.principles.length>0&&c.principles.every(id=>principles.some(p=>p.id===id)),c.id+": ukjent prinsipp");
   check(c.clubs.every(id=>clubChapters.some(p=>p.id===id)),c.id+": ukjent klubb");
@@ -370,11 +372,12 @@ check(detailRenderer.includes("...TRANSITIONS_V2_CHAPTERS"),"Overgangskapitlene 
 check(detailRenderer.includes("...SETPLAYS_V2_CHAPTERS"),"Dødballkapitlene må være tilgjengelige i appen");
 check(detailRenderer.includes("...FORMATIONS_V2_CHAPTERS"),"Formasjonskapitlene må være tilgjengelige i appen");
 check(detailRenderer.includes("...MATCH_MANAGEMENT_V2_CHAPTERS"),"Kampstyringskapitlene må være tilgjengelige i appen");
-const allBookChapters=[...THEORY_CHAPTERS,...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS,...TRANSITIONS_V2_CHAPTERS,...SETPLAYS_V2_CHAPTERS,...FORMATIONS_V2_CHAPTERS,...MATCH_MANAGEMENT_V2_CHAPTERS,...SCHOOL_CHAPTERS,...ROLE_CHAPTERS,...PHASE_CHAPTERS,...SET_PIECE_CHAPTERS,...TRAINING_CHAPTERS,...clubChapters];
+check(detailRenderer.includes("...ANALYSIS_V2_CHAPTERS"),"Analysekapitlene må være tilgjengelige i appen");
+const allBookChapters=[...THEORY_CHAPTERS,...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS,...TRANSITIONS_V2_CHAPTERS,...SETPLAYS_V2_CHAPTERS,...FORMATIONS_V2_CHAPTERS,...MATCH_MANAGEMENT_V2_CHAPTERS,...ANALYSIS_V2_CHAPTERS,...SCHOOL_CHAPTERS,...ROLE_CHAPTERS,...PHASE_CHAPTERS,...SET_PIECE_CHAPTERS,...TRAINING_CHAPTERS,...clubChapters];
 const allBookDetails=allBookChapters.flatMap(c=>c.sourceDetails||[]);
-check(allBookChapters.length===81,"Fotballboka: feil samlet kapitteltall");
-check(allBookChapters.reduce((n,c)=>n+c.diagrams.length,0)===147,"Fotballboka: feil samlet figurtall");
-check(allBookDetails.length===409&&new Set(allBookDetails.map(d=>d.id)).size===409,"Fotballboka: manglende eller duplikate fagavsnitt");
+check(allBookChapters.length===85,"Fotballboka: feil samlet kapitteltall");
+check(allBookChapters.reduce((n,c)=>n+c.diagrams.length,0)===155,"Fotballboka: feil samlet figurtall");
+check(allBookDetails.length===425&&new Set(allBookDetails.map(d=>d.id)).size===425,"Fotballboka: manglende eller duplikate fagavsnitt");
 // Every added book detail must have a review entry; new details cannot silently disappear.
 const coverage=readJson(join(root,"docs/football-book-tactical-coverage.json"));
 const detailIndex=new Map(allBookChapters.flatMap(c=>(c.sourceDetails||[]).map(d=>[d.id,{chapterId:c.id,title:d.title}])));
@@ -400,7 +403,7 @@ for(const [query,id] of [["Godfoten","method_eggen"],["Seirullo","method_seirull
   if(!id)continue;
   check(searchFootballBookEntries(searchable,query).some(hit=>hit.matching.some(d=>d.id===id)),query+": globalt søk finner ikke fagavsnitt");
 }
-for(const [query,id] of [["dynamisk overtall","v2_dynamic_superiority"],["pasningsskyggen","v2_cover_shadow"],["fjerdemann","v2_fourth_player"],["asymmetrisk oppbygging","v2_build_asymmetry"],["personorientert press","v2_press_personal"],["resirkulering","v2_progress_reset"],["cutback","v2_byline_cutback"],["blindside","v2_blindside_final"],["angrepsbølge","v2_repeat_attack"],["blokkhøyde","v2_six_defensive_modes"],["overlevering","v2_marking_transfer"],["offsidefelle","v2_offside_coordination"],["forsvar mot cutback","v2_defend_cutback"],["gjennombruddsvindu","v2_transition_window"],["returløp","v2_recovery_runs"],["offensiv markering","v2_rest_offensive_marking"],["kontring mot kontring","v2_double_transition"],["innskrudd","v2_corner_trajectory"],["kort corner","v2_corner_short"],["indirekte frispark","v2_free_indirect"],["langt innkast","v2_throw_long"],["straffespark","v2_penalty_decisions"],["diamantpress","v2_diamond_press"],["4–2–2–2","v2_formation_4222"],["3–2–5","v2_shape_325"],["5–4–1","v2_formation_541"],["taktisk diagnose","v2_diagnosis_signal"],["jage mål","v2_chase_goal"],["permanent utvisning","v2_red_card_underload"],["spillerbytte","v2_substitution_function"]]){
+for(const [query,id] of [["dynamisk overtall","v2_dynamic_superiority"],["pasningsskyggen","v2_cover_shadow"],["fjerdemann","v2_fourth_player"],["asymmetrisk oppbygging","v2_build_asymmetry"],["personorientert press","v2_press_personal"],["resirkulering","v2_progress_reset"],["cutback","v2_byline_cutback"],["blindside","v2_blindside_final"],["angrepsbølge","v2_repeat_attack"],["blokkhøyde","v2_six_defensive_modes"],["overlevering","v2_marking_transfer"],["offsidefelle","v2_offside_coordination"],["forsvar mot cutback","v2_defend_cutback"],["gjennombruddsvindu","v2_transition_window"],["returløp","v2_recovery_runs"],["offensiv markering","v2_rest_offensive_marking"],["kontring mot kontring","v2_double_transition"],["innskrudd","v2_corner_trajectory"],["kort corner","v2_corner_short"],["indirekte frispark","v2_free_indirect"],["langt innkast","v2_throw_long"],["straffespark","v2_penalty_decisions"],["diamantpress","v2_diamond_press"],["4–2–2–2","v2_formation_4222"],["3–2–5","v2_shape_325"],["5–4–1","v2_formation_541"],["taktisk diagnose","v2_diagnosis_signal"],["jage mål","v2_chase_goal"],["permanent utvisning","v2_red_card_underload"],["spillerbytte","v2_substitution_function"],["linjebrudd","v2_analysis_line_break"],["expected goals","v2_analysis_xg"],["motstanderanalyse","v2_opponent_profile"],["spillnær øvelse","v2_training_representative"]]){
   check(searchFootballBookEntries(searchable,query).some(hit=>hit.matching.some(d=>d.id===id)),query+": globalt søk finner ikke nytt fagavsnitt");
 }
 check(searchFootballBookEntries(searchable,"Rosenborg").some(hit=>hit.c.id==="rosenborg"),"Globalt søk finner ikke klubb");
