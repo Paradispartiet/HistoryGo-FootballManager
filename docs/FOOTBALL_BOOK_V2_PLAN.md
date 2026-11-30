@@ -7,7 +7,7 @@ Mål: gjøre boka til et selvstendig, systematisk fotballfaglig grunnlag før vi
 | Bolk | Tema | Status |
 |---|---|---|
 | 1 | Rom, korridorer, overtall, pasningsskygge og samordnede bevegelser | Fire nye kapitler skrevet; CI gjenstår |
-| 2 | Oppbygging og progresjon mot forskjellige pressstrukturer | Planlagt |
+| 2 | Oppbygging og progresjon mot forskjellige pressstrukturer | Fire nye kapitler skrevet; CI gjenstår |
 | 3 | Siste tredjedel: lav blokk, halvrom, cutbacks, boksokkupasjon, returer | Planlagt |
 | 4 | Kollektivt forsvar: press/blokkhøyde, kompakt struktur, linje, overlevering og motgrep | Planlagt |
 | 5 | Offensiv og defensiv overgang, kontring mot kontring, restforsvar | Planlagt |
@@ -23,3 +23,7 @@ Arbeidsmåte for hvert tema: gjennomgå eksisterende bokstoff først, avgrens ny
 Fire nye kapitler, 14 fagavsnitt, åtte skjematiske figurer. Totalt 53 kapitler, 301 registrerte fagavsnitt og 91 figurer ved integrasjon. Ingen eksisterende bokkapitler eller motorregler endret. Nytt stoff er en redaksjonell syntese, ikke påstått originalmanus. Figurene er pedagogiske situasjoner og ikke trackingdata.
 
 Før neste bolk: bekreft at kapittelregister, søk og nettleservisning fungerer, og at tidligere innhold er uendret. Oppdater planen etter faglig vurdering; dette er ikke en påstand om komplett taktisk dekning.
+
+## Bolk 2
+
+Fire nye kapitler, 14 fagavsnitt og åtte skjematiske figurer: oppbyggingsstruktur, oppspill mot ulike pressledd, valg mellom gjennom/rundt/over og kontrollert progresjon. Samlet 57 kapitler, 315 registrerte fagavsnitt og 99 figurer ved integrasjon av bolk 1 og 2. Nye avsnitt er faglige tillegg, ikke originalmanus eller implementerte motorregler. Neste bolk er angrep på siste tredjedel.

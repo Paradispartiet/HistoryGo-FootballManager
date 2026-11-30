@@ -8,6 +8,7 @@ import { getFootballBookGameText } from "../dist/index.js";
 import { buildClubBookChapters, searchFootballBookEntries } from "../src/football-book-club-chapters.js";
 import { THEORY_CHAPTERS } from "../src/football-book-theory.js";
 import { SPACE_V2_CHAPTERS } from "../src/football-book-space-v2.js";
+import { BUILD_V2_CHAPTERS } from "../src/football-book-build-v2.js";
 import { SCHOOL_CHAPTERS } from "../src/football-book-schools.js";
 import { ROLE_CHAPTERS } from "../src/football-book-roles.js";
 import { PHASE_CHAPTERS } from "../src/football-book-phases.js";
@@ -334,7 +335,8 @@ for(const [i,status] of ["perfekt","god","brukbar"].entries()){
   check(roleGraph.rows[i][1]===value&&roleGraph.rows[i][2]===100-value,"Fortrolighetsgraf avviker fra eksisterende motor");
 }
 check(SPACE_V2_CHAPTERS.length===4,"Romforståelse 2.0: kapitler mangler");
-for(const c of SPACE_V2_CHAPTERS){
+check(BUILD_V2_CHAPTERS.length===4,"Oppbygging 2.0: kapitler mangler");
+for(const c of [...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS]){
   check(Boolean(c.title&&c.concept&&c.dilemma&&c.manager&&c.practice),c.id+": ufullstendig kapittel");
   check(c.principles.length>0&&c.principles.every(id=>principles.some(p=>p.id===id)),c.id+": ukjent prinsipp");
   check(c.clubs.every(id=>clubChapters.some(p=>p.id===id)),c.id+": ukjent klubb");
@@ -349,11 +351,12 @@ for(const c of SPACE_V2_CHAPTERS){
   }
 }
 check(detailRenderer.includes("...SPACE_V2_CHAPTERS"),"Romkapitlene må være tilgjengelige i appen");
-const allBookChapters=[...THEORY_CHAPTERS,...SPACE_V2_CHAPTERS,...SCHOOL_CHAPTERS,...ROLE_CHAPTERS,...PHASE_CHAPTERS,...SET_PIECE_CHAPTERS,...TRAINING_CHAPTERS,...clubChapters];
+check(detailRenderer.includes("...BUILD_V2_CHAPTERS"),"Oppbyggingskapitlene må være tilgjengelige i appen");
+const allBookChapters=[...THEORY_CHAPTERS,...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...SCHOOL_CHAPTERS,...ROLE_CHAPTERS,...PHASE_CHAPTERS,...SET_PIECE_CHAPTERS,...TRAINING_CHAPTERS,...clubChapters];
 const allBookDetails=allBookChapters.flatMap(c=>c.sourceDetails||[]);
-check(allBookChapters.length===53,"Fotballboka: feil samlet kapitteltall");
-check(allBookChapters.reduce((n,c)=>n+c.diagrams.length,0)===91,"Fotballboka: feil samlet figurtall");
-check(allBookDetails.length===301&&new Set(allBookDetails.map(d=>d.id)).size===301,"Fotballboka: manglende eller duplikate fagavsnitt");
+check(allBookChapters.length===57,"Fotballboka: feil samlet kapitteltall");
+check(allBookChapters.reduce((n,c)=>n+c.diagrams.length,0)===99,"Fotballboka: feil samlet figurtall");
+check(allBookDetails.length===315&&new Set(allBookDetails.map(d=>d.id)).size===315,"Fotballboka: manglende eller duplikate fagavsnitt");
 // Every added book detail must have a review entry; new details cannot silently disappear.
 const coverage=readJson(join(root,"docs/football-book-tactical-coverage.json"));
 const detailIndex=new Map(allBookChapters.flatMap(c=>(c.sourceDetails||[]).map(d=>[d.id,{chapterId:c.id,title:d.title}])));
@@ -379,7 +382,7 @@ for(const [query,id] of [["Godfoten","method_eggen"],["Seirullo","method_seirull
   if(!id)continue;
   check(searchFootballBookEntries(searchable,query).some(hit=>hit.matching.some(d=>d.id===id)),query+": globalt søk finner ikke fagavsnitt");
 }
-for(const [query,id] of [["dynamisk overtall","v2_dynamic_superiority"],["pasningsskyggen","v2_cover_shadow"],["fjerdemann","v2_fourth_player"]]){
+for(const [query,id] of [["dynamisk overtall","v2_dynamic_superiority"],["pasningsskyggen","v2_cover_shadow"],["fjerdemann","v2_fourth_player"],["asymmetrisk oppbygging","v2_build_asymmetry"],["personorientert press","v2_press_personal"],["resirkulering","v2_progress_reset"]]){
   check(searchFootballBookEntries(searchable,query).some(hit=>hit.matching.some(d=>d.id===id)),query+": globalt søk finner ikke nytt fagavsnitt");
 }
 check(searchFootballBookEntries(searchable,"Rosenborg").some(hit=>hit.c.id==="rosenborg"),"Globalt søk finner ikke klubb");
