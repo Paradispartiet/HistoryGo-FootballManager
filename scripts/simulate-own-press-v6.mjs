@@ -2247,6 +2247,43 @@ assert.equal(pairLateChances.find(c=>c.tacticalMoment).tacticalMoment.keyAction,
 assert.equal(annotateOpponentThreeSpaceChances(lskChances,pairBlocked),lskChances);
 assert.deepEqual(resolveOpponentThreeSpaceCombination(JSON.parse(JSON.stringify(stabakPairFixture)),{rng:()=>0.22}),pairLate);
 
+
+// Stabæk: compare protection of depth and the separate late runner.
+const stabakMarkXI=(cb,dm,marked=true)=>glimtLineup.map(p=>({...p,
+  matchScore:p.position==="CB"?cb:p.position==="DM"?dm:p.matchScore,
+  sourcedDefensiveReactionSkills:p.position==="CB"&&marked?["marking"]:[]}));
+const stabakMarked=(system,xi,extra={},roll=.1)=>stabakRun(roll,{
+  causalThreeSpaceMarkingVersion:1,markingSystem:system,lineupSnapshot:xi,...extra});
+for(const [xi,choice] of [[stabakMarkXI(90,85),"track_depth_runner_screen_late"],[stabakMarkXI(55,55),"hold_depth_and_late_zone"]]){
+  const z=stabakMarked("zonal",xi),m=stabakMarked("man_oriented",xi),h=stabakMarked("hybrid",xi),n=stabakMarked(null,xi);
+  assert.equal(h.evidence.threeSpaceMarking.choice,choice);
+  assert.equal(h.probability,Math.min(z.probability,m.probability));
+  assert.equal(z.probability,n.probability);
+  assert.ok(m.evidence.conditionalDepthProbability<z.evidence.conditionalDepthProbability);
+  assert.ok(m.evidence.conditionalLateRunnerProbability>z.evidence.conditionalLateRunnerProbability);
+  for(const p of [z,m,h]){
+    assert.equal(p.evidence.creationProbability,n.evidence.creationProbability);
+    assert.equal(p.evidence.randomDraws,1);
+    assert.equal(p.evidence.eventCount,1);
+  }
+}
+const stabakUnmarked=stabakMarkXI(90,85,false);
+assert.deepEqual(stabakMarked("man_oriented",stabakUnmarked),stabakMarked(null,stabakUnmarked));
+assert.equal(stabakMarked("hybrid",stabakUnmarked).evidence.threeSpaceMarking.choice,"hold_depth_and_late_zone");
+assert.deepEqual(stabakMarked("zonal",stabakUnmarked,{causalThreeSpaceMarkingVersion:undefined}),stabakMarked(null,stabakUnmarked));
+const markedDribbleXI=stabakMarkXI(90,85).map(p=>p.position==="LW"?{...p,matchScore:55}:p);
+const markedDribble=stabakMarked("man_oriented",markedDribbleXI,{causalOpponentDribbleDisplacementVersion:1},.02);
+const baseDribble=stabakMarked(null,markedDribbleXI,{causalOpponentDribbleDisplacementVersion:1},.02);
+assert.equal(markedDribble.evidence.conditionalDisplacementProbability,baseDribble.evidence.conditionalDisplacementProbability);
+assert.ok(markedDribble.evidence.conditionalLateRunnerIfDisplaced>markedDribble.evidence.conditionalLateRunnerProbability);
+const markedPairXI=stabakMarkXI(90,85).map(p=>p.position==="CM"?{...p,matchScore:55}:p);
+const markedPair=stabakMarked("man_oriented",markedPairXI,{causalOpponentSupportStrikerVersion:1});
+assert.equal(markedPair.evidence.conditionalReleaseProbability,stabakMarked(null,markedPairXI,{causalOpponentSupportStrikerVersion:1}).evidence.conditionalReleaseProbability);
+const stabakMarkClock=advanceMatchClock({...stabakSeed,causalThreeSpaceMarkingVersion:1,markingSystem:"hybrid",lineupSnapshot:stabakMarkXI(90,85)}).timeline[0];
+assert.equal(stabakMarkClock.tacticalPhase.evidence.threeSpaceMarking.choice,"track_depth_runner_screen_late");
+assert.equal(stabakMarkClock.tacticalXg,undefined);
+assert.equal(Math.round((stabakMarkClock.expectedGoals.against-stabakMarkClock.baselineExpectedGoals.against)*100)/100,stabakMarkClock.tacticalPhase.xgDeltaAgainst);
+
 // Høgmo: a good rest defence prevents a forced transition, not every
 // regain is a shot and the selection remains deterministic.
 const tilProfile=leagueProfiles.find(p=>p.clubId==="tromso");
@@ -2414,6 +2451,37 @@ try{
   const next=advanceMatchClock(played).timeline[1];
   assert.equal(next.tacticalPhase.situation,"opponent_selective_transition");
 }finally{Math.random=pinRandom;}
+
+
+// Tromsø: man-follow can deny central reception at the cost of depth;
+// wide entry is unchanged. Hybrid is neither an automatic bonus nor a label.
+const pinMarkXI=(cb,mid,marked=true)=>glimtLineup.map(p=>({...p,
+  matchScore:p.position==="CB"?cb:["DM","CM"].includes(p.position)?mid:p.matchScore,
+  sourcedDefensiveReactionSkills:p.position==="CB"&&marked?["marking"]:[]}));
+const pinMarked=(system,xi,extra={},roll=.1)=>pinRun(roll,{
+  causalWingbackPinMarkingVersion:1,markingSystem:system,lineupSnapshot:xi,...extra});
+for(const [xi,choice] of [[pinMarkXI(90,55),"follow_receiver_cover_depth"],[pinMarkXI(75,95),"screen_and_hold_depth"]]){
+  const z=pinMarked("zonal",xi),m=pinMarked("man_oriented",xi),h=pinMarked("hybrid",xi),n=pinMarked(null,xi);
+  assert.equal(h.evidence.wingbackPinMarking.choice,choice);
+  assert.equal(h.probability,Math.min(z.probability,m.probability));
+  assert.equal(z.probability,n.probability);
+  assert.ok(m.evidence.centralEntryProbability<z.evidence.centralEntryProbability);
+  assert.ok(m.evidence.conditionalDepthProbability>z.evidence.conditionalDepthProbability);
+  for(const p of [z,m,h]){
+    assert.equal(p.evidence.wideEntryProbability,n.evidence.wideEntryProbability);
+    assert.equal(p.evidence.pinPressure,n.evidence.pinPressure);
+    assert.equal(p.evidence.randomDraws,1);
+    assert.equal(p.evidence.eventCount,1);
+  }
+}
+const pinUnmarked=pinMarkXI(90,55,false);
+assert.deepEqual(pinMarked("man_oriented",pinUnmarked),pinMarked(null,pinUnmarked));
+assert.equal(pinMarked("hybrid",pinUnmarked).evidence.wingbackPinMarking.choice,"screen_and_hold_depth");
+assert.deepEqual(pinMarked("zonal",pinUnmarked,{causalWingbackPinMarkingVersion:undefined}),pinMarked(null,pinUnmarked));
+const pinMarkClock=advanceMatchClock({...pinClock,causalWingbackPinMarkingVersion:1,markingSystem:"hybrid",lineupSnapshot:pinMarkXI(90,55)}).timeline[0];
+assert.equal(pinMarkClock.tacticalPhase.evidence.wingbackPinMarking.choice,"follow_receiver_cover_depth");
+assert.equal(pinMarkClock.tacticalXg,undefined);
+assert.equal(Math.round((pinMarkClock.expectedGoals.against-pinMarkClock.baselineExpectedGoals.against)*100)/100,pinMarkClock.tacticalPhase.xgDeltaAgainst);
 
 console.log("OK: v6 own press, midblock, counterpress, known escape, non-stacked xG");
 
