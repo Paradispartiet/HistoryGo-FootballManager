@@ -398,6 +398,24 @@ for(const [key,ref] of Object.entries(coverage.evidence)){
   // Verify the reference, not a test run.
   if(ref.test)check(/(?:^|\n)\s*(?:assert(?:\.[A-Za-z]+)?|check|(?:await\s+)?expect)\s*\(/.test(readFileSync(join(root,ref.test),"utf8")),key+": regresjonstest mangler");
 }
+// The editorial index is separate from the engine coverage register.
+const principleIndex=readJson(join(root,"docs/football-book-principle-index-v2.json"));
+const groupedChapters=principleIndex.groups.flatMap(g=>g.chapterIds);
+const groupedDetails=principleIndex.groups.flatMap(g=>g.detailIds);
+check(principleIndex.groups.length===13&&new Set(principleIndex.groups.map(g=>g.id)).size===13,"Prinsippregister: fagområder");
+check(groupedChapters.length===allBookChapters.length&&new Set(groupedChapters).size===allBookChapters.length&&allBookChapters.every(c=>groupedChapters.includes(c.id)),"Prinsippregister: kapitteldekning");
+check(groupedDetails.length===detailIndex.size&&new Set(groupedDetails).size===detailIndex.size&&[...detailIndex.keys()].every(id=>groupedDetails.includes(id)),"Prinsippregister: avsnittsdekning");
+for(const g of principleIndex.groups)check(g.detailIds.every(id=>g.chapterIds.includes(detailIndex.get(id)?.chapterId)),g.id+": avsnitt i feil fagområde");
+const newV2=allBookChapters.filter(c=>c.id.startsWith("v2_"));
+check(principleIndex.principles.length===36&&new Set(principleIndex.principles.map(p=>p.id)).size===36,"Prinsippregister: arbeidsprinsipper");
+check(new Set(principleIndex.principles.map(p=>p.chapterId)).size===newV2.length&&newV2.every(c=>principleIndex.principles.some(p=>p.chapterId===c.id)),"Prinsippregister: nye kapitler");
+for(const p of principleIndex.principles){
+  check(Boolean(p.title&&p.situation&&p.action&&p.counter&&p.observation&&p.review==="editorial_hypothesis"),p.id+": ufullstendig prinsipp");
+  check(detailIndex.get(p.primaryDetailId)?.chapterId===p.chapterId,p.id+": ugyldig hovedreferanse");
+  const expected=newV2.find(c=>c.id===p.chapterId)?.sourceDetails.map(d=>d.id)||[];
+  check(p.relatedDetailIds.length===expected.length&&new Set(p.relatedDetailIds).size===expected.length&&expected.every(id=>p.relatedDetailIds.includes(id)),p.id+": avsnittsreferanser");
+}
+check(principleIndex.canonicalPrinciplesIndex==="data/football_book_knowledge_principles.json"&&principleIndex.motorCoverageIndex==="docs/football-book-tactical-coverage.json","Prinsippregister: kanoniske koblinger");
 const searchable=allBookChapters.map(c=>({c}));
 for(const [query,id] of [["Godfoten","method_eggen"],["Seirullo","method_seirullo"],["Pirlo","onenote_directors"],["droppunkt",""],["stormpress","onenote_selective_press"]]){
   if(!id)continue;
