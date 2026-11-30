@@ -196,3 +196,8 @@ Tromsøs eksisterende `wingback_pin_false_nine`-fase skiller bredde, sentralt mo
 ## Motorutvidelse – markeringsansvar i Stabæks tre rom
 
 Samme eksisterende åpnings- og pasningsport; markeringsvalg påvirker kun bakromsløpet og det separate sene løpet. Sone beholder grunnmodellen. Mannsorientering krever to kildebelagte markører og separat defensiv midtbane: mindre bakromsrisiko (0,02–0,06), men større risiko for sent løp (0,012–0,06). Hybrid sammenligner samlet betinget risiko inklusive eksisterende dribleforskyvning. Ingen ekstra trekning, xG, identitet eller tracking. Vektene er foreløpig spillkalibrering. Regresjoner skrevet; CI og faktiske laguttak gjenstår.
+
+
+## Motorutvidelse – markeringsansvar ved lengre oppspill med støtte
+
+Vålerengas eksisterende `rehearsed_longer_pass_support`-fase skiller mottak fra påfølgende støttebevegelse. Sone beholder grunnmodellens mottaks- og støtterom. Mannsorientering krever to kildebelagte markeringsstoppere, en egen defensiv sekser og begge støttebacker; mindre mottaksrisiko (0,02–0,06), men større betinget risiko for støtteløpet (0,012–0,06). Hybrid sammenligner produktet av de to eksisterende portene. Dette er foreløpig spillkalibrering, ikke observerte kampfrekvenser. Én trekning, én xG-justering, ingen antatt luftstyrke eller løperidentitet. Tester skrevet for begge hybridvalg, manglende belegg og ordinær kampklokke. CI og reelle katalogellevere gjenstår.
