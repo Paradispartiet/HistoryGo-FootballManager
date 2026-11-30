@@ -1,8 +1,8 @@
 name: CI
 
 # PR runs once (not again on the feature-branch push). Only source-depth
-# and P1 documented-record edits get player/group lanes; code changes and weekly/manual runs get
-# the full suite. Pages builds and deploys separately on main.
+# and P1 documented-record edits get player/group lanes; Fotballboka drafts get targeted audits.
+# Other code changes and weekly/manual runs get the full suite. Pages builds and deploys separately on main.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -59,6 +59,7 @@ jobs:
       - name: Validate Fotballboka draft
         if: steps.scope.outputs.lane == 'book-draft'
         run: |
+          npm run build
           npm run audit:football-book-knowledge
           npm run audit:football-book-ux
 
