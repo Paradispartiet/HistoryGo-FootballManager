@@ -12,7 +12,7 @@ Mål: gjøre boka til et selvstendig, systematisk fotballfaglig grunnlag før vi
 | 4 | Kollektivt forsvar: press/blokkhøyde, kompakt struktur, linje, overlevering og motgrep | Fire nye kapitler skrevet; CI gjenstår |
 | 5 | Offensiv og defensiv overgang, kontring mot kontring, restforsvar | Fire nye kapitler skrevet; CI gjenstår |
 | 6 | Dødballer: varianter, roller, første kontakt, andreball og sikring | Fire nye kapitler skrevet; CI gjenstår |
-| 7 | Dynamisk formasjonslære og taktiske matchups | Planlagt |
+| 7 | Dynamisk formasjonslære og taktiske matchups | Fire nye kapitler skrevet; CI gjenstår |
 | 8 | Kampstyring, bytter, stilling, undertall og risiko | Planlagt |
 | 9 | Kampanalyse, treningskobling og samlet prinsippregister | Planlagt |
 
@@ -43,3 +43,7 @@ Fire kapitler, 16 fagavsnitt og åtte figurer: første handling ved ballvinning,
 ## Bolk 6
 
 Fire kapitler, 16 fagavsnitt og åtte figurer: offensive cornervarianter, defensive markeringssystemer, frispark, innkast, målspark og straffespark. Samlet 73 kapitler, 377 fagavsnitt og 131 figurer ved integrasjon av bolk 1–6. Kildegrunnlag: FIFA Training Centre og IFABs regler 12–17. Nytt stoff er redaksjonell syntese, ikke originalmanus eller motorregler. Neste bolk er dynamisk formasjonslære.
+
+## Bolk 7
+
+Fire kapitler, 16 fagavsnitt og åtte figurer: bakre firer, smale systemer, treer- og femmerbakke, dynamiske faseformer og formasjonsdueller. Samlet 77 kapitler, 393 fagavsnitt og 139 figurer ved integrasjon av bolk 1–7. Kildegrunnlag: verifiserte FIFA Training Centre og UEFA-analyser, med skjematiske modeller som redaksjonell syntese. Ingen motorregler eller spillerdata endret. Neste bolk er kampstyring og taktiske motgrep.
