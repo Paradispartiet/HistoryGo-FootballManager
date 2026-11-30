@@ -1,0 +1,807 @@
+{
+  "schema": "football-book-engine-triage.v1",
+  "engineBaseline": "5167b48eec64971d9910f1c507ca5c58f7aa8617",
+  "bookBaseline": "9d18aed4088366fe8d3f92d89d139f4b9d8b4f21",
+  "scope": "38 redaksjonelle arbeidsprinsipper og 146 nye fagavsnitt. Kapittelnivå triage, ikke individuell fagavsnittsgodkjenning. Originale 287 avsnitt beholder eksisterende dekningsstatus.",
+  "statusDefinitions": {
+    "partial_candidate": "Relevant eksisterende mekanikk funnet; full dekning ikke bevist.",
+    "unverified_candidate": "Beslektet kode funnet, ønsket mekanikk ikke verifisert; ikke bevis på fravær.",
+    "explanatory_candidate": "Primært metode/forklaring; eventuell instrumentering vurderes separat."
+  },
+  "evidence": {
+    "clock": {
+      "path": "src/football-matchday-engine.js",
+      "symbol": "advanceMatchClock",
+      "relatedTest": "scripts/simulate-turnovers-v6.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "build": {
+      "path": "src/football-matchday-high-press-v6.js",
+      "symbol": "resolveHighPressBuildUp",
+      "relatedTest": "scripts/simulate-high-press-v6.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "meet": {
+      "path": "src/football-matchday-high-press-v6.js",
+      "symbol": "resolveMeetingForwardChoice",
+      "relatedTest": "scripts/simulate-meeting-forward-real-lineups.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "press": {
+      "path": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveOwnPressAgainstOpponent",
+      "relatedTest": "scripts/simulate-own-press-v6.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "delay": {
+      "path": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveFirstDefenderDecision",
+      "relatedTest": "scripts/simulate-own-press-v6.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "release": {
+      "path": "src/football-matchday-own-press-v6.js",
+      "symbol": "secondBallReleaseFor",
+      "relatedTest": "scripts/simulate-own-press-v6.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "regain": {
+      "path": "src/football-matchday-own-press-v6.js",
+      "symbol": "resolveRegainCounterpress",
+      "relatedTest": "scripts/simulate-own-press-v6.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "turn": {
+      "path": "src/football-matchday-turnover-v6.js",
+      "symbol": "resolveTurnoverTransition",
+      "relatedTest": "scripts/simulate-turnovers-v6.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "opptransition": {
+      "path": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveOpponentSelectiveTransition",
+      "relatedTest": null,
+      "testStatus": "not_run_in_review"
+    },
+    "block": {
+      "path": "src/football-matchday-compact-block-v6.js",
+      "symbol": "resolveCompactBlockAttack",
+      "relatedTest": "scripts/simulate-compact-block-v6.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "line": {
+      "path": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveDynamicDefensiveLine",
+      "relatedTest": null,
+      "testStatus": "not_run_in_review"
+    },
+    "mark": {
+      "path": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveLeagueMarkingSystem",
+      "relatedTest": "scripts/simulate-league-marking-real-lineups.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "cross": {
+      "path": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveOpponentSwitchCrossSequence",
+      "relatedTest": null,
+      "testStatus": "not_run_in_review"
+    },
+    "set": {
+      "path": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveOpponentSetPiece",
+      "relatedTest": null,
+      "testStatus": "not_run_in_review"
+    },
+    "seq": {
+      "path": "src/football-matchday-sequence-v8.js",
+      "symbol": "resolveAuthoredSequencePeriod",
+      "relatedTest": null,
+      "testStatus": "not_run_in_review"
+    },
+    "explain": {
+      "path": "src/football-tactical-match-moments.js",
+      "symbol": "deriveTacticalChanceMoment",
+      "relatedTest": null,
+      "testStatus": "not_run_in_review"
+    },
+    "formation": {
+      "path": "src/football-matchday-engine.js",
+      "symbol": "evaluateFormationMatchupVsOpponent",
+      "relatedTest": "scripts/simulate-formation-matchup.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "change": {
+      "path": "src/football-matchday-engine.js",
+      "symbol": "applyMatchPlanChange",
+      "relatedTest": "scripts/simulate-match-plan.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "adapt": {
+      "path": "src/football-matchday-engine.js",
+      "symbol": "applyOpponentAdaptation",
+      "relatedTest": "scripts/simulate-v7-3-phase-counterplay.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "control": {
+      "path": "src/football-matchday-control-v6.js",
+      "symbol": "resolveGameControlPhase",
+      "relatedTest": "scripts/simulate-game-control-v6.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "subs": {
+      "path": "src/football-substitutions.js",
+      "symbol": "applySubstitution",
+      "relatedTest": "scripts/simulate-substitutions.mjs",
+      "testStatus": "not_run_in_review"
+    },
+    "oppanalysis": {
+      "path": "src/football-opponent-analysis.js",
+      "symbol": "createOpponentAnalysisPlan",
+      "relatedTest": null,
+      "testStatus": "not_run_in_review"
+    },
+    "train": {
+      "path": "src/football-training-exercise-design.js",
+      "symbol": "createTrainingExerciseHypothesis",
+      "relatedTest": "scripts/simulate-manager-training-exercise-design-v1.mjs",
+      "testStatus": "not_run_in_review"
+    }
+  },
+  "principles": [
+    {
+      "principleId": "principle_space_geometry",
+      "chapterId": "v2_space_geometry",
+      "detailIds": [
+        "v2_five_lanes",
+        "v2_relative_spaces",
+        "v2_accessible_space",
+        "v2_space_layers"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "seq",
+        "build"
+      ],
+      "observed": "Avgrensede oppspillsruter og rolleforbindelser; ikke kontinuerlig rommodell.",
+      "nextCheck": "Kontroller eksplisitt spillbarhet i en avgrenset situasjon, ikke beregn rom fra formasjon."
+    },
+    {
+      "principleId": "principle_superiority",
+      "chapterId": "v2_superiority",
+      "detailIds": [
+        "v2_numerical_superiority",
+        "v2_positional_superiority",
+        "v2_qualitative_superiority",
+        "v2_dynamic_superiority"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "block",
+        "seq"
+      ],
+      "observed": "Spesialistfaser og rollefit; generell lokal geometri ikke etablert.",
+      "nextCheck": "Avgrens 3v3/4v2 etter kontrollert gjenvinning."
+    },
+    {
+      "principleId": "principle_passing_access",
+      "chapterId": "v2_passing_access",
+      "detailIds": [
+        "v2_cover_shadow",
+        "v2_body_orientation",
+        "v2_receiving_timing"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "meet",
+        "build"
+      ],
+      "observed": "Møtende spiss og pressutspill kan velge dokumentert utvei.",
+      "nextCheck": "Orientering, mottakstid og faktisk skjerm krever egne cues."
+    },
+    {
+      "principleId": "principle_coordinated_space",
+      "chapterId": "v2_coordinated_space",
+      "detailIds": [
+        "v2_pin_and_release",
+        "v2_fourth_player",
+        "v2_attract_switch"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "seq",
+        "cross"
+      ],
+      "observed": "Avgrensede sekvenser og motstanders spillvending.",
+      "nextCheck": "Fjerdemann og romskaping må knyttes til eksplisitt respons."
+    },
+    {
+      "principleId": "principle_build_structure",
+      "chapterId": "v2_build_structure",
+      "detailIds": [
+        "v2_build_phases",
+        "v2_keeper_plus_one",
+        "v2_build_asymmetry",
+        "v2_build_pivot"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "build",
+        "meet"
+      ],
+      "observed": "Første oppspill og møtende mottaker har egne faser.",
+      "nextCheck": "Undersøk keeperstøtte og asymmetrisk struktur uten å anta posisjoner."
+    },
+    {
+      "principleId": "principle_press_matchups",
+      "chapterId": "v2_press_matchups",
+      "detailIds": [
+        "v2_press_one",
+        "v2_press_two",
+        "v2_press_three",
+        "v2_press_personal"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "build",
+        "press"
+      ],
+      "observed": "Eksisterende faser mot høyt press; kjent utvei påvirker resultat.",
+      "nextCheck": "Kontroller eksplisitte frontpressere og personorientert dekning."
+    },
+    {
+      "principleId": "principle_build_routes",
+      "chapterId": "v2_build_routes",
+      "detailIds": [
+        "v2_route_through",
+        "v2_route_around",
+        "v2_route_over"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "build",
+        "meet"
+      ],
+      "observed": "Avgrensede alternative oppspillsruter.",
+      "nextCheck": "Skille gjennom/rundt/over og neste kontroll, uten generell ny bonus."
+    },
+    {
+      "principleId": "principle_progression",
+      "chapterId": "v2_progression",
+      "detailIds": [
+        "v2_progress_carry",
+        "v2_progress_next",
+        "v2_progress_reset"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "build",
+        "control"
+      ],
+      "observed": "Oppspills- og kontrollfaser representerer en begrenset kjede.",
+      "nextCheck": "Føring versus pasning, neste ledd og resirkulering."
+    },
+    {
+      "principleId": "principle_low_block_attack",
+      "chapterId": "v2_low_block_attack",
+      "detailIds": [
+        "v2_low_block_width",
+        "v2_low_block_tempo",
+        "v2_low_block_entry",
+        "v2_low_block_shot"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "block"
+      ],
+      "observed": "Eksisterende spesialistfase for kompakt blokk.",
+      "nextCheck": "Avgrens tilgang, tempo og skuddvalg før utvidelse."
+    },
+    {
+      "principleId": "principle_wide_penetration",
+      "chapterId": "v2_wide_penetration",
+      "detailIds": [
+        "v2_wing_isolation",
+        "v2_wing_choice",
+        "v2_blindside_final"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "block",
+        "cross"
+      ],
+      "observed": "Kantrelasjoner og motstanders brede angrep har egne faser.",
+      "nextCheck": "Egne isolerte dueller og overlapp/underlapp som alternativer."
+    },
+    {
+      "principleId": "principle_delivery_and_box",
+      "chapterId": "v2_delivery_and_box",
+      "detailIds": [
+        "v2_early_cross",
+        "v2_byline_cutback",
+        "v2_box_runs",
+        "v2_delivery_selection"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "cross",
+        "set"
+      ],
+      "observed": "Motstanderinnlegg og boksdekning modellert.",
+      "nextCheck": "Egen leveringsbane, faktisk mottaker og cutbackvalg."
+    },
+    {
+      "principleId": "principle_second_waves",
+      "chapterId": "v2_second_waves",
+      "detailIds": [
+        "v2_finishing_decision",
+        "v2_second_wave_control",
+        "v2_repeat_attack"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "set",
+        "release"
+      ],
+      "observed": "Nedfall og andreball kan følges av separat kontrollert frigjøring.",
+      "nextCheck": "Skille blokkert skudd, keeperretur og ny avslutning."
+    },
+    {
+      "principleId": "principle_defensive_blocks",
+      "chapterId": "v2_defensive_blocks",
+      "detailIds": [
+        "v2_six_defensive_modes",
+        "v2_compact_dimensions",
+        "v2_midblock_control",
+        "v2_lowblock_control"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "press",
+        "line",
+        "control"
+      ],
+      "observed": "Press og linjer finnes i avgrensede scenarier.",
+      "nextCheck": "Uavhengig pressaktivitet, blokkhøyde og kompakthet."
+    },
+    {
+      "principleId": "principle_collective_press",
+      "chapterId": "v2_collective_press",
+      "detailIds": [
+        "v2_collective_trigger",
+        "v2_press_trap_direction",
+        "v2_press_cover_shadow",
+        "v2_broken_press_recovery"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "press",
+        "delay",
+        "turn"
+      ],
+      "observed": "Pressvalg og forsinkelse med sikring, avgrenset brudd.",
+      "nextCheck": "Kontroller faktisk aktivering og avbrudd i flere scenarier."
+    },
+    {
+      "principleId": "principle_marking_and_line",
+      "chapterId": "v2_marking_and_line",
+      "detailIds": [
+        "v2_marking_transfer",
+        "v2_line_depth",
+        "v2_offside_coordination",
+        "v2_keeper_line"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "mark",
+        "line"
+      ],
+      "observed": "Valgbart markeringssystem og dynamisk linjefunksjon.",
+      "nextCheck": "Offsideøyeblikk og keeperdekning ikke bekreftet som regelhendelse."
+    },
+    {
+      "principleId": "principle_defend_final_third",
+      "chapterId": "v2_defend_final_third",
+      "detailIds": [
+        "v2_defend_switch",
+        "v2_defend_cross",
+        "v2_defend_cutback",
+        "v2_defend_clearance"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "cross",
+        "set"
+      ],
+      "observed": "Forskyvning og boksdekning inngår i motstanderfaser.",
+      "nextCheck": "Særskilt cutbackskjerm og kontroll etter klarering."
+    },
+    {
+      "principleId": "principle_transition_first_action",
+      "chapterId": "v2_transition_first_action",
+      "detailIds": [
+        "v2_regain_control",
+        "v2_first_touch_transition",
+        "v2_transition_window",
+        "v2_transition_abort"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "release",
+        "regain",
+        "opptransition"
+      ],
+      "observed": "Egen frigjøring etter andreball og motstanderens gjennombrudd/retain; ingen generell egen beslutning bekreftet.",
+      "nextCheck": "Første prioritert: egen gjenvinning med dokumentert kontroll, rom og støtte, alternativ retain."
+    },
+    {
+      "principleId": "principle_counter_attack_patterns",
+      "chapterId": "v2_counter_attack_patterns",
+      "detailIds": [
+        "v2_counter_3v3",
+        "v2_counter_4v2",
+        "v2_counter_runs",
+        "v2_counter_recovering"
+      ],
+      "reviewStatus": "unverified_candidate",
+      "evidenceIds": [
+        "opptransition",
+        "turn"
+      ],
+      "observed": "Overgangstrussel og restdekning; ikke bekreftet eksplisitt lokalt 3v3/4v2.",
+      "nextCheck": "Krev faktiske scenarioaktører og korridorer før modell."
+    },
+    {
+      "principleId": "principle_defensive_transition",
+      "chapterId": "v2_defensive_transition",
+      "detailIds": [
+        "v2_counterpress_roles",
+        "v2_counterpress_abort",
+        "v2_recovery_runs",
+        "v2_defend_counter_overload"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "turn",
+        "delay",
+        "press"
+      ],
+      "observed": "Balltap i oppspill gir tre terminalutfall; forsinkelse i avgrenset press.",
+      "nextCheck": "Generaliser først etter konkrete inngangsdata, ikke ny parallell fase."
+    },
+    {
+      "principleId": "principle_rest_defence_structures",
+      "chapterId": "v2_rest_defence_structures",
+      "detailIds": [
+        "v2_rest_23_32",
+        "v2_rest_offensive_marking",
+        "v2_rest_ball_side",
+        "v2_double_transition"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "turn",
+        "regain",
+        "release"
+      ],
+      "observed": "Stoppere og midtbanedekning; avgrenset nytt tap etter gjenvinning.",
+      "nextCheck": "2–3/3–2 og restangrep krever faktisk oppgavefordeling."
+    },
+    {
+      "principleId": "principle_corner_attack_variants",
+      "chapterId": "v2_corner_attack_variants",
+      "detailIds": [
+        "v2_corner_trajectory",
+        "v2_corner_near_far",
+        "v2_corner_short",
+        "v2_corner_edge"
+      ],
+      "reviewStatus": "unverified_candidate",
+      "evidenceIds": [
+        "set"
+      ],
+      "observed": "Funnet motstanderens dødballfase, ikke dokumentert eget variantvalg.",
+      "nextCheck": "Kartlegg egen dødballhendelse og valgfri levering."
+    },
+    {
+      "principleId": "principle_corner_defence_roles",
+      "chapterId": "v2_corner_defence_roles",
+      "detailIds": [
+        "v2_corner_zonal",
+        "v2_corner_man_hybrid",
+        "v2_corner_keeper",
+        "v2_corner_counter_outlet"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "set",
+        "mark"
+      ],
+      "observed": "Boksdekning, keeper og nedfall i motstanderens dødballfase; markering i åpent spill.",
+      "nextCheck": "Kontroller om markering faktisk brukes i dødballfasen; ikke anta det."
+    },
+    {
+      "principleId": "principle_free_kick_variants",
+      "chapterId": "v2_free_kick_variants",
+      "detailIds": [
+        "v2_free_direct",
+        "v2_free_wide",
+        "v2_free_indirect",
+        "v2_free_defensive_line"
+      ],
+      "reviewStatus": "unverified_candidate",
+      "evidenceIds": [
+        "set"
+      ],
+      "observed": "Generisk motstanderdødball, ingen dokumentert direkte/indirekte variant i denne funksjonen.",
+      "nextCheck": "Regeltype, mur og faktisk levering før xG."
+    },
+    {
+      "principleId": "principle_restarts_penalty",
+      "chapterId": "v2_restarts_penalty",
+      "detailIds": [
+        "v2_throw_triangle",
+        "v2_throw_long",
+        "v2_goal_kick_restart",
+        "v2_penalty_decisions"
+      ],
+      "reviewStatus": "unverified_candidate",
+      "evidenceIds": [
+        "set",
+        "build"
+      ],
+      "observed": "Generiske igangsettings- og oppspillssituasjoner; ikke dokumentert eksplisitt regelmotor.",
+      "nextCheck": "Kartlegg innkast, målspark og straffespark som hendelsestyper."
+    },
+    {
+      "principleId": "principle_back_four_systems",
+      "chapterId": "v2_back_four_systems",
+      "detailIds": [
+        "v2_formation_433",
+        "v2_formation_442",
+        "v2_formation_4231",
+        "v2_formation_4141"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "formation",
+        "change"
+      ],
+      "observed": "Formasjonsmatchup og planendring.",
+      "nextCheck": "Kontroller roller og faktisk fasestruktur, ikke bare formasjonstall."
+    },
+    {
+      "principleId": "principle_narrow_systems",
+      "chapterId": "v2_narrow_systems",
+      "detailIds": [
+        "v2_formation_diamond",
+        "v2_formation_4222",
+        "v2_diamond_press",
+        "v2_narrow_counterplay"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "formation",
+        "change"
+      ],
+      "observed": "Formasjonssystem og planbytte, ikke bevist lokal diamantgeometri.",
+      "nextCheck": "Kontroller breddeansvar og sentral tilgang."
+    },
+    {
+      "principleId": "principle_three_five_systems",
+      "chapterId": "v2_three_five_systems",
+      "detailIds": [
+        "v2_formation_343",
+        "v2_formation_3421",
+        "v2_formation_352",
+        "v2_formation_541"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "formation",
+        "line"
+      ],
+      "observed": "Formasjons- og linjemodeller.",
+      "nextCheck": "Test vingbackhøyde og overtakelse ved tap."
+    },
+    {
+      "principleId": "principle_dynamic_matchups",
+      "chapterId": "v2_dynamic_matchups",
+      "detailIds": [
+        "v2_shape_325",
+        "v2_shape_433_532",
+        "v2_shape_433_442",
+        "v2_shape_change_contract"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "change",
+        "adapt",
+        "formation"
+      ],
+      "observed": "Planendringer og motstandertilpasning finnes.",
+      "nextCheck": "Test oppgaveoverføring og motgrep før og etter endring."
+    },
+    {
+      "principleId": "principle_match_diagnosis",
+      "chapterId": "v2_match_diagnosis",
+      "detailIds": [
+        "v2_diagnosis_signal",
+        "v2_diagnosis_phase",
+        "v2_diagnosis_outcome",
+        "v2_diagnosis_hypothesis"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "explain",
+        "clock"
+      ],
+      "observed": "Kampens faseutfall og forklarende annotering; ikke faktisk tracking.",
+      "nextCheck": "Knytt diagnose til gjentatte observerbare hendelser."
+    },
+    {
+      "principleId": "principle_match_countermeasures",
+      "chapterId": "v2_match_countermeasures",
+      "detailIds": [
+        "v2_countermeasure_buildup",
+        "v2_countermeasure_low_block",
+        "v2_countermeasure_press",
+        "v2_countermeasure_opponent"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "change",
+        "adapt",
+        "press"
+      ],
+      "observed": "Managerendringer og motstanderens respons finnes.",
+      "nextCheck": "Sammenlign konkret årsak og reversering uten ekstra xG."
+    },
+    {
+      "principleId": "principle_scoreline_risk",
+      "chapterId": "v2_scoreline_risk",
+      "detailIds": [
+        "v2_protect_lead",
+        "v2_chase_goal",
+        "v2_draw_objective",
+        "v2_tempo_fatigue"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "delay",
+        "control",
+        "subs"
+      ],
+      "observed": "Stilling påvirker avgrenset forsinkelsesvalg og bytte.",
+      "nextCheck": "Kontroller målsetting, tid og turneringskontekst bredere."
+    },
+    {
+      "principleId": "principle_substitutions_numbers",
+      "chapterId": "v2_substitutions_numbers",
+      "detailIds": [
+        "v2_substitution_function",
+        "v2_substitution_timing",
+        "v2_red_card_underload",
+        "v2_man_advantage"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "subs",
+        "change"
+      ],
+      "observed": "Bytte og rolleoppdatering finnes. MAX_SUBSTITUTIONS=3 i eksisterende modell.",
+      "nextCheck": "Avklar konkurransens bytteregler, utvisning og lovlig spillerantall separat."
+    },
+    {
+      "principleId": "principle_match_observation",
+      "chapterId": "v2_match_observation",
+      "detailIds": [
+        "v2_analysis_event_context",
+        "v2_analysis_line_break",
+        "v2_analysis_offball",
+        "v2_analysis_defence"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "clock",
+        "explain"
+      ],
+      "observed": "Logg med simulerte hendelser, taktisk attribusjon er ikke observert tracking.",
+      "nextCheck": "Registrer faktiske linjebrudd og mottak kun når tilstanden finnes."
+    },
+    {
+      "principleId": "principle_football_metrics",
+      "chapterId": "v2_football_metrics",
+      "detailIds": [
+        "v2_analysis_xg",
+        "v2_analysis_progress_value",
+        "v2_analysis_tracking",
+        "v2_analysis_sample"
+      ],
+      "reviewStatus": "explanatory_candidate",
+      "evidenceIds": [
+        "clock",
+        "explain"
+      ],
+      "observed": "Simulert xG og forklaring; ingen empirisk kalibrering etablert her.",
+      "nextCheck": "Dokumenter definisjon og begrensninger, ikke omdøp heuristikk til målt data."
+    },
+    {
+      "principleId": "principle_opponent_analysis",
+      "chapterId": "v2_opponent_analysis",
+      "detailIds": [
+        "v2_opponent_profile",
+        "v2_opponent_hypothesis",
+        "v2_opponent_communication",
+        "v2_opponent_review"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "oppanalysis",
+        "adapt"
+      ],
+      "observed": "Motstanderplan og justeringer finnes.",
+      "nextCheck": "Kildeperiode, usikkerhet og faktisk kampobservasjon."
+    },
+    {
+      "principleId": "principle_analysis_training_transfer",
+      "chapterId": "v2_analysis_training_transfer",
+      "detailIds": [
+        "v2_training_representative",
+        "v2_training_constraints",
+        "v2_training_observable",
+        "v2_training_transfer_review"
+      ],
+      "reviewStatus": "partial_candidate",
+      "evidenceIds": [
+        "train"
+      ],
+      "observed": "Øvelsesdesign gir hypotese; inspisert test krever ingen bonus/score/effect i hypotesen.",
+      "nextCheck": "Overføring må måles i konkret oppgave, ikke ny automatisk attributtbonus."
+    },
+    {
+      "principleId": "principle_keeper_live_play",
+      "chapterId": "v2_keeper_live_play",
+      "detailIds": [
+        "v2_keeper_live_command",
+        "v2_keeper_distribution_live",
+        "v2_keeper_duel_read",
+        "v2_attacker_keeper_response"
+      ],
+      "reviewStatus": "unverified_candidate",
+      "evidenceIds": [
+        "set",
+        "build"
+      ],
+      "observed": "Keeper inngår i boksdekning og oppspill; egen live duell ikke etablert.",
+      "nextCheck": "Kartlegg skuddgenerering og keeperbeslutning som samme hendelse."
+    },
+    {
+      "principleId": "principle_kickoff_dropped_ball",
+      "chapterId": "v2_kickoff_dropped_ball",
+      "detailIds": [
+        "v2_kickoff_law",
+        "v2_kickoff_patterns",
+        "v2_dropped_ball_law",
+        "v2_dropped_ball_next"
+      ],
+      "reviewStatus": "unverified_candidate",
+      "evidenceIds": [
+        "clock"
+      ],
+      "observed": "Periodemotor funnet, ingen eksplisitt avspark/droppball-regel i inspisert klokke.",
+      "nextCheck": "Undersøk restart- og regeltilstand før implementasjon."
+    }
+  ],
+  "firstPriority": {
+    "principleId": "principle_transition_first_action",
+    "scope": "Avgrens egen første handling etter allerede simulert, kontrollert gjenvinning. Gjenbruk secondBallReleaseFor/resolveRegainCounterpress eller kontrollfase der relevant, ikke kopier opponent_selective_transition som ny parallell fase. Først kontroller eksisterende alternativer og faktiske inngangsdata.",
+    "acceptance": [
+      "Samme inngangsdata og RNG, kjent gjennombruddstilgang gir kandidat til fremoverhandling.",
+      "Stengt utvei eller manglende støtte gir kontroll/retain eller eksisterende fallback.",
+      "Ukjent tilgang gir ingen ny bonus eller straff.",
+      "Ett terminalt faseutfall; xG erstatter eksisterende effekt, aldri summeres.",
+      "Gamle saves og ukjente motstanderprofiler beholder tidligere forløp."
+    ]
+  }
+}
