@@ -11,6 +11,7 @@ import { SPACE_V2_CHAPTERS } from "../src/football-book-space-v2.js";
 import { BUILD_V2_CHAPTERS } from "../src/football-book-build-v2.js";
 import { FINAL_THIRD_V2_CHAPTERS } from "../src/football-book-final-third-v2.js";
 import { DEFENCE_V2_CHAPTERS } from "../src/football-book-defence-v2.js";
+import { TRANSITIONS_V2_CHAPTERS } from "../src/football-book-transitions-v2.js";
 import { SCHOOL_CHAPTERS } from "../src/football-book-schools.js";
 import { ROLE_CHAPTERS } from "../src/football-book-roles.js";
 import { PHASE_CHAPTERS } from "../src/football-book-phases.js";
@@ -340,11 +341,12 @@ check(SPACE_V2_CHAPTERS.length===4,"Romforståelse 2.0: kapitler mangler");
 check(BUILD_V2_CHAPTERS.length===4,"Oppbygging 2.0: kapitler mangler");
 check(FINAL_THIRD_V2_CHAPTERS.length===4,"Siste tredjedel 2.0: kapitler mangler");
 check(DEFENCE_V2_CHAPTERS.length===4,"Kollektivt forsvar 2.0: kapitler mangler");
-for(const c of [...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS]){
+check(TRANSITIONS_V2_CHAPTERS.length===4,"Overgangsspill 2.0: kapitler mangler");
+for(const c of [...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS,...TRANSITIONS_V2_CHAPTERS]){
   check(Boolean(c.title&&c.concept&&c.dilemma&&c.manager&&c.practice),c.id+": ufullstendig kapittel");
   check(c.principles.length>0&&c.principles.every(id=>principles.some(p=>p.id===id)),c.id+": ukjent prinsipp");
   check(c.clubs.every(id=>clubChapters.some(p=>p.id===id)),c.id+": ukjent klubb");
-  check(c.sourceDetails.every(d=>d.text.length>100&&d.source.startsWith("Faglig tillegg – ")&&(d.source.includes("https://www.fifatrainingcentre.com/")||d.source.includes("https://www.theifab.com/"))),c.id+": kilde mangler");
+  check(c.sourceDetails.every(d=>d.text.length>100&&d.source.startsWith("Faglig tillegg – ")&&(d.source.includes("https://www.fifatrainingcentre.com/")||d.source.includes("https://www.theifab.com/")||d.source.includes("https://www.uefa.com/"))),c.id+": kilde mangler");
   check(c.diagrams.length===2,c.id+": figurer mangler");
   for(const d of c.diagrams){
     check(Boolean(d.title&&d.note),c.id+": mangler figurtekst");
@@ -358,11 +360,12 @@ check(detailRenderer.includes("...SPACE_V2_CHAPTERS"),"Romkapitlene må være ti
 check(detailRenderer.includes("...BUILD_V2_CHAPTERS"),"Oppbyggingskapitlene må være tilgjengelige i appen");
 check(detailRenderer.includes("...FINAL_THIRD_V2_CHAPTERS"),"Kapitlene om siste tredjedel må være tilgjengelige i appen");
 check(detailRenderer.includes("...DEFENCE_V2_CHAPTERS"),"Forsvarskapitlene må være tilgjengelige i appen");
-const allBookChapters=[...THEORY_CHAPTERS,...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS,...SCHOOL_CHAPTERS,...ROLE_CHAPTERS,...PHASE_CHAPTERS,...SET_PIECE_CHAPTERS,...TRAINING_CHAPTERS,...clubChapters];
+check(detailRenderer.includes("...TRANSITIONS_V2_CHAPTERS"),"Overgangskapitlene må være tilgjengelige i appen");
+const allBookChapters=[...THEORY_CHAPTERS,...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS,...TRANSITIONS_V2_CHAPTERS,...SCHOOL_CHAPTERS,...ROLE_CHAPTERS,...PHASE_CHAPTERS,...SET_PIECE_CHAPTERS,...TRAINING_CHAPTERS,...clubChapters];
 const allBookDetails=allBookChapters.flatMap(c=>c.sourceDetails||[]);
-check(allBookChapters.length===65,"Fotballboka: feil samlet kapitteltall");
-check(allBookChapters.reduce((n,c)=>n+c.diagrams.length,0)===115,"Fotballboka: feil samlet figurtall");
-check(allBookDetails.length===345&&new Set(allBookDetails.map(d=>d.id)).size===345,"Fotballboka: manglende eller duplikate fagavsnitt");
+check(allBookChapters.length===69,"Fotballboka: feil samlet kapitteltall");
+check(allBookChapters.reduce((n,c)=>n+c.diagrams.length,0)===123,"Fotballboka: feil samlet figurtall");
+check(allBookDetails.length===361&&new Set(allBookDetails.map(d=>d.id)).size===361,"Fotballboka: manglende eller duplikate fagavsnitt");
 // Every added book detail must have a review entry; new details cannot silently disappear.
 const coverage=readJson(join(root,"docs/football-book-tactical-coverage.json"));
 const detailIndex=new Map(allBookChapters.flatMap(c=>(c.sourceDetails||[]).map(d=>[d.id,{chapterId:c.id,title:d.title}])));
@@ -388,7 +391,7 @@ for(const [query,id] of [["Godfoten","method_eggen"],["Seirullo","method_seirull
   if(!id)continue;
   check(searchFootballBookEntries(searchable,query).some(hit=>hit.matching.some(d=>d.id===id)),query+": globalt søk finner ikke fagavsnitt");
 }
-for(const [query,id] of [["dynamisk overtall","v2_dynamic_superiority"],["pasningsskyggen","v2_cover_shadow"],["fjerdemann","v2_fourth_player"],["asymmetrisk oppbygging","v2_build_asymmetry"],["personorientert press","v2_press_personal"],["resirkulering","v2_progress_reset"],["cutback","v2_byline_cutback"],["blindside","v2_blindside_final"],["angrepsbølge","v2_repeat_attack"],["blokkhøyde","v2_six_defensive_modes"],["overlevering","v2_marking_transfer"],["offsidefelle","v2_offside_coordination"],["forsvar mot cutback","v2_defend_cutback"]]){
+for(const [query,id] of [["dynamisk overtall","v2_dynamic_superiority"],["pasningsskyggen","v2_cover_shadow"],["fjerdemann","v2_fourth_player"],["asymmetrisk oppbygging","v2_build_asymmetry"],["personorientert press","v2_press_personal"],["resirkulering","v2_progress_reset"],["cutback","v2_byline_cutback"],["blindside","v2_blindside_final"],["angrepsbølge","v2_repeat_attack"],["blokkhøyde","v2_six_defensive_modes"],["overlevering","v2_marking_transfer"],["offsidefelle","v2_offside_coordination"],["forsvar mot cutback","v2_defend_cutback"],["gjennombruddsvindu","v2_transition_window"],["returløp","v2_recovery_runs"],["offensiv markering","v2_rest_offensive_marking"],["kontring mot kontring","v2_double_transition"]]){
   check(searchFootballBookEntries(searchable,query).some(hit=>hit.matching.some(d=>d.id===id)),query+": globalt søk finner ikke nytt fagavsnitt");
 }
 check(searchFootballBookEntries(searchable,"Rosenborg").some(hit=>hit.c.id==="rosenborg"),"Globalt søk finner ikke klubb");
