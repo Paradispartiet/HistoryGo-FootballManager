@@ -1,6 +1,7 @@
 import { resolvePressEscapeEvidence } from "./football-live-tactical-exchange.js";
 import { opponentPressWorkload } from "./football-matchday-high-press-v6.js";
 import { tirednessOf } from "./football-substitutions.js";
+import { resolveLocalCounterOverload } from "./football-matchday-local-counter.js";
 
 // Kampmotor v6: own collective pressing versus an opponent's build-up.
 // The outcome of ONE linked chain is priced before period chance generation.
@@ -1423,7 +1424,7 @@ export function resolveOwnRegainTransition(session, route, outcome, regainCounte
   // solely from the explicit scenario cue. No player strength is inferred.
   const decision=cue.forwardAccess==="open"&&cue.forwardSupport==="available"
     ?"counterattack":"retain";
-  return {decision,basis:"authored_scenario_simulated_regain_not_observed",
+  const transition = {decision,basis:"authored_scenario_simulated_regain_not_observed",
     route,period,forwardAccess:cue.forwardAccess,forwardSupport:cue.forwardSupport,
     retentionAccess:cue.retentionAccess,supportPlayerId:support.playerId,
     runnerPlayerId:runner.playerId,extraRandomDraws:0,eventCount:1,
@@ -1431,6 +1432,17 @@ export function resolveOwnRegainTransition(session, route, outcome, regainCounte
       ?"Vi velger fremoverhandling etter kontrollert gjenvinning; rom og støtte er tilgjengelig i scenarioet."
       :"Vi beholder ballen via tilgjengelig støtte; gjennombruddsveien eller fremre støtte er stengt.",
       result:decision==="counterattack"?"simulated_available":"retained"}};
+  const localCounter=session.causalLocalCounterOverloadVersion===1
+    ? resolveLocalCounterOverload(session.lineupSnapshot,cue,transition) : null;
+  if(!localCounter)return transition;
+  const selected=localCounter.decision==="counterattack";
+  return {...transition,decision:localCounter.decision,
+    ...(selected?{runnerPlayerId:localCounter.selectedRunnerPlayerId}:{}),
+    localCounter,
+    step:{action:selected
+      ?"Vi velger en tilgjengelig fremre mottaker i det beskrevne kontringsovertallet."
+      :"Innhenting, markering eller stengte pasningsbaner fjerner fremre utvei; vi beholder ballen via støtte.",
+      result:selected?"simulated_available":"retained"}};
 }
 
 // One tactical decision within the existing collective press. No extra
