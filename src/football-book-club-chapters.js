@@ -2,6 +2,7 @@
 // Historical descriptions and sources are read from the canonical club
 // profiles. Illustrations are didactic diagrams, never reconstructed tracking.
 import { THEORY_CHAPTERS } from "./football-book-theory.js";
+import { BOOK_TOPIC_GROUPS, BOOK_RELATED_CHAPTERS } from "./football-book-navigation-v2.js";
 import { SPACE_V2_CHAPTERS } from "./football-book-space-v2.js";
 import { BUILD_V2_CHAPTERS } from "./football-book-build-v2.js";
 import { FINAL_THIRD_V2_CHAPTERS } from "./football-book-final-third-v2.js";
@@ -1125,7 +1126,7 @@ const NS="http://www.w3.org/2000/svg";
 function svg(tag,attrs,text){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!=null)e.textContent=text;return e;}
 function pitch(diagram){
   const s=svg("svg",{viewBox:"0 0 400 260",role:"img","aria-label":diagram.title+". "+diagram.note});
-  s.append(svg("rect",{x:4,y:4,width:392,height:252,rx:8,fill:"#355e46"}),svg("rect",{x:12,y:12,width:376,height:236,fill:"none",stroke:"#cbdacf"}),svg("path",{d:"M388 64H330V196H388 M388 103H367V157H388 M200 12V248",fill:"none",stroke:"#cbdacf",opacity:0.6}));
+  s.append(svg("rect",{x:4,y:4,width:392,height:252,rx:8,fill:"#355e46"}),svg("rect",{x:12,y:12,width:376,height:236,fill:"none",stroke:"#cbdacf"}),svg("path",{d:"M388 64H330V196H388 M388 103H367V157H388 M12 64H70V196H12 M12 103H33V157H12 M200 12V248",fill:"none",stroke:"#cbdacf",opacity:0.6}));
   const x=n=>12+n*3.76,y=n=>12+n*2.36;
   for(const [a,b,c,d] of diagram.arrows){
     const x1=x(a),y1=y(b),x2=x(c),y2=y(d),ang=Math.atan2(y2-y1,x2-x1);
@@ -1133,7 +1134,7 @@ function pitch(diagram){
   }
   for(const [a,b,label,side] of diagram.players){
     s.append(svg("circle",{cx:x(a),cy:y(b),r:9,fill:side==="a"?"#2446a1":"#eeeeee",stroke:side==="a"?"#fff":"#b93a3a","stroke-width":1.8}),
-      svg("text",{x:x(a),y:y(b)+20,"font-size":10,"text-anchor":"middle",fill:"#fff",stroke:"#355e46","stroke-width":2,"paint-order":"stroke"},label));
+      svg("text",{x:Math.max(15,Math.min(385,x(a))),y:b>87?y(b)-14:y(b)+20,"font-size":10,"text-anchor":a<17?"start":a>83?"end":"middle",fill:"#fff",stroke:"#355e46","stroke-width":2,"paint-order":"stroke"},label));
   }
   return s;
 }
@@ -1189,6 +1190,7 @@ function initWholeBookSearch(){
     button.addEventListener("click",()=>{panel.open=true;panel.querySelector("summary").scrollIntoView({block:"start"});panel.querySelector("summary").focus({preventScroll:true});});
     nav.append(button);
   }
+  initTopicNavigation(root,nav);
   const render=()=>{
     results.replaceChildren();
     if(!input.value.trim()){status.textContent=bookEntries.length+" kapitler · søk etter emne, spiller eller trener";return;}
@@ -1209,6 +1211,40 @@ function initWholeBookSearch(){
     if(!hits.length)status.textContent+=" · Prøv et annet søkeord.";
   };
   input.addEventListener("input",render);render();
+}
+function initTopicNavigation(root,nav){
+  if(!nav)return;
+  const byId=new Map(bookEntries.map(entry=>[entry.c.id,entry]));
+  const panel=el("details",null,"book-chapter-toc");
+  panel.append(el("summary","Bla etter fagområde"));
+  const label=el("label","Velg fagområde"),select=el("select"),list=el("ul");
+  select.id="footballBookTopicSelect";label.htmlFor=select.id;
+  for(const g of BOOK_TOPIC_GROUPS){
+    const available=g.chapterIds.filter(id=>byId.has(id));
+    if(!available.length)continue;
+    const option=el("option",g.title+" ("+available.length+")");option.value=g.id;select.append(option);
+  }
+  const render=()=>{
+    list.replaceChildren();
+    const group=BOOK_TOPIC_GROUPS.find(g=>g.id===select.value);
+    for(const id of group?.chapterIds||[]){
+      const entry=byId.get(id);if(!entry)continue;
+      const item=el("li"),button=el("button",(entry.c.name?entry.c.name+" – ":"")+entry.c.title);button.type="button";
+      button.addEventListener("click",()=>jumpToBookEntry(entry));item.append(button);list.append(item);
+    }
+  };
+  select.addEventListener("change",render);panel.append(label,select,list);nav.after(panel);render();
+  for(const [id,related] of Object.entries(BOOK_RELATED_CHAPTERS)){
+    const entry=byId.get(id);if(!entry)continue;
+    const links=el("details",null,"book-chapter-toc"),items=el("ul");
+    links.append(el("summary","Les også – beslektede kapitler"));
+    for(const otherId of related){
+      const other=byId.get(otherId);if(!other)continue;
+      const li=el("li"),button=el("button",other.c.title);button.type="button";
+      button.addEventListener("click",()=>jumpToBookEntry(other));li.append(button);items.append(li);
+    }
+    links.append(items);entry.node.append(links);
+  }
 }
 function theoryCard(chapter,principles,clubs,roles=[]){
   const section=el("details",null,"club-book-chapter");
@@ -1240,8 +1276,8 @@ function theoryCard(chapter,principles,clubs,roles=[]){
   for(const d of chapter.diagrams)section.append(figure(d));
   section.append(el("h5","Taktisk dilemma"),el("p",chapter.dilemma),el("h5","I spillet"),el("p",chapter.manager),el("h5","Treningsøvelse"),el("p",chapter.practice),el("h5","Klubbeksempler"));
   const examples=el("ul");for(const id of chapter.clubs){const c=clubs.find(c=>c.id===id);if(!c)continue;const button=el("button",c.name+" – "+c.title);button.type="button";button.addEventListener("click",()=>{const root=document.getElementById("footballBookClubChapters"),node=document.getElementById("club-book-"+id);if(!root||!node)return;root.open=true;const input=root.querySelector("input");if(input){input.value="";input.dispatchEvent(new Event("input"));}node.open=true;node.scrollIntoView({block:"start"});node.querySelector("summary")?.focus({preventScroll:true});});const li=el("li");li.append(button);examples.append(li);}
-  section.append(examples,el("h5","Grunnlag i Fotballboka"));
-  const list=el("ul");for(const id of chapter.principles){const p=principles.find(p=>p.id===id);if(!p)continue;const li=el("li");li.append(el("strong",p.title),el("p",p.handbookText));list.append(li);}section.append(list);if(chapter.sources?.length){section.append(el("h5","Kilder"));const sourceList=el("ul");for(const source of chapter.sources){const li=el("li"),link=el("a",source.title);link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";li.append(link);sourceList.append(li);}section.append(sourceList);}return section;
+  section.append(examples);
+  const list=el("ul");for(const id of chapter.principles){const p=principles.find(p=>p.id===id);if(!p)continue;const li=el("li");li.append(el("strong",p.title),el("p",p.handbookText));list.append(li);}if(chapter.id.startsWith("v2_")){const original=el("details",null,"book-chapter-toc");original.append(el("summary","Grunnlag i originalboka"),list);section.append(original);}else{section.append(el("h5","Grunnlag i Fotballboka"),list);}if(chapter.sources?.length){section.append(el("h5","Kilder"));const sourceList=el("ul");for(const source of chapter.sources){const li=el("li"),link=el("a",source.title);link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";li.append(link);sourceList.append(li);}section.append(sourceList);}return section;
 }
 async function initTheory(clubs){
   const root=document.getElementById("footballBookTheory");if(!root)return;
