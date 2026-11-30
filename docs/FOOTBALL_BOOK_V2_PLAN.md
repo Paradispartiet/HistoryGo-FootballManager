@@ -13,7 +13,7 @@ Mål: gjøre boka til et selvstendig, systematisk fotballfaglig grunnlag før vi
 | 5 | Offensiv og defensiv overgang, kontring mot kontring, restforsvar | Fire nye kapitler skrevet; CI gjenstår |
 | 6 | Dødballer: varianter, roller, første kontakt, andreball og sikring | Fire nye kapitler skrevet; CI gjenstår |
 | 7 | Dynamisk formasjonslære og taktiske matchups | Fire nye kapitler skrevet; CI gjenstår |
-| 8 | Kampstyring, bytter, stilling, undertall og risiko | Planlagt |
+| 8 | Kampstyring, bytter, stilling, undertall og risiko | Fire nye kapitler skrevet; CI gjenstår |
 | 9 | Kampanalyse, treningskobling og samlet prinsippregister | Planlagt |
 
 Arbeidsmåte for hvert tema: gjennomgå eksisterende bokstoff først, avgrens nye prinsipper, bruk relevante kilder og egne faglige synteser, forklar handling og motgrep, illustrer konkrete situasjoner og knytt til øvelse. Registrer nye fagavsnitt i taktisk dekningsregister som pending inntil motorevidens er kontrollert. Ikke sett mekaniske vekter på en redaksjonell forklaring.
@@ -47,3 +47,7 @@ Fire kapitler, 16 fagavsnitt og åtte figurer: offensive cornervarianter, defens
 ## Bolk 7
 
 Fire kapitler, 16 fagavsnitt og åtte figurer: bakre firer, smale systemer, treer- og femmerbakke, dynamiske faseformer og formasjonsdueller. Samlet 77 kapitler, 393 fagavsnitt og 139 figurer ved integrasjon av bolk 1–7. Kildegrunnlag: verifiserte FIFA Training Centre og UEFA-analyser, med skjematiske modeller som redaksjonell syntese. Ingen motorregler eller spillerdata endret. Neste bolk er kampstyring og taktiske motgrep.
+
+## Bolk 8
+
+Fire kapitler, 16 fagavsnitt og åtte figurer: kampdiagnose, taktiske motgrep, stillingsstyring, bytter og numerisk ubalanse. Samlet 81 kapitler, 409 fagavsnitt og 147 figurer ved integrasjon av bolk 1–8. Kildegrunnlag: UEFA-tekniske analyser, FIFA Training Centre og IFAB regel 3. Nye kapitler er redaksjonell syntese; ingen motorregler endret. Neste bolk er kampanalyse og samlet prinsippregister.
