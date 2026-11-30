@@ -22,8 +22,8 @@ export const TRANSITIONS_V2_CHAPTERS = [
       {
         "id": "v2_regain_control",
         "title": "Ballvinning – kontroll før akselerasjon",
-        "text": "Skill mellom en kontrollert avskjæring, en takling som etterlater ballen løs, og en keeperredning som gir sikker kontroll. Første spiller kan føre eller spille frem hvis han har oversikt og rom, men en berøring bort fra press eller støttepasning kan være nødvendig. Medspillere må raskt bytte fra forsvarsoppgaver til spillbarhet uten å anta at ballen allerede er vunnet.",
-        "source": "Faglig tillegg – redaksjonell syntese. FIFA Training Centre: Recognising opportunities for attacking transitions – https://www.fifatrainingcentre.com/en/practice/elite-sessions/transition-to-attacking/recognising-opportunities-for-attacking-transitions.php"
+        "text": "Skill mellom en kontrollert avskjæring, en takling som etterlater ballen løs, og en keeperredning som gir sikker kontroll. Første spiller kan føre eller spille frem hvis han har oversikt og rom, men en berøring bort fra press eller støttepasning kan være nødvendig. Medspillere må raskt bytte fra forsvarsoppgaver til spillbarhet uten å anta at ballen allerede er vunnet. Restangrep er den komplementære forberedelsen før ballvinning: én eller flere spillere kan beholde en gunstig utgangsposisjon mens laget forsvarer. En bred, høy utspiller kan tvinge motstanderen til å holde sikring tilbake. Prisen er mindre lokal forsvarsdekning; laget må kompensere og ha en faktisk pasningsvei etter gjenvinning. Frankrikes bruk av Mbappé i VM 2022 er et dokumentert eksempel, ikke en universell regel.",
+        "source": "Faglig tillegg – redaksjonell syntese. FIFA Training Centre: Recognising opportunities for attacking transitions – https://www.fifatrainingcentre.com/en/practice/elite-sessions/transition-to-attacking/recognising-opportunities-for-attacking-transitions.php; FIFA – Frankrikes restangrep, analyse publisert 28.05.2026 – https://www.fifatrainingcentre.com/en/game/game-analysis/world-class-tactics/france-rest-attack-enhances-counter-attacking-efficiency.php"
       },
       {
         "id": "v2_first_touch_transition",
@@ -126,6 +126,10 @@ export const TRANSITIONS_V2_CHAPTERS = [
       {
         "title": "FIFA Training Centre – Opening space on the counter-attack",
         "url": "https://www.fifatrainingcentre.com/en/practice/elite-sessions/transition-to-attacking/opening-space-on-the-counter-attack.php"
+      },
+      {
+        "title": "FIFA – France: Rest attack enhances counter-attacking efficiency",
+        "url": "https://www.fifatrainingcentre.com/en/game/game-analysis/world-class-tactics/france-rest-attack-enhances-counter-attacking-efficiency.php"
       }
     ]
   },
