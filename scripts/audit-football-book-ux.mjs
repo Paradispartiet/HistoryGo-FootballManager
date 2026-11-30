@@ -423,7 +423,7 @@ for(const [id,related] of Object.entries(BOOK_RELATED_CHAPTERS)){
   check(groupedChapters.includes(id)&&new Set(related).size===related.length&&related.every(x=>x!==id&&groupedChapters.includes(x)),id+": ugyldig kryssreferanse");
 }
 check(detailRenderer.includes("initTopicNavigation(root,nav)")&&detailRenderer.includes("jumpToBookEntry(other)")&&detailRenderer.includes("Grunnlag i originalboka"),"Boknavigasjon: renderer mangler");
-const exactDetailText=allBookDetails.map(d=>d.text.trim().replace(/\\s+/g," "));
+const exactDetailText=allBookDetails.map(d=>d.text.trim().replace(/\s+/g," "));
 check(new Set(exactDetailText).size===exactDetailText.length,"Fotballboka: identiske avsnittstekster");
 for(const [id,phrase] of [["v2_regain_control","Restangrep"],["v2_throw_triangle","femsekunders nedtelling"],["v2_goal_kick_restart","corner til motstanderen"],["v2_penalty_decisions","utilsiktet umiddelbar dobbeltberøring"],["v2_substitution_timing","ti sekunder"]]){
   check(allBookDetails.find(d=>d.id===id)?.text.includes(phrase),id+": faglig presisering mangler");
