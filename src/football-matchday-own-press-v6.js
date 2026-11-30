@@ -1394,6 +1394,45 @@ function resolveRegainCounterpress(session, shape, profile, pressResult, pressPr
   };
 }
 
+// A controlled simulated regain already belongs to the press phase.
+// Explicit, period-scoped authored cues describe available routes, not
+// historical opponent tracking. Never infer space from formation or fit.
+// No roll and no new xG: the existing regain price is retained for a
+// forward attempt or removed when the safe choice is to keep possession.
+export function resolveOwnRegainTransition(session, route, outcome, regainCounterpress) {
+  if (session?.causalOwnRegainTransitionVersion !== 1 || outcome !== "regain" ||
+      !hasVerifiedLineup(session.lineupSnapshot) || session.lineupSnapshot.length !== 11) return null;
+  const shape=session.opponent?.tacticalBehaviour;
+  if (shape?.counterpressAfterLoss === "ball_near_collective" &&
+      regainCounterpress?.status !== "released") return null;
+  const cue=shape?.ownRegainTransition;
+  const period=Array.isArray(session.timeline)?session.timeline.length:0;
+  if (cue?.basis !== "authored_scenario" || cue.evidence !== "supported" ||
+      cue.route !== route || cue.period !== period ||
+      !["open","closed"].includes(cue.forwardAccess) ||
+      !["available","blocked"].includes(cue.forwardSupport) ||
+      cue.retentionAccess !== "available" ||
+      typeof cue.supportPlayerId !== "string" || typeof cue.runnerPlayerId !== "string" ||
+      cue.supportPlayerId === cue.runnerPlayerId) return null;
+  const support=session.lineupSnapshot.find(p=>p.playerId===cue.supportPlayerId);
+  const runner=session.lineupSnapshot.find(p=>p.playerId===cue.runnerPlayerId);
+  if (!support || !runner ||
+      !["DM","CM","AM","LB","RB","WB"].includes(support.position) ||
+      !["ST","LW","RW","AM"].includes(runner.position)) return null;
+  // Known selected roles are not a proof of spatial access; that comes
+  // solely from the explicit scenario cue. No player strength is inferred.
+  const decision=cue.forwardAccess==="open"&&cue.forwardSupport==="available"
+    ?"counterattack":"retain";
+  return {decision,basis:"authored_scenario_simulated_regain_not_observed",
+    route,period,forwardAccess:cue.forwardAccess,forwardSupport:cue.forwardSupport,
+    retentionAccess:cue.retentionAccess,supportPlayerId:support.playerId,
+    runnerPlayerId:runner.playerId,extraRandomDraws:0,eventCount:1,
+    step:{action:decision==="counterattack"
+      ?"Vi velger fremoverhandling etter kontrollert gjenvinning; rom og støtte er tilgjengelig i scenarioet."
+      :"Vi beholder ballen via tilgjengelig støtte; gjennombruddsveien eller fremre støtte er stengt.",
+      result:decision==="counterattack"?"simulated_available":"retained"}};
+}
+
 // One tactical decision within the existing collective press. No extra
 // draw, spatial claim or individual skill inferred from an assigned role.
 export function resolveFirstDefenderDecision(session, route, counter, escapeEvidence, players, cover, targetFlank, pressProbability, containment) {
@@ -1937,7 +1976,9 @@ export function resolveOwnPressAgainstOpponent(session, {
   const secondBallRelease = secondBallReleaseFor(session, directSecondBall);
   const releasedAttack = ["released", "wide_reply"].includes(
     secondBallRelease?.status);
-  const chanceSide = (regained && !regainLost) || releasedAttack ? "for" :
+  const ownRegainTransition = resolveOwnRegainTransition(session, route, outcome, regainCounterpress);
+  const retainedPossession = ownRegainTransition?.decision === "retain";
+  const chanceSide = (regained && !regainLost && !retainedPossession) || releasedAttack ? "for" :
     outcome === "escaped" ? "against" : null;
   // This REPLACES the route-neutral terminal risk; the existing phase still
   // pays exactly one xG delta before chance generation. Older saved matches,
@@ -2011,7 +2052,7 @@ export function resolveOwnPressAgainstOpponent(session, {
     probability: round3(pressProbability),
     containmentProbability: round3(containment),
     routeCoverAdjustment: round3(appliedCover.adjustment),
-    xgDeltaFor: regainLost ? 0 : regained ? config.xgFor :
+    xgDeltaFor: regainLost || retainedPossession ? 0 : regained ? config.xgFor :
       releasedAttack ? secondBallRelease.xgDeltaFor : 0,
     // The terminal outcome owns this single risk; no separate bonus for
     // stage two or for each player in the pressing unit.
@@ -2074,9 +2115,11 @@ export function resolveOwnPressAgainstOpponent(session, {
           ? " I simuleringen stopper motpresset støttepasningen, og ingen alternativ utvei er verifisert."
           : "") +
       (appliedCover.triangle?.status==="misaligned" && !regained ? " Sikringsspillerne rekker frem, men oppfyller ikke scenarioets krav til forsvarstriangelet." : "") +
+      (ownRegainTransition ? " " + ownRegainTransition.step.action : "") +
       (terminalFinish ? " " + terminalFinish.explanation : "") +
       (keeperModel && !regained ? " Keeperens deltakelse gir motstanderen en ekstra oppspillsspiller; sentral sikring og bakrom må dekkes samtidig." : "")),
-    steps: regainCounterpress ? [...steps, ...regainCounterpress.steps.slice(1)] : steps,
+    steps: [...steps, ...(regainCounterpress ? regainCounterpress.steps.slice(1) : []),
+      ...(ownRegainTransition ? [ownRegainTransition.step] : [])],
     counterplay: counterplay && directSecondBall
       ? { ...counterplay, directSecondBall } : counterplay,
     evidence: {
@@ -2104,6 +2147,7 @@ export function resolveOwnPressAgainstOpponent(session, {
       ...(directSecondBall ? { directSecondBall } : {}),
       ...(secondBallRelease ? { secondBallRelease } : {}),
       ...(regainCounterpress ? { regainCounterpress } : {}),
+      ...(ownRegainTransition ? { ownRegainTransition } : {}),
       ...(terminalFinish ? { terminalFinish } : {}),
       ...(pricedRoute ? { terminalChanceQuality: {
         basis: "bounded_game_heuristic_not_observed",
