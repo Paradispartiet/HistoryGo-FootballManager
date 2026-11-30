@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3).",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4).",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -4021,6 +4021,150 @@
       "id": "v2_repeat_attack",
       "chapterId": "v2_second_waves",
       "title": "Gjentatt angrepsbølge eller reorganisering",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_six_defensive_modes",
+      "chapterId": "v2_defensive_blocks",
+      "title": "Seks kombinasjoner av press og blokk",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_compact_dimensions",
+      "chapterId": "v2_defensive_blocks",
+      "title": "Vertikal og horisontal kompakthet",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_midblock_control",
+      "chapterId": "v2_defensive_blocks",
+      "title": "Midtblokk – styre fremdrift og velge pressøyeblikk",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_lowblock_control",
+      "chapterId": "v2_defensive_blocks",
+      "title": "Lav blokk – beskytte mål uten å bli passiv",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_collective_trigger",
+      "chapterId": "v2_collective_press",
+      "title": "Pressutløsere – signal og kollektiv beredskap",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_press_trap_direction",
+      "chapterId": "v2_collective_press",
+      "title": "Pressfelle – invitere og stenge en utvei",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_press_cover_shadow",
+      "chapterId": "v2_collective_press",
+      "title": "Buet pressløp og pasningsskygge",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_broken_press_recovery",
+      "chapterId": "v2_collective_press",
+      "title": "Brutt press – ny førsteforsvarer og reorganisering",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_marking_transfer",
+      "chapterId": "v2_marking_and_line",
+      "title": "Overlevering av markeringsansvar",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_line_depth",
+      "chapterId": "v2_marking_and_line",
+      "title": "Forsvarslinjens valg – støte, holde eller falle",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_offside_coordination",
+      "chapterId": "v2_marking_and_line",
+      "title": "Offsidefelle – timing og kollektiv risiko",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_keeper_line",
+      "chapterId": "v2_marking_and_line",
+      "title": "Keeper og forsvarslinje – rommet bak stopperne",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_defend_switch",
+      "chapterId": "v2_defend_final_third",
+      "title": "Forsvar mot spillvending – forskyvning og motsatt side",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_defend_cross",
+      "chapterId": "v2_defend_final_third",
+      "title": "Innleggsforsvar – leverandør, målrom og løpere",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_defend_cutback",
+      "chapterId": "v2_defend_final_third",
+      "title": "Forsvar mot cutback – skjerm den bakre pasningsvinkelen",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_defend_clearance",
+      "chapterId": "v2_defend_final_third",
+      "title": "Klarering, andreball og kollektivt steg ut",
       "status": "pending",
       "evidence": [],
       "implemented": "",
