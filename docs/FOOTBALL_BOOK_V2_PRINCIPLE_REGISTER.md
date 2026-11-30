@@ -317,3 +317,23 @@ Klubbeksempler har kapittelreferanser; deres historiske kilder og tolkninger lig
 Det separate [motorregisteret](football-book-tactical-coverage.json) er fasit for gjeldende vurderingsstatus. Ved opprettelse av denne grenen: partial: 119, explanatory: 127, unverified: 41, pending: 138. Dette er avsnittsstatus, ikke prosent av ferdig motor. Nye avsnitt er `pending` til konkret kode, scenarioer og tester er kontrollert. Historiske eller pedagogiske avsnitt kan være forklarende uten egen motorregel. Før motorarbeid bør alle kilder og nye avsnitt vurderes på nytt, overlapper mellom gammel og ny bok identifiseres og mangler prioriteres. Ikke anta posisjonsdata, ferdighetsdata eller empirisk xG som ikke finnes. Unngå parallelle effekter for samme hendelse.
 
 Maskinlesbar indeks: [football-book-principle-index-v2.json](football-book-principle-index-v2.json).
+
+## Supplerende fordypning etter kvalitetskontroll
+
+### Keeper og forsvarer fordeler rom; avslutter leser motvalget
+
+- Situasjon: Gjennomspill eller avslutningsmulighet nær mål.
+- Handling: Vurder kontroll, forsvarerens påvirkning, keeperens rekkevidde og avslutterens reelle alternativer.
+- Motgrep/risiko: Lobb, pasning, ny berøring eller forsvarer som henter inn.
+- Observer: Lovlig inngrep eller ett registrert skuddutfall med eventuell faktisk retur.
+- Fagreferanse: `v2_keeper_duel_read`
+
+### Lovlig igangsetting før taktisk handling
+
+- Situasjon: Avspark eller avbrudd med droppball.
+- Handling: Avklar regelutgave, mottaker, sted og ball i spill før neste handlingsvalg.
+- Motgrep/risiko: Motstander kan presse når ballen er i spill; ulovlig start kan kreve ny igangsetting.
+- Observer: Regelriktig restart, kontrollert første handling og intet automatisk sjansetillegg.
+- Fagreferanse: `v2_dropped_ball_law`
+
+Oppdatert omfang: 87 kapitler, 433 fagavsnitt, 159 figurer og 38 redaksjonelle arbeidsprinsipper. Tidligere tall ovenfor beskriver bolk 1–9 før supplering.
