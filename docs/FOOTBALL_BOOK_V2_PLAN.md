@@ -1,0 +1,25 @@
+# Fotballboka 2.0 – redaksjonell utviklingsplan
+
+Mål: gjøre boka til et selvstendig, systematisk fotballfaglig grunnlag før videre implementering av taktiske motorregler. Behold originalstoff, eksisterende kapitler og figurer. Nye faglige tillegg skal skilles fra originalmanuset og ha kildegrunnlag. Historiske case er ikke automatiske motorregler.
+
+## Arbeidsbolker
+
+| Bolk | Tema | Status |
+|---|---|---|
+| 1 | Rom, korridorer, overtall, pasningsskygge og samordnede bevegelser | Fire nye kapitler skrevet; CI gjenstår |
+| 2 | Oppbygging og progresjon mot forskjellige pressstrukturer | Planlagt |
+| 3 | Siste tredjedel: lav blokk, halvrom, cutbacks, boksokkupasjon, returer | Planlagt |
+| 4 | Kollektivt forsvar: press/blokkhøyde, kompakt struktur, linje, overlevering og motgrep | Planlagt |
+| 5 | Offensiv og defensiv overgang, kontring mot kontring, restforsvar | Planlagt |
+| 6 | Dødballer: varianter, roller, første kontakt, andreball og sikring | Planlagt |
+| 7 | Dynamisk formasjonslære og taktiske matchups | Planlagt |
+| 8 | Kampstyring, bytter, stilling, undertall og risiko | Planlagt |
+| 9 | Kampanalyse, treningskobling og samlet prinsippregister | Planlagt |
+
+Arbeidsmåte for hvert tema: gjennomgå eksisterende bokstoff først, avgrens nye prinsipper, bruk relevante kilder og egne faglige synteser, forklar handling og motgrep, illustrer konkrete situasjoner og knytt til øvelse. Registrer nye fagavsnitt i taktisk dekningsregister som pending inntil motorevidens er kontrollert. Ikke sett mekaniske vekter på en redaksjonell forklaring.
+
+## Bolk 1
+
+Fire nye kapitler, 14 fagavsnitt, åtte skjematiske figurer. Totalt 53 kapitler, 301 registrerte fagavsnitt og 91 figurer ved integrasjon. Ingen eksisterende bokkapitler eller motorregler endret. Nytt stoff er en redaksjonell syntese, ikke påstått originalmanus. Figurene er pedagogiske situasjoner og ikke trackingdata.
+
+Før neste bolk: bekreft at kapittelregister, søk og nettleservisning fungerer, og at tidligere innhold er uendret. Oppdater planen etter faglig vurdering; dette er ikke en påstand om komplett taktisk dekning.
