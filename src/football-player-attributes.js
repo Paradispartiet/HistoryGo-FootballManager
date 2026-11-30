@@ -11,16 +11,18 @@ import {
 } from "./football-player-source-claims-p2.js";
 import {
   applySourceDepthClaims,
-  applySourceDepthClaimsToPlayer
+  applySourceDepthClaimsToPlayer,
+  applySourceDepthAdditions,
+  applySourceDepthAdditionsToPlayer
 } from "./football-player-source-claims-depth.js";
 
 // Precedence er provenance, ikke kvalitetsscore: P1 først, så P2, så senere
-// source-depth. Hvert nyere lag fyller bare tomme styrkelister og kan derfor
-// aldri overstyre et eldre, allerede kildebelagt claim.
+// source-depth fyller tomme styrkelister; eksplisitte tillegg kan kun
+// utvide en eksisterende styrkeliste, aldri overstyre tidligere claims.
 const applySourceClaims = (players) =>
-  applySourceDepthClaims(applyP2SourceClaims(applyP1SourceClaims(players)));
+  applySourceDepthAdditions(applySourceDepthClaims(applyP2SourceClaims(applyP1SourceClaims(players))));
 const applySourceClaimsToPlayer = (player) =>
-  applySourceDepthClaimsToPlayer(applyP2SourceClaimsToPlayer(applyP1SourceClaimsToPlayer(player)));
+  applySourceDepthAdditionsToPlayer(applySourceDepthClaimsToPlayer(applyP2SourceClaimsToPlayer(applyP1SourceClaimsToPlayer(player))));
 
 export const PLAYER_ATTRIBUTES_VERSION = base.PLAYER_ATTRIBUTES_VERSION;
 export const ATTRIBUTE_SCALE = base.ATTRIBUTE_SCALE;
