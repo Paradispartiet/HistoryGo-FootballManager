@@ -5,6 +5,7 @@ import { THEORY_CHAPTERS } from "./football-book-theory.js";
 import { SPACE_V2_CHAPTERS } from "./football-book-space-v2.js";
 import { BUILD_V2_CHAPTERS } from "./football-book-build-v2.js";
 import { FINAL_THIRD_V2_CHAPTERS } from "./football-book-final-third-v2.js";
+import { DEFENCE_V2_CHAPTERS } from "./football-book-defence-v2.js";
 import { SCHOOL_CHAPTERS } from "./football-book-schools.js";
 import { ROLE_CHAPTERS } from "./football-book-roles.js";
 import { PHASE_CHAPTERS } from "./football-book-phases.js";
@@ -1252,7 +1253,7 @@ async function initTheory(clubs){
     const filter=()=>{const q=search.value.trim().toLocaleLowerCase("nb");let count=0;for(const {c,node} of cards){node.hidden=!(c.title+" "+(c.era||"")+" "+c.concept+" "+c.dilemma+" "+(c.sourceDetails||[]).map(detail=>detail.title+" "+detail.text+" "+detail.source).join(" ")+" "+(c.roles||[]).map(entry=>(roles.find(r=>r.id===entry.id)?.name||entry.id)+" "+entry.description).join(" ")).toLocaleLowerCase("nb").includes(q);if(!node.hidden)count++;}status.textContent=count+" av "+cards.length+" "+label+(!principles.length?" · grunntekster utilgjengelige":"");};
     search.addEventListener("input",filter);filter();
   };
-  renderSection(root,[...THEORY_CHAPTERS,...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS],"teorikapitler");
+  renderSection(root,[...THEORY_CHAPTERS,...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS],"teorikapitler");
   renderSection(document.getElementById("footballBookSchools"),SCHOOL_CHAPTERS,"fotballskoler");
   renderSection(document.getElementById("footballBookRoles"),ROLE_CHAPTERS,"rollekapitler");
   renderSection(document.getElementById("footballBookPhases"),PHASE_CHAPTERS,"kampfaser");
