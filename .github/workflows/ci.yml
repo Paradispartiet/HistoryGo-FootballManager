@@ -5,6 +5,7 @@ name: CI
 # the full suite. Pages builds and deploys separately on main.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * 0"
@@ -45,7 +46,254 @@ jobs:
         id: scope
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/classify-player-ci.mjs
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          if [[ "$PR_DRAFT" == "true" ]] &&
+             changed=$(git diff --name-only --no-renames "$PR_BASE_SHA" HEAD) &&
+             [[ -n "$changed" ]] &&
+             ! grep -Ev '^(docs/(FOOTBALL_BOOK_V2_[A-Z_]+\.md|football-book-[a-z0-9-]+\.json)|src/football-book-[a-z0-9-]+\.js|scripts/audit-football-book-ux\.mjs)
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Fotballboka draft
+        if: steps.scope.outputs.lane == 'book-draft'
+        run: |
+          npm run audit:football-book-knowledge
+          npm run audit:football-book-ux
+
+      - name: Player claim validation (each player)
+        if: steps.scope.outputs.lane == 'player' || steps.scope.outputs.lane == 'group'
+        run: |
+          npm run audit:source-depth-claims
+          node scripts/audit-p1-source-claims.mjs
+          npm run audit:p2-source-claims
+          npm run audit:attributes
+          node scripts/audit-eliteserien-player-strength-coverage.mjs --check
+
+      - name: Batch validation (five or more new players)
+        if: steps.scope.outputs.lane == 'group'
+        run: |
+          npm run sim:player-attributes
+          npm run sim:club-squad
+          npm run sim:mini-season
+
+      - name: Typecheck TypeScript engine
+        if: steps.scope.outputs.lane == 'full'
+        run: npm run typecheck
+
+      - name: Build TypeScript engine
+        if: steps.scope.outputs.lane == 'full'
+        run: npm run build
+
+      - name: Audit Pages artifact
+        if: steps.scope.outputs.lane == 'full'
+        run: |
+          npm run stage:pages
+          npm run audit:pages-artifact
+
+      - name: Data audits
+        if: steps.scope.outputs.lane == 'full'
+        run: |
+          npm run audit:knowledge
+          npm run audit:ci-coverage
+          npm run audit:product-status
+          npm run audit:clubs
+          npm run audit:club-heritage
+          npm run audit:import-club-heritage
+          npm run audit:nff-squad
+          node scripts/sync-club-affiliations.mjs
+          npm run audit:football-book-knowledge
+          npm run audit:football-book-ux
+          npm run audit:scenarios
+          npm run audit:hg-football
+          npm run audit:hg-historical-fit
+          npm run audit:hg-coach-context
+          npm run audit:hg-formation-knowledge
+          npm run audit:historical-opponents
+          npm run audit:tournaments
+          npm run audit:tactics
+          npm run audit:attributes
+          npm run audit:p2-source-claims
+          npm run audit:source-depth-claims
+          node scripts/audit-eliteserien-player-strength-coverage.mjs --check
+          node scripts/audit-p1-source-claims.mjs
+
+      - name: UI-/flyt-vakter
+        if: steps.scope.outputs.lane == 'full'
+        run: |
+          node --check scripts/cleanup-merged-branches.mjs
+          npm run check:syntax
+          npm run check:dom-ids
+          npm run audit:flow
+          npm run audit:dead-ends
+          npm run audit:manager-shell-v3
+          npm run audit:manager-office-inbox-v1
+          npm run audit:manager-training-scene-v2
+          npm run audit:manager-training-exercise-design-v1
+          npm run audit:manager-club-operations-v1
+          npm run audit:manager-club-organization-v1
+          npm run audit:manager-matchday-scene-v1
+          npm run audit:manager-match-calendar-v1
+          npm run audit:manager-post-match-analysis-v1
+          npm run audit:manager-squad-tactics-scene-v2
+          npm run audit:manager-scouting-workspace-v1
+          npm run audit:manager-recruitment-v1
+          npm run audit:manager-calendar-v1
+          npm run audit:manager-club-communication-v2
+          npm run audit:manager-club-communication-v3
+          npm run audit:manager-staff-roster-v1
+          npm run audit:eliteserien-staff-coverage
+          npm run audit:defensive-marking-coverage
+          npm run audit:manager-visual-identity-v1
+          npm run audit:manager-legacy-cleanup-v1
+          node scripts/audit-manager-football-learning-loop-v1.mjs
+
+      - name: Simuleringer (motorer ende-til-ende)
+        if: steps.scope.outputs.lane == 'full'
+        run: |
+          npm run sim:matchday
+          npm run sim:high-press-v6
+          npm run audit:meeting-forward-league-coverage
+          npm run sim:turnovers-v6
+          npm run sim:compact-block-v6
+          npm run sim:own-press-v6
+          npm run sim:v7-defensive-matrix
+          npm run sim:v7-opponent-adaptation
+          npm run sim:v7-2-outlet-selection
+          npm run sim:v7-3-phase-counterplay
+          npm run sim:v7-4-manager-counter
+          npm run sim:v7-4-manager-tradeoff
+          npm run sim:game-control-v6
+          npm run sim:v6-historical-matrix
+          npm run sim:real-role-formation-matrix
+          npm run sim:v6-lineup-sensitivity
+          npm run sim:mini-season
+          npm run sim:tournament
+          npm run sim:match-plan
+          npm run sim:pitch-layout
+          npm run sim:training-week
+          npm run sim:training-plan
+          npm run sim:individual-training
+          npm run sim:player-weaknesses
+          npm run sim:player-attributes
+          npm run sim:sourced-player-team-fit
+          npm run sim:formation-matchup
+          npm run sim:suggested-setups
+          npm run sim:training-programs
+          npm run sim:off-pitch
+          npm run sim:inbox
+          npm run sim:club-week
+          npm run sim:role-learning
+          npm run sim:staff-identity
+          npm run sim:manager-flow-ui
+          npm run sim:manager-ground-flow-v1
+          npm run sim:manager-season-scene-v1
+          npm run sim:manager-office-inbox-v1
+          npm run sim:manager-training-scene-v2
+          npm run sim:manager-training-exercise-design-v1
+          npm run sim:manager-club-organization-v1
+          npm run sim:manager-matchday-scene-v1
+          npm run sim:manager-match-calendar-v1
+          npm run sim:manager-post-match-analysis-v1
+          npm run sim:manager-squad-tactics-scene-v2
+          npm run sim:manager-scouting-workspace-v1
+          npm run sim:manager-recruitment-v1
+          npm run sim:manager-calendar-v1
+          npm run sim:manager-club-communication-v2
+          npm run sim:manager-club-communication-v3
+          npm run sim:manager-staff-roster-v1
+          npm run sim:manager-visual-identity-v1
+          npm run sim:manager-legacy-cleanup-v1
+          node scripts/simulate-manager-football-learning-loop-v1.mjs
+          npm run sim:role-familiarity
+          npm run sim:league-season
+          npm run sim:meeting-forward-real-lineups
+          npm run sim:league-marking-real-lineups
+          npm run sim:mode-isolation
+          npm run sim:player-identity-migration
+          npm run sim:first-time
+          npm run sim:first-run-real-seed
+          npm run sim:first-run-football-book-qa
+          npm run sim:player-stats
+          npm run sim:substitutions
+          npm run sim:player-condition
+          npm run sim:medical-rehabilitation-v2
+          npm run sim:scenarios
+          npm run sim:season-review
+          npm run sim:federation-verdict
+          npm run sim:league-playoff
+          npm run sim:club-selection
+          npm run sim:club-tradition
+          npm run sim:club-squad
+
+      - name: Installer Chromium for nettleservakter
+        if: steps.scope.outputs.lane == 'full'
+        run: npx playwright install --with-deps chromium
+
+      # Complete 30-round UI seasons (including Rosenborg's deeper scenario)
+      # run in eliteserien-full-season.yml, where they have dedicated time and
+      # failure traces. Keep ordinary responsive/browser guards in this job.
+      - name: Responsive nettleservakter og visuelle differanser
+        if: steps.scope.outputs.lane == 'full'
+        run: npm run test:browser -- --project=chromium
+
+      # Archive Chromium screenshots before the next Playwright invocation.
+      # Playwright removes test-results at the start of the WebKit run.
+      # Save synthetic training-day screenshots as review evidence.
+      # This supplements Chromium assertions; it is not physical iOS QA.
+      - name: Arkiver treningsdagens mobilbilder
+        if: ${{ always() && steps.scope.outputs.lane == 'full' }}
+        # Screenshots supplement passing browser assertions; a storage/upload
+        # outage must never skip mandatory WebKit device tests below.
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-day-mobile-screenshots
+          path: |
+            test-results/training-day-coherence-*.png
+            test-results/training-day-squad-*.png
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Focused WebKit smoke checks exercise the Safari engine on emulated
+      # phone/tablet devices. They do not substitute for physical iOS QA.
+      - name: Installer WebKit for treningsdagens mobile nettleservakter
+        if: steps.scope.outputs.lane == 'full'
+        run: npx playwright install --with-deps webkit
+
+      - name: WebKit iPhone og iPad - treningsvalg lagring og navigasjon
+        if: steps.scope.outputs.lane == 'full'
+        run: npm run test:browser -- --project=webkit-training-iphone --project=webkit-training-ipad
+
+      - name: Arkiver WebKit-bilder fra treningsdagen
+        if: ${{ always() && steps.scope.outputs.lane == 'full' }}
+        # Archival can fail independently of actual Safari/WebKit assertions.
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-day-webkit-screenshots
+          path: test-results/training-day-webkit-*.png
+          if-no-files-found: warn
+          retention-days: 14
+
+
+      # Test the specific iPad tactics interaction in Safari's WebKit engine.
+      # WebKit emulation complements, but cannot replace, a real-device check.
+      - name: Installer WebKit for iPad-taktikk
+        if: steps.scope.outputs.lane == 'full'
+        run: npx playwright install --with-deps webkit
+
+      - name: iPad Safari-motortest av taktikk og Hjem-navigasjon
+        if: steps.scope.outputs.lane == 'full'
+        run: HGFM_TACTICS_WEBKIT=1 npx playwright test tests/browser/manager-tactics-responsive-v1.spec.js tests/browser/manager-portal-landing-ipad-v1.spec.js --project=webkit-ipad-tactics
+ <<< "$changed"; then
+            echo "lane=book-draft" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/classify-player-ci.mjs
+          fi
 
       - name: Install dependencies
         run: npm ci
