@@ -1,6 +1,6 @@
 {
   "schema": "historygo-football-manager.football-book-principle-index.v2",
-  "scope": "Redaksjonell tematisk inngang til alle 85 bokkapitler og 425 fagavsnitt. 36 sammenfattende arbeidsprinsipper for de nye kapitlene, ikke 36 uttømmende atomiske regler. Originale 16 prinsipper beholdes i eget kanonisk indeks. Klubbkapitler har kapittelreferanser, ikke egne sourceDetails.",
+  "scope": "Redaksjonell tematisk inngang til alle 87 bokkapitler og 433 fagavsnitt. 38 sammenfattende arbeidsprinsipper for de nye kapitlene, ikke 36 uttømmende atomiske regler. Originale 16 prinsipper beholdes i eget kanonisk indeks. Klubbkapitler har kapittelreferanser, ikke egne sourceDetails.",
   "canonicalPrinciplesIndex": "data/football_book_knowledge_principles.json",
   "motorCoverageIndex": "docs/football-book-tactical-coverage.json",
   "groups": [
@@ -215,7 +215,8 @@
         "v2_corner_attack_variants",
         "v2_corner_defence_roles",
         "v2_free_kick_variants",
-        "v2_restarts_penalty"
+        "v2_restarts_penalty",
+        "v2_kickoff_dropped_ball"
       ],
       "detailIds": [
         "corner_low_delivery",
@@ -246,7 +247,11 @@
         "v2_throw_triangle",
         "v2_throw_long",
         "v2_goal_kick_restart",
-        "v2_penalty_decisions"
+        "v2_penalty_decisions",
+        "v2_kickoff_law",
+        "v2_kickoff_patterns",
+        "v2_dropped_ball_law",
+        "v2_dropped_ball_next"
       ]
     },
     {
@@ -480,7 +485,8 @@
         "ten_creator",
         "wingers",
         "link_strikers",
-        "finishing_press"
+        "finishing_press",
+        "v2_keeper_live_play"
       ],
       "detailIds": [
         "keeper_positioning",
@@ -558,7 +564,11 @@
         "portrait_romario",
         "portrait_kanu_ravanelli",
         "onenote_owen_torres",
-        "onenote_rossi_shevchenko_adriano"
+        "onenote_rossi_shevchenko_adriano",
+        "v2_keeper_live_command",
+        "v2_keeper_distribution_live",
+        "v2_keeper_duel_read",
+        "v2_attacker_keeper_response"
       ]
     },
     {
@@ -1223,6 +1233,40 @@
       "action": "Utform spillnær øvelse, varier og fjern hjelperegler.",
       "counter": "Øvelsen kan lære regeloppfyllelse fremfor fotballvalg.",
       "observation": "Relevant handling i friere spill, ikke bare repetisjon.",
+      "review": "editorial_hypothesis"
+    },
+    {
+      "id": "principle_keeper_live_play",
+      "title": "Keeper og forsvarer fordeler rom; avslutter leser motvalget",
+      "chapterId": "v2_keeper_live_play",
+      "primaryDetailId": "v2_keeper_duel_read",
+      "relatedDetailIds": [
+        "v2_keeper_live_command",
+        "v2_keeper_distribution_live",
+        "v2_keeper_duel_read",
+        "v2_attacker_keeper_response"
+      ],
+      "situation": "Gjennomspill eller avslutningsmulighet nær mål.",
+      "action": "Vurder kontroll, forsvarerens påvirkning, keeperens rekkevidde og avslutterens reelle alternativer.",
+      "counter": "Lobb, pasning, ny berøring eller forsvarer som henter inn.",
+      "observation": "Lovlig inngrep eller ett registrert skuddutfall med eventuell faktisk retur.",
+      "review": "editorial_hypothesis"
+    },
+    {
+      "id": "principle_kickoff_dropped_ball",
+      "title": "Lovlig igangsetting før taktisk handling",
+      "chapterId": "v2_kickoff_dropped_ball",
+      "primaryDetailId": "v2_dropped_ball_law",
+      "relatedDetailIds": [
+        "v2_kickoff_law",
+        "v2_kickoff_patterns",
+        "v2_dropped_ball_law",
+        "v2_dropped_ball_next"
+      ],
+      "situation": "Avspark eller avbrudd med droppball.",
+      "action": "Avklar regelutgave, mottaker, sted og ball i spill før neste handlingsvalg.",
+      "counter": "Motstander kan presse når ballen er i spill; ulovlig start kan kreve ny igangsetting.",
+      "observation": "Regelriktig restart, kontrollert første handling og intet automatisk sjansetillegg.",
       "review": "editorial_hypothesis"
     }
   ]
