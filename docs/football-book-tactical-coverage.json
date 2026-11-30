@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5). Utvidet med 16 fagavsnitt om dødballer (Fotballboka 2.0, bolk 6).",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5). Utvidet med 16 fagavsnitt om dødballer (Fotballboka 2.0, bolk 6). Utvidet med 16 fagavsnitt om dynamisk formasjonslære (Fotballboka 2.0, bolk 7).",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -4453,6 +4453,150 @@
       "id": "v2_penalty_decisions",
       "chapterId": "v2_restarts_penalty",
       "title": "Straffespark – avslutningsstrategi, keeper og retur",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_433",
+      "chapterId": "v2_back_four_systems",
+      "title": "4–3–3 – trekanter, indreløpere og bredde",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_442",
+      "chapterId": "v2_back_four_systems",
+      "title": "4–4–2 – to fremre mottakere og to organiserte ledd",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_4231",
+      "chapterId": "v2_back_four_systems",
+      "title": "4–2–3–1 – dobbelt anker og tier mellom leddene",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_4141",
+      "chapterId": "v2_back_four_systems",
+      "title": "4–1–4–1 – skjerm foran stopperne og aktivt mellomledd",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_diamond",
+      "chapterId": "v2_narrow_systems",
+      "title": "4–4–2 diamant / 4–3–1–2 – sentral kjede",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_4222",
+      "chapterId": "v2_narrow_systems",
+      "title": "4–2–2–2 – boks i midtbanen og to spisser",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_diamond_press",
+      "chapterId": "v2_narrow_systems",
+      "title": "Diamantpress – sentral skjerm og sidefelle",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_narrow_counterplay",
+      "chapterId": "v2_narrow_systems",
+      "title": "Motgrep mot smale strukturer – bredde og diagonal tilgang",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_343",
+      "chapterId": "v2_three_five_systems",
+      "title": "3–4–3 – vingbackbredde og fremre treer",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_3421",
+      "chapterId": "v2_three_five_systems",
+      "title": "3–4–2–1 – to tiere bak en spiss",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_352",
+      "chapterId": "v2_three_five_systems",
+      "title": "3–5–2 / 5–3–2 – tre sentrale midtbanespillere og to spisser",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_formation_541",
+      "chapterId": "v2_three_five_systems",
+      "title": "5–4–1 – bred beskyttelse og ensom utspiller",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_shape_325",
+      "chapterId": "v2_dynamic_matchups",
+      "title": "3–2–5 og 2–3–5 – angrepsstruktur, ikke startformasjon",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_shape_433_532",
+      "chapterId": "v2_dynamic_matchups",
+      "title": "4–3–3 mot 5–3–2 – strekke femmerlinjen",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_shape_433_442",
+      "chapterId": "v2_dynamic_matchups",
+      "title": "4–3–3 mot 4–4–2 – fri spiller og pressretning",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_shape_change_contract",
+      "chapterId": "v2_dynamic_matchups",
+      "title": "Strukturskifte – rolleoverføring og kontrollspørsmål",
       "status": "pending",
       "evidence": [],
       "implemented": "",
