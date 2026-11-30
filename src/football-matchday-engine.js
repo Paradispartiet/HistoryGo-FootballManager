@@ -1866,6 +1866,9 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalSecondBallCounterpressVersion: 1,
     // New matches may lose a newly won ball to a sourced immediate counterpress.
     causalRegainCounterpressVersion: 1,
+    // New matches may choose to retain after a simulated controlled regain,
+    // only with explicit period-scoped evidence. No separate chance phase.
+    causalOwnRegainTransitionVersion: 1,
     // Only completed collective press phases affect subsequent press effort.
     causalOpponentPressWorkloadVersion: 1,
     // v7.9: explicitly authored terminal third-man/box continuations
