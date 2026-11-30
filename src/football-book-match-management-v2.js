@@ -449,8 +449,8 @@ export const MATCH_MANAGEMENT_V2_CHAPTERS = [
       {
         "id": "v2_substitution_timing",
         "title": "Tidspunkt, byttevindu og kommunikasjon",
-        "text": "Et tidlig bytte kan gi mer tid til å påvirke kampen, mens et senere bytte kan svare på motstanderens endring eller fallende kapasitet. Ta hensyn til risiko for skade, tilgjengelige reserver og gjenværende lovlige byttemuligheter. Kommuniser hvilke oppgaver som endres med og uten ball. Når flere bytter gjøres samtidig, bør treneren avklare den samlede rollefordelingen fremfor å vurdere hvert bytte isolert.",
-        "source": "Faglig tillegg – redaksjonell syntese. UEFA – Thinking on your feet at EURO 2020 – https://www.uefa.com/news/026e-1379ebfd7b24-893cdb5efd84-1000--thinking-on-your-feet-at-uefaeuro2020/; UEFA – Manchester Citys justeringer mot Dortmund – https://www.uefa.com/uefachampionsleague/news/029f-1f4746896125-bc1318b86591-1000--champions-league-performance-insights-how-tactical-tweak/; IFAB – Regel 3: spillerne – https://www.theifab.com/laws/latest/the-players/"
+        "text": "Et tidlig bytte kan gi mer tid til å påvirke kampen, mens et senere bytte kan svare på motstanderens endring eller fallende kapasitet. Ta hensyn til risiko for skade, tilgjengelige reserver og gjenværende lovlige byttemuligheter. Kommuniser hvilke oppgaver som endres med og uten ball. Når flere bytter gjøres samtidig, bør treneren avklare den samlede rollefordelingen fremfor å vurdere hvert bytte isolert. I IFABs 2026/27-regler skal spilleren som byttes ut normalt forlate banen innen ti sekunder etter signalet om byttet. Ved overskridelse gjelder den tidsbegrensede bytteprotokollen; treneren bør kjenne hvilken regelutgave konkurransen bruker.",
+        "source": "Faglig tillegg – redaksjonell syntese. UEFA – Thinking on your feet at EURO 2020 – https://www.uefa.com/news/026e-1379ebfd7b24-893cdb5efd84-1000--thinking-on-your-feet-at-uefaeuro2020/; UEFA – Manchester Citys justeringer mot Dortmund – https://www.uefa.com/uefachampionsleague/news/029f-1f4746896125-bc1318b86591-1000--champions-league-performance-insights-how-tactical-tweak/; IFAB – Regel 3: spillerne – https://www.theifab.com/laws/latest/the-players/; IFAB – regelendringer 2026/27 – https://www.theifab.com/law-changes/latest/"
       },
       {
         "id": "v2_red_card_underload",
@@ -599,6 +599,10 @@ export const MATCH_MANAGEMENT_V2_CHAPTERS = [
       {
         "title": "FIFA – Recognising opportunities for attacking transitions",
         "url": "https://www.fifatrainingcentre.com/en/practice/elite-sessions/transition-to-attacking/recognising-opportunities-for-attacking-transitions.php"
+      },
+      {
+        "title": "IFAB – regelendringer 2026/27",
+        "url": "https://www.theifab.com/law-changes/latest/"
       }
     ]
   }
