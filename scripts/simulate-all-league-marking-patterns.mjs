@@ -142,4 +142,25 @@ for(const opponent of opponents){
   assert.equal(report.setups+report.missingXI+report.missingMarkerXI,59*2*2);
 }
 const sums={};for(const report of Object.values(stats.patternStats))for(const key of ["clubsChecked","setups","sourceMarkerSetups","missingXI","missingMarkerXI","phaseTrials","clockTrials"])sums[key]=(sums[key]||0)+report[key];
-console.log("ALL_LEAGUE_MARKING_PATTERNS "+JSON.stringify({...stats,totals:sums}));
+// Explicitly distinguish a working resolver from a marking system that was
+// actually exercised with catalogue players. Missing data is not a failed
+// football skill and must not be silently counted as successful activation.
+const activationCoverage=Object.entries(stats.patternStats).map(([pattern,report])=>{
+  const systems=["zonal","man_oriented","hybrid"].map(system=>{
+    const direct=Object.entries(report.directActivation).filter(([k])=>k.startsWith(system+"/")).reduce((n,[,v])=>n+v,0);
+    const clock=Object.entries(report.clockActivation).filter(([k])=>
+      k.startsWith(system+"/")&&Object.hasOwn(report.directActivation,k)).reduce((n,[,v])=>n+v,0);
+    return {system,direct,clock,status:direct===0?"not_exercised":clock===0?"resolver_only":"clock_and_resolver"};
+  });
+  // Zone coverage needs no sourced man-marking pair; a zero here would
+  // make this broad regression suite vacuous for the pattern.
+  assert.ok(systems[0].direct>0,pattern+" did not exercise zonal marking with a legal XI");
+  return {pattern,opponent:report.opponent,systems};
+});
+const unique=values=>[...new Set(values)].sort();
+const playerDataGaps=Object.fromEntries(["base","pool"].map(scope=>[scope,{
+  missingLegalXI:unique(stats.gaps.filter(g=>g.scope===scope&&!g.requireMarkers).map(g=>g.club)),
+  missingMarkerXI:unique(stats.gaps.filter(g=>g.scope===scope&&g.requireMarkers).map(g=>g.club)),
+  clubsWithMarkerXI:unique(Object.values(stats.patternStats).flatMap(r=>r.markerXI.filter(x=>x.scope===scope).map(x=>x.club)))
+}]));
+console.log("ALL_LEAGUE_MARKING_PATTERNS "+JSON.stringify({...stats,totals:sums,activationCoverage,playerDataGaps}));
