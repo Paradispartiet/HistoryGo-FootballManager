@@ -72,7 +72,8 @@ export const BOOK_TOPIC_GROUPS = [
       "v2_corner_attack_variants",
       "v2_corner_defence_roles",
       "v2_free_kick_variants",
-      "v2_restarts_penalty"
+      "v2_restarts_penalty",
+      "v2_kickoff_dropped_ball"
     ]
   },
   {
@@ -130,7 +131,8 @@ export const BOOK_TOPIC_GROUPS = [
       "ten_creator",
       "wingers",
       "link_strikers",
-      "finishing_press"
+      "finishing_press",
+      "v2_keeper_live_play"
     ]
   },
   {
@@ -308,5 +310,13 @@ export const BOOK_RELATED_CHAPTERS = {
   "v2_analysis_training_transfer": [
     "exercise_constraints",
     "coaching_transfer"
+  ],
+  "v2_keeper_live_play": [
+    "keepers",
+    "v2_second_waves"
+  ],
+  "v2_kickoff_dropped_ball": [
+    "v2_restarts_penalty",
+    "v2_build_structure"
   ]
 };

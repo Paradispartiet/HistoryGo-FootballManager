@@ -59,3 +59,7 @@ Det separate motorregisteret har 119 partial, 127 explanatory, 41 unverified, 13
 ## Godkjenning
 
 Denne grenen inneholder rettelser og audit-utvidelser; CI, nettlesertest, full kildeverifikasjon og ny gjennomgang av alle originaldokumentene gjenstår. Ikke merk boken faglig komplett på grunnlag av struktur eller testpass alene.
+
+## Oppfølging av identifiserte fordypninger
+
+To supplerende kapitler med åtte fagavsnitt og fire figurer er skrevet: keeperens organisering og samspill med avslutter og forsvarere, lovlig distribusjon og åttesekundersregelen, avspark og droppball. Regel 8 og 12 er kontrollert mot IFABs gjeldende nettsider, keeperduellen mot FIFA-analysene 2023–2026. Samlet 87 kapitler, 433 avsnitt og 159 figurer. 38 redaksjonelle prinsipper og 76 kryssreferanser. Ingen nye motorregler. CI, full kildekontroll og iPad-visning gjenstår.

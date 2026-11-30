@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5). Utvidet med 16 fagavsnitt om dødballer (Fotballboka 2.0, bolk 6). Utvidet med 16 fagavsnitt om dynamisk formasjonslære (Fotballboka 2.0, bolk 7). Utvidet med 16 fagavsnitt om kampstyring og taktiske motgrep (Fotballboka 2.0, bolk 8). Utvidet med 16 fagavsnitt om kampanalyse og treningskobling (Fotballboka 2.0, bolk 9).",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5). Utvidet med 16 fagavsnitt om dødballer (Fotballboka 2.0, bolk 6). Utvidet med 16 fagavsnitt om dynamisk formasjonslære (Fotballboka 2.0, bolk 7). Utvidet med 16 fagavsnitt om kampstyring og taktiske motgrep (Fotballboka 2.0, bolk 8). Utvidet med 16 fagavsnitt om kampanalyse og treningskobling (Fotballboka 2.0, bolk 9). Åtte supplerende fagavsnitt om keepersamspill, avslutningsduell, avspark og droppball.",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -4885,6 +4885,78 @@
       "id": "v2_training_transfer_review",
       "chapterId": "v2_analysis_training_transfer",
       "title": "Test overføring og juster neste treningsuke",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_keeper_live_command",
+      "chapterId": "v2_keeper_live_play",
+      "title": "Keeperens organisering før gjennomspillet",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_keeper_distribution_live",
+      "chapterId": "v2_keeper_live_play",
+      "title": "Keeper som støtte og igangsetter i levende spill",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_keeper_duel_read",
+      "chapterId": "v2_keeper_live_play",
+      "title": "Avslutningsduellen – lese, lukke, bli klar, avvente, gripe inn",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_attacker_keeper_response",
+      "chapterId": "v2_keeper_live_play",
+      "title": "Avslutterens motvalg – skudd, medtak, lobb, runding eller pasning",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_kickoff_law",
+      "chapterId": "v2_kickoff_dropped_ball",
+      "title": "Avspark – lovlig start og første ballkontakt",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_kickoff_patterns",
+      "chapterId": "v2_kickoff_dropped_ball",
+      "title": "Avspark – kort oppbygging, direkte spill og pressberedskap",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_dropped_ball_law",
+      "chapterId": "v2_kickoff_dropped_ball",
+      "title": "Droppball – hvilket lag og hvor ballen settes i spill",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_dropped_ball_next",
+      "chapterId": "v2_kickoff_dropped_ball",
+      "title": "Droppball – kontroll, ny fase og direkte mål",
       "status": "pending",
       "evidence": [],
       "implemented": "",

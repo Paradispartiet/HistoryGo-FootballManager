@@ -59,3 +59,7 @@ Fire kapitler, 16 fagavsnitt og åtte figurer om observasjon, fotballdata, motst
 ## Samlet prinsippregister
 
 `docs/football-book-principle-index-v2.json` gir 13 fagområder og indeks over alle 85 kapitler og 425 fagavsnitt, med 36 redaksjonelle arbeidsprinsipper som har situasjon, handling, motgrep og observerbart utfall. Hvert prinsipp lenkes til sitt nye kapittel og dets fagavsnitt. De originale 16 kanoniske prinsippene beholdes uendret; 36 nye sammendrag er ikke uttømmende atomiske regler og er ikke motorimplementert. Se `docs/FOOTBALL_BOOK_V2_PRINCIPLE_REGISTER.md` for lesbar oversikt. Kontroller kilde- og bokdekning før ny motorutvikling. Oppdater separat motorregister på grunnlag av faktisk kode og tester, ikke denne redaksjonelle indeksen.
+
+## Supplerende fordypning etter kvalitetskontrollen
+
+Keeperens taktiske samspill og avslutningsduell, avspark og droppball: to kapitler, åtte fagavsnitt, fire figurer og to nye redaksjonelle arbeidsprinsipper. Samlet 87 kapitler, 433 fagavsnitt og 159 figurer. Bevar originalkapitlene, test navigasjon og skill faglig beslutningsgrunnlag fra faktisk motorstøtte.
