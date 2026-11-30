@@ -10,7 +10,7 @@ Mål: gjøre boka til et selvstendig, systematisk fotballfaglig grunnlag før vi
 | 2 | Oppbygging og progresjon mot forskjellige pressstrukturer | Fire nye kapitler skrevet; CI gjenstår |
 | 3 | Siste tredjedel: lav blokk, halvrom, cutbacks, boksokkupasjon, returer | Fire nye kapitler skrevet; CI gjenstår |
 | 4 | Kollektivt forsvar: press/blokkhøyde, kompakt struktur, linje, overlevering og motgrep | Fire nye kapitler skrevet; CI gjenstår |
-| 5 | Offensiv og defensiv overgang, kontring mot kontring, restforsvar | Planlagt |
+| 5 | Offensiv og defensiv overgang, kontring mot kontring, restforsvar | Fire nye kapitler skrevet; CI gjenstår |
 | 6 | Dødballer: varianter, roller, første kontakt, andreball og sikring | Planlagt |
 | 7 | Dynamisk formasjonslære og taktiske matchups | Planlagt |
 | 8 | Kampstyring, bytter, stilling, undertall og risiko | Planlagt |
@@ -35,3 +35,7 @@ Fire kapitler, 14 fagavsnitt og åtte figurer: nedbryting av lav blokk, kantangr
 ## Bolk 4
 
 Fire kapitler, 16 fagavsnitt og åtte figurer: press- og blokkhøyde, kompakthet, pressfeller, brutt press, markeringsansvar, offside og forsvar av siste tredjedel. Samlet 65 kapitler, 345 fagavsnitt og 115 figurer ved integrasjon av bolk 1–4. Kilder er FIFA Training Centre og IFAB regel 11; nytt fagstoff er redaksjonell syntese. Neste bolk er overgangsspill og restforsvar.
+
+## Bolk 5
+
+Fire kapitler, 16 fagavsnitt og åtte figurer: første handling ved ballvinning, kontringsgeometri, defensiv overgang og restforsvarsstrukturer. Samlet 69 kapitler, 361 fagavsnitt og 123 figurer ved integrasjon av bolk 1–5. Kilder: FIFA Training Centre og UEFAs tekniske analyse av U21-EM 2025. Nytt fagstoff er redaksjonell syntese. Neste bolk er dødballer.
