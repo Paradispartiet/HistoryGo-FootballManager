@@ -125,7 +125,8 @@
     "audit:defensive-marking-coverage": "node scripts/audit-defensive-marking-coverage.mjs",
     "audit:source-depth-claims": "node scripts/audit-source-depth-claims.mjs",
     "audit:eliteserien-staff-coverage": "node scripts/audit-eliteserien-staff-coverage.mjs",
-    "sim:league-marking-real-lineups": "node scripts/simulate-league-marking-real-lineups.mjs"
+    "sim:league-marking-real-lineups": "node scripts/simulate-league-marking-real-lineups.mjs",
+    "sim:all-league-marking-patterns": "node scripts/simulate-all-league-marking-patterns.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
