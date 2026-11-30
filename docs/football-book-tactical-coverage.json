@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2).",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3).",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -3895,6 +3895,132 @@
       "id": "v2_progress_reset",
       "chapterId": "v2_progression",
       "title": "Resirkulering – når fremdriften må avbrytes",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_low_block_width",
+      "chapterId": "v2_low_block_attack",
+      "title": "Strekk blokken uten å miste sentral trussel",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_low_block_tempo",
+      "chapterId": "v2_low_block_attack",
+      "title": "Rytmeskifte – fra sirkulasjon til akselerasjon",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_low_block_entry",
+      "chapterId": "v2_low_block_attack",
+      "title": "Inngang i boksen gjennom sentral eller diagonal pasning",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_low_block_shot",
+      "chapterId": "v2_low_block_attack",
+      "title": "Skuddtrusselen som taktisk virkemiddel",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_wing_isolation",
+      "chapterId": "v2_wide_penetration",
+      "title": "Isolering av kant – skape en ønsket én mot én",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_wing_choice",
+      "chapterId": "v2_wide_penetration",
+      "title": "Overlapp eller underlapp – velg etter forsvareren",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_blindside_final",
+      "chapterId": "v2_wide_penetration",
+      "title": "Blindside og diagonale løp mellom forsvarere",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_early_cross",
+      "chapterId": "v2_delivery_and_box",
+      "title": "Tidlig innlegg før forsvarslinjen er satt",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_byline_cutback",
+      "chapterId": "v2_delivery_and_box",
+      "title": "Cutback – angrip rommet bak forsvarernes løpsretning",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_box_runs",
+      "chapterId": "v2_delivery_and_box",
+      "title": "Nærstolpe, bakstolpe og sent ankomne løpere",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_delivery_selection",
+      "chapterId": "v2_delivery_and_box",
+      "title": "Levering etter faktisk mottaker og forsvarsrom",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_finishing_decision",
+      "chapterId": "v2_second_waves",
+      "title": "Avslutning eller ekstra pasning",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_second_wave_control",
+      "chapterId": "v2_second_waves",
+      "title": "Returrom og andreball – angrepet etter første forsøk",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_repeat_attack",
+      "chapterId": "v2_second_waves",
+      "title": "Gjentatt angrepsbølge eller reorganisering",
       "status": "pending",
       "evidence": [],
       "implemented": "",
