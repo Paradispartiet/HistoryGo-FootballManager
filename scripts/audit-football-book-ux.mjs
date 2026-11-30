@@ -1,3 +1,4 @@
+import { BOOK_TOPIC_GROUPS, BOOK_RELATED_CHAPTERS } from "../src/football-book-navigation-v2.js";
 // scripts/audit-football-book-ux.mjs
 // QA for Fotballboka game-text surfaces: relevant matches only, concise help, and safe fallback.
 
@@ -416,6 +417,17 @@ for(const p of principleIndex.principles){
   check(p.relatedDetailIds.length===expected.length&&new Set(p.relatedDetailIds).size===expected.length&&expected.every(id=>p.relatedDetailIds.includes(id)),p.id+": avsnittsreferanser");
 }
 check(principleIndex.canonicalPrinciplesIndex==="data/football_book_knowledge_principles.json"&&principleIndex.motorCoverageIndex==="docs/football-book-tactical-coverage.json","Prinsippregister: kanoniske koblinger");
+check(JSON.stringify(BOOK_TOPIC_GROUPS)===JSON.stringify(principleIndex.groups.map(({id,title,chapterIds})=>({id,title,chapterIds}))),"Boknavigasjon avviker fra prinsippregister");
+check(Object.keys(BOOK_RELATED_CHAPTERS).length===36&&newV2.every(c=>BOOK_RELATED_CHAPTERS[c.id]?.length===2),"Boknavigasjon: relaterte kapitler");
+for(const [id,related] of Object.entries(BOOK_RELATED_CHAPTERS)){
+  check(groupedChapters.includes(id)&&new Set(related).size===related.length&&related.every(x=>x!==id&&groupedChapters.includes(x)),id+": ugyldig kryssreferanse");
+}
+check(detailRenderer.includes("initTopicNavigation(root,nav)")&&detailRenderer.includes("jumpToBookEntry(other)")&&detailRenderer.includes("Grunnlag i originalboka"),"Boknavigasjon: renderer mangler");
+const exactDetailText=allBookDetails.map(d=>d.text.trim().replace(/\\s+/g," "));
+check(new Set(exactDetailText).size===exactDetailText.length,"Fotballboka: identiske avsnittstekster");
+for(const [id,phrase] of [["v2_regain_control","Restangrep"],["v2_throw_triangle","femsekunders nedtelling"],["v2_goal_kick_restart","corner til motstanderen"],["v2_penalty_decisions","utilsiktet umiddelbar dobbeltberøring"],["v2_substitution_timing","ti sekunder"]]){
+  check(allBookDetails.find(d=>d.id===id)?.text.includes(phrase),id+": faglig presisering mangler");
+}
 const searchable=allBookChapters.map(c=>({c}));
 for(const [query,id] of [["Godfoten","method_eggen"],["Seirullo","method_seirullo"],["Pirlo","onenote_directors"],["droppunkt",""],["stormpress","onenote_selective_press"]]){
   if(!id)continue;
