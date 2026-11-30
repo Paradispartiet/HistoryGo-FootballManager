@@ -11,7 +11,7 @@ Mål: gjøre boka til et selvstendig, systematisk fotballfaglig grunnlag før vi
 | 3 | Siste tredjedel: lav blokk, halvrom, cutbacks, boksokkupasjon, returer | Fire nye kapitler skrevet; CI gjenstår |
 | 4 | Kollektivt forsvar: press/blokkhøyde, kompakt struktur, linje, overlevering og motgrep | Fire nye kapitler skrevet; CI gjenstår |
 | 5 | Offensiv og defensiv overgang, kontring mot kontring, restforsvar | Fire nye kapitler skrevet; CI gjenstår |
-| 6 | Dødballer: varianter, roller, første kontakt, andreball og sikring | Planlagt |
+| 6 | Dødballer: varianter, roller, første kontakt, andreball og sikring | Fire nye kapitler skrevet; CI gjenstår |
 | 7 | Dynamisk formasjonslære og taktiske matchups | Planlagt |
 | 8 | Kampstyring, bytter, stilling, undertall og risiko | Planlagt |
 | 9 | Kampanalyse, treningskobling og samlet prinsippregister | Planlagt |
@@ -39,3 +39,7 @@ Fire kapitler, 16 fagavsnitt og åtte figurer: press- og blokkhøyde, kompakthet
 ## Bolk 5
 
 Fire kapitler, 16 fagavsnitt og åtte figurer: første handling ved ballvinning, kontringsgeometri, defensiv overgang og restforsvarsstrukturer. Samlet 69 kapitler, 361 fagavsnitt og 123 figurer ved integrasjon av bolk 1–5. Kilder: FIFA Training Centre og UEFAs tekniske analyse av U21-EM 2025. Nytt fagstoff er redaksjonell syntese. Neste bolk er dødballer.
+
+## Bolk 6
+
+Fire kapitler, 16 fagavsnitt og åtte figurer: offensive cornervarianter, defensive markeringssystemer, frispark, innkast, målspark og straffespark. Samlet 73 kapitler, 377 fagavsnitt og 131 figurer ved integrasjon av bolk 1–6. Kildegrunnlag: FIFA Training Centre og IFABs regler 12–17. Nytt stoff er redaksjonell syntese, ikke originalmanus eller motorregler. Neste bolk er dynamisk formasjonslære.

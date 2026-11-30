@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5).",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5). Utvidet med 16 fagavsnitt om dødballer (Fotballboka 2.0, bolk 6).",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -4309,6 +4309,150 @@
       "id": "v2_double_transition",
       "chapterId": "v2_rest_defence_structures",
       "title": "Kontring mot kontring – nytt balltap etter egen gjenvinning",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_corner_trajectory",
+      "chapterId": "v2_corner_attack_variants",
+      "title": "Innskrudd, utskrudd og flat levering",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_corner_near_far",
+      "chapterId": "v2_corner_attack_variants",
+      "title": "Nærstolpe, bakstolpe og kryssende løp",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_corner_short",
+      "chapterId": "v2_corner_attack_variants",
+      "title": "Kort corner – ny vinkel og valg ved press",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_corner_edge",
+      "chapterId": "v2_corner_attack_variants",
+      "title": "Avslutningsrom utenfor første duell",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_corner_zonal",
+      "chapterId": "v2_corner_defence_roles",
+      "title": "Sonemarkering – ansvar for ball og rom",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_corner_man_hybrid",
+      "chapterId": "v2_corner_defence_roles",
+      "title": "Mannsorientering og blandet forsvar",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_corner_keeper",
+      "chapterId": "v2_corner_defence_roles",
+      "title": "Keeperens beslutning – gå, bli eller styre klareringen",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_corner_counter_outlet",
+      "chapterId": "v2_corner_defence_roles",
+      "title": "Klarering mot angrepsutgang og motsvar",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_free_direct",
+      "chapterId": "v2_free_kick_variants",
+      "title": "Direkte frispark – vinkel, mur og keeper",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_free_wide",
+      "chapterId": "v2_free_kick_variants",
+      "title": "Brede frispark – angripe rommet foran eller bak linjen",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_free_indirect",
+      "chapterId": "v2_free_kick_variants",
+      "title": "Indirekte frispark og rask igangsetting",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_free_defensive_line",
+      "chapterId": "v2_free_kick_variants",
+      "title": "Defensivt frispark – mur, dybde og keeperens oppgave",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_throw_triangle",
+      "chapterId": "v2_restarts_penalty",
+      "title": "Innkast – støttetrekant, rotasjon og sidebytte",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_throw_long",
+      "chapterId": "v2_restarts_penalty",
+      "title": "Langt innkast – duell, nedfall og kontringssikring",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_goal_kick_restart",
+      "chapterId": "v2_restarts_penalty",
+      "title": "Målspark – kort oppbygging eller målrettet direkte spill",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_penalty_decisions",
+      "chapterId": "v2_restarts_penalty",
+      "title": "Straffespark – avslutningsstrategi, keeper og retur",
       "status": "pending",
       "evidence": [],
       "implemented": "",
