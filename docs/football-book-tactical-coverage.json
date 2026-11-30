@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5). Utvidet med 16 fagavsnitt om dødballer (Fotballboka 2.0, bolk 6). Utvidet med 16 fagavsnitt om dynamisk formasjonslære (Fotballboka 2.0, bolk 7). Utvidet med 16 fagavsnitt om kampstyring og taktiske motgrep (Fotballboka 2.0, bolk 8).",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5). Utvidet med 16 fagavsnitt om dødballer (Fotballboka 2.0, bolk 6). Utvidet med 16 fagavsnitt om dynamisk formasjonslære (Fotballboka 2.0, bolk 7). Utvidet med 16 fagavsnitt om kampstyring og taktiske motgrep (Fotballboka 2.0, bolk 8). Utvidet med 16 fagavsnitt om kampanalyse og treningskobling (Fotballboka 2.0, bolk 9).",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -4741,6 +4741,150 @@
       "id": "v2_man_advantage",
       "chapterId": "v2_substitutions_numbers",
       "title": "Spille i overtall – gjøre den ekstra spilleren relevant",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_analysis_event_context",
+      "chapterId": "v2_match_observation",
+      "title": "Hendelse, kontekst og konsekvens",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_analysis_line_break",
+      "chapterId": "v2_match_observation",
+      "title": "Linjebrudd – gjennom, rundt eller over et ledd",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_analysis_offball",
+      "chapterId": "v2_match_observation",
+      "title": "Tilbud om mottak og bevegelse uten ball",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_analysis_defence",
+      "chapterId": "v2_match_observation",
+      "title": "Observere press og lagstruktur uten ball",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_analysis_xg",
+      "chapterId": "v2_football_metrics",
+      "title": "Expected goals – modellert sjansekvalitet",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_analysis_progress_value",
+      "chapterId": "v2_football_metrics",
+      "title": "Progresjonsmål og forventet angrepstrussel",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_analysis_tracking",
+      "chapterId": "v2_football_metrics",
+      "title": "Posisjonsdata, pasningsnettverk og romkontroll",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_analysis_sample",
+      "chapterId": "v2_football_metrics",
+      "title": "Utvalg, kampkontekst og usikkerhet",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_opponent_profile",
+      "chapterId": "v2_opponent_analysis",
+      "title": "Kartlegg motstanderens fire faser og dødballer",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_opponent_hypothesis",
+      "chapterId": "v2_opponent_analysis",
+      "title": "Fra observert mønster til kampplan",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_opponent_communication",
+      "chapterId": "v2_opponent_analysis",
+      "title": "Kommuniser få tydelige arbeidsoppgaver",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_opponent_review",
+      "chapterId": "v2_opponent_analysis",
+      "title": "Etter kamp – kontroller kampplanen mot faktiske situasjoner",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_training_representative",
+      "chapterId": "v2_analysis_training_transfer",
+      "title": "Spillnær øvelse – behold beslutningsproblemet",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_training_constraints",
+      "chapterId": "v2_analysis_training_transfer",
+      "title": "Juster spillerantall, rom, mål og regler",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_training_observable",
+      "chapterId": "v2_analysis_training_transfer",
+      "title": "Mål oppgavekvalitet fremfor bare repetisjoner",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_training_transfer_review",
+      "chapterId": "v2_analysis_training_transfer",
+      "title": "Test overføring og juster neste treningsuke",
       "status": "pending",
       "evidence": [],
       "implemented": "",
