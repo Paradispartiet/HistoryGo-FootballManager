@@ -3316,3 +3316,108 @@ try{
   assert.equal(open.expectedGoals.against,closed.expectedGoals.against);
 }finally{Math.random=transitionRandom}
 console.log("OK: own controlled regain, forward or retain, unknown fallback, one phase and no extra xG");
+
+// Local counterattack extension: 3v3 and 4v2 describe only explicit
+// scenario actors. Opponent slot identifiers are not historical players.
+const localAttackers=[
+  {playerId:"press-3",task:"carrier",corridor:"central"},
+  {playerId:"press-2",task:"support",corridor:"central"},
+  {playerId:"press-5",task:"runner",corridor:"left",passLane:"open"}
+];
+const localDefender=(slotId,targetPlayerId,arrival="initial")=>({
+  slotId,assignment:targetPlayerId===null?"depth":"mark",targetPlayerId,arrival
+});
+const localThree={basis:"authored_scenario",evidence:"supported",pattern:"3v3",
+  attackers:localAttackers,defenders:[localDefender("d1","press-3"),
+    localDefender("d2",null),localDefender("d3",null)]};
+const localFour={...localThree,pattern:"4v2",
+  attackers:[...localAttackers,{playerId:"press-6",task:"runner",corridor:"right",passLane:"open"}],
+  defenders:[localDefender("d1","press-3"),localDefender("d2","press-5")]};
+const localFixture=(local,changes={})=>transitionFixture({localCounter:local},
+  {causalLocalCounterOverloadVersion:1,...changes});
+const localPhase=(local,changes={})=>resolve(localFixture(local,changes),0,.99);
+const localThreeOpen=localPhase(localThree);
+assert.equal(localThreeOpen.evidence.ownRegainTransition.localCounter.pattern,"3v3");
+assert.equal(localThreeOpen.evidence.ownRegainTransition.localCounter.carrierMarked,true);
+assert.equal(localThreeOpen.evidence.ownRegainTransition.runnerPlayerId,"press-5");
+assert.equal(localThreeOpen.xgDeltaFor,transitionForward.xgDeltaFor);
+const localFourOpen=localPhase(localFour);
+assert.equal(localFourOpen.evidence.ownRegainTransition.localCounter.selectedRunnerPlayerId,"press-6");
+assert.equal(localFourOpen.evidence.ownRegainTransition.runnerPlayerId,"press-6");
+assert.equal(localFourOpen.xgDeltaFor,transitionForward.xgDeltaFor);
+const localFourLate={...localFour,defenders:[...localFour.defenders,
+  localDefender("returning","press-6","after_next_action")]};
+const localFourEarly={...localFour,defenders:[...localFour.defenders,
+  localDefender("returning","press-6","before_next_action")]};
+const localLatePhase=localPhase(localFourLate),localEarlyPhase=localPhase(localFourEarly);
+assert.equal(localLatePhase.evidence.ownRegainTransition.decision,"counterattack");
+assert.equal(localLatePhase.evidence.ownRegainTransition.localCounter.defendersBeforeNextAction,2);
+assert.equal(localEarlyPhase.evidence.ownRegainTransition.localCounter.defendersBeforeNextAction,3);
+assert.equal(localEarlyPhase.evidence.ownRegainTransition.localCounter.initialDefenders,2);
+assert.deepEqual(localEarlyPhase.evidence.ownRegainTransition.localCounter.recoveringDefenderSlots,["returning"]);
+assert.equal(localEarlyPhase.evidence.ownRegainTransition.decision,"retain");
+assert.equal(localEarlyPhase.side,null);
+assert.equal(localEarlyPhase.xgDeltaFor,0);
+assert.equal(localEarlyPhase.xgDeltaAgainst,localLatePhase.xgDeltaAgainst);
+assert.equal(localEarlyPhase.probability,localLatePhase.probability);
+assert.equal(localEarlyPhase.evidence.ownRegainTransition.localCounter.eventCount,1);
+assert.equal(annotateOwnPressChances(brannChances,localEarlyPhase),brannChances);
+const localClosed={...localFour,attackers:localFour.attackers.map(a=>
+  a.task==="runner"?{...a,passLane:"closed"}:a)};
+assert.equal(localPhase(localClosed).evidence.ownRegainTransition.decision,"retain");
+const localSameLane={...localThree,attackers:localThree.attackers.map(a=>
+  a.task==="runner"?{...a,corridor:"central"}:a)};
+assert.equal(localPhase(localSameLane).evidence.ownRegainTransition.decision,"counterattack",
+  "same lane is not automatic evidence of a blocked pass");
+const localSeparated={...localFour,attackers:localFour.attackers.map(a=>
+  a.playerId==="press-5"?{...a,corridor:"central"}:a),
+  defenders:[localDefender("d1","press-3"),localDefender("d2",null)]};
+assert.equal(localPhase(localSeparated).evidence.ownRegainTransition.runnerPlayerId,"press-6");
+for(const local of [
+  {...localFour,evidence:"unknown"},{...localFour,basis:"historical_profile"},
+  {...localFour,pattern:"3v3"},{...localFour,defenders:[localDefender("d1",null)]},
+  {...localFour,defenders:[...localFour.defenders,localDefender("d2",null,"before_next_action")]},
+  {...localFour,defenders:[...localFour.defenders,localDefender("d3","absent","before_next_action")]},
+  {...localFour,defenders:[...localFour.defenders,localDefender("d3","press-6","unknown")]},
+  {...localFour,defenders:[localDefender("d1","press-2"),localDefender("d2","press-5")]},
+  {...localFour,attackers:localFour.attackers.map(a=>a.playerId==="press-6"?{...a,playerId:"absent"}:a)},
+  {...localFour,attackers:localFour.attackers.map(a=>a.playerId==="press-6"?{...a,passLane:"unknown"}:a)},
+  {...localFour,attackers:localFour.attackers.map(a=>a.playerId==="press-6"?{...a,playerId:"press-5"}:a)}
+]){
+  const s=localFixture(local);
+  assert.deepEqual(resolve(s,0,.99),resolve({...s,causalLocalCounterOverloadVersion:undefined},0,.99));
+}
+assert.deepEqual(localPhase(localFour,{causalLocalCounterOverloadVersion:undefined}),transitionForward);
+assert.equal(resolve(transitionFixture({localCounter:localFour,forwardAccess:"closed"},
+  {causalLocalCounterOverloadVersion:1}),0,.99).evidence.ownRegainTransition.localCounter,undefined);
+assert.equal(resolve(localFixture(localFour),.99,.99).evidence.ownRegainTransition,undefined);
+let localDrawCount=0;
+const localOnce=resolveOwnPressAgainstOpponent(localFixture(localFourEarly),{
+  pressureRoll:()=>{localDrawCount++;return 0},
+  protectionRoll:()=>{throw Error("must not draw again after regain")}
+});
+assert.equal(localDrawCount,1);
+assert.equal(localOnce.xgDeltaFor,0);
+const localClockFixture=local=>({...transitionSeed,causalLocalCounterOverloadVersion:1,
+  opponent:{...transitionSeed.opponent,tacticalBehaviour:{ownRegainTransition:{
+    ...transitionCue,localCounter:local}}}});
+const localOriginalRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  const open=advanceMatchClock(localClockFixture(localFourLate));
+  const shut=advanceMatchClock(localClockFixture(localFourEarly));
+  for(const [played,decision] of [[open,"counterattack"],[shut,"retain"]]){
+    const period=played.timeline[0];
+    assert.equal(period.tacticalPhase.situation,"our_press_vs_opponent_build_up");
+    assert.equal(period.tacticalPhase.evidence.ownRegainTransition.localCounter.decision,decision);
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(Math.round((period.expectedGoals.for-period.baselineExpectedGoals.for)*100)/100,period.tacticalPhase.xgDeltaFor);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,period.tacticalPhase.xgDeltaAgainst);
+    assert.equal(played.minuteLog.length,period.chances);
+  }
+  assert.ok(open.timeline[0].expectedGoals.for>shut.timeline[0].expectedGoals.for);
+  assert.equal(open.timeline[0].expectedGoals.against,shut.timeline[0].expectedGoals.against);
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(localClockFixture(localFourEarly))))
+    .timeline[0].tacticalPhase,shut.timeline[0].tacticalPhase);
+}finally{Math.random=localOriginalRandom}
+console.log("OK: local 3v3/4v2, timed recovery, distinct roles, safe fallback and one terminal effect");
