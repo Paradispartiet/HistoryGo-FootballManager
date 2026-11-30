@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0).",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2).",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -3769,6 +3769,132 @@
       "id": "v2_attract_switch",
       "chapterId": "v2_coordinated_space",
       "title": "Lokke, forskyve og vende spillet",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_build_phases",
+      "chapterId": "v2_build_structure",
+      "title": "Oppbygging, progresjon og sjanseskaping",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_keeper_plus_one",
+      "chapterId": "v2_build_structure",
+      "title": "Keeper som ekstra oppspillsspiller",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_build_asymmetry",
+      "chapterId": "v2_build_structure",
+      "title": "Asymmetrisk oppbygging – ulik høyde på backer og midtbane",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_build_pivot",
+      "chapterId": "v2_build_structure",
+      "title": "Sekserens valg – møte, holde høyden eller flytte sideveis",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_press_one",
+      "chapterId": "v2_press_matchups",
+      "title": "Mot én fremste presser",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_press_two",
+      "chapterId": "v2_press_matchups",
+      "title": "Mot to fremste pressere",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_press_three",
+      "chapterId": "v2_press_matchups",
+      "title": "Mot tre fremste pressere",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_press_personal",
+      "chapterId": "v2_press_matchups",
+      "title": "Mot personorientert press og pressfeller",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_route_through",
+      "chapterId": "v2_build_routes",
+      "title": "Spille gjennom – bryte linjen med kontroll",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_route_around",
+      "chapterId": "v2_build_routes",
+      "title": "Spille rundt – fra ytre korridor til neste ledd",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_route_over",
+      "chapterId": "v2_build_routes",
+      "title": "Spille over – mottak mellom ledd eller i bakrom",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_progress_carry",
+      "chapterId": "v2_progression",
+      "title": "Føre frem for å binde neste forsvarer",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_progress_next",
+      "chapterId": "v2_progression",
+      "title": "Passere ledd og gjøre neste handling mulig",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_progress_reset",
+      "chapterId": "v2_progression",
+      "title": "Resirkulering – når fremdriften må avbrytes",
       "status": "pending",
       "evidence": [],
       "implemented": "",
