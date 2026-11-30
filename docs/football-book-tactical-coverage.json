@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.football-book-tactical-coverage.v1",
   "baselineCommit": "d382816ad602efefb9a64f6125c9d94df0c32321",
-  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4).",
+  "scope": "Alle sourceDetails i de 37 ikke-klubbkapitlene; 12 klubbkapitler kartlegges senere separat. Vurdering per fagavsnitt, ikke per atomisk motorregel. Utvidet med 14 fagavsnitt i fire nye romkapitler (Fotballboka 2.0). Utvidet med 14 fagavsnitt om oppbygging og progresjon (Fotballboka 2.0, bolk 2). Utvidet med 14 fagavsnitt om angrep på siste tredjedel (Fotballboka 2.0, bolk 3). Utvidet med 16 fagavsnitt om kollektivt forsvar (Fotballboka 2.0, bolk 4). Utvidet med 16 fagavsnitt om overgangsspill og restforsvar (Fotballboka 2.0, bolk 5).",
   "statusDefinitions": {
     "covered": "Hele det avgrensede fagavsnittets relevante mekanikk dokumentert og testet.",
     "partial": "Noe motorstøtte dokumentert; konkrete delvalg eller generalisering ikke bekreftet.",
@@ -4165,6 +4165,150 @@
       "id": "v2_defend_clearance",
       "chapterId": "v2_defend_final_third",
       "title": "Klarering, andreball og kollektivt steg ut",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_regain_control",
+      "chapterId": "v2_transition_first_action",
+      "title": "Ballvinning – kontroll før akselerasjon",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_first_touch_transition",
+      "chapterId": "v2_transition_first_action",
+      "title": "Førsteberøring – framover når rommet finnes",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_transition_window",
+      "chapterId": "v2_transition_first_action",
+      "title": "Gjennombruddsvindu – rom, tid og motstanderens balanse",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_transition_abort",
+      "chapterId": "v2_transition_first_action",
+      "title": "Avbryte kontringen – fra overgang til etablert angrep",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_counter_3v3",
+      "chapterId": "v2_counter_attack_patterns",
+      "title": "Tre mot tre – skape et midlertidig lokalt overtall",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_counter_4v2",
+      "chapterId": "v2_counter_attack_patterns",
+      "title": "Fire mot to – fordel i flere korridorer",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_counter_runs",
+      "chapterId": "v2_counter_attack_patterns",
+      "title": "Løpsfordeling – første, andre og sene bølge",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_counter_recovering",
+      "chapterId": "v2_counter_attack_patterns",
+      "title": "Angripe før forsvarerne henter inn",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_counterpress_roles",
+      "chapterId": "v2_defensive_transition",
+      "title": "Gjenvinningspress – ball, nærmeste utveier og dybde",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_counterpress_abort",
+      "chapterId": "v2_defensive_transition",
+      "title": "Avbruddssignal – når gjenvinningspress ikke lenger er mulig",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_recovery_runs",
+      "chapterId": "v2_defensive_transition",
+      "title": "Returløp – innside, målside og ny rollefordeling",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_defend_counter_overload",
+      "chapterId": "v2_defensive_transition",
+      "title": "Forsvare undertall i overgang",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_rest_23_32",
+      "chapterId": "v2_rest_defence_structures",
+      "title": "2–3 og 3–2 som dynamiske restforsvarsstrukturer",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_rest_offensive_marking",
+      "chapterId": "v2_rest_defence_structures",
+      "title": "Offensiv markering – kontroll av motstanderens utspillere",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_rest_ball_side",
+      "chapterId": "v2_rest_defence_structures",
+      "title": "Ballside og motsatt side – sikre når angrepet flyttes",
+      "status": "pending",
+      "evidence": [],
+      "implemented": "",
+      "nextCheck": ""
+    },
+    {
+      "id": "v2_double_transition",
+      "chapterId": "v2_rest_defence_structures",
+      "title": "Kontring mot kontring – nytt balltap etter egen gjenvinning",
       "status": "pending",
       "evidence": [],
       "implemented": "",
