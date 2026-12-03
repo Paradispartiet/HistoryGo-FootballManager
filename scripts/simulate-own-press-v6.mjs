@@ -3230,3 +3230,89 @@ for(const s of [
   assert.deepEqual(leagueMarkingRun(s),leagueMarkingRun({...s,causalLeagueMarkingSystemVersion:undefined}));
 }
 console.log("OK: ordinary league marking with known switch-cross pattern, source-backed marking and no scenario cues");
+
+// Fotballboka v2: first action AFTER a controlled press regain. The
+// authored cue is a simulated scenario, not evidence about a real club.
+const transitionXI=[...lineup,{playerId:"press-extra-cb",position:"CB",
+  roleId:"central_defender",matchScore:75,matchFitKnown:true}];
+const transitionCue={basis:"authored_scenario",evidence:"supported",route:"front_press",
+  period:0,forwardAccess:"open",forwardSupport:"available",retentionAccess:"available",
+  supportPlayerId:"press-2",runnerPlayerId:"press-5"};
+const transitionFixture=(patch={},changes={})=>session("high_press_343",{
+  lineupSnapshot:transitionXI,causalOwnRegainTransitionVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{ownRegainTransition:{...transitionCue,...patch}}},
+  ...changes
+});
+let transitionDraws=0,protectionDraws=0;
+const transitionForward=resolveOwnPressAgainstOpponent(transitionFixture(),{
+  pressureRoll:()=>{transitionDraws++;return 0},protectionRoll:()=>{protectionDraws++;return .99}});
+const transitionRetain=resolve(transitionFixture({forwardAccess:"closed"}),0,.99);
+const transitionNoSupport=resolve(transitionFixture({forwardSupport:"blocked"}),0,.99);
+const transitionLegacy=resolve(transitionFixture({}, {causalOwnRegainTransitionVersion:undefined}),0,.99);
+assert.equal(transitionDraws,1);
+assert.equal(protectionDraws,0);
+assert.equal(transitionForward.status,"regain");
+assert.equal(transitionForward.evidence.ownRegainTransition.decision,"counterattack");
+assert.equal(transitionForward.xgDeltaFor,transitionLegacy.xgDeltaFor);
+assert.equal(transitionForward.xgDeltaAgainst,transitionLegacy.xgDeltaAgainst);
+for(const held of [transitionRetain,transitionNoSupport]){
+  assert.equal(held.status,"regain");
+  assert.equal(held.side,null);
+  assert.equal(held.evidence.ownRegainTransition.decision,"retain");
+  assert.equal(held.evidence.ownRegainTransition.eventCount,1);
+  assert.equal(held.evidence.ownRegainTransition.extraRandomDraws,0);
+  assert.equal(held.xgDeltaFor,0);
+  assert.equal(held.xgDeltaAgainst,transitionLegacy.xgDeltaAgainst);
+  assert.equal(held.probability,transitionLegacy.probability);
+  assert.equal(annotateOwnPressChances(brannChances,held),brannChances);
+}
+for(const s of [
+  transitionFixture({forwardAccess:"unknown"}),transitionFixture({forwardSupport:undefined}),
+  transitionFixture({retentionAccess:"unknown"}),transitionFixture({basis:"historical_profile"}),
+  transitionFixture({period:1}),transitionFixture({route:"midfield_trap"}),
+  transitionFixture({runnerPlayerId:"absent"}),transitionFixture({runnerPlayerId:"press-2"}),
+  transitionFixture({}, {lineupSnapshot:transitionXI.slice(0,10)}),
+  transitionFixture({}, {lineupSnapshot:transitionXI.map(p=>p.playerId==="press-5"?{...p,matchFitKnown:false}:p)}),
+  transitionFixture({}, {opponent:{...opponent,tacticalBehaviour:{counterpressAfterLoss:"ball_near_collective",ownRegainTransition:transitionCue}}})
+]){
+  assert.deepEqual(resolve(s,0,.99),resolve({...s,causalOwnRegainTransitionVersion:undefined},0,.99));
+}
+assert.equal(resolve(transitionFixture(),.99,.99).evidence.ownRegainTransition,undefined);
+// The existing counterpress continuation owns a lost regain: no transition.
+const afterCounterpress=patch=>({...brannSession,lineupSnapshot:transitionXI,
+  causalOwnRegainTransitionVersion:1,opponent:{...brannOpponent,tacticalBehaviour:{
+    ...brannOpponent.tacticalBehaviour,ownRegainTransition:{...transitionCue,
+      route:"recovery_press",...patch}}}});
+assert.equal(resolve(afterCounterpress({forwardAccess:"closed"}),.3,.99).evidence.ownRegainTransition.decision,"retain");
+const lostTransition=resolve(afterCounterpress({}),.6,.99);
+assert.equal(lostTransition.status,"regain_lost");
+assert.equal(lostTransition.evidence.ownRegainTransition,undefined);
+assert.equal(lostTransition.xgDeltaFor,0);
+// Real clock integration: same seed, different supported cue, no extra phase.
+let transitionSeed;
+for(let i=0;i<2500;i++){
+  const s=transitionFixture({}, {id:"own-transition-"+i});
+  if(resolve(s,highPressPhaseRoll(s,"0:own-pressure"),.99)?.status==="regain"){transitionSeed=s;break;}
+}
+assert.ok(transitionSeed);
+const retainSeed={...transitionSeed,opponent:{...transitionSeed.opponent,tacticalBehaviour:{
+  ownRegainTransition:{...transitionCue,forwardAccess:"closed"}}}};
+const transitionRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  for(const [initial,decision] of [[transitionSeed,"counterattack"],[retainSeed,"retain"]]){
+    const played=advanceMatchClock(initial),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.situation,"our_press_vs_opponent_build_up");
+    assert.equal(period.tacticalPhase.evidence.ownRegainTransition.decision,decision);
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(Math.round((period.expectedGoals.for-period.baselineExpectedGoals.for)*100)/100,period.tacticalPhase.xgDeltaFor);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,period.tacticalPhase.xgDeltaAgainst);
+    assert.equal(played.minuteLog.length,period.chances);
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(initial))).timeline[0].tacticalPhase,period.tacticalPhase);
+  }
+  const open=advanceMatchClock(transitionSeed).timeline[0];
+  const closed=advanceMatchClock(retainSeed).timeline[0];
+  assert.ok(open.expectedGoals.for>closed.expectedGoals.for);
+  assert.equal(open.expectedGoals.against,closed.expectedGoals.against);
+}finally{Math.random=transitionRandom}
+console.log("OK: own controlled regain, forward or retain, unknown fallback, one phase and no extra xG");
