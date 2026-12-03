@@ -1900,6 +1900,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalOpponentDirectSecondBallVersion: 1,
     causalSecondBallMarkingVersion: 1,
     causalOpponentSetPieceVersion: 1,
+    causalCornerDefenceVersion: 1,
     causalSourcedCreativeBreakthroughVersion: 1,
     causalOpponentCreativeAlternativeVersion: 1,
     causalOpponentFullbackOverlapVersion: 1,
