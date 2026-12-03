@@ -29,7 +29,7 @@ export function resolveCornerDefence(session,{eventId,segment,backs,keeper,scree
     if(!p||!["zone","runner"].includes(a.task))return null;
     if(a.task==="zone"&&(!zones.includes(a.zone)||a.targetSlot!==null))return null;
     if(a.task==="runner"&&(a.zone!==null||typeof a.targetSlot!=="string"||
-      !a.targetSlot.trim()||!p.sourcedDefensiveReactionSkills?.includes("marking")))return null;
+      !a.targetSlot.trim()||(!Array.isArray(p.sourcedDefensiveReactionSkills)||!p.sourcedDefensiveReactionSkills.includes("marking"))))return null;
   }
   const zoneCount=cue.assignments.filter(a=>a.task==="zone").length;
   if(zoneCount!==({zonal:2,man_oriented:0,hybrid:1})[system])return null;
