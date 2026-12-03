@@ -33,7 +33,7 @@ export function resolveDefensiveTransitionChoice(session, buildUpPhase, cover) {
     !["immediate","delay_only","none"].includes(cue.pressureAccess) ||
     !["ready","not_ready"].includes(cue.supportAccess) ||
     !["ready","exposed"].includes(cue.depthCover) ||
-    cue.opponentOutlet!=="available" ||
+    cue.opponentOutlet!=="completed_if_unpressed" ||
     !["before_next_action","after_next_action","not_required"].includes(cue.recoveryArrival) ||
     !Array.isArray(xi)||xi.length!==11||new Set(xi.map(p=>p?.playerId)).size!==11 ||
     !xi.every(p=>p?.playerId&&p.matchFitKnown===true&&finite(p.matchScore)&&
@@ -100,7 +100,7 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
   );
   const decision=resolveDefensiveTransitionChoice(session,buildUpPhase,cover);
   const nonPress=Boolean(decision&&decision.choice!=="counterpress");
-  // In an explicitly available outlet scenario, delay/fall does not use
+  // In an explicitly completed-if-unpressed outlet scenario, delay/fall does not use
   // the interception gate. Only the existing cover gate can stop the attack.
   const firstRoll=nonPress?null:firstPassRoll();
   if (!nonPress&&!finite(firstRoll)) return null;
