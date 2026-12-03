@@ -3421,3 +3421,72 @@ try{
     .timeline[0].tacticalPhase,shut.timeline[0].tacticalPhase);
 }finally{Math.random=localOriginalRandom}
 console.log("OK: local 3v3/4v2, timed recovery, distinct roles, safe fallback and one terminal effect");
+
+// Corner scenarios: explicit responsibilities affect existing gates only.
+const cornerZone=(playerId,zone)=>({playerId,task:"zone",zone,targetSlot:null});
+const cornerRunner=(playerId,targetSlot)=>({playerId,task:"runner",zone:null,targetSlot});
+const cornerXI=glimtLineup.map(p=>p.position==="CB"?{...p,sourcedDefensiveReactionSkills:["marking"]}:p);
+const cornerCue={basis:"authored_scenario",evidence:"supported",period:0,eventId:"opp_set_piece_threat",
+  restart:"corner",variant:"near_post",deliveryResult:"reached_box",targetZone:"near",targetSlot:"attacker-a",
+  markingSystem:"zonal",assignments:[cornerZone("glimt-test-1","near"),cornerZone("glimt-test-2","central")],
+  keeperPlayerId:"glimt-test-0",keeperAccess:"available",reboundPlayerId:"glimt-test-3",reboundCover:"ready"};
+const cornerFixture=(patch={},changes={})=>({...lskDeadFixture,lineupSnapshot:cornerXI,
+  causalCornerDefenceVersion:1,markingSystem:patch.markingSystem||"zonal",
+  opponent:{...lskDeadFixture.opponent,tacticalBehaviour:{...lskDeadFixture.opponent.tacticalBehaviour,
+    cornerDefence:{...cornerCue,...patch}}},...changes});
+const cornerRun=(patch={},draw=.1,changes={})=>resolveOpponentSetPiece(cornerFixture(patch,changes),{rng:()=>draw});
+const cornerCovered=cornerRun(),cornerGap=cornerRun({assignments:[
+  cornerZone("glimt-test-1","far"),cornerZone("glimt-test-2","central")]});
+assert.equal(cornerCovered.evidence.cornerDefence.targetCovered,true);
+assert.equal(cornerGap.evidence.cornerDefence.targetCovered,false);
+assert.ok(cornerGap.evidence.firstContactProbability>cornerCovered.evidence.firstContactProbability);
+assert.equal(cornerGap.evidence.conditionalRecoveryProbability,cornerCovered.evidence.conditionalRecoveryProbability);
+const cornerKeeperGap=cornerRun({keeperAccess:"unavailable"});
+assert.ok(cornerKeeperGap.evidence.firstContactProbability>cornerCovered.evidence.firstContactProbability);
+const cornerReturnGap=cornerRun({reboundCover:"exposed"});
+assert.equal(cornerReturnGap.evidence.firstContactProbability,cornerCovered.evidence.firstContactProbability);
+assert.ok(cornerReturnGap.evidence.conditionalRecoveryProbability>cornerCovered.evidence.conditionalRecoveryProbability);
+const cornerMan={markingSystem:"man_oriented",assignments:[cornerRunner("glimt-test-1","attacker-a"),cornerRunner("glimt-test-2","attacker-b")]};
+const cornerHybrid={markingSystem:"hybrid",assignments:[cornerRunner("glimt-test-1","attacker-a"),cornerZone("glimt-test-2","central")]};
+assert.equal(cornerRun(cornerMan).evidence.cornerDefence.targetCovered,true);
+assert.equal(cornerRun(cornerHybrid).evidence.cornerDefence.system,"hybrid");
+assert.equal(cornerRun({variant:"far_post",targetZone:"far"}).evidence.cornerDefence.targetCovered,false);
+const cornerShort={variant:"short",deliveryResult:"blocked_before_delivery"};
+let cornerDraws=0;
+const cornerStopped=resolveOpponentSetPiece(cornerFixture(cornerShort),{rng:()=>{cornerDraws++;return 0}});
+assert.equal(cornerDraws,1);
+assert.equal(cornerStopped.status,"contained");
+assert.equal(cornerStopped.side,null);
+assert.equal(cornerStopped.probability,0);
+assert.equal(cornerStopped.steps.length,2);
+assert.equal(cornerStopped.xgDeltaAgainst,-.03);
+assert.equal(annotateOpponentSetPieceChances(lskChances,cornerStopped),lskChances);
+for(const [patch,changes] of [
+  [{evidence:"unknown"},{}],[{period:1},{}],[{restart:"free_kick"},{}],
+  [{variant:"far_post"},{}],[{keeperPlayerId:"unknown"},{}],[{reboundPlayerId:"glimt-test-6"},{}],
+  [{assignments:[cornerZone("glimt-test-1","near"),cornerZone("glimt-test-1","far")]},{}],
+  [cornerMan,{lineupSnapshot:glimtLineup}],
+  [cornerMan,{lineupSnapshot:cornerXI.map(p=>({...p,sourcedDefensiveReactionSkills:"marking"}))}],
+  [cornerMan,{markingSystem:"zonal"}],[{}, {events:[{id:"opp_set_piece_second_ball"}]}],
+  [{deliveryResult:"blocked_before_delivery"},{}]
+]){
+  const s=cornerFixture(patch,changes);
+  assert.deepEqual(resolveOpponentSetPiece(s,{rng:()=>.6}),
+    resolveOpponentSetPiece({...s,causalCornerDefenceVersion:undefined},{rng:()=>.6}));
+}
+assert.equal(cornerRun({},.1,{causalCornerDefenceVersion:undefined}).evidence.cornerDefence,undefined);
+const cornerRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  for(const patch of [{},cornerShort,{reboundCover:"exposed"},cornerMan]){
+    const initial=cornerFixture(patch),played=advanceMatchClock(initial),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.situation,"opponent_set_piece");
+    assert.ok(period.tacticalPhase.evidence.cornerDefence);
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,period.tacticalPhase.xgDeltaAgainst);
+    assert.equal(played.minuteLog.length,period.chances);
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(initial))).timeline[0].tacticalPhase,period.tacticalPhase);
+    assert.notEqual(advanceMatchClock(played).timeline[1].tacticalPhase?.situation,"opponent_set_piece");
+  }
+}finally{Math.random=cornerRandom}
+console.log("OK: corner delivery, marking, keeper, rebound, short corner and one phase");
