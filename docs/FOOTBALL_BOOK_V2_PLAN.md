@@ -14,7 +14,7 @@ Mål: gjøre boka til et selvstendig, systematisk fotballfaglig grunnlag før vi
 | 6 | Dødballer: varianter, roller, første kontakt, andreball og sikring | Fire nye kapitler skrevet; CI gjenstår |
 | 7 | Dynamisk formasjonslære og taktiske matchups | Fire nye kapitler skrevet; CI gjenstår |
 | 8 | Kampstyring, bytter, stilling, undertall og risiko | Fire nye kapitler skrevet; CI gjenstår |
-| 9 | Kampanalyse, treningskobling og samlet prinsippregister | Planlagt |
+| 9 | Kampanalyse, treningskobling og samlet prinsippregister | Fire nye kapitler og samlet register skrevet; CI gjenstår |
 
 Arbeidsmåte for hvert tema: gjennomgå eksisterende bokstoff først, avgrens nye prinsipper, bruk relevante kilder og egne faglige synteser, forklar handling og motgrep, illustrer konkrete situasjoner og knytt til øvelse. Registrer nye fagavsnitt i taktisk dekningsregister som pending inntil motorevidens er kontrollert. Ikke sett mekaniske vekter på en redaksjonell forklaring.
 
@@ -51,3 +51,11 @@ Fire kapitler, 16 fagavsnitt og åtte figurer: bakre firer, smale systemer, tree
 ## Bolk 8
 
 Fire kapitler, 16 fagavsnitt og åtte figurer: kampdiagnose, taktiske motgrep, stillingsstyring, bytter og numerisk ubalanse. Samlet 81 kapitler, 409 fagavsnitt og 147 figurer ved integrasjon av bolk 1–8. Kildegrunnlag: UEFA-tekniske analyser, FIFA Training Centre og IFAB regel 3. Nye kapitler er redaksjonell syntese; ingen motorregler endret. Neste bolk er kampanalyse og samlet prinsippregister.
+
+## Bolk 9
+
+Fire kapitler, 16 fagavsnitt og åtte figurer om observasjon, fotballdata, motstanderanalyse og overføring fra kamp til trening. Samlet 85 kapitler, 425 fagavsnitt og 155 figurer ved integrasjon av bolk 1–9. Kilder: FIFA Training Centre, UEFA Performance Analysis og StatsBomb. Nye kapitler er redaksjonell syntese. Ingen motorregler endret. Helhetlig faglig kontroll, kildekontroll og motorvurdering må fortsatt utføres.
+
+## Samlet prinsippregister
+
+`docs/football-book-principle-index-v2.json` gir 13 fagområder og indeks over alle 85 kapitler og 425 fagavsnitt, med 36 redaksjonelle arbeidsprinsipper som har situasjon, handling, motgrep og observerbart utfall. Hvert prinsipp lenkes til sitt nye kapittel og dets fagavsnitt. De originale 16 kanoniske prinsippene beholdes uendret; 36 nye sammendrag er ikke uttømmende atomiske regler og er ikke motorimplementert. Se `docs/FOOTBALL_BOOK_V2_PRINCIPLE_REGISTER.md` for lesbar oversikt. Kontroller kilde- og bokdekning før ny motorutvikling. Oppdater separat motorregister på grunnlag av faktisk kode og tester, ikke denne redaksjonelle indeksen.
