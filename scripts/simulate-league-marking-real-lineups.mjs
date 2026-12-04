@@ -230,14 +230,13 @@ for(const club of topClubs){
   break;
 }
 assert.ok(pairedSetup,"No legal top-tier XI with a documented press probability contrast");
-const pairedSeed="phase-responsibility-season-v1";
-const freshPaired=()=>createLeagueSeason({managerClub:pairedSetup.club,opponents:topClubs,tier:topTier,seed:pairedSeed});
+const freshPaired=pairedSeed=>createLeagueSeason({managerClub:pairedSetup.club,opponents:topClubs,tier:topTier,seed:pairedSeed});
 function seededRandom(key){
   let state=2166136261;
   for(const char of key)state=Math.imul(state^char.charCodeAt(0),16777619)>>>0;
   return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
 }
-function playFixedFixture(fixture,plan,depth){
+function playFixedFixture(fixture,plan,depth,pairedSeed){
   const originalRandom=Math.random;
   try{
     Math.random=seededRandom(pairedSeed+":"+fixture.matchId);
@@ -267,7 +266,8 @@ function playFixedFixture(fixture,plan,depth){
     return {score:result.score,xg:result.expectedGoals,periods};
   }finally{Math.random=originalRandom;}
 }
-let lower=freshPaired(),higher=freshPaired();
+function comparePairedSeason(pairedSeed){
+let lower=freshPaired(pairedSeed),higher=freshPaired(pairedSeed);
 assert.deepEqual(lower.fixtures,higher.fixtures);
 const seasonComparison={club:pairedSetup.club.id,lowPlayer:pairedSetup.lowPlayer.playerId,highPlayer:pairedSetup.highPlayer.playerId,
   lowFit:pairedSetup.lowPlayer.matchScore,highFit:pairedSetup.highPlayer.matchScore,
@@ -276,9 +276,9 @@ const seasonComparison={club:pairedSetup.club.id,lowPlayer:pairedSetup.lowPlayer
 while(lower.status==="active"){
   const fixture=getNextLeagueOpponent(lower);
   assert.deepEqual(fixture,getNextLeagueOpponent(higher));
-  const a=playFixedFixture(fixture,pairedSetup.low,pairedSetup.lowPlayer);
-  const b=playFixedFixture(fixture,pairedSetup.high,pairedSetup.highPlayer);
-  if(seasonComparison.matches===0)assert.deepEqual(playFixedFixture(fixture,pairedSetup.low,pairedSetup.lowPlayer),a);
+  const a=playFixedFixture(fixture,pairedSetup.low,pairedSetup.lowPlayer,pairedSeed);
+  const b=playFixedFixture(fixture,pairedSetup.high,pairedSetup.highPlayer,pairedSeed);
+  if(seasonComparison.matches===0)assert.deepEqual(playFixedFixture(fixture,pairedSetup.low,pairedSetup.lowPlayer,pairedSeed),a);
   assert.equal(a.periods.length,b.periods.length);
   for(let i=0;i<a.periods.length;i++){
     const p=a.periods[i],q=b.periods[i];
@@ -317,4 +317,35 @@ seasonComparison.lowerTable=createLeagueTable(lower).find(r=>r.clubId===pairedSe
 seasonComparison.higherTable=createLeagueTable(higher).find(r=>r.clubId===pairedSetup.club.id)||null;
 // Differences in realised outcomes are measured, not required; equal rolls
 // may legitimately produce the same outcomes across both variants.
-console.log("LEAGUE_PHASE_PAIRED_SEASONS "+JSON.stringify(seasonComparison));
+assert.ok(seasonComparison.lowerTable&&seasonComparison.higherTable);
+return seasonComparison;
+}
+const pairedSeeds=Array.from({length:16},(_,i)=>i===0?"phase-responsibility-season-v1":"phase-responsibility-season-v1-rep-"+i);
+const pairedResults=pairedSeeds.map(comparePairedSeason);
+console.log("LEAGUE_PHASE_PAIRED_SEASONS "+JSON.stringify(pairedResults[0]));
+const sum=key=>pairedResults.reduce((n,r)=>n+r[key],0);
+const deltas=pairedResults.map((r,i)=>({seed:pairedSeeds[i],
+  xgFor:Math.round((r.higherXg.for-r.lowerXg.for)*100)/100,
+  xgAgainst:Math.round((r.higherXg.against-r.lowerXg.against)*100)/100,
+  points:r.higherTable.points-r.lowerTable.points,
+  position:r.lowerTable.position-r.higherTable.position,
+  changedMatches:r.scoreDifferences,changedXg:r.xgDifferences,changedStatuses:r.statusDifferences}));
+const describeDelta=key=>{
+  const values=deltas.map(r=>r[key]);
+  return {mean:Math.round(values.reduce((a,b)=>a+b,0)/values.length*1000)/1000,
+    min:Math.min(...values),max:Math.max(...values),
+    positive:values.filter(v=>v>0).length,zero:values.filter(v=>v===0).length,negative:values.filter(v=>v<0).length};
+};
+const batch={club:pairedSetup.club.id,lowPlayer:pairedSetup.lowPlayer.playerId,highPlayer:pairedSetup.highPlayer.playerId,
+  seasonPairs:pairedResults.length,managerMatches:sum("matches")*2,scheduleMatches:pairedResults.length*480,
+  activePairedPeriods:sum("activePairedPeriods"),probabilityDifferences:sum("probabilityDifferences"),
+  statusDifferences:sum("statusDifferences"),xgDifferences:sum("xgDifferences"),scoreDifferences:sum("scoreDifferences"),
+  higherMinusLower:{xgFor:describeDelta("xgFor"),xgAgainst:describeDelta("xgAgainst"),points:describeDelta("points"),positionImprovement:describeDelta("position")},
+  perSeed:deltas};
+assert.equal(batch.managerMatches,960);
+assert.equal(batch.scheduleMatches,7680);
+assert.ok(batch.probabilityDifferences>0);
+assert.ok(batch.scoreDifferences<=batch.managerMatches/2);
+// Report zero differences honestly. Never adjust the model to force an effect.
+// One selected club and a fixed XI are not a population estimate.
+console.log("LEAGUE_PHASE_PAIRED_BATCH "+JSON.stringify(batch));
