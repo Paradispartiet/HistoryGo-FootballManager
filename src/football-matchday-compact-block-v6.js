@@ -1,3 +1,4 @@
+import { resolvePhaseWideAttack } from "./football-matchday-phase-responsibilities.js";
 // Kampmotor v6: compact-low-block attacking chain, resolved BEFORE chance creation.
 // Principles: FIFA switch of play / third-man combinations and England Football
 // attacking width. The probabilities below are GAME-MODEL HEURISTICS, not
@@ -229,7 +230,8 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
   const restDefense = profile?.restDefenseScore;
   const threat = session.opponent?.transitionThreat ??
     session.opponent?.styleTraits?.transitionThreat;
-  const players = roleChain(Array.isArray(session.lineupSnapshot)
+  const responsibility=routeName==="wide_isolation"?resolvePhaseWideAttack(session,route.groups):null;
+  const players = responsibility?.players || roleChain(Array.isArray(session.lineupSnapshot)
     ? session.lineupSnapshot : [], route.groups);
   if (!values.every(finite) || !finite(restDefense) || !finite(threat) || !players) return null;
 
@@ -276,6 +278,7 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
     xgDeltaFor: success ? route.xg : 0,
     xgDeltaAgainst: counterRisk,
     evidence: {
+      ...(responsibility?{phaseResponsibility:responsibility}:{}),
       defensiveCompactness: block.compactness, highLine: block.line,
       transitionThreat: threat, restDefenseScore: restDefense,
       cover: cover || "unknown", counterKey: route.counterKey,
