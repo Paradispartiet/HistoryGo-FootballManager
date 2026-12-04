@@ -1,3 +1,5 @@
+import { resolveOwnCorner, annotateOwnCornerChances, validOwnCornerScenario } from "../src/football-matchday-own-corner.js";
+import { resolveMatchdayDecision as resolveCornerPlanAcknowledgement } from "../src/football-matchday-engine.js";
 import { resolveSourcedCreativeBreakthrough, resolveCompactBlockAttack, annotateCompactBlockChances, resolveDoubleMidfieldScreen } from "../src/football-matchday-compact-block-v6.js";
 // Deterministic causal pressing: high press, mid-block trap, counterpress and escapes.
 import assert from "node:assert/strict";
@@ -3490,3 +3492,76 @@ try{
   }
 }finally{Math.random=cornerRandom}
 console.log("OK: corner delivery, marking, keeper, rebound, short corner and one phase");
+
+// Own corners get a separate existing event slot and one terminal outcome.
+const ownCornerCue={basis:"authored_scenario",evidence:"supported",restart:"corner",period:0,
+  variant:"near_post",targetZone:"near",runPattern:"direct",deliveryAccess:"open",targetAccess:"open",
+  reboundAccess:"open",counterOutlet:"open",restDefence:"exposed",takerPlayerId:"glimt-test-8",
+  targetPlayerId:"glimt-test-6",linkPlayerId:null,reboundPlayerId:"glimt-test-4",
+  safetyPlayerIds:["glimt-test-1","glimt-test-3"]};
+const ownCornerOpp={...lskDeadFixture.opponent,id:"physical_set_piece_opponent",baseStyleId:"physical_set_piece_opponent"};
+const ownCornerEvents=patch=>generateMatchdayEvents({
+  opponent:ownCornerOpp,tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile,
+  ownCornerScenario:{...ownCornerCue,...patch}});
+const ownCornerBaseEvents=generateMatchdayEvents({opponent:ownCornerOpp,
+  tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile});
+const ownCornerScheduled=ownCornerEvents({});
+assert.equal(ownCornerScheduled.length,ownCornerBaseEvents.length);
+assert.equal(ownCornerScheduled[0].id,"own_corner_scenario");
+assert.deepEqual(ownCornerScheduled.slice(1),ownCornerBaseEvents.slice(1));
+assert.equal(ownCornerEvents({period:2})[2].id,"own_corner_scenario");
+assert.deepEqual(ownCornerEvents({period:1}),ownCornerBaseEvents);
+assert.deepEqual(ownCornerEvents({targetAccess:"unknown"}),ownCornerBaseEvents);
+assert.ok(validOwnCornerScenario(ownCornerCue,glimtLineup));
+assert.ok(!validOwnCornerScenario({...ownCornerCue,safetyPlayerIds:["glimt-test-1","glimt-test-6"]},glimtLineup));
+const ownCornerFixture=(patch={},changes={})=>({...lskDeadFixture,opponent:ownCornerOpp,
+  causalOwnCornerVersion:1,lineupSnapshot:glimtLineup,events:ownCornerEvents(patch),...changes});
+const ownCornerRun=(patch={},draw=0,changes={})=>resolveOwnCorner(ownCornerFixture(patch,changes),{rng:()=>draw});
+const ownCornerFirst=ownCornerRun();
+assert.equal(ownCornerFirst.status,"first_contact_threat");
+assert.equal(ownCornerFirst.xgDeltaFor,.08);
+const ownCornerWeights=ownCornerFirst.evidence;
+const ownCornerRebound=ownCornerRun({},ownCornerWeights.firstContactWeight+ownCornerWeights.secondBallWeight/2);
+assert.equal(ownCornerRebound.status,"second_ball_threat");
+assert.equal(ownCornerRebound.xgDeltaFor,.04);
+const ownCornerCounterRoll=ownCornerWeights.firstContactWeight+ownCornerWeights.secondBallWeight+ownCornerWeights.counterWeight/2;
+const ownCornerCounter=ownCornerRun({},ownCornerCounterRoll);
+assert.equal(ownCornerCounter.status,"counterattack_against");
+assert.equal(ownCornerCounter.xgDeltaFor,0);
+assert.equal(ownCornerCounter.xgDeltaAgainst,.08);
+assert.equal(ownCornerRun({restDefence:"ready"},ownCornerCounterRoll).status,"contained");
+assert.equal(ownCornerRun({deliveryAccess:"blocked",restDefence:"ready"},0).status,"contained");
+assert.equal(ownCornerRun({deliveryAccess:"blocked"},0).evidence.secondBallWeight,0);
+assert.equal(ownCornerRun({targetAccess:"closed"},0).status,"second_ball_threat");
+for(const patch of [{variant:"far_post",targetZone:"far"},{variant:"flick_on",linkPlayerId:"glimt-test-5"},
+  {variant:"short",linkPlayerId:"glimt-test-7",runPattern:"crossing"}]){
+  assert.equal(ownCornerRun(patch).route,patch.variant);
+}
+assert.equal(ownCornerRun({variant:"short"}),null);
+assert.equal(ownCornerRun({},0,{causalOwnCornerVersion:undefined}),null);
+assert.equal(ownCornerRun({},0,{lineupSnapshot:undefined}),null);
+assert.equal(ownCornerRun({},0,{events:[{id:"opp_set_piece_threat",cornerScenario:ownCornerCue}]}),null);
+assert.equal(ownCornerRun({},0,{lineupSnapshot:glimtLineup.map(p=>p.playerId==="glimt-test-6"?{...p,matchFitKnown:false}:p)}),null);
+let ownCornerDraws=0;
+resolveOwnCorner(ownCornerFixture(),{rng:()=>{ownCornerDraws++;return 0}});
+assert.equal(ownCornerDraws,1);
+const ownCornerAck=resolveCornerPlanAcknowledgement({event:ownCornerScheduled[0],option:ownCornerScheduled[0].options[0]});
+assert.ok(Object.values(ownCornerAck.effects).every(x=>x===0));
+assert.equal(ownCornerAck.tacticalPossession,null);
+assert.equal(annotateOwnCornerChances([{side:"for"},{side:"for"},{side:"against"}],ownCornerFirst).filter(x=>x.tacticalMoment).length,1);
+assert.equal(annotateOwnCornerChances([{side:"for"}],ownCornerCounter)[0].tacticalMoment,undefined);
+const ownCornerRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  for(const patch of [{},{variant:"short",linkPlayerId:"glimt-test-7"},{deliveryAccess:"blocked",restDefence:"ready"}]){
+    const initial=ownCornerFixture(patch),played=advanceMatchClock(initial),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.situation,"own_corner");
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(Math.round((period.expectedGoals.for-period.baselineExpectedGoals.for)*100)/100,period.tacticalPhase.xgDeltaFor);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,period.tacticalPhase.xgDeltaAgainst);
+    assert.equal(played.minuteLog.length,period.chances);
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(initial))).timeline[0].tacticalPhase,period.tacticalPhase);
+    assert.notEqual(advanceMatchClock(played).timeline[1].tacticalPhase?.situation,"own_corner");
+  }
+}finally{Math.random=ownCornerRandom}
+console.log("OK: own corner variants, explicit event slot, one terminal price, neutral acknowledgement and clock");
