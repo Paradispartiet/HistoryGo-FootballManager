@@ -2,6 +2,7 @@ import { createLineupSnapshot } from "../src/football-player-stats.js";
 import { buildPhaseSelection,activePhaseSelection } from "../src/ui/manager-phase-responsibility-editor.js";
 import { resolveActivePhaseResponsibilities } from "../src/football-matchday-phase-responsibilities.js";
 import { resolveOwnPressAgainstOpponent } from "../src/football-matchday-own-press-v6.js";
+import { highPressPhaseRoll } from "../src/football-matchday-high-press-v6.js";
 // Controlled phase trials with actual catalogue players from legal club pools.
 // These are constructed XIs, not historical match lineups or empirical frequencies.
 import assert from "node:assert/strict";
@@ -130,6 +131,56 @@ assert.ok(responsibilityPlan);
 let responsibilitySetups=0,responsibilityDirect=0,responsibilityClock=0;
 
 const fullMatchPairs=[];
+const sensitivity={tested:0,probabilityChanged:0,lower:0,higher:0,directOutcomeChanged:0,clockOutcomeChanged:0,clockXgChanged:0,examples:[]};
+const roundXg=x=>Math.round(x*100)/100;
+function comparePhaseSensitivity(session,phase,club,opponent){
+  const baseline={...session,phaseResponsibilityPlan:null};
+  const run=(s,roll,protection=.99)=>resolveOwnPressAgainstOpponent(s,{pressureRoll:()=>roll,protectionRoll:()=>protection});
+  const automatic=run(baseline,0);
+  sensitivity.tested++;
+  if(!automatic||!Number.isFinite(automatic.probability)||!Number.isFinite(phase.probability))return;
+  const low=Math.min(automatic.probability,phase.probability),high=Math.max(automatic.probability,phase.probability);
+  if(high===low)return;
+  sensitivity.probabilityChanged++;
+  sensitivity[phase.probability<automatic.probability?"lower":"higher"]++;
+  // Target the reported probability gap, not the match score. This is a
+  // deliberately selected sensitivity case, never a representative frequency.
+  if(high-low<=.002)return;
+  const midpoint=(high+low)/2;
+  const directA=run(baseline,midpoint),directB=run(session,midpoint);
+  if(directA?.status!==directB?.status)sensitivity.directOutcomeChanged++;
+  if(sensitivity.examples.length>=6)return;
+  for(let i=0;i<12000;i++){
+    const id="phase-pair-"+club+"-"+opponent+"-"+i;
+    const a={...baseline,id},b={...session,id};
+    const roll=highPressPhaseRoll(a,"0:own-pressure");
+    if(roll<=low+.001||roll>=high-.001)continue;
+    const protection=highPressPhaseRoll(a,"0:press-protection");
+    const da=run(a,roll,protection),db=run(b,roll,protection);
+    if(!da||!db||da.status===db.status)continue;
+    const before=Math.random;
+    let pa,pb;
+    try{
+      Math.random=()=>.99;
+      pa=advanceMatchClock(a).timeline[0];
+      pb=advanceMatchClock(b).timeline[0];
+    }finally{Math.random=before;}
+    if(pa.tacticalPhase?.status!==da.status||pb.tacticalPhase?.status!==db.status||
+      !pb.tacticalPhase?.evidence?.phaseResponsibility)continue;
+    sensitivity.clockOutcomeChanged++;
+    if(pa.expectedGoals.for===pb.expectedGoals.for&&pa.expectedGoals.against===pb.expectedGoals.against)break;
+    sensitivity.clockXgChanged++;
+    assert.equal(pb.tacticalXg,undefined);
+    const automaticMatch=playPairedPhaseMatch(a),authoredMatch=playPairedPhaseMatch(b);
+    sensitivity.examples.push({club,opponent,id,roll,
+      automaticProbability:automatic.probability,authoredProbability:phase.probability,
+      automaticStatus:da.status,authoredStatus:db.status,
+      automaticPeriodXg:pa.expectedGoals,authoredPeriodXg:pb.expectedGoals,
+      automaticMatch:{score:automaticMatch.score,xg:{for:roundXg(automaticMatch.xg.for),against:roundXg(automaticMatch.xg.against)}},
+      authoredMatch:{score:authoredMatch.score,xg:{for:roundXg(authoredMatch.xg.for),against:roundXg(authoredMatch.xg.against)}}});
+    break;
+  }
+}
 function playPairedPhaseMatch(session){
   let current=JSON.parse(JSON.stringify(session));
   const total=current.events.length+1;
@@ -199,6 +250,7 @@ for(const club of clubs){
       responsibilityDirect++;
       assert.equal(phase.evidence.phaseResponsibility.depthId,cb.playerId);
       assert.equal(phase.evidence.support[0].playerId,st.playerId);
+      comparePhaseSensitivity(session,phase,club.id,opp.id);
       if(fullMatchPairs.length<6){
         const baseline={...session,phaseResponsibilityPlan:null};
         assert.deepEqual(baseline.lineupSnapshot,session.lineupSnapshot);
@@ -224,3 +276,8 @@ console.log("LEAGUE_PHASE_RESPONSIBILITIES "+JSON.stringify({responsibilitySetup
 
 assert.ok(fullMatchPairs.length>0,"at least one full paired match");
 console.log("LEAGUE_PHASE_FULL_MATCH_PAIRS "+JSON.stringify(fullMatchPairs));
+
+console.log("LEAGUE_PHASE_SENSITIVITY "+JSON.stringify(sensitivity));
+assert.ok(sensitivity.probabilityChanged>0,"real-player assignment must change at least one press probability");
+assert.ok(sensitivity.directOutcomeChanged>0,"same draw can change a real-player press outcome");
+assert.ok(sensitivity.clockXgChanged>0,"same match ID can change a real-player period outcome and xG");
