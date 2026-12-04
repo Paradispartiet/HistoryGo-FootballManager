@@ -719,6 +719,36 @@ export function annotateOpponentZonalShiftChances(chances,phase){
 // Bengtsson-era rehearsed longer passing and coordinated movement. The
 // particular reception and support gates are a generic game hypothesis,
 // not a documented target player, flank, pass length or press escape.
+// Long outlet: challenging a receiver is not the same as securing the
+// subsequent support run. Compare the existing two conditional gates.
+function resolveRehearsedOutletMarking(session,backs,centre,left,right,baseReception,baseContinuation){
+  const system=session.markingSystem;
+  if(session.causalRehearsedOutletMarkingVersion!==1||
+    !["zonal","man_oriented","hybrid"].includes(system)||
+    backs.length!==2||centre.length!==1||left.length!==1||right.length!==1||
+    centre[0].position!=="DM"||!["balancing_six","holding_midfielder"].includes(centre[0].roleId)||
+    ![left[0],right[0]].every(p=>p.roleId==="support_fullback"))return null;
+  const following=[...centre,...left,...right],unit=[...backs,...following];
+  if(new Set(unit.map(p=>p.playerId)).size!==5||unit.some(p=>p.matchScore<55))return null;
+  const clamp=v=>Math.max(.12,Math.min(.82,v));
+  const markers=backs.filter(p=>Array.isArray(p.sourcedDefensiveReactionSkills)&&p.sourcedDefensiveReactionSkills.includes("marking"));
+  const weakestMarkerFit=Math.min(...backs.map(p=>p.matchScore));
+  const weakestSupportFit=Math.min(...following.map(p=>p.matchScore));
+  // Provisional gameplay parameters; no assumed aerial skill, opponent
+  // identity, target flank or observed marking-success rate.
+  const make=(choice,reception,continuation)=>({choice,reception,continuation,risk:reception*continuation});
+  const zonal=make("hold_receiving_and_support_zones",baseReception,baseContinuation);
+  const man=markers.length===2?make("track_receiver_cover_support",
+    clamp(baseReception-Math.min(.06,.02+Math.max(0,weakestMarkerFit-65)*.0015)),
+    clamp(baseContinuation+Math.min(.06,.012+Math.max(0,80-weakestSupportFit)*.002))):null;
+  if(system==="man_oriented"&&!man)return null;
+  const selected=system==="zonal"?zonal:system==="man_oriented"?man:
+    man&&man.risk<zonal.risk?man:zonal;
+  return {system,...selected,alternatives:{zonal,man_oriented:man},
+    sourceBackedMarkerIds:markers.map(p=>p.playerId),followingCoverIds:following.map(p=>p.playerId),
+    opponentPlayerId:null,targetFlank:null,basis:"authored_reception_support_tradeoff_not_tracking"};
+}
+
 export function resolveOpponentRehearsedOutlet(session,{rng=Math.random}={}){
   if(session?.causalOpponentRehearsedOutletVersion!==1 ||
       session.opponent?.tacticalBehaviour?.attackingRunPattern!=="rehearsed_longer_pass_support" ||
@@ -736,10 +766,12 @@ export function resolveOpponentRehearsedOutlet(session,{rng=Math.random}={}){
   const avg=ps=>ps.reduce((sum,p)=>sum+p.matchScore,0)/ps.length;
   const floor=ps=>Math.min(...ps.map(p=>p.matchScore));
   const clamp=v=>Math.max(0.12,Math.min(0.82,v));
-  const reception=clamp(0.54+BREAKTHROUGH_LINE_EXPOSURE[line]/2-
+  const baseReception=clamp(0.54+BREAKTHROUGH_LINE_EXPOSURE[line]/2-
     (avg(receivingCover)-65)*0.004-(floor(receivingCover)-65)*0.001-(balanceScore-65)*0.002);
-  const continuation=clamp(0.50-(avg(followingCover)-65)*0.003-
+  const baseContinuation=clamp(0.50-(avg(followingCover)-65)*0.003-
     (floor(followingCover)-65)*0.001-(restDefenseScore-65)*0.004);
+  const marking=resolveRehearsedOutletMarking(session,backs,centre,left,right,baseReception,baseContinuation);
+  const reception=marking?.reception??baseReception,continuation=marking?.continuation??baseContinuation;
   const draw=rng();
   if(!finite(draw))return null;
   const roll=Math.max(0,Math.min(0.999999999,draw));
@@ -753,9 +785,9 @@ export function resolveOpponentRehearsedOutlet(session,{rng=Math.random}={}){
     route:"rehearsed_longer_pass_support",status,side:breakthrough?"against":null,
     probability:Math.round(reception*continuation*1000)/1000,xgDeltaFor:0,
     xgDeltaAgainst:breakthrough?0.06:-0.03,
-    cause:breakthrough?"Det lengre oppspillet kontrolleres, og støtteløpene åpner et videre angrepsrom.":
+    cause:(marking?(marking.choice==="track_receiver_cover_support"?"Stopperne følger mottakeren; sekseren og backene sikrer støtteløpene. ":"Stopperne holder mottakssonen og sikringen fordeler støtterommene. "):"")+(breakthrough?"Det lengre oppspillet kontrolleres, og støtteløpene åpner et videre angrepsrom.":
       received?"Mottakeren kontrollerer oppspillet, men vår sikring stanser den neste bevegelsen.":
-      "Stopperleddet kontrollerer mottaksrommet og hindrer at oppspillet blir et angrep.",
+      "Stopperleddet kontrollerer mottaksrommet og hindrer at oppspillet blir et angrep."),
     steps:actions.map((action,index)=>({action,order:index+1,result:breakthrough?"simulated_available":
       !received?(index===0?"simulated_available":index===1?"countered":"not_reached"):
       index===3?"countered":"simulated_available"})),
@@ -767,6 +799,7 @@ export function resolveOpponentRehearsedOutlet(session,{rng=Math.random}={}){
       opponentPattern:"rehearsed_longer_pass_support",targetFlank:null,defensiveLine:line,
       receptionProbability:Math.round(reception*1000)/1000,
       conditionalContinuationProbability:Math.round(continuation*1000)/1000,
+      ...(marking?{outletMarking:marking}:{}),
       receivingCover:receivingCover.map(p=>p.playerId),followingCover:followingCover.map(p=>p.playerId),
       supportingPlayers:[...receivingCover,...followingCover].map(({playerId,position,roleId,matchScore})=>({playerId,position,roleId,matchScore})),
       eventCount:1,randomDraws:1}};

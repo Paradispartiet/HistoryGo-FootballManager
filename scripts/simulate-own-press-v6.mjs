@@ -1727,6 +1727,35 @@ try{
   assert.equal(zonal.timeline[0].tacticalPhase.situation,"opponent_zonal_shift");
 }finally{Math.random=outletRandom;}
 
+
+// Vålerenga: marking can deny reception, but supporting runs need cover.
+const outletMarkXI=(cb,support,marked=true)=>glimtLineup.map(p=>({...p,
+  matchScore:p.position==="CB"?cb:["DM","LB","RB"].includes(p.position)?support:p.position==="CM"?55:p.matchScore,
+  sourcedDefensiveReactionSkills:p.position==="CB"&&marked?["marking"]:[]}));
+const outletMarked=(system,xi,extra={},roll=.1)=>vifOutlet(roll,{
+  causalRehearsedOutletMarkingVersion:1,markingSystem:system,lineupSnapshot:xi,...extra});
+for(const [xi,choice] of [[outletMarkXI(95,85),"track_receiver_cover_support"],[outletMarkXI(55,55),"hold_receiving_and_support_zones"]]){
+  const z=outletMarked("zonal",xi),m=outletMarked("man_oriented",xi),h=outletMarked("hybrid",xi),n=outletMarked(null,xi);
+  assert.equal(h.evidence.outletMarking.choice,choice);
+  assert.equal(h.probability,Math.min(z.probability,m.probability));
+  assert.equal(z.probability,n.probability);
+  assert.ok(m.evidence.receptionProbability<z.evidence.receptionProbability);
+  assert.ok(m.evidence.conditionalContinuationProbability>z.evidence.conditionalContinuationProbability);
+  for(const p of [z,m,h]){
+    assert.equal(p.evidence.targetFlank,null);
+    assert.equal(p.evidence.eventCount,1);
+    assert.equal(p.evidence.randomDraws,1);
+  }
+}
+const outletUnmarked=outletMarkXI(95,85,false);
+assert.deepEqual(outletMarked("man_oriented",outletUnmarked),outletMarked(null,outletUnmarked));
+assert.equal(outletMarked("hybrid",outletUnmarked).evidence.outletMarking.choice,"hold_receiving_and_support_zones");
+assert.deepEqual(outletMarked("zonal",outletUnmarked,{causalRehearsedOutletMarkingVersion:undefined}),outletMarked(null,outletUnmarked));
+const outletMarkClock=advanceMatchClock({...outletSeed,causalRehearsedOutletMarkingVersion:1,markingSystem:"hybrid",lineupSnapshot:outletMarkXI(95,85)}).timeline[0];
+assert.equal(outletMarkClock.tacticalPhase.evidence.outletMarking.choice,"track_receiver_cover_support");
+assert.equal(outletMarkClock.tacticalXg,undefined);
+assert.equal(Math.round((outletMarkClock.expectedGoals.against-outletMarkClock.baselineExpectedGoals.against)*100)/100,outletMarkClock.tacticalPhase.xgDeltaAgainst);
+
 // LSK: a clearance is not the same as control of the loose ball.
 const lskProfile=leagueProfiles.find(p=>p.clubId==="lillestrom");
 assert.equal(lskProfile.tacticalBehaviour.attackingRunPattern,"direct_duel_second_ball");
