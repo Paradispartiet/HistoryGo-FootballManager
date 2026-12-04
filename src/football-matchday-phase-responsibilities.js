@@ -155,9 +155,18 @@ export function resolvePhaseWideAttack(session,groups){
   const plan=resolveActivePhaseResponsibilities(session);
   if(!plan||groups.length!==3)return null;
   const d=plan.phases.in_possession;
-  const players=selectPhaseGroup(session.lineupSnapshot,groups,{1:d.forward_outlet.playerId},
+  const outlet=d.forward_outlet;
+  const flank=["LW","LM"].includes(outlet.position)?"left":
+    ["RW","RM"].includes(outlet.position)?"right":null;
+  if(!flank||!groups[1].includes(outlet.position))return null;
+  const backPosition=flank==="left"?"LB":"RB";
+  // An overlap is on the outlet's own flank. An opposite-side fullback
+  // cannot replace it, and a reserved fullback cannot leave cover.
+  const localGroups=[groups[0],groups[1],groups[2].filter(p=>p===backPosition)];
+  const players=selectPhaseGroup(session.lineupSnapshot,localGroups,{1:outlet.playerId},
     [d.depth_cover.playerId,d.screen.playerId]);
-  return players?{basis:plan.basis,planId:plan.planId,phase:"in_possession",players,
+  return {basis:plan.basis,planId:plan.planId,phase:"in_possession",
+    status:players?"available":"unavailable",flank,players,
     depthId:d.depth_cover.playerId,screenId:d.screen.playerId,
-    outletId:d.forward_outlet.playerId,overlapId:players[2].playerId}:null;
+    outletId:outlet.playerId,overlapId:players?.[2]?.playerId??null};
 }
