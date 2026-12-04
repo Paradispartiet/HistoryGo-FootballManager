@@ -423,3 +423,33 @@ assert.equal(linkedTransfer.duties.find(d=>d.duty==="screen").status,"retained")
 assert.deepEqual(linkedRun(JSON.parse(JSON.stringify(linkedFront))).evidence.regainCounterpress.phaseResponsibility.plannedHandover,linkedTransfer);
 assert.equal(resolvePhaseRegainSupport(replacementBack,regainGroups).plannedHandover.duties.find(d=>d.duty==="depth_cover").toPlayerId,"reserve-rb");
 console.log("OK: explicit planned duty transfers in existing causal phases, with current lineup actors");
+
+// Timed transfer: only explicitly authored arrival can close the existing cover gate.
+const handoverCue={basis:"authored_scenario",evidence:"supported",period:0,route:"third_man",
+  fromPlayerId:"cb",toPlayerId:"cb2",recognitionSeconds:1,movementSeconds:1,outletDeadlineSeconds:3};
+const timedFixture=(patch={},extra={})=>({...phaseApplied,causalDefensiveTransitionChoiceVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{ownCoverHandover:{...handoverCue,...patch}}},...extra});
+const earlyHandover=phaseRun(timedFixture());
+assert.equal(earlyHandover.evidence.timedCoverHandover.coverAvailable,true);
+assert.equal(earlyHandover.outcome,"contained");
+assert.deepEqual(earlyHandover.probabilities,phaseSelected.probabilities);
+let lateCoverDraws=0;
+const lateHandover=resolveTurnoverTransition(timedFixture({movementSeconds:2}),buildUp,
+  {firstPassRoll:()=>0,coverRoll:()=>{lateCoverDraws++;return 0}});
+assert.equal(lateHandover.evidence.timedCoverHandover.coverAvailable,false);
+assert.equal(lateHandover.outcome,"counterattack");
+assert.equal(lateHandover.xgDeltaAgainst,.14);
+assert.equal(lateHandover.probabilities.defensiveContainment,0);
+assert.equal(lateCoverDraws,0);
+const interceptedHandover=resolveTurnoverTransition(timedFixture({movementSeconds:3}),buildUp,
+  {firstPassRoll:()=>.99,coverRoll:()=>{throw Error("intercepted pass must not draw cover")}});
+assert.equal(interceptedHandover.outcome,"regained");
+assert.equal(interceptedHandover.xgDeltaAgainst,0);
+assert.equal(interceptedHandover.evidence.timedCoverHandover.gateReached,false);
+for(const patch of [{route:"direct"},{period:1},{fromPlayerId:"rb"},{toPlayerId:"cb"},
+  {movementSeconds:-1},{recognitionSeconds:NaN},{outletDeadlineSeconds:0},{evidence:"unknown"}]){
+  assert.deepEqual(phaseRun(timedFixture(patch)),phaseSelected);
+}
+assert.deepEqual(phaseRun(timedFixture({}, {causalDefensiveTransitionChoiceVersion:undefined})),phaseSelected);
+assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(timedFixture()))),earlyHandover);
+console.log("OK: timed planned cover transfer, early/late arrival, interception, no extra draw and invalid cue fallback");
