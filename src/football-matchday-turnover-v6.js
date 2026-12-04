@@ -1,3 +1,4 @@
+import { resolveTransitionCoverPlan } from "./football-matchday-phase-responsibilities.js";
 // Kampmotor v6: connected defensive transition AFTER a simulated build-up loss.
 // The ball loss is the cause, not a second independently drawn tactical event.
 // Everything here is a game-model hypothesis, never observed player tracking.
@@ -78,7 +79,8 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
   const restDefence = profile?.restDefenseScore;
   const threat = session?.opponent?.transitionThreat ??
     session?.opponent?.styleTraits?.transitionThreat;
-  const cover = coveringPlayers(session?.lineupSnapshot);
+  const responsibilityPlan=resolveTransitionCoverPlan(session);
+  const cover = responsibilityPlan?.cover || coveringPlayers(session?.lineupSnapshot);
   // Absence of team/opposition evidence is UNKNOWN, not an imaginary weak
   // defender or assumed successful first pass. Fall back to existing v6.
   if (!finite(press) || !finite(balance) || !finite(restDefence) ||
@@ -152,6 +154,7 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     steps,
     evidence: {
       ...(decision?{defensiveTransitionChoice:{...decision,randomDraws:Number(!nonPress)+Number(passCompleted&&canContestDepth)}}:{}),
+      ...(responsibilityPlan?{phaseResponsibility:responsibilityPlan}:{}),
       transitionThreat: threat, pressScore: press,
       balanceScore: balance, restDefenseScore: restDefence,
       cover: cover.map((entry) => ({

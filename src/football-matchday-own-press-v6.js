@@ -1,3 +1,4 @@
+import { resolvePhasePressUnit, resolvePhaseRegainSupport } from "./football-matchday-phase-responsibilities.js";
 import { resolvePressEscapeEvidence } from "./football-live-tactical-exchange.js";
 import { opponentPressWorkload } from "./football-matchday-high-press-v6.js";
 import { tirednessOf } from "./football-substitutions.js";
@@ -1367,8 +1368,9 @@ function resolveRegainCounterpress(session, shape, profile, pressResult, pressPr
   if (session.causalRegainCounterpressVersion !== 1 ||
       shape?.counterpressAfterLoss !== "ball_near_collective") return null;
   const buildUp = profile?.buildUpScore, balance = profile?.balanceScore;
-  const support = distinctSupport(session.lineupSnapshot,
-    [["DM", "CM"], ["LB", "RB", "WB", "LW", "RW"], ["ST", "AM"]]);
+  const groups=[["DM", "CM"], ["LB", "RB", "WB", "LW", "RW"], ["ST", "AM"]];
+  const responsibility=resolvePhaseRegainSupport(session,groups);
+  const support=responsibility?.players||distinctSupport(session.lineupSnapshot,groups);
   if (![buildUp,balance].every(v=>finite(v)&&v>=0&&v<=100) ||
       !support || !support.every(p=>p.matchScore>=0&&p.matchScore<=100)) return null;
   const avg = support.reduce((sum,p)=>sum+p.matchScore,0)/support.length;
@@ -1381,6 +1383,7 @@ function resolveRegainCounterpress(session, shape, profile, pressResult, pressPr
     status: retained ? "released" : "regain_lost",
     mechanism: "ball_near_collective",
     basis: "sourced_pattern_bounded_game_heuristic_not_observed",
+    ...(responsibility?{phaseResponsibility:responsibility}:{}),
     conditionalReleaseProbability: round3(releaseProbability),
     retainedRegainProbability: round3(pressProbability*releaseProbability),
     extraRandomDraws: 0, eventCount: 1,
@@ -1796,7 +1799,8 @@ export function resolveOwnPressAgainstOpponent(session, {
   const metrics = config.metrics.map(name => profile?.[name]);
   const restDefense = profile?.restDefenseScore;
   const balance = profile?.balanceScore;
-  const players = distinctSupport(session.lineupSnapshot, config.positions);
+  const pressResponsibility=resolvePhasePressUnit(session,route,config.positions);
+  const players=pressResponsibility?.players||distinctSupport(session.lineupSnapshot,config.positions);
   // Do not mistake missing opposition scouting/role fit for a weakness.
   if (!finite(scenario) || (scenario < config.opponentMin && !scopedDirect) ||
     !finite(resistance) || !finite(threat) || !finite(restDefense) ||
@@ -2135,6 +2139,7 @@ export function resolveOwnPressAgainstOpponent(session, {
     counterplay: counterplay && directSecondBall
       ? { ...counterplay, directSecondBall } : counterplay,
     evidence: {
+      ...(pressResponsibility?{phaseResponsibility:pressResponsibility}:{}),
       opponentTrigger: config.opponentMetric, opponentValue: scenario,
       ...(scopedDirect ? { opponentTriggerBasis: "documented_direct_high_press_escape" } : {}),
       ...(keeperModel ? {keeperBuildUp: {...keeperModel,selectedOutlet:routeChoice?.route || null}} : {}),

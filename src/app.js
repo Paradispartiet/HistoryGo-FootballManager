@@ -1,4 +1,5 @@
 import { applyLeagueCornerRoutine, canPlanLeagueCorner, LEAGUE_CORNER_ROUTINES } from "./football-matchday-league-set-pieces.js";
+import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
 import { FOOTBALL_POSITIONS } from "./football-fit-engine.js";
 import {
@@ -13,7 +14,7 @@ import { createMatchFlowSnapshot } from "./ui/manager-shell-view.js";
 import { createClubIdentityView, renderClubIdentity } from "./ui/manager-club-identity.js";
 import { getTrainingWorkspaceTarget, syncTrainingWorkspace } from "./ui/training-workspace-view.js";
 import { compactPlayerName, describeTacticalFit } from "./ui/manager-lineup-presentation.js";
-import { visibleMatchLog, visibleMatchScore, readShotTacticalMoment, renderMatchPitchHighlight, createPlayedTacticalPeriods, renderPlayedTacticalPeriod, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, readShotTacticalMoment, renderMatchPitchHighlight, createLatestPlayedTacticalPeriods, renderPlayedTacticalPeriod, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
 import { createOfficeSceneModel, renderOfficeCommand } from "./ui/manager-office-presentation.js";
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
@@ -85,6 +86,7 @@ import {
 } from "./football-scenarios.js";
 import {
   applyMatchPlayerStats,
+  createLineupSnapshot,
   rankPlayerStats,
   summarizePlayerStats
 } from "./football-player-stats.js";
@@ -483,6 +485,7 @@ const state = {
   selectedFormationId: null,
   selectedTacticId: null,
   selectedMarkingSystem: null,
+  phaseResponsibilitySelection: null,
   selectedSlotId: null,
   lineup: {},
   // slotId -> { x, y } i prosent innenfor banen, for gjeldende formasjon.
@@ -4471,6 +4474,9 @@ function playMatchday() {
       state.leagueSeason?.status === "active" && !opponent?.isPlayoff ? opponent.matchId : null,
     trainingFocus,
     opponentAnalysisPlan: activeAnalysisPlan,
+    phaseResponsibilityPlan: activePhaseSelection(state.phaseResponsibilitySelection, {
+      formationId: formation?.id, planId: getTactic()?.id, lineup: createLineupSnapshot(teamFit)
+    }),
     // Formation Knowledge Engine: valgt formasjons kunnskapsoppslag (hvis dekket)
     // lar kampmotoren beregne formasjons-matchup mot motstanderens spillestil.
     formationKnowledge: state.formationKnowledgeById[formation?.id] || null,
@@ -11393,10 +11399,12 @@ function appendMatchFlow(parent, session) {
     : "Kampbildet formes når sjanser og mål avdekkes.";
   panel.append(head);
   renderMatchPitchHighlight(panel, session);
-  createPlayedTacticalPeriods(session)
-    .filter((period) => period.to === Number(session.liveMinute))
-    .forEach((period) =>
-      renderPlayedTacticalPeriod(panel, period, "Simulert periode, ikke en ekstra skuddsjanse."));
+  createLatestPlayedTacticalPeriods(session).forEach((period) => {
+    const context = period.to < Number(session.liveMinute)
+      ? "Fra forrige viste taktiske periode. Ikke en ekstra skuddsjanse."
+      : "Simulert periode, ikke en ekstra skuddsjanse.";
+    renderPlayedTacticalPeriod(panel, period, context);
+  });
   panel.append(zones, hint);
 
   // Never reveal a period's xG before the live clock reaches its end.
@@ -17048,6 +17056,19 @@ function renderApp() {
   ensureLeagueSeason();
 
   renderControls();
+  const phaseHost=document.getElementById("phaseResponsibilityHost");
+  const phaseLive=state.matchday?.session;
+  renderPhaseResponsibilityEditor(phaseHost, {
+    formationId:getFormation()?.id, planId:getTactic()?.id,
+    lineup:createLineupSnapshot(teamFit), selection:state.phaseResponsibilitySelection,
+    locked:Boolean(phaseLive&&phaseLive.phase!=="resolved"), mode:state.modeEnvelope?.activeMode||"league"
+  }, selection=>{
+    if(state.matchday?.session&&state.matchday.session.phase!=="resolved")return;
+    const current={formationId:getFormation()?.id,planId:getTactic()?.id,lineup:createLineupSnapshot(getTeamFit())};
+    if(selection!==null&&!activePhaseSelection(selection,current))return;
+    state.phaseResponsibilitySelection=selection;
+    renderApp();
+  });
   renderTeamSummary(teamFit);
   renderLineup(teamFit);
   renderDirectLineupEditor(teamFit);

@@ -26,7 +26,7 @@ export function canPlanLeagueCorner(session) {
   return typeof fixtureId === "string" && fixtureId.length > 0 &&
     fixtureId === session?.opponent?.matchId && !session.opponent.isPlayoff &&
     Array.isArray(events) && events.length === 3 &&
-    !events.some(e => e?.cornerScenario || e?.freeKickScenario || e?.restartScenario || e?.penaltyScenario);
+    !events.some(e => e?.cornerScenario || e?.freeKickScenario || e?.restartScenario || e?.penaltyScenario || e?.finishingScenario);
 }
 
 export function applyLeagueCornerRoutine(session, routine) {

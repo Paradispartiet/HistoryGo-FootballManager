@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { visibleMatchLog, visibleMatchScore, createMatchPitchHighlights, createMatchPitchHighlight, createPlayedTacticalPeriods } from "../src/ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, createMatchPitchHighlights, createMatchPitchHighlight, createPlayedTacticalPeriods, createLatestPlayedTacticalPeriods } from "../src/ui/manager-matchday-presentation.js";
 import { createMatchdaySceneModel } from "../src/ui/manager-matchday-presentation.js";
 
 let failures = 0;
@@ -71,6 +71,14 @@ assert.equal(createPlayedTacticalPeriods({ timeline: tacticalTimeline, liveMinut
 assert.deepEqual(createPlayedTacticalPeriods({ timeline: tacticalTimeline, phase: "resolved" }).at(-1),
   { from: 23, to: 45, label: "Omstilling etter balltap", cause: "Restforsvaret stanser kontringen." });
 assert.deepEqual(createPlayedTacticalPeriods({ timeline: [null], phase: "resolved" }), []);
+const latest = (minute) => createLatestPlayedTacticalPeriods({ timeline: tacticalTimeline, liveMinute: minute });
+assert.deepEqual(latest(21), []);
+assert.deepEqual(latest(23), latest(22));
+assert.deepEqual(latest(44), latest(22));
+assert.equal(latest(45).length, 1);
+assert.equal(latest(45)[0].label, "Omstilling etter balltap");
+assert.deepEqual(latest(46), latest(45));
+
 
 const common = {
   teamName: "Bislett FK",

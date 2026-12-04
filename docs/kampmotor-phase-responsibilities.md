@@ -1,0 +1,9 @@
+# Fotballboka 2.0 – ansvar i fire faser
+
+Fagreferanser: v2_shape_325, v2_shape_433_532, v2_shape_433_442, v2_shape_change_contract og restforsvar. Den eksisterende UI-projeksjonen er illustrativ, ikke motorens posisjonsdata.
+
+Eksplisitt phaseResponsibilityPlan med planId, basis authored_phase_plan og evidence supported beskriver tre avgrensede kjerneoppgaver i hver fase: depth_cover, screen og forward_outlet (med ball / offensiv overgang) eller first_pressure (uten ball / defensiv overgang). Hver oppgave refererer til slotId og eksisterende roleId. Elleve unike spiller- og plass-ID-er kreves. Ingen dobbeltrolle blant disse oppgavene i samme fase. Relevante posisjoner og kjent fit kreves. Samme spiller kan overføre ansvar mellom faser. Dette er ikke en full dynamisk formasjon, koordinatmodell eller faktisk utført løp.
+
+Planen kan leveres til createMatchdaySession eller applyPhaseResponsibilityPlan, som returnerer ny sesjon. Valideres mot aktuell ellever og aktiv kampplan hver gang. Innbytter på samme plass/rolle med kjent fit overtar oppgaven. Planendring til annen ID, ugyldig rolle/slot, ukjent fit og konflikt med eksplisitt lokal defensiv overgang gir fallback; ingen ny bonus. Gamle saves uendret. Kartet gir rolleoverføringer for alle fire faser, men kun depth_cover og screen i defensiv overgang er koblet til motorutfall i første versjon. Erstatter default cover-pair i eksisterende containment-gate, bruker eksisterende fit som spillproxy; ingen ny xG, vekt eller trekning. first_pressure beskrives, men gir ikke ny selvstendig pressbonus.
+
+15/15 isolerte kontroller kjørt mot faktisk planresolver og turnover-motor. Integrasjonstester for klokke og xG skrevet. Full CI gjenstår. Ingen ny manager-meny eller automatisk ordinær ligaplanprodusent. Neste: koble avtalte oppgaver til gjenvinning, angrepsutløp og press, samt reelle lagoppstillinger og managerens taktikkvalg.

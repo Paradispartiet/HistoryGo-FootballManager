@@ -97,6 +97,13 @@ export function createPlayedTacticalPeriods(session) {
   });
 }
 
+// Keep the last explained period on screen while the next period unfolds.
+export function createLatestPlayedTacticalPeriods(session) {
+  const played = createPlayedTacticalPeriods(session);
+  const end = played.reduce((latest, period) => Math.max(latest, period.to), -Infinity);
+  return played.filter((period) => period.to === end);
+}
+
 export function renderPlayedTacticalPeriod(parent, period, context) {
   const note = node("div", "match-pitch-tactical match-pitch-period");
   note.append(node("strong", "", `${period.from}–${period.to}' · ${period.label}`),
