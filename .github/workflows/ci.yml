@@ -1,10 +1,11 @@
 name: CI
 
 # PR runs once (not again on the feature-branch push). Only source-depth
-# and P1 documented-record edits get player/group lanes; code changes and weekly/manual runs get
-# the full suite. Pages builds and deploys separately on main.
+# and P1 documented-record edits get player/group lanes; Fotballboka drafts get targeted audits.
+# Other code changes and weekly/manual runs get the full suite. Pages builds and deploys separately on main.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * 0"
@@ -45,13 +46,29 @@ jobs:
         id: scope
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/classify-player-ci.mjs
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          if [[ "$PR_DRAFT" == "true" ]] &&
+             changed=$(git diff --name-only --no-renames "$PR_BASE_SHA" HEAD) &&
+             [[ -n "$changed" ]] &&
+             ! grep -Ev '^(docs/(FOOTBALL_BOOK_V2_[A-Z_]+\.md|football-book-[a-z0-9-]+\.json)|src/football-book-[a-z0-9-]+\.js|scripts/audit-football-book-ux\.mjs)$' <<< "$changed"; then
+            echo "lane=book-draft" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/classify-player-ci.mjs
+          fi
 
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate Fotballboka draft
+        if: steps.scope.outputs.lane == 'book-draft'
+        run: |
+          npm run build
+          npm run audit:football-book-knowledge
+          npm run audit:football-book-ux
+
       - name: Player claim validation (each player)
-        if: steps.scope.outputs.lane != 'full'
+        if: steps.scope.outputs.lane == 'player' || steps.scope.outputs.lane == 'group'
         run: |
           npm run audit:source-depth-claims
           node scripts/audit-p1-source-claims.mjs
