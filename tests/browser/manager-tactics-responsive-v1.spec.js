@@ -438,3 +438,25 @@ test("taktikkens tropp har trygge profilknapper og åpne-tropp-handling på mobi
   await page.locator(".fm-open-roster").click();
   await expect(page.locator("#managerRosterBody")).toBeVisible();
 });
+
+test("faseansvar er kompakt og viser bare tre oppgaver om gangen", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const editor=page.locator("#phaseResponsibilityEditor");
+  await expect(editor.locator("summary")).toBeVisible();
+  await expect(editor.locator("#phaseResponsibilityPhase")).toBeHidden();
+  await editor.locator("summary").click();
+  await expect(editor.locator("#phaseResponsibilityPhase")).toBeVisible();
+  await expect(editor.locator("[data-phase-duty]")).toHaveCount(3);
+  await expect(editor.locator("#savePhaseResponsibilities")).toBeDisabled();
+  await editor.locator("#phaseResponsibilityPhase").selectOption("defensive_transition");
+  await expect(editor.locator('[data-phase-duty="first_pressure"]')).toBeVisible();
+  await expect(editor.locator('[data-phase-duty="forward_outlet"]')).toHaveCount(0);
+  await editor.locator("#phaseResponsibilityPhase").selectOption("offensive_transition");
+  await expect(editor.locator('[data-phase-duty="forward_outlet"]')).toBeVisible();
+  await expect(editor.locator('[data-phase-duty="first_pressure"]')).toHaveCount(0);
+  await expect(editor.locator("#savePhaseResponsibilities")).toBeDisabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  await editor.locator("summary").click();
+  await expect(editor.locator("#phaseResponsibilityPhase")).toBeHidden();
+  await expect(page.locator("#lineupSlots .player-chip")).toHaveCount(11);
+});
