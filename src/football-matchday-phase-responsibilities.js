@@ -127,3 +127,19 @@ export function resolvePhaseRegainSupport(session,groups){
   return players?{basis:plan.basis,planId:plan.planId,phase:"offensive_transition",players,
     screenId:d.screen.playerId,outletId:d.forward_outlet.playerId}:null;
 }
+
+
+// In possession: pin only duties corresponding to an existing route action.
+// Depth cover is rest defence, not necessarily the ball-playing centre-back.
+export function resolvePhaseBuildUpUnit(session,route,groups){
+  const plan=resolveActivePhaseResponsibilities(session);
+  if(!plan)return null;
+  const mapping={third_man:[2,3,4],switch_play:[1,2,3],direct_outlet:[2,1,3]}[route];
+  if(!mapping||groups.length!==mapping[2])return null;
+  const d=plan.phases.in_possession;
+  const players=selectPhaseGroup(session.lineupSnapshot,groups,{
+    [mapping[0]]:d.screen.playerId,[mapping[1]]:d.forward_outlet.playerId
+  });
+  return players?{basis:plan.basis,planId:plan.planId,phase:"in_possession",players,
+    screenId:d.screen.playerId,outletId:d.forward_outlet.playerId}:null;
+}
