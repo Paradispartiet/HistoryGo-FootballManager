@@ -67,3 +67,59 @@ export function resolveTransitionCoverPlan(session){
     firstPressureId:d.first_pressure.playerId,
     changes:plan.changes.find(x=>x.from==="in_possession"&&x.to==="defensive_transition").changes};
 }
+
+// Pin the existing route's named group slots. Remaining groups are filled
+// with known eligible players, never stealing another assigned duty.
+// Return null on incompatibility; callers retain their pre-existing model.
+function selectPhaseGroup(lineup,groups,pins){
+  const reserved=new Set(Object.values(pins));
+  if(reserved.size!==Object.keys(pins).length)return null;
+  const chosen=[];
+  function fill(i,used){
+    if(i===groups.length)return true;
+    const fixed=pins[i];
+    const candidates=lineup.filter(p=>p?.playerId&&p.matchFitKnown===true&&
+      Number.isFinite(p.matchScore)&&p.matchScore>=0&&p.matchScore<=100&&
+      groups[i].includes(p.position)&&!used.has(p.playerId)&&
+      (fixed?p.playerId===fixed:!reserved.has(p.playerId)))
+      .sort((a,b)=>b.matchScore-a.matchScore||a.playerId.localeCompare(b.playerId));
+    for(const p of candidates){
+      chosen.push(p);used.add(p.playerId);
+      if(fill(i+1,used))return true;
+      chosen.pop();used.delete(p.playerId);
+    }
+    return false;
+  }
+  return fill(0,new Set())?chosen:null;
+}
+export function resolvePhasePressUnit(session,route,groups){
+  const plan=resolveActivePhaseResponsibilities(session);
+  if(!plan)return null;
+  const phase=route==="recovery_press"?"defensive_transition":"out_of_possession";
+  const screenIndex=({front_press:2,midfield_trap:1,recovery_press:1})[route];
+  const count=({front_press:4,midfield_trap:4,recovery_press:3})[route];
+  if(!count||groups.length!==count)return null;
+  const d=plan.phases[phase],shape=session.opponent?.tacticalBehaviour;
+  // Preserve scenario-specific actors/timing already owned by the existing
+  // specialist press mechanism. Do not substitute someone into its event.
+  if(shape?.pressEscapeTiming!=null||shape?.pressEscapeActionSequence!=null||
+    shape?.collectivePressTrigger!=null||shape?.firstDefenderDuel!=null||
+    shape?.falsePress!=null)return null;
+  const players=selectPhaseGroup(session.lineupSnapshot,groups,{
+    0:d.first_pressure.playerId,[screenIndex]:d.screen.playerId,[count-1]:d.depth_cover.playerId
+  });
+  return players?{basis:plan.basis,planId:plan.planId,phase,players,
+    firstPressureId:d.first_pressure.playerId,screenId:d.screen.playerId,depthId:d.depth_cover.playerId}:null;
+}
+export function resolvePhaseRegainSupport(session,groups){
+  const plan=resolveActivePhaseResponsibilities(session);
+  if(!plan||groups.length!==3)return null;
+  const d=plan.phases.offensive_transition;
+  const cue=session.opponent?.tacticalBehaviour?.ownRegainTransition;
+  if(cue&&(cue.supportPlayerId!==d.screen.playerId||cue.runnerPlayerId!==d.forward_outlet.playerId))return null;
+  const players=selectPhaseGroup(session.lineupSnapshot,groups,{
+    0:d.screen.playerId,2:d.forward_outlet.playerId
+  });
+  return players?{basis:plan.basis,planId:plan.planId,phase:"offensive_transition",players,
+    screenId:d.screen.playerId,outletId:d.forward_outlet.playerId}:null;
+}
