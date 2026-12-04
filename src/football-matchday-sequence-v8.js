@@ -1,3 +1,4 @@
+import { resolveCornerDefence } from "./football-matchday-corner-defence.js";
 // v8.0 first step: when no specialised v6 phase owns the period, resolve
 // an already-authored four-action plan sequence BEFORE chance generation.
 // Do not add a second motor, RNG, chance or static sequenceEdge modifier.
@@ -957,20 +958,22 @@ export function resolveOpponentSetPiece(session,{rng=Math.random}={}){
   if(backs.length!==2||keeper.length!==1||!screen.length)return null;
   const avg=ps=>ps.reduce((sum,p)=>sum+p.matchScore,0)/ps.length;
   const clamp=v=>Math.max(0.12,Math.min(0.82,v));
-  const delivery=clamp(0.52-(avg(backs)-65)*0.004-(keeper[0].matchScore-65)*0.002-(balanceScore-65)*0.002);
-  const recovery=clamp(0.44-(avg(screen)-65)*0.004-(restDefenseScore-65)*0.004);
+  const baseDelivery=clamp(0.52-(avg(backs)-65)*0.004-(keeper[0].matchScore-65)*0.002-(balanceScore-65)*0.002);
+  const baseRecovery=clamp(0.44-(avg(screen)-65)*0.004-(restDefenseScore-65)*0.004);
+  const corner=resolveCornerDefence(session,{eventId,segment,backs,keeper,screen,delivery:baseDelivery,recovery:baseRecovery});
+  const delivery=corner?.delivery??baseDelivery,recovery=corner?.recovery??baseRecovery;
   const draw=rng();
   if(!finite(draw))return null;
   const roll=Math.max(0,Math.min(0.999999999,draw));
   const first=!afterClearance&&roll<delivery;
   const second=!first&&(afterClearance?roll<recovery:roll<delivery+(1-delivery)*recovery);
   const status=first?"first_contact_threat":second?"second_ball_threat":"contained";
-  const cause=first?"Motstanderen når først fram til dødballen i boksen.":
+  const cause=corner?.blockedBeforeDelivery?"Den korte corneren stanses før innlegget; ingen bokskontakt eller andreballfase oppstår.":first?"Motstanderen når først fram til dødballen i boksen.":
     second?"Motstanderen tar nedfallet etter klareringen og opprettholder angrepet.":
     "Vårt forsvar sikrer klareringen og nedfallsrommet.";
-  const actions=afterClearance?["Dødballen er allerede klarert","Lagene konkurrerer om nedfallet","Nedfallet kontrolleres eller avverges"]:
+  const actions=corner?.blockedBeforeDelivery?["Motstanderen tar kort corner","Forsvaret stanser kombinasjonen før levering"]:afterClearance?["Dødballen er allerede klarert","Lagene konkurrerer om nedfallet","Nedfallet kontrolleres eller avverges"]:
     ["Motstanderen slår en dødball mot boksen","Første kontakt avgjøres","Ved klarering konkurrerer lagene om nedfallet","Angrepet fortsetter eller avverges"];
-  const results=afterClearance?["simulated_available",second?"simulated_available":"countered",second?"simulated_available":"not_reached"]:
+  const results=corner?.blockedBeforeDelivery?["simulated_available","countered"]:afterClearance?["simulated_available",second?"simulated_available":"countered",second?"simulated_available":"not_reached"]:
     ["simulated_available",first?"simulated_available":"countered",first?"not_reached":second?"simulated_available":"countered",(first||second)?"simulated_available":"not_reached"];
   const rounded=v=>Math.round(v*1000)/1000;
   return {version:6,situation:"opponent_set_piece",planId,route:pattern,status,
@@ -982,6 +985,7 @@ export function resolveOpponentSetPiece(session,{rng=Math.random}={}){
       automaticallyExecuted:false},
     evidence:{basis:"sourced_set_piece_tradition_scripted_scenario_not_observed",opponentPattern:pattern,eventId,afterClearance,
       firstContactProbability:afterClearance?null:rounded(delivery),conditionalRecoveryProbability:rounded(recovery),
+      ...(corner?{cornerDefence:corner}:{}),
       targetFlank:null,boxCover:[...backs,...keeper].map(p=>p.playerId),secondBallCover:screen.map(p=>p.playerId),
       supportingPlayers:[...backs,...keeper,...screen].map(({playerId,position,roleId,matchScore})=>({playerId,position,roleId,matchScore})),
       eventCount:1,randomDraws:1}};
