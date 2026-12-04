@@ -158,3 +158,103 @@ try {
   Math.random = random;
 }
 console.log("OK: causal turnover/first pass/counterpress/rest-defence across three outcomes");
+
+// Fotballboka 2.0 – pressure choice following one existing build-up loss.
+const defensiveXI=[...lineup,pl("lb","LB"),pl("cb2","CB",65),pl("cm","CM",65),pl("lw","LW"),pl("rw","RW")];
+const defensiveCue={basis:"authored_scenario",evidence:"supported",period:0,route:"third_man",
+  pressureAccess:"immediate",supportAccess:"ready",depthCover:"ready",
+  opponentOutlet:"completed_if_unpressed",firstDefenderId:"am",depthPlayerId:"cb",
+  midfieldPlayerId:"dm",recoveringPlayerId:null,recoveryArrival:"not_required"};
+const defensiveFixture=(patch={},changes={})=>session({
+  lineupSnapshot:defensiveXI,causalDefensiveTransitionChoiceVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{ownDefensiveTransition:{...defensiveCue,...patch}}},...changes});
+const delayedCue={pressureAccess:"delay_only",supportAccess:"not_ready",depthCover:"exposed",
+  recoveringPlayerId:"dm",recoveryArrival:"before_next_action"};
+const fallenCue={...delayedCue,pressureAccess:"none"};
+const lateCue={...delayedCue,recoveryArrival:"after_next_action"};
+const defensiveRun=(patch,first=.99,second=0,changes={})=>resolveTurnoverTransition(
+  defensiveFixture(patch,changes),buildUp,{firstPassRoll:()=>first,coverRoll:()=>second});
+const pressNew=defensiveRun({});
+assert.equal(pressNew.evidence.defensiveTransitionChoice.choice,"counterpress");
+assert.equal(pressNew.outcome,"regained");
+assert.equal(pressNew.xgDeltaAgainst,0);
+const delayNew=defensiveRun(delayedCue);
+assert.equal(delayNew.evidence.defensiveTransitionChoice.choice,"delay");
+assert.equal(delayNew.outcome,"contained");
+assert.equal(delayNew.xgDeltaAgainst,.02);
+assert.equal(delayNew.evidence.defensiveTransitionChoice.randomDraws,1);
+assert.equal(delayNew.steps.some(step=>step.result==="regained"),false);
+const fallNew=defensiveRun(fallenCue);
+assert.equal(fallNew.evidence.defensiveTransitionChoice.choice,"fall");
+assert.equal(fallNew.outcome,"contained");
+assert.equal(fallNew.xgDeltaAgainst,.02);
+const lateNew=defensiveRun(lateCue);
+assert.equal(lateNew.evidence.defensiveTransitionChoice.choice,"fall");
+assert.equal(lateNew.evidence.defensiveTransitionChoice.coverAvailable,false);
+assert.equal(lateNew.outcome,"counterattack");
+assert.equal(lateNew.xgDeltaAgainst,.14);
+assert.equal(lateNew.evidence.defensiveTransitionChoice.randomDraws,0);
+assert.equal(defensiveRun(delayedCue,.99,.99).outcome,"counterattack");
+assert.equal(defensiveRun({...defensiveCue,supportAccess:"not_ready"}).evidence.defensiveTransitionChoice.choice,"fall");
+let defensiveDraws=0;
+const oneDefensive=resolveTurnoverTransition(defensiveFixture(delayedCue),buildUp,{
+  firstPassRoll:()=>{throw Error("delay cannot draw interception")},
+  coverRoll:()=>{defensiveDraws++;return 0}
+});
+assert.equal(defensiveDraws,1);
+assert.equal(oneDefensive.xgDeltaAgainst,.02);
+for(const s of [
+  defensiveFixture({pressureAccess:"unknown"}),
+  defensiveFixture({depthCover:"unknown"}),
+  defensiveFixture({supportAccess:"unknown"}),
+  defensiveFixture({opponentOutlet:"available"}),
+  defensiveFixture({evidence:"unknown"}),
+  defensiveFixture({period:1}),
+  defensiveFixture({route:"direct"}),
+  defensiveFixture({firstDefenderId:"cb"}),
+  defensiveFixture({depthPlayerId:"cb2"}),
+  defensiveFixture({...delayedCue,recoveringPlayerId:"absent"}),
+  defensiveFixture({...delayedCue,recoveryArrival:"not_required"}),
+  defensiveFixture({}, {lineupSnapshot:defensiveXI.slice(0,10)}),
+  defensiveFixture({}, {lineupSnapshot:defensiveXI.map(p=>p.playerId==="am"?{...p,matchFitKnown:false}:p)})
+]){
+  const run=x=>resolveTurnoverTransition(x,buildUp,{firstPassRoll:()=>.99,coverRoll:()=>0});
+  assert.deepEqual(run(s),run({...s,causalDefensiveTransitionChoiceVersion:undefined}));
+}
+assert.deepEqual(defensiveRun(delayedCue,.99,0,{causalDefensiveTransitionChoiceVersion:undefined}),
+  defensiveRun(delayedCue,.99,0,{causalDefensiveTransitionChoiceVersion:undefined,opponent}));
+assert.equal(resolveTurnoverTransition(defensiveFixture({}),{...buildUp,status:"breakthrough"}),null);
+// Same real clock and seed; changing only explicitly modeled arrival time
+// can remove the available cover gate. No second phase or added xG.
+let defensiveSeed;
+for(let i=0;i<3000;i++){
+  const s=defensiveFixture(delayedCue,{id:"v2-defensive-transition-"+i});
+  const p=resolveHighPressBuildUp(s,{rng:()=>highPressPhaseRoll(s,0)});
+  if(p?.status==="turnover"&&typeof p.route==="string"){
+    const x={...s,opponent:{...s.opponent,tacticalBehaviour:{ownDefensiveTransition:{
+      ...defensiveCue,...delayedCue,route:p.route}}}};
+    const t=resolveTurnoverTransition(x,p,{firstPassRoll:()=>highPressPhaseRoll(x,"0:forward-pass"),
+      coverRoll:()=>highPressPhaseRoll(x,"0:rest-defence")});
+    if(t?.outcome==="contained"){defensiveSeed=x;break;}
+  }
+}
+assert.ok(defensiveSeed);
+const defensiveLateSeed={...defensiveSeed,opponent:{...defensiveSeed.opponent,tacticalBehaviour:{
+  ownDefensiveTransition:{...defensiveSeed.opponent.tacticalBehaviour.ownDefensiveTransition,
+    recoveryArrival:"after_next_action"}}}};
+const defensiveRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  for(const [s,outcome,price,choice] of [[defensiveSeed,"contained",.02,"delay"],
+    [defensiveLateSeed,"counterattack",.14,"fall"]]){
+    const played=advanceMatchClock(s),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.transition.outcome,outcome);
+    assert.equal(period.tacticalPhase.transition.evidence.defensiveTransitionChoice.choice,choice);
+    assert.equal(period.tacticalPhase.xgDeltaAgainst,price);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,price);
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(played.minuteLog.length,period.chances);
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[0].tacticalPhase,period.tacticalPhase);
+  }
+}finally{Math.random=defensiveRandom}
+console.log("OK: defensive transition counterpress/delay/fall, recovery timing, old saves and single terminal price");

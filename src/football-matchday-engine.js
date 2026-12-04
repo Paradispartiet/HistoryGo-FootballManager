@@ -1822,6 +1822,8 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     // Explicit opt-in for NEW matches. Existing in-progress saves keep their
     // original v6 build-up model until their match is completed.
     causalTransitionsVersion: 1,
+    // Explicit ball-loss scenarios can choose counterpress, delay or fall.
+    causalDefensiveTransitionChoiceVersion: 1,
     // New matches only: compare documented support roles before the same high-press phase.
     causalMeetingForwardDecisionVersion: 4,
     causalDirectFlickVersion: 1,

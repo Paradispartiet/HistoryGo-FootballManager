@@ -19,6 +19,46 @@ function coveringPlayers(lineup) {
   return [centreBack, midfieldCover];
 }
 
+// Scenario-local decision, not inferred tracking. A returning player is
+// one of the existing cover pair; do not award another cover contribution.
+export function resolveDefensiveTransitionChoice(session, buildUpPhase, cover) {
+  if(session?.causalDefensiveTransitionChoiceVersion!==1 ||
+    buildUpPhase?.situation!=="high_press_vs_build_up" ||
+    buildUpPhase?.status!=="turnover")return null;
+  const cue=session.opponent?.tacticalBehaviour?.ownDefensiveTransition;
+  const period=Array.isArray(session.timeline)?session.timeline.length:0;
+  const xi=session.lineupSnapshot;
+  if(cue?.basis!=="authored_scenario" || cue.evidence!=="supported" ||
+    cue.period!==period || typeof cue.route!=="string" || cue.route!==buildUpPhase.route ||
+    !["immediate","delay_only","none"].includes(cue.pressureAccess) ||
+    !["ready","not_ready"].includes(cue.supportAccess) ||
+    !["ready","exposed"].includes(cue.depthCover) ||
+    cue.opponentOutlet!=="completed_if_unpressed" ||
+    !["before_next_action","after_next_action","not_required"].includes(cue.recoveryArrival) ||
+    !Array.isArray(xi)||xi.length!==11||new Set(xi.map(p=>p?.playerId)).size!==11 ||
+    !xi.every(p=>p?.playerId&&p.matchFitKnown===true&&finite(p.matchScore)&&
+      p.matchScore>=0&&p.matchScore<=100&&typeof p.roleId==="string"&&p.roleId.length>0) ||
+    !Array.isArray(cover)||cover.length!==2||
+    cue.depthPlayerId!==cover[0].playerId||cue.midfieldPlayerId!==cover[1].playerId)return null;
+  const first=xi.find(p=>p.playerId===cue.firstDefenderId);
+  if(!first||first.position==="GK"||cover.some(p=>p.playerId===first.playerId))return null;
+  if(cue.recoveryArrival==="not_required"){
+    if(cue.recoveringPlayerId!==null||cue.depthCover!=="ready")return null;
+  }else if(cue.depthCover!=="exposed"||
+    !cover.some(p=>p.playerId===cue.recoveringPlayerId))return null;
+  const recoveredInTime=cue.recoveryArrival==="before_next_action";
+  const coverAvailable=cue.depthCover==="ready"||recoveredInTime;
+  const choice=cue.pressureAccess==="immediate"&&cue.supportAccess==="ready"&&cue.depthCover==="ready"
+    ?"counterpress":cue.pressureAccess!=="none"&&recoveredInTime
+    ?"delay":"fall";
+  return {choice,basis:"authored_defensive_transition_scenario_not_observed",period,
+    route:cue.route,firstDefenderId:first.playerId,depthPlayerId:cue.depthPlayerId,
+    midfieldPlayerId:cue.midfieldPlayerId,pressureAccess:cue.pressureAccess,
+    supportAccess:cue.supportAccess,depthCover:cue.depthCover,
+    recoveringPlayerId:cue.recoveringPlayerId,recoveryArrival:cue.recoveryArrival,
+    coverAvailable,extraRandomDraws:0,eventCount:1};
+}
+
 // In a high press the opponent has won OUR build-up ball. Can the first
 // forward pass evade the counterpress? If so, does our rest defence hold?
 // Resolve both dependencies before xG/chance generation. A stop in either
@@ -58,17 +98,28 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
       (threat - 70) * 0.003,
     0.12, 0.88
   );
-  const firstRoll = firstPassRoll();
-  if (!finite(firstRoll)) return null;
-  const passCompleted = clamp(firstRoll, 0, 0.999999999) < firstPassProbability;
-  const coverValue = passCompleted ? coverRoll() : null;
-  if (passCompleted && !finite(coverValue)) return null;
-  const contained = passCompleted &&
-    clamp(coverValue, 0, 0.999999999) < containProbability;
+  const decision=resolveDefensiveTransitionChoice(session,buildUpPhase,cover);
+  const nonPress=Boolean(decision&&decision.choice!=="counterpress");
+  // In an explicitly completed-if-unpressed outlet scenario, delay/fall does not use
+  // the interception gate. Only the existing cover gate can stop the attack.
+  const firstRoll=nonPress?null:firstPassRoll();
+  if (!nonPress&&!finite(firstRoll)) return null;
+  const passCompleted=nonPress||clamp(firstRoll,0,0.999999999)<firstPassProbability;
+  const canContestDepth=!nonPress||decision.coverAvailable;
+  const coverValue=passCompleted&&canContestDepth?coverRoll():null;
+  if(passCompleted&&canContestDepth&&!finite(coverValue))return null;
+  const contained=passCompleted&&canContestDepth&&
+    clamp(coverValue,0,0.999999999)<containProbability;
   const outcome = !passCompleted ? "regained"
     : contained ? "contained"
     : "counterattack";
-  const steps = [
+  const steps = nonPress ? [
+    {side:"against",action:"Motstanderen vinner ballen i vår oppbygging",result:"completed"},
+    {side:"for",action:decision.choice==="delay"?"Førsteforsvareren forsinker mens sikringen rekker tilbake":"Laget avstår fra umiddelbar gjenvinning og faller mot eget mål",result:"selected"},
+    {side:"against",action:"Motstanderen bruker den tilgjengelige fremoverpasningen",result:"completed"},
+    {side:"for",action:decision.coverAvailable?"Sikringen er tilgjengelig før neste handling":"Sikringen rekker ikke tilbake før neste handling",result:contained?"contained":"broken"},
+    {side:"against",action:"Motstanderen angriper kontringsrommet",result:outcome==="counterattack"?"chance_window":"not_reached"}
+  ] : [
     { side: "against", action: "Motstanderen vinner ballen i vår oppbygging", result: "completed" },
     { side: "against", action: "Første fremoverpasning forsøker å passere gjenvinningspresset",
       result: passCompleted ? "completed" : "intercepted" },
@@ -91,15 +142,16 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     xgDeltaAgainst: outcome === "counterattack" ? 0.14
       : outcome === "contained" ? 0.02 : 0,
     xgDeltaFor: 0,
-    probabilities: { firstForwardPass: round3(firstPassProbability),
-      defensiveContainment: round3(containProbability) },
-    cause: outcome === "regained"
+    probabilities: { firstForwardPass: nonPress?1:round3(firstPassProbability),
+      defensiveContainment: canContestDepth?round3(containProbability):0 },
+    cause: nonPress ? (decision.choice==="delay"?"Førsteforsvareren velger forsinkelse. ":"Laget velger å falle. ")+(contained?"Tilgjengelig sikring stanser kontringen.":"Motstanderen får et kontringsvindu før forsvaret stanser angrepet.") : outcome === "regained"
       ? "Første fremoverpasning stanses av kollektivt gjenvinningspress."
       : outcome === "contained"
         ? "Presset passeres, men midtbanedekning og restforsvar forsinker kontringen."
         : "Første pasning bryter gjenvinningspresset, og restforsvaret mister rommet bak.",
     steps,
     evidence: {
+      ...(decision?{defensiveTransitionChoice:{...decision,randomDraws:Number(!nonPress)+Number(passCompleted&&canContestDepth)}}:{}),
       transitionThreat: threat, pressScore: press,
       balanceScore: balance, restDefenseScore: restDefence,
       cover: cover.map((entry) => ({
