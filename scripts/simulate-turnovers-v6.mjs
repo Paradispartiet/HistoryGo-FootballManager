@@ -1,3 +1,4 @@
+import { resolveOwnPressAgainstOpponent } from "../src/football-matchday-own-press-v6.js";
 import { applyPhaseResponsibilityPlan, resolveActivePhaseResponsibilities } from "../src/football-matchday-phase-responsibilities.js";
 // Deterministic v6 turnover -> counterpress -> rest-defence integration checks.
 import assert from "node:assert/strict";
@@ -316,3 +317,65 @@ try{
   assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(phaseSeed))).timeline[0].tacticalPhase,period.tacticalPhase);
 }finally{Math.random=phaseOriginalRandom}
 console.log("OK: four phase responsibility plan, active slot handover, tactical switch invalidation and existing cover gate");
+
+// Phase responsibility plan now drives existing collective press and the
+// already-modeled release against a counterpress. No new phase or bonus.
+const linkedXI=phaseXI.map(p=>p.playerId==="am"?{...p,matchScore:58}:p);
+const linkedPlan=id=>({...phasePlan,planId:id,phases:{
+  ...phasePlan.phases,
+  out_of_possession:{depth_cover:phaseTask("cb2"),screen:phaseTask("cm"),first_pressure:phaseTask("st")},
+  defensive_transition:{depth_cover:phaseTask("cb2"),screen:phaseTask("cm"),first_pressure:phaseTask("am")},
+  offensive_transition:{depth_cover:phaseTask("cb"),screen:phaseTask("cm"),forward_outlet:phaseTask("am")}
+}});
+const linkedSession=(id,extra={})=>session({
+  id:"linked-phase-"+id,selectedTacticId:id,tacticSnapshot:{id},
+  lineupSnapshot:linkedXI,causalPressingVersion:1,causalPhaseResponsibilitiesVersion:1,
+  causalRegainCounterpressVersion:1,phaseResponsibilityPlan:linkedPlan(id),
+  opponent:{...opponent,styleTraits:{shortBuildUp:82,possessionControl:80,transitionThreat:78},
+    tacticalBehaviour:{counterpressAfterLoss:"ball_near_collective"}},...extra
+});
+const linkedRun=s=>resolveOwnPressAgainstOpponent(s,{pressureRoll:()=>0,protectionRoll:()=>{throw Error("regain must not draw protection")}});
+for(const [id,phaseName,first] of [["high_press_343","out_of_possession","st"],
+  ["midfield_press_trap","out_of_possession","st"],["counter_press_recovery","defensive_transition","am"]]){
+  const s=linkedSession(id),p=linkedRun(s),legacy=linkedRun({...s,phaseResponsibilityPlan:null});
+  assert.equal(p.status,"regain");
+  assert.equal(p.evidence.phaseResponsibility.phase,phaseName);
+  assert.equal(p.evidence.support[0].playerId,first);
+  assert.equal(p.evidence.support.at(-1).playerId,"cb2");
+  assert.ok(p.probability<legacy.probability);
+  assert.equal(p.evidence.regainCounterpress.phaseResponsibility.phase,"offensive_transition");
+  assert.equal(p.evidence.regainCounterpress.support[0].playerId,"cm");
+  assert.equal(p.evidence.regainCounterpress.support[2].playerId,"am");
+  assert.ok(p.evidence.regainCounterpress.conditionalReleaseProbability<legacy.evidence.regainCounterpress.conditionalReleaseProbability);
+  assert.equal(p.xgDeltaFor,legacy.xgDeltaFor);
+  assert.equal(p.xgDeltaAgainst,legacy.xgDeltaAgainst);
+  assert.equal(p.evidence.regainCounterpress.extraRandomDraws,0);
+}
+const linkedFront=linkedSession("high_press_343");
+const linkedSub={...linkedFront,lineupSnapshot:linkedXI.map(p=>p.playerId==="cb2"?{...p,playerId:"new-cb2"}:p)};
+assert.equal(linkedRun(linkedSub).evidence.support.at(-1).playerId,"new-cb2");
+for(const s of [{...linkedFront,causalPhaseResponsibilitiesVersion:undefined},
+  {...linkedFront,phaseResponsibilityPlan:{...linkedFront.phaseResponsibilityPlan,planId:"other"}},
+  {...linkedFront,phaseResponsibilityPlan:{...linkedFront.phaseResponsibilityPlan,phases:{...linkedFront.phaseResponsibilityPlan.phases,
+    out_of_possession:{depth_cover:phaseTask("cb"),screen:phaseTask("cm"),first_pressure:phaseTask("am")}}}}]){
+  assert.equal(linkedRun(s).evidence.phaseResponsibility,undefined);
+}
+const linkedTiming={...linkedFront,opponent:{...linkedFront.opponent,tacticalBehaviour:{
+  ...linkedFront.opponent.tacticalBehaviour,pressEscapeTiming:{}}}};
+assert.equal(linkedRun(linkedTiming).evidence.phaseResponsibility,undefined);
+const linkedConflict={...linkedFront,opponent:{...linkedFront.opponent,tacticalBehaviour:{
+  ...linkedFront.opponent.tacticalBehaviour,ownRegainTransition:{supportPlayerId:"dm",runnerPlayerId:"st"}}}};
+assert.equal(linkedRun(linkedConflict).evidence.regainCounterpress.phaseResponsibility,undefined);
+const linkedRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  const s=linkedFront,played=advanceMatchClock(s),period=played.timeline[0];
+  assert.equal(period.tacticalPhase.situation,"our_press_vs_opponent_build_up");
+  assert.equal(period.tacticalPhase.evidence.phaseResponsibility.depthId,"cb2");
+  assert.equal(period.tacticalXg,undefined);
+  assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,period.tacticalPhase.xgDeltaAgainst);
+  assert.equal(Math.round((period.expectedGoals.for-period.baselineExpectedGoals.for)*100)/100,period.tacticalPhase.xgDeltaFor);
+  assert.equal(played.minuteLog.length,period.chances);
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[0].tacticalPhase,period.tacticalPhase);
+}finally{Math.random=linkedRandom}
+console.log("OK: phase-assigned press and regain support, no additional xG, clock and fallback");
