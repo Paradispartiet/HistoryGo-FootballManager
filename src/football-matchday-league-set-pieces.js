@@ -1,14 +1,14 @@
 // Compressed league simulation: at most one own restart in a fixture. This
 // schedule is a game-design sampler, not an estimate of real restart frequency.
-import { annotateOwnCornerChances, resolveOwnCorner } from "./football-matchday-own-corner.js";
-import { annotateOwnFreeKickChances, resolveOwnFreeKick } from "./football-matchday-own-free-kick.js";
+import { resolveOwnCorner } from "./football-matchday-own-corner.js";
+import { resolveOwnFreeKick } from "./football-matchday-own-free-kick.js";
 
 const BACK = ["CB", "DM", "CM", "LB", "RB", "WB", "LWB", "RWB"];
 const REBOUND = ["DM", "CM", "AM", "LB", "RB", "WB", "LWB", "RWB"];
 const DELIVERY = ["LW", "RW", "LM", "RM", "LB", "RB", "WB", "LWB", "RWB", "AM", "CM"];
 const TARGET = ["ST", "CF", "SS", "CB", "AM", "LW", "RW"];
 const BEFORE_LAST_DECISION = 2;
-const SIMULATED_BASIS = "league_restart_sample_v1_not_observed";
+export const LEAGUE_RESTART_BASIS = "league_restart_sample_v1_not_observed";
 
 export const LEAGUE_CORNER_ROUTINES = Object.freeze([
   Object.freeze({ id: "auto", label: "Automatisk" }),
@@ -125,19 +125,6 @@ export function resolveLeagueOwnSetPiece(session, rngForKey = (key) =>
     ? ` ${taker} slår mot ${target} ved ${flank === "near" ? "nærstolpen" : "bakstolpen"}.`
     : ` ${taker} slår frisparket inn mot ${target}.`;
   return { ...phase, cause: `${award}${routine} ${phase.cause}`, xgDeltaFor: 0, xgDeltaAgainst: 0,
-    evidence: { ...phase.evidence, basis: SIMULATED_BASIS, fixtureId, sharedChanceBudget: true,
+    evidence: { ...phase.evidence, basis: LEAGUE_RESTART_BASIS, fixtureId, sharedChanceBudget: true,
       ...(kind === "corner" ? { requestedRoutine } : {}) } };
-}
-
-export function attachLeagueSetPieceToChance(chances, phase) {
-  if (!Array.isArray(chances) || !phase?.side) return { chances, attached: false };
-  // Never steal a shot already explained by open play. A restart may have no
-  // attached shot; its outcome is still available in the period report.
-  const index = chances.findIndex(c => c.side === phase.side && !c.tacticalMoment);
-  if (index < 0) return { chances, attached: false };
-  const annotate = phase.situation === "own_corner" ? annotateOwnCornerChances : annotateOwnFreeKickChances;
-  const [tagged] = annotate([chances[index]], phase);
-  return { attached: true, chances: chances.map((c, i) => i === index
-    ? { ...tagged, tacticalMoment: { ...tagged.tacticalMoment, basis: SIMULATED_BASIS } }
-    : c) };
 }

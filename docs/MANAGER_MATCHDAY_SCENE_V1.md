@@ -125,9 +125,11 @@ et spillpremiss, ikke ligastatistikk. Dødballen bruker spillerne som faktisk er
 på banen i perioden; rollefit fordeler oppgavene, men er ikke en påstand om
 dødballferdighet. Frisparket gjenbruker regelmotorens lovlighetskontroll.
 
-Dødballen får ingen ekstra xG, skudd eller managerpause. Den kan knyttes
-til ett allerede generert skudd uten taktisk forklaring på samme side.
-Uten et slikt skudd vises den bare i den ferdigspilte perioden og rapporten.
+Dødballen får ingen ekstra xG, skudd eller managerpause. Den vises bare som
+en periodehendelse i kampbildet og rapporten, ikke som opphav til et bestemt
+skudd eller mål. Målreplay viser målscorer og eventuell målgivende fra
+kamploggen, ikke fra dødballen. Tidligere utkastlagringer kan ha en slik
+dødball knyttet til et skudd i lagringen; den koblingen brukes ikke i visningen.
 Scenarioer, kvalifisering og pågående eldre kamper arver ikke serien sin
 dødballplanlegger.
 

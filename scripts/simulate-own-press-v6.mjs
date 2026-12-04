@@ -3710,7 +3710,7 @@ console.log("OK: own legal free-kick variants, separate wall/keeper gates, zero 
 
 // Ordinary league restarts share the already-allocated chance budget.
 const {
-  leagueSetPieceRoll, resolveLeagueOwnSetPiece, attachLeagueSetPieceToChance, canPlanLeagueCorner, applyLeagueCornerRoutine
+  leagueSetPieceRoll, resolveLeagueOwnSetPiece, canPlanLeagueCorner, applyLeagueCornerRoutine
 } = await import("../src/football-matchday-league-set-pieces.js");
 const regularFixture = {
   ...lskDeadFixture,
@@ -3760,16 +3760,7 @@ assert.equal(leagueFree.evidence.side, undefined);
 for (const phase of [leagueCorner, leagueFree]) {
   assert.equal(phase.xgDeltaFor, 0);
   assert.equal(phase.xgDeltaAgainst, 0);
-  const protectedShot = { side: "for", quality: .2, tacticalMoment: { label: "Åpent spill" } };
-  const neutralShot = { side: "for", quality: .3, scored: true };
-  const withRestart = attachLeagueSetPieceToChance([protectedShot, neutralShot], phase);
-  assert.equal(withRestart.attached, true);
-  assert.equal(withRestart.chances.length, 2);
-  assert.equal(withRestart.chances[0], protectedShot);
-  assert.equal(withRestart.chances[1].quality, neutralShot.quality);
-  assert.equal(withRestart.chances[1].scored, neutralShot.scored);
-  assert.equal(withRestart.chances[1].tacticalMoment.kind, phase.situation);
-  assert.equal(attachLeagueSetPieceToChance([protectedShot], phase).attached, false);
+
 }
 for (const overrides of [
   { leagueSetPieceFixtureId: null }, { leagueSetPieceFixtureId: "different" },
@@ -3799,17 +3790,40 @@ try {
     assert.deepEqual(ordinaryPeriod, plain.timeline.at(-1));
     assert.deepEqual(scheduled.score, plain.score);
     assert.deepEqual(scheduled.events, plain.events);
-    assert.deepEqual(
-      scheduled.minuteLog.map(({ tacticalMoment, ...event }) => event),
-      plain.minuteLog.map(({ tacticalMoment, ...event }) => event)
-    );
+    assert.deepEqual(scheduled.minuteLog, plain.minuteLog);
+    assert.deepEqual(scheduled.goalCredits, plain.goalCredits);
     assert.deepEqual(restored, fixture);
     assert.equal(advanceMatchClock(scheduled).timeline.filter(p => p.leagueSetPiece).length, 1);
   }
 } finally {
   Math.random = originalLeagueRandom;
 }
-console.log("OK: regular league corners and free kicks reuse shots, never replace decisions or add xG");
+console.log("OK: regular league corners and free kicks are period-only, with unchanged shots and credits");
+// This exact fixture formerly put the corner delivery on a goal independently
+// credited to different players. Verify both records without inferring a link.
+const goalReplayFixtureId = "replay-goal-14";
+const goalReplayFixture = { ...nearPlan, leagueSetPieceFixtureId: goalReplayFixtureId,
+  opponent: { ...nearPlan.opponent, matchId: goalReplayFixtureId },
+  lineupSnapshot: nearPlan.lineupSnapshot.map(p => ({ ...p, name: `Spiller ${p.playerId}` })) };
+try {
+  Math.random = () => 0;
+  const covered = advanceMatchClock(goalReplayFixture);
+  const ordinary = advanceMatchClock({ ...goalReplayFixture, leagueSetPieceFixtureId: undefined });
+  const corner = covered.timeline.at(-1).leagueSetPiece;
+  const goal = covered.minuteLog.find(e => e.minute === 52 && e.side === "for" && e.type === "goal");
+  const credit = covered.goalCredits.find(c => c.minute === goal.minute);
+  assert.equal(corner.situation, "own_corner");
+  assert.equal(corner.status, "first_contact_threat");
+  assert.equal(corner.route, "near_post");
+  assert.ok(goal.scorer && goal.assist);
+  assert.notEqual(credit.scorer.playerId, corner.evidence.targetPlayerId);
+  assert.notEqual(credit.assist.playerId, corner.evidence.takerPlayerId);
+  assert.equal(goal.tacticalMoment, undefined);
+  assert.deepEqual(covered.minuteLog, ordinary.minuteLog);
+  assert.deepEqual(covered.goalCredits, ordinary.goalCredits);
+} finally {
+  Math.random = originalLeagueRandom;
+}
 // Penalty is a distinct shot, not another conversion of the same xG.
 const penaltyCue={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",
   context:"in_match",side:"for",period:0,actorPlayerId:"glimt-test-6",case:"legal_shot",

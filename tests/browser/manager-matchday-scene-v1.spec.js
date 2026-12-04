@@ -410,7 +410,8 @@ test("ligacorner følger lagret cornerrutine og vises først når perioden er av
     evidence: { requestedRoutine: "near_post", targetZone: "near", sharedChanceBudget: true, fixtureId: "matchday-r5-0" } });
   await expect(result.getByText("Egen corner", { exact: false })).toHaveCount(0);
   await skip.click();
-  await expect(result.locator(".match-pitch-period")).toContainText("Egen corner");
+  const cornerNote = result.locator(".match-pitch-period").filter({ hasText: "Egen corner" });
+  await expect(cornerNote).toContainText("Dødballen er ikke koblet til et bestemt skudd eller mål.");
   await decision.click();
   const periods = page.locator("#matchdayCommand .match-pitch-periods");
   await periods.locator("summary").click();
@@ -468,6 +469,46 @@ test("rapportscenen blander ikke forrige motstander med neste fixtures metadata"
   await expect(scene).toContainText("Hjemme");
   await expect(scene).not.toContainText("Runde 2");
   await expect(scene).not.toContainText("Borte");
+});
+
+test("eldre dødballmerking blir ikke vist som grunnlag for mål og assist", async ({ page }) => {
+  await page.evaluate(() => {
+    const cause = "Gammel cornerbeskrivelse med en annen taker og løper.";
+    const lastMatch = {
+      id: "legacy-separate-corner-goal", outcome: "win", score: { for: 1, against: 0 },
+      expectedGoals: { for: 1.2, against: .8 }, opponent: { id: "brann", name: "Brann" },
+      leagueContext: { fixtureId: "matchday-r1-0", round: 1, homeAway: "home" },
+      timeline: [{ range: { from: 45, to: 67 }, leagueSetPiece: {
+        situation: "own_corner", cause, attachedToChance: true
+      } }],
+      minuteLog: [{ minute: 52, side: "for", type: "goal", quality: .46, scorer: "Målscoreren",
+        assist: "Den målgivende", scoreAfter: { for: 1, against: 0 }, tacticalMoment: {
+          kind: "own_corner", label: "Egen corner", cause,
+          basis: "league_restart_sample_v1_not_observed", side: "for", steps: [{ action: "Innlegg" }]
+        } }]
+    };
+    const matchday = { lastMatch, session: null };
+    const env = JSON.parse(localStorage.getItem("hgfm.modeSessions.v1"));
+    env.sessions.league.matchday = matchday;
+    env.sessions.league.clubWeekState = { ...env.sessions.league.clubWeekState, phase: "review" };
+    localStorage.setItem("hgfm.modeSessions.v1", JSON.stringify(env));
+    localStorage.setItem("hgfm.matchday.v1", JSON.stringify(matchday));
+  });
+  await page.reload();
+  await openMatchday(page);
+  const report = page.locator("#matchdayCommand .matchday-scene");
+  await expect(report).toHaveAttribute("data-phase", "report");
+  const replay = report.locator(".match-pitch-highlights");
+  await replay.locator("summary").click();
+  await expect(replay.locator("figure")).toContainText("Målscoreren");
+  await expect(replay.locator("figure")).toContainText("Målgivende: Den målgivende");
+  await expect(replay).not.toContainText("Egen corner");
+  await expect(replay).not.toContainText("Gammel cornerbeskrivelse");
+  const periods = report.locator(".match-pitch-periods");
+  await periods.locator("summary").click();
+  await expect(periods).toContainText("45–67' · Egen corner");
+  await expect(periods).toContainText("Dødballen er ikke koblet til et bestemt skudd eller mål.");
+  await expect(periods).not.toContainText("Den målgivende");
 });
 
 test("kampdagen har ingen mobil overflow", async ({ page }) => {

@@ -1,3 +1,5 @@
+import { LEAGUE_RESTART_BASIS } from "../football-matchday-league-set-pieces.js";
+
 // Presentation only: the engine may already have calculated unseen minutes.
 export function visibleMatchLog(session) {
   const log = Array.isArray(session?.minuteLog) ? session.minuteLog : [];
@@ -18,6 +20,14 @@ export function visibleMatchScore(session) {
 
 const clean = (value) => typeof value === "string" ? value.trim() : "";
 
+export function readShotTacticalMoment(entry) {
+  const moment = entry?.tacticalMoment;
+  // Earlier draft saves could tag unrelated shots with a league restart.
+  // Keep that restart in its recorded period; never let it imply an assist.
+  return !moment || moment.basis === LEAGUE_RESTART_BASIS ||
+    (moment.side && moment.side !== entry.side) ? null : moment;
+}
+
 // Only actual, visible shots; stable log order breaks ties in the same minute.
 export function createMatchPitchHighlights(session) {
   return visibleMatchLog(session).filter((entry) =>
@@ -27,8 +37,8 @@ export function createMatchPitchHighlights(session) {
   ).sort((a, b) => a.minute - b.minute).map((entry) => {
     const goal = entry.type === "goal";
     const own = entry.side === "for";
-    const moment = entry.tacticalMoment;
-    const compatible = !moment?.side || moment.side === entry.side;
+    const moment = readShotTacticalMoment(entry);
+    const assist = goal && own ? clean(entry.assist) : "";
     const label = goal ? (own ? "Mål for oss" : "Mål imot") : (own ? "Sjanse for oss" : "Sjanse imot");
     return {
       minute: entry.minute, type: entry.type, side: entry.side, label,
@@ -36,9 +46,10 @@ export function createMatchPitchHighlights(session) {
       xg: Number.isFinite(entry.quality) && entry.quality >= 0 && entry.quality <= 1 ? entry.quality : null,
       score: Number.isInteger(entry.scoreAfter?.for) && Number.isInteger(entry.scoreAfter?.against)
         ? `${entry.scoreAfter.for}–${entry.scoreAfter.against}` : "",
-      tacticalLabel: compatible ? clean(moment?.label) : "",
-      tacticalCause: compatible ? clean(moment?.cause) || clean(moment?.description) : "",
-      tacticalSteps: compatible && Array.isArray(moment?.steps) ? moment.steps
+      ...(assist ? { assist } : {}),
+      tacticalLabel: clean(moment?.label),
+      tacticalCause: clean(moment?.cause) || clean(moment?.description),
+      tacticalSteps: Array.isArray(moment?.steps) ? moment.steps
         .filter((step) => clean(step?.action) && step.result !== "not_reached")
         .map((step) => ({
           action: clean(step.action), stopped: [step.result, step.outcome].some(
@@ -75,12 +86,13 @@ export function createPlayedTacticalPeriods(session) {
     const { range, tacticalPhase, leagueSetPiece } = period || {};
     if (!Number.isInteger(range?.from) || !Number.isInteger(range?.to) ||
       range.from > range.to || (!resolved && range.to > displayed)) return [];
-    return [tacticalPhase, leagueSetPiece].flatMap((phase) => {
+    return [tacticalPhase, leagueSetPiece].flatMap((phase, index) => {
       if (!phase) return [];
       const transition = clean(phase.transition?.cause);
       const cause = transition || clean(phase.cause);
       const label = transition ? "Omstilling etter balltap" : PERIOD_TACTICS.get(phase.situation);
-      return label && cause ? [{ from: range.from, to: range.to, label, cause }] : [];
+      return label && cause ? [{ from: range.from, to: range.to, label, cause,
+        ...(index === 1 ? { periodOnly: true } : {}) }] : [];
     });
   });
 }
@@ -89,7 +101,8 @@ export function renderPlayedTacticalPeriod(parent, period, context) {
   const note = node("div", "match-pitch-tactical match-pitch-period");
   note.append(node("strong", "", `${period.from}–${period.to}' · ${period.label}`),
     node("p", "", period.cause));
-  if (context) note.append(node("small", "", context));
+  if (period.periodOnly) note.append(node("small", "", "Dødballen er ikke koblet til et bestemt skudd eller mål."));
+  else if (context) note.append(node("small", "", context));
   parent.append(note);
 }
 
@@ -132,6 +145,7 @@ export function renderMatchPitchHighlight(panel, session, {
       highlight.score ? `Stilling ${highlight.score}` : ""].filter(Boolean).join(" · ") : "");
   caption.append(event);
   if (metadata.textContent) caption.append(metadata);
+  if (highlight?.assist) caption.append(node("small", "match-pitch-assist", `Målgivende: ${highlight.assist}`));
   if (highlight?.tacticalLabel) {
     const tactical = node("div", "match-pitch-tactical");
     tactical.append(node("strong", "", `Taktikk: ${highlight.tacticalLabel}`));

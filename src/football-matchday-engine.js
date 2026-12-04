@@ -1,4 +1,4 @@
-import { resolveLeagueOwnSetPiece, attachLeagueSetPieceToChance } from "./football-matchday-league-set-pieces.js";
+import { resolveLeagueOwnSetPiece } from "./football-matchday-league-set-pieces.js";
 import { validPenaltyScenario, resolvePenaltyPhase, createPenaltyChance } from "./football-matchday-penalty.js";
 import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChances } from "./football-matchday-own-free-kick.js";
 import { validRestartScenario, resolveRestartPhase } from "./football-matchday-restart-rules.js";
@@ -2487,7 +2487,7 @@ export function advanceMatchClock(session) {
     ...buildChances(round2(segmentXgAgainst-penaltyAgainst), { ...range, side: "against" }),
     ...(penaltyChance?[penaltyChance]:[])
   ].sort((a, b) => a.minute - b.minute || (a.side === "for" ? -1 : 1));
-  const annotatedChances = tacticalPhase?.situation === "compact_block_vs_attack"
+  const chances = tacticalPhase?.situation === "compact_block_vs_attack"
     ? annotateCompactBlockChances(generatedChances, tacticalPhase)
     : tacticalPhase?.situation === "our_press_vs_opponent_build_up"
       ? annotateOwnPressChances(generatedChances, tacticalPhase)
@@ -2529,10 +2529,10 @@ export function advanceMatchClock(session) {
           ? annotateHighPressBuildUpChances(generatedChances, tacticalPhase)
           : annotatePeriodTacticalChances(session, generatedChances);
 
-  // League restarts can share an already generated opportunity, but cannot
-  // change the period's xG, the ordinary random stream or create a shot.
+  // League restart and shot credit are independent simulations. Preserve the
+  // restart as period evidence; drawing the shot from the same budget does not
+  // establish which pass created it. Do not tag any shot in the minute log.
   const leagueSetPiece = resolveLeagueOwnSetPiece(session);
-  const { chances, attached } = attachLeagueSetPieceToChance(annotatedChances, leagueSetPiece);
 
   const goalsFor = chances.filter((c) => c.side === "for" && c.scored).length;
   const goalsAgainst = chances.filter((c) => c.side === "against" && c.scored).length;
@@ -2602,7 +2602,7 @@ export function advanceMatchClock(session) {
         scoreAfter: { ...score },
         expectedGoals: { for: segmentXgFor, against: segmentXgAgainst },
         ...(tacticalXg ? { tacticalXg } : {}),
-        ...(leagueSetPiece ? { leagueSetPiece: { ...leagueSetPiece, attachedToChance: attached } } : {}),
+        ...(leagueSetPiece ? { leagueSetPiece } : {}),
         ...(tacticalPhase ? {
           tacticalPhase,
           baselineExpectedGoals: { for: baselineForPhase, against: baselineAgainstPhase }
