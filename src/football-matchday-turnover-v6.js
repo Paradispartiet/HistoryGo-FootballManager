@@ -77,6 +77,31 @@ function resolveHandoverCorridor(spatial,coverPlayer){
     coverRoleId:coverPlayer.roleId,correctCorridor:arrivalCorridor===spatial.targetCorridor};
 }
 
+// A complementary screen is part of the SAME cover pair and deadline.
+// Only explicit scenario evidence may disable cover for its absence.
+// The two roles may cover the same width band at different depths; width
+// alone cannot establish vertical spacing, distances or physical overlap.
+function resolveCollectiveCoverShift(cue,responsibility,depthCorridor,depthInTime){
+  const screen=cue.collectiveScreen;
+  const player=responsibility?.cover?.[1];
+  if(!depthCorridor || screen?.basis!=="authored_scenario" ||
+    screen.evidence!=="supported" || !player?.playerId ||
+    screen.playerId!==player.playerId ||
+    player.playerId===responsibility.cover[0].playerId ||
+    ![screen.recognitionSeconds,screen.movementSeconds].every(v=>finite(v)&&v>=0&&v<=20) ||
+    screen.spatial?.pitchWidthMeters!==depthCorridor.pitchWidthMeters)return null;
+  const corridor=resolveHandoverCorridor(screen.spatial,player);
+  if(!corridor)return null;
+  const arrivalSeconds=screen.recognitionSeconds+screen.movementSeconds;
+  const inTime=arrivalSeconds<cue.outletDeadlineSeconds;
+  const screenReady=inTime&&corridor.correctCorridor;
+  const depthReady=depthInTime&&depthCorridor.correctCorridor;
+  return {basis:"authored_collective_cover_not_observed",screenPlayerId:player.playerId,
+    depthPlayerId:responsibility.cover[0].playerId,
+    screen:{arrivalSeconds,inTime,corridor,ready:screenReady},
+    depthReady,screenReady,coverAvailable:depthReady&&screenReady,extraRandomDraws:0};
+}
+
 // Only explicit scenario timing may turn a planned cover transfer into
 // an available/unavailable cover gate. No movement inferred from fit.
 export function resolveTimedCoverHandover(session,buildUpPhase,responsibility){
@@ -98,13 +123,15 @@ export function resolveTimedCoverHandover(session,buildUpPhase,responsibility){
   const corridor=resolveHandoverCorridor(cue.spatial,responsibility.cover[0]);
   // Missing or invalid spatial data does not erase validated timing evidence.
   const inTime=arrivalSeconds<cue.outletDeadlineSeconds;
+  const collective=resolveCollectiveCoverShift(cue,responsibility,corridor,inTime);
   // Arriving exactly at the attacking deadline is not prior cover.
   return {basis:"authored_cover_handover_timing_not_observed",period,route:cue.route,
     fromPlayerId:duty.fromPlayerId,toPlayerId:duty.toPlayerId,
     recognitionSeconds:cue.recognitionSeconds,movementSeconds:cue.movementSeconds,
     arrivalSeconds,outletDeadlineSeconds:cue.outletDeadlineSeconds,
     ...(corridor?{corridor,inTime}:{}),
-    coverAvailable:inTime&&(!corridor||corridor.correctCorridor),extraRandomDraws:0};
+    ...(collective?{collective}:{}),
+    coverAvailable:inTime&&(!corridor||corridor.correctCorridor)&&(!collective||collective.coverAvailable),extraRandomDraws:0};
 }
 
 // In a high press the opponent has won OUR build-up ball. Can the first
@@ -176,9 +203,11 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     { side: "for", action: "Nærmeste spiller presser mens støtte stenger neste pasningsvei",
       result: passCompleted ? "bypassed" : "regained" },
     { side: "for", action: timedHandover&&!timedHandover.coverAvailable
-        ? timedHandover.corridor&&timedHandover.inTime&&!timedHandover.corridor.correctCorridor
-          ? "Avtalt sikringsspiller når feil korridor før neste handling"
-          : "Avtalt sikringsspiller rekker ikke å overta før neste handling"
+        ? timedHandover.collective?.depthReady&&!timedHandover.collective.screenReady
+          ? "Midtbaneskjermen dekker ikke avtalt korridor før neste handling"
+          : timedHandover.corridor&&timedHandover.inTime&&!timedHandover.corridor.correctCorridor
+            ? "Avtalt sikringsspiller når feil korridor før neste handling"
+            : "Avtalt sikringsspiller rekker ikke å overta før neste handling"
         : "Midtbanedekning og stoppere sikrer rommet bak ballen",
       result: !passCompleted ? "not_reached" : contained ? "contained" : "broken" },
     { side: "against", action: "Motstanderen angriper åpent kontringsrom",
