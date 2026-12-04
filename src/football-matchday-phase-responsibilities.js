@@ -75,9 +75,9 @@ export function resolveTransitionCoverPlan(session){
 // Pin the existing route's named group slots. Remaining groups are filled
 // with known eligible players, never stealing another assigned duty.
 // Return null on incompatibility; callers retain their pre-existing model.
-function selectPhaseGroup(lineup,groups,pins){
-  const reserved=new Set(Object.values(pins));
-  if(reserved.size!==Object.keys(pins).length)return null;
+function selectPhaseGroup(lineup,groups,pins,heldBack=[]){
+  const reserved=new Set([...Object.values(pins),...heldBack]);
+  if(reserved.size!==Object.keys(pins).length+heldBack.length)return null;
   const chosen=[];
   function fill(i,used){
     if(i===groups.length)return true;
@@ -121,9 +121,12 @@ export function resolvePhaseRegainSupport(session,groups){
   const d=plan.phases.offensive_transition;
   const cue=session.opponent?.tacticalBehaviour?.ownRegainTransition;
   if(cue&&(cue.supportPlayerId!==d.screen.playerId||cue.runnerPlayerId!==d.forward_outlet.playerId))return null;
+  // A fullback may be the assigned depth cover. Do not simultaneously
+  // send that player into the width support group on the same transition.
   const players=selectPhaseGroup(session.lineupSnapshot,groups,{
     0:d.screen.playerId,2:d.forward_outlet.playerId
-  });
+  },[d.depth_cover.playerId]);
   return players?{basis:plan.basis,planId:plan.planId,phase:"offensive_transition",players,
-    screenId:d.screen.playerId,outletId:d.forward_outlet.playerId}:null;
+    screenId:d.screen.playerId,outletId:d.forward_outlet.playerId,
+    depthId:d.depth_cover.playerId,widthSupportId:players[1].playerId}:null;
 }
