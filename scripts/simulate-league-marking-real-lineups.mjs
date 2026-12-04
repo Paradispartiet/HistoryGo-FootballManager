@@ -1,3 +1,4 @@
+import { createLeagueSeason, getNextLeagueOpponent, completeLeagueRound, createLeagueTable } from "../src/football-league-season.js";
 import { createLineupSnapshot } from "../src/football-player-stats.js";
 import { buildPhaseSelection,activePhaseSelection } from "../src/ui/manager-phase-responsibility-editor.js";
 import { resolveActivePhaseResponsibilities } from "../src/football-matchday-phase-responsibilities.js";
@@ -9,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { calculateTeamFit } from "../dist/index.js";
 import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
 import { resolveClubSquadAccess, listPlayableClubPoolPlayers } from "../src/football-club-squad.js";
-import { createMatchdaySession, advanceMatchClock } from "../src/football-matchday-engine.js";
+import { createMatchdaySession, advanceMatchClock, finalizeMatchdaySession } from "../src/football-matchday-engine.js";
 import { resolveOpponentSwitchCrossSequence } from "../src/football-matchday-sequence-v8.js";
 
 const read = name => JSON.parse(readFileSync(new URL("../data/"+name+".json", import.meta.url), "utf8"));
@@ -176,3 +177,144 @@ assert.ok(responsibilitySetups>0,"at least one legal real-player XI");
 assert.ok(responsibilityDirect>0,"authored responsibility affects a real-player press phase");
 assert.ok(responsibilityClock>0,"authored responsibility reaches ordinary campaign clock");
 console.log("LEAGUE_PHASE_RESPONSIBILITIES "+JSON.stringify({responsibilitySetups,responsibilityDirect,responsibilityClock}));
+
+
+// Paired full seasons. Same fixed legal XI and schedule; only depth duty varies.
+// Real catalogue players and club-style profiles, not historical match XIs.
+// Fixed squad/fitness and no manual match decisions isolate the phase selection.
+const topTier=read("football_clubs").tiers.find(t=>t.level===1);
+const topClubs=clubs.filter(c=>c.tier===topTier.id);
+assert.equal(topClubs.length,16);
+const profileByClub=new Map(profiles.map(p=>[p.clubId,p]));
+const opponentForFixture=fixture=>{
+  const p=profileByClub.get(fixture.id);
+  assert.ok(p,"Missing league style profile "+fixture.id);
+  return {...p,id:fixture.id,name:fixture.name,strength:fixture.strength,
+    homeAway:fixture.homeAway,round:fixture.round,matchId:fixture.matchId,
+    ground:fixture.ground,tacticalIdentity:fixture.tacticalIdentity,
+    archetypeName:p.styleName||null,isClubProfile:true};
+};
+const selectionFor=(snap,depth,cm,st,wing)=>{
+  const choices={in_possession:{depth_cover:depth.slotId,screen:cm.slotId,forward_outlet:wing.slotId},
+    defensive_transition:{depth_cover:depth.slotId,screen:cm.slotId,first_pressure:st.slotId},
+    out_of_possession:{depth_cover:depth.slotId,screen:cm.slotId,first_pressure:st.slotId},
+    offensive_transition:{depth_cover:depth.slotId,screen:cm.slotId,forward_outlet:st.slotId}};
+  const sel=buildPhaseSelection({formationId:formation.id,planId:responsibilityPlan.id,lineup:snap,choices});
+  return activePhaseSelection(sel,{formationId:formation.id,planId:responsibilityPlan.id,lineup:snap});
+};
+let pairedSetup=null;
+for(const club of topClubs){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const lineup=assign(formation,roster,responsibilityPlan);
+  if(!lineup)continue;
+  const fit=calculateTeamFit({lineup,formation,tactic:responsibilityPlan,players:roster,roles});
+  const snap=createLineupSnapshot(fit);
+  const cbs=snap.filter(p=>p.position==="CB"&&p.matchFitKnown).sort((a,b)=>a.matchScore-b.matchScore);
+  const cm=snap.find(p=>["DM","CM"].includes(p.position)&&p.matchFitKnown);
+  const st=snap.find(p=>p.position==="ST"&&p.matchFitKnown);
+  const wing=snap.find(p=>["LW","RW"].includes(p.position)&&p.matchFitKnown);
+  if(cbs.length<2||cbs.at(-1).matchScore<=cbs[0].matchScore||!cm||!st||!wing)continue;
+  const low=selectionFor(snap,cbs[0],cm,st,wing),high=selectionFor(snap,cbs.at(-1),cm,st,wing);
+  if(!low||!high)continue;
+  const make=(opp,plan)=>createMatchdaySession({teamFit:fit,formation,tactic:responsibilityPlan,opponent:opp,roles,phaseResponsibilityPlan:plan,activeClassifications:[]});
+  // Select a club with at least one evidenced, non-saturated causal contrast.
+  // Report this eligibility choice; it is not a representative league estimate.
+  const contrasting=topClubs.filter(c=>c.id!==club.id).some(c=>{
+    const opp=opponentForFixture({...c,homeAway:"home",round:1});
+    const a=resolveOwnPressAgainstOpponent(make(opp,low),{pressureRoll:()=>.01,protectionRoll:()=>.99});
+    const b=resolveOwnPressAgainstOpponent(make(opp,high),{pressureRoll:()=>.01,protectionRoll:()=>.99});
+    return a?.evidence?.phaseResponsibility&&b?.evidence?.phaseResponsibility&&a.probability!==b.probability;
+  });
+  if(!contrasting)continue;
+  pairedSetup={club,fit,low,high,lowPlayer:cbs[0],highPlayer:cbs.at(-1)};
+  break;
+}
+assert.ok(pairedSetup,"No legal top-tier XI with a documented press probability contrast");
+const pairedSeed="phase-responsibility-season-v1";
+const freshPaired=()=>createLeagueSeason({managerClub:pairedSetup.club,opponents:topClubs,tier:topTier,seed:pairedSeed});
+function seededRandom(key){
+  let state=2166136261;
+  for(const char of key)state=Math.imul(state^char.charCodeAt(0),16777619)>>>0;
+  return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+}
+function playFixedFixture(fixture,plan,depth){
+  const originalRandom=Math.random;
+  try{
+    Math.random=seededRandom(pairedSeed+":"+fixture.matchId);
+    let session=createMatchdaySession({teamFit:pairedSetup.fit,formation,tactic:responsibilityPlan,
+      opponent:opponentForFixture(fixture),roles,phaseResponsibilityPlan:plan,activeClassifications:[]});
+    assert.deepEqual(session.phaseResponsibilityPlan,plan);
+    session={...session,id:pairedSeed+":"+fixture.matchId};
+    const count=session.events.length+1;
+    for(let i=0;i<count;i++)session=advanceMatchClock(session);
+    assert.equal(session.timeline.length,count);
+    const result=finalizeMatchdaySession(session);
+    assert.deepEqual(result.score,session.score);
+    for(const side of ["for","against"]){
+      assert.equal(Math.round(result.expectedGoals[side]*100),Math.round(session.timeline.reduce((n,p)=>n+p.expectedGoals[side],0)*100));
+    }
+    const periods=session.timeline.map(p=>{
+      const phase=p.tacticalPhase;
+      const e=phase?.evidence?.phaseResponsibility;
+      if(e){
+        assert.equal(e.depthId,depth.playerId);
+        assert.equal(p.tacticalXg,undefined);
+      }
+      return {phase:phase?.situation||null,status:phase?.status||null,
+        probability:e?phase.probability:null,active:Boolean(e),
+        xgFor:p.expectedGoals.for,xgAgainst:p.expectedGoals.against};
+    });
+    return {score:result.score,xg:result.expectedGoals,periods};
+  }finally{Math.random=originalRandom;}
+}
+let lower=freshPaired(),higher=freshPaired();
+assert.deepEqual(lower.fixtures,higher.fixtures);
+const seasonComparison={club:pairedSetup.club.id,lowPlayer:pairedSetup.lowPlayer.playerId,highPlayer:pairedSetup.highPlayer.playerId,
+  lowFit:pairedSetup.lowPlayer.matchScore,highFit:pairedSetup.highPlayer.matchScore,
+  matches:0,activePairedPeriods:0,probabilityDifferences:0,statusDifferences:0,xgDifferences:0,scoreDifferences:0,
+  lowerXg:{for:0,against:0},higherXg:{for:0,against:0}};
+while(lower.status==="active"){
+  const fixture=getNextLeagueOpponent(lower);
+  assert.deepEqual(fixture,getNextLeagueOpponent(higher));
+  const a=playFixedFixture(fixture,pairedSetup.low,pairedSetup.lowPlayer);
+  const b=playFixedFixture(fixture,pairedSetup.high,pairedSetup.highPlayer);
+  if(seasonComparison.matches===0)assert.deepEqual(playFixedFixture(fixture,pairedSetup.low,pairedSetup.lowPlayer),a);
+  assert.equal(a.periods.length,b.periods.length);
+  for(let i=0;i<a.periods.length;i++){
+    const p=a.periods[i],q=b.periods[i];
+    if(p.active&&q.active){
+      seasonComparison.activePairedPeriods++;
+      if(p.probability!==q.probability)seasonComparison.probabilityDifferences++;
+      if(p.status!==q.status)seasonComparison.statusDifferences++;
+    }
+  }
+  if(JSON.stringify(a.xg)!==JSON.stringify(b.xg))seasonComparison.xgDifferences++;
+  if(JSON.stringify(a.score)!==JSON.stringify(b.score))seasonComparison.scoreDifferences++;
+  for(const side of ["for","against"]){
+    seasonComparison.lowerXg[side]+=a.xg[side];
+    seasonComparison.higherXg[side]+=b.xg[side];
+  }
+  lower=completeLeagueRound(lower,a);higher=completeLeagueRound(higher,b);
+  seasonComparison.matches++;
+}
+assert.equal(higher.status,"completed");
+assert.equal(seasonComparison.matches,30);
+assert.equal(lower.completedMatchIds.length,240);
+assert.equal(higher.completedMatchIds.length,240);
+assert.deepEqual(lower.completedMatchIds,higher.completedMatchIds);
+for(const season of [lower,higher]){
+  const table=createLeagueTable(season);
+  assert.equal(table.length,16);
+  assert.ok(table.every(row=>row.played===30));
+}
+assert.ok(seasonComparison.activePairedPeriods>0,"No phase responsibility period reached the league clock");
+assert.ok(seasonComparison.probabilityDifferences>0,"Different depth duty never changed a press probability");
+for(const side of ["for","against"]){
+  seasonComparison.lowerXg[side]=Math.round(seasonComparison.lowerXg[side]*100)/100;
+  seasonComparison.higherXg[side]=Math.round(seasonComparison.higherXg[side]*100)/100;
+}
+seasonComparison.lowerTable=createLeagueTable(lower).find(r=>r.clubId===pairedSetup.club.id)||null;
+seasonComparison.higherTable=createLeagueTable(higher).find(r=>r.clubId===pairedSetup.club.id)||null;
+// Differences in realised outcomes are measured, not required; equal rolls
+// may legitimately produce the same outcomes across both variants.
+console.log("LEAGUE_PHASE_PAIRED_SEASONS "+JSON.stringify(seasonComparison));
