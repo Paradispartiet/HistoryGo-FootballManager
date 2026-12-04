@@ -331,3 +331,55 @@ const decoyPeriod=advanceMatchClock(decoyFixture({})).timeline[0];
 assert.equal(decoyPeriod.tacticalPhase?.evidence?.decoyThirdMan?.runnerId,"player_4");
 assert.equal(decoyPeriod.tacticalXg,undefined);
 console.log("OK: decoy run and third-man lane, authored response, residual cover, one gate and clock");
+
+
+// The same flank, XI, tactical axes and random roll are held fixed. Only
+// the explicitly authored local actors, deadline and remaining lane vary.
+const localBase={...chosenWide,lineupSnapshot:wideXI.map(p=>p.playerId==="player_3"?{...p,matchScore:88}:p),
+  opponent:{...lowBlock,tacticalBehaviour:{wideCover:"collective"}}};
+const localCue={basis:"authored_scenario",evidence:"supported",planId:"wide_fast_433",period:0,flank:"left",
+  attackerIds:["player_6","player_8"],deadlineSeconds:4,remainingLane:"open",
+  defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:5}]};
+const localFixture=patch=>({...localBase,opponent:{...localBase.opponent,tacticalBehaviour:{
+  ...localBase.opponent.tacticalBehaviour,ownLocalWideOverload:{...localCue,...patch}}}});
+const localPhase=patch=>resolve(localFixture(patch),0);
+const late=localPhase({}),onTime=localPhase({defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:4}]});
+assert.equal(late.evidence.localWideOverload.numericalState,"overload");
+assert.equal(late.evidence.localWideOverload.attackers,2);
+assert.equal(late.evidence.localWideOverload.readyDefenders,1);
+assert.equal(onTime.evidence.localWideOverload.readyDefenders,2);
+assert.equal(onTime.evidence.localWideOverload.balanceRestored,true);
+assert.equal(onTime.evidence.localWideOverload.numericalState,"balanced");
+assert.ok(late.probability>onTime.probability);
+assert.equal(late.xgDeltaFor,onTime.xgDeltaFor);
+assert.equal(late.xgDeltaAgainst,onTime.xgDeltaAgainst);
+const third=["player_6","player_8","player_3"];
+const threeTwo=localPhase({attackerIds:third,defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:0},{scenarioId:"d3",arrivalSeconds:5}]});
+const threeThree=localPhase({attackerIds:third,defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:0},{scenarioId:"d3",arrivalSeconds:4}]});
+assert.equal(threeTwo.evidence.localWideOverload.attackers,3);
+assert.equal(threeTwo.evidence.localWideOverload.readyDefenders,2);
+assert.equal(threeThree.evidence.localWideOverload.readyDefenders,3);
+assert.equal(threeThree.evidence.localWideOverload.balanceRestored,true);
+assert.ok(threeTwo.probability>threeThree.probability);
+const under=localPhase({defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:0},{scenarioId:"d3",arrivalSeconds:0}]});
+assert.equal(under.evidence.localWideOverload.numericalState,"underload");
+assert.equal(under.probability,onTime.probability,"do not stack a new undertall penalty");
+assert.equal(localPhase({remainingLane:"covered"}).probability,onTime.probability,"surplus alone cannot prove an open lane");
+const midpoint=(late.probability+onTime.probability)/2;
+assert.equal(resolve(localFixture({}),midpoint).status,"breakthrough");
+assert.equal(resolve(localFixture({defenders:onTime.evidence.localWideOverload.defenders}),midpoint).status,"repelled");
+assert.equal(resolve(localFixture({}),.99).status,"repelled");
+let localDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(localFixture({}),{rng:()=>{localDraws++;return 0;}}),late);
+assert.equal(localDraws,1);
+const noLocal=resolve(localBase,0);
+for(const patch of [{period:1},{flank:"right"},{planId:"other"},{evidence:"unknown"},{remainingLane:"unknown"},
+  {attackerIds:["player_6","player_8","player_2"]},{attackerIds:["player_6","player_6"]},{deadlineSeconds:0},
+  {defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d1",arrivalSeconds:0}]},
+  {defenders:[{scenarioId:"d1",arrivalSeconds:5}]}]){
+  assert.deepEqual(localPhase(patch),noLocal);
+}
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(localFixture({}))),0),late);
+const localPeriod=advanceMatchClock(localFixture({})).timeline[0];
+assert.equal(localPeriod.tacticalPhase?.evidence?.localWideOverload?.numericalState,"overload");
+console.log("OK: local 2v1/3v2, deadline, numerical recovery, residual cover and clock");
