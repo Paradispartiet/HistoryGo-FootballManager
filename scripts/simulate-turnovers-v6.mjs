@@ -488,3 +488,43 @@ assert.equal(spatialIntercept.outcome,"regained");
 assert.equal(spatialIntercept.xgDeltaAgainst,0);
 assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(spatialFixture()))),centralCover);
 console.log("OK: authored cover corridor, timing, role validation, boundary, fallback and single event");
+
+// Coordinated shift requires both existing cover actors when explicitly modeled.
+const screenCue={basis:"authored_scenario",evidence:"supported",playerId:"dm",
+  recognitionSeconds:.5,movementSeconds:1,
+  spatial:{basis:"authored_pitch_geometry",targetCorridor:"left",pitchWidthMeters:66,
+    arrivalXMeters:11,coverRoleId:phaseTask("dm").roleId}};
+const collectiveFixture=(patch={},depth={},timing={})=>spatialFixture(depth,
+  {...timing,collectiveScreen:{...screenCue,...patch}});
+const coordinated=phaseRun(collectiveFixture());
+assert.equal(coordinated.outcome,"contained");
+const coordinatedEvidence=coordinated.evidence.timedCoverHandover.collective;
+assert.equal(coordinatedEvidence.screenPlayerId,"dm");
+assert.equal(coordinatedEvidence.depthPlayerId,"cb2");
+assert.equal(coordinatedEvidence.coverAvailable,true);
+assert.deepEqual(coordinated.probabilities,centralCover.probabilities);
+for(const patch of [{movementSeconds:3},{spatial:{...screenCue.spatial,arrivalXMeters:55}}]){
+  let coverDraws=0;
+  const p=resolveTurnoverTransition(collectiveFixture(patch),buildUp,
+    {firstPassRoll:()=>0,coverRoll:()=>{coverDraws++;return 0}});
+  assert.equal(p.outcome,"counterattack");
+  assert.equal(p.evidence.timedCoverHandover.collective.depthReady,true);
+  assert.equal(p.evidence.timedCoverHandover.collective.screenReady,false);
+  assert.equal(p.xgDeltaAgainst,.14);
+  assert.equal(coverDraws,0);
+  assert.ok(p.steps.some(s=>s.action.includes("Midtbaneskjermen dekker ikke")));
+}
+assert.equal(phaseRun(collectiveFixture({}, {arrivalXMeters:55})).outcome,"counterattack");
+assert.equal(phaseRun(collectiveFixture({}, {}, {movementSeconds:3})).outcome,"counterattack");
+for(const patch of [{playerId:"cb2"},{evidence:"unknown"},{movementSeconds:-1},
+  {spatial:{...screenCue.spatial,pitchWidthMeters:68}},
+  {spatial:{...screenCue.spatial,coverRoleId:"other"}}]){
+  assert.deepEqual(phaseRun(collectiveFixture(patch)),centralCover);
+}
+assert.deepEqual(phaseRun(collectiveFixture({}, {coverRoleId:"wrong"})),earlyHandover);
+const collectiveIntercept=resolveTurnoverTransition(collectiveFixture({movementSeconds:3}),buildUp,
+  {firstPassRoll:()=>.99,coverRoll:()=>{throw Error("interception ends chain")}});
+assert.equal(collectiveIntercept.outcome,"regained");
+assert.equal(collectiveIntercept.xgDeltaAgainst,0);
+assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(collectiveFixture()))),coordinated);
+console.log("OK: collective screen and depth cover, correct corridor, common deadline and single gate");
