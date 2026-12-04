@@ -60,6 +60,32 @@ export function resolveDefensiveTransitionChoice(session, buildUpPhase, cover) {
     coverAvailable,extraRandomDraws:0,eventCount:1};
 }
 
+// Only explicit scenario timing may turn a planned cover transfer into
+// an available/unavailable cover gate. No movement inferred from fit.
+export function resolveTimedCoverHandover(session,buildUpPhase,responsibility){
+  const shape=session?.opponent?.tacticalBehaviour;
+  const cue=shape?.ownCoverHandover;
+  const period=Array.isArray(session?.timeline)?session.timeline.length:0;
+  const duty=responsibility?.plannedHandover?.duties?.find(d=>d.duty==="depth_cover");
+  if(session?.causalDefensiveTransitionChoiceVersion!==1 ||
+    buildUpPhase?.situation!=="high_press_vs_build_up" || buildUpPhase?.status!=="turnover" ||
+    shape?.ownDefensiveTransition!=null || cue?.basis!=="authored_scenario" ||
+    cue.evidence!=="supported" || cue.period!==period ||
+    typeof cue.route!=="string" || !cue.route || cue.route!==buildUpPhase.route ||
+    duty?.status!=="reassigned" || cue.fromPlayerId!==duty.fromPlayerId ||
+    cue.toPlayerId!==duty.toPlayerId ||
+    responsibility?.cover?.[0]?.playerId!==duty.toPlayerId ||
+    ![cue.recognitionSeconds,cue.movementSeconds,cue.outletDeadlineSeconds].every(v=>finite(v)&&v>=0&&v<=20) ||
+    cue.outletDeadlineSeconds<=0)return null;
+  const arrivalSeconds=cue.recognitionSeconds+cue.movementSeconds;
+  // Arriving exactly at the attacking deadline is not prior cover.
+  return {basis:"authored_cover_handover_timing_not_observed",period,route:cue.route,
+    fromPlayerId:duty.fromPlayerId,toPlayerId:duty.toPlayerId,
+    recognitionSeconds:cue.recognitionSeconds,movementSeconds:cue.movementSeconds,
+    arrivalSeconds,outletDeadlineSeconds:cue.outletDeadlineSeconds,
+    coverAvailable:arrivalSeconds<cue.outletDeadlineSeconds,extraRandomDraws:0};
+}
+
 // In a high press the opponent has won OUR build-up ball. Can the first
 // forward pass evade the counterpress? If so, does our rest defence hold?
 // Resolve both dependencies before xG/chance generation. A stop in either
@@ -101,13 +127,14 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     0.12, 0.88
   );
   const decision=resolveDefensiveTransitionChoice(session,buildUpPhase,cover);
+  const timedHandover=resolveTimedCoverHandover(session,buildUpPhase,responsibilityPlan);
   const nonPress=Boolean(decision&&decision.choice!=="counterpress");
   // In an explicitly completed-if-unpressed outlet scenario, delay/fall does not use
   // the interception gate. Only the existing cover gate can stop the attack.
   const firstRoll=nonPress?null:firstPassRoll();
   if (!nonPress&&!finite(firstRoll)) return null;
   const passCompleted=nonPress||clamp(firstRoll,0,0.999999999)<firstPassProbability;
-  const canContestDepth=!nonPress||decision.coverAvailable;
+  const canContestDepth=(!nonPress||decision.coverAvailable)&&(!timedHandover||timedHandover.coverAvailable);
   const coverValue=passCompleted&&canContestDepth?coverRoll():null;
   if(passCompleted&&canContestDepth&&!finite(coverValue))return null;
   const contained=passCompleted&&canContestDepth&&
@@ -127,7 +154,9 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
       result: passCompleted ? "completed" : "intercepted" },
     { side: "for", action: "Nærmeste spiller presser mens støtte stenger neste pasningsvei",
       result: passCompleted ? "bypassed" : "regained" },
-    { side: "for", action: "Midtbanedekning og stoppere sikrer rommet bak ballen",
+    { side: "for", action: timedHandover&&!timedHandover.coverAvailable
+        ? "Avtalt sikringsspiller rekker ikke å overta før neste handling"
+        : "Midtbanedekning og stoppere sikrer rommet bak ballen",
       result: !passCompleted ? "not_reached" : contained ? "contained" : "broken" },
     { side: "against", action: "Motstanderen angriper åpent kontringsrom",
       result: outcome === "counterattack" ? "chance_window" : "not_reached" }
@@ -155,6 +184,7 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     evidence: {
       ...(decision?{defensiveTransitionChoice:{...decision,randomDraws:Number(!nonPress)+Number(passCompleted&&canContestDepth)}}:{}),
       ...(responsibilityPlan?{phaseResponsibility:responsibilityPlan}:{}),
+      ...(timedHandover?{timedCoverHandover:{...timedHandover,gateReached:passCompleted,coverDraws:Number(passCompleted&&canContestDepth)}}:{}),
       transitionThreat: threat, pressScore: press,
       balanceScore: balance, restDefenseScore: restDefence,
       cover: cover.map((entry) => ({
