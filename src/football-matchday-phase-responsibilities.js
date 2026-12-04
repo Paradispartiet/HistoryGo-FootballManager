@@ -12,6 +12,10 @@ const positions={
   forward_outlet:["ST","LW","RW","LM","RM","AM","CM"]
 };
 const id=v=>typeof v==="string"&&v.trim().length>0;
+export function eligiblePhaseDutyPlayers(lineup,duty){
+  return (Array.isArray(lineup)?lineup:[]).filter(p=>id(p?.playerId)&&id(p.slotId)&&id(p.roleId)&&
+    positions[duty]?.includes(p.position)&&p.matchFitKnown===true&&Number.isFinite(p.matchScore)&&p.matchScore>=0&&p.matchScore<=100);
+}
 function activePlanId(s){return s?.activePlanSnapshot?.id||s?.tacticSnapshot?.id||s?.selectedTacticId;}
 export function resolvePhaseResponsibilities(plan,lineup,planId){
   if(plan?.basis!=="authored_phase_plan"||plan.evidence!=="supported"||!id(planId)||plan.planId!==planId||
