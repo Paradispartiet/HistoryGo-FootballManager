@@ -60,6 +60,23 @@ export function resolveDefensiveTransitionChoice(session, buildUpPhase, cover) {
     coverAvailable,extraRandomDraws:0,eventCount:1};
 }
 
+// Optional scenario geometry uses the defending team's viewpoint.
+// Three equal width bands are a declared game convention, not measured
+// tracking or an inferred role location. Depth is still the existing duty.
+function resolveHandoverCorridor(spatial,coverPlayer){
+  if(spatial?.basis!=="authored_pitch_geometry" ||
+    !["left","central","right"].includes(spatial.targetCorridor) ||
+    !coverPlayer?.roleId || spatial.coverRoleId!==coverPlayer.roleId ||
+    !finite(spatial.pitchWidthMeters)||spatial.pitchWidthMeters<45||spatial.pitchWidthMeters>90 ||
+    !finite(spatial.arrivalXMeters)||spatial.arrivalXMeters<0||
+    spatial.arrivalXMeters>spatial.pitchWidthMeters)return null;
+  const fraction=spatial.arrivalXMeters/spatial.pitchWidthMeters;
+  const arrivalCorridor=fraction<1/3?"left":fraction<2/3?"central":"right";
+  return {basis:"authored_width_bands_not_observed",targetCorridor:spatial.targetCorridor,
+    arrivalCorridor,arrivalXMeters:spatial.arrivalXMeters,pitchWidthMeters:spatial.pitchWidthMeters,
+    coverRoleId:coverPlayer.roleId,correctCorridor:arrivalCorridor===spatial.targetCorridor};
+}
+
 // Only explicit scenario timing may turn a planned cover transfer into
 // an available/unavailable cover gate. No movement inferred from fit.
 export function resolveTimedCoverHandover(session,buildUpPhase,responsibility){
@@ -78,12 +95,16 @@ export function resolveTimedCoverHandover(session,buildUpPhase,responsibility){
     ![cue.recognitionSeconds,cue.movementSeconds,cue.outletDeadlineSeconds].every(v=>finite(v)&&v>=0&&v<=20) ||
     cue.outletDeadlineSeconds<=0)return null;
   const arrivalSeconds=cue.recognitionSeconds+cue.movementSeconds;
+  const corridor=resolveHandoverCorridor(cue.spatial,responsibility.cover[0]);
+  // Missing or invalid spatial data does not erase validated timing evidence.
+  const inTime=arrivalSeconds<cue.outletDeadlineSeconds;
   // Arriving exactly at the attacking deadline is not prior cover.
   return {basis:"authored_cover_handover_timing_not_observed",period,route:cue.route,
     fromPlayerId:duty.fromPlayerId,toPlayerId:duty.toPlayerId,
     recognitionSeconds:cue.recognitionSeconds,movementSeconds:cue.movementSeconds,
     arrivalSeconds,outletDeadlineSeconds:cue.outletDeadlineSeconds,
-    coverAvailable:arrivalSeconds<cue.outletDeadlineSeconds,extraRandomDraws:0};
+    ...(corridor?{corridor,inTime}:{}),
+    coverAvailable:inTime&&(!corridor||corridor.correctCorridor),extraRandomDraws:0};
 }
 
 // In a high press the opponent has won OUR build-up ball. Can the first
@@ -155,7 +176,9 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     { side: "for", action: "Nærmeste spiller presser mens støtte stenger neste pasningsvei",
       result: passCompleted ? "bypassed" : "regained" },
     { side: "for", action: timedHandover&&!timedHandover.coverAvailable
-        ? "Avtalt sikringsspiller rekker ikke å overta før neste handling"
+        ? timedHandover.corridor&&timedHandover.inTime&&!timedHandover.corridor.correctCorridor
+          ? "Avtalt sikringsspiller når feil korridor før neste handling"
+          : "Avtalt sikringsspiller rekker ikke å overta før neste handling"
         : "Midtbanedekning og stoppere sikrer rommet bak ballen",
       result: !passCompleted ? "not_reached" : contained ? "contained" : "broken" },
     { side: "against", action: "Motstanderen angriper åpent kontringsrom",
