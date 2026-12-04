@@ -39,7 +39,7 @@ export function resolveOwnCorner(session,{rng=Math.random}={}){
   const period=Array.isArray(session.timeline)?session.timeline.length:0;
   const event=session.events?.[period],cue=event?.cornerScenario;
   if(event?.id!=="own_corner_scenario"||cue?.period!==period||
-    !validOwnCornerScenario(cue,session.lineupSnapshot))return null;
+    !Array.isArray(session.lineupSnapshot)||!validOwnCornerScenario(cue,session.lineupSnapshot))return null;
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;
   const {balanceScore,restDefenseScore}=session.teamFitSnapshot?.tacticalProfile||{};
   if(!planId||![balanceScore,restDefenseScore].every(v=>finite(v)&&v>=0&&v<=100))return null;
@@ -50,7 +50,7 @@ export function resolveOwnCorner(session,{rng=Math.random}={}){
   const safetyFit=cue.safetyPlayerIds.reduce((v,x)=>v+fit(x),0)/2;
   const delivery=cue.deliveryAccess==="blocked"?0:clamp(.58+(deliveryFit-65)*.004);
   const target=cue.targetAccess==="closed"?0:clamp(.46+(fit(cue.targetPlayerId)-65)*.004+
-    (cue.targetAccess==="open"?.08:-.08));
+    (cue.targetAccess==="open" ? .08 : -.08));
   const rebound=cue.reboundAccess==="closed"?0:clamp(.38+(fit(cue.reboundPlayerId)-65)*.004);
   const counter=cue.counterOutlet==="closed"||cue.restDefence==="ready"?0:
     clamp(.38-(safetyFit-65)*.003-(restDefenseScore-65)*.004-(balanceScore-65)*.002);
@@ -81,7 +81,7 @@ export function resolveOwnCorner(session,{rng=Math.random}={}){
     contained:"Ingen ytterligere farlig handling er utløst av corneren."})[status];
   return {version:6,situation:"own_corner",planId,route:cue.variant,status,side,
     probability:rounded(firstWeight+reboundWeight),
-    xgDeltaFor:first?.08:second?.04:0,xgDeltaAgainst:lost?.08:0,cause,
+    xgDeltaFor:first ? .08 : second ? .04 : 0,xgDeltaAgainst:lost ? .08 : 0,cause,
     steps:actions.map((s,i)=>({...s,order:i+1})),
     evidence:{basis:"authored_corner_game_heuristic_not_observed",eventId:event.id,period,variant:cue.variant,
       targetZone:cue.targetZone,runPattern:cue.runPattern,deliveryAccess:cue.deliveryAccess,
