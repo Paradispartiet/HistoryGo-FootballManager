@@ -267,6 +267,9 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
   const threat = session.opponent?.transitionThreat ??
     session.opponent?.styleTraits?.transitionThreat;
   const responsibility=routeName==="wide_isolation"?resolvePhaseWideAttack(session,route.groups):null;
+  // No phase-specific overlap can be claimed if the same-side back is
+  // reserved or absent. Leave this specialised route unresolved.
+  if(responsibility?.status==="unavailable")return null;
   const decoy=resolveDecoyThirdMan(session,routeName,id);
   const players = decoy?.players || responsibility?.players || roleChain(Array.isArray(session.lineupSnapshot)
     ? session.lineupSnapshot : [], route.groups);
