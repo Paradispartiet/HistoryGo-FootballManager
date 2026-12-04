@@ -12,7 +12,7 @@ import { createMatchFlowSnapshot } from "./ui/manager-shell-view.js";
 import { createClubIdentityView, renderClubIdentity } from "./ui/manager-club-identity.js";
 import { getTrainingWorkspaceTarget, syncTrainingWorkspace } from "./ui/training-workspace-view.js";
 import { compactPlayerName, describeTacticalFit } from "./ui/manager-lineup-presentation.js";
-import { visibleMatchLog, visibleMatchScore, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, renderMatchPitchHighlight, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
 import { createOfficeSceneModel, renderOfficeCommand } from "./ui/manager-office-presentation.js";
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
@@ -10277,7 +10277,7 @@ function getWeeklyTrainingChoiceLabel() {
   if (state.weeklyTrainingProgram?.programId) {
     const program = (Array.isArray(state.trainingPrograms) ? state.trainingPrograms : [])
       .find((item) => item?.id === state.weeklyTrainingProgram.programId);
-    return program?.name || state.weeklyTrainingProgram.programId;
+    return getSelectedTrainingProgramComposition()?.title || program?.name || "Treningsprogram valgt";
   }
   const focus = getTrainingFocus(state.weeklyTrainingFocus?.focusId);
   return focus?.name || null;
@@ -10321,6 +10321,10 @@ function appendMatchdayNavButton(parent, label, tab) {
 }
 
 async function openManagerMatchdayTarget(target) {
+  if (target === "opponent_analysis") {
+    resolveNextActionRun({ type: NEXT_ACTION_TYPES.CLUB_ROOM, room: "analysis" })?.();
+    return;
+  }
   if (target === "advance_matchday") {
     await handleManagerMatchdayPrimaryAction(target);
     return;
@@ -11349,8 +11353,8 @@ function appendMatchScoreboard(parent, session) {
   }
 
   parent.append(board);
-  appendMatchFlow(parent, session);
   appendMatchLiveControls(parent, session);
+  appendMatchFlow(parent, session);
   appendMatchMinuteLog(parent, session);
 }
 
@@ -11383,7 +11387,9 @@ function appendMatchFlow(parent, session) {
   hint.textContent = snapshot.minute > 0
     ? `Basert på sjanser og mål som er avdekket til ${snapshot.minute}. minutt.`
     : "Kampbildet formes når sjanser og mål avdekkes.";
-  panel.append(head, zones, hint);
+  panel.append(head);
+  renderMatchPitchHighlight(panel, session);
+  panel.append(zones, hint);
 
   // Never reveal a period's xG before the live clock reaches its end.
   // Attribution is read ONLY from the already-played period snapshots;

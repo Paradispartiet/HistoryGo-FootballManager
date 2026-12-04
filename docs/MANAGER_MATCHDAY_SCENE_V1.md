@@ -96,3 +96,16 @@ Ingen nye taktiske poengsummer, styrkejusteringer, lagringsnøkler eller separat
 Innbytteeffekter er nå med i beregningen av **neste spilte kampperiode**, ikke bare i totalsummen etter kampen. Et sent bytte påvirker ikke allerede spilte minutter. Sluttrapporten summerer de samme periodenes xG som spilleren så bygge seg opp gjennom kampen. Historiske kampsesjoner uten periodedata bruker fortsatt den tidligere sluttberegningen.
 
 Ukas treningsråd og rapport vurderer den faktiske ligaklubbens `baseStyleId` når den finnes, ikke bare klubb-ID. Motstanderstilene beskrives i den eksisterende klubbprofilkatalogen; vi tillegger ikke klubber nye taktikker.
+
+## 2D-kampbilde og direkte vei til motstanderanalysen
+
+Under livekamp følger tavle, klokke, kampbilde og avspillingskontroller samme
+avspilte minutt. Banen markerer angrepsmålet for siste viste mål eller sjanse.
+Den viser ikke en ballbane, skuddsted eller spillerposisjoner som motoren ikke
+har beregnet. Der den samme hendelsen har en modellert taktisk forklaring,
+vises etiketten i sammendraget. Den komplette hendelsen og grepene er fortsatt
+i minuttloggen. Uten logg vises en tom bane uten oppdiktede høydepunkter.
+
+Kampdagens knapp for manglende motstanderanalyse går direkte til Analyse i
+Klubben via den eksisterende klubbrom-navigasjonen. Den flytter ikke
+manageruka og fyller ikke ut eller godkjenner planen på vegne av spilleren.

@@ -16,6 +16,69 @@ export function visibleMatchScore(session) {
   return { for: 0, against: 0 };
 }
 
+// The ends of the pitch indicate the goal being attacked, not a shot location.
+export function createMatchPitchHighlight(session) {
+  let latest = null;
+  for (const entry of visibleMatchLog(session)) {
+    if (!Number.isInteger(entry?.minute) || entry.minute < 0
+        || !["goal", "chance"].includes(entry.type)
+        || !["for", "against"].includes(entry.side)) continue;
+    if (!latest || entry.minute >= latest.minute) latest = entry;
+  }
+  if (!latest) return null;
+  const goal = latest.type === "goal";
+  const own = latest.side === "for";
+  const label = goal ? (own ? "Mål for oss" : "Mål imot") : (own ? "Sjanse for oss" : "Sjanse imot");
+  const clean = (value) => typeof value === "string" ? value.trim() : "";
+  return {
+    minute: latest.minute, type: latest.type, side: latest.side, label,
+    detail: (goal && own && clean(latest.scorer)) || (goal ? "" : clean(latest.detail)),
+    tacticalLabel: clean(latest.tacticalMoment?.label)
+  };
+}
+
+export function renderMatchPitchHighlight(panel, session) {
+  const highlight = createMatchPitchHighlight(session);
+  const pitch = document.createElement("figure");
+  pitch.className = "match-flow-pitch";
+  if (highlight) {
+    pitch.dataset.highlightSide = highlight.side;
+    pitch.dataset.highlightType = highlight.type;
+  }
+  // Fixed geometry only. Dynamic strings below enter the DOM via textContent.
+  pitch.innerHTML = `
+    <svg viewBox="0 0 680 344" aria-hidden="true" focusable="false">
+      <rect class="match-pitch-turf" width="680" height="344" rx="12"/>
+      <path class="match-pitch-stripes" d="M34 24h76v296H34zM187 24h76v296h-76zM340 24h76v296h-76zM493 24h76v296h-76z"/>
+      <rect class="match-pitch-own-end" x="34" y="24" width="148" height="296"/>
+      <rect class="match-pitch-away-end" x="498" y="24" width="148" height="296"/>
+      <g class="match-pitch-lines">
+        <rect x="34" y="24" width="612" height="296"/>
+        <path d="M340 24v296M34 98h92v148H34M646 98h-92v148h92M34 142h33v60H34M646 142h-33v60h33"/>
+        <path d="M34 156H19v32h15M646 156h15v32h-15"/>
+        <circle cx="340" cy="172" r="46"/>
+        <path d="M126 139a41 41 0 0 1 0 66M554 139a41 41 0 0 0 0 66"/>
+        <circle cx="340" cy="172" r="2"/><circle cx="94" cy="172" r="2"/><circle cx="586" cy="172" r="2"/>
+      </g>
+      <path class="match-pitch-marker match-pitch-marker-own" d="M44 137v70"/>
+      <path class="match-pitch-marker match-pitch-marker-away" d="M636 137v70"/>
+    </svg>
+    <div class="match-pitch-ends" aria-hidden="true"><span>Eget mål</span><span>Motstanderens mål</span></div>`;
+  const caption = document.createElement("figcaption");
+  const event = document.createElement("strong");
+  event.className = "match-pitch-event";
+  event.textContent = highlight
+    ? `${highlight.minute}' · ${highlight.label}${highlight.detail ? ` · ${highlight.detail}` : ""}`
+    : "Ingen mål eller sjanser vist ennå";
+  const explanation = document.createElement("small");
+  explanation.textContent = highlight?.tacticalLabel
+    ? `Modellert situasjon: ${highlight.tacticalLabel}. Banen viser hvilket mål som ble angrepet, ikke spillerposisjoner.`
+    : "Banen markerer målet som ble angrepet, ikke skuddsted eller spillerposisjoner.";
+  caption.append(event, explanation);
+  pitch.append(caption);
+  panel.append(pitch);
+}
+
 // ============================================================================
 // Manager Matchday Scene v1 + Post-match analysis v1
 // Visual hierarchy on top of existing state. The match engine, readiness,
@@ -148,7 +211,7 @@ export function createMatchdaySceneModel({
   const blockers = list(readiness.blockers).map((item) => ({
     code: item?.code || "blocker",
     message: text(item?.message, "Fullfør kampforberedelsen."),
-    target: item?.target || "dashboard"
+    target: item?.code === "opponent_analysis_missing" ? "opponent_analysis" : item?.target || "dashboard"
   }));
   const firstBlocker = blockers[0] || null;
   const reportAnalysis = list(report?.analysis);
@@ -195,7 +258,7 @@ export function createMatchdaySceneModel({
     trainingLabel: text(trainingLabel, "Ikke valgt"),
     signalLabel: text(lastSignal, "Ingen nye klubbsignaler"),
     threatLabel,
-    primaryAction: text(primaryAction, view.action),
+    primaryAction: text(primaryAction, primaryTarget === "opponent_analysis" ? "Åpne motstanderanalysen" : view.action),
     primaryTarget,
     summary: statusSummary,
     blockers,

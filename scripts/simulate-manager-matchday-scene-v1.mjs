@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { visibleMatchLog, visibleMatchScore } from "../src/ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, createMatchPitchHighlight } from "../src/ui/manager-matchday-presentation.js";
 import { createMatchdaySceneModel } from "../src/ui/manager-matchday-presentation.js";
 
 let failures = 0;
@@ -30,6 +30,20 @@ assert.deepEqual(visibleMatchScore({ phase: "resolved", score: replay.score }), 
 assert.deepEqual(visibleMatchScore({ outcome: "win", score: replay.score }), replay.score);
 assert.equal(JSON.stringify(replay), originalReplay, "Replayvisningen endrer ikke motorens fasit");
 
+const highlights = Object.freeze([
+  Object.freeze({ minute: 4, type: "chance", side: "against", detail: "Redning" }),
+  Object.freeze({ minute: 7, type: "goal", side: "for", scorer: "Carlo Holse", tacticalMoment: { label: "Gjennombrudd" } }),
+  Object.freeze({ minute: 9, type: "decision", side: "for", detail: "Angrip bredere" }),
+  Object.freeze({ minute: 12, type: "chance", side: "against", detail: "Utenfor" })
+]);
+const pitchAt = (liveMinute) => createMatchPitchHighlight({ phase: "event_1", liveMinute, minuteLog: highlights });
+assert.equal(pitchAt(3), null, "Ikke vis fremtidige sjanser");
+assert.deepEqual(pitchAt(4), { minute: 4, type: "chance", side: "against", label: "Sjanse imot", detail: "Redning", tacticalLabel: "" });
+assert.deepEqual(pitchAt(7), { minute: 7, type: "goal", side: "for", label: "Mål for oss", detail: "Carlo Holse", tacticalLabel: "Gjennombrudd" });
+assert.deepEqual(pitchAt(11), pitchAt(7), "Beslutning er ikke et nytt skudd");
+assert.equal(pitchAt(12).side, "against");
+assert.equal(createMatchPitchHighlight({ liveMinute: 90 }), null, "Eldre lagringer uten logg får ingen oppdiktede hendelser");
+
 const common = {
   teamName: "Bislett FK",
   opponentBrief: "Viking · Eliteserien · Runde 4",
@@ -53,6 +67,13 @@ const blocked = createMatchdaySceneModel({
     blockers: [{ code: "training", message: "Velg treningsprogram.", target: "trening" }]
   }
 });
+
+const noOpponentAnalysis = createMatchdaySceneModel({
+  ...common,
+  readiness: { blockers: [{ code: "opponent_analysis_missing", target: "board" }] }
+});
+assert.equal(noOpponentAnalysis.primaryTarget, "opponent_analysis");
+assert.equal(noOpponentAnalysis.primaryAction, "Åpne motstanderanalysen");
 
 const ready = createMatchdaySceneModel({
   ...common,

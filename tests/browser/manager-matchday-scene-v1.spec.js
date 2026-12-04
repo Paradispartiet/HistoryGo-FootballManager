@@ -167,6 +167,29 @@ test("statuskort åpner eksisterende kampdetaljer og arbeidsflater", async ({ pa
   await expect(page.locator('[data-tab-section="trening"]')).toBeVisible();
 });
 
+test("manglende motstanderplan åpner Analyse direkte uten faseskifte", async ({ page }) => {
+  await page.evaluate(() => {
+    const key = "hgfm.modeSessions.v1";
+    const envelope = JSON.parse(localStorage.getItem(key));
+    envelope.sessions.league.opponentAnalysisPlan = null;
+    localStorage.setItem(key, JSON.stringify(envelope));
+  });
+  await page.reload();
+  await expect(page.locator("#formationSelect option").first()).toBeAttached();
+  await openMatchday(page);
+  const action = page.locator("#matchdayCommand .matchday-scene-action");
+  await expect(action).toHaveText("Åpne motstanderanalysen");
+  const phase = () => page.evaluate(() => {
+    const envelope = JSON.parse(localStorage.getItem("hgfm.modeSessions.v1"));
+    return envelope.sessions.league.clubWeekState?.phase;
+  });
+  const before = await phase();
+  await action.click();
+  await expect(page.getByRole("dialog", { name: "Analyse", exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Velg terminfestet kamp" })).toBeVisible();
+  expect(await phase()).toBe(before);
+});
+
 test("kampforberedelsen går videre til eksisterende avspark", async ({ page }) => {
   await prepareAndOpenPreMatch(page);
   await expect(page.locator("#matchdayCommand .matchday-scene")).toHaveAttribute("data-phase", "pre_match");
@@ -943,6 +966,11 @@ test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ pag
   await expect(score).toContainText("0 – 0");
   await expect(plan).toContainText("0–0");
   await expect(result.locator(".matchday-clock")).toHaveText("0' · Avspark");
+  const pitch = result.locator(".match-flow-pitch");
+  await expect(pitch).toBeVisible();
+  await expect(pitch).toContainText("Ingen mål eller sjanser vist ennå");
+  await expect(pitch).not.toHaveAttribute("data-highlight-side");
+
   const session = await page.evaluate(() => JSON.parse(localStorage.getItem("hgfm.matchday.v1")).session);
   const end = session.timeline.at(-1).range.to;
   for (let minute = 1; minute <= end; minute += 1) {
@@ -951,6 +979,14 @@ test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ pag
     const expected = latest?.scoreAfter || { for: 0, against: 0 };
     await expect(score).toContainText(`${expected.for} – ${expected.against}`);
     await expect(plan).toContainText(`${expected.for}–${expected.against}`);
+    const playedHighlight = session.minuteLog.filter((entry) =>
+      entry.minute <= minute && ["goal", "chance"].includes(entry.type)).at(-1);
+    if (playedHighlight) {
+      await expect(pitch).toHaveAttribute("data-highlight-side", playedHighlight.side);
+      await expect(pitch).toHaveAttribute("data-highlight-type", playedHighlight.type);
+      await expect(pitch.locator(".match-pitch-event")).toContainText(`${playedHighlight.minute}'`);
+    }
+
   }
 });
 
