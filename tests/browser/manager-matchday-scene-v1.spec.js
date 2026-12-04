@@ -380,11 +380,22 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   expect(await readProgress()).toEqual(nextWeek);
 });
 
-test("ligacorner vises først når perioden er avspilt", async ({ page }) => {
+test("ligacorner følger lagret cornerrutine og vises først når perioden er avspilt", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await prepareAndOpenPreMatch(page);
+  const routine = page.getByLabel("Cornerrutine");
+  await expect(routine).toHaveValue("auto");
+  await routine.selectOption("far_post");
+  await expect(routine).toHaveValue("far_post");
+  await routine.selectOption("near_post");
+  await page.reload();
+  await openMatchday(page);
+  await expect(routine).toHaveValue("near_post");
+  await expectNoHorizontalOverflow(page);
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:00:01Z"));
   await page.locator("#matchdayCommand .matchday-scene-action").click();
+  await expect(routine).toHaveCount(0);
   const result = page.locator("#matchdayResult");
   const skip = result.getByRole("button", { name: "Hopp til pausen" });
   const decision = result.locator(".matchday-event-card .matchday-decision-button").first();
@@ -395,7 +406,8 @@ test("ligacorner vises først når perioden er avspilt", async ({ page }) => {
   const played = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("hgfm.matchday.v1")).session.timeline.at(-1).leagueSetPiece);
   expect(played).toMatchObject({ situation: "own_corner",
-    evidence: { sharedChanceBudget: true, fixtureId: "matchday-r5-0" } });
+    route: "near_post",
+    evidence: { requestedRoutine: "near_post", targetZone: "near", sharedChanceBudget: true, fixtureId: "matchday-r5-0" } });
   await expect(result.getByText("Egen corner", { exact: false })).toHaveCount(0);
   await skip.click();
   await expect(result.locator(".match-pitch-period")).toContainText("Egen corner");
@@ -403,6 +415,7 @@ test("ligacorner vises først når perioden er avspilt", async ({ page }) => {
   const periods = page.locator("#matchdayCommand .match-pitch-periods");
   await periods.locator("summary").click();
   await expect(periods).toContainText(played.cause);
+  await expect(periods).toContainText("nærstolpen");
 });
 
 test("rapportscenen blander ikke forrige motstander med neste fixtures metadata", async ({ page }) => {

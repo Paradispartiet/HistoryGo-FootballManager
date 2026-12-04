@@ -130,3 +130,10 @@ til ett allerede generert skudd uten taktisk forklaring på samme side.
 Uten et slikt skudd vises den bare i den ferdigspilte perioden og rapporten.
 Scenarioer, kvalifisering og pågående eldre kamper arver ikke serien sin
 dødballplanlegger.
+
+Før avspark kan manageren velge Automatisk, Nærstolpe eller Bakstolpe for
+denne kampen. En valgt rutine endrer leveringsmål og prioriteringen av løperen.
+Nærstolpe prioriterer en spiss; bakstolpe prioriterer dokumentert heading
+der den finnes, ellers en stopper. Sikringen bruker andre spillere. Valget
+følger kampens lagring og låses ved avspark, men røper ikke om en corner vil
+oppstå. Det gjelder ikke frispark eller et eksplisitt straffesparkscenario.

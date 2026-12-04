@@ -1,3 +1,4 @@
+import { resolvePenaltyRule, validPenaltyScenario, resolvePenaltyPhase, createPenaltyChance } from "../src/football-matchday-penalty.js";
 import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChances } from "../src/football-matchday-own-free-kick.js";
 import { resolveRestartRule, validRestartScenario, resolveRestartPhase } from "../src/football-matchday-restart-rules.js";
 import { resolveOwnCorner, annotateOwnCornerChances, validOwnCornerScenario } from "../src/football-matchday-own-corner.js";
@@ -3709,7 +3710,7 @@ console.log("OK: own legal free-kick variants, separate wall/keeper gates, zero 
 
 // Ordinary league restarts share the already-allocated chance budget.
 const {
-  leagueSetPieceRoll, resolveLeagueOwnSetPiece, attachLeagueSetPieceToChance
+  leagueSetPieceRoll, resolveLeagueOwnSetPiece, attachLeagueSetPieceToChance, canPlanLeagueCorner, applyLeagueCornerRoutine
 } = await import("../src/football-matchday-league-set-pieces.js");
 const regularFixture = {
   ...lskDeadFixture,
@@ -3723,6 +3724,30 @@ const regularFixture = {
   causalOwnFreeKickVersion: 1
 };
 const sampled = value => key => key === "occurrence" ? value : 0;
+const plansBeforeKickoff = { ...regularFixture, phase: "pre_match", lineupSnapshot: glimtLineup.map(
+  p => p.position === "CB" ? { ...p, sourcedAerialSkills: ["heading"] } : p) };
+assert.equal(canPlanLeagueCorner(plansBeforeKickoff), true);
+assert.equal(applyLeagueCornerRoutine(plansBeforeKickoff, "invalid"), plansBeforeKickoff);
+const nearPlan = applyLeagueCornerRoutine(plansBeforeKickoff, "near_post");
+const farPlan = applyLeagueCornerRoutine(nearPlan, "far_post");
+assert.notEqual(nearPlan, plansBeforeKickoff);
+assert.equal(plansBeforeKickoff.leagueCornerRoutine, undefined);
+assert.equal(applyLeagueCornerRoutine(farPlan, "auto").leagueCornerRoutine, "auto");
+const alreadyPlaying = { ...farPlan, phase: "event_3" };
+assert.equal(applyLeagueCornerRoutine(alreadyPlaying, "near_post"), alreadyPlaying);
+const nearPlayed = resolveLeagueOwnSetPiece(JSON.parse(JSON.stringify(nearPlan)), sampled(.01));
+const farPlayed = resolveLeagueOwnSetPiece(JSON.parse(JSON.stringify(farPlan)), sampled(.01));
+assert.equal(nearPlayed.route, "near_post");
+assert.equal(farPlayed.route, "far_post");
+assert.equal(farPlayed.evidence.requestedRoutine, "far_post");
+assert.notEqual(nearPlayed.evidence.targetPlayerId, farPlayed.evidence.targetPlayerId);
+assert.equal(farPlan.lineupSnapshot.find(p => p.playerId === farPlayed.evidence.targetPlayerId).position, "CB");
+assert.ok(!farPlayed.evidence.safetyPlayerIds.includes(farPlayed.evidence.targetPlayerId));
+assert.deepEqual(resolveLeagueOwnSetPiece(nearPlan, sampled(.23)), resolveLeagueOwnSetPiece(farPlan, sampled(.23)));
+const authoredPenaltyMatch = { ...nearPlan, events: [...nearPlan.events.slice(0, 2), { penaltyScenario: {} }] };
+assert.equal(canPlanLeagueCorner(authoredPenaltyMatch), false);
+assert.equal(resolveLeagueOwnSetPiece(authoredPenaltyMatch, sampled(.01)), null);
+
 const leagueCorner = resolveLeagueOwnSetPiece(regularFixture, sampled(.01));
 const leagueFree = resolveLeagueOwnSetPiece(regularFixture, sampled(.23));
 assert.equal(leagueCorner.situation, "own_corner");
@@ -3785,3 +3810,82 @@ try {
   Math.random = originalLeagueRandom;
 }
 console.log("OK: regular league corners and free kicks reuse shots, never replace decisions or add xG");
+// Penalty is a distinct shot, not another conversion of the same xG.
+const penaltyCue={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",
+  context:"in_match",side:"for",period:0,actorPlayerId:"glimt-test-6",case:"legal_shot",
+  otherOffencesExcluded:true,refereeSignal:true,penaltyAwarded:true,procedureConfirmed:true};
+const penaltyRule=patch=>resolvePenaltyRule({...penaltyCue,...patch});
+const penaltyAccidental={case:"accidental_double_touch",advantageApplied:false};
+assert.equal(penaltyRule({...penaltyAccidental,kickResult:"entered"}).status,"retake");
+assert.equal(penaltyRule({...penaltyAccidental,kickResult:"saved"}).nextKind,"indirect_free_kick");
+assert.equal(penaltyRule({case:"backwards"}).nextKind,"indirect_free_kick");
+assert.equal(penaltyRule({case:"illegal_feint",runUpCompleted:true}).discipline,"kicker_caution");
+assert.equal(penaltyRule({case:"wrong_kicker"}).discipline,"actual_kicker_caution");
+assert.equal(penaltyRule({case:"deliberate_second_touch",otherPlayerTouched:false,handballOffence:false,advantageApplied:false}).status,"award_restart");
+assert.equal(penaltyRule({case:"attacking_encroachment",encroachmentPenalised:true,kickResult:"entered"}).status,"retake");
+assert.equal(penaltyRule({case:"defending_encroachment",encroachmentPenalised:true,kickResult:"entered"}).status,"goal_permitted");
+const penaltyKeeper={case:"keeper_offence",priorKeeperRetakeOffences:0};
+assert.equal(penaltyRule({...penaltyKeeper,kickResult:"saved"}).discipline,"keeper_warning");
+assert.equal(penaltyRule({...penaltyKeeper,kickResult:"saved",priorKeeperRetakeOffences:1}).discipline,"keeper_caution");
+assert.equal(penaltyRule({...penaltyKeeper,kickResult:"missed",clearImpactOnKicker:false}).status,"no_retake");
+assert.equal(penaltyRule({...penaltyKeeper,kickResult:"missed",clearImpactOnKicker:true}).status,"retake");
+assert.equal(penaltyRule({context:"shootout"}),null);
+assert.equal(penaltyRule({otherOffencesExcluded:false}),null);
+const penaltySchedule=(patch={},extra={})=>generateMatchdayEvents({opponent:ownCornerOpp,
+  tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile,penaltyScenario:{...penaltyCue,...patch},...extra});
+const penaltyEvents=penaltySchedule();
+assert.equal(penaltyEvents.length,ownCornerBaseEvents.length);
+assert.equal(penaltyEvents[0].id,"penalty_scenario");
+assert.deepEqual(penaltyEvents.slice(1),ownCornerBaseEvents.slice(1));
+assert.equal(penaltySchedule({period:2})[2].id,"penalty_scenario");
+assert.equal(penaltySchedule({},{ownFreeKickScenario:freeKickCue})[0].id,"own_free_kick_scenario");
+assert.deepEqual(penaltySchedule({period:1}),ownCornerBaseEvents);
+assert.deepEqual(penaltySchedule({...penaltyKeeper,kickResult:"entered"}),ownCornerBaseEvents);
+const penaltyFixture=(patch={},extra={})=>({...lskDeadFixture,opponent:ownCornerOpp,
+  causalPenaltyVersion:1,lineupSnapshot:glimtLineup,events:penaltySchedule(patch),...extra});
+const penaltyRun=(patch={},draw=0,extra={})=>resolvePenaltyPhase(penaltyFixture(patch,extra),{rng:()=>draw});
+assert.equal(penaltyRun().status,"goal");
+assert.equal(penaltyRun({},.8).status,"saved");
+assert.equal(penaltyRun({},.99).status,"missed");
+assert.equal(penaltyRun({side:"against",actorPlayerId:"glimt-test-0"}).xgDeltaAgainst,.75);
+assert.equal(penaltyRun({side:"against"}),null);
+assert.equal(penaltyRun({},0,{causalPenaltyVersion:undefined}),null);
+const penaltyRetake={...penaltyAccidental,kickResult:"entered"};
+let penaltyDraws=0;
+const penaltyInvalid=resolvePenaltyPhase(penaltyFixture(penaltyRetake),{rng:()=>{penaltyDraws++;return 0}});
+assert.equal(penaltyDraws,0);
+assert.equal(penaltyInvalid.xgDeltaFor,0);
+assert.equal(createPenaltyChance(penaltyInvalid,{from:1,to:22}),null);
+const penaltyAck=resolveCornerPlanAcknowledgement({event:penaltyEvents[0],option:penaltyEvents[0].options[0]});
+assert.ok(Object.values(penaltyAck.effects).every(x=>x===0));
+const penaltyRandom=Math.random;
+try{
+  Math.random=()=>.999999;
+  // Select an explicit deterministic goal seed without assuming an RNG outcome.
+  let goalSeed=null;
+  for(let i=0;i<100;i++){
+    const s=penaltyFixture({}, {id:"penalty-seed-"+i});
+    if(resolvePenaltyPhase(s,{rng:()=>highPressPhaseRoll(s,"0:penalty")})?.status==="goal"){goalSeed=s;break;}
+  }
+  assert.ok(goalSeed);
+  for(const initial of [goalSeed,penaltyFixture({side:"against",actorPlayerId:"glimt-test-0"}),penaltyFixture(penaltyRetake)]){
+    const played=advanceMatchClock(initial),period=played.timeline[0],phase=period.tacticalPhase;
+    assert.equal(phase.situation,"penalty_kick");
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(Math.round((period.expectedGoals.for-period.baselineExpectedGoals.for)*100)/100,phase.xgDeltaFor);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,phase.xgDeltaAgainst);
+    const shots=played.minuteLog.filter(c=>c.penaltyShot);
+    assert.equal(shots.length,phase.evidence.penaltyShot?1:0);
+    assert.equal(played.minuteLog.length,period.chances);
+    if(initial===goalSeed){
+      assert.equal(shots[0].type,"goal");
+      assert.equal(played.score.for,1);
+      assert.equal(played.goalCredits.length,1);
+      assert.equal(played.goalCredits[0].scorer.playerId,"glimt-test-6");
+      assert.equal(played.goalCredits[0].assist,null);
+    }
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(initial))).timeline[0].tacticalPhase,phase);
+    assert.notEqual(advanceMatchClock(played).timeline[1].tacticalPhase?.situation,"penalty_kick");
+  }
+}finally{Math.random=penaltyRandom}
+console.log("OK: penalty law, single shot, xG conservation, explicit scorer and no assist");

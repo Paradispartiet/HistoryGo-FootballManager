@@ -1,3 +1,4 @@
+import { applyLeagueCornerRoutine, canPlanLeagueCorner, LEAGUE_CORNER_ROUTINES } from "./football-matchday-league-set-pieces.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
 import { FOOTBALL_POSITIONS } from "./football-fit-engine.js";
 import {
@@ -10889,6 +10890,7 @@ function renderMatchdaySessionPreMatch(container, session) {
   }
 
   appendMatchMarkingControl(card, session);
+  appendLeagueCornerRoutineControl(card, session);
   const kickoff = document.createElement("button");
   kickoff.type = "button";
   kickoff.className = "matchday-kickoff-button";
@@ -11597,6 +11599,39 @@ const MARKING_SYSTEM_LABELS = Object.freeze({
 function validMarkingSystem(value) {
   return MATCH_MARKING_SYSTEMS.includes(value) ? value : null;
 }
+function appendLeagueCornerRoutineControl(parent, session) {
+  if (session.phase !== "pre_match" || !canPlanLeagueCorner(session)) return;
+  const field = document.createElement("p");
+  field.className = "pitch-control-field matchday-corner-routine";
+  const label = document.createElement("label");
+  label.htmlFor = "matchdayCornerRoutine";
+  label.textContent = "Cornerrutine";
+  const select = document.createElement("select");
+  select.id = "matchdayCornerRoutine";
+  select.setAttribute("aria-describedby", "matchdayCornerRoutineHint");
+  LEAGUE_CORNER_ROUTINES.forEach(({ id, label }) => select.add(new Option(label, id)));
+  select.value = LEAGUE_CORNER_ROUTINES.some(({ id }) => id === session.leagueCornerRoutine)
+    ? session.leagueCornerRoutine : "auto";
+  const hint = document.createElement("small");
+  hint.className = "muted-text";
+  hint.id = "matchdayCornerRoutineHint";
+  hint.textContent = "Gjelder denne kampen hvis vi får corner. Låses ved avspark.";
+  select.addEventListener("change", () => {
+    const active = state.matchday?.session;
+    if (active?.id !== session.id) return;
+    const next = applyLeagueCornerRoutine(active, select.value);
+    if (next === active) return;
+    state.matchday.session = next;
+    saveMatchdayState();
+    if (state.modeEnvelope) {
+      state.modeEnvelope.sessions[state.modeEnvelope.activeMode] = captureModeSession(state);
+      try { state.modeEnvelope = persistModeEnvelope(localStorage, state.modeEnvelope); } catch (_) { /* memory-only */ }
+    }
+  });
+  field.append(label, select, hint);
+  parent.append(field);
+}
+
 function appendMatchMarkingControl(parent, session) {
   if (session?.causalDefensiveMarkingSystemVersion !== 1 || session.phase === "resolved") return;
   const field = document.createElement("p");
