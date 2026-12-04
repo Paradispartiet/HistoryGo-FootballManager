@@ -77,6 +77,28 @@ function resolveHandoverCorridor(spatial,coverPlayer){
     coverRoleId:coverPlayer.roleId,correctCorridor:arrivalCorridor===spatial.targetCorridor};
 }
 
+// Scenario-specific spacing contract for the local cover pair only.
+// Y grows away from our own goal. The limits are authored game inputs,
+// not universal coaching thresholds or inferred player tracking.
+function resolveLocalCoverCompactness(contract,depthCorridor,screenCorridor){
+  if(contract?.basis!=="authored_cover_spacing" ||
+    contract.coordinateFrame!=="defending_goal_y0_right_xmax" ||
+    !finite(contract.pitchLengthMeters)||contract.pitchLengthMeters<90||contract.pitchLengthMeters>120 ||
+    ![contract.depthYMeters,contract.screenYMeters].every(v=>finite(v)&&v>=0&&v<=contract.pitchLengthMeters) ||
+    !finite(contract.minVerticalGapMeters)||contract.minVerticalGapMeters<=0 ||
+    !finite(contract.maxVerticalGapMeters)||contract.maxVerticalGapMeters<contract.minVerticalGapMeters ||
+    contract.maxVerticalGapMeters>contract.pitchLengthMeters ||
+    !finite(contract.maxHorizontalGapMeters)||contract.maxHorizontalGapMeters<=0 ||
+    contract.maxHorizontalGapMeters>depthCorridor.pitchWidthMeters)return null;
+  const verticalGapMeters=contract.screenYMeters-contract.depthYMeters;
+  const horizontalGapMeters=Math.abs(screenCorridor.arrivalXMeters-depthCorridor.arrivalXMeters);
+  const depthBehind=verticalGapMeters>0;
+  const verticalAligned=verticalGapMeters>=contract.minVerticalGapMeters&&verticalGapMeters<=contract.maxVerticalGapMeters;
+  const horizontalAligned=horizontalGapMeters<=contract.maxHorizontalGapMeters;
+  return {basis:"authored_local_cover_spacing_not_observed",verticalGapMeters,horizontalGapMeters,
+    depthBehind,verticalAligned,horizontalAligned,compact:depthBehind&&verticalAligned&&horizontalAligned};
+}
+
 // A complementary screen is part of the SAME cover pair and deadline.
 // Only explicit scenario evidence may disable cover for its absence.
 // The two roles may cover the same width band at different depths; width
@@ -96,10 +118,12 @@ function resolveCollectiveCoverShift(cue,responsibility,depthCorridor,depthInTim
   const inTime=arrivalSeconds<cue.outletDeadlineSeconds;
   const screenReady=inTime&&corridor.correctCorridor;
   const depthReady=depthInTime&&depthCorridor.correctCorridor;
+  const spacing=resolveLocalCoverCompactness(cue.localCoverSpacing,depthCorridor,corridor);
   return {basis:"authored_collective_cover_not_observed",screenPlayerId:player.playerId,
     depthPlayerId:responsibility.cover[0].playerId,
     screen:{arrivalSeconds,inTime,corridor,ready:screenReady},
-    depthReady,screenReady,coverAvailable:depthReady&&screenReady,extraRandomDraws:0};
+    ...(spacing?{spacing}:{}),
+    depthReady,screenReady,coverAvailable:depthReady&&screenReady&&(!spacing||spacing.compact),extraRandomDraws:0};
 }
 
 // Only explicit scenario timing may turn a planned cover transfer into
@@ -203,7 +227,9 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     { side: "for", action: "Nærmeste spiller presser mens støtte stenger neste pasningsvei",
       result: passCompleted ? "bypassed" : "regained" },
     { side: "for", action: timedHandover&&!timedHandover.coverAvailable
-        ? timedHandover.collective?.depthReady&&!timedHandover.collective.screenReady
+        ? timedHandover.collective?.depthReady&&timedHandover.collective.screenReady&&timedHandover.collective.spacing&&!timedHandover.collective.spacing.compact
+          ? "Avstanden eller dybderekkefølgen i sikringsparet åpner rom mellom spillerne"
+          : timedHandover.collective?.depthReady&&!timedHandover.collective.screenReady
           ? "Midtbaneskjermen dekker ikke avtalt korridor før neste handling"
           : timedHandover.corridor&&timedHandover.inTime&&!timedHandover.corridor.correctCorridor
             ? "Avtalt sikringsspiller når feil korridor før neste handling"
