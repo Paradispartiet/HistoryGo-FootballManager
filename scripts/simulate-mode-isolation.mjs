@@ -283,3 +283,16 @@ check("landslagsspillere er kun tilgjengelige i landslagsmodus", async () => {
 });
 
 console.log(`\nAlle ${checks.length} modusisolasjonssjekker besto.`);
+
+check("faseansvar lagres og isoleres per spillmodus",()=>{
+  const state={...league,phaseResponsibilitySelection:{formationId:"modern_433",plan:{planId:"possession",phases:{}}}};
+  const initial=captureModeSession(state);
+  assert.ok(SESSION_STATE_FIELDS.includes("phaseResponsibilitySelection"));
+  const secondary=createSecondarySession(initial,"scenario");
+  assert.equal(secondary.phaseResponsibilitySelection,null);
+  const fresh={};applyModeSession(fresh,initial);
+  assert.deepEqual(fresh.phaseResponsibilitySelection,state.phaseResponsibilitySelection);
+  assert.notEqual(fresh.phaseResponsibilitySelection,state.phaseResponsibilitySelection);
+  applyModeSession(fresh,secondary);
+  assert.equal(fresh.phaseResponsibilitySelection,null);
+});

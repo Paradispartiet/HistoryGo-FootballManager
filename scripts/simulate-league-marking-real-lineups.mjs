@@ -1,3 +1,7 @@
+import { createLineupSnapshot } from "../src/football-player-stats.js";
+import { buildPhaseSelection,activePhaseSelection } from "../src/ui/manager-phase-responsibility-editor.js";
+import { resolveActivePhaseResponsibilities } from "../src/football-matchday-phase-responsibilities.js";
+import { resolveOwnPressAgainstOpponent } from "../src/football-matchday-own-press-v6.js";
 // Controlled phase trials with actual catalogue players from legal club pools.
 // These are constructed XIs, not historical match lineups or empirical frequencies.
 import assert from "node:assert/strict";
@@ -118,3 +122,57 @@ for(const club of clubs){
 assert.ok(stats.setups>0&&stats.phaseTrials>0);
 assert.equal(stats.phaseTrials,2*stats.clockTrials);
 console.log("LEAGUE_MARKING_REAL_LINEUPS "+JSON.stringify(stats));
+
+// Real club XIs: explicit test selections are constructed from the same
+// roster and role-fit pipeline as manager kickoff. Not historical orders.
+const responsibilityPlan=read("football_tactics").tactics.find(t=>t.id==="high_press_343");
+assert.ok(responsibilityPlan);
+let responsibilitySetups=0,responsibilityDirect=0,responsibilityClock=0;
+const responsibilityOpponents=profiles.filter(p=>
+  (p.styleTraits?.shortBuildUp??0)>=65&&Number.isFinite(p.pressResistance)&&Number.isFinite(p.transitionThreat))
+  .map(p=>({...p,id:p.clubId,name:clubById.get(p.clubId)?.name||p.clubId,strength:clubById.get(p.clubId)?.strength??72}));
+for(const club of clubs){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const lineup=assign(formation,roster,responsibilityPlan);
+  if(!lineup)continue;
+  const fit=calculateTeamFit({lineup,formation,tactic:responsibilityPlan,players:roster,roles});
+  const snap=createLineupSnapshot(fit);
+  const cb=snap.filter(p=>p.position==="CB"&&p.matchFitKnown).sort((a,b)=>a.matchScore-b.matchScore)[0];
+  const cm=snap.find(p=>["DM","CM"].includes(p.position)&&p.matchFitKnown);
+  const st=snap.find(p=>p.position==="ST"&&p.matchFitKnown);
+  const wing=snap.find(p=>["LW","RW"].includes(p.position)&&p.matchFitKnown);
+  if(!cb||!cm||!st||!wing)continue;
+  const choices={in_possession:{depth_cover:cb.slotId,screen:cm.slotId,forward_outlet:wing.slotId},
+    defensive_transition:{depth_cover:cb.slotId,screen:cm.slotId,first_pressure:st.slotId},
+    out_of_possession:{depth_cover:cb.slotId,screen:cm.slotId,first_pressure:st.slotId},
+    offensive_transition:{depth_cover:cb.slotId,screen:cm.slotId,forward_outlet:st.slotId}};
+  const selection=buildPhaseSelection({formationId:formation.id,planId:responsibilityPlan.id,lineup:snap,choices});
+  assert.ok(selection);
+  assert.equal(activePhaseSelection(selection,{formationId:"another",planId:responsibilityPlan.id,lineup:snap}),null);
+  assert.equal(buildPhaseSelection({formationId:formation.id,planId:responsibilityPlan.id,lineup:snap,
+    choices:{...choices,defensive_transition:{...choices.defensive_transition,first_pressure:cm.slotId}}}),null);
+  responsibilitySetups++;
+  for(const opp of responsibilityOpponents.filter(o=>o.id!==club.id).slice(0,3)){
+    const plan=activePhaseSelection(selection,{formationId:formation.id,planId:responsibilityPlan.id,lineup:snap});
+    const session=createMatchdaySession({teamFit:fit,formation,tactic:responsibilityPlan,opponent:opp,roles,phaseResponsibilityPlan:plan,activeClassifications:[]});
+    assert.deepEqual(session.phaseResponsibilityPlan,plan);
+    const active=resolveActivePhaseResponsibilities(session);
+    assert.equal(active.phases.out_of_possession.depth_cover.playerId,cb.playerId);
+    const phase=resolveOwnPressAgainstOpponent(session,{pressureRoll:()=>0,protectionRoll:()=>.99});
+    if(phase?.evidence.phaseResponsibility){
+      responsibilityDirect++;
+      assert.equal(phase.evidence.phaseResponsibility.depthId,cb.playerId);
+      assert.equal(phase.evidence.support[0].playerId,st.playerId);
+    }
+    const period=advanceMatchClock(session).timeline[0];
+    if(period.tacticalPhase?.evidence?.phaseResponsibility){
+      responsibilityClock++;
+      assert.equal(period.tacticalPhase.evidence.phaseResponsibility.depthId,cb.playerId);
+      assert.equal(period.tacticalXg,undefined);
+    }
+  }
+}
+assert.ok(responsibilitySetups>0,"at least one legal real-player XI");
+assert.ok(responsibilityDirect>0,"authored responsibility affects a real-player press phase");
+assert.ok(responsibilityClock>0,"authored responsibility reaches ordinary campaign clock");
+console.log("LEAGUE_PHASE_RESPONSIBILITIES "+JSON.stringify({responsibilitySetups,responsibilityDirect,responsibilityClock}));

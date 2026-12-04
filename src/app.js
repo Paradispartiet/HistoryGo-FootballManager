@@ -1,3 +1,4 @@
+import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
 import { FOOTBALL_POSITIONS } from "./football-fit-engine.js";
 import {
@@ -84,6 +85,7 @@ import {
 } from "./football-scenarios.js";
 import {
   applyMatchPlayerStats,
+  createLineupSnapshot,
   rankPlayerStats,
   summarizePlayerStats
 } from "./football-player-stats.js";
@@ -482,6 +484,7 @@ const state = {
   selectedFormationId: null,
   selectedTacticId: null,
   selectedMarkingSystem: null,
+  phaseResponsibilitySelection: null,
   selectedSlotId: null,
   lineup: {},
   // slotId -> { x, y } i prosent innenfor banen, for gjeldende formasjon.
@@ -4468,6 +4471,9 @@ function playMatchday() {
     opponent,
     trainingFocus,
     opponentAnalysisPlan: activeAnalysisPlan,
+    phaseResponsibilityPlan: activePhaseSelection(state.phaseResponsibilitySelection, {
+      formationId: formation?.id, planId: getTactic()?.id, lineup: createLineupSnapshot(teamFit)
+    }),
     // Formation Knowledge Engine: valgt formasjons kunnskapsoppslag (hvis dekket)
     // lar kampmotoren beregne formasjons-matchup mot motstanderens spillestil.
     formationKnowledge: state.formationKnowledgeById[formation?.id] || null,
@@ -17001,6 +17007,19 @@ function renderApp() {
   ensureLeagueSeason();
 
   renderControls();
+  const phaseHost=document.getElementById("phaseResponsibilityHost");
+  const phaseLive=state.matchday?.session;
+  renderPhaseResponsibilityEditor(phaseHost, {
+    formationId:getFormation()?.id, planId:getTactic()?.id,
+    lineup:createLineupSnapshot(teamFit), selection:state.phaseResponsibilitySelection,
+    locked:Boolean(phaseLive&&phaseLive.phase!=="resolved"), mode:state.modeEnvelope?.activeMode||"league"
+  }, selection=>{
+    if(state.matchday?.session&&state.matchday.session.phase!=="resolved")return;
+    const current={formationId:getFormation()?.id,planId:getTactic()?.id,lineup:createLineupSnapshot(getTeamFit())};
+    if(selection!==null&&!activePhaseSelection(selection,current))return;
+    state.phaseResponsibilitySelection=selection;
+    renderApp();
+  });
   renderTeamSummary(teamFit);
   renderLineup(teamFit);
   renderDirectLineupEditor(teamFit);
