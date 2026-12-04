@@ -275,3 +275,45 @@ const widePeriod=advanceMatchClock(chosenWide).timeline[0];
 assert.equal(widePeriod.tacticalPhase?.evidence?.phaseResponsibility?.outletId,"player_7");
 assert.equal(widePeriod.tacticalXg,undefined);
 console.log("OK: phase-aware wide attack, assigned outlet, reserved depth and screen, existing probability and clock");
+
+
+// Authored decoy cue: local marker response and residual cover, not an
+// invented historical defender or a second scoring mechanism.
+const decoyXI=wideXI.map(p=>({...p,
+  ...(p.playerId==="player_3"?{roleId:"box_to_box",matchScore:85}:{}),
+  ...(p.playerId==="player_4"?{roleId:"classic_ten"}:{}),
+  ...(p.playerId==="player_5"?{roleId:"linking_striker"}:{})}));
+const decoyCue={basis:"authored_scenario",evidence:"supported",planId:"target_man_focus",period:0,
+  passerId:"player_3",decoyId:"player_5",runnerId:"player_4",markerResponse:"follows",remainingLane:"open"};
+const decoyBase=session("target_man_focus",{lineupSnapshot:decoyXI,causalPhaseResponsibilitiesVersion:1,
+  opponent:{...lowBlock,tacticalBehaviour:{centralCover:"collective"}}});
+const decoyFixture=patch=>({...decoyBase,opponent:{...decoyBase.opponent,tacticalBehaviour:{
+  ...decoyBase.opponent.tacticalBehaviour,ownDecoyThirdMan:{...decoyCue,...patch}}}});
+const opened=resolve(decoyFixture({}),0),covered=resolve(decoyFixture({remainingLane:"covered"}),0);
+const held=resolve(decoyFixture({markerResponse:"holds",remainingLane:"covered"}),0);
+assert.equal(opened.evidence.decoyThirdMan.laneOpened,true);
+assert.equal(opened.evidence.decoyThirdMan.opponentMarkerId,null);
+assert.equal(covered.evidence.decoyThirdMan.laneOpened,false);
+assert.equal(held.probability,covered.probability);
+assert.ok(opened.probability>covered.probability);
+assert.equal(opened.xgDeltaFor,covered.xgDeltaFor);
+assert.equal(opened.xgDeltaAgainst,covered.xgDeltaAgainst);
+const threshold=(opened.probability+covered.probability)/2;
+assert.equal(resolve(decoyFixture({}),threshold).status,"breakthrough");
+assert.equal(resolve(decoyFixture({remainingLane:"covered"}),threshold).status,"repelled");
+assert.equal(resolve(decoyFixture({}),.99).status,"repelled");
+assert.equal(resolve(decoyFixture({}),.99).xgDeltaFor,0);
+let decoyDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(decoyFixture({}),{rng:()=>{decoyDraws++;return 0;}}),opened);
+assert.equal(decoyDraws,1);
+const oldDecoy=resolve(decoyBase,0);
+for(const patch of [{basis:"unknown"},{evidence:"unknown"},{planId:"other"},{period:1},
+  {runnerId:"player_5"},{runnerId:"player_9"},{markerResponse:"unknown"},{remainingLane:"unknown"},{markerResponse:"holds"}]){
+  assert.deepEqual(resolve(decoyFixture(patch),0),oldDecoy);
+}
+assert.deepEqual(resolve({...decoyFixture({}),causalPhaseResponsibilitiesVersion:undefined},0),oldDecoy);
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(decoyFixture({}))),0),opened);
+const decoyPeriod=advanceMatchClock(decoyFixture({})).timeline[0];
+assert.equal(decoyPeriod.tacticalPhase?.evidence?.decoyThirdMan?.runnerId,"player_4");
+assert.equal(decoyPeriod.tacticalXg,undefined);
+console.log("OK: decoy run and third-man lane, authored response, residual cover, one gate and clock");
