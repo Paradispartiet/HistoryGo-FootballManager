@@ -1,3 +1,4 @@
+import { applyPhaseResponsibilityPlan, resolveActivePhaseResponsibilities } from "../src/football-matchday-phase-responsibilities.js";
 // Deterministic v6 turnover -> counterpress -> rest-defence integration checks.
 import assert from "node:assert/strict";
 import { resolveTurnoverTransition } from "../src/football-matchday-turnover-v6.js";
@@ -258,3 +259,60 @@ try{
   }
 }finally{Math.random=defensiveRandom}
 console.log("OK: defensive transition counterpress/delay/fall, recovery timing, old saves and single terminal price");
+
+// Manager-authored phase responsibilities replace the default cover pair,
+// without altering lineup selection or creating an additional phase.
+const phaseXI=defensiveXI.map(p=>({...p,slotId:"slot-"+p.playerId}));
+const phaseTask=playerId=>{const p=phaseXI.find(p=>p.playerId===playerId);return {slotId:p.slotId,roleId:p.roleId}};
+const phasePlan={basis:"authored_phase_plan",evidence:"supported",planId:"patient_build_up",phases:{
+  in_possession:{depth_cover:phaseTask("cb"),screen:phaseTask("dm"),forward_outlet:phaseTask("st")},
+  defensive_transition:{depth_cover:phaseTask("cb2"),screen:phaseTask("dm"),first_pressure:phaseTask("st")},
+  out_of_possession:{depth_cover:phaseTask("cb"),screen:phaseTask("cm"),first_pressure:phaseTask("am")},
+  offensive_transition:{depth_cover:phaseTask("cb"),screen:phaseTask("dm"),forward_outlet:phaseTask("lw")}
+}};
+const phaseFixture=session({lineupSnapshot:phaseXI,causalPhaseResponsibilitiesVersion:1});
+const phaseApplied=applyPhaseResponsibilityPlan(phaseFixture,phasePlan);
+const phaseResolved=resolveActivePhaseResponsibilities(phaseApplied);
+assert.equal(Object.keys(phaseResolved.phases).length,4);
+assert.ok(phaseResolved.changes[0].changes.some(c=>c.playerId==="st"&&c.fromDuty==="forward_outlet"&&c.toDuty==="first_pressure"));
+assert.equal(phaseResolved.phases.defensive_transition.depth_cover.playerId,"cb2");
+assert.notEqual(phaseApplied.phaseResponsibilityPlan,phasePlan);
+const phaseRun=s=>resolveTurnoverTransition(s,buildUp,{firstPassRoll:()=>0,coverRoll:()=>0});
+const phaseLegacy=phaseRun(phaseFixture),phaseSelected=phaseRun(phaseApplied);
+assert.equal(phaseSelected.evidence.cover[0].playerId,"cb2");
+assert.equal(phaseSelected.evidence.phaseResponsibility.firstPressureId,"st");
+assert.ok(phaseSelected.probabilities.defensiveContainment<phaseLegacy.probabilities.defensiveContainment);
+assert.equal(phaseSelected.xgDeltaAgainst,.02);
+const phaseSub={...phaseApplied,lineupSnapshot:phaseXI.map(p=>p.playerId==="cb2"?{...p,playerId:"new-cb"}:p)};
+assert.equal(phaseRun(phaseSub).evidence.cover[0].playerId,"new-cb");
+for(const s of [
+  {...phaseApplied,activePlanSnapshot:{id:"another_plan"}},
+  {...phaseApplied,causalPhaseResponsibilitiesVersion:undefined},
+  {...phaseApplied,lineupSnapshot:phaseXI.map(p=>p.playerId==="cb2"?{...p,roleId:"other_role"}:p)},
+  {...phaseApplied,lineupSnapshot:phaseXI.map(p=>p.playerId==="cb2"?{...p,matchFitKnown:false}:p)},
+  {...phaseApplied,opponent:{...opponent,tacticalBehaviour:{ownDefensiveTransition:{
+    depthPlayerId:"cb",midfieldPlayerId:"dm",firstDefenderId:"am"}}}}
+]){
+  assert.equal(phaseRun(s).evidence.phaseResponsibility,undefined);
+}
+assert.equal(applyPhaseResponsibilityPlan(phaseFixture,{...phasePlan,phases:{...phasePlan.phases,
+  defensive_transition:{...phasePlan.phases.defensive_transition,first_pressure:phaseTask("dm")}}}),phaseFixture);
+assert.equal(applyPhaseResponsibilityPlan(phaseApplied,null).phaseResponsibilityPlan,null);
+assert.deepEqual(resolveActivePhaseResponsibilities(JSON.parse(JSON.stringify(phaseApplied))),phaseResolved);
+let phaseSeed=null;
+for(let i=0;i<3000;i++){
+  const s={...phaseApplied,id:"phase-responsibility-"+i};
+  if(resolveHighPressBuildUp(s,{rng:()=>highPressPhaseRoll(s,0)})?.status==="turnover"){phaseSeed=s;break;}
+}
+assert.ok(phaseSeed);
+const phaseOriginalRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  const match=advanceMatchClock(phaseSeed),period=match.timeline[0];
+  assert.equal(period.tacticalPhase.transition.evidence.phaseResponsibility.cover[0].playerId,"cb2");
+  assert.equal(period.tacticalXg,undefined);
+  assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,period.tacticalPhase.xgDeltaAgainst);
+  assert.equal(match.minuteLog.length,period.chances);
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(phaseSeed))).timeline[0].tacticalPhase,period.tacticalPhase);
+}finally{Math.random=phaseOriginalRandom}
+console.log("OK: four phase responsibility plan, active slot handover, tactical switch invalidation and existing cover gate");
