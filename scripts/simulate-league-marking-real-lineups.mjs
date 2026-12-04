@@ -266,7 +266,7 @@ function playFixedFixture(fixture,plan,depth,pairedSeed){
     return {score:result.score,xg:result.expectedGoals,periods};
   }finally{Math.random=originalRandom;}
 }
-function comparePairedSeason(pairedSeed){
+function comparePairedSeason(pairedSeed,requireContrast=true){
 let lower=freshPaired(pairedSeed),higher=freshPaired(pairedSeed);
 assert.deepEqual(lower.fixtures,higher.fixtures);
 const seasonComparison={club:pairedSetup.club.id,lowPlayer:pairedSetup.lowPlayer.playerId,highPlayer:pairedSetup.highPlayer.playerId,
@@ -307,8 +307,10 @@ for(const season of [lower,higher]){
   assert.equal(table.length,16);
   assert.ok(table.every(row=>row.played===30));
 }
-assert.ok(seasonComparison.activePairedPeriods>0,"No phase responsibility period reached the league clock");
-assert.ok(seasonComparison.probabilityDifferences>0,"Different depth duty never changed a press probability");
+if(requireContrast){
+  assert.ok(seasonComparison.activePairedPeriods>0,"No phase responsibility period reached the league clock");
+  assert.ok(seasonComparison.probabilityDifferences>0,"Different depth duty never changed a press probability");
+}
 for(const side of ["for","against"]){
   seasonComparison.lowerXg[side]=Math.round(seasonComparison.lowerXg[side]*100)/100;
   seasonComparison.higherXg[side]=Math.round(seasonComparison.higherXg[side]*100)/100;
@@ -349,3 +351,83 @@ assert.ok(batch.scoreDifferences<=batch.managerMatches/2);
 // Report zero differences honestly. Never adjust the model to force an effect.
 // One selected club and a fixed XI are not a population estimate.
 console.log("LEAGUE_PHASE_PAIRED_BATCH "+JSON.stringify(batch));
+
+
+// Unselected top-tier cohort: keep every legal XI with two different
+// known CB role-fit values, including clubs with ZERO observed effect.
+// Four predetermined seeds per club, no tuning from the first experiment.
+const referenceSetup=pairedSetup;
+const cohort=[],cohortGaps=[];
+const dutyTrials={screen:{pairs:0,bothActive:0,probabilityDifferences:0,statusDifferences:0},first_pressure:{pairs:0,bothActive:0,probabilityDifferences:0,statusDifferences:0},forward_outlet:{pairs:0,bothActive:0,probabilityDifferences:0,statusDifferences:0}};
+for(const club of topClubs){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const lineup=assign(formation,roster,responsibilityPlan);
+  if(!lineup){cohortGaps.push({club:club.id,reason:"no_legal_XI"});continue;}
+  const fit=calculateTeamFit({lineup,formation,tactic:responsibilityPlan,players:roster,roles});
+  const snap=createLineupSnapshot(fit);
+  const known=snap.filter(p=>p.matchFitKnown&&Number.isFinite(p.matchScore));
+  const cbs=known.filter(p=>p.position==="CB").sort((a,b)=>a.matchScore-b.matchScore||a.playerId.localeCompare(b.playerId));
+  const cm=known.find(p=>["DM","CM"].includes(p.position));
+  const st=known.find(p=>p.position==="ST");
+  const wing=known.find(p=>["LW","RW"].includes(p.position));
+  if(cbs.length<2||!cm||!st||!wing){cohortGaps.push({club:club.id,reason:"missing_known_duty_players"});continue;}
+  const low=selectionFor(snap,cbs[0],cm,st,wing),high=selectionFor(snap,cbs.at(-1),cm,st,wing);
+  if(!low||!high){cohortGaps.push({club:club.id,reason:"invalid_phase_plan"});continue;}
+  const depthGap=cbs.at(-1).matchScore-cbs[0].matchScore;
+  if(depthGap>0){
+    pairedSetup={club,fit,low,high,lowPlayer:cbs[0],highPlayer:cbs.at(-1)};
+    const seeds=Array.from({length:4},(_,i)=>"phase-cohort-v1-"+club.id+"-"+i);
+    const results=seeds.map(seed=>comparePairedSeason(seed,false));
+    const sum=key=>results.reduce((n,r)=>n+r[key],0);
+    cohort.push({club:club.id,depthGap,lowFit:cbs[0].matchScore,highFit:cbs.at(-1).matchScore,
+      seasonPairs:results.length,matchPairs:sum("matches"),activePairedPeriods:sum("activePairedPeriods"),
+      probabilityDifferences:sum("probabilityDifferences"),statusDifferences:sum("statusDifferences"),
+      xgDifferences:sum("xgDifferences"),scoreDifferences:sum("scoreDifferences"),
+      xgForDelta:Math.round(results.reduce((n,r)=>n+r.higherXg.for-r.lowerXg.for,0)*100)/100,
+      xgAgainstDelta:Math.round(results.reduce((n,r)=>n+r.higherXg.against-r.lowerXg.against,0)*100)/100,
+      pointsDelta:results.reduce((n,r)=>n+r.higherTable.points-r.lowerTable.points,0)});
+  }else cohortGaps.push({club:club.id,reason:"equal_CB_fit"});
+  // One duty at a time, same opponents and fixed draws. Incompatible route
+  // assignments count as non-activation, not a negative player effect.
+  const alternatives=[
+    {duty:"screen",phases:["out_of_possession"],original:cm,candidates:known.filter(p=>["DM","CM"].includes(p.position))},
+    {duty:"first_pressure",phases:["out_of_possession"],original:st,candidates:known.filter(p=>["ST","LW","RW"].includes(p.position))},
+    {duty:"forward_outlet",phases:["offensive_transition"],original:st,candidates:known.filter(p=>["ST","AM"].includes(p.position))}
+  ];
+  for(const a of alternatives){
+    for(const alt of a.candidates.filter(p=>p.playerId!==a.original.playerId)){
+      const changed=structuredClone(low);
+      for(const phase of a.phases)changed.phases[phase][a.duty]={slotId:alt.slotId,roleId:alt.roleId};
+      for(const c of topClubs.filter(p=>p.id!==club.id)){
+        const opponent=opponentForFixture({...c,homeAway:"home",round:1});
+        const make=plan=>createMatchdaySession({teamFit:fit,formation,tactic:responsibilityPlan,opponent,roles,phaseResponsibilityPlan:plan,activeClassifications:[]});
+        const before=make(low),after=make(changed);
+        if(!after.phaseResponsibilityPlan)continue;
+        for(const roll of [0,.5,.99]){
+          const resolve=session=>resolveOwnPressAgainstOpponent(session,{pressureRoll:()=>roll,protectionRoll:()=>.99});
+          const p=resolve(before),q=resolve(after),stats=dutyTrials[a.duty];
+          stats.pairs++;
+          const release=a.duty==="forward_outlet";
+          const e=release?p?.evidence?.regainCounterpress?.phaseResponsibility:p?.evidence?.phaseResponsibility;
+          const g=release?q?.evidence?.regainCounterpress?.phaseResponsibility:q?.evidence?.phaseResponsibility;
+          const field=release?"outletId":a.duty==="screen"?"screenId":"firstPressureId";
+          if(e?.[field]!==a.original.playerId||g?.[field]!==alt.playerId)continue;
+          stats.bothActive++;
+          const probability=x=>release?x.evidence.regainCounterpress.conditionalReleaseProbability:x.probability;
+          if(probability(p)!==probability(q))stats.probabilityDifferences++;
+          if(p.status!==q.status)stats.statusDifferences++;
+        }
+      }
+    }
+  }
+}
+pairedSetup=referenceSetup;
+assert.ok(cohort.length>0);
+assert.equal(cohort.length+cohortGaps.length,topClubs.length);
+const total=key=>cohort.reduce((n,c)=>n+c[key],0);
+const summary={eligibleClubs:cohort.length,excluded:cohortGaps,seasonPairs:total("seasonPairs"),
+  managerMatches:total("matchPairs")*2,activePairedPeriods:total("activePairedPeriods"),
+  probabilityDifferences:total("probabilityDifferences"),statusDifferences:total("statusDifferences"),
+  xgDifferences:total("xgDifferences"),scoreDifferences:total("scoreDifferences"),
+  dutyTrials,clubs:cohort};
+console.log("LEAGUE_PHASE_CLUB_COHORT "+JSON.stringify(summary));
