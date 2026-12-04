@@ -109,3 +109,9 @@ i minuttloggen. Uten logg vises en tom bane uten oppdiktede høydepunkter.
 Kampdagens knapp for manglende motstanderanalyse går direkte til Analyse i
 Klubben via den eksisterende klubbrom-navigasjonen. Den flytter ikke
 manageruka og fyller ikke ut eller godkjenner planen på vegne av spilleren.
+
+I etterkampen kan spilleren velge hvert faktisk registrerte skudd fra loggen.
+Visningen bruker sjansens xG, stillingen etter hendelsen og et eventuelt modellert
+taktikkspor for samme lag. Kampperioder uten avslutninger kan fortsatt ha en
+motorsimulert konsekvens. Den vises separat, først etter avsluttet periode,
+uten å påstå nytt skudd, nøyaktig hendelsesminutt eller spillertracking.
