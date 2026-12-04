@@ -528,3 +528,43 @@ assert.equal(collectiveIntercept.outcome,"regained");
 assert.equal(collectiveIntercept.xgDeltaAgainst,0);
 assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(collectiveFixture()))),coordinated);
 console.log("OK: collective screen and depth cover, correct corridor, common deadline and single gate");
+
+// Both actors may reach their corridors but still leave an excessive gap.
+const spacingCue={basis:"authored_cover_spacing",coordinateFrame:"defending_goal_y0_right_xmax",
+  pitchLengthMeters:105,depthYMeters:25,screenYMeters:37,
+  minVerticalGapMeters:5,maxVerticalGapMeters:18,maxHorizontalGapMeters:24};
+const spacingFixture=(patch={},screen={},depth={})=>collectiveFixture(screen,depth,
+  {localCoverSpacing:{...spacingCue,...patch}});
+const compactPair=phaseRun(spacingFixture());
+assert.equal(compactPair.outcome,"contained");
+const compactEvidence=compactPair.evidence.timedCoverHandover.collective.spacing;
+assert.equal(compactEvidence.verticalGapMeters,12);
+assert.equal(compactEvidence.horizontalGapMeters,22);
+assert.equal(compactEvidence.compact,true);
+assert.deepEqual(compactPair.probabilities,coordinated.probabilities);
+for(const patch of [{screenYMeters:50},{screenYMeters:25},{screenYMeters:20},
+  {screenYMeters:27},{maxHorizontalGapMeters:21}]){
+  let coverDraws=0;
+  const p=resolveTurnoverTransition(spacingFixture(patch),buildUp,
+    {firstPassRoll:()=>0,coverRoll:()=>{coverDraws++;return 0}});
+  const e=p.evidence.timedCoverHandover.collective;
+  assert.equal(e.depthReady,true);
+  assert.equal(e.screenReady,true);
+  assert.equal(e.spacing.compact,false);
+  assert.equal(p.outcome,"counterattack");
+  assert.equal(p.xgDeltaAgainst,.14);
+  assert.equal(coverDraws,0);
+}
+for(const patch of [{screenYMeters:30},{screenYMeters:43},{maxHorizontalGapMeters:22}]){
+  assert.equal(phaseRun(spacingFixture(patch)).outcome,"contained");
+}
+for(const patch of [{coordinateFrame:"unknown"},{pitchLengthMeters:0},{depthYMeters:-1},
+  {screenYMeters:106},{minVerticalGapMeters:0},{maxVerticalGapMeters:4},{maxHorizontalGapMeters:67}]){
+  assert.deepEqual(phaseRun(spacingFixture(patch)),coordinated);
+}
+const compactIntercept=resolveTurnoverTransition(spacingFixture({screenYMeters:50}),buildUp,
+  {firstPassRoll:()=>.99,coverRoll:()=>{throw Error("interception ends chain")}});
+assert.equal(compactIntercept.outcome,"regained");
+assert.equal(compactIntercept.xgDeltaAgainst,0);
+assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(spacingFixture()))),compactPair);
+console.log("OK: local pair spacing, vertical and horizontal gaps, depth order, fallback and single gate");
