@@ -453,3 +453,38 @@ for(const patch of [{route:"direct"},{period:1},{fromPlayerId:"rb"},{toPlayerId:
 assert.deepEqual(phaseRun(timedFixture({}, {causalDefensiveTransitionChoiceVersion:undefined})),phaseSelected);
 assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(timedFixture()))),earlyHandover);
 console.log("OK: timed planned cover transfer, early/late arrival, interception, no extra draw and invalid cue fallback");
+
+// Explicit width bands qualify an otherwise timely planned cover transfer.
+const spatialCue={basis:"authored_pitch_geometry",targetCorridor:"central",
+  pitchWidthMeters:66,arrivalXMeters:33,coverRoleId:phaseTask("cb2").roleId};
+const spatialFixture=(patch={},timing={})=>timedFixture({...timing,spatial:{...spatialCue,...patch}});
+const centralCover=phaseRun(spatialFixture());
+assert.equal(centralCover.evidence.timedCoverHandover.corridor.correctCorridor,true);
+assert.equal(centralCover.outcome,"contained");
+assert.deepEqual(centralCover.probabilities,earlyHandover.probabilities);
+for(const [target,x] of [["left",11],["central",22],["central",33],["right",44],["right",66]]){
+  const p=phaseRun(spatialFixture({targetCorridor:target,arrivalXMeters:x}));
+  assert.equal(p.evidence.timedCoverHandover.corridor.arrivalCorridor,target);
+  assert.equal(p.outcome,"contained");
+}
+let wrongCorridorDraws=0;
+const wrongCorridor=resolveTurnoverTransition(spatialFixture({arrivalXMeters:55}),buildUp,
+  {firstPassRoll:()=>0,coverRoll:()=>{wrongCorridorDraws++;return 0}});
+assert.equal(wrongCorridor.evidence.timedCoverHandover.inTime,true);
+assert.equal(wrongCorridor.evidence.timedCoverHandover.corridor.correctCorridor,false);
+assert.equal(wrongCorridor.outcome,"counterattack");
+assert.equal(wrongCorridor.xgDeltaAgainst,.14);
+assert.equal(wrongCorridor.probabilities.firstForwardPass,centralCover.probabilities.firstForwardPass);
+assert.equal(wrongCorridorDraws,0);
+assert.ok(wrongCorridor.steps.some(s=>s.action.includes("feil korridor")));
+assert.equal(phaseRun(spatialFixture({}, {movementSeconds:3})).outcome,"counterattack");
+for(const patch of [{basis:"unknown"},{targetCorridor:"halfspace"},{coverRoleId:"other"},
+  {arrivalXMeters:-1},{arrivalXMeters:67},{pitchWidthMeters:0}]){
+  assert.deepEqual(phaseRun(spatialFixture(patch)),earlyHandover);
+}
+const spatialIntercept=resolveTurnoverTransition(spatialFixture({arrivalXMeters:55}),buildUp,
+  {firstPassRoll:()=>.99,coverRoll:()=>{throw Error("interception ends chain")}});
+assert.equal(spatialIntercept.outcome,"regained");
+assert.equal(spatialIntercept.xgDeltaAgainst,0);
+assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(spatialFixture()))),centralCover);
+console.log("OK: authored cover corridor, timing, role validation, boundary, fallback and single event");
