@@ -1,3 +1,4 @@
+import { validRestartScenario, resolveRestartPhase } from "./football-matchday-restart-rules.js";
 import { validOwnCornerScenario, resolveOwnCorner, annotateOwnCornerChances } from "./football-matchday-own-corner.js";
 import { createLineupSnapshot, attributeGoal, createMatchPlayerStats, sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer, sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, sourcedReceivingSkillsForPlayer } from "./football-player-stats.js";
 import { applySubstitution, aggregateSourcedMetricBonuses, createBenchSnapshot, playedPlayersFor, sourcedMetricBonusesForAssignment } from "./football-substitutions.js";
@@ -1440,7 +1441,7 @@ function scoreEventRelevance(event, tp, variationKey = "") {
 
 // Genererer kampens 3 hendelser: to fra formasjonsfamilien (mest relevante
 // først) og én fra motstanderprofilen i midten.
-export function generateMatchdayEvents({ formation, tacticalProfile, opponent, opponentAnalysisPlan = null, ownCornerScenario = null } = {}) {
+export function generateMatchdayEvents({ formation, tacticalProfile, opponent, opponentAnalysisPlan = null, ownCornerScenario = null, restartScenario = null } = {}) {
   const family = getFormationFamily(formation);
   const pool = FAMILY_EVENTS[family] || FAMILY_EVENTS.modern;
   const tp = tacticalProfile || {};
@@ -1513,6 +1514,15 @@ export function generateMatchdayEvents({ formation, tacticalProfile, opponent, o
       options:[opt("confirm_corner_plan","Behold avtalt cornerplan",[],{xgFor:0,xgAgainst:0,momentum:0,clarity:0},0)]};
   }
 
+  // One explicitly authored restart may replace an unused family slot.
+  if(picked.length===3&&opponentEvent&&validRestartScenario(restartScenario)&&
+    picked[restartScenario.period]?.id!==preparedEvent?.id&&picked[restartScenario.period]?.id!=="own_corner_scenario"){
+    picked[restartScenario.period]={id:"restart_rule_scenario",title:"Regelstyrt igangsetting",
+      text:"Dommerens beslutning avgjøres av det beskrevne regelforløpet, før taktisk spill.",pressure:"medium",
+      restartScenario:JSON.parse(JSON.stringify(restartScenario)),
+      options:[opt("confirm_restart_rule","Bekreft igangsettingssituasjon",[],{xgFor:0,xgAgainst:0,momentum:0,clarity:0},0)]};
+  }
+
   // Dypkopi slik at sesjonen kan persisteres trygt i localStorage.
   return picked.map((event, index) => {
     const analysisPrepared = Boolean(preparedEvent && event.id === preparedEvent.id);
@@ -1523,6 +1533,7 @@ export function generateMatchdayEvents({ formation, tacticalProfile, opponent, o
       text: event.text,
       pressure: event.pressure || "medium",
       ...(event.cornerScenario?{cornerScenario:event.cornerScenario}:{}),
+      ...(event.restartScenario?{restartScenario:event.restartScenario}:{}),
       analysisPrepared,
       analysisPreparation: analysisPrepared
         ? {
@@ -1610,9 +1621,10 @@ export function resolveMatchdayDecision({ event, option, tacticalProfile, matchE
 
   // The scripted corner owns its outcome before chance generation. The
   // subsequent acknowledgement must never add a second tactical effect.
-  if(event.id==="own_corner_scenario"&&option.id==="confirm_corner_plan")return {
+  if((event.id==="own_corner_scenario"&&option.id==="confirm_corner_plan")||
+    (event.id==="restart_rule_scenario"&&option.id==="confirm_restart_rule"))return {
     tone:"neutral",effects:{eventScoreDelta:0,xgDeltaFor:0,xgDeltaAgainst:0,momentumDelta:0,riskDelta:0,tacticalClarityDelta:0},
-    feedback:"Cornerplanen er registrert; kampfasen avgjør utfallet.",tacticalPossession:null,
+    feedback:event.id==="own_corner_scenario"?"Cornerplanen er registrert; kampfasen avgjør utfallet.":"Igangsettingssituasjonen er registrert; regelmotoren avgjør beslutningen.",tacticalPossession:null,
     metKeys:[],failedKeys:[],coachSoftened:false,trainingImpact:null};
   const ctx = { tacticalProfile, matchEngineEffects, coachSnapshot };
   const met = [];
@@ -1742,7 +1754,7 @@ export function applyMatchMarkingSystem(session,system) {
     {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
 }
 
-export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario } = {}) {
+export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
   // Formasjons-matchup mot motstanderens spillestil (Formation Knowledge Engine).
@@ -1822,7 +1834,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     sourcedMetricBonuses: sourcedBySlot.get(entry.slotId) || {}
   }));
   const events = generateMatchdayEvents({formation,tacticalProfile,opponent:matchOpponent,opponentAnalysisPlan,
-    ownCornerScenario:validOwnCornerScenario(ownCornerScenario,sourcedLineupSnapshot)?ownCornerScenario:null});
+    ownCornerScenario:validOwnCornerScenario(ownCornerScenario,sourcedLineupSnapshot)?ownCornerScenario:null,restartScenario});
   const kickoffSourcedBonuses = aggregateSourcedMetricBonuses(sourcedLineupSnapshot);
   const sourcedSubstitutionBaseline = {
     tacticalProfile: Object.fromEntries(Object.keys(kickoffSourcedBonuses)
@@ -1915,6 +1927,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalOpponentSetPieceVersion: 1,
     causalCornerDefenceVersion: 1,
     causalOwnCornerVersion: 1,
+    causalRestartRulesVersion: 1,
     causalSourcedCreativeBreakthroughVersion: 1,
     causalOpponentCreativeAlternativeVersion: 1,
     causalOpponentFullbackOverlapVersion: 1,
@@ -2322,7 +2335,7 @@ export function advanceMatchClock(session) {
   // for this period; otherwise the same tactical advantage is paid twice.
   // Sessions without sufficient role/opponent evidence retain the v5 path.
   // A scheduled, sourced dead-ball scenario owns this period before open-play phases.
-  const setPiecePhase = resolveOwnCorner(session,{rng:()=>highPressPhaseRoll(session,played+":own-corner")}) ||
+  const setPiecePhase = resolveRestartPhase(session) || resolveOwnCorner(session,{rng:()=>highPressPhaseRoll(session,played+":own-corner")}) ||
     resolveOpponentSetPiece(session, { rng: () => highPressPhaseRoll(session, played + ":opponent-set-piece") });
   const buildUpPhase = !setPiecePhase ? resolveHighPressBuildUp(session, { rng: () => highPressPhaseRoll(session, played) }) : null;
   // Mutually exclusive phase per period: opponent press vs compact low block.
@@ -2436,6 +2449,8 @@ export function advanceMatchClock(session) {
     ? annotateCompactBlockChances(generatedChances, tacticalPhase)
     : tacticalPhase?.situation === "our_press_vs_opponent_build_up"
       ? annotateOwnPressChances(generatedChances, tacticalPhase)
+      : tacticalPhase?.situation === "restart_rule"
+        ? generatedChances
       : tacticalPhase?.situation === "own_corner"
         ? annotateOwnCornerChances(generatedChances,tacticalPhase)
       : tacticalPhase?.situation === "opponent_set_piece"
