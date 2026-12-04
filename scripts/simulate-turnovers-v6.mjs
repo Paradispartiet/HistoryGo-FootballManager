@@ -576,7 +576,7 @@ const reviewTimeline=[phaseSelected,lateHandover,wrongCorridor,compactIntercept,
 reviewTimeline.push({tacticalPhase:linkedRun(linkedFront)});
 const reviewSnapshot=JSON.stringify(reviewTimeline);
 const reviewLines=summarizePhaseResponsibilityReview(reviewTimeline);
-assert.ok(reviewLines.some(l=>l.includes("7 perioder med avtalt sikring")&&l.includes("1 gjenvinninger")));
+assert.ok(reviewLines.some(l=>l.includes("7 perioder med avtalt sikring")&&l.includes("1 gjenvinning")));
 assert.ok(reviewLines.some(l=>l.includes("1 sen dybdesikring")&&l.includes("1 feil dybdekorridor")&&
   l.includes("1 svikt i midtbaneskjerm")&&l.includes("1 brudd på avstandsavtalen")));
 assert.ok(reviewLines.some(l=>l.includes("Faseansvar i press: 1")));
@@ -585,6 +585,8 @@ assert.deepEqual(summarizePhaseResponsibilityReview([reviewPeriod(phaseLegacy)])
 assert.deepEqual(summarizePhaseResponsibilityReview(undefined),[]);
 assert.deepEqual(createMatchReport({analysis:["Eksisterende analyse"],timeline:reviewTimeline}).analysis,
   ["Eksisterende analyse",...reviewLines]);
+assert.deepEqual(createMatchReport({timeline:reviewTimeline}).phaseResponsibilityReview,reviewLines);
 assert.deepEqual(createMatchReport({analysis:["Eldre kamp"]}).analysis,["Eldre kamp"]);
+assert.deepEqual(createMatchReport({analysis:["Eldre kamp"]}).phaseResponsibilityReview,[]);
 assert.equal(JSON.stringify(reviewTimeline),reviewSnapshot);
 console.log("OK: phase responsibility review from period evidence, one diagnostic per reached gate, legacy and no mutation");

@@ -102,6 +102,16 @@ function resultFixture(outcome = "win", { injury = false } = {}) {
   return { lastMatch, report };
 }
 
+{
+  const { lastMatch, report } = resultFixture();
+  const before = JSON.stringify(report);
+  check("Eldre kamp viser ikke faseanalyse", createPostMatchAnalysisModel({ lastMatch, report }).phaseResponsibilityReview.length === 0);
+  const line = "Faseansvar i press: 1 periode med managerens valgte pressenhet.";
+  const enriched = createPostMatchAnalysisModel({ lastMatch, report: { ...report, phaseResponsibilityReview: [line] } });
+  check("Etterkamp leser faseansvar fra kamprapporten", enriched.phaseResponsibilityReview.length === 1 && enriched.phaseResponsibilityReview[0] === line);
+  check("Faseanalyse endrer ikke resultat eller xG", enriched.scoreLine === report.scoreLine && enriched.xgLine === report.expectedGoalsLine && JSON.stringify(report) === before);
+}
+
 console.log("\nManager Post-match Analysis v1 simulation");
 
 const win = resultFixture("win");

@@ -521,10 +521,13 @@ export function summarizePhaseResponsibilityReview(timeline){
     }
   }
   const lines=[];
-  if(stats.turnovers)lines.push("Faseansvar ved balltap: "+stats.turnovers+
-    " perioder med avtalt sikring; "+stats.regained+" gjenvinninger, "+
-    stats.contained+" avvergete kontringsvinduer og "+stats.counterattack+" åpne kontringsvinduer.");
-  if(stats.pressPeriods)lines.push("Faseansvar i press: "+stats.pressPeriods+" perioder med managerens valgte pressenhet.");
+  const count=(n,singular,plural)=>`${n} ${n===1?singular:plural}`;
+  if(stats.turnovers)lines.push("Faseansvar ved balltap: "+count(stats.turnovers,"periode","perioder")+
+    " med avtalt sikring; "+count(stats.regained,"gjenvinning","gjenvinninger")+", "+
+    count(stats.contained,"avverget kontringsvindu","avvergete kontringsvinduer")+" og "+
+    count(stats.counterattack,"åpent kontringsvindu","åpne kontringsvinduer")+".");
+  if(stats.pressPeriods)lines.push("Faseansvar i press: "+count(stats.pressPeriods,"periode","perioder")+
+    " med managerens valgte pressenhet.");
   if(stats.releasePeriods)lines.push("Faseansvar ved ballvinning: "+stats.released+" av "+stats.releasePeriods+
     " gjenvinningsutløp beholdt ballen; "+stats.regainLost+" mistet den igjen.");
   if(stats.timingReached)lines.push("Scenariobasert sikring: "+stats.timingReached+" nådde sikringsporten; "+
@@ -544,6 +547,7 @@ export function createMatchReport(matchResult) {
   const expectedGoals = matchResult.expectedGoals || { for: 0, against: 0 };
   const opponent = matchResult.opponent || {};
   const formationSnapshot = matchResult.formationSnapshot || {};
+  const phaseResponsibilityReview = summarizePhaseResponsibilityReview(matchResult.timeline);
 
   return {
     id: matchResult.id || null,
@@ -559,7 +563,8 @@ export function createMatchReport(matchResult) {
     teamStrength: num(matchResult.teamStrength),
     expectedGoalsLine: `${round2(num(expectedGoals.for))} – ${round2(num(expectedGoals.against))}`,
     keyFactors: asArray(matchResult.keyFactors),
-    analysis: [...asArray(matchResult.analysis), ...summarizePhaseResponsibilityReview(matchResult.timeline)],
+    analysis: [...asArray(matchResult.analysis), ...phaseResponsibilityReview],
+    phaseResponsibilityReview,
     // Kampdag v0.2-felter (tomme/null for v1-resultater — rent additivt).
     opponentStyle: opponent.style || "",
     // Historical Opponent Archetypes v1: historisk arketyp-kontekst (null for
