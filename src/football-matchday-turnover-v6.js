@@ -60,6 +60,104 @@ export function resolveDefensiveTransitionChoice(session, buildUpPhase, cover) {
     coverAvailable,extraRandomDraws:0,eventCount:1};
 }
 
+// Optional scenario geometry uses the defending team's viewpoint.
+// Three equal width bands are a declared game convention, not measured
+// tracking or an inferred role location. Depth is still the existing duty.
+function resolveHandoverCorridor(spatial,coverPlayer){
+  if(spatial?.basis!=="authored_pitch_geometry" ||
+    !["left","central","right"].includes(spatial.targetCorridor) ||
+    !coverPlayer?.roleId || spatial.coverRoleId!==coverPlayer.roleId ||
+    !finite(spatial.pitchWidthMeters)||spatial.pitchWidthMeters<45||spatial.pitchWidthMeters>90 ||
+    !finite(spatial.arrivalXMeters)||spatial.arrivalXMeters<0||
+    spatial.arrivalXMeters>spatial.pitchWidthMeters)return null;
+  const fraction=spatial.arrivalXMeters/spatial.pitchWidthMeters;
+  const arrivalCorridor=fraction<1/3?"left":fraction<2/3?"central":"right";
+  return {basis:"authored_width_bands_not_observed",targetCorridor:spatial.targetCorridor,
+    arrivalCorridor,arrivalXMeters:spatial.arrivalXMeters,pitchWidthMeters:spatial.pitchWidthMeters,
+    coverRoleId:coverPlayer.roleId,correctCorridor:arrivalCorridor===spatial.targetCorridor};
+}
+
+// Scenario-specific spacing contract for the local cover pair only.
+// Y grows away from our own goal. The limits are authored game inputs,
+// not universal coaching thresholds or inferred player tracking.
+function resolveLocalCoverCompactness(contract,depthCorridor,screenCorridor){
+  if(contract?.basis!=="authored_cover_spacing" ||
+    contract.coordinateFrame!=="defending_goal_y0_right_xmax" ||
+    !finite(contract.pitchLengthMeters)||contract.pitchLengthMeters<90||contract.pitchLengthMeters>120 ||
+    ![contract.depthYMeters,contract.screenYMeters].every(v=>finite(v)&&v>=0&&v<=contract.pitchLengthMeters) ||
+    !finite(contract.minVerticalGapMeters)||contract.minVerticalGapMeters<=0 ||
+    !finite(contract.maxVerticalGapMeters)||contract.maxVerticalGapMeters<contract.minVerticalGapMeters ||
+    contract.maxVerticalGapMeters>contract.pitchLengthMeters ||
+    !finite(contract.maxHorizontalGapMeters)||contract.maxHorizontalGapMeters<=0 ||
+    contract.maxHorizontalGapMeters>depthCorridor.pitchWidthMeters)return null;
+  const verticalGapMeters=contract.screenYMeters-contract.depthYMeters;
+  const horizontalGapMeters=Math.abs(screenCorridor.arrivalXMeters-depthCorridor.arrivalXMeters);
+  const depthBehind=verticalGapMeters>0;
+  const verticalAligned=verticalGapMeters>=contract.minVerticalGapMeters&&verticalGapMeters<=contract.maxVerticalGapMeters;
+  const horizontalAligned=horizontalGapMeters<=contract.maxHorizontalGapMeters;
+  return {basis:"authored_local_cover_spacing_not_observed",verticalGapMeters,horizontalGapMeters,
+    depthBehind,verticalAligned,horizontalAligned,compact:depthBehind&&verticalAligned&&horizontalAligned};
+}
+
+// A complementary screen is part of the SAME cover pair and deadline.
+// Only explicit scenario evidence may disable cover for its absence.
+// The two roles may cover the same width band at different depths; width
+// alone cannot establish vertical spacing, distances or physical overlap.
+function resolveCollectiveCoverShift(cue,responsibility,depthCorridor,depthInTime){
+  const screen=cue.collectiveScreen;
+  const player=responsibility?.cover?.[1];
+  if(!depthCorridor || screen?.basis!=="authored_scenario" ||
+    screen.evidence!=="supported" || !player?.playerId ||
+    screen.playerId!==player.playerId ||
+    player.playerId===responsibility.cover[0].playerId ||
+    ![screen.recognitionSeconds,screen.movementSeconds].every(v=>finite(v)&&v>=0&&v<=20) ||
+    screen.spatial?.pitchWidthMeters!==depthCorridor.pitchWidthMeters)return null;
+  const corridor=resolveHandoverCorridor(screen.spatial,player);
+  if(!corridor)return null;
+  const arrivalSeconds=screen.recognitionSeconds+screen.movementSeconds;
+  const inTime=arrivalSeconds<cue.outletDeadlineSeconds;
+  const screenReady=inTime&&corridor.correctCorridor;
+  const depthReady=depthInTime&&depthCorridor.correctCorridor;
+  const spacing=resolveLocalCoverCompactness(cue.localCoverSpacing,depthCorridor,corridor);
+  return {basis:"authored_collective_cover_not_observed",screenPlayerId:player.playerId,
+    depthPlayerId:responsibility.cover[0].playerId,
+    screen:{arrivalSeconds,inTime,corridor,ready:screenReady},
+    ...(spacing?{spacing}:{}),
+    depthReady,screenReady,coverAvailable:depthReady&&screenReady&&(!spacing||spacing.compact),extraRandomDraws:0};
+}
+
+// Only explicit scenario timing may turn a planned cover transfer into
+// an available/unavailable cover gate. No movement inferred from fit.
+export function resolveTimedCoverHandover(session,buildUpPhase,responsibility){
+  const shape=session?.opponent?.tacticalBehaviour;
+  const cue=shape?.ownCoverHandover;
+  const period=Array.isArray(session?.timeline)?session.timeline.length:0;
+  const duty=responsibility?.plannedHandover?.duties?.find(d=>d.duty==="depth_cover");
+  if(session?.causalDefensiveTransitionChoiceVersion!==1 ||
+    buildUpPhase?.situation!=="high_press_vs_build_up" || buildUpPhase?.status!=="turnover" ||
+    shape?.ownDefensiveTransition!=null || cue?.basis!=="authored_scenario" ||
+    cue.evidence!=="supported" || cue.period!==period ||
+    typeof cue.route!=="string" || !cue.route || cue.route!==buildUpPhase.route ||
+    duty?.status!=="reassigned" || cue.fromPlayerId!==duty.fromPlayerId ||
+    cue.toPlayerId!==duty.toPlayerId ||
+    responsibility?.cover?.[0]?.playerId!==duty.toPlayerId ||
+    ![cue.recognitionSeconds,cue.movementSeconds,cue.outletDeadlineSeconds].every(v=>finite(v)&&v>=0&&v<=20) ||
+    cue.outletDeadlineSeconds<=0)return null;
+  const arrivalSeconds=cue.recognitionSeconds+cue.movementSeconds;
+  const corridor=resolveHandoverCorridor(cue.spatial,responsibility.cover[0]);
+  // Missing or invalid spatial data does not erase validated timing evidence.
+  const inTime=arrivalSeconds<cue.outletDeadlineSeconds;
+  const collective=resolveCollectiveCoverShift(cue,responsibility,corridor,inTime);
+  // Arriving exactly at the attacking deadline is not prior cover.
+  return {basis:"authored_cover_handover_timing_not_observed",period,route:cue.route,
+    fromPlayerId:duty.fromPlayerId,toPlayerId:duty.toPlayerId,
+    recognitionSeconds:cue.recognitionSeconds,movementSeconds:cue.movementSeconds,
+    arrivalSeconds,outletDeadlineSeconds:cue.outletDeadlineSeconds,
+    ...(corridor?{corridor,inTime}:{}),
+    ...(collective?{collective}:{}),
+    coverAvailable:inTime&&(!corridor||corridor.correctCorridor)&&(!collective||collective.coverAvailable),extraRandomDraws:0};
+}
+
 // In a high press the opponent has won OUR build-up ball. Can the first
 // forward pass evade the counterpress? If so, does our rest defence hold?
 // Resolve both dependencies before xG/chance generation. A stop in either
@@ -101,13 +199,14 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     0.12, 0.88
   );
   const decision=resolveDefensiveTransitionChoice(session,buildUpPhase,cover);
+  const timedHandover=resolveTimedCoverHandover(session,buildUpPhase,responsibilityPlan);
   const nonPress=Boolean(decision&&decision.choice!=="counterpress");
   // In an explicitly completed-if-unpressed outlet scenario, delay/fall does not use
   // the interception gate. Only the existing cover gate can stop the attack.
   const firstRoll=nonPress?null:firstPassRoll();
   if (!nonPress&&!finite(firstRoll)) return null;
   const passCompleted=nonPress||clamp(firstRoll,0,0.999999999)<firstPassProbability;
-  const canContestDepth=!nonPress||decision.coverAvailable;
+  const canContestDepth=(!nonPress||decision.coverAvailable)&&(!timedHandover||timedHandover.coverAvailable);
   const coverValue=passCompleted&&canContestDepth?coverRoll():null;
   if(passCompleted&&canContestDepth&&!finite(coverValue))return null;
   const contained=passCompleted&&canContestDepth&&
@@ -127,7 +226,15 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
       result: passCompleted ? "completed" : "intercepted" },
     { side: "for", action: "Nærmeste spiller presser mens støtte stenger neste pasningsvei",
       result: passCompleted ? "bypassed" : "regained" },
-    { side: "for", action: "Midtbanedekning og stoppere sikrer rommet bak ballen",
+    { side: "for", action: timedHandover&&!timedHandover.coverAvailable
+        ? timedHandover.collective?.depthReady&&timedHandover.collective.screenReady&&timedHandover.collective.spacing&&!timedHandover.collective.spacing.compact
+          ? "Avstanden eller dybderekkefølgen i sikringsparet åpner rom mellom spillerne"
+          : timedHandover.collective?.depthReady&&!timedHandover.collective.screenReady
+          ? "Midtbaneskjermen dekker ikke avtalt korridor før neste handling"
+          : timedHandover.corridor&&timedHandover.inTime&&!timedHandover.corridor.correctCorridor
+            ? "Avtalt sikringsspiller når feil korridor før neste handling"
+            : "Avtalt sikringsspiller rekker ikke å overta før neste handling"
+        : "Midtbanedekning og stoppere sikrer rommet bak ballen",
       result: !passCompleted ? "not_reached" : contained ? "contained" : "broken" },
     { side: "against", action: "Motstanderen angriper åpent kontringsrom",
       result: outcome === "counterattack" ? "chance_window" : "not_reached" }
@@ -155,6 +262,7 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     evidence: {
       ...(decision?{defensiveTransitionChoice:{...decision,randomDraws:Number(!nonPress)+Number(passCompleted&&canContestDepth)}}:{}),
       ...(responsibilityPlan?{phaseResponsibility:responsibilityPlan}:{}),
+      ...(timedHandover?{timedCoverHandover:{...timedHandover,gateReached:passCompleted,coverDraws:Number(passCompleted&&canContestDepth)}}:{}),
       transitionThreat: threat, pressScore: press,
       balanceScore: balance, restDefenseScore: restDefence,
       cover: cover.map((entry) => ({

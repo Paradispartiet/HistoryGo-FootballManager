@@ -60,6 +60,19 @@ export function resolveActivePhaseResponsibilities(session){
   if(session?.causalPhaseResponsibilitiesVersion!==1)return null;
   return resolvePhaseResponsibilities(session.phaseResponsibilityPlan,session.lineupSnapshot,activePlanId(session));
 }
+// An assignment transfer is a planned responsibility, not proof of a run
+// or of physical occupation of a space. Only report shared duties.
+export function phaseDutyHandover(plan,from,to){
+  const a=plan?.phases?.[from],b=plan?.phases?.[to];
+  if(!a||!b)return null;
+  const duties=Object.keys(a).filter(d=>b[d]).map(duty=>{
+    const previous=a[duty],next=b[duty];
+    return {duty,fromPlayerId:previous.playerId,toPlayerId:next.playerId,
+      fromSlotId:previous.slotId,toSlotId:next.slotId,
+      status:previous.playerId===next.playerId?"retained":"reassigned"};
+  });
+  return {basis:"planned_duty_transfer_not_observed_movement",from,to,duties};
+}
 export function resolveTransitionCoverPlan(session){
   const plan=resolveActivePhaseResponsibilities(session);
   if(!plan)return null;
@@ -69,15 +82,16 @@ export function resolveTransitionCoverPlan(session){
     cue.firstDefenderId!==d.first_pressure.playerId))return null;
   return {basis:plan.basis,planId:plan.planId,phase:"defensive_transition",cover:[d.depth_cover,d.screen],
     firstPressureId:d.first_pressure.playerId,
+    plannedHandover:phaseDutyHandover(plan,"in_possession","defensive_transition"),
     changes:plan.changes.find(x=>x.from==="in_possession"&&x.to==="defensive_transition").changes};
 }
 
 // Pin the existing route's named group slots. Remaining groups are filled
 // with known eligible players, never stealing another assigned duty.
 // Return null on incompatibility; callers retain their pre-existing model.
-function selectPhaseGroup(lineup,groups,pins){
-  const reserved=new Set(Object.values(pins));
-  if(reserved.size!==Object.keys(pins).length)return null;
+function selectPhaseGroup(lineup,groups,pins,heldBack=[]){
+  const reserved=new Set([...Object.values(pins),...heldBack]);
+  if(reserved.size!==Object.keys(pins).length+heldBack.length)return null;
   const chosen=[];
   function fill(i,used){
     if(i===groups.length)return true;
@@ -113,7 +127,8 @@ export function resolvePhasePressUnit(session,route,groups){
     0:d.first_pressure.playerId,[screenIndex]:d.screen.playerId,[count-1]:d.depth_cover.playerId
   });
   return players?{basis:plan.basis,planId:plan.planId,phase,players,
-    firstPressureId:d.first_pressure.playerId,screenId:d.screen.playerId,depthId:d.depth_cover.playerId}:null;
+    firstPressureId:d.first_pressure.playerId,screenId:d.screen.playerId,depthId:d.depth_cover.playerId,
+    plannedHandover:phaseDutyHandover(plan,phase==="defensive_transition"?"in_possession":"defensive_transition",phase)}:null;
 }
 export function resolvePhaseRegainSupport(session,groups){
   const plan=resolveActivePhaseResponsibilities(session);
@@ -121,9 +136,13 @@ export function resolvePhaseRegainSupport(session,groups){
   const d=plan.phases.offensive_transition;
   const cue=session.opponent?.tacticalBehaviour?.ownRegainTransition;
   if(cue&&(cue.supportPlayerId!==d.screen.playerId||cue.runnerPlayerId!==d.forward_outlet.playerId))return null;
+  // A fullback may be the assigned depth cover. Do not simultaneously
+  // send that player into the width support group on the same transition.
   const players=selectPhaseGroup(session.lineupSnapshot,groups,{
     0:d.screen.playerId,2:d.forward_outlet.playerId
-  });
+  },[d.depth_cover.playerId]);
   return players?{basis:plan.basis,planId:plan.planId,phase:"offensive_transition",players,
-    screenId:d.screen.playerId,outletId:d.forward_outlet.playerId}:null;
+    screenId:d.screen.playerId,outletId:d.forward_outlet.playerId,
+    depthId:d.depth_cover.playerId,widthSupportId:players[1].playerId,
+    plannedHandover:phaseDutyHandover(plan,"out_of_possession","offensive_transition")}:null;
 }

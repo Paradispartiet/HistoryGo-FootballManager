@@ -1,5 +1,5 @@
 import { resolveOwnPressAgainstOpponent } from "../src/football-matchday-own-press-v6.js";
-import { applyPhaseResponsibilityPlan, resolveActivePhaseResponsibilities } from "../src/football-matchday-phase-responsibilities.js";
+import { applyPhaseResponsibilityPlan, resolveActivePhaseResponsibilities, resolvePhaseRegainSupport } from "../src/football-matchday-phase-responsibilities.js";
 // Deterministic v6 turnover -> counterpress -> rest-defence integration checks.
 import assert from "node:assert/strict";
 import { resolveTurnoverTransition } from "../src/football-matchday-turnover-v6.js";
@@ -379,3 +379,192 @@ try{
   assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[0].tacticalPhase,period.tacticalPhase);
 }finally{Math.random=linkedRandom}
 console.log("OK: phase-assigned press and regain support, no additional xG, clock and fallback");
+
+// Regain support may not consume a fullback assigned to rest defence.
+const heldBackXI=linkedXI.map(p=>p.playerId==="rb"?{...p,matchScore:99}:p);
+const heldBackPlan=linkedPlan("high_press_343");
+heldBackPlan.phases.offensive_transition.depth_cover=phaseTask("rb");
+const heldBackSession=linkedSession("high_press_343",{lineupSnapshot:heldBackXI,phaseResponsibilityPlan:heldBackPlan});
+const regainGroups=[["DM","CM"],["LB","RB","WB","LW","RW"],["ST","AM"]];
+const heldBackSupport=resolvePhaseRegainSupport(heldBackSession,regainGroups);
+assert.equal(heldBackSupport.depthId,"rb");
+assert.notEqual(heldBackSupport.widthSupportId,"rb");
+assert.equal(new Set(heldBackSupport.players.map(p=>p.playerId)).size,3);
+assert.ok(heldBackSupport.players.every(p=>p.playerId!=="rb"));
+const heldBackEvent=linkedRun(heldBackSession);
+const ordinaryEvent=linkedRun({...heldBackSession,phaseResponsibilityPlan:linkedPlan("high_press_343")});
+assert.equal(ordinaryEvent.evidence.regainCounterpress.support[1].playerId,"rb");
+assert.ok(heldBackEvent.evidence.regainCounterpress.support.every(p=>p.playerId!=="rb"));
+assert.ok(heldBackEvent.evidence.regainCounterpress.conditionalReleaseProbability<
+  ordinaryEvent.evidence.regainCounterpress.conditionalReleaseProbability);
+assert.equal(heldBackEvent.evidence.regainCounterpress.extraRandomDraws,0);
+assert.equal(heldBackEvent.xgDeltaFor,ordinaryEvent.xgDeltaFor);
+assert.equal(heldBackEvent.xgDeltaAgainst,ordinaryEvent.xgDeltaAgainst);
+assert.equal(resolvePhaseRegainSupport(heldBackSession,[["CM"],["RB"],["AM"]]),null);
+const replacementBack={...heldBackSession,lineupSnapshot:heldBackXI.map(p=>p.playerId==="rb"?{...p,playerId:"reserve-rb"}:p)};
+assert.equal(resolvePhaseRegainSupport(replacementBack,regainGroups).depthId,"reserve-rb");
+assert.ok(resolvePhaseRegainSupport(replacementBack,regainGroups).players.every(p=>p.playerId!=="reserve-rb"));
+console.log("OK: regain support preserves assigned depth cover, alternative width, slot handover and existing release gate");
+
+// Planned cover transfers identify both players and slots, not observed runs.
+const coverTransfer=phaseSelected.evidence.phaseResponsibility.plannedHandover;
+assert.equal(coverTransfer.basis,"planned_duty_transfer_not_observed_movement");
+assert.equal(coverTransfer.from,"in_possession");
+assert.equal(coverTransfer.to,"defensive_transition");
+const coverDuty=coverTransfer.duties.find(d=>d.duty==="depth_cover");
+assert.equal(coverDuty.toPlayerId,"cb2");
+assert.equal(coverDuty.fromPlayerId,phaseResolved.phases.in_possession.depth_cover.playerId);
+assert.equal(coverDuty.toSlotId,phaseTask("cb2").slotId);
+const linkedTransfer=linkedRun(linkedFront).evidence.regainCounterpress.phaseResponsibility.plannedHandover;
+assert.equal(linkedTransfer.duties.find(d=>d.duty==="depth_cover").status,"reassigned");
+assert.equal(linkedTransfer.duties.find(d=>d.duty==="depth_cover").fromPlayerId,"cb2");
+assert.equal(linkedTransfer.duties.find(d=>d.duty==="depth_cover").toPlayerId,"cb");
+assert.equal(linkedTransfer.duties.find(d=>d.duty==="screen").status,"retained");
+assert.deepEqual(linkedRun(JSON.parse(JSON.stringify(linkedFront))).evidence.regainCounterpress.phaseResponsibility.plannedHandover,linkedTransfer);
+assert.equal(resolvePhaseRegainSupport(replacementBack,regainGroups).plannedHandover.duties.find(d=>d.duty==="depth_cover").toPlayerId,"reserve-rb");
+console.log("OK: explicit planned duty transfers in existing causal phases, with current lineup actors");
+
+// Timed transfer: only explicitly authored arrival can close the existing cover gate.
+const handoverCue={basis:"authored_scenario",evidence:"supported",period:0,route:"third_man",
+  fromPlayerId:"cb",toPlayerId:"cb2",recognitionSeconds:1,movementSeconds:1,outletDeadlineSeconds:3};
+const timedFixture=(patch={},extra={})=>({...phaseApplied,causalDefensiveTransitionChoiceVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{ownCoverHandover:{...handoverCue,...patch}}},...extra});
+const earlyHandover=phaseRun(timedFixture());
+assert.equal(earlyHandover.evidence.timedCoverHandover.coverAvailable,true);
+assert.equal(earlyHandover.outcome,"contained");
+assert.deepEqual(earlyHandover.probabilities,phaseSelected.probabilities);
+let lateCoverDraws=0;
+const lateHandover=resolveTurnoverTransition(timedFixture({movementSeconds:2}),buildUp,
+  {firstPassRoll:()=>0,coverRoll:()=>{lateCoverDraws++;return 0}});
+assert.equal(lateHandover.evidence.timedCoverHandover.coverAvailable,false);
+assert.equal(lateHandover.outcome,"counterattack");
+assert.equal(lateHandover.xgDeltaAgainst,.14);
+assert.equal(lateHandover.probabilities.defensiveContainment,0);
+assert.equal(lateCoverDraws,0);
+const interceptedHandover=resolveTurnoverTransition(timedFixture({movementSeconds:3}),buildUp,
+  {firstPassRoll:()=>.99,coverRoll:()=>{throw Error("intercepted pass must not draw cover")}});
+assert.equal(interceptedHandover.outcome,"regained");
+assert.equal(interceptedHandover.xgDeltaAgainst,0);
+assert.equal(interceptedHandover.evidence.timedCoverHandover.gateReached,false);
+for(const patch of [{route:"direct"},{period:1},{fromPlayerId:"rb"},{toPlayerId:"cb"},
+  {movementSeconds:-1},{recognitionSeconds:NaN},{outletDeadlineSeconds:0},{evidence:"unknown"}]){
+  assert.deepEqual(phaseRun(timedFixture(patch)),phaseSelected);
+}
+assert.deepEqual(phaseRun(timedFixture({}, {causalDefensiveTransitionChoiceVersion:undefined})),phaseSelected);
+assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(timedFixture()))),earlyHandover);
+console.log("OK: timed planned cover transfer, early/late arrival, interception, no extra draw and invalid cue fallback");
+
+// Explicit width bands qualify an otherwise timely planned cover transfer.
+const spatialCue={basis:"authored_pitch_geometry",targetCorridor:"central",
+  pitchWidthMeters:66,arrivalXMeters:33,coverRoleId:phaseTask("cb2").roleId};
+const spatialFixture=(patch={},timing={})=>timedFixture({...timing,spatial:{...spatialCue,...patch}});
+const centralCover=phaseRun(spatialFixture());
+assert.equal(centralCover.evidence.timedCoverHandover.corridor.correctCorridor,true);
+assert.equal(centralCover.outcome,"contained");
+assert.deepEqual(centralCover.probabilities,earlyHandover.probabilities);
+for(const [target,x] of [["left",11],["central",22],["central",33],["right",44],["right",66]]){
+  const p=phaseRun(spatialFixture({targetCorridor:target,arrivalXMeters:x}));
+  assert.equal(p.evidence.timedCoverHandover.corridor.arrivalCorridor,target);
+  assert.equal(p.outcome,"contained");
+}
+let wrongCorridorDraws=0;
+const wrongCorridor=resolveTurnoverTransition(spatialFixture({arrivalXMeters:55}),buildUp,
+  {firstPassRoll:()=>0,coverRoll:()=>{wrongCorridorDraws++;return 0}});
+assert.equal(wrongCorridor.evidence.timedCoverHandover.inTime,true);
+assert.equal(wrongCorridor.evidence.timedCoverHandover.corridor.correctCorridor,false);
+assert.equal(wrongCorridor.outcome,"counterattack");
+assert.equal(wrongCorridor.xgDeltaAgainst,.14);
+assert.equal(wrongCorridor.probabilities.firstForwardPass,centralCover.probabilities.firstForwardPass);
+assert.equal(wrongCorridorDraws,0);
+assert.ok(wrongCorridor.steps.some(s=>s.action.includes("feil korridor")));
+assert.equal(phaseRun(spatialFixture({}, {movementSeconds:3})).outcome,"counterattack");
+for(const patch of [{basis:"unknown"},{targetCorridor:"halfspace"},{coverRoleId:"other"},
+  {arrivalXMeters:-1},{arrivalXMeters:67},{pitchWidthMeters:0}]){
+  assert.deepEqual(phaseRun(spatialFixture(patch)),earlyHandover);
+}
+const spatialIntercept=resolveTurnoverTransition(spatialFixture({arrivalXMeters:55}),buildUp,
+  {firstPassRoll:()=>.99,coverRoll:()=>{throw Error("interception ends chain")}});
+assert.equal(spatialIntercept.outcome,"regained");
+assert.equal(spatialIntercept.xgDeltaAgainst,0);
+assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(spatialFixture()))),centralCover);
+console.log("OK: authored cover corridor, timing, role validation, boundary, fallback and single event");
+
+// Coordinated shift requires both existing cover actors when explicitly modeled.
+const screenCue={basis:"authored_scenario",evidence:"supported",playerId:"dm",
+  recognitionSeconds:.5,movementSeconds:1,
+  spatial:{basis:"authored_pitch_geometry",targetCorridor:"left",pitchWidthMeters:66,
+    arrivalXMeters:11,coverRoleId:phaseTask("dm").roleId}};
+const collectiveFixture=(patch={},depth={},timing={})=>spatialFixture(depth,
+  {...timing,collectiveScreen:{...screenCue,...patch}});
+const coordinated=phaseRun(collectiveFixture());
+assert.equal(coordinated.outcome,"contained");
+const coordinatedEvidence=coordinated.evidence.timedCoverHandover.collective;
+assert.equal(coordinatedEvidence.screenPlayerId,"dm");
+assert.equal(coordinatedEvidence.depthPlayerId,"cb2");
+assert.equal(coordinatedEvidence.coverAvailable,true);
+assert.deepEqual(coordinated.probabilities,centralCover.probabilities);
+for(const patch of [{movementSeconds:3},{spatial:{...screenCue.spatial,arrivalXMeters:55}}]){
+  let coverDraws=0;
+  const p=resolveTurnoverTransition(collectiveFixture(patch),buildUp,
+    {firstPassRoll:()=>0,coverRoll:()=>{coverDraws++;return 0}});
+  assert.equal(p.outcome,"counterattack");
+  assert.equal(p.evidence.timedCoverHandover.collective.depthReady,true);
+  assert.equal(p.evidence.timedCoverHandover.collective.screenReady,false);
+  assert.equal(p.xgDeltaAgainst,.14);
+  assert.equal(coverDraws,0);
+  assert.ok(p.steps.some(s=>s.action.includes("Midtbaneskjermen dekker ikke")));
+}
+assert.equal(phaseRun(collectiveFixture({}, {arrivalXMeters:55})).outcome,"counterattack");
+assert.equal(phaseRun(collectiveFixture({}, {}, {movementSeconds:3})).outcome,"counterattack");
+for(const patch of [{playerId:"cb2"},{evidence:"unknown"},{movementSeconds:-1},
+  {spatial:{...screenCue.spatial,pitchWidthMeters:68}},
+  {spatial:{...screenCue.spatial,coverRoleId:"other"}}]){
+  assert.deepEqual(phaseRun(collectiveFixture(patch)),centralCover);
+}
+assert.deepEqual(phaseRun(collectiveFixture({}, {coverRoleId:"wrong"})),earlyHandover);
+const collectiveIntercept=resolveTurnoverTransition(collectiveFixture({movementSeconds:3}),buildUp,
+  {firstPassRoll:()=>.99,coverRoll:()=>{throw Error("interception ends chain")}});
+assert.equal(collectiveIntercept.outcome,"regained");
+assert.equal(collectiveIntercept.xgDeltaAgainst,0);
+assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(collectiveFixture()))),coordinated);
+console.log("OK: collective screen and depth cover, correct corridor, common deadline and single gate");
+
+// Both actors may reach their corridors but still leave an excessive gap.
+const spacingCue={basis:"authored_cover_spacing",coordinateFrame:"defending_goal_y0_right_xmax",
+  pitchLengthMeters:105,depthYMeters:25,screenYMeters:37,
+  minVerticalGapMeters:5,maxVerticalGapMeters:18,maxHorizontalGapMeters:24};
+const spacingFixture=(patch={},screen={},depth={})=>collectiveFixture(screen,depth,
+  {localCoverSpacing:{...spacingCue,...patch}});
+const compactPair=phaseRun(spacingFixture());
+assert.equal(compactPair.outcome,"contained");
+const compactEvidence=compactPair.evidence.timedCoverHandover.collective.spacing;
+assert.equal(compactEvidence.verticalGapMeters,12);
+assert.equal(compactEvidence.horizontalGapMeters,22);
+assert.equal(compactEvidence.compact,true);
+assert.deepEqual(compactPair.probabilities,coordinated.probabilities);
+for(const patch of [{screenYMeters:50},{screenYMeters:25},{screenYMeters:20},
+  {screenYMeters:27},{maxHorizontalGapMeters:21}]){
+  let coverDraws=0;
+  const p=resolveTurnoverTransition(spacingFixture(patch),buildUp,
+    {firstPassRoll:()=>0,coverRoll:()=>{coverDraws++;return 0}});
+  const e=p.evidence.timedCoverHandover.collective;
+  assert.equal(e.depthReady,true);
+  assert.equal(e.screenReady,true);
+  assert.equal(e.spacing.compact,false);
+  assert.equal(p.outcome,"counterattack");
+  assert.equal(p.xgDeltaAgainst,.14);
+  assert.equal(coverDraws,0);
+}
+for(const patch of [{screenYMeters:30},{screenYMeters:43},{maxHorizontalGapMeters:22}]){
+  assert.equal(phaseRun(spacingFixture(patch)).outcome,"contained");
+}
+for(const patch of [{coordinateFrame:"unknown"},{pitchLengthMeters:0},{depthYMeters:-1},
+  {screenYMeters:106},{minVerticalGapMeters:0},{maxVerticalGapMeters:4},{maxHorizontalGapMeters:67}]){
+  assert.deepEqual(phaseRun(spacingFixture(patch)),coordinated);
+}
+const compactIntercept=resolveTurnoverTransition(spacingFixture({screenYMeters:50}),buildUp,
+  {firstPassRoll:()=>.99,coverRoll:()=>{throw Error("interception ends chain")}});
+assert.equal(compactIntercept.outcome,"regained");
+assert.equal(compactIntercept.xgDeltaAgainst,0);
+assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(spacingFixture()))),compactPair);
+console.log("OK: local pair spacing, vertical and horizontal gaps, depth order, fallback and single gate");
