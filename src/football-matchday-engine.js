@@ -1,3 +1,5 @@
+import { resolvePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
+export { applyPhaseResponsibilityPlan, resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChances } from "./football-matchday-own-free-kick.js";
 import { validRestartScenario, resolveRestartPhase } from "./football-matchday-restart-rules.js";
 import { validOwnCornerScenario, resolveOwnCorner, annotateOwnCornerChances } from "./football-matchday-own-corner.js";
@@ -1767,7 +1769,7 @@ export function applyMatchMarkingSystem(session,system) {
     {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
 }
 
-export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario } = {}) {
+export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, phaseResponsibilityPlan } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
   // Formasjons-matchup mot motstanderens spillestil (Formation Knowledge Engine).
@@ -1863,6 +1865,9 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalTransitionsVersion: 1,
     // Explicit ball-loss scenarios can choose counterpress, delay or fall.
     causalDefensiveTransitionChoiceVersion: 1,
+    causalPhaseResponsibilitiesVersion: 1,
+    phaseResponsibilityPlan:resolvePhaseResponsibilities(phaseResponsibilityPlan,sourcedLineupSnapshot,tactic?.id)
+      ?JSON.parse(JSON.stringify(phaseResponsibilityPlan)):null,
     // New matches only: compare documented support roles before the same high-press phase.
     causalMeetingForwardDecisionVersion: 4,
     causalDirectFlickVersion: 1,
