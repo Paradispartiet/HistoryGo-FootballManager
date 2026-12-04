@@ -1,5 +1,5 @@
 import { resolveOwnPressAgainstOpponent } from "../src/football-matchday-own-press-v6.js";
-import { applyPhaseResponsibilityPlan, resolveActivePhaseResponsibilities } from "../src/football-matchday-phase-responsibilities.js";
+import { applyPhaseResponsibilityPlan, resolveActivePhaseResponsibilities, resolvePhaseRegainSupport } from "../src/football-matchday-phase-responsibilities.js";
 // Deterministic v6 turnover -> counterpress -> rest-defence integration checks.
 import assert from "node:assert/strict";
 import { resolveTurnoverTransition } from "../src/football-matchday-turnover-v6.js";
@@ -379,3 +379,29 @@ try{
   assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[0].tacticalPhase,period.tacticalPhase);
 }finally{Math.random=linkedRandom}
 console.log("OK: phase-assigned press and regain support, no additional xG, clock and fallback");
+
+// Regain support may not consume a fullback assigned to rest defence.
+const heldBackXI=linkedXI.map(p=>p.playerId==="rb"?{...p,matchScore:99}:p);
+const heldBackPlan=linkedPlan("high_press_343");
+heldBackPlan.phases.offensive_transition.depth_cover=phaseTask("rb");
+const heldBackSession=linkedSession("high_press_343",{lineupSnapshot:heldBackXI,phaseResponsibilityPlan:heldBackPlan});
+const regainGroups=[["DM","CM"],["LB","RB","WB","LW","RW"],["ST","AM"]];
+const heldBackSupport=resolvePhaseRegainSupport(heldBackSession,regainGroups);
+assert.equal(heldBackSupport.depthId,"rb");
+assert.notEqual(heldBackSupport.widthSupportId,"rb");
+assert.equal(new Set(heldBackSupport.players.map(p=>p.playerId)).size,3);
+assert.ok(heldBackSupport.players.every(p=>p.playerId!=="rb"));
+const heldBackEvent=linkedRun(heldBackSession);
+const ordinaryEvent=linkedRun({...heldBackSession,phaseResponsibilityPlan:linkedPlan("high_press_343")});
+assert.equal(ordinaryEvent.evidence.regainCounterpress.support[1].playerId,"rb");
+assert.ok(heldBackEvent.evidence.regainCounterpress.support.every(p=>p.playerId!=="rb"));
+assert.ok(heldBackEvent.evidence.regainCounterpress.conditionalReleaseProbability<
+  ordinaryEvent.evidence.regainCounterpress.conditionalReleaseProbability);
+assert.equal(heldBackEvent.evidence.regainCounterpress.extraRandomDraws,0);
+assert.equal(heldBackEvent.xgDeltaFor,ordinaryEvent.xgDeltaFor);
+assert.equal(heldBackEvent.xgDeltaAgainst,ordinaryEvent.xgDeltaAgainst);
+assert.equal(resolvePhaseRegainSupport(heldBackSession,[["CM"],["RB"],["AM"]]),null);
+const replacementBack={...heldBackSession,lineupSnapshot:heldBackXI.map(p=>p.playerId==="rb"?{...p,playerId:"reserve-rb"}:p)};
+assert.equal(resolvePhaseRegainSupport(replacementBack,regainGroups).depthId,"reserve-rb");
+assert.ok(resolvePhaseRegainSupport(replacementBack,regainGroups).players.every(p=>p.playerId!=="reserve-rb"));
+console.log("OK: regain support preserves assigned depth cover, alternative width, slot handover and existing release gate");
