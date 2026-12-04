@@ -72,13 +72,16 @@ export function createPlayedTacticalPeriods(session) {
   const resolved = Boolean(session?.outcome || session?.phase === "resolved");
   const displayed = Number(session?.liveMinute) || 0;
   return (Array.isArray(session?.timeline) ? session.timeline : []).flatMap((period) => {
-    const { range, tacticalPhase: phase } = period || {};
-    if (!phase || !Number.isInteger(range?.from) || !Number.isInteger(range?.to) ||
+    const { range, tacticalPhase, leagueSetPiece } = period || {};
+    if (!Number.isInteger(range?.from) || !Number.isInteger(range?.to) ||
       range.from > range.to || (!resolved && range.to > displayed)) return [];
-    const transition = clean(phase.transition?.cause);
-    const cause = transition || clean(phase.cause);
-    const label = transition ? "Omstilling etter balltap" : PERIOD_TACTICS.get(phase.situation);
-    return label && cause ? [{ from: range.from, to: range.to, label, cause }] : [];
+    return [tacticalPhase, leagueSetPiece].flatMap((phase) => {
+      if (!phase) return [];
+      const transition = clean(phase.transition?.cause);
+      const cause = transition || clean(phase.cause);
+      const label = transition ? "Omstilling etter balltap" : PERIOD_TACTICS.get(phase.situation);
+      return label && cause ? [{ from: range.from, to: range.to, label, cause }] : [];
+    });
   });
 }
 

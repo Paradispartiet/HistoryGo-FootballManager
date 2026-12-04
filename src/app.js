@@ -4466,6 +4466,8 @@ function playMatchday() {
     // lagrede planen. Uten aktiv mini-sesong (null) velger kampmotoren
     // tilfeldig motstander som før (testkamp).
     opponent,
+    leagueSetPieceFixtureId: opponent?.matchId && analysisFixture?.fixtureId === opponent.matchId &&
+      state.leagueSeason?.status === "active" && !opponent?.isPlayoff ? opponent.matchId : null,
     trainingFocus,
     opponentAnalysisPlan: activeAnalysisPlan,
     // Formation Knowledge Engine: valgt formasjons kunnskapsoppslag (hvis dekket)

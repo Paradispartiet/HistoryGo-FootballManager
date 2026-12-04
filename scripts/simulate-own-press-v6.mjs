@@ -3706,3 +3706,82 @@ try{
   }
 }finally{Math.random=freeKickRandom}
 console.log("OK: own legal free-kick variants, separate wall/keeper gates, zero acknowledgement and one terminal effect");
+
+// Ordinary league restarts share the already-allocated chance budget.
+const {
+  leagueSetPieceRoll, resolveLeagueOwnSetPiece, attachLeagueSetPieceToChance
+} = await import("../src/football-matchday-league-set-pieces.js");
+const regularFixture = {
+  ...lskDeadFixture,
+  events: ownCornerBaseEvents,
+  timeline: [{}, {}],
+  minuteLog: [],
+  lineupSnapshot: glimtLineup,
+  opponent: { ...ownCornerOpp, matchId: "matchday-r2-0" },
+  leagueSetPieceFixtureId: "matchday-r2-0",
+  causalOwnCornerVersion: 1,
+  causalOwnFreeKickVersion: 1
+};
+const sampled = value => key => key === "occurrence" ? value : 0;
+const leagueCorner = resolveLeagueOwnSetPiece(regularFixture, sampled(.01));
+const leagueFree = resolveLeagueOwnSetPiece(regularFixture, sampled(.23));
+assert.equal(leagueCorner.situation, "own_corner");
+assert.equal(leagueCorner.side, "for");
+assert.equal(leagueCorner.evidence.basis, "league_restart_sample_v1_not_observed");
+assert.equal(leagueFree.situation, "own_free_kick");
+assert.equal(leagueFree.evidence.rule.status, "play_on");
+assert.equal(leagueFree.evidence.variant, "cross");
+assert.equal(leagueFree.evidence.side, undefined);
+for (const phase of [leagueCorner, leagueFree]) {
+  assert.equal(phase.xgDeltaFor, 0);
+  assert.equal(phase.xgDeltaAgainst, 0);
+  const protectedShot = { side: "for", quality: .2, tacticalMoment: { label: "Åpent spill" } };
+  const neutralShot = { side: "for", quality: .3, scored: true };
+  const withRestart = attachLeagueSetPieceToChance([protectedShot, neutralShot], phase);
+  assert.equal(withRestart.attached, true);
+  assert.equal(withRestart.chances.length, 2);
+  assert.equal(withRestart.chances[0], protectedShot);
+  assert.equal(withRestart.chances[1].quality, neutralShot.quality);
+  assert.equal(withRestart.chances[1].scored, neutralShot.scored);
+  assert.equal(withRestart.chances[1].tacticalMoment.kind, phase.situation);
+  assert.equal(attachLeagueSetPieceToChance([protectedShot], phase).attached, false);
+}
+for (const overrides of [
+  { leagueSetPieceFixtureId: null }, { leagueSetPieceFixtureId: "different" },
+  { timeline: [{}] }, { timeline: [{}, {}, {}] },
+  { opponent: { ...regularFixture.opponent, isPlayoff: true } },
+  { lineupSnapshot: glimtLineup.slice(0, 10) },
+  { events: ownCornerScheduled }
+]) assert.equal(resolveLeagueOwnSetPiece({ ...regularFixture, ...overrides }, sampled(.01)), null);
+assert.equal(resolveLeagueOwnSetPiece(regularFixture, sampled(.72)), null);
+const seasonSamples = Array.from({ length: 30 }, (_, i) =>
+  leagueSetPieceRoll(`ordinary-season-match-${i + 1}`, "occurrence"));
+assert.ok(seasonSamples.some(n => n < .22) && seasonSamples.some(n => n >= .22 && n < .44) &&
+  seasonSamples.some(n => n >= .44));
+const alternateCornerId = "matchday-r5-0";
+const originalLeagueRandom = Math.random;
+try {
+  Math.random = () => .42;
+  for (const id of ["matchday-r2-0", alternateCornerId]) {
+    const fixture = { ...regularFixture, leagueSetPieceFixtureId: id,
+      opponent: { ...regularFixture.opponent, matchId: id } };
+    const plain = advanceMatchClock({ ...fixture, leagueSetPieceFixtureId: undefined });
+    const restored = JSON.parse(JSON.stringify(fixture));
+    const scheduled = advanceMatchClock(restored);
+    const { leagueSetPiece: restart, ...ordinaryPeriod } = scheduled.timeline.at(-1);
+    assert.ok(restart, id);
+    assert.equal(restart.situation, id === alternateCornerId ? "own_corner" : "own_free_kick");
+    assert.deepEqual(ordinaryPeriod, plain.timeline.at(-1));
+    assert.deepEqual(scheduled.score, plain.score);
+    assert.deepEqual(scheduled.events, plain.events);
+    assert.deepEqual(
+      scheduled.minuteLog.map(({ tacticalMoment, ...event }) => event),
+      plain.minuteLog.map(({ tacticalMoment, ...event }) => event)
+    );
+    assert.deepEqual(restored, fixture);
+    assert.equal(advanceMatchClock(scheduled).timeline.filter(p => p.leagueSetPiece).length, 1);
+  }
+} finally {
+  Math.random = originalLeagueRandom;
+}
+console.log("OK: regular league corners and free kicks reuse shots, never replace decisions or add xG");

@@ -66,14 +66,17 @@ async function prepareAndOpenPreMatch(page) {
   await expect(page.locator(".matchday-kickoff-button")).toBeVisible();
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
   page.on("pageerror", (error) => console.error(`[pageerror] ${error.stack || error.message}`));
   page.on("console", (message) => {
     if (message.type() === "error") console.error(`[browser-console] ${message.text()}`);
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript((season) => {
+  const season = seededSeason();
+  const ownFixture = season.fixtures[1].matches[0];
+  if (testInfo.title.startsWith("ligacorner")) ownFixture.id = "matchday-r5-0";
+  await page.addInitScript(({ season, fixtureId }) => {
     // Init scripts run on every reload. Seed only the first navigation so
     // reload tests can verify actual persistence rather than reset the save.
     if (localStorage.getItem("hgfm.matchdaySceneFixtureSeeded.v1") === "1") return;
@@ -111,7 +114,7 @@ test.beforeEach(async ({ page }) => {
         league: {
           opponentAnalysisPlan: {
             version: "opponent-analysis.v1",
-            fixtureId: "matchday-r2-0",
+            fixtureId,
             opponentId: "viking",
             opponentName: "Viking",
             round: 2,
@@ -136,7 +139,7 @@ test.beforeEach(async ({ page }) => {
       }
     }));
     localStorage.setItem("hgfm.matchdaySceneFixtureSeeded.v1", "1");
-  }, seededSeason());
+  }, { season, fixtureId: ownFixture.id });
   await page.goto("/");
   await expect(page.locator("#formationSelect option").first()).toBeAttached();
   await expect(page.locator("#onboardingScreen")).toBeHidden();
@@ -338,8 +341,14 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await periods.locator(":scope > summary").click();
   const notes = await periods.locator(".match-pitch-period p").allTextContents();
   const engineCauses = finished.matchday.lastMatch.timeline.flatMap((period) => [
-    period.tacticalPhase?.transition?.cause || period.tacticalPhase?.cause
+    period.tacticalPhase?.transition?.cause || period.tacticalPhase?.cause,
+    period.leagueSetPiece?.cause
   ]).filter(Boolean);
+  const restarts = finished.matchday.lastMatch.timeline.map(p => p.leagueSetPiece).filter(Boolean);
+  expect(restarts).toHaveLength(1);
+  expect(restarts[0]).toMatchObject({ situation: "own_free_kick", xgDeltaFor: 0, xgDeltaAgainst: 0,
+    evidence: { fixtureId: "matchday-r2-0", sharedChanceBudget: true, rule: { status: "play_on" } } });
+  await expect(periods).toContainText("Eget frispark");
   expect(notes.length).toBeGreaterThan(0);
   for (const note of notes) expect(engineCauses).toContain(note);
   await page.setViewportSize({ width: 320, height: 844 });
@@ -369,6 +378,31 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await page.reload();
   await expect(page.locator("#formationSelect option").first()).toBeAttached();
   expect(await readProgress()).toEqual(nextWeek);
+});
+
+test("ligacorner vises først når perioden er avspilt", async ({ page }) => {
+  await prepareAndOpenPreMatch(page);
+  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T12:00:01Z"));
+  await page.locator("#matchdayCommand .matchday-scene-action").click();
+  const result = page.locator("#matchdayResult");
+  const skip = result.getByRole("button", { name: "Hopp til pausen" });
+  const decision = result.locator(".matchday-event-card .matchday-decision-button").first();
+  for (let i = 0; i < 2; i++) {
+    await skip.click();
+    await decision.click();
+  }
+  const played = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("hgfm.matchday.v1")).session.timeline.at(-1).leagueSetPiece);
+  expect(played).toMatchObject({ situation: "own_corner",
+    evidence: { sharedChanceBudget: true, fixtureId: "matchday-r5-0" } });
+  await expect(result.getByText("Egen corner", { exact: false })).toHaveCount(0);
+  await skip.click();
+  await expect(result.locator(".match-pitch-period")).toContainText("Egen corner");
+  await decision.click();
+  const periods = page.locator("#matchdayCommand .match-pitch-periods");
+  await periods.locator("summary").click();
+  await expect(periods).toContainText(played.cause);
 });
 
 test("rapportscenen blander ikke forrige motstander med neste fixtures metadata", async ({ page }) => {

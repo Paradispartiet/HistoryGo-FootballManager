@@ -115,3 +115,18 @@ Visningen bruker sjansens xG, stillingen etter hendelsen og et eventuelt modelle
 taktikkspor for samme lag. Kampperioder uten avslutninger kan fortsatt ha en
 motorsimulert konsekvens. Den vises separat, først etter avsluttet periode,
 uten å påstå nytt skudd, nøyaktig hendelsesminutt eller spillertracking.
+
+### Egne dødballer i ordinær liga
+
+En ny ordinær seriekamp kan få én egen dødball i perioden før siste
+managergrep: corner mot nær- eller bakstolpen, eller frispark med innlegg fra
+siden. Terminliste-ID gjør spillutvalget stabilt ved gjenopptak. Frekvensen er
+et spillpremiss, ikke ligastatistikk. Dødballen bruker spillerne som faktisk er
+på banen i perioden; rollefit fordeler oppgavene, men er ikke en påstand om
+dødballferdighet. Frisparket gjenbruker regelmotorens lovlighetskontroll.
+
+Dødballen får ingen ekstra xG, skudd eller managerpause. Den kan knyttes
+til ett allerede generert skudd uten taktisk forklaring på samme side.
+Uten et slikt skudd vises den bare i den ferdigspilte perioden og rapporten.
+Scenarioer, kvalifisering og pågående eldre kamper arver ikke serien sin
+dødballplanlegger.

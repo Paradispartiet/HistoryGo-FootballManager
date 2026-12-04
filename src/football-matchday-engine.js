@@ -1,3 +1,4 @@
+import { resolveLeagueOwnSetPiece, attachLeagueSetPieceToChance } from "./football-matchday-league-set-pieces.js";
 import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChances } from "./football-matchday-own-free-kick.js";
 import { validRestartScenario, resolveRestartPhase } from "./football-matchday-restart-rules.js";
 import { validOwnCornerScenario, resolveOwnCorner, annotateOwnCornerChances } from "./football-matchday-own-corner.js";
@@ -1767,7 +1768,7 @@ export function applyMatchMarkingSystem(session,system) {
     {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
 }
 
-export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario } = {}) {
+export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, leagueSetPieceFixtureId } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
   // Formasjons-matchup mot motstanderens spillestil (Formation Knowledge Engine).
@@ -1943,6 +1944,10 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalOwnCornerVersion: 1,
     causalRestartRulesVersion: 1,
     causalOwnFreeKickVersion: 1,
+    // Regular league only; absent in old saves, friendlies and qualification.
+    ...(typeof leagueSetPieceFixtureId === "string" && leagueSetPieceFixtureId.length > 0 &&
+      leagueSetPieceFixtureId === matchOpponent.matchId && !matchOpponent.isPlayoff
+      ? { leagueSetPieceFixtureId } : {}),
     causalSourcedCreativeBreakthroughVersion: 1,
     causalOpponentCreativeAlternativeVersion: 1,
     causalOpponentFullbackOverlapVersion: 1,
@@ -2461,7 +2466,7 @@ export function advanceMatchClock(session) {
     ...buildChances(segmentXgFor, { ...range, side: "for" }),
     ...buildChances(segmentXgAgainst, { ...range, side: "against" })
   ].sort((a, b) => a.minute - b.minute || (a.side === "for" ? -1 : 1));
-  const chances = tacticalPhase?.situation === "compact_block_vs_attack"
+  const annotatedChances = tacticalPhase?.situation === "compact_block_vs_attack"
     ? annotateCompactBlockChances(generatedChances, tacticalPhase)
     : tacticalPhase?.situation === "our_press_vs_opponent_build_up"
       ? annotateOwnPressChances(generatedChances, tacticalPhase)
@@ -2500,6 +2505,11 @@ export function advanceMatchClock(session) {
         : tacticalPhase
           ? annotateHighPressBuildUpChances(generatedChances, tacticalPhase)
           : annotatePeriodTacticalChances(session, generatedChances);
+
+  // League restarts can share an already generated opportunity, but cannot
+  // change the period's xG, the ordinary random stream or create a shot.
+  const leagueSetPiece = resolveLeagueOwnSetPiece(session);
+  const { chances, attached } = attachLeagueSetPieceToChance(annotatedChances, leagueSetPiece);
 
   const goalsFor = chances.filter((c) => c.side === "for" && c.scored).length;
   const goalsAgainst = chances.filter((c) => c.side === "against" && c.scored).length;
@@ -2567,6 +2577,7 @@ export function advanceMatchClock(session) {
         scoreAfter: { ...score },
         expectedGoals: { for: segmentXgFor, against: segmentXgAgainst },
         ...(tacticalXg ? { tacticalXg } : {}),
+        ...(leagueSetPiece ? { leagueSetPiece: { ...leagueSetPiece, attachedToChance: attached } } : {}),
         ...(tacticalPhase ? {
           tacticalPhase,
           baselineExpectedGoals: { for: baselineForPhase, against: baselineAgainstPhase }
