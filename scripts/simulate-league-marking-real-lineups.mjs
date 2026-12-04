@@ -30,7 +30,7 @@ const opponents = profiles.filter(p => p.tacticalBehaviour?.attackingRunPattern=
   .map(p => ({...p,id:p.clubId,name:clubById.get(p.clubId).name,strength:clubById.get(p.clubId).strength}));
 const arr = v => Array.isArray(v) ? v : [];
 const roleFor = {GK:"line_keeper",CB:"ball_playing_centre_back",LB:"support_fullback",RB:"support_fullback",
-  DM:"balancing_six",CM:"box_to_box",LW:"wide_dribbler",RW:"wide_dribbler",ST:"linking_striker"};
+  DM:"balancing_six",CM:"box_to_box",AM:"pressing_midfielder",LW:"wide_dribbler",RW:"wide_dribbler",ST:"linking_striker"};
 function assign(formation, roster, plan, requireMarkers = false) {
   const slots = formation.slots.map(s => ({...s,roleId:s.slotId === "rst" ? "channel_runner" : roleFor[s.position]}));
   assert.ok(slots.every(s => roles.some(r => r.id === s.roleId && r.validPositions.includes(s.position))));
@@ -431,3 +431,116 @@ const summary={eligibleClubs:cohort.length,excluded:cohortGaps,seasonPairs:total
   xgDifferences:total("xgDifferences"),scoreDifferences:total("scoreDifferences"),
   dutyTrials,clubs:cohort};
 console.log("LEAGUE_PHASE_CLUB_COHORT "+JSON.stringify(summary));
+
+
+// Close position-compatibility gaps from the initial 4-3-3 front-press cohort.
+// Keep the registered opposition profile unchanged and report every eligible pair.
+const compatibleFormations=read("football_formations").formations.filter(f=>["4-4-2","4-2-3-1","4-3-3"].includes(f.id));
+const recoveryPlan=read("football_tactics").tactics.find(t=>t.id==="counter_press_recovery");
+assert.ok(recoveryPlan);
+const compatibleStats={};
+const trialSpecs=[
+  {id:"two_striker_front_press",formation:"4-4-2",plan:responsibilityPlan,phase:"out_of_possession",duty:"first_pressure",positions:["ST"],release:false},
+  {id:"recovery_first_pressure",formation:"4-3-3",plan:recoveryPlan,phase:"defensive_transition",duty:"first_pressure",positions:["ST","LW","RW"],release:false},
+  {id:"two_striker_regain_outlet",formation:"4-4-2",plan:recoveryPlan,phase:"offensive_transition",duty:"forward_outlet",positions:["ST"],release:true},
+  {id:"striker_ten_regain_outlet",formation:"4-2-3-1",plan:recoveryPlan,phase:"offensive_transition",duty:"forward_outlet",positions:["ST","AM"],release:true}
+];
+for(const spec of trialSpecs){
+  const form=compatibleFormations.find(f=>f.id===spec.formation);
+  assert.ok(form);
+  const stats={formation:form.id,plan:spec.plan.id,phase:spec.phase,clubs:0,missingXI:0,
+    validPairs:0,directTrials:0,bothActive:0,probabilityDifferences:0,outcomeDifferences:0,
+    clockPairs:0,clockBothActive:0,clockProbabilityDifferences:0,clockOutcomeDifferences:0,
+    examples:[]};
+  compatibleStats[spec.id]=stats;
+  for(const club of topClubs){
+    const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+    const lineup=assign(form,roster,spec.plan);
+    if(!lineup){stats.missingXI++;continue;}
+    const fit=calculateTeamFit({lineup,formation:form,tactic:spec.plan,players:roster,roles});
+    const snap=createLineupSnapshot(fit);
+    const known=snap.filter(p=>p.matchFitKnown&&Number.isFinite(p.matchScore));
+    const cb=known.find(p=>p.position==="CB"),cm=known.find(p=>["DM","CM"].includes(p.position));
+    const st=known.find(p=>p.position==="ST"),wing=known.find(p=>["LW","RW"].includes(p.position));
+    if(!cb||!cm||!st||!wing)continue;
+    const choices={in_possession:{depth_cover:cb.slotId,screen:cm.slotId,forward_outlet:wing.slotId},
+      defensive_transition:{depth_cover:cb.slotId,screen:cm.slotId,first_pressure:st.slotId},
+      out_of_possession:{depth_cover:cb.slotId,screen:cm.slotId,first_pressure:st.slotId},
+      offensive_transition:{depth_cover:cb.slotId,screen:cm.slotId,forward_outlet:st.slotId}};
+    const makePlan=ch=>{
+      const selection=buildPhaseSelection({formationId:form.id,planId:spec.plan.id,lineup:snap,choices:ch});
+      return selection?activePhaseSelection(selection,{formationId:form.id,planId:spec.plan.id,lineup:snap}):null;
+    };
+    const before=makePlan(choices);
+    if(!before)continue;
+    const candidates=known.filter(p=>p.playerId!==st.playerId&&spec.positions.includes(p.position));
+    if(!candidates.length)continue;
+    stats.clubs++;
+    for(const alt of candidates){
+      const changed=structuredClone(choices);
+      changed[spec.phase][spec.duty]=alt.slotId;
+      const after=makePlan(changed);
+      if(!after)continue;
+      stats.validPairs++;
+      for(const c of topClubs.filter(p=>p.id!==club.id)){
+        const opponent=opponentForFixture({...c,homeAway:"home",round:1});
+        if(spec.release&&opponent.tacticalBehaviour?.counterpressAfterLoss!=="ball_near_collective")continue;
+        const make=plan=>createMatchdaySession({teamFit:fit,formation:form,tactic:spec.plan,opponent,roles,phaseResponsibilityPlan:plan,activeClassifications:[]});
+        const a=make(before),b=make(after);
+        assert.deepEqual(a.phaseResponsibilityPlan,before);
+        assert.deepEqual(b.phaseResponsibilityPlan,after);
+        const field=spec.release?"outletId":"firstPressureId";
+        const evidence=p=>spec.release?p?.evidence?.regainCounterpress?.phaseResponsibility:p?.evidence?.phaseResponsibility;
+        const probability=p=>spec.release?p.evidence.regainCounterpress.conditionalReleaseProbability:p.probability;
+        const outcome=p=>spec.release?p.evidence.regainCounterpress.status:p.status;
+        const active=(p,q)=>evidence(p)?.[field]===st.playerId&&evidence(q)?.[field]===alt.playerId;
+        const resolve=(s,roll)=>resolveOwnPressAgainstOpponent(s,{pressureRoll:()=>roll,protectionRoll:()=>.99});
+        // Fixed grid plus the midpoint of rounded conditional thresholds.
+        // No claim of empirical frequency is made from these direct trials.
+        const rolls=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,.99];
+        const p0=resolve(a,0),q0=resolve(b,0);
+        if(active(p0,q0)){
+          const threshold=p=>spec.release?p.evidence.regainCounterpress.retainedRegainProbability:p.probability;
+          const mid=(threshold(p0)+threshold(q0))/2;
+          if(Number.isFinite(mid)&&mid>=0&&mid<1)rolls.push(mid);
+        }
+        for(const roll of rolls){
+          const p=resolve(a,roll),q=resolve(b,roll);
+          stats.directTrials++;
+          if(!active(p,q))continue;
+          stats.bothActive++;
+          if(probability(p)!==probability(q)){
+            stats.probabilityDifferences++;
+            if(stats.examples.length<3)stats.examples.push({club:club.id,opponent:c.id,from:st.playerId,to:alt.playerId,
+              before:probability(p),after:probability(q)});
+          }
+          if(outcome(p)!==outcome(q))stats.outcomeDifferences++;
+        }
+        // Real campaign clock, same seeded session ID and PRNG, no authored cue.
+        for(let seed=0;seed<4;seed++){
+          const key="phase-compatible-v1:"+spec.id+":"+club.id+":"+c.id+":"+alt.playerId+":"+seed;
+          const original=Math.random;
+          const step=session=>{
+            try{
+              Math.random=seededRandom(key);
+              return advanceMatchClock({...session,id:key}).timeline[0];
+            }finally{Math.random=original;}
+          };
+          const p=step(a),q=step(b);
+          stats.clockPairs++;
+          assert.ok(Number.isFinite(p.expectedGoals.for)&&Number.isFinite(q.expectedGoals.against));
+          if(!active(p.tacticalPhase,q.tacticalPhase))continue;
+          stats.clockBothActive++;
+          assert.equal(p.tacticalXg,undefined);
+          assert.equal(q.tacticalXg,undefined);
+          if(probability(p.tacticalPhase)!==probability(q.tacticalPhase))stats.clockProbabilityDifferences++;
+          if(outcome(p.tacticalPhase)!==outcome(q.tacticalPhase))stats.clockOutcomeDifferences++;
+        }
+      }
+    }
+  }
+  assert.ok(stats.validPairs>0,"No legal alternative: "+spec.id);
+  assert.ok(stats.bothActive>0,"No direct activation: "+spec.id);
+  assert.ok(stats.clockBothActive>0,"No clock activation: "+spec.id);
+}
+console.log("LEAGUE_PHASE_COMPATIBLE_FORMATIONS "+JSON.stringify(compatibleStats));
