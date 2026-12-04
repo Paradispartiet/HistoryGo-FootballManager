@@ -242,6 +242,42 @@ export function resolveDecoyThirdMan(session,routeName,planId){
     laneOpened,coverPenalty:laneOpened?0:0.18,eventCount:1,extraRandomDraws:0}};
 }
 
+// Local numerical balance is an authored situation, not inferred from
+// nominal formations. A late defender does not count at the pass deadline.
+// Reuse the existing wide-cover penalty; surplus alone does not prove a lane.
+export function resolveLocalWideOverload(session,planId,responsibility){
+  const shape=session?.opponent?.tacticalBehaviour,cue=shape?.ownLocalWideOverload;
+  if(responsibility?.status!=="available"||shape?.wideCover!=="collective"||
+    cue?.basis!=="authored_scenario"||cue.evidence!=="supported"||cue.planId!==planId||
+    cue.period!==(Array.isArray(session.timeline)?session.timeline.length:0)||
+    cue.flank!==responsibility.flank||!finite(cue.deadlineSeconds)||
+    cue.deadlineSeconds<=0||cue.deadlineSeconds>20||
+    !["open","covered"].includes(cue.remainingLane))return null;
+  const ids=cue.attackerIds,defenders=cue.defenders;
+  if(!Array.isArray(ids)||![2,3].includes(ids.length)||new Set(ids).size!==ids.length||
+    !ids.includes(responsibility.outletId)||!ids.includes(responsibility.overlapId)||
+    !Array.isArray(defenders)||defenders.length<1||defenders.length>4)return null;
+  const support=responsibility.players[0];
+  if(ids.length===3&&(!["DM","CM"].includes(support.position)||!ids.includes(support.playerId)))return null;
+  if(defenders.some(d=>typeof d?.scenarioId!=="string"||!d.scenarioId.trim()||
+    !finite(d.arrivalSeconds)||d.arrivalSeconds<0||d.arrivalSeconds>20)||
+    new Set(defenders.map(d=>d.scenarioId)).size!==defenders.length||
+    !defenders.some(d=>d.arrivalSeconds===0))return null;
+  const initial=defenders.filter(d=>d.arrivalSeconds===0).length;
+  const ready=defenders.filter(d=>d.arrivalSeconds<=cue.deadlineSeconds);
+  const difference=ids.length-ready.length;
+  const numericalState=difference>0?"overload":difference===0?"balanced":"underload";
+  // A free player may relieve half the EXISTING collective-cover penalty
+  // only with an explicitly open lane. No additional xG or second draw.
+  const coverPenalty=difference>0&&cue.remainingLane==="open"?0.09:0.18;
+  return {basis:"authored_local_numbers_and_arrivals_not_tracking",period:cue.period,flank:cue.flank,
+    attackerIds:ids.slice(),defenders:defenders.map(d=>({scenarioId:d.scenarioId,arrivalSeconds:d.arrivalSeconds})),
+    deadlineSeconds:cue.deadlineSeconds,attackers:ids.length,initialDefenders:initial,
+    readyDefenders:ready.length,lateDefenders:defenders.length-ready.length,
+    numericalState,balanceRestored:ids.length>initial&&difference<=0,
+    remainingLane:cue.remainingLane,coverPenalty,eventCount:1,extraRandomDraws:0};
+}
+
 export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
   if (!session || session.causalCompactBlockVersion !== 1) return null;
   const id = session.activePlanSnapshot?.id ||
@@ -271,6 +307,7 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
   // reserved or absent. Leave this specialised route unresolved.
   if(responsibility?.status==="unavailable")return null;
   const decoy=resolveDecoyThirdMan(session,routeName,id);
+  const overload=resolveLocalWideOverload(session,id,responsibility);
   const players = decoy?.players || responsibility?.players || roleChain(Array.isArray(session.lineupSnapshot)
     ? session.lineupSnapshot : [], route.groups);
   if (!values.every(finite) || !finite(restDefense) || !finite(threat) || !players) return null;
@@ -285,7 +322,7 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
       (Math.min(...values) - 65) * 0.003 +
       (minimumFit - 60) * 0.001 -
       (block.compactness - 72) * 0.005 -
-      (decoy?decoy.evidence.coverPenalty:collectiveCover ? 0.18 : 0),
+      (decoy?decoy.evidence.coverPenalty:overload?overload.coverPenalty:collectiveCover ? 0.18 : 0),
     0.12, 0.82
   );
   const roll = Number(rng());
@@ -312,7 +349,7 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
     status: success ? "breakthrough" : "repelled",
     side,
     probability: round3(probability),
-    cause: decoy? (success? (decoy.evidence.laneOpened?"Møtende spiss trekker markøren ut i scenarioet; tredjemann utnytter åpningen.":"Tredjemann lykkes til tross for gjenværende dekning."):
+    cause: overload ? (overload.balanceRestored?"Forsvaret gjenoppretter lokal tallbalanse i scenarioet. ":overload.numericalState==="overload"?"Angrepet har lokalt overtall i scenarioet. ":"Forsvaret har minst like mange spillere lokalt. ")+(success?"Angrepet lykkes.":"Angrepet stoppes.") : decoy? (success? (decoy.evidence.laneOpened?"Møtende spiss trekker markøren ut i scenarioet; tredjemann utnytter åpningen.":"Tredjemann lykkes til tross for gjenværende dekning."):
       decoy.evidence.laneOpened?"Rommet åpnes i scenarioet, men angrepskjeden lykkes ikke.":"Gjenværende dekning avverger tredjemannsangrepet.") : success ? route.success :
       collectiveCover
         ? "Kollektiv dekning stenger neste løp eller mottaker i angrepskjeden."
@@ -325,6 +362,7 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
     evidence: {
       ...(responsibility?{phaseResponsibility:responsibility}:{}),
       ...(decoy?{decoyThirdMan:decoy.evidence}:{}),
+      ...(overload?{localWideOverload:overload}:{}),
       defensiveCompactness: block.compactness, highLine: block.line,
       transitionThreat: threat, restDefenseScore: restDefense,
       cover: cover || "unknown", counterKey: route.counterKey,
