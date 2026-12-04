@@ -143,3 +143,20 @@ export function resolvePhaseBuildUpUnit(session,route,groups){
   return players?{basis:plan.basis,planId:plan.planId,phase:"in_possession",players,
     screenId:d.screen.playerId,outletId:d.forward_outlet.playerId}:null;
 }
+
+
+// Established attack: only pin duties with an explicit corresponding action.
+// Depth cover is pinned in late commitment, whose existing chain includes a CB.
+export function resolvePhaseCompactAttackUnit(session,route,groups){
+  const plan=resolveActivePhaseResponsibilities(session);
+  if(!plan)return null;
+  const mapping={wide_isolation:[0,1,3],crossing:[3,2,4],wall_pass:[0,1,3],late_commitment:[0,2,4]}[route];
+  if(!mapping||groups.length!==mapping[2])return null;
+  const d=plan.phases.in_possession;
+  const pins={[mapping[0]]:d.screen.playerId,[mapping[1]]:d.forward_outlet.playerId};
+  if(route==="late_commitment")pins[3]=d.depth_cover.playerId;
+  const players=selectPhaseGroup(session.lineupSnapshot,groups,pins);
+  return players?{basis:plan.basis,planId:plan.planId,phase:"in_possession",players,
+    screenId:d.screen.playerId,outletId:d.forward_outlet.playerId,
+    ...(route==="late_commitment"?{depthId:d.depth_cover.playerId}:{})}:null;
+}

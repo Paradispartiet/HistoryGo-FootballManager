@@ -1,0 +1,3 @@
+# Fotballboka – faseansvar mot lav blokk
+
+Valgt midtbaneskjerm og fremre utløp fyller kompatible roller i fire eksisterende angrepskjeder: breddeovertall, innlegg, veggspill og slutttrykk. I slutttrykk bindes også dybdesikringen til eksisterende stoppergruppe. Ingen nye koeffisienter, trekninger, sjanser eller antatte spillerferdigheter. Restforsvarets eksisterende risikoterskler beholdes. Spesialistmekanismene for dobbel midtbaneskjerm og dokumentert kreativt gjennombrudd beholder prioritet. Testene bruker konstruerte ellevere og kontrollerer samme trekning ved ulike oppgaver, fallback, innbytte, lagring og klokke. CI gjenstår.

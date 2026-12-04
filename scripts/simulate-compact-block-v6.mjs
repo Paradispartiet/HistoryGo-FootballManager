@@ -235,3 +235,60 @@ try {
   Math.random = originalRandom;
 }
 console.log("OK: compact low block chains, 8 plans, causal xG, evidence and regression");
+
+
+// Explicit test selections, not historical instructions or player tracking.
+const responsibilityXI=[...lineup.map(p=>({...p,slotId:p.playerId,
+  matchScore:p.position==="CM"?50:p.position==="LW"?51:p.matchScore})),
+  {playerId:"second_cb",slotId:"second_cb",position:"CB",roleId:"role_CB",matchScore:48,matchFitKnown:true}];
+const task=p=>({slotId:p.slotId,roleId:p.roleId});
+const at=position=>responsibilityXI.find(p=>p.position===position);
+const chosenDepth=responsibilityXI.at(-1);
+const makeCompactResponsibility=(planId,outlet)=>({
+  basis:"authored_phase_plan",evidence:"supported",planId,phases:{
+    in_possession:{depth_cover:task(chosenDepth),screen:task(at("CM")),forward_outlet:task(at(outlet))},
+    defensive_transition:{depth_cover:task(at("CB")),screen:task(at("DM")),first_pressure:task(at("ST"))},
+    out_of_possession:{depth_cover:task(at("CB")),screen:task(at("DM")),first_pressure:task(at("ST"))},
+    offensive_transition:{depth_cover:task(at("CB")),screen:task(at("DM")),forward_outlet:task(at("ST"))}
+  }
+});
+for(const [id,route,outlet,screenIndex,outletIndex] of [
+  ["wide_fast_433","wide_isolation","LW",0,1],
+  ["crossing_box_presence","crossing","ST",3,2],
+  ["target_man_focus","wall_pass","ST",0,1],
+  ["all_out_attack","late_commitment","ST",0,2]
+]){
+  const s=session(id,{lineupSnapshot:responsibilityXI,causalPhaseResponsibilitiesVersion:1,score:{for:0,against:1}});
+  const authored={...s,phaseResponsibilityPlan:makeCompactResponsibility(id,outlet)};
+  const automatic=resolve(s,0);
+  let draws=0;
+  const selected=resolveCompactBlockAttack(authored,{rng:()=>{draws++;return 0}});
+  assert.equal(draws,1);
+  assert.equal(selected.route,route);
+  assert.equal(selected.evidence.phaseResponsibility.phase,"in_possession");
+  assert.equal(selected.evidence.support[screenIndex].playerId,at("CM").playerId);
+  assert.equal(selected.evidence.support[outletIndex].playerId,at(outlet).playerId);
+  if(route==="late_commitment")assert.equal(selected.evidence.support[3].playerId,chosenDepth.playerId);
+  assert.ok(selected.probability<automatic.probability);
+  assert.equal(selected.xgDeltaFor,automatic.xgDeltaFor);
+  assert.equal(selected.xgDeltaAgainst,automatic.xgDeltaAgainst);
+  const between=(selected.probability+automatic.probability)/2;
+  assert.equal(resolve(authored,between).status,"repelled");
+  assert.equal(resolve(s,between).status,"breakthrough");
+  assert.deepEqual(resolve({...authored,causalPhaseResponsibilitiesVersion:undefined},0),automatic);
+  const incompatible=makeCompactResponsibility(id,outlet==="ST"?"LW":"ST");
+  assert.deepEqual(resolve({...authored,phaseResponsibilityPlan:incompatible},0),automatic);
+  const saved=JSON.parse(JSON.stringify(authored));
+  assert.deepEqual(resolve(saved,0),selected);
+  const replacement={...authored,lineupSnapshot:responsibilityXI.map(p=>p.position==="CM"?{...p,playerId:"replacement_cm"}:p)};
+  assert.equal(resolve(replacement,0).evidence.phaseResponsibility.screenId,"replacement_cm");
+  const before=Math.random;
+  try{
+    Math.random=()=>.99;
+    const played=advanceMatchClock(authored),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.evidence.phaseResponsibility.screenId,at("CM").playerId);
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(played.minuteLog.length,period.chances);
+  }finally{Math.random=before}
+}
+console.log("OK: assigned low-block roles in four routes, same draw, outcome change, fallback and match clock");
