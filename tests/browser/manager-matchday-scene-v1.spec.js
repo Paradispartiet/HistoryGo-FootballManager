@@ -310,6 +310,42 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   const finished = await readProgress();
   expect(finished.matchday.session).toBeNull();
   expect(finished.matchday.lastMatch.decisions).toHaveLength(3);
+  const actualShots = finished.matchday.lastMatch.minuteLog
+    .filter((e) => ["goal", "chance"].includes(e.type));
+  expect(actualShots.length).toBeGreaterThan(1);
+  const highlights = scene.locator(".match-pitch-highlights");
+  await highlights.locator(":scope > summary").focus();
+  await page.keyboard.press("Enter");
+  const select = highlights.getByLabel("Velg hendelse");
+  await expect(select.locator("option")).toHaveCount(actualShots.length);
+  await select.focus();
+  for (const i of [0, actualShots.length - 1]) {
+    const shot = actualShots[i];
+    await select.selectOption(String(i));
+    await expect(select).toBeFocused();
+    await expect(highlights.locator("figure")).toHaveAttribute("data-highlight-type", shot.type);
+    await expect(highlights.locator("figure")).toHaveAttribute("data-highlight-side", shot.side);
+    await expect(highlights.locator(".match-pitch-event")).toContainText(`${shot.minute}'`);
+    await expect(highlights.locator(".match-pitch-metadata")).toContainText(
+      `Stilling ${shot.scoreAfter.for}–${shot.scoreAfter.against}`
+    );
+    if (shot.tacticalMoment?.label) {
+      await expect(highlights.locator(".match-pitch-tactical")).toContainText(shot.tacticalMoment.label);
+    }
+  }
+  // This is the actual Viking match, not a hand-authored tactical fixture.
+  const periods = scene.locator(".match-pitch-periods");
+  await periods.locator(":scope > summary").click();
+  const notes = await periods.locator(".match-pitch-period p").allTextContents();
+  const engineCauses = finished.matchday.lastMatch.timeline.flatMap((period) => [
+    period.tacticalPhase?.transition?.cause || period.tacticalPhase?.cause
+  ]).filter(Boolean);
+  expect(notes.length).toBeGreaterThan(0);
+  for (const note of notes) expect(engineCauses).toContain(note);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expectNoHorizontalOverflow(page);
+  expect(await readProgress()).toEqual(finished);
+
   expect(finished.matchday.lastMatch.leagueContext).toMatchObject({
     fixtureId: "matchday-r2-0", round: 2, opponentId: "viking"
   });

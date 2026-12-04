@@ -12,7 +12,7 @@ import { createMatchFlowSnapshot } from "./ui/manager-shell-view.js";
 import { createClubIdentityView, renderClubIdentity } from "./ui/manager-club-identity.js";
 import { getTrainingWorkspaceTarget, syncTrainingWorkspace } from "./ui/training-workspace-view.js";
 import { compactPlayerName, describeTacticalFit } from "./ui/manager-lineup-presentation.js";
-import { visibleMatchLog, visibleMatchScore, renderMatchPitchHighlight, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, renderMatchPitchHighlight, createPlayedTacticalPeriods, renderPlayedTacticalPeriod, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
 import { createOfficeSceneModel, renderOfficeCommand } from "./ui/manager-office-presentation.js";
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
@@ -11389,6 +11389,10 @@ function appendMatchFlow(parent, session) {
     : "Kampbildet formes når sjanser og mål avdekkes.";
   panel.append(head);
   renderMatchPitchHighlight(panel, session);
+  const latestPeriod = createPlayedTacticalPeriods(session).at(-1);
+  if (latestPeriod && latestPeriod.to === Number(session.liveMinute)) {
+    renderPlayedTacticalPeriod(panel, latestPeriod, "Simulert periode, ikke en ekstra skuddsjanse.");
+  }
   panel.append(zones, hint);
 
   // Never reveal a period's xG before the live clock reaches its end.

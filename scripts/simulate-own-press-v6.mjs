@@ -1,3 +1,7 @@
+import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChances } from "../src/football-matchday-own-free-kick.js";
+import { resolveRestartRule, validRestartScenario, resolveRestartPhase } from "../src/football-matchday-restart-rules.js";
+import { resolveOwnCorner, annotateOwnCornerChances, validOwnCornerScenario } from "../src/football-matchday-own-corner.js";
+import { resolveMatchdayDecision as resolveCornerPlanAcknowledgement } from "../src/football-matchday-engine.js";
 import { resolveSourcedCreativeBreakthrough, resolveCompactBlockAttack, annotateCompactBlockChances, resolveDoubleMidfieldScreen } from "../src/football-matchday-compact-block-v6.js";
 // Deterministic causal pressing: high press, mid-block trap, counterpress and escapes.
 import assert from "node:assert/strict";
@@ -3490,3 +3494,215 @@ try{
   }
 }finally{Math.random=cornerRandom}
 console.log("OK: corner delivery, marking, keeper, rebound, short corner and one phase");
+
+// Own corners get a separate existing event slot and one terminal outcome.
+const ownCornerCue={basis:"authored_scenario",evidence:"supported",restart:"corner",period:0,
+  variant:"near_post",targetZone:"near",runPattern:"direct",deliveryAccess:"open",targetAccess:"open",
+  reboundAccess:"open",counterOutlet:"open",restDefence:"exposed",takerPlayerId:"glimt-test-8",
+  targetPlayerId:"glimt-test-6",linkPlayerId:null,reboundPlayerId:"glimt-test-4",
+  safetyPlayerIds:["glimt-test-1","glimt-test-3"]};
+const ownCornerOpp={...lskDeadFixture.opponent,id:"physical_set_piece_opponent",baseStyleId:"physical_set_piece_opponent"};
+const ownCornerEvents=patch=>generateMatchdayEvents({
+  opponent:ownCornerOpp,tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile,
+  ownCornerScenario:{...ownCornerCue,...patch}});
+const ownCornerBaseEvents=generateMatchdayEvents({opponent:ownCornerOpp,
+  tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile});
+const ownCornerScheduled=ownCornerEvents({});
+assert.equal(ownCornerScheduled.length,ownCornerBaseEvents.length);
+assert.equal(ownCornerScheduled[0].id,"own_corner_scenario");
+assert.deepEqual(ownCornerScheduled.slice(1),ownCornerBaseEvents.slice(1));
+assert.equal(ownCornerEvents({period:2})[2].id,"own_corner_scenario");
+assert.deepEqual(ownCornerEvents({period:1}),ownCornerBaseEvents);
+assert.deepEqual(ownCornerEvents({targetAccess:"unknown"}),ownCornerBaseEvents);
+assert.ok(validOwnCornerScenario(ownCornerCue,glimtLineup));
+assert.ok(!validOwnCornerScenario({...ownCornerCue,safetyPlayerIds:["glimt-test-1","glimt-test-6"]},glimtLineup));
+const ownCornerFixture=(patch={},changes={})=>({...lskDeadFixture,opponent:ownCornerOpp,
+  causalOwnCornerVersion:1,lineupSnapshot:glimtLineup,events:ownCornerEvents(patch),...changes});
+const ownCornerRun=(patch={},draw=0,changes={})=>resolveOwnCorner(ownCornerFixture(patch,changes),{rng:()=>draw});
+const ownCornerFirst=ownCornerRun();
+assert.equal(ownCornerFirst.status,"first_contact_threat");
+assert.equal(ownCornerFirst.xgDeltaFor,.08);
+const ownCornerWeights=ownCornerFirst.evidence;
+const ownCornerRebound=ownCornerRun({},ownCornerWeights.firstContactWeight+ownCornerWeights.secondBallWeight/2);
+assert.equal(ownCornerRebound.status,"second_ball_threat");
+assert.equal(ownCornerRebound.xgDeltaFor,.04);
+const ownCornerCounterRoll=ownCornerWeights.firstContactWeight+ownCornerWeights.secondBallWeight+ownCornerWeights.counterWeight/2;
+const ownCornerCounter=ownCornerRun({},ownCornerCounterRoll);
+assert.equal(ownCornerCounter.status,"counterattack_against");
+assert.equal(ownCornerCounter.xgDeltaFor,0);
+assert.equal(ownCornerCounter.xgDeltaAgainst,.08);
+assert.equal(ownCornerRun({restDefence:"ready"},ownCornerCounterRoll).status,"contained");
+assert.equal(ownCornerRun({deliveryAccess:"blocked",restDefence:"ready"},0).status,"contained");
+assert.equal(ownCornerRun({deliveryAccess:"blocked"},0).evidence.secondBallWeight,0);
+assert.equal(ownCornerRun({targetAccess:"closed"},0).status,"second_ball_threat");
+for(const patch of [{variant:"far_post",targetZone:"far"},{variant:"flick_on",linkPlayerId:"glimt-test-5"},
+  {variant:"short",linkPlayerId:"glimt-test-7",runPattern:"crossing"}]){
+  assert.equal(ownCornerRun(patch).route,patch.variant);
+}
+assert.equal(ownCornerRun({variant:"short"}),null);
+assert.equal(ownCornerRun({},0,{causalOwnCornerVersion:undefined}),null);
+assert.equal(ownCornerRun({},0,{lineupSnapshot:undefined}),null);
+assert.equal(ownCornerRun({},0,{events:[{id:"opp_set_piece_threat",cornerScenario:ownCornerCue}]}),null);
+assert.equal(ownCornerRun({},0,{lineupSnapshot:glimtLineup.map(p=>p.playerId==="glimt-test-6"?{...p,matchFitKnown:false}:p)}),null);
+let ownCornerDraws=0;
+resolveOwnCorner(ownCornerFixture(),{rng:()=>{ownCornerDraws++;return 0}});
+assert.equal(ownCornerDraws,1);
+const ownCornerAck=resolveCornerPlanAcknowledgement({event:ownCornerScheduled[0],option:ownCornerScheduled[0].options[0]});
+assert.ok(Object.values(ownCornerAck.effects).every(x=>x===0));
+assert.equal(ownCornerAck.tacticalPossession,null);
+assert.equal(annotateOwnCornerChances([{side:"for"},{side:"for"},{side:"against"}],ownCornerFirst).filter(x=>x.tacticalMoment).length,1);
+assert.equal(annotateOwnCornerChances([{side:"for"}],ownCornerCounter)[0].tacticalMoment,undefined);
+const ownCornerRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  for(const patch of [{},{variant:"short",linkPlayerId:"glimt-test-7"},{deliveryAccess:"blocked",restDefence:"ready"}]){
+    const initial=ownCornerFixture(patch),played=advanceMatchClock(initial),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.situation,"own_corner");
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(Math.round((period.expectedGoals.for-period.baselineExpectedGoals.for)*100)/100,period.tacticalPhase.xgDeltaFor);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,period.tacticalPhase.xgDeltaAgainst);
+    assert.equal(played.minuteLog.length,period.chances);
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(initial))).timeline[0].tacticalPhase,period.tacticalPhase);
+    assert.notEqual(advanceMatchClock(played).timeline[1].tacticalPhase?.situation,"own_corner");
+  }
+}finally{Math.random=ownCornerRandom}
+console.log("OK: own corner variants, explicit event slot, one terminal price, neutral acknowledgement and clock");
+
+// Deterministic restart rules: no phantom goal or second tactical contribution.
+const restartBase={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",
+  side:"for",period:0,kind:"indirect_free_kick",case:"goal_entry",ballInPlay:true,
+  otherOffenceExcluded:true,goalEnd:"opponent",distinctTouchers:1,indirectSignalGiven:true};
+const restartRule=patch=>resolveRestartRule({...restartBase,...patch});
+assert.equal(restartRule({}).nextKind,"goal_kick");
+assert.equal(restartRule({indirectSignalGiven:false}).status,"retake");
+assert.equal(restartRule({distinctTouchers:2}).status,"goal_permitted");
+for(const kind of ["direct_free_kick","kick_off","goal_kick"])
+  assert.equal(restartRule({kind}).status,"goal_permitted");
+for(const kind of ["throw_in","dropped_ball"])
+  assert.equal(restartRule({kind}).nextKind,"goal_kick");
+assert.equal(restartRule({kind:"dropped_ball",distinctTouchers:2}).status,"goal_permitted");
+assert.equal(restartRule({kind:"direct_free_kick",goalEnd:"own"}).nextKind,"corner");
+const restartCountdown={case:"countdown_expired",refereeCountdownStarted:true,ballInPlay:false,countdownExpired:true};
+assert.equal(restartRule({...restartCountdown,kind:"throw_in"}).nextKind,"throw_in");
+assert.equal(restartRule({...restartCountdown,kind:"goal_kick"}).nextKind,"corner");
+assert.equal(restartRule({...restartCountdown,kind:"goal_kick",refereeCountdownStarted:false}),null);
+assert.equal(restartRule({...restartCountdown,kind:"goal_kick",ballInPlay:true}),null);
+assert.equal(restartRule({case:"second_touch",otherPlayerTouched:false,handballOffence:false,advantageApplied:false}).nextKind,"indirect_free_kick");
+assert.equal(restartRule({case:"second_touch",kind:"dropped_ball",otherPlayerTouched:false,handballOffence:false,advantageApplied:false}),null);
+assert.equal(restartRule({case:"wall_encroachment",wallPlayers:3,attackerWithinOneMetreBeforeInPlay:true,advantageApplied:false}).nextKind,"indirect_free_kick");
+assert.equal(restartRule({case:"throw_not_entered",kind:"throw_in",ballInPlay:false}).status,"retake");
+assert.equal(restartRule({case:"incorrect_throw",kind:"throw_in",advantageApplied:false}).nextSide,"against");
+assert.equal(restartRule({case:"drop_touched_before_ground",kind:"dropped_ball",ballInPlay:false}).status,"retake");
+assert.equal(restartRule({case:"drop_out_untouched",kind:"dropped_ball",distinctTouchers:0}).status,"retake");
+assert.equal(restartRule({lawVersion:"unknown"}),null);
+assert.equal(validRestartScenario({...restartBase,kind:"direct_free_kick"}),false);
+const restartSchedule=(patch={},corner=null)=>generateMatchdayEvents({opponent:ownCornerOpp,
+  tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile,ownCornerScenario:corner,
+  restartScenario:{...restartBase,...patch}});
+const restartScheduled=restartSchedule();
+assert.equal(restartScheduled.length,ownCornerBaseEvents.length);
+assert.equal(restartScheduled[0].id,"restart_rule_scenario");
+assert.deepEqual(restartScheduled.slice(1),ownCornerBaseEvents.slice(1));
+assert.equal(restartSchedule({period:2})[2].id,"restart_rule_scenario");
+assert.deepEqual(restartSchedule({period:1}),ownCornerBaseEvents);
+assert.deepEqual(restartSchedule({kind:"direct_free_kick"}),ownCornerBaseEvents);
+assert.equal(restartSchedule({},ownCornerCue)[0].id,"own_corner_scenario");
+const restartAck=resolveCornerPlanAcknowledgement({event:restartScheduled[0],option:restartScheduled[0].options[0]});
+assert.ok(Object.values(restartAck.effects).every(x=>x===0));
+assert.equal(restartAck.tacticalPossession,null);
+const restartFixture=patch=>({...lskDeadFixture,causalRestartRulesVersion:1,opponent:ownCornerOpp,
+  lineupSnapshot:glimtLineup,events:restartSchedule(patch)});
+const restartPhase=resolveRestartPhase(restartFixture({}));
+assert.equal(restartPhase.evidence.rule.nextKind,"goal_kick");
+assert.equal(restartPhase.evidence.randomDraws,0);
+assert.equal(restartPhase.evidence.nextRestartExecuted,false);
+assert.equal(resolveRestartPhase({...restartFixture({}),causalRestartRulesVersion:undefined}),null);
+const restartRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  for(const [patch,status] of [[{},"award_restart"],[{indirectSignalGiven:false},"retake"],
+    [{case:"legal_play_on",procedureConfirmed:true},"play_on"]]){
+    const initial=restartFixture(patch),played=advanceMatchClock(initial),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.situation,"restart_rule");
+    assert.equal(period.tacticalPhase.status,status);
+    assert.equal(period.tacticalPhase.xgDeltaFor,0);
+    assert.equal(period.tacticalPhase.xgDeltaAgainst,0);
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(played.minuteLog.length,period.chances);
+    assert.ok(!played.minuteLog.some(c=>c.tacticalMoment?.kind==="restart_rule"));
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(initial))).timeline[0].tacticalPhase,period.tacticalPhase);
+    assert.notEqual(advanceMatchClock(played).timeline[1].tacticalPhase?.situation,"restart_rule");
+  }
+}finally{Math.random=restartRandom}
+console.log("OK: IFAB 2026/27 selected restart decisions, neutral clock integration and old saves");
+
+// Legal own free kicks use one existing event slot and one terminal effect.
+const freeKickCue={basis:"authored_scenario",evidence:"supported",period:0,kind:"direct_free_kick",
+  variant:"direct_shot",location:"central",distanceBand:"medium",wallAccess:"open",keeperReadiness:"set",
+  deliveryAccess:"open",targetAccess:"open",restDefence:"exposed",counterOutlet:"open",
+  takerPlayerId:"glimt-test-8",targetPlayerId:null,linkPlayerId:null,
+  safetyPlayerIds:["glimt-test-1","glimt-test-3"],
+  rule:{lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",kind:"direct_free_kick",
+    side:"for",case:"legal_play_on",ballInPlay:true,procedureConfirmed:true,otherOffenceExcluded:true}};
+const freeKickSchedule=(patch={},extra={})=>generateMatchdayEvents({opponent:ownCornerOpp,
+  tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile,ownFreeKickScenario:{...freeKickCue,...patch},...extra});
+const freeKickEvents=freeKickSchedule();
+assert.equal(freeKickEvents.length,ownCornerBaseEvents.length);
+assert.equal(freeKickEvents[0].id,"own_free_kick_scenario");
+assert.deepEqual(freeKickEvents.slice(1),ownCornerBaseEvents.slice(1));
+assert.equal(freeKickSchedule({period:2})[2].id,"own_free_kick_scenario");
+assert.deepEqual(freeKickSchedule({period:1}),ownCornerBaseEvents);
+assert.equal(freeKickSchedule({},{ownCornerScenario:ownCornerCue})[0].id,"own_corner_scenario");
+assert.equal(freeKickSchedule({},{restartScenario:restartBase})[0].id,"restart_rule_scenario");
+assert.ok(validOwnFreeKickScenario(freeKickCue,glimtLineup));
+const freeKickFixture=(patch={},extra={})=>({...lskDeadFixture,opponent:ownCornerOpp,
+  causalOwnFreeKickVersion:1,lineupSnapshot:glimtLineup,events:freeKickSchedule(patch),...extra});
+const freeKickRun=(patch={},draw=0,extra={})=>resolveOwnFreeKick(freeKickFixture(patch,extra),{rng:()=>draw});
+const freeKickDirect=freeKickRun();
+assert.equal(freeKickDirect.status,"direct_shot_window");
+assert.equal(freeKickDirect.xgDeltaFor,.06);
+assert.ok(freeKickRun({wallAccess:"partially_blocked"}).probability<freeKickDirect.probability);
+assert.ok(freeKickRun({keeperReadiness:"moving"}).probability>freeKickDirect.probability);
+assert.ok(freeKickRun({keeperReadiness:"screened"}).probability>freeKickDirect.probability);
+assert.ok(freeKickRun({distanceBand:"long"}).probability<freeKickDirect.probability);
+assert.ok(freeKickRun({location:"wide"}).probability<freeKickDirect.probability);
+assert.equal(freeKickRun({wallAccess:"blocked",restDefence:"ready"}).status,"contained");
+const freeKickCross={variant:"cross",wallAccess:null,keeperReadiness:null,distanceBand:null,targetPlayerId:"glimt-test-6"};
+const freeKickIndirect={kind:"indirect_free_kick",rule:{...freeKickCue.rule,kind:"indirect_free_kick"}};
+assert.equal(freeKickRun(freeKickCross).status,"receiving_window");
+assert.equal(freeKickRun({...freeKickCross,...freeKickIndirect}).xgDeltaFor,.08);
+assert.equal(freeKickRun({...freeKickCross,...freeKickIndirect,variant:"short",linkPlayerId:"glimt-test-5"}).status,"receiving_window");
+assert.equal(freeKickRun(freeKickIndirect),null);
+assert.equal(freeKickRun({...freeKickCross,variant:"short"}),null);
+assert.equal(freeKickRun({rule:{...freeKickCue.rule,case:"retake",refereeRetakeConfirmed:true}}),null);
+assert.equal(freeKickRun({rule:{...freeKickCue.rule,otherOffenceExcluded:false}}),null);
+assert.equal(freeKickRun({deliveryAccess:"closed"}).status,"counterattack_against");
+assert.equal(freeKickRun({deliveryAccess:"closed"}).xgDeltaFor,0);
+assert.equal(freeKickRun({deliveryAccess:"closed"}).xgDeltaAgainst,.08);
+assert.equal(freeKickRun({deliveryAccess:"closed",restDefence:"ready"}).status,"contained");
+assert.equal(freeKickRun({},0,{causalOwnFreeKickVersion:undefined}),null);
+assert.equal(freeKickRun({},0,{lineupSnapshot:undefined}),null);
+assert.equal(freeKickRun({},0,{lineupSnapshot:glimtLineup.map(p=>p.playerId==="glimt-test-8"?{...p,matchFitKnown:false}:p)}),null);
+let freeKickDraws=0;
+resolveOwnFreeKick(freeKickFixture(),{rng:()=>{freeKickDraws++;return 0}});
+assert.equal(freeKickDraws,1);
+const freeKickAck=resolveCornerPlanAcknowledgement({event:freeKickEvents[0],option:freeKickEvents[0].options[0]});
+assert.ok(Object.values(freeKickAck.effects).every(x=>x===0));
+assert.equal(freeKickAck.tacticalPossession,null);
+assert.equal(annotateOwnFreeKickChances([{side:"for"},{side:"for"}],freeKickDirect).filter(x=>x.tacticalMoment).length,1);
+const freeKickRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  for(const patch of [{},freeKickCross,{...freeKickCross,...freeKickIndirect,variant:"short",linkPlayerId:"glimt-test-5"},
+    {wallAccess:"blocked",restDefence:"ready"}]){
+    const initial=freeKickFixture(patch),played=advanceMatchClock(initial),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.situation,"own_free_kick");
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(Math.round((period.expectedGoals.for-period.baselineExpectedGoals.for)*100)/100,period.tacticalPhase.xgDeltaFor);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,period.tacticalPhase.xgDeltaAgainst);
+    assert.equal(played.minuteLog.length,period.chances);
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(initial))).timeline[0].tacticalPhase,period.tacticalPhase);
+    assert.notEqual(advanceMatchClock(played).timeline[1].tacticalPhase?.situation,"own_free_kick");
+  }
+}finally{Math.random=freeKickRandom}
+console.log("OK: own legal free-kick variants, separate wall/keeper gates, zero acknowledgement and one terminal effect");

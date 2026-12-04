@@ -16,29 +16,83 @@ export function visibleMatchScore(session) {
   return { for: 0, against: 0 };
 }
 
-// The ends of the pitch indicate the goal being attacked, not a shot location.
-export function createMatchPitchHighlight(session) {
-  let latest = null;
-  for (const entry of visibleMatchLog(session)) {
-    if (!Number.isInteger(entry?.minute) || entry.minute < 0
-        || !["goal", "chance"].includes(entry.type)
-        || !["for", "against"].includes(entry.side)) continue;
-    if (!latest || entry.minute >= latest.minute) latest = entry;
-  }
-  if (!latest) return null;
-  const goal = latest.type === "goal";
-  const own = latest.side === "for";
-  const label = goal ? (own ? "Mål for oss" : "Mål imot") : (own ? "Sjanse for oss" : "Sjanse imot");
-  const clean = (value) => typeof value === "string" ? value.trim() : "";
-  return {
-    minute: latest.minute, type: latest.type, side: latest.side, label,
-    detail: (goal && own && clean(latest.scorer)) || (goal ? "" : clean(latest.detail)),
-    tacticalLabel: clean(latest.tacticalMoment?.label)
-  };
+const clean = (value) => typeof value === "string" ? value.trim() : "";
+
+// Only actual, visible shots; stable log order breaks ties in the same minute.
+export function createMatchPitchHighlights(session) {
+  return visibleMatchLog(session).filter((entry) =>
+    Number.isInteger(entry?.minute) && entry.minute >= 0 &&
+    ["goal", "chance"].includes(entry.type) &&
+    ["for", "against"].includes(entry.side)
+  ).sort((a, b) => a.minute - b.minute).map((entry) => {
+    const goal = entry.type === "goal";
+    const own = entry.side === "for";
+    const moment = entry.tacticalMoment;
+    const compatible = !moment?.side || moment.side === entry.side;
+    const label = goal ? (own ? "Mål for oss" : "Mål imot") : (own ? "Sjanse for oss" : "Sjanse imot");
+    return {
+      minute: entry.minute, type: entry.type, side: entry.side, label,
+      detail: (goal && own && clean(entry.scorer)) || (goal ? "" : clean(entry.detail)),
+      xg: Number.isFinite(entry.quality) && entry.quality >= 0 && entry.quality <= 1 ? entry.quality : null,
+      score: Number.isInteger(entry.scoreAfter?.for) && Number.isInteger(entry.scoreAfter?.against)
+        ? `${entry.scoreAfter.for}–${entry.scoreAfter.against}` : "",
+      tacticalLabel: compatible ? clean(moment?.label) : "",
+      tacticalCause: compatible ? clean(moment?.cause) || clean(moment?.description) : "",
+      tacticalSteps: compatible && Array.isArray(moment?.steps) ? moment.steps
+        .filter((step) => clean(step?.action) && step.result !== "not_reached")
+        .map((step) => ({
+          action: clean(step.action), stopped: [step.result, step.outcome].some(
+            (value) => ["blocked", "failed", "countered"].includes(value))
+        })) : []
+    };
+  });
 }
 
-export function renderMatchPitchHighlight(panel, session) {
-  const highlight = createMatchPitchHighlight(session);
+export function createMatchPitchHighlight(session) {
+  return createMatchPitchHighlights(session).at(-1) || null;
+}
+
+const shotXg = new Intl.NumberFormat("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const PERIOD_TACTICS = new Map([
+  ["high_press_vs_build_up", "Oppbygging mot høyt press"],
+  ["compact_block_vs_attack", "Angrep mot lav blokk"],
+  ["our_press_vs_opponent_build_up", "Eget press mot oppbygging"],
+  ["own_corner", "Egen corner"],
+  ["own_free_kick", "Eget frispark"],
+  ["opponent_set_piece", "Dødball imot"],
+  ["opponent_switch_cross", "Spillvending og innlegg imot"],
+  ["opponent_direct_second_ball", "Direkte spill og andreball imot"],
+  ["opponent_wingback_pin", "Vingbackbredde og mellomrom imot"]
+]);
+
+// A resolved period can contain important defending even without an attached
+// shot. Read the engine's cause; never infer shot or exact minute from a period.
+export function createPlayedTacticalPeriods(session) {
+  const resolved = Boolean(session?.outcome || session?.phase === "resolved");
+  const displayed = Number(session?.liveMinute) || 0;
+  return (Array.isArray(session?.timeline) ? session.timeline : []).flatMap((period) => {
+    const { range, tacticalPhase: phase } = period || {};
+    if (!phase || !Number.isInteger(range?.from) || !Number.isInteger(range?.to) ||
+      range.from > range.to || (!resolved && range.to > displayed)) return [];
+    const transition = clean(phase.transition?.cause);
+    const cause = transition || clean(phase.cause);
+    const label = transition ? "Omstilling etter balltap" : PERIOD_TACTICS.get(phase.situation);
+    return label && cause ? [{ from: range.from, to: range.to, label, cause }] : [];
+  });
+}
+
+export function renderPlayedTacticalPeriod(parent, period, context) {
+  const note = node("div", "match-pitch-tactical match-pitch-period");
+  note.append(node("strong", "", `${period.from}–${period.to}' · ${period.label}`),
+    node("p", "", period.cause));
+  if (context) note.append(node("small", "", context));
+  parent.append(note);
+}
+
+export function renderMatchPitchHighlight(panel, session, {
+  highlight = createMatchPitchHighlight(session), replay = false
+} = {}) {
   const pitch = document.createElement("figure");
   pitch.className = "match-flow-pitch";
   if (highlight) {
@@ -70,13 +124,55 @@ export function renderMatchPitchHighlight(panel, session) {
   event.textContent = highlight
     ? `${highlight.minute}' · ${highlight.label}${highlight.detail ? ` · ${highlight.detail}` : ""}`
     : "Ingen mål eller sjanser vist ennå";
-  const explanation = document.createElement("small");
-  explanation.textContent = highlight?.tacticalLabel
-    ? `Modellert situasjon: ${highlight.tacticalLabel}. Banen viser hvilket mål som ble angrepet, ikke spillerposisjoner.`
-    : "Banen markerer målet som ble angrepet, ikke skuddsted eller spillerposisjoner.";
-  caption.append(event, explanation);
+  const metadata = node("small", "match-pitch-metadata", highlight
+    ? [highlight.xg !== null ? `${shotXg.format(highlight.xg)} xG` : "",
+      highlight.score ? `Stilling ${highlight.score}` : ""].filter(Boolean).join(" · ") : "");
+  caption.append(event);
+  if (metadata.textContent) caption.append(metadata);
+  if (highlight?.tacticalLabel) {
+    const tactical = node("div", "match-pitch-tactical");
+    tactical.append(node("strong", "", `Taktikk: ${highlight.tacticalLabel}`));
+    if (highlight.tacticalCause) tactical.append(node("p", "", highlight.tacticalCause));
+    if (replay && highlight.tacticalSteps.length) {
+      const steps = node("ol", "match-pitch-steps");
+      highlight.tacticalSteps.forEach(({ action, stopped }) =>
+        steps.append(node("li", "", stopped ? `${action} (stanset)` : action)));
+      tactical.append(steps);
+    }
+    caption.append(tactical);
+  }
+  caption.append(node("small", "", highlight?.tacticalLabel
+    ? "Simulert situasjon. Banen viser målretning, ikke spillerposisjoner."
+    : "Banen markerer målet som ble angrepet, ikke skuddsted eller spillerposisjoner."));
   pitch.append(caption);
   panel.append(pitch);
+}
+
+function renderMatchPitchReplay(highlights) {
+  const replay = node("details", "match-pitch-replay match-pitch-highlights");
+  replay.append(node("summary", "", `Se kampens høydepunkter (${highlights.length})`));
+  const picker = node("label", "match-pitch-picker", "Velg hendelse");
+  const select = node("select", "match-pitch-select");
+  highlights.forEach((event, i) => {
+    const option = node("option", "", `${event.minute}' · ${event.label}${event.tacticalLabel ? ` · ${event.tacticalLabel}` : ""}`);
+    option.value = String(i);
+    select.append(option);
+  });
+  picker.append(select);
+  const view = node("div", "match-pitch-replay-view");
+  view.setAttribute("aria-live", "polite");
+  const show = () => {
+    view.replaceChildren();
+    renderMatchPitchHighlight(view, null, { highlight: highlights[Number(select.value)], replay: true });
+  };
+  select.value = String(highlights.findIndex((event) => event.tacticalLabel || event.type === "goal"));
+  if (!select.value) select.value = "0";
+  select.addEventListener("change", show);
+  replay.addEventListener("toggle", () => {
+    if (replay.open && !view.firstChild) show();
+  });
+  replay.append(picker, view);
+  return replay;
 }
 
 // ============================================================================
@@ -267,6 +363,8 @@ export function createMatchdaySceneModel({
       turningPoint,
       learningPoint
     },
+    highlights: phase === "report" ? createMatchPitchHighlights({ ...lastMatch, phase: "resolved" }) : [],
+    playedTactics: phase === "report" ? createPlayedTacticalPeriods({ ...lastMatch, phase: "resolved" }) : [],
     postMatch: phase === "report" ? createPostMatchAnalysisModel({ lastMatch, report }) : null,
     statusCards: [
       {
@@ -394,6 +492,14 @@ export function renderManagerMatchdayCommand(container, model, {
     );
     scene.append(report);
     if (model.postMatch) scene.append(renderPostMatchAnalysis(model.postMatch, onOpenTarget));
+    if (model.highlights?.length) scene.append(renderMatchPitchReplay(model.highlights));
+    if (model.playedTactics?.length) {
+      const phases = node("details", "match-pitch-replay match-pitch-periods");
+      phases.append(node("summary", "", "Se hva kampmotoren registrerte i periodene"));
+      model.playedTactics.forEach((period) =>
+        renderPlayedTacticalPeriod(phases, period, "Simulert periode, ikke en ekstra skuddsjanse."));
+      scene.append(phases);
+    }
 
     // Keep the engine's recorded decisions one click away. Focus the existing
     // review rather than duplicating or reinterpreting its verdicts.

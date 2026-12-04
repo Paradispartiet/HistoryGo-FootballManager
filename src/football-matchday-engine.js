@@ -1,3 +1,6 @@
+import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChances } from "./football-matchday-own-free-kick.js";
+import { validRestartScenario, resolveRestartPhase } from "./football-matchday-restart-rules.js";
+import { validOwnCornerScenario, resolveOwnCorner, annotateOwnCornerChances } from "./football-matchday-own-corner.js";
 import { createLineupSnapshot, attributeGoal, createMatchPlayerStats, sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer, sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, sourcedReceivingSkillsForPlayer } from "./football-player-stats.js";
 import { applySubstitution, aggregateSourcedMetricBonuses, createBenchSnapshot, playedPlayersFor, sourcedMetricBonusesForAssignment } from "./football-substitutions.js";
 import { evaluateTrainingDecisionSupport } from "./football-training-week.js";
@@ -1439,7 +1442,7 @@ function scoreEventRelevance(event, tp, variationKey = "") {
 
 // Genererer kampens 3 hendelser: to fra formasjonsfamilien (mest relevante
 // først) og én fra motstanderprofilen i midten.
-export function generateMatchdayEvents({ formation, tacticalProfile, opponent, opponentAnalysisPlan = null } = {}) {
+export function generateMatchdayEvents({ formation, tacticalProfile, opponent, opponentAnalysisPlan = null, ownCornerScenario = null, restartScenario = null, ownFreeKickScenario = null } = {}) {
   const family = getFormationFamily(formation);
   const pool = FAMILY_EVENTS[family] || FAMILY_EVENTS.modern;
   const tp = tacticalProfile || {};
@@ -1502,6 +1505,34 @@ export function generateMatchdayEvents({ formation, tacticalProfile, opponent, o
     : defaultOpponentEvent;
 
   const picked = [familyPicked[0], opponentEvent, familyPicked[1]].filter(Boolean).slice(0, 3);
+  // An explicitly supplied scenario replaces only a non-prepared family slot.
+  // No extra event, inferred corner frequency or changed opponent profile.
+  if(picked.length===3&&opponentEvent&&validOwnCornerScenario(ownCornerScenario)&&
+    picked[ownCornerScenario.period]?.id!==preparedEvent?.id){
+    picked[ownCornerScenario.period]={id:"own_corner_scenario",title:"Egen corner",
+      text:"Avtalt corner med leveringsmål, nedfallsansvar og sikring. Utfallet løses av kampmotoren.",
+      pressure:"medium",cornerScenario:JSON.parse(JSON.stringify(ownCornerScenario)),
+      options:[opt("confirm_corner_plan","Behold avtalt cornerplan",[],{xgFor:0,xgAgainst:0,momentum:0,clarity:0},0)]};
+  }
+
+  // One explicitly authored restart may replace an unused family slot.
+  if(picked.length===3&&opponentEvent&&validRestartScenario(restartScenario)&&
+    picked[restartScenario.period]?.id!==preparedEvent?.id&&picked[restartScenario.period]?.id!=="own_corner_scenario"){
+    picked[restartScenario.period]={id:"restart_rule_scenario",title:"Regelstyrt igangsetting",
+      text:"Dommerens beslutning avgjøres av det beskrevne regelforløpet, før taktisk spill.",pressure:"medium",
+      restartScenario:JSON.parse(JSON.stringify(restartScenario)),
+      options:[opt("confirm_restart_rule","Bekreft igangsettingssituasjon",[],{xgFor:0,xgAgainst:0,momentum:0,clarity:0},0)]};
+  }
+
+  // Explicit own free-kick routine, lower priority than corner or rule case.
+  if(picked.length===3&&opponentEvent&&validOwnFreeKickScenario(ownFreeKickScenario)&&
+    picked[ownFreeKickScenario.period]?.id!==preparedEvent?.id&&
+    !["own_corner_scenario","restart_rule_scenario"].includes(picked[ownFreeKickScenario.period]?.id)){
+    picked[ownFreeKickScenario.period]={id:"own_free_kick_scenario",title:"Eget frispark",
+      text:"Avtalt frispark med regelkontroll, leveringsvei og sikring. Kampmotoren avgjør utfallet.",pressure:"medium",
+      freeKickScenario:JSON.parse(JSON.stringify(ownFreeKickScenario)),
+      options:[opt("confirm_free_kick_plan","Behold avtalt frisparkplan",[],{xgFor:0,xgAgainst:0,momentum:0,clarity:0},0)]};
+  }
 
   // Dypkopi slik at sesjonen kan persisteres trygt i localStorage.
   return picked.map((event, index) => {
@@ -1512,6 +1543,9 @@ export function generateMatchdayEvents({ formation, tacticalProfile, opponent, o
       title: event.title,
       text: event.text,
       pressure: event.pressure || "medium",
+      ...(event.cornerScenario?{cornerScenario:event.cornerScenario}:{}),
+      ...(event.restartScenario?{restartScenario:event.restartScenario}:{}),
+      ...(event.freeKickScenario?{freeKickScenario:event.freeKickScenario}:{}),
       analysisPrepared,
       analysisPreparation: analysisPrepared
         ? {
@@ -1597,6 +1631,14 @@ export function resolveMatchdayDecision({ event, option, tacticalProfile, matchE
     return null;
   }
 
+  // The scripted corner owns its outcome before chance generation. The
+  // subsequent acknowledgement must never add a second tactical effect.
+  if((event.id==="own_corner_scenario"&&option.id==="confirm_corner_plan")||
+    (event.id==="restart_rule_scenario"&&option.id==="confirm_restart_rule")||
+    (event.id==="own_free_kick_scenario"&&option.id==="confirm_free_kick_plan"))return {
+    tone:"neutral",effects:{eventScoreDelta:0,xgDeltaFor:0,xgDeltaAgainst:0,momentumDelta:0,riskDelta:0,tacticalClarityDelta:0},
+    feedback:event.id==="own_free_kick_scenario"?"Frisparkplanen er registrert; kampfasen avgjør utfallet.":event.id==="own_corner_scenario"?"Cornerplanen er registrert; kampfasen avgjør utfallet.":"Igangsettingssituasjonen er registrert; regelmotoren avgjør beslutningen.",tacticalPossession:null,
+    metKeys:[],failedKeys:[],coachSoftened:false,trainingImpact:null};
   const ctx = { tacticalProfile, matchEngineEffects, coachSnapshot };
   const met = [];
   const failed = [];
@@ -1725,7 +1767,7 @@ export function applyMatchMarkingSystem(session,system) {
     {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
 }
 
-export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan } = {}) {
+export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
   // Formasjons-matchup mot motstanderens spillestil (Formation Knowledge Engine).
@@ -1766,12 +1808,6 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
 
   const historical = teamFit?.historicalFormationFit || {};
 
-  const events = generateMatchdayEvents({
-    formation,
-    tacticalProfile,
-    opponent: matchOpponent,
-    opponentAnalysisPlan
-  });
 
   // Forklaringsgrunnlag (Match Explanation v1.5): snapshot av relasjoner og
   // off-pitch-kontekst SLIK DE VAR FØR KAMPEN. Lagres på sesjonen så
@@ -1810,6 +1846,9 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     ...entry,
     sourcedMetricBonuses: sourcedBySlot.get(entry.slotId) || {}
   }));
+  const events = generateMatchdayEvents({formation,tacticalProfile,opponent:matchOpponent,opponentAnalysisPlan,
+    ownCornerScenario:validOwnCornerScenario(ownCornerScenario,sourcedLineupSnapshot)?ownCornerScenario:null,restartScenario,
+    ownFreeKickScenario:validOwnFreeKickScenario(ownFreeKickScenario,sourcedLineupSnapshot)?ownFreeKickScenario:null});
   const kickoffSourcedBonuses = aggregateSourcedMetricBonuses(sourcedLineupSnapshot);
   const sourcedSubstitutionBaseline = {
     tacticalProfile: Object.fromEntries(Object.keys(kickoffSourcedBonuses)
@@ -1901,6 +1940,9 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalSecondBallMarkingVersion: 1,
     causalOpponentSetPieceVersion: 1,
     causalCornerDefenceVersion: 1,
+    causalOwnCornerVersion: 1,
+    causalRestartRulesVersion: 1,
+    causalOwnFreeKickVersion: 1,
     causalSourcedCreativeBreakthroughVersion: 1,
     causalOpponentCreativeAlternativeVersion: 1,
     causalOpponentFullbackOverlapVersion: 1,
@@ -2308,7 +2350,9 @@ export function advanceMatchClock(session) {
   // for this period; otherwise the same tactical advantage is paid twice.
   // Sessions without sufficient role/opponent evidence retain the v5 path.
   // A scheduled, sourced dead-ball scenario owns this period before open-play phases.
-  const setPiecePhase = resolveOpponentSetPiece(session, { rng: () => highPressPhaseRoll(session, played + ":opponent-set-piece") });
+  const setPiecePhase = resolveRestartPhase(session) || resolveOwnCorner(session,{rng:()=>highPressPhaseRoll(session,played+":own-corner")}) ||
+    resolveOwnFreeKick(session,{rng:()=>highPressPhaseRoll(session,played+":own-free-kick")}) ||
+    resolveOpponentSetPiece(session, { rng: () => highPressPhaseRoll(session, played + ":opponent-set-piece") });
   const buildUpPhase = !setPiecePhase ? resolveHighPressBuildUp(session, { rng: () => highPressPhaseRoll(session, played) }) : null;
   // Mutually exclusive phase per period: opponent press vs compact low block.
   // Existing saves never acquire the new low-block model on restore.
@@ -2421,6 +2465,12 @@ export function advanceMatchClock(session) {
     ? annotateCompactBlockChances(generatedChances, tacticalPhase)
     : tacticalPhase?.situation === "our_press_vs_opponent_build_up"
       ? annotateOwnPressChances(generatedChances, tacticalPhase)
+      : tacticalPhase?.situation === "own_free_kick"
+        ? annotateOwnFreeKickChances(generatedChances,tacticalPhase)
+      : tacticalPhase?.situation === "restart_rule"
+        ? generatedChances
+      : tacticalPhase?.situation === "own_corner"
+        ? annotateOwnCornerChances(generatedChances,tacticalPhase)
       : tacticalPhase?.situation === "opponent_set_piece"
         ? annotateOpponentSetPieceChances(generatedChances, tacticalPhase)
       : tacticalPhase?.situation === "opponent_wingback_pin"

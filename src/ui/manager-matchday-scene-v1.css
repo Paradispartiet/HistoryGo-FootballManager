@@ -652,3 +652,55 @@
 }
 
 .matchday-live-view > .matchday-live-controls button { min-height: 44px; }
+
+.match-pitch-tactical {
+  border-inline-start: 3px solid #8ee5bf;
+  padding: .35rem .65rem;
+  background: rgba(12, 44, 35, .66);
+  border-radius: .2rem .45rem .45rem .2rem;
+}
+
+.match-pitch-tactical p { margin: .25rem 0 0; font-size: .85rem; }
+.match-pitch-steps { margin: .4rem 0 0; padding-inline-start: 1.2rem; }
+.match-pitch-steps li + li { margin-top: .25rem; }
+
+.match-pitch-replay {
+  padding: .55rem .8rem;
+  border: 1px solid #41675b;
+  border-radius: .75rem;
+  min-width: 0;
+}
+
+.match-pitch-replay > summary {
+  align-content: center;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.match-pitch-picker {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+  font-size: .85rem;
+}
+
+.match-pitch-picker select {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  border: 1px solid #547d70;
+  border-radius: .4rem;
+  padding: .4rem .55rem;
+  background: #16332d;
+  color: #f3fff9;
+  font: inherit;
+}
+
+.match-pitch-replay :is(select, summary):focus-visible {
+  outline: 2px solid #99eec9;
+  outline-offset: 3px;
+}
+
+.match-pitch-period { margin-block: .4rem; }
+.match-pitch-period small { color: #c8d9e4; font-size: .76rem; }
