@@ -128,6 +128,42 @@ console.log("LEAGUE_MARKING_REAL_LINEUPS "+JSON.stringify(stats));
 const responsibilityPlan=read("football_tactics").tactics.find(t=>t.id==="high_press_343");
 assert.ok(responsibilityPlan);
 let responsibilitySetups=0,responsibilityDirect=0,responsibilityClock=0;
+
+const fullMatchPairs=[];
+function playPairedPhaseMatch(session){
+  let current=JSON.parse(JSON.stringify(session));
+  const total=current.events.length+1;
+  const original=Math.random;
+  try{
+    for(let segment=0;segment<total;segment++){
+      // Reset the external stream per segment for both arms. Tactical draws
+      // already use the same session ID and segment in the match engine.
+      let seed=(0x12345678+segment)>>>0;
+      Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+      current=advanceMatchClock(current);
+    }
+  }finally{Math.random=original;}
+  assert.equal(current.timeline.length,total);
+  assert.equal(advanceMatchClock(current),current);
+  assert.equal(current.minuteLog.length,current.timeline.reduce((sum,p)=>sum+p.chances,0));
+  const goals=side=>current.minuteLog.filter(e=>e.type==="goal"&&e.side===side).length;
+  assert.equal(current.score.for,goals("for"));
+  assert.equal(current.score.against,goals("against"));
+  const xg={for:0,against:0};
+  let activations=0;
+  for(const period of current.timeline){
+    for(const side of ["for","against"]){
+      assert.ok(Number.isFinite(period.expectedGoals[side])&&period.expectedGoals[side]>=0);
+      xg[side]+=period.expectedGoals[side];
+    }
+    if(period.tacticalPhase?.evidence?.phaseResponsibility){
+      activations++;
+      assert.equal(period.tacticalXg,undefined);
+    }
+  }
+  return {score:current.score,xg,activations};
+}
+
 const responsibilityOpponents=profiles.filter(p=>
   (p.styleTraits?.shortBuildUp??0)>=65&&Number.isFinite(p.pressResistance)&&Number.isFinite(p.transitionThreat))
   .map(p=>({...p,id:p.clubId,name:clubById.get(p.clubId)?.name||p.clubId,strength:clubById.get(p.clubId)?.strength??72}));
@@ -163,6 +199,15 @@ for(const club of clubs){
       responsibilityDirect++;
       assert.equal(phase.evidence.phaseResponsibility.depthId,cb.playerId);
       assert.equal(phase.evidence.support[0].playerId,st.playerId);
+      if(fullMatchPairs.length<6){
+        const baseline={...session,phaseResponsibilityPlan:null};
+        assert.deepEqual(baseline.lineupSnapshot,session.lineupSnapshot);
+        const automatic=playPairedPhaseMatch(baseline);
+        const authored=playPairedPhaseMatch(session);
+        assert.equal(automatic.activations,0);
+        assert.ok(authored.activations>0);
+        fullMatchPairs.push({club:club.id,opponent:opp.id,automatic,authored});
+      }
     }
     const period=advanceMatchClock(session).timeline[0];
     if(period.tacticalPhase?.evidence?.phaseResponsibility){
@@ -176,3 +221,6 @@ assert.ok(responsibilitySetups>0,"at least one legal real-player XI");
 assert.ok(responsibilityDirect>0,"authored responsibility affects a real-player press phase");
 assert.ok(responsibilityClock>0,"authored responsibility reaches ordinary campaign clock");
 console.log("LEAGUE_PHASE_RESPONSIBILITIES "+JSON.stringify({responsibilitySetups,responsibilityDirect,responsibilityClock}));
+
+assert.ok(fullMatchPairs.length>0,"at least one full paired match");
+console.log("LEAGUE_PHASE_FULL_MATCH_PAIRS "+JSON.stringify(fullMatchPairs));
