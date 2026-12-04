@@ -496,10 +496,12 @@ export function resolveDefensiveMarkingSystem(session,sideShift,handoff,backs,ce
   const zonal={choice:"handoff",runnerCovered:handoff.status==="continuous",
     centralCovered:cue.centralZoneCoveredIfHold};
   const man={choice:"follow",runnerCovered:followReady,centralCovered:replacementReady};
-  // Hybrid keeps zonal responsibility if the exchange is secure. Otherwise
-  // the stopper follows ONLY when a verified replacement protects the centre.
-  const hybrid=handoff.status==="continuous"?zonal:
-    followReady&&replacementReady?man:zonal;
+  // A secure handoff alone does not establish central cover. Hybrid
+  // retains zones if BOTH responsibilities are covered; otherwise follow
+  // only when the runner AND the replacement can be covered. If neither
+  // option protects both, keep zones (no speculative rescue).
+  const hybrid=zonal.runnerCovered&&zonal.centralCovered?zonal:
+    man.runnerCovered&&man.centralCovered?man:zonal;
   const chosen=system==="zonal"?zonal:system==="man_oriented"?man:hybrid;
   // Two missing responsibilities are alternative openings of the SAME box
   // gate. Never stack on the previous handoff or late far-post penalty.
