@@ -1,3 +1,4 @@
+import { validFinishingDuel, resolveFinishingDuel, createDuelChance } from "../src/football-matchday-finishing-duel.js";
 import { resolvePenaltyRule, validPenaltyScenario, resolvePenaltyPhase, createPenaltyChance } from "../src/football-matchday-penalty.js";
 import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChances } from "../src/football-matchday-own-free-kick.js";
 import { resolveRestartRule, validRestartScenario, resolveRestartPhase } from "../src/football-matchday-restart-rules.js";
@@ -3787,3 +3788,78 @@ try{
   }
 }finally{Math.random=penaltyRandom}
 console.log("OK: penalty law, single shot, xG conservation, explicit scorer and no assist");
+
+// Finishing duel: choose first, then create exactly one shot if appropriate.
+const duelCue={basis:"authored_scenario",evidence:"supported",period:0,side:"for",
+  openPlay:true,ballControl:"controlled",angle:"central",distance:"near",defenderPressure:"none",
+  keeperState:"set",shotAccess:"open",lobAccess:"closed",roundAccess:"closed",passAccess:"closed",
+  retentionAccess:"open",actorPlayerId:"glimt-test-6",supportPlayerId:null,defenderPlayerId:null};
+const duelSchedule=(patch={},extra={})=>generateMatchdayEvents({opponent:ownCornerOpp,
+  tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile,finishingScenario:{...duelCue,...patch},...extra});
+const duelEvents=duelSchedule();
+assert.equal(duelEvents.length,ownCornerBaseEvents.length);
+assert.equal(duelEvents[0].id,"finishing_duel_scenario");
+assert.deepEqual(duelEvents.slice(1),ownCornerBaseEvents.slice(1));
+assert.equal(duelSchedule({period:2})[2].id,"finishing_duel_scenario");
+assert.deepEqual(duelSchedule({period:1}),ownCornerBaseEvents);
+assert.equal(duelSchedule({},{penaltyScenario:penaltyCue})[0].id,"penalty_scenario");
+assert.ok(validFinishingDuel(duelCue,glimtLineup));
+const duelFixture=(patch={},extra={})=>({...lskDeadFixture,opponent:ownCornerOpp,
+  causalFinishingDuelVersion:1,lineupSnapshot:glimtLineup,events:duelSchedule(patch),...extra});
+const duelRun=(patch={},draw=0,extra={})=>resolveFinishingDuel(duelFixture(patch,extra),{rng:()=>draw});
+const duelEarly=duelRun();
+assert.equal(duelEarly.route,"early_shot");
+assert.equal(duelEarly.status,"goal");
+assert.equal(duelRun({},.5).status,"saved");
+assert.equal(duelRun({},.99).status,"missed");
+assert.equal(duelRun({keeperState:"closing",lobAccess:"open"}).route,"lob");
+assert.equal(duelRun({keeperState:"committed",roundAccess:"open"}).route,"round_keeper");
+assert.ok(duelRun({defenderPressure:"closing"}).probability<duelEarly.probability);
+assert.ok(duelRun({angle:"angled"}).probability<duelEarly.probability);
+assert.ok(duelRun({distance:"medium"}).probability<duelEarly.probability);
+assert.ok(duelRun({keeperState:"closing"}).probability>duelEarly.probability);
+const duelSquare={defenderPressure:"blocking",passAccess:"open",supportPlayerId:"glimt-test-7"};
+assert.equal(duelRun(duelSquare).route,"square_pass");
+assert.equal(duelRun(duelSquare).xgDeltaFor,0);
+assert.equal(duelRun({defenderPressure:"blocking"}).route,"retain");
+assert.equal(duelRun({defenderPressure:"blocking",retentionAccess:"closed"}).route,"no_window");
+assert.equal(duelRun({ballControl:"loose"}).route,"no_control");
+assert.equal(duelRun({side:"against",actorPlayerId:"glimt-test-0",defenderPlayerId:"glimt-test-1"}).xgDeltaAgainst,duelEarly.probability);
+assert.equal(duelRun({passAccess:"open"}),null);
+assert.equal(duelRun({},0,{causalFinishingDuelVersion:undefined}),null);
+let duelDraws=0;
+const duelLoose=resolveFinishingDuel(duelFixture({ballControl:"loose"}),{rng:()=>{duelDraws++;return 0}});
+assert.equal(duelDraws,0);
+assert.equal(createDuelChance(duelLoose,{from:1,to:22}),null);
+const duelAck=resolveCornerPlanAcknowledgement({event:duelEvents[0],option:duelEvents[0].options[0]});
+assert.ok(Object.values(duelAck.effects).every(x=>x===0));
+const duelRandom=Math.random;
+try{
+  Math.random=()=>.999999;
+  let duelGoalSeed=null;
+  for(let i=0;i<200;i++){
+    const s=duelFixture({}, {id:"finishing-duel-seed-"+i});
+    if(resolveFinishingDuel(s,{rng:()=>highPressPhaseRoll(s,"0:finishing-duel")})?.status==="goal"){duelGoalSeed=s;break;}
+  }
+  assert.ok(duelGoalSeed);
+  for(const initial of [duelGoalSeed,duelFixture(duelSquare),duelFixture({side:"against",actorPlayerId:"glimt-test-0",defenderPlayerId:"glimt-test-1"})]){
+    const played=advanceMatchClock(initial),period=played.timeline[0],phase=period.tacticalPhase;
+    assert.equal(phase.situation,"finishing_duel");
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(Math.round((period.expectedGoals.for-period.baselineExpectedGoals.for)*100)/100,phase.xgDeltaFor);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,phase.xgDeltaAgainst);
+    const shots=played.minuteLog.filter(c=>c.duelShot);
+    assert.equal(shots.length,phase.evidence.duelShot?1:0);
+    assert.equal(played.minuteLog.length,period.chances);
+    if(initial===duelGoalSeed){
+      assert.equal(shots[0].type,"goal");
+      assert.equal(played.score.for,1);
+      assert.equal(played.goalCredits.length,1);
+      assert.equal(played.goalCredits[0].scorer.playerId,"glimt-test-6");
+      assert.equal(played.goalCredits[0].assist,null);
+    }
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(initial))).timeline[0].tacticalPhase,phase);
+    assert.notEqual(advanceMatchClock(played).timeline[1].tacticalPhase?.situation,"finishing_duel");
+  }
+}finally{Math.random=duelRandom}
+console.log("OK: finishing duel decisions, one shot, xG accounting, actor attribution and no phantom pass-shot");
