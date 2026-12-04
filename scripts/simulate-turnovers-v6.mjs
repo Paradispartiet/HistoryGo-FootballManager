@@ -379,3 +379,43 @@ try{
   assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[0].tacticalPhase,period.tacticalPhase);
 }finally{Math.random=linkedRandom}
 console.log("OK: phase-assigned press and regain support, no additional xG, clock and fallback");
+
+
+// Same XI, opponent and plan: changing the two assigned actors changes
+// the existing chain's probability, not the number of events or draws.
+const buildUpAuthored=applyPhaseResponsibilityPlan(phaseFixture,{
+  ...phasePlan,phases:{...phasePlan.phases,in_possession:{
+    depth_cover:phaseTask("cb"),screen:phaseTask("cm"),forward_outlet:phaseTask("st")
+  }}
+});
+const ordinaryBuild=resolveHighPressBuildUp(phaseFixture,{rng:()=>0});
+let buildDraws=0;
+const chosenBuild=resolveHighPressBuildUp(buildUpAuthored,{rng:()=>{buildDraws++;return 0}});
+assert.equal(buildDraws,1);
+assert.equal(chosenBuild.evidence.phaseResponsibility.phase,"in_possession");
+assert.equal(chosenBuild.evidence.support[2].playerId,"cm");
+assert.equal(chosenBuild.evidence.support[3].playerId,"st");
+assert.ok(chosenBuild.probability<ordinaryBuild.probability);
+assert.equal(chosenBuild.xgDeltaFor,ordinaryBuild.xgDeltaFor);
+assert.equal(chosenBuild.xgDeltaAgainst,ordinaryBuild.xgDeltaAgainst);
+const between=(chosenBuild.probability+ordinaryBuild.probability)/2;
+assert.equal(resolveHighPressBuildUp(buildUpAuthored,{rng:()=>between}).status,"turnover");
+assert.equal(resolveHighPressBuildUp(phaseFixture,{rng:()=>between}).status,"breakthrough");
+const incompatibleBuild=applyPhaseResponsibilityPlan(phaseFixture,{
+  ...phasePlan,phases:{...phasePlan.phases,in_possession:{
+    depth_cover:phaseTask("cb"),screen:phaseTask("cm"),forward_outlet:phaseTask("lw")
+  }}
+});
+assert.deepEqual(resolveHighPressBuildUp(incompatibleBuild,{rng:()=>0}),ordinaryBuild);
+assert.deepEqual(resolveHighPressBuildUp({...buildUpAuthored,causalPhaseResponsibilitiesVersion:undefined},{rng:()=>0}),ordinaryBuild);
+const buildSub={...buildUpAuthored,lineupSnapshot:phaseXI.map(p=>p.playerId==="cm"?{...p,playerId:"new-cm"}:p)};
+assert.equal(resolveHighPressBuildUp(buildSub,{rng:()=>0}).evidence.phaseResponsibility.screenId,"new-cm");
+const buildRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  const played=advanceMatchClock(buildUpAuthored),period=played.timeline[0];
+  assert.equal(period.tacticalPhase.evidence.phaseResponsibility.screenId,"cm");
+  assert.equal(period.tacticalXg,undefined);
+  assert.equal(played.minuteLog.length,period.chances);
+}finally{Math.random=buildRandom}
+console.log("OK: in-possession responsibilities affect existing build-up probability, same draw, fallback and clock");

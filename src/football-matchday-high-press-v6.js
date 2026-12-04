@@ -1,3 +1,4 @@
+import { resolvePhaseBuildUpUnit } from "./football-matchday-phase-responsibilities.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
 // All numbers are explicit GAME-MODEL probabilities, not tracked match events.
 // Only existing role fit, available positions, tactical axes and opponent style
@@ -309,7 +310,13 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     metricNames = flick.metricNames;
     metricValues = flick.metricValues;
   }
-  const probability = flick?.probability ?? baselineProbability;
+  // Specialist meeting-forward and flick mechanisms keep their own actors
+  // and baseline; the ordinary chain may use manager-authored assignments.
+  const responsibility=!meeting&&!flick?resolvePhaseBuildUpUnit(session,route.name,route.positions):null;
+  if(responsibility)players=responsibility.players;
+  const probability = flick?.probability ?? (responsibility
+    ? buildUpProbability(players,metricValues,pressure,workload,coveredLane ? 0.2 : 0)
+    : baselineProbability);
   const actions = flick ? [
     "Ballfører vurderer direkte oppspill under press",
     "Ballfører forsøker et løftet oppspill mot hodesterk spiss",
@@ -365,6 +372,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     xgDeltaFor,
     xgDeltaAgainst,
     evidence: {
+      ...(responsibility?{phaseResponsibility:responsibility}:{}),
       pressIntensity: pressure,
       laneCover: shape?.passingLaneCover || "unknown",
       coordination: shape?.pressCoordination || "unknown",
