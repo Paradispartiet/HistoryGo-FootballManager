@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { resolveTurnoverTransition } from "../src/football-matchday-turnover-v6.js";
 import { highPressPhaseRoll, resolveHighPressBuildUp, annotateHighPressBuildUpChances }
   from "../src/football-matchday-high-press-v6.js";
-import { advanceMatchClock, finalizeMatchdaySession }
+import { advanceMatchClock, finalizeMatchdaySession, createMatchReport, summarizePhaseResponsibilityReview }
   from "../src/football-matchday-engine.js";
 
 const pl = (playerId, position, matchScore = 72) => ({
@@ -568,3 +568,25 @@ assert.equal(compactIntercept.outcome,"regained");
 assert.equal(compactIntercept.xgDeltaAgainst,0);
 assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(spacingFixture()))),compactPair);
 console.log("OK: local pair spacing, vertical and horizontal gaps, depth order, fallback and single gate");
+
+// The existing match report reads actual period evidence, never replays xG.
+const reviewPeriod=t=>({tacticalPhase:{situation:"high_press_vs_build_up",transition:t}});
+const reviewTimeline=[phaseSelected,lateHandover,wrongCorridor,compactIntercept,compactPair,
+  phaseRun(collectiveFixture({movementSeconds:3})),phaseRun(spacingFixture({screenYMeters:50}))].map(reviewPeriod);
+reviewTimeline.push({tacticalPhase:linkedRun(linkedFront)});
+const reviewSnapshot=JSON.stringify(reviewTimeline);
+const reviewLines=summarizePhaseResponsibilityReview(reviewTimeline);
+assert.ok(reviewLines.some(l=>l.includes("7 perioder med avtalt sikring")&&l.includes("1 gjenvinning")));
+assert.ok(reviewLines.some(l=>l.includes("1 sen dybdesikring")&&l.includes("1 feil dybdekorridor")&&
+  l.includes("1 svikt i midtbaneskjerm")&&l.includes("1 brudd på avstandsavtalen")));
+assert.ok(reviewLines.some(l=>l.includes("Faseansvar i press: 1")));
+assert.ok(reviewLines.some(l=>l.includes("Faseansvar ved ballvinning: 1 av 1")));
+assert.deepEqual(summarizePhaseResponsibilityReview([reviewPeriod(phaseLegacy)]),[]);
+assert.deepEqual(summarizePhaseResponsibilityReview(undefined),[]);
+assert.deepEqual(createMatchReport({analysis:["Eksisterende analyse"],timeline:reviewTimeline}).analysis,
+  ["Eksisterende analyse",...reviewLines]);
+assert.deepEqual(createMatchReport({timeline:reviewTimeline}).phaseResponsibilityReview,reviewLines);
+assert.deepEqual(createMatchReport({analysis:["Eldre kamp"]}).analysis,["Eldre kamp"]);
+assert.deepEqual(createMatchReport({analysis:["Eldre kamp"]}).phaseResponsibilityReview,[]);
+assert.equal(JSON.stringify(reviewTimeline),reviewSnapshot);
+console.log("OK: phase responsibility review from period evidence, one diagnostic per reached gate, legacy and no mutation");

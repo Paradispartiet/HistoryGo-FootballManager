@@ -267,6 +267,7 @@ export function createPostMatchAnalysisModel({ lastMatch = null, report = null }
     decisiveFactors,
     tacticalFactors: tacticalFactors.length ? tacticalFactors : fallback.slice(0, 4),
     humanFactors,
+    phaseResponsibilityReview: list(report.phaseResponsibilityReview),
     learningPoints,
     decisions: decisionReview,
     kickoffPlan,
@@ -368,6 +369,12 @@ export function renderPostMatchAnalysis(model, onOpenTarget) {
   }
   tactical.append(node("strong", "", model.formationVerdict));
   appendList(tactical, model.tacticalFactors, "Ingen flere taktiske faktorer er registrert.");
+  if (list(model.phaseResponsibilityReview).length) {
+    const phaseReview = node("section", "matchday-post-match-phase-review");
+    phaseReview.append(node("h4", "", "Slik slo faseansvaret ut"));
+    appendList(phaseReview, model.phaseResponsibilityReview);
+    tactical.append(phaseReview);
+  }
 
   const human = node("article", "matchday-post-match-card");
   human.append(node("span", "", "Trening, belastning og relasjoner"), node("strong", "", model.learningPoints[0] || "Følg opp laget i neste uke."));

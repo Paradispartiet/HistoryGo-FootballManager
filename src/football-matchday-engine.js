@@ -482,6 +482,60 @@ const OUTCOME_LABELS = {
   loss: "Tap"
 };
 
+// Read completed period evidence, not the final tactic or an assumed run.
+// Each period contributes at most once per mechanism. Unknown geometry
+// remains unknown; a stopped first pass never tests the cover gate.
+export function summarizePhaseResponsibilityReview(timeline){
+  const stats={turnovers:0,regained:0,contained:0,counterattack:0,
+    pressPeriods:0,releasePeriods:0,released:0,regainLost:0,
+    timingReached:0,late:0,wrongCorridor:0,screenFailure:0,spacingFailure:0};
+  for(const entry of asArray(timeline)){
+    const phase=entry?.tacticalPhase;
+    const transition=phase?.transition;
+    if(transition?.situation==="turnover_to_defensive_transition"&&
+      transition.evidence?.phaseResponsibility?.basis==="authored_phase_duties_not_observed"){
+      const outcome=transition.outcome;
+      if(["regained","contained","counterattack"].includes(outcome)){
+        stats.turnovers++;
+        stats[outcome]++;
+      }
+      const timing=transition.evidence.timedCoverHandover;
+      if(timing?.basis==="authored_cover_handover_timing_not_observed"&&timing.gateReached===true){
+        stats.timingReached++;
+        // One diagnostic cause per reached gate, in dependency order.
+        if(timing.arrivalSeconds>=timing.outletDeadlineSeconds)stats.late++;
+        else if(timing.corridor?.correctCorridor===false)stats.wrongCorridor++;
+        else if(timing.collective?.screenReady===false)stats.screenFailure++;
+        else if(timing.collective?.spacing?.compact===false)stats.spacingFailure++;
+      }
+    }
+    if(phase?.situation==="our_press_vs_opponent_build_up"){
+      if(phase.evidence?.phaseResponsibility?.basis==="authored_phase_duties_not_observed")stats.pressPeriods++;
+      const release=phase.evidence?.regainCounterpress;
+      if(release?.phaseResponsibility?.basis==="authored_phase_duties_not_observed"&&
+        ["released","regain_lost"].includes(release.status)){
+        stats.releasePeriods++;
+        if(release.status==="released")stats.released++;
+        else stats.regainLost++;
+      }
+    }
+  }
+  const lines=[];
+  const count=(n,singular,plural)=>`${n} ${n===1?singular:plural}`;
+  if(stats.turnovers)lines.push("Faseansvar ved balltap: "+count(stats.turnovers,"periode","perioder")+
+    " med avtalt sikring; "+count(stats.regained,"gjenvinning","gjenvinninger")+", "+
+    count(stats.contained,"avverget kontringsvindu","avvergete kontringsvinduer")+" og "+
+    count(stats.counterattack,"åpent kontringsvindu","åpne kontringsvinduer")+".");
+  if(stats.pressPeriods)lines.push("Faseansvar i press: "+count(stats.pressPeriods,"periode","perioder")+
+    " med managerens valgte pressenhet.");
+  if(stats.releasePeriods)lines.push("Faseansvar ved ballvinning: "+stats.released+" av "+stats.releasePeriods+
+    " gjenvinningsutløp beholdt ballen; "+stats.regainLost+" mistet den igjen.");
+  if(stats.timingReached)lines.push("Scenariobasert sikring: "+stats.timingReached+" nådde sikringsporten; "+
+    stats.late+" sen dybdesikring, "+stats.wrongCorridor+" feil dybdekorridor, "+
+    stats.screenFailure+" svikt i midtbaneskjerm, "+stats.spacingFailure+" brudd på avstandsavtalen. Ikke målte løp.");
+  return lines;
+}
+
 // Bygger en lett rapportstruktur fra et kampresultat for visning i UI. Ren
 // transformasjon – ingen ny logikk eller tilfeldighet.
 export function createMatchReport(matchResult) {
@@ -493,6 +547,7 @@ export function createMatchReport(matchResult) {
   const expectedGoals = matchResult.expectedGoals || { for: 0, against: 0 };
   const opponent = matchResult.opponent || {};
   const formationSnapshot = matchResult.formationSnapshot || {};
+  const phaseResponsibilityReview = summarizePhaseResponsibilityReview(matchResult.timeline);
 
   return {
     id: matchResult.id || null,
@@ -508,7 +563,8 @@ export function createMatchReport(matchResult) {
     teamStrength: num(matchResult.teamStrength),
     expectedGoalsLine: `${round2(num(expectedGoals.for))} – ${round2(num(expectedGoals.against))}`,
     keyFactors: asArray(matchResult.keyFactors),
-    analysis: asArray(matchResult.analysis),
+    analysis: [...asArray(matchResult.analysis), ...phaseResponsibilityReview],
+    phaseResponsibilityReview,
     // Kampdag v0.2-felter (tomme/null for v1-resultater — rent additivt).
     opponentStyle: opponent.style || "",
     // Historical Opponent Archetypes v1: historisk arketyp-kontekst (null for

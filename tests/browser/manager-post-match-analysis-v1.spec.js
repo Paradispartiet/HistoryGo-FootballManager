@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { createMatchReport } from "../../src/football-matchday-engine.js";
 import { expect, test } from "@playwright/test";
 
 const moduleSource = fs.readFileSync(new URL("../../src/ui/manager-post-match-analysis-v1.js", import.meta.url), "utf8");
@@ -93,7 +94,7 @@ function reportFixture() {
   };
 }
 
-async function renderFixture(page, width = 1280, height = 1100) {
+async function renderFixture(page, width = 1280, height = 1100, fixture = reportFixture()) {
   await page.setViewportSize({ width, height });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setContent(`<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style id="manager-post-match-analysis-v1-style">
@@ -109,7 +110,7 @@ async function renderFixture(page, width = 1280, height = 1100) {
     const model = module.createPostMatchAnalysisModel(fixture);
     window.__postMatchTargets = [];
     document.querySelector("#mount").append(module.renderPostMatchAnalysis(model, (target) => window.__postMatchTargets.push(target)));
-  }, { url: moduleUrl, fixture: reportFixture() });
+  }, { url: moduleUrl, fixture });
 }
 
 async function expectNoHorizontalOverflow(page) {
@@ -242,5 +243,35 @@ test("etterkampens resultat og hovedforklaring deler mobilrad uten overlapp", as
       expect(metrics.score.right, `etterkamp ${width}px`)
         .toBeLessThanOrEqual(metrics.explanation.left + 2);
     }
+  }
+});
+
+test("faseansvar vises i vanlig etterkamp bare når tidslinjen har belegg", async ({page}) => {
+  const fixture = reportFixture();
+  const panel = page.locator(".matchday-post-match-phase-review");
+  await renderFixture(page, 390, 844, fixture);
+  await expect(panel).toHaveCount(0);
+
+  const match = {
+    ...fixture.lastMatch,
+    timeline: [{ tacticalPhase: { transition: {
+      situation: "turnover_to_defensive_transition",
+      outcome: "contained",
+      evidence: { phaseResponsibility: { basis: "authored_phase_duties_not_observed" } }
+    } } }]
+  };
+  const phaseResponsibilityReview = createMatchReport(match).phaseResponsibilityReview;
+  const score = page.locator(".matchday-post-match-score");
+  for (const [width, height] of [[390, 844], [810, 1080], [1080, 810]]) {
+    await renderFixture(page, width, height, { ...fixture, lastMatch: match,
+      report: { ...fixture.report, phaseResponsibilityReview } });
+    await expect(panel.getByRole("heading", { name: "Slik slo faseansvaret ut" })).toBeVisible();
+    await expect(panel.getByRole("listitem")).toHaveText([
+      "Faseansvar ved balltap: 1 periode med avtalt sikring; 0 gjenvinninger, 1 avverget kontringsvindu og 0 åpne kontringsvinduer."
+    ]);
+    await expect(panel).not.toContainText("Scenariobasert sikring");
+    await expect(score).toContainText("2–1");
+    await expect(score).toContainText("xG 1.86 – 0.94");
+    await expectNoHorizontalOverflow(page);
   }
 });
