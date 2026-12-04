@@ -1,3 +1,4 @@
+import { validPenaltyScenario, resolvePenaltyPhase, createPenaltyChance } from "./football-matchday-penalty.js";
 import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChances } from "./football-matchday-own-free-kick.js";
 import { validRestartScenario, resolveRestartPhase } from "./football-matchday-restart-rules.js";
 import { validOwnCornerScenario, resolveOwnCorner, annotateOwnCornerChances } from "./football-matchday-own-corner.js";
@@ -1442,7 +1443,7 @@ function scoreEventRelevance(event, tp, variationKey = "") {
 
 // Genererer kampens 3 hendelser: to fra formasjonsfamilien (mest relevante
 // først) og én fra motstanderprofilen i midten.
-export function generateMatchdayEvents({ formation, tacticalProfile, opponent, opponentAnalysisPlan = null, ownCornerScenario = null, restartScenario = null, ownFreeKickScenario = null } = {}) {
+export function generateMatchdayEvents({ formation, tacticalProfile, opponent, opponentAnalysisPlan = null, ownCornerScenario = null, restartScenario = null, ownFreeKickScenario = null, penaltyScenario = null } = {}) {
   const family = getFormationFamily(formation);
   const pool = FAMILY_EVENTS[family] || FAMILY_EVENTS.modern;
   const tp = tacticalProfile || {};
@@ -1534,6 +1535,15 @@ export function generateMatchdayEvents({ formation, tacticalProfile, opponent, o
       options:[opt("confirm_free_kick_plan","Behold avtalt frisparkplan",[],{xgFor:0,xgAgainst:0,momentum:0,clarity:0},0)]};
   }
 
+  if(picked.length===3&&opponentEvent&&validPenaltyScenario(penaltyScenario)&&
+    picked[penaltyScenario.period]?.id!==preparedEvent?.id&&
+    !["own_corner_scenario","restart_rule_scenario","own_free_kick_scenario"].includes(picked[penaltyScenario.period]?.id)){
+    picked[penaltyScenario.period]={id:"penalty_scenario",title:"Straffespark",
+      text:"Dommerens avgjørelse og det eventuelle straffesparkskuddet løses av kampmotoren.",pressure:"medium",
+      penaltyScenario:JSON.parse(JSON.stringify(penaltyScenario)),
+      options:[opt("confirm_penalty","Bekreft straffesparksituasjon",[],{xgFor:0,xgAgainst:0,momentum:0,clarity:0},0)]};
+  }
+
   // Dypkopi slik at sesjonen kan persisteres trygt i localStorage.
   return picked.map((event, index) => {
     const analysisPrepared = Boolean(preparedEvent && event.id === preparedEvent.id);
@@ -1546,6 +1556,7 @@ export function generateMatchdayEvents({ formation, tacticalProfile, opponent, o
       ...(event.cornerScenario?{cornerScenario:event.cornerScenario}:{}),
       ...(event.restartScenario?{restartScenario:event.restartScenario}:{}),
       ...(event.freeKickScenario?{freeKickScenario:event.freeKickScenario}:{}),
+      ...(event.penaltyScenario?{penaltyScenario:event.penaltyScenario}:{}),
       analysisPrepared,
       analysisPreparation: analysisPrepared
         ? {
@@ -1635,9 +1646,10 @@ export function resolveMatchdayDecision({ event, option, tacticalProfile, matchE
   // subsequent acknowledgement must never add a second tactical effect.
   if((event.id==="own_corner_scenario"&&option.id==="confirm_corner_plan")||
     (event.id==="restart_rule_scenario"&&option.id==="confirm_restart_rule")||
-    (event.id==="own_free_kick_scenario"&&option.id==="confirm_free_kick_plan"))return {
+    (event.id==="own_free_kick_scenario"&&option.id==="confirm_free_kick_plan")||
+    (event.id==="penalty_scenario"&&option.id==="confirm_penalty"))return {
     tone:"neutral",effects:{eventScoreDelta:0,xgDeltaFor:0,xgDeltaAgainst:0,momentumDelta:0,riskDelta:0,tacticalClarityDelta:0},
-    feedback:event.id==="own_free_kick_scenario"?"Frisparkplanen er registrert; kampfasen avgjør utfallet.":event.id==="own_corner_scenario"?"Cornerplanen er registrert; kampfasen avgjør utfallet.":"Igangsettingssituasjonen er registrert; regelmotoren avgjør beslutningen.",tacticalPossession:null,
+    feedback:event.id==="penalty_scenario"?"Straffesparksituasjonen er registrert; kampfasen avgjør utfallet.":event.id==="own_free_kick_scenario"?"Frisparkplanen er registrert; kampfasen avgjør utfallet.":event.id==="own_corner_scenario"?"Cornerplanen er registrert; kampfasen avgjør utfallet.":"Igangsettingssituasjonen er registrert; regelmotoren avgjør beslutningen.",tacticalPossession:null,
     metKeys:[],failedKeys:[],coachSoftened:false,trainingImpact:null};
   const ctx = { tacticalProfile, matchEngineEffects, coachSnapshot };
   const met = [];
@@ -1767,7 +1779,7 @@ export function applyMatchMarkingSystem(session,system) {
     {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
 }
 
-export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario } = {}) {
+export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
   // Formasjons-matchup mot motstanderens spillestil (Formation Knowledge Engine).
@@ -1848,7 +1860,8 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
   }));
   const events = generateMatchdayEvents({formation,tacticalProfile,opponent:matchOpponent,opponentAnalysisPlan,
     ownCornerScenario:validOwnCornerScenario(ownCornerScenario,sourcedLineupSnapshot)?ownCornerScenario:null,restartScenario,
-    ownFreeKickScenario:validOwnFreeKickScenario(ownFreeKickScenario,sourcedLineupSnapshot)?ownFreeKickScenario:null});
+    ownFreeKickScenario:validOwnFreeKickScenario(ownFreeKickScenario,sourcedLineupSnapshot)?ownFreeKickScenario:null,
+    penaltyScenario:validPenaltyScenario(penaltyScenario,sourcedLineupSnapshot)?penaltyScenario:null});
   const kickoffSourcedBonuses = aggregateSourcedMetricBonuses(sourcedLineupSnapshot);
   const sourcedSubstitutionBaseline = {
     tacticalProfile: Object.fromEntries(Object.keys(kickoffSourcedBonuses)
@@ -1943,6 +1956,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalOwnCornerVersion: 1,
     causalRestartRulesVersion: 1,
     causalOwnFreeKickVersion: 1,
+    causalPenaltyVersion: 1,
     causalSourcedCreativeBreakthroughVersion: 1,
     causalOpponentCreativeAlternativeVersion: 1,
     causalOpponentFullbackOverlapVersion: 1,
@@ -2350,7 +2364,7 @@ export function advanceMatchClock(session) {
   // for this period; otherwise the same tactical advantage is paid twice.
   // Sessions without sufficient role/opponent evidence retain the v5 path.
   // A scheduled, sourced dead-ball scenario owns this period before open-play phases.
-  const setPiecePhase = resolveRestartPhase(session) || resolveOwnCorner(session,{rng:()=>highPressPhaseRoll(session,played+":own-corner")}) ||
+  const setPiecePhase = resolvePenaltyPhase(session,{rng:()=>highPressPhaseRoll(session,played+":penalty")}) || resolveRestartPhase(session) || resolveOwnCorner(session,{rng:()=>highPressPhaseRoll(session,played+":own-corner")}) ||
     resolveOwnFreeKick(session,{rng:()=>highPressPhaseRoll(session,played+":own-free-kick")}) ||
     resolveOpponentSetPiece(session, { rng: () => highPressPhaseRoll(session, played + ":opponent-set-piece") });
   const buildUpPhase = !setPiecePhase ? resolveHighPressBuildUp(session, { rng: () => highPressPhaseRoll(session, played) }) : null;
@@ -2421,8 +2435,13 @@ export function advanceMatchClock(session) {
   const neutralRateAgainst = phase ? rate.against + staticEdge * 0.06 : rate.against;
   const baselineForPhase = clampRange(round2(neutralRateFor * share), 0, 3);
   const baselineAgainstPhase = clampRange(round2(neutralRateAgainst * share), 0, 3);
-  const segmentXgFor = clampRange(round2(baselineForPhase + (phase?.xgDeltaFor || 0)), 0, 3);
-  const segmentXgAgainst = clampRange(round2(baselineAgainstPhase + (phase?.xgDeltaAgainst || 0)), 0, 3);
+  // A valid penalty is its own shot. Keep the ordinary period cap on
+  // open play and add the penalty quality exactly once on its own side.
+  const penaltyShot=phase?.situation==="penalty_kick"?phase.evidence.penaltyShot:null;
+  const penaltyFor=penaltyShot?.side==="for"?penaltyShot.quality:0;
+  const penaltyAgainst=penaltyShot?.side==="against"?penaltyShot.quality:0;
+  const segmentXgFor = clampRange(round2(baselineForPhase + (phase?.xgDeltaFor || 0)), 0, 3+penaltyFor);
+  const segmentXgAgainst = clampRange(round2(baselineAgainstPhase + (phase?.xgDeltaAgainst || 0)), 0, 3+penaltyAgainst);
   // Report actual post-clamp contributions; this is attribution, not new xG.
   const tacticalPhase = phase ? {
     ...phase,
@@ -2457,14 +2476,18 @@ export function advanceMatchClock(session) {
   // Nå ser manageren de samme tallene som fotball: hvem som kom til, når, og
   // hva som skjedde.
   const range = segmentRange(played, totalSegments);
+  const penaltyChance=createPenaltyChance(tacticalPhase,range);
   const generatedChances = [
-    ...buildChances(segmentXgFor, { ...range, side: "for" }),
-    ...buildChances(segmentXgAgainst, { ...range, side: "against" })
+    ...buildChances(round2(segmentXgFor-penaltyFor), { ...range, side: "for" }),
+    ...buildChances(round2(segmentXgAgainst-penaltyAgainst), { ...range, side: "against" }),
+    ...(penaltyChance?[penaltyChance]:[])
   ].sort((a, b) => a.minute - b.minute || (a.side === "for" ? -1 : 1));
   const chances = tacticalPhase?.situation === "compact_block_vs_attack"
     ? annotateCompactBlockChances(generatedChances, tacticalPhase)
     : tacticalPhase?.situation === "our_press_vs_opponent_build_up"
       ? annotateOwnPressChances(generatedChances, tacticalPhase)
+      : tacticalPhase?.situation === "penalty_kick"
+        ? generatedChances
       : tacticalPhase?.situation === "own_free_kick"
         ? annotateOwnFreeKickChances(generatedChances,tacticalPhase)
       : tacticalPhase?.situation === "restart_rule"
@@ -2520,7 +2543,8 @@ export function advanceMatchClock(session) {
         ? { for: running.for + 1, against: running.against }
         : { for: running.for, against: running.against + 1 };
       if (chance.side === "for") {
-        credit = attributeGoal(lineup);
+        const penaltyTaker=chance.penaltyShot?lineup.find(p=>p.playerId===chance.penaltyTakerId):null;
+        credit=chance.penaltyShot?(penaltyTaker?{scorer:penaltyTaker,assist:null}:null):attributeGoal(lineup);
         if (credit) goalCredits.push({ minute: chance.minute, ...credit });
       }
     }
@@ -2530,6 +2554,7 @@ export function advanceMatchClock(session) {
       type: chance.scored ? "goal" : "chance",
       quality: chance.quality,
       detail: chance.detail,
+      ...(chance.penaltyShot?{penaltyShot:true,penaltyTakerId:chance.penaltyTakerId}:{}),
       // Tied to THIS actual simulated chance; never a second scoring event.
       ...(chance.tacticalMoment ? { tacticalMoment: chance.tacticalMoment } : {}),
       scorer: credit?.scorer?.name || null,
