@@ -146,3 +146,18 @@ export function resolvePhaseRegainSupport(session,groups){
     depthId:d.depth_cover.playerId,widthSupportId:players[1].playerId,
     plannedHandover:phaseDutyHandover(plan,"out_of_possession","offensive_transition")}:null;
 }
+
+
+// Fotballboka: established attack, width and defensive balance.
+// Pin the compatible wide outlet; do not spend the reserved defensive
+// duties in this chain. This is an assignment, not measured movement.
+export function resolvePhaseWideAttack(session,groups){
+  const plan=resolveActivePhaseResponsibilities(session);
+  if(!plan||groups.length!==3)return null;
+  const d=plan.phases.in_possession;
+  const players=selectPhaseGroup(session.lineupSnapshot,groups,{1:d.forward_outlet.playerId},
+    [d.depth_cover.playerId,d.screen.playerId]);
+  return players?{basis:plan.basis,planId:plan.planId,phase:"in_possession",players,
+    depthId:d.depth_cover.playerId,screenId:d.screen.playerId,
+    outletId:d.forward_outlet.playerId,overlapId:players[2].playerId}:null;
+}
