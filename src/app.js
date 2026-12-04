@@ -17007,7 +17007,7 @@ function renderApp() {
   ensureLeagueSeason();
 
   renderControls();
-  const phaseHost=document.querySelector(".pitch-stage-head");
+  const phaseHost=document.getElementById("phaseResponsibilityHost");
   const phaseLive=state.matchday?.session;
   renderPhaseResponsibilityEditor(phaseHost, {
     formationId:getFormation()?.id, planId:getTactic()?.id,
