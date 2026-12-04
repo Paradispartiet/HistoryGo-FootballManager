@@ -190,7 +190,7 @@ En kildeverifisert krysskobling trenger derfor ikke å få et nytt `sourcePlaceI
 | Tromsø | Romssa Arena | 81 |
 | Ullensaker/Kisa | Jessheim stadion | 81 |
 | Notodden | Notodden stadion | 80 |
-| Kongsvinger | Gjemselund | 79 |
+| Kongsvinger | Gjemselund | 80 |
 | Tromsdalen | TUIL Arena | 79 |
 | Stjørdals-Blink | Sandskogan stadion | 78 |
 | Arendal Fotball | Norac stadion | 77 |
@@ -2925,3 +2925,9 @@ pool. Uferdige pooler står som `pending` og fylles aldri med tilfeldige spiller
 fra andre klubber. Gamle automatiske grunntropper repareres mot den valgte
 klubbens canonical pool ved lasting, slik at eldre saves ikke beholder fremmede
 spillere etter migreringen.
+
+
+### Kongsvinger – dokumentert venstrekant (2026-11-29)
+Markus Flores: [KILs laguttak mot Odd i 2025](https://www.kil.no/nyheter/klart-for-ny-kamp-her-er-laget-mot-odd) dokumenterer LW som brukbar posisjon og Kongsvinger-tilknytning etter overgangen fra Ull/Kisa. Ingen ny klasse, styrke, hovedposisjon eller stadionopplåsing.
+
+Migreringskontroll: klubbtilknytninger, klubbregister, grunntropp, klubbvalg og formasjonsmatching bestod den isolerte migreringsjobben (GitHub Actions 46237637742). Ordinær PR-CI kreves fortsatt før merge.

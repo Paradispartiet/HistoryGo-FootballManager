@@ -170145,7 +170145,8 @@
       ],
       "usablePositions": [
         "CM",
-        "RW"
+        "RW",
+        "LW"
       ],
       "poorFits": [
         "CB",
@@ -170189,6 +170190,12 @@
         "jessheim_stadion": "belagt"
       },
       "clubAffiliations": [
+        {
+          "clubId": "kongsvinger",
+          "relation": "played_for",
+          "status": "club_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "ull_kisa",
           "relation": "played_for",
