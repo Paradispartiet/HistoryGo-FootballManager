@@ -235,3 +235,43 @@ try {
   Math.random = originalRandom;
 }
 console.log("OK: compact low block chains, 8 plans, causal xG, evidence and regression");
+
+
+// Fotballboka: keep chosen rest-defence duties outside the wide attack chain.
+const wideXI=[...lineup,{playerId:"cb_extra",position:"CB",roleId:"role_CB",matchFitKnown:true,matchScore:70}]
+  .map(p=>({...p,slotId:"slot-"+p.playerId,matchScore:p.position==="RB"?99:p.position==="LW"?90:p.position==="RW"?60:p.matchScore}));
+const duty=id=>{const p=wideXI.find(p=>p.playerId===id);return {slotId:p.slotId,roleId:p.roleId};};
+const widePlan={basis:"authored_phase_plan",evidence:"supported",planId:"wide_fast_433",phases:{
+  in_possession:{depth_cover:duty("player_9"),screen:duty("player_2"),forward_outlet:duty("player_7")},
+  defensive_transition:{depth_cover:duty("player_1"),screen:duty("player_2"),first_pressure:duty("player_5")},
+  out_of_possession:{depth_cover:duty("player_1"),screen:duty("player_2"),first_pressure:duty("player_5")},
+  offensive_transition:{depth_cover:duty("player_1"),screen:duty("player_2"),forward_outlet:duty("player_5")}}};
+const wideFixture=session("wide_fast_433",{lineupSnapshot:wideXI,causalPhaseResponsibilitiesVersion:1});
+const chosenWide={...wideFixture,phaseResponsibilityPlan:widePlan};
+const wideAuto=resolve(wideFixture,0),wideChosen=resolve(chosenWide,0);
+assert.equal(wideAuto.evidence.support[2].playerId,"player_9");
+assert.equal(wideChosen.evidence.phaseResponsibility.depthId,"player_9");
+assert.equal(wideChosen.evidence.phaseResponsibility.screenId,"player_2");
+assert.equal(wideChosen.evidence.phaseResponsibility.outletId,"player_7");
+assert.equal(wideChosen.evidence.phaseResponsibility.overlapId,"player_8");
+assert.ok(!wideChosen.evidence.support.some(p=>["player_9","player_2"].includes(p.playerId)));
+assert.equal(new Set(wideChosen.evidence.support.map(p=>p.playerId)).size,3);
+assert.ok(wideChosen.probability<wideAuto.probability);
+assert.equal(wideChosen.xgDeltaFor,wideAuto.xgDeltaFor);
+assert.equal(wideChosen.xgDeltaAgainst,wideAuto.xgDeltaAgainst);
+let wideDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(chosenWide,{rng:()=>{wideDraws++;return 0;}}),wideChosen);
+assert.equal(wideDraws,1);
+const switchWing=JSON.parse(JSON.stringify(widePlan));switchWing.phases.in_possession.forward_outlet=duty("player_6");
+assert.ok(resolve({...chosenWide,phaseResponsibilityPlan:switchWing},0).probability>wideChosen.probability);
+const incompatible=JSON.parse(JSON.stringify(widePlan));incompatible.phases.in_possession.forward_outlet=duty("player_5");
+assert.deepEqual(resolve({...chosenWide,phaseResponsibilityPlan:incompatible},0),wideAuto);
+assert.deepEqual(resolve({...chosenWide,causalPhaseResponsibilitiesVersion:undefined},0),wideAuto);
+const reserve={...chosenWide,lineupSnapshot:wideXI.map(p=>p.playerId==="player_9"?{...p,playerId:"reserve-rb"}:p)};
+assert.equal(resolve(reserve,0).evidence.phaseResponsibility.depthId,"reserve-rb");
+assert.ok(!resolve(reserve,0).evidence.support.some(p=>p.playerId==="reserve-rb"));
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(chosenWide)),0),wideChosen);
+const widePeriod=advanceMatchClock(chosenWide).timeline[0];
+assert.equal(widePeriod.tacticalPhase?.evidence?.phaseResponsibility?.outletId,"player_7");
+assert.equal(widePeriod.tacticalXg,undefined);
+console.log("OK: phase-aware wide attack, assigned outlet, reserved depth and screen, existing probability and clock");
