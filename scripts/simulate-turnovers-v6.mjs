@@ -405,3 +405,21 @@ const replacementBack={...heldBackSession,lineupSnapshot:heldBackXI.map(p=>p.pla
 assert.equal(resolvePhaseRegainSupport(replacementBack,regainGroups).depthId,"reserve-rb");
 assert.ok(resolvePhaseRegainSupport(replacementBack,regainGroups).players.every(p=>p.playerId!=="reserve-rb"));
 console.log("OK: regain support preserves assigned depth cover, alternative width, slot handover and existing release gate");
+
+// Planned cover transfers identify both players and slots, not observed runs.
+const coverTransfer=phaseSelected.evidence.phaseResponsibility.plannedHandover;
+assert.equal(coverTransfer.basis,"planned_duty_transfer_not_observed_movement");
+assert.equal(coverTransfer.from,"in_possession");
+assert.equal(coverTransfer.to,"defensive_transition");
+const coverDuty=coverTransfer.duties.find(d=>d.duty==="depth_cover");
+assert.equal(coverDuty.toPlayerId,"cb2");
+assert.equal(coverDuty.fromPlayerId,phaseResolved.phases.in_possession.depth_cover.playerId);
+assert.equal(coverDuty.toSlotId,phaseTask("cb2").slotId);
+const linkedTransfer=linkedRun(linkedFront).evidence.regainCounterpress.phaseResponsibility.plannedHandover;
+assert.equal(linkedTransfer.duties.find(d=>d.duty==="depth_cover").status,"reassigned");
+assert.equal(linkedTransfer.duties.find(d=>d.duty==="depth_cover").fromPlayerId,"cb2");
+assert.equal(linkedTransfer.duties.find(d=>d.duty==="depth_cover").toPlayerId,"cb");
+assert.equal(linkedTransfer.duties.find(d=>d.duty==="screen").status,"retained");
+assert.deepEqual(linkedRun(JSON.parse(JSON.stringify(linkedFront))).evidence.regainCounterpress.phaseResponsibility.plannedHandover,linkedTransfer);
+assert.equal(resolvePhaseRegainSupport(replacementBack,regainGroups).plannedHandover.duties.find(d=>d.duty==="depth_cover").toPlayerId,"reserve-rb");
+console.log("OK: explicit planned duty transfers in existing causal phases, with current lineup actors");
