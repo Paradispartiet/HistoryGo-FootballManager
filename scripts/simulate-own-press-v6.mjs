@@ -1,3 +1,4 @@
+import { resolveRestartRule, validRestartScenario, resolveRestartPhase } from "../src/football-matchday-restart-rules.js";
 import { resolveOwnCorner, annotateOwnCornerChances, validOwnCornerScenario } from "../src/football-matchday-own-corner.js";
 import { resolveMatchdayDecision as resolveCornerPlanAcknowledgement } from "../src/football-matchday-engine.js";
 import { resolveSourcedCreativeBreakthrough, resolveCompactBlockAttack, annotateCompactBlockChances, resolveDoubleMidfieldScreen } from "../src/football-matchday-compact-block-v6.js";
@@ -3565,3 +3566,71 @@ try{
   }
 }finally{Math.random=ownCornerRandom}
 console.log("OK: own corner variants, explicit event slot, one terminal price, neutral acknowledgement and clock");
+
+// Deterministic restart rules: no phantom goal or second tactical contribution.
+const restartBase={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",
+  side:"for",period:0,kind:"indirect_free_kick",case:"goal_entry",ballInPlay:true,
+  otherOffenceExcluded:true,goalEnd:"opponent",distinctTouchers:1,indirectSignalGiven:true};
+const restartRule=patch=>resolveRestartRule({...restartBase,...patch});
+assert.equal(restartRule({}).nextKind,"goal_kick");
+assert.equal(restartRule({indirectSignalGiven:false}).status,"retake");
+assert.equal(restartRule({distinctTouchers:2}).status,"goal_permitted");
+for(const kind of ["direct_free_kick","kick_off","goal_kick"])
+  assert.equal(restartRule({kind}).status,"goal_permitted");
+for(const kind of ["throw_in","dropped_ball"])
+  assert.equal(restartRule({kind}).nextKind,"goal_kick");
+assert.equal(restartRule({kind:"dropped_ball",distinctTouchers:2}).status,"goal_permitted");
+assert.equal(restartRule({kind:"direct_free_kick",goalEnd:"own"}).nextKind,"corner");
+const restartCountdown={case:"countdown_expired",refereeCountdownStarted:true,ballInPlay:false,countdownExpired:true};
+assert.equal(restartRule({...restartCountdown,kind:"throw_in"}).nextKind,"throw_in");
+assert.equal(restartRule({...restartCountdown,kind:"goal_kick"}).nextKind,"corner");
+assert.equal(restartRule({...restartCountdown,kind:"goal_kick",refereeCountdownStarted:false}),null);
+assert.equal(restartRule({...restartCountdown,kind:"goal_kick",ballInPlay:true}),null);
+assert.equal(restartRule({case:"second_touch",otherPlayerTouched:false,handballOffence:false,advantageApplied:false}).nextKind,"indirect_free_kick");
+assert.equal(restartRule({case:"second_touch",kind:"dropped_ball",otherPlayerTouched:false,handballOffence:false,advantageApplied:false}),null);
+assert.equal(restartRule({case:"wall_encroachment",wallPlayers:3,attackerWithinOneMetreBeforeInPlay:true,advantageApplied:false}).nextKind,"indirect_free_kick");
+assert.equal(restartRule({case:"throw_not_entered",kind:"throw_in",ballInPlay:false}).status,"retake");
+assert.equal(restartRule({case:"incorrect_throw",kind:"throw_in",advantageApplied:false}).nextSide,"against");
+assert.equal(restartRule({case:"drop_touched_before_ground",kind:"dropped_ball",ballInPlay:false}).status,"retake");
+assert.equal(restartRule({case:"drop_out_untouched",kind:"dropped_ball",distinctTouchers:0}).status,"retake");
+assert.equal(restartRule({lawVersion:"unknown"}),null);
+assert.equal(validRestartScenario({...restartBase,kind:"direct_free_kick"}),false);
+const restartSchedule=(patch={},corner=null)=>generateMatchdayEvents({opponent:ownCornerOpp,
+  tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile,ownCornerScenario:corner,
+  restartScenario:{...restartBase,...patch}});
+const restartScheduled=restartSchedule();
+assert.equal(restartScheduled.length,ownCornerBaseEvents.length);
+assert.equal(restartScheduled[0].id,"restart_rule_scenario");
+assert.deepEqual(restartScheduled.slice(1),ownCornerBaseEvents.slice(1));
+assert.equal(restartSchedule({period:2})[2].id,"restart_rule_scenario");
+assert.deepEqual(restartSchedule({period:1}),ownCornerBaseEvents);
+assert.deepEqual(restartSchedule({kind:"direct_free_kick"}),ownCornerBaseEvents);
+assert.equal(restartSchedule({},ownCornerCue)[0].id,"own_corner_scenario");
+const restartAck=resolveCornerPlanAcknowledgement({event:restartScheduled[0],option:restartScheduled[0].options[0]});
+assert.ok(Object.values(restartAck.effects).every(x=>x===0));
+assert.equal(restartAck.tacticalPossession,null);
+const restartFixture=patch=>({...lskDeadFixture,causalRestartRulesVersion:1,opponent:ownCornerOpp,
+  lineupSnapshot:glimtLineup,events:restartSchedule(patch)});
+const restartPhase=resolveRestartPhase(restartFixture({}));
+assert.equal(restartPhase.evidence.rule.nextKind,"goal_kick");
+assert.equal(restartPhase.evidence.randomDraws,0);
+assert.equal(restartPhase.evidence.nextRestartExecuted,false);
+assert.equal(resolveRestartPhase({...restartFixture({}),causalRestartRulesVersion:undefined}),null);
+const restartRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  for(const [patch,status] of [[{},"award_restart"],[{indirectSignalGiven:false},"retake"],
+    [{case:"legal_play_on",procedureConfirmed:true},"play_on"]]){
+    const initial=restartFixture(patch),played=advanceMatchClock(initial),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.situation,"restart_rule");
+    assert.equal(period.tacticalPhase.status,status);
+    assert.equal(period.tacticalPhase.xgDeltaFor,0);
+    assert.equal(period.tacticalPhase.xgDeltaAgainst,0);
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(played.minuteLog.length,period.chances);
+    assert.ok(!played.minuteLog.some(c=>c.tacticalMoment?.kind==="restart_rule"));
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(initial))).timeline[0].tacticalPhase,period.tacticalPhase);
+    assert.notEqual(advanceMatchClock(played).timeline[1].tacticalPhase?.situation,"restart_rule");
+  }
+}finally{Math.random=restartRandom}
+console.log("OK: IFAB 2026/27 selected restart decisions, neutral clock integration and old saves");
