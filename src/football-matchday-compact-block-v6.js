@@ -228,18 +228,30 @@ export function resolveDecoyThirdMan(session,routeName,planId){
     p.matchFitKnown===true&&finite(p.matchScore)&&p.matchScore>=0&&p.matchScore<=100&&
     positions.includes(p.position)&&roles.includes(p.roleId));
   const passer=actor(cue.passerId,["DM","CM"],["balancing_six","holding_midfielder","deep_playmaker","regista","box_to_box","pressing_midfielder"]);
-  const decoy=actor(cue.decoyId,["ST"],["linking_striker","false_nine"]);
+  // Stretch–meet: separate depth runner and receiving player.
+  const stretch=cue.movement==="stretch_meet";
+  if(cue.movement!=null&&!stretch)return null;
+  const decoy=actor(cue.decoyId,["ST"],stretch?["channel_runner","advanced_forward"]:["linking_striker","false_nine"]);
   const runner=actor(cue.runnerId,["AM","CM"],["classic_ten","free_creator","box_to_box","pressing_midfielder"]);
   if(!passer||!decoy||!runner||new Set([passer.playerId,decoy.playerId,runner.playerId]).size!==3)return null;
   const duties=resolveActivePhaseResponsibilities(session)?.phases.in_possession;
   if(session.phaseResponsibilityPlan&&(!duties||duties.forward_outlet.playerId!==runner.playerId||
     [duties.depth_cover.playerId,duties.screen.playerId].includes(runner.playerId)))return null;
-  const laneOpened=cue.markerResponse==="follows"&&cue.remainingLane==="open";
+  let movement=null;
+  if(stretch){
+    const {stretchStartSeconds,meetStartSeconds,receiptSeconds,coverArrivalSeconds}=cue;
+    if(![stretchStartSeconds,meetStartSeconds,receiptSeconds,coverArrivalSeconds].every(v=>finite(v)&&v>=0&&v<=20)||
+      receiptSeconds===0)return null;
+    const coordinated=stretchStartSeconds<=meetStartSeconds&&meetStartSeconds<receiptSeconds;
+    const beforeCover=receiptSeconds<coverArrivalSeconds;
+    movement={kind:"stretch_meet",stretchStartSeconds,meetStartSeconds,receiptSeconds,coverArrivalSeconds,coordinated,beforeCover};
+  }
+  const laneOpened=cue.markerResponse==="follows"&&cue.remainingLane==="open"&&(!movement||movement.coordinated&&movement.beforeCover);
   return {players:[passer,decoy,runner],evidence:{
     basis:"authored_marker_response_not_observed",period:cue.period,
     passerId:passer.playerId,decoyId:decoy.playerId,runnerId:runner.playerId,
     opponentMarkerId:null,markerResponse:cue.markerResponse,remainingLane:cue.remainingLane,
-    laneOpened,coverPenalty:laneOpened?0:0.18,eventCount:1,extraRandomDraws:0}};
+    ...(movement?{movement}:{}),laneOpened,coverPenalty:laneOpened?0:0.18,eventCount:1,extraRandomDraws:0}};
 }
 
 // Local numerical balance is an authored situation, not inferred from
@@ -337,7 +349,11 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
         threat >= 70 ? 0.09 : 0.03;
   const side = success ? "for" : counterRisk > 0 ? "against" : null;
   const failureIndex = collectiveCover && !decoy?.evidence.laneOpened ? 2 : 3;
-  const actions=decoy?["Midtbanen forsøker oppspill på møtende spiss",
+  const stretch=decoy?.evidence.movement;
+  const actions=stretch?["Spissen forsøker å strekke forsvarsleddet med et dybdeløp",
+    "En annen spiller møter i mellomrommet",
+    decoy.evidence.laneOpened?"Scenarioets tidsvindu og gjenværende dekning tillater mottak":"Timing eller gjenværende dekning begrenser mottaket",
+    "Midtbanen forsøker å finne den møtende spilleren"]:decoy?["Midtbanen forsøker oppspill på møtende spiss",
     "Spissen møter for å trekke markøren ut av rommet",
     decoy.evidence.laneOpened?"Markøren følger i scenarioet; tredjemannsrommet åpnes":"Scenarioets gjenværende dekning beskytter tredjemannsrommet",
     "Tredjemann forsøker å utnytte pasningsvinduet"]:route.actions;
@@ -349,7 +365,7 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
     status: success ? "breakthrough" : "repelled",
     side,
     probability: round3(probability),
-    cause: overload ? (overload.balanceRestored?"Forsvaret gjenoppretter lokal tallbalanse i scenarioet. ":overload.numericalState==="overload"?"Angrepet har lokalt overtall i scenarioet. ":"Forsvaret har minst like mange spillere lokalt. ")+(success?"Angrepet lykkes.":"Angrepet stoppes.") : decoy? (success? (decoy.evidence.laneOpened?"Møtende spiss trekker markøren ut i scenarioet; tredjemann utnytter åpningen.":"Tredjemann lykkes til tross for gjenværende dekning."):
+    cause: overload ? (overload.balanceRestored?"Forsvaret gjenoppretter lokal tallbalanse i scenarioet. ":overload.numericalState==="overload"?"Angrepet har lokalt overtall i scenarioet. ":"Forsvaret har minst like mange spillere lokalt. ")+(success?"Angrepet lykkes.":"Angrepet stoppes.") : stretch?(decoy.evidence.laneOpened?(success?"Dybdeløpet strekker forsvarsleddet i scenarioet; møtende spiller utnytter mellomrommet.":"Mellomrommet åpnes, men pasningskjeden lykkes ikke."):(success?"Angrepet lykkes til tross for begrenset mellomrom.":"Timing eller dekning avverger mottaket i mellomrommet.")):decoy? (success? (decoy.evidence.laneOpened?"Møtende spiss trekker markøren ut i scenarioet; tredjemann utnytter åpningen.":"Tredjemann lykkes til tross for gjenværende dekning."):
       decoy.evidence.laneOpened?"Rommet åpnes i scenarioet, men angrepskjeden lykkes ikke.":"Gjenværende dekning avverger tredjemannsangrepet.") : success ? route.success :
       collectiveCover
         ? "Kollektiv dekning stenger neste løp eller mottaker i angrepskjeden."
