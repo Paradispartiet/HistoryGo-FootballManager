@@ -1956,6 +1956,8 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalDirectFlickVersion: 1,
     // Activate causal compact-block actions only for newly started matches.
     causalCompactBlockVersion: 1,
+    // New matches can respond to a prior simulated central attack with a compatible width unit.
+    causalWidthRestorationVersion: 1,
     // Only new matches opt in to pre-chance pressing/escape sequences.
     causalPressingVersion: 1,
     causalFirstDefenderDecisionVersion: 1,
