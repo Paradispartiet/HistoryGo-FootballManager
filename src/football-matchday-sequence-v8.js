@@ -649,6 +649,59 @@ export function resolveOpponentSwitchCrossSequence(session, { rng = Math.random 
 // This is an attacking possession against a sourced defensive pattern, not
 // a claim about press height, a permanently covered lane or observed positions.
 const ZONAL_WIDTH_PLANS = new Set(["wide_fast_433","positional_overloads","crossing_box_presence","overlap_channels"]);
+// Fotballboka: switch from congested to free space. Neither a nominal
+// formation nor a generic zonal style proves a free opposite flank.
+// A backward pass is a signal only when the agreement, actors and
+// response times are explicitly authored. Do not infer recognition from fit.
+function resolveSwitchSignal(cue,origin,pivot,target,runner){
+  const s=cue.signalPass;
+  if(s?.kind!=="backward_pass"||s.agreedResponse!=="switch_play"||
+    s.passerId!==origin.playerId||s.supportId!==pivot.playerId||
+    s.wideReceiverId!==target.playerId||s.runnerId!==runner.playerId||
+    typeof s.wideAcknowledged!=="boolean"||typeof s.runnerAcknowledged!=="boolean"||
+    ![s.completedSeconds,s.wideStartSeconds,s.runnerStartSeconds].every(v=>finite(v)&&v>=0&&v<=20)||
+    s.completedSeconds>=cue.receiptSeconds)return null;
+  // Both movements must be initiated on or after the signal and before the
+  // new reception. Earlier movement is not evidence of a response to it.
+  const timely=t=>t>=s.completedSeconds&&t<cue.receiptSeconds;
+  const wideReady=s.wideAcknowledged&&timely(s.wideStartSeconds);
+  const runnerReady=s.runnerAcknowledged&&timely(s.runnerStartSeconds);
+  return {basis:"authored_signal_and_response_not_observed",kind:s.kind,
+    agreedResponse:s.agreedResponse,passerId:s.passerId,supportId:s.supportId,
+    wideReceiverId:s.wideReceiverId,runnerId:s.runnerId,
+    completedSeconds:s.completedSeconds,wideStartSeconds:s.wideStartSeconds,
+    runnerStartSeconds:s.runnerStartSeconds,wideAcknowledged:s.wideAcknowledged,
+    runnerAcknowledged:s.runnerAcknowledged,wideReady,runnerReady,
+    coordinated:wideReady&&runnerReady};
+}
+function resolveTimedSwitch(session,planId,pivot,left,right,runner){
+  const cue=session.opponent?.tacticalBehaviour?.ownTimedSwitch;
+  if(cue?.basis!=="authored_scenario"||cue.evidence!=="supported"||
+    cue.planId!==planId||!Number.isInteger(cue.period)||cue.period<0||
+    cue.period!==(Array.isArray(session.timeline)?session.timeline.length:0)||
+    !["left","right"].includes(cue.fromFlank)||
+    cue.targetFlank!==(cue.fromFlank==="left"?"right":"left")||
+    !["open","covered"].includes(cue.residualCover)||
+    ![cue.receiptSeconds,cue.coverArrivalSeconds].every(v=>finite(v)&&v>=0&&v<=20)||
+    cue.receiptSeconds===0)return null;
+  const origin=cue.fromFlank==="left"?left:right;
+  const target=cue.targetFlank==="left"?left:right;
+  if(cue.originId!==origin.playerId||cue.receiverId!==target.playerId||
+    cue.pivotId!==pivot.playerId||cue.runnerId!==runner.playerId||
+    new Set([origin,pivot,target,runner].map(p=>p.playerId)).size!==4)return null;
+  const windowOpen=cue.receiptSeconds<cue.coverArrivalSeconds&&cue.residualCover==="open";
+  const signal=resolveSwitchSignal(cue,origin,pivot,target,runner);
+  const usableWindow=windowOpen&&(!signal||signal.coordinated);
+  // Only the existing conditional penetration gate changes. The small
+  // coefficient is a provisional gameplay heuristic, not observed timing.
+  return {basis:"authored_switch_timing_not_tracking",period:cue.period,
+    fromFlank:cue.fromFlank,targetFlank:cue.targetFlank,originId:origin.playerId,
+    pivotId:pivot.playerId,receiverId:target.playerId,runnerId:runner.playerId,
+    receiptSeconds:cue.receiptSeconds,coverArrivalSeconds:cue.coverArrivalSeconds,
+    residualCover:cue.residualCover,windowOpen,...(signal?{signal,usableWindow}:{}),
+    penetrationAdjustment:usableWindow?0.08:-0.08,
+    extraRandomDraws:0};
+}
 export function resolveOpponentZonalShift(session,{rng=Math.random}={}) {
   if(session?.causalOpponentZonalShiftVersion!==1 ||
       session.opponent?.tacticalBehaviour?.defensivePattern!=="zonal_pressure_cover_shift" ||
@@ -662,6 +715,7 @@ export function resolveOpponentZonalShift(session,{rng=Math.random}={}) {
     .sort((a,b)=>b.matchScore-a.matchScore||a.playerId.localeCompare(b.playerId))[0];
   const pivot=best(["DM","CM"]),left=best(["LW","LM","LB","LWB"]),right=best(["RW","RM","RB","RWB"]),runner=best(["ST","AM"]);
   if(!pivot||!left||!right||!runner)return null;
+  const timedSwitch=resolveTimedSwitch(session,planId,pivot,left,right,runner);
   const circulation=[pivot,left,right],penetration=[left,right,runner];
   const avg=ps=>ps.reduce((sum,p)=>sum+p.matchScore,0)/ps.length;
   const floor=ps=>Math.min(...ps.map(p=>p.matchScore));
@@ -671,7 +725,8 @@ export function resolveOpponentZonalShift(session,{rng=Math.random}={}) {
   const circulationProbability=clamp(0.58+(buildUpScore-65)*0.004+
     (balanceScore-65)*0.002+(avg(circulation)-65)*0.003+(floor(circulation)-65)*0.001);
   const penetrationProbability=clamp(0.48+(widthScore-65)*0.004+
-    (depthScore-65)*0.004+(avg(penetration)-65)*0.003+(floor(penetration)-65)*0.001);
+    (depthScore-65)*0.004+(avg(penetration)-65)*0.003+(floor(penetration)-65)*0.001+
+    (timedSwitch?.penetrationAdjustment||0));
   const draw=rng();
   if(!finite(draw))return null;
   const roll=Math.max(0,Math.min(0.999999999,draw));
@@ -689,9 +744,9 @@ export function resolveOpponentZonalShift(session,{rng=Math.random}={}) {
     status:advantage?"advantage":"countered",side:advantage?"for":null,
     probability:Math.round(circulationProbability*penetrationProbability*1000)/1000,
     xgDeltaFor:advantage?0.06:-0.03,xgDeltaAgainst:0,
-    cause:advantage?"Ballflytting og timet løp åpner et angrepsrom før soneforsvaret rekker å forskyve seg."
+    cause:advantage?(timedSwitch?(timedSwitch.signal&&!timedSwitch.signal.coordinated?"Angrepet lykkes til tross for manglende koordinering etter signalpasningen.":timedSwitch.windowOpen?"Vendingen når motsatt flanke før dekningen i scenarioet; angrepet utnytter vinduet.":"Angrepet lykkes til tross for dekningen på motsatt flanke."):"Ballflytting og timet løp åpner et angrepsrom før soneforsvaret rekker å forskyve seg.")
       :stop==="ball_pressure"?"Ballførerpress og sikring hindrer den første støttepasningen."
-      :"Ballflyttingen lykkes, men kollektiv sideforskyvning og sikring stenger neste angrepsrom.",
+      :timedSwitch?.signal&&!timedSwitch.signal.coordinated?"Ballflyttingen lykkes, men den avtalte bevegelsen etter signalpasningen er ikke koordinert.":"Ballflyttingen lykkes, men kollektiv sideforskyvning og sikring stenger neste angrepsrom.",
     steps:actions.map((action,index)=>({action,order:index+1,result:
       advantage?"simulated_available":stop==="ball_pressure"?(index===0?"simulated_available":index===1?"countered":"not_reached"):
       index===3?"countered":"simulated_available"})),
@@ -700,7 +755,7 @@ export function resolveOpponentZonalShift(session,{rng=Math.random}={}) {
       nextManagerResponse:"Bruk støttepasningen, flytt ballen i bredden og time løpet før neste forskyvning.",
       automaticallyExecuted:false},
     evidence:{basis:"sourced_zonal_pattern_bounded_game_heuristic_not_observed",opponentPattern:"zonal_pressure_cover_shift",
-      targetFlank:null,stop,buildUpScore,widthScore,depthScore,balanceScore,
+      targetFlank:timedSwitch?.targetFlank??null,...(timedSwitch?{timedSwitch}:{}),stop,buildUpScore,widthScore,depthScore,balanceScore,
       circulationProbability:Math.round(circulationProbability*1000)/1000,
       conditionalPenetrationProbability:Math.round(penetrationProbability*1000)/1000,
       circulationSupport:circulation.map(p=>p.playerId),penetrationSupport:penetration.map(p=>p.playerId),
