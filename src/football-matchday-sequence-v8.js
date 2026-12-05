@@ -651,6 +651,29 @@ export function resolveOpponentSwitchCrossSequence(session, { rng = Math.random 
 const ZONAL_WIDTH_PLANS = new Set(["wide_fast_433","positional_overloads","crossing_box_presence","overlap_channels"]);
 // Fotballboka: switch from congested to free space. Neither a nominal
 // formation nor a generic zonal style proves a free opposite flank.
+// A backward pass is a signal only when the agreement, actors and
+// response times are explicitly authored. Do not infer recognition from fit.
+function resolveSwitchSignal(cue,origin,pivot,target,runner){
+  const s=cue.signalPass;
+  if(s?.kind!=="backward_pass"||s.agreedResponse!=="switch_play"||
+    s.passerId!==origin.playerId||s.supportId!==pivot.playerId||
+    s.wideReceiverId!==target.playerId||s.runnerId!==runner.playerId||
+    typeof s.wideAcknowledged!=="boolean"||typeof s.runnerAcknowledged!=="boolean"||
+    ![s.completedSeconds,s.wideStartSeconds,s.runnerStartSeconds].every(v=>finite(v)&&v>=0&&v<=20)||
+    s.completedSeconds>=cue.receiptSeconds)return null;
+  // Both movements must be initiated on or after the signal and before the
+  // new reception. Earlier movement is not evidence of a response to it.
+  const timely=t=>t>=s.completedSeconds&&t<cue.receiptSeconds;
+  const wideReady=s.wideAcknowledged&&timely(s.wideStartSeconds);
+  const runnerReady=s.runnerAcknowledged&&timely(s.runnerStartSeconds);
+  return {basis:"authored_signal_and_response_not_observed",kind:s.kind,
+    agreedResponse:s.agreedResponse,passerId:s.passerId,supportId:s.supportId,
+    wideReceiverId:s.wideReceiverId,runnerId:s.runnerId,
+    completedSeconds:s.completedSeconds,wideStartSeconds:s.wideStartSeconds,
+    runnerStartSeconds:s.runnerStartSeconds,wideAcknowledged:s.wideAcknowledged,
+    runnerAcknowledged:s.runnerAcknowledged,wideReady,runnerReady,
+    coordinated:wideReady&&runnerReady};
+}
 function resolveTimedSwitch(session,planId,pivot,left,right,runner){
   const cue=session.opponent?.tacticalBehaviour?.ownTimedSwitch;
   if(cue?.basis!=="authored_scenario"||cue.evidence!=="supported"||
@@ -667,13 +690,16 @@ function resolveTimedSwitch(session,planId,pivot,left,right,runner){
     cue.pivotId!==pivot.playerId||cue.runnerId!==runner.playerId||
     new Set([origin,pivot,target,runner].map(p=>p.playerId)).size!==4)return null;
   const windowOpen=cue.receiptSeconds<cue.coverArrivalSeconds&&cue.residualCover==="open";
+  const signal=resolveSwitchSignal(cue,origin,pivot,target,runner);
+  const usableWindow=windowOpen&&(!signal||signal.coordinated);
   // Only the existing conditional penetration gate changes. The small
   // coefficient is a provisional gameplay heuristic, not observed timing.
   return {basis:"authored_switch_timing_not_tracking",period:cue.period,
     fromFlank:cue.fromFlank,targetFlank:cue.targetFlank,originId:origin.playerId,
     pivotId:pivot.playerId,receiverId:target.playerId,runnerId:runner.playerId,
     receiptSeconds:cue.receiptSeconds,coverArrivalSeconds:cue.coverArrivalSeconds,
-    residualCover:cue.residualCover,windowOpen,penetrationAdjustment:windowOpen?0.08:-0.08,
+    residualCover:cue.residualCover,windowOpen,...(signal?{signal,usableWindow}:{}),
+    penetrationAdjustment:usableWindow?0.08:-0.08,
     extraRandomDraws:0};
 }
 export function resolveOpponentZonalShift(session,{rng=Math.random}={}) {
@@ -718,9 +744,9 @@ export function resolveOpponentZonalShift(session,{rng=Math.random}={}) {
     status:advantage?"advantage":"countered",side:advantage?"for":null,
     probability:Math.round(circulationProbability*penetrationProbability*1000)/1000,
     xgDeltaFor:advantage?0.06:-0.03,xgDeltaAgainst:0,
-    cause:advantage?(timedSwitch?(timedSwitch.windowOpen?"Vendingen når motsatt flanke før dekningen i scenarioet; angrepet utnytter vinduet.":"Angrepet lykkes til tross for dekningen på motsatt flanke."):"Ballflytting og timet løp åpner et angrepsrom før soneforsvaret rekker å forskyve seg.")
+    cause:advantage?(timedSwitch?(timedSwitch.signal&&!timedSwitch.signal.coordinated?"Angrepet lykkes til tross for manglende koordinering etter signalpasningen.":timedSwitch.windowOpen?"Vendingen når motsatt flanke før dekningen i scenarioet; angrepet utnytter vinduet.":"Angrepet lykkes til tross for dekningen på motsatt flanke."):"Ballflytting og timet løp åpner et angrepsrom før soneforsvaret rekker å forskyve seg.")
       :stop==="ball_pressure"?"Ballførerpress og sikring hindrer den første støttepasningen."
-      :"Ballflyttingen lykkes, men kollektiv sideforskyvning og sikring stenger neste angrepsrom.",
+      :timedSwitch?.signal&&!timedSwitch.signal.coordinated?"Ballflyttingen lykkes, men den avtalte bevegelsen etter signalpasningen er ikke koordinert.":"Ballflyttingen lykkes, men kollektiv sideforskyvning og sikring stenger neste angrepsrom.",
     steps:actions.map((action,index)=>({action,order:index+1,result:
       advantage?"simulated_available":stop==="ball_pressure"?(index===0?"simulated_available":index===1?"countered":"not_reached"):
       index===3?"countered":"simulated_available"})),
