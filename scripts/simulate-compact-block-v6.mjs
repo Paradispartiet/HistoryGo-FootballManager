@@ -466,3 +466,55 @@ const sweepPeriod=advanceMatchClock(decoyFixture(sweepCue)).timeline[0];
 assert.equal(sweepPeriod.tacticalPhase?.evidence?.decoyThirdMan?.movement?.kind,"sweep_space");
 assert.equal(sweepPeriod.tacticalXg,undefined);
 console.log("OK: sweep space, marker exit, replacement timing, remaining cover and clock");
+
+
+// Restore width after a prior simulated central failure, not inferred geometry.
+const restoreCentral=session("target_man_focus",{lineupSnapshot:wideXI,opponent:{...lowBlock,tacticalBehaviour:{centralCover:"collective",wideCover:"collective"}}});
+const restorePrior=resolve(restoreCentral,.99);
+assert.equal(restorePrior.status,"repelled");
+const restoreBase=session("wide_fast_433",{lineupSnapshot:wideXI,opponent:restoreCentral.opponent,
+  causalWidthRestorationVersion:1,causalPhaseResponsibilitiesVersion:1,timeline:[{segment:0,tacticalPhase:restorePrior}]});
+const restoreRun=(patch={},draw=0)=>resolve({...restoreBase,...patch},draw);
+const restoreWide=restoreRun(),restoreOld=restoreRun({causalWidthRestorationVersion:undefined});
+assert.equal(restoreWide.evidence.widthRestoration.sourceSegment,0);
+assert.equal(restoreWide.evidence.widthRestoration.physicalSpaceKnown,false);
+assert.equal(restoreWide.evidence.widthRestoration.flank,"left");
+assert.equal(restoreWide.evidence.support[1].playerId,"player_6");
+assert.equal(restoreWide.evidence.support[2].playerId,"player_8");
+assert.equal(restoreOld.evidence.support[2].playerId,"player_9");
+assert.equal(restoreWide.evidence.cover,"collective");
+assert.equal(restoreWide.xgDeltaFor,restoreOld.xgDeltaFor);
+assert.equal(restoreWide.xgDeltaAgainst,restoreOld.xgDeltaAgainst);
+const restoreRight=restoreRun({lineupSnapshot:wideXI.map(p=>p.position==="RW"?{...p,matchScore:100}:p)});
+assert.equal(restoreRight.evidence.widthRestoration.flank,"right");
+assert.equal(restoreRight.evidence.support[2].playerId,"player_9");
+const restoreDuty=restoreRun({phaseResponsibilityPlan:widePlan});
+assert.equal(restoreDuty.evidence.widthRestoration.selection,"manager_phase_duties");
+assert.ok(!restoreDuty.evidence.support.some(p=>["player_2","player_9"].includes(p.playerId)));
+assert.equal(restoreRun({phaseResponsibilityPlan:switchWing}),null);
+assert.deepEqual(restoreRun({timeline:[]}),restoreOld);
+for(const patch of [{status:"breakthrough"},{route:"crossing"},{side:"against"},{evidence:{...restorePrior.evidence,cover:"unknown"}}]){
+  assert.deepEqual(restoreRun({timeline:[{segment:0,tacticalPhase:{...restorePrior,...patch}}]}),restoreOld);
+}
+assert.deepEqual(restoreRun({timeline:[{segment:9,tacticalPhase:restorePrior}]}),restoreOld);
+assert.equal(restoreRun({lineupSnapshot:wideXI.filter(p=>p.position!=="LB")}).evidence.widthRestoration,undefined);
+assert.deepEqual(restoreRun({phaseResponsibilityPlan:incompatible}),restoreOld);
+let restoreDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(restoreBase,{rng:()=>{restoreDraws++;return 0;}}),restoreWide);
+assert.equal(restoreDraws,1);
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(restoreBase)),0),restoreWide);
+// Produce the prior failure through the real clock, then change the plan.
+let restoreSeed;
+for(let i=0;i<3000;i++){
+  const candidate={...restoreCentral,id:"restore-width-"+i,events:[{}]};
+  if(resolve(candidate,highPressPhaseRoll(candidate,"0:compact-block"))?.status==="repelled"){restoreSeed=candidate;break;}
+}
+assert.ok(restoreSeed);
+const restoreFirst=advanceMatchClock(restoreSeed);
+assert.equal(restoreFirst.timeline[0].tacticalPhase.status,"repelled");
+const restoreNext=advanceMatchClock({...restoreFirst,selectedTacticId:"wide_fast_433",tacticSnapshot:{id:"wide_fast_433"},
+  causalWidthRestorationVersion:1,causalPhaseResponsibilitiesVersion:1});
+assert.equal(restoreNext.timeline[1].tacticalPhase.evidence.widthRestoration.sourceSegment,0);
+assert.equal(restoreNext.timeline[1].tacticalXg,undefined);
+assert.deepEqual(restoreNext.timeline[0],restoreFirst.timeline[0]);
+console.log("OK: width restoration from prior period, coherent flank, duties, same chance ledger");
