@@ -1676,6 +1676,48 @@ try{
   assert.equal(advanceMatchClock({...vifSeed,causalOpponentZonalShiftVersion:undefined}).timeline[0].tacticalPhase,undefined);
 }finally{Math.random=vifRandom;}
 
+// Switch timing: identical XI and two existing gates, one draw.
+const switchActors=vifSuccess.evidence.supportingPlayers;
+const [switchPivot,switchLeft,switchRight,switchRunner]=switchActors.map(p=>p.playerId);
+const switchCue={basis:"authored_scenario",evidence:"supported",planId:"wide_fast_433",period:0,
+  fromFlank:"left",targetFlank:"right",originId:switchLeft,pivotId:switchPivot,
+  receiverId:switchRight,runnerId:switchRunner,receiptSeconds:3,coverArrivalSeconds:4,residualCover:"open"};
+const switchFixture=patch=>({...vifFixture,opponent:{...vifOpponent,tacticalBehaviour:{
+  ...vifOpponent.tacticalBehaviour,ownTimedSwitch:{...switchCue,...patch}}}});
+const switchRun=(patch={},draw=.01)=>resolveOpponentZonalShift(switchFixture(patch),{rng:()=>draw});
+const quickSwitch=switchRun(),slowSwitch=switchRun({receiptSeconds:4});
+assert.equal(quickSwitch.evidence.targetFlank,"right");
+assert.equal(quickSwitch.evidence.timedSwitch.windowOpen,true);
+assert.equal(slowSwitch.evidence.timedSwitch.windowOpen,false);
+assert.equal(quickSwitch.evidence.circulationProbability,vifSuccess.evidence.circulationProbability);
+assert.equal(slowSwitch.evidence.circulationProbability,vifSuccess.evidence.circulationProbability);
+assert.ok(quickSwitch.probability>vifSuccess.probability);
+assert.ok(slowSwitch.probability<vifSuccess.probability);
+assert.equal(quickSwitch.xgDeltaFor,slowSwitch.xgDeltaFor);
+assert.equal(quickSwitch.xgDeltaAgainst,slowSwitch.xgDeltaAgainst);
+const switchMid=(quickSwitch.probability+slowSwitch.probability)/2;
+assert.equal(switchRun({},switchMid).status,"advantage");
+assert.equal(switchRun({receiptSeconds:4},switchMid).status,"countered");
+assert.equal(switchRun({residualCover:"covered"}).probability,slowSwitch.probability);
+const mirrorSwitch=switchRun({fromFlank:"right",targetFlank:"left",originId:switchRight,receiverId:switchLeft});
+assert.equal(mirrorSwitch.evidence.targetFlank,"left");
+assert.equal(mirrorSwitch.probability,quickSwitch.probability);
+assert.equal(switchRun({},.99).evidence.stop,"ball_pressure");
+for(const patch of [{period:1},{planId:"other"},{targetFlank:"left"},{receiverId:switchLeft},
+  {originId:switchRunner},{runnerId:switchPivot},{receiptSeconds:0},{coverArrivalSeconds:NaN},
+  {residualCover:"unknown"},{evidence:"unknown"}]){
+  assert.deepEqual(switchRun(patch),vifRun(.01));
+}
+let switchDraws=0;
+assert.deepEqual(resolveOpponentZonalShift(switchFixture({}),{rng:()=>{switchDraws++;return .01;}}),quickSwitch);
+assert.equal(switchDraws,1);
+assert.deepEqual(resolveOpponentZonalShift(JSON.parse(JSON.stringify(switchFixture({}))),{rng:()=>.01}),quickSwitch);
+const switchedPeriod=advanceMatchClock({...switchFixture({}),id:vifSeed.id}).timeline[0];
+assert.equal(switchedPeriod.tacticalPhase.situation,"opponent_zonal_shift");
+assert.equal(switchedPeriod.tacticalPhase.evidence.timedSwitch.receiverId,switchRight);
+assert.equal(switchedPeriod.tacticalXg,undefined);
+console.log("OK: opposite-flank switch, cover deadline, residual cover, single gate and clock");
+
 // Bengtsson's longer-pass principle: reception and support are linked.
 const vifOutletFixture=session("midfield_press_trap",{causalOpponentRehearsedOutletVersion:1,
   opponent:vifOpponent,lineupSnapshot:glimtLineup,tacticSnapshot:{id:"midfield_press_trap",defensiveLine:"medium"}});
