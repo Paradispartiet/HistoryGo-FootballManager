@@ -1718,6 +1718,46 @@ assert.equal(switchedPeriod.tacticalPhase.evidence.timedSwitch.receiverId,switch
 assert.equal(switchedPeriod.tacticalXg,undefined);
 console.log("OK: opposite-flank switch, cover deadline, residual cover, single gate and clock");
 
+// Agreed backward-pass signal: no extra gate or automatic bonus.
+const signalCue={kind:"backward_pass",agreedResponse:"switch_play",
+  passerId:switchLeft,supportId:switchPivot,wideReceiverId:switchRight,runnerId:switchRunner,
+  completedSeconds:1,wideStartSeconds:1,runnerStartSeconds:2,
+  wideAcknowledged:true,runnerAcknowledged:true};
+const signalRun=(patch={},timing={},draw=.01)=>switchRun({...timing,signalPass:{...signalCue,...patch}},draw);
+const signalled=signalRun(),unheard=signalRun({runnerAcknowledged:false}),
+  premature=signalRun({wideStartSeconds:.5}),lateSignal=signalRun({runnerStartSeconds:3});
+assert.equal(signalled.evidence.timedSwitch.signal.coordinated,true);
+assert.equal(signalled.evidence.timedSwitch.usableWindow,true);
+assert.equal(signalled.probability,quickSwitch.probability,"no signal bonus on top of an open switch");
+for(const phase of [unheard,premature,lateSignal]){
+  assert.equal(phase.evidence.timedSwitch.windowOpen,true);
+  assert.equal(phase.evidence.timedSwitch.usableWindow,false);
+  assert.equal(phase.evidence.timedSwitch.signal.coordinated,false);
+  assert.equal(phase.probability,slowSwitch.probability);
+  assert.equal(phase.evidence.circulationProbability,quickSwitch.evidence.circulationProbability);
+  assert.equal(phase.xgDeltaFor,signalled.xgDeltaFor);
+}
+assert.equal(signalRun({}, {residualCover:"covered"}).evidence.timedSwitch.usableWindow,false);
+assert.equal(signalRun({}, {receiptSeconds:4,coverArrivalSeconds:4}).probability,slowSwitch.probability);
+assert.equal(signalRun({}, {},switchMid).status,"advantage");
+assert.equal(signalRun({wideAcknowledged:false},{},switchMid).status,"countered");
+assert.equal(signalRun({}, {},.99).evidence.stop,"ball_pressure");
+for(const patch of [{kind:"forward_pass"},{agreedResponse:"unknown"},{passerId:switchRight},
+  {supportId:switchRunner},{wideReceiverId:switchLeft},{runnerId:switchPivot},
+  {completedSeconds:3},{wideAcknowledged:undefined},{runnerStartSeconds:NaN}]){
+  assert.deepEqual(signalRun(patch),quickSwitch,"unverified signal cannot modify the timed switch");
+}
+let signalDraws=0;
+assert.deepEqual(resolveOpponentZonalShift(switchFixture({signalPass:signalCue}),
+  {rng:()=>{signalDraws++;return .01;}}),signalled);
+assert.equal(signalDraws,1);
+assert.deepEqual(resolveOpponentZonalShift(JSON.parse(JSON.stringify(switchFixture({signalPass:signalCue}))),
+  {rng:()=>.01}),signalled);
+const signalPeriod=advanceMatchClock({...switchFixture({signalPass:signalCue}),id:vifSeed.id}).timeline[0];
+assert.equal(signalPeriod.tacticalPhase.evidence.timedSwitch.signal.coordinated,true);
+assert.equal(signalPeriod.tacticalXg,undefined);
+console.log("OK: agreed backward-pass signal, acknowledged timed movement, no stacked bonus");
+
 // Bengtsson's longer-pass principle: reception and support are linked.
 const vifOutletFixture=session("midfield_press_trap",{causalOpponentRehearsedOutletVersion:1,
   opponent:vifOpponent,lineupSnapshot:glimtLineup,tacticSnapshot:{id:"midfield_press_trap",defensiveLine:"medium"}});
