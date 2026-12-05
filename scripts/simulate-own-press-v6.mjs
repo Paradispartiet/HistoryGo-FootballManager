@@ -3180,6 +3180,32 @@ for(const s of [
 ]){
   assert.deepEqual(markingRun(s),markingRun({...s,causalDefensiveMarkingSystemVersion:undefined}));
 }
+// Acknowledged, timely handoff can still expose the central runner.
+const continuousMarking=(system,changes={})=>{
+  const s=markingFixture(system,{centralZoneCoveredIfHold:false,...changes});
+  const shape=s.opponent.tacticalBehaviour;
+  return {...s,opponent:{...s.opponent,tacticalBehaviour:{...shape,
+    runnerHandoffCue:{...shape.runnerHandoffCue,takeoverSeconds:2.4}}}};
+};
+const centralGap=markingRun(continuousMarking("zonal"));
+const repairedGap=markingRun(continuousMarking("hybrid"));
+assert.equal(centralGap.evidence.runnerHandoff.status,"continuous");
+assert.equal(centralGap.evidence.markingSystem.runnerCovered,true);
+assert.equal(centralGap.evidence.markingSystem.centralCovered,false);
+assert.equal(repairedGap.evidence.markingSystem.choice,"follow");
+assert.equal(repairedGap.evidence.markingSystem.centralCovered,true);
+assert.equal(repairedGap.evidence.conditionalBoxProbability,.428);
+assert.equal(centralGap.evidence.conditionalBoxProbability,.528);
+assert.equal(repairedGap.status,"box_contained");
+assert.equal(centralGap.status,"breakthrough");
+const bothSecure=markingRun(continuousMarking("hybrid",{centralZoneCoveredIfHold:true}));
+assert.equal(bothSecure.evidence.markingSystem.choice,"handoff");
+const noSecure=markingRun(continuousMarking("hybrid",{replacementArrivalSeconds:2.9}));
+assert.equal(noSecure.evidence.markingSystem.choice,"handoff");
+assert.equal(noSecure.evidence.conditionalBoxProbability,.528);
+const lateFollow=markingRun(continuousMarking("hybrid",{followArrivalSeconds:3.5}));
+assert.equal(lateFollow.evidence.markingSystem.choice,"handoff");
+assert.equal(lateFollow.evidence.conditionalBoxProbability,.528);
 const selectedMarking=markingFixture("zonal");
 const changedMarking=applyMatchMarkingSystem(selectedMarking,"hybrid");
 assert.equal(changedMarking.markingSystem,"hybrid");

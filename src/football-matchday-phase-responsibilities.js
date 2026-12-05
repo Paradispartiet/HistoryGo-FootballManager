@@ -146,3 +146,27 @@ export function resolvePhaseRegainSupport(session,groups){
     depthId:d.depth_cover.playerId,widthSupportId:players[1].playerId,
     plannedHandover:phaseDutyHandover(plan,"out_of_possession","offensive_transition")}:null;
 }
+
+
+// Fotballboka: established attack, width and defensive balance.
+// Pin the compatible wide outlet; do not spend the reserved defensive
+// duties in this chain. This is an assignment, not measured movement.
+export function resolvePhaseWideAttack(session,groups){
+  const plan=resolveActivePhaseResponsibilities(session);
+  if(!plan||groups.length!==3)return null;
+  const d=plan.phases.in_possession;
+  const outlet=d.forward_outlet;
+  const flank=["LW","LM"].includes(outlet.position)?"left":
+    ["RW","RM"].includes(outlet.position)?"right":null;
+  if(!flank||!groups[1].includes(outlet.position))return null;
+  const backPosition=flank==="left"?"LB":"RB";
+  // An overlap is on the outlet's own flank. An opposite-side fullback
+  // cannot replace it, and a reserved fullback cannot leave cover.
+  const localGroups=[groups[0],groups[1],groups[2].filter(p=>p===backPosition)];
+  const players=selectPhaseGroup(session.lineupSnapshot,localGroups,{1:outlet.playerId},
+    [d.depth_cover.playerId,d.screen.playerId]);
+  return {basis:plan.basis,planId:plan.planId,phase:"in_possession",
+    status:players?"available":"unavailable",flank,players,
+    depthId:d.depth_cover.playerId,screenId:d.screen.playerId,
+    outletId:outlet.playerId,overlapId:players?.[2]?.playerId??null};
+}

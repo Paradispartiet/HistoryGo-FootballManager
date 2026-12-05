@@ -1,3 +1,4 @@
+import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
 // All numbers are explicit GAME-MODEL probabilities, not tracked match events.
 // Only existing role fit, available positions, tactical axes and opponent style
@@ -163,10 +164,32 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
     .sort((a,b) => b.matchScore-a.matchScore || String(a.playerId).localeCompare(String(b.playerId)))[0];
   const keeper = best(["GK"]), stopper = best(["CB"]);
   const forward = best(["ST"], ["linking_striker"]);
-  const central = best(["DM","CM","AM"], ["balancing_six","holding_midfielder","deep_playmaker",
-    "regista","box_to_box","classic_ten","free_creator","pressing_midfielder"]);
-  const wide = best(["LW","RW"], ["wide_dribbler"]);
+  const centralPositions=["DM","CM","AM"];
+  const centralRoles=["balancing_six","holding_midfielder","deep_playmaker",
+    "regista","box_to_box","classic_ten","free_creator","pressing_midfielder"];
+  const widePositions=["LW","RW"],wideRoles=["wide_dribbler"];
+  let central=best(centralPositions,centralRoles),wide=best(widePositions,wideRoles);
   if (!keeper || !stopper || !forward || !central || !wide) return null;
+  // Fotballboka: meeting support and a third player's movement must be
+  // coordinated with the defensive balance. A passer may remain in place;
+  // an advancing receiver must not simultaneously own a reserved duty.
+  // The chosen outlet becomes a candidate, not a mandatory pass through cover.
+  const duties=resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  const outlet=duties&&lineup.find(p=>p.playerId===duties.forward_outlet.playerId);
+  const reserved=new Set(duties?[duties.depth_cover.playerId,duties.screen.playerId]:[]);
+  const eligible=(p,positions,roles)=>p&&positions.includes(p.position)&&roles.includes(p.roleId)&&!reserved.has(p.playerId);
+  const receiverFor=(positions,roles)=>eligible(outlet,positions,roles)?outlet:
+    lineup.filter(p=>eligible(p,positions,roles)).sort((a,b)=>b.matchScore-a.matchScore||a.playerId.localeCompare(b.playerId))[0];
+  const requestedCentral=eligible(outlet,centralPositions,centralRoles);
+  const requestedWide=eligible(outlet,widePositions,wideRoles);
+  const requestedTurn=session.causalMeetingForwardDecisionVersion>=2&&
+    eligible(outlet,["ST"],["channel_runner","advanced_forward"]);
+  const phaseCentral=receiverFor(centralPositions,centralRoles),phaseWide=receiverFor(widePositions,wideRoles);
+  // Do not partially apply a plan that cannot supply both existing alternatives.
+  const phaseResponsibility=(requestedCentral||requestedWide||requestedTurn)&&phaseCentral&&phaseWide?
+    {basis:"authored_phase_duties_not_observed",phase:"in_possession",depthId:duties.depth_cover.playerId,
+      screenId:duties.screen.playerId,outletId:outlet.playerId}:null;
+  if(phaseResponsibility){central=phaseCentral;wide=phaseWide;}
   // Every candidate shares the same covered central reception. A documented
   // first touch AND a perception cue can mitigate a small portion of that
   // penalty, once per candidate, not grant an extra phase or xG. 0.03 is a
@@ -192,7 +215,7 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
   // v2: a turn is a simulated alternative, not an observed receiving angle.
   // Only a documented creative striker, explicit high line and known collective
   // cover permit this candidate. A distinct depth runner must actually start.
-  const depthRunner = best(["ST"], ["channel_runner", "advanced_forward"]);
+  const depthRunner = phaseResponsibility?receiverFor(["ST"],["channel_runner","advanced_forward"]):best(["ST"], ["channel_runner", "advanced_forward"]);
   const highLine = session.opponent?.styleTraits?.highLine;
   const depth = profile.depthScore;
   if (session.causalMeetingForwardDecisionVersion >= 2 &&
@@ -228,7 +251,9 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
       selected = retain;
     }
   }
-  return {...selected, forward, ...(receiving ? {receiving} : {}), version: receiving ? 4 : selected.choice === "shield_and_recycle" ? 3 : alternatives.length > 2 ? 2 : 1, alternatives: alternatives.map(a => ({
+  return {...selected, forward, ...(phaseResponsibility?{phaseResponsibility:{...phaseResponsibility,
+    requestedOutletAvailable:alternatives.some(a=>a.receiver.playerId===phaseResponsibility.outletId),
+    selectedReceiverId:selected.receiver.playerId}}:{}), ...(receiving ? {receiving} : {}), version: receiving ? 4 : selected.choice === "shield_and_recycle" ? 3 : alternatives.length > 2 ? 2 : 1, alternatives: alternatives.map(a => ({
     choice: a.choice, receiverId: a.receiver.playerId, coverPenalty: a.penalty,
     probability: Math.round(a.probability*1000)/1000
   }))};
@@ -381,6 +406,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
         probability: Math.round(flick.probability*1000)/1000,
         basis: "simulated_direct_plan_and_sourced_heading_not_observed"
       }} : {}),
+      ...(meeting?.phaseResponsibility?{phaseResponsibility:meeting.phaseResponsibility}:{}),
       ...(meeting ? {meetingForward: {
         version: meeting.version,
         choice: meeting.choice,

@@ -488,3 +488,47 @@ try{
   assert.equal(period.tacticalXg,undefined);
 }finally{Math.random=roll;}
 console.log("OK: source-backed receiving v4, common feed, one roll and legacy fallback");
+
+
+// A manager's suitable outlet participates in the existing meeting-forward
+// comparison. Cover still decides the best choice; no new shot or roll.
+const phaseMeetingXI=meetingXI.map(p=>({...p,slotId:"slot-"+p.playerId,
+  ...(p.playerId==="rw"?{roleId:"wide_dribbler",matchScore:68}:{}),
+  ...(p.playerId==="dm"?{matchScore:99}:{}),
+  ...(p.playerId==="am"?{matchScore:85}:{})}));
+const phaseDuty=id=>{const p=phaseMeetingXI.find(p=>p.playerId===id);return {slotId:p.slotId,roleId:p.roleId};};
+const meetingPlan={basis:"authored_phase_plan",evidence:"supported",planId:"patient_build_up",phases:{
+  in_possession:{depth_cover:phaseDuty("cb2"),screen:phaseDuty("dm"),forward_outlet:phaseDuty("rw")},
+  defensive_transition:{depth_cover:phaseDuty("cb2"),screen:phaseDuty("dm"),first_pressure:phaseDuty("st")},
+  out_of_possession:{depth_cover:phaseDuty("cb2"),screen:phaseDuty("dm"),first_pressure:phaseDuty("st")},
+  offensive_transition:{depth_cover:phaseDuty("cb2"),screen:phaseDuty("dm"),forward_outlet:phaseDuty("st")}}};
+const phaseMeetingBase={...meetingSession,lineupSnapshot:phaseMeetingXI,causalPhaseResponsibilitiesVersion:1};
+const phaseMeeting={...phaseMeetingBase,phaseResponsibilityPlan:meetingPlan};
+const mrun=(s,r=.01)=>resolveHighPressBuildUp(s,{rng:()=>r});
+const autoM=mrun(phaseMeetingBase),chosenM=mrun(phaseMeeting);
+assert.equal(autoM.evidence.meetingForward.alternatives.find(a=>a.choice==="central_layoff").receiverId,"dm");
+assert.equal(autoM.evidence.meetingForward.alternatives.find(a=>a.choice==="wide_layoff").receiverId,"lw");
+assert.equal(chosenM.evidence.meetingForward.alternatives.find(a=>a.choice==="central_layoff").receiverId,"am");
+assert.equal(chosenM.evidence.meetingForward.alternatives.find(a=>a.choice==="wide_layoff").receiverId,"rw");
+assert.equal(chosenM.evidence.phaseResponsibility.outletId,"rw");
+assert.equal(chosenM.evidence.phaseResponsibility.screenId,"dm");
+assert.equal(chosenM.evidence.phaseResponsibility.selectedReceiverId,chosenM.evidence.meetingForward.receiverId);
+assert.equal(chosenM.evidence.phaseResponsibility.requestedOutletAvailable,true);
+assert.equal(chosenM.xgDeltaFor,autoM.xgDeltaFor);
+assert.equal(chosenM.xgDeltaAgainst,autoM.xgDeltaAgainst);
+let mdraws=0;
+assert.deepEqual(resolveHighPressBuildUp(phaseMeeting,{rng:()=>{mdraws++;return .01;}}),chosenM);
+assert.equal(mdraws,1);
+const centreM=mrun({...phaseMeeting,opponent:wideCover});
+assert.equal(centreM.evidence.meetingForward.choice,"central_layoff");
+assert.equal(centreM.evidence.phaseResponsibility.selectedReceiverId,"am");
+const incompatibleM=JSON.parse(JSON.stringify(meetingPlan));incompatibleM.phases.in_possession.forward_outlet=phaseDuty("st");
+assert.deepEqual(mrun({...phaseMeeting,phaseResponsibilityPlan:incompatibleM}),autoM);
+assert.deepEqual(mrun({...phaseMeeting,causalPhaseResponsibilitiesVersion:undefined}),autoM);
+const subM={...phaseMeeting,lineupSnapshot:phaseMeetingXI.map(p=>p.playerId==="rw"?{...p,playerId:"replacement-rw"}:p)};
+assert.equal(mrun(subM).evidence.phaseResponsibility.outletId,"replacement-rw");
+assert.deepEqual(mrun(JSON.parse(JSON.stringify(phaseMeeting))),chosenM);
+const clockM=advanceMatchClock(phaseMeeting).timeline[0];
+assert.equal(clockM.tacticalPhase.evidence.phaseResponsibility.outletId,"rw");
+assert.equal(clockM.tacticalXg,undefined);
+console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alternative, fallback and clock");

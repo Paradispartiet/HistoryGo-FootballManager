@@ -235,3 +235,151 @@ try {
   Math.random = originalRandom;
 }
 console.log("OK: compact low block chains, 8 plans, causal xG, evidence and regression");
+
+
+// Fotballboka: keep chosen rest-defence duties outside the wide attack chain.
+const wideXI=[...lineup,{playerId:"cb_extra",position:"CB",roleId:"role_CB",matchFitKnown:true,matchScore:70}]
+  .map(p=>({...p,slotId:"slot-"+p.playerId,matchScore:p.position==="RB"?99:p.position==="LW"?90:p.position==="RW"?60:p.matchScore}));
+const duty=id=>{const p=wideXI.find(p=>p.playerId===id);return {slotId:p.slotId,roleId:p.roleId};};
+const widePlan={basis:"authored_phase_plan",evidence:"supported",planId:"wide_fast_433",phases:{
+  in_possession:{depth_cover:duty("player_9"),screen:duty("player_2"),forward_outlet:duty("player_6")},
+  defensive_transition:{depth_cover:duty("player_1"),screen:duty("player_2"),first_pressure:duty("player_5")},
+  out_of_possession:{depth_cover:duty("player_1"),screen:duty("player_2"),first_pressure:duty("player_5")},
+  offensive_transition:{depth_cover:duty("player_1"),screen:duty("player_2"),forward_outlet:duty("player_5")}}};
+const wideFixture=session("wide_fast_433",{lineupSnapshot:wideXI,causalPhaseResponsibilitiesVersion:1});
+const chosenWide={...wideFixture,phaseResponsibilityPlan:widePlan};
+const wideAuto=resolve(wideFixture,0),wideChosen=resolve(chosenWide,0);
+assert.equal(wideAuto.evidence.support[2].playerId,"player_9");
+assert.equal(wideChosen.evidence.phaseResponsibility.depthId,"player_9");
+assert.equal(wideChosen.evidence.phaseResponsibility.screenId,"player_2");
+assert.equal(wideChosen.evidence.phaseResponsibility.outletId,"player_6");
+assert.equal(wideChosen.evidence.phaseResponsibility.flank,"left");
+assert.equal(wideChosen.evidence.phaseResponsibility.status,"available");
+assert.equal(wideChosen.evidence.phaseResponsibility.overlapId,"player_8");
+assert.ok(!wideChosen.evidence.support.some(p=>["player_9","player_2"].includes(p.playerId)));
+assert.equal(new Set(wideChosen.evidence.support.map(p=>p.playerId)).size,3);
+assert.ok(wideChosen.probability<wideAuto.probability);
+assert.equal(wideChosen.xgDeltaFor,wideAuto.xgDeltaFor);
+assert.equal(wideChosen.xgDeltaAgainst,wideAuto.xgDeltaAgainst);
+let wideDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(chosenWide,{rng:()=>{wideDraws++;return 0;}}),wideChosen);
+assert.equal(wideDraws,1);
+const switchWing=JSON.parse(JSON.stringify(widePlan));switchWing.phases.in_possession.forward_outlet=duty("player_7");
+let blockedDraws=0;
+assert.equal(resolveCompactBlockAttack({...chosenWide,phaseResponsibilityPlan:switchWing},{rng:()=>{blockedDraws++;return 0;}}),null,
+  "reserved right back must not be replaced by left back in a right-flank overlap");
+assert.equal(blockedDraws,0);
+const freeRight=JSON.parse(JSON.stringify(switchWing));freeRight.phases.in_possession.depth_cover=duty("player_8");
+const rightWide=resolve({...chosenWide,phaseResponsibilityPlan:freeRight},0);
+assert.equal(rightWide.evidence.phaseResponsibility.flank,"right");
+assert.equal(rightWide.evidence.phaseResponsibility.overlapId,"player_9");
+assert.equal(rightWide.evidence.phaseResponsibility.outletId,"player_7");
+assert.ok(!rightWide.evidence.support.some(p=>["player_8","player_2"].includes(p.playerId)));
+assert.equal(resolve({...chosenWide,lineupSnapshot:wideXI.map(p=>p.playerId==="player_8"?{...p,matchFitKnown:false}:p)},0),null,
+  "unknown same-side back cannot establish a compatible local combination");
+const incompatible=JSON.parse(JSON.stringify(widePlan));incompatible.phases.in_possession.forward_outlet=duty("player_5");
+assert.deepEqual(resolve({...chosenWide,phaseResponsibilityPlan:incompatible},0),wideAuto);
+assert.deepEqual(resolve({...chosenWide,causalPhaseResponsibilitiesVersion:undefined},0),wideAuto);
+const reserve={...chosenWide,lineupSnapshot:wideXI.map(p=>p.playerId==="player_9"?{...p,playerId:"reserve-rb"}:p)};
+assert.equal(resolve(reserve,0).evidence.phaseResponsibility.depthId,"reserve-rb");
+assert.ok(!resolve(reserve,0).evidence.support.some(p=>p.playerId==="reserve-rb"));
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(chosenWide)),0),wideChosen);
+const widePeriod=advanceMatchClock(chosenWide).timeline[0];
+assert.equal(widePeriod.tacticalPhase?.evidence?.phaseResponsibility?.outletId,"player_6");
+assert.equal(widePeriod.tacticalPhase?.evidence?.phaseResponsibility?.flank,"left");
+assert.equal(widePeriod.tacticalXg,undefined);
+console.log("OK: phase-aware wide attack, assigned outlet, reserved depth and screen, existing probability and clock");
+
+
+// Authored decoy cue: local marker response and residual cover, not an
+// invented historical defender or a second scoring mechanism.
+const decoyXI=wideXI.map(p=>({...p,
+  ...(p.playerId==="player_3"?{roleId:"box_to_box",matchScore:85}:{}),
+  ...(p.playerId==="player_4"?{roleId:"classic_ten"}:{}),
+  ...(p.playerId==="player_5"?{roleId:"linking_striker"}:{})}));
+const decoyCue={basis:"authored_scenario",evidence:"supported",planId:"target_man_focus",period:0,
+  passerId:"player_3",decoyId:"player_5",runnerId:"player_4",markerResponse:"follows",remainingLane:"open"};
+const decoyBase=session("target_man_focus",{lineupSnapshot:decoyXI,causalPhaseResponsibilitiesVersion:1,
+  opponent:{...lowBlock,tacticalBehaviour:{centralCover:"collective"}}});
+const decoyFixture=patch=>({...decoyBase,opponent:{...decoyBase.opponent,tacticalBehaviour:{
+  ...decoyBase.opponent.tacticalBehaviour,ownDecoyThirdMan:{...decoyCue,...patch}}}});
+const opened=resolve(decoyFixture({}),0),covered=resolve(decoyFixture({remainingLane:"covered"}),0);
+const held=resolve(decoyFixture({markerResponse:"holds",remainingLane:"covered"}),0);
+assert.equal(opened.evidence.decoyThirdMan.laneOpened,true);
+assert.equal(opened.evidence.decoyThirdMan.opponentMarkerId,null);
+assert.equal(covered.evidence.decoyThirdMan.laneOpened,false);
+assert.equal(held.probability,covered.probability);
+assert.ok(opened.probability>covered.probability);
+assert.equal(opened.xgDeltaFor,covered.xgDeltaFor);
+assert.equal(opened.xgDeltaAgainst,covered.xgDeltaAgainst);
+const threshold=(opened.probability+covered.probability)/2;
+assert.equal(resolve(decoyFixture({}),threshold).status,"breakthrough");
+assert.equal(resolve(decoyFixture({remainingLane:"covered"}),threshold).status,"repelled");
+assert.equal(resolve(decoyFixture({}),.99).status,"repelled");
+assert.equal(resolve(decoyFixture({}),.99).xgDeltaFor,0);
+let decoyDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(decoyFixture({}),{rng:()=>{decoyDraws++;return 0;}}),opened);
+assert.equal(decoyDraws,1);
+const oldDecoy=resolve(decoyBase,0);
+for(const patch of [{basis:"unknown"},{evidence:"unknown"},{planId:"other"},{period:1},
+  {runnerId:"player_5"},{runnerId:"player_9"},{markerResponse:"unknown"},{remainingLane:"unknown"},{markerResponse:"holds"}]){
+  assert.deepEqual(resolve(decoyFixture(patch),0),oldDecoy);
+}
+assert.deepEqual(resolve({...decoyFixture({}),causalPhaseResponsibilitiesVersion:undefined},0),oldDecoy);
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(decoyFixture({}))),0),opened);
+const decoyPeriod=advanceMatchClock(decoyFixture({})).timeline[0];
+assert.equal(decoyPeriod.tacticalPhase?.evidence?.decoyThirdMan?.runnerId,"player_4");
+assert.equal(decoyPeriod.tacticalXg,undefined);
+console.log("OK: decoy run and third-man lane, authored response, residual cover, one gate and clock");
+
+
+// The same flank, XI, tactical axes and random roll are held fixed. Only
+// the explicitly authored local actors, deadline and remaining lane vary.
+const localBase={...chosenWide,lineupSnapshot:wideXI.map(p=>p.playerId==="player_3"?{...p,matchScore:88}:p),
+  opponent:{...lowBlock,tacticalBehaviour:{wideCover:"collective"}}};
+const localCue={basis:"authored_scenario",evidence:"supported",planId:"wide_fast_433",period:0,flank:"left",
+  attackerIds:["player_6","player_8"],deadlineSeconds:4,remainingLane:"open",
+  defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:5}]};
+const localFixture=patch=>({...localBase,opponent:{...localBase.opponent,tacticalBehaviour:{
+  ...localBase.opponent.tacticalBehaviour,ownLocalWideOverload:{...localCue,...patch}}}});
+const localPhase=patch=>resolve(localFixture(patch),0);
+const late=localPhase({}),onTime=localPhase({defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:4}]});
+assert.equal(late.evidence.localWideOverload.numericalState,"overload");
+assert.equal(late.evidence.localWideOverload.attackers,2);
+assert.equal(late.evidence.localWideOverload.readyDefenders,1);
+assert.equal(onTime.evidence.localWideOverload.readyDefenders,2);
+assert.equal(onTime.evidence.localWideOverload.balanceRestored,true);
+assert.equal(onTime.evidence.localWideOverload.numericalState,"balanced");
+assert.ok(late.probability>onTime.probability);
+assert.equal(late.xgDeltaFor,onTime.xgDeltaFor);
+assert.equal(late.xgDeltaAgainst,onTime.xgDeltaAgainst);
+const third=["player_6","player_8","player_3"];
+const threeTwo=localPhase({attackerIds:third,defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:0},{scenarioId:"d3",arrivalSeconds:5}]});
+const threeThree=localPhase({attackerIds:third,defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:0},{scenarioId:"d3",arrivalSeconds:4}]});
+assert.equal(threeTwo.evidence.localWideOverload.attackers,3);
+assert.equal(threeTwo.evidence.localWideOverload.readyDefenders,2);
+assert.equal(threeThree.evidence.localWideOverload.readyDefenders,3);
+assert.equal(threeThree.evidence.localWideOverload.balanceRestored,true);
+assert.ok(threeTwo.probability>threeThree.probability);
+const under=localPhase({defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:0},{scenarioId:"d3",arrivalSeconds:0}]});
+assert.equal(under.evidence.localWideOverload.numericalState,"underload");
+assert.equal(under.probability,onTime.probability,"do not stack a new undertall penalty");
+assert.equal(localPhase({remainingLane:"covered"}).probability,onTime.probability,"surplus alone cannot prove an open lane");
+const midpoint=(late.probability+onTime.probability)/2;
+assert.equal(resolve(localFixture({}),midpoint).status,"breakthrough");
+assert.equal(resolve(localFixture({defenders:onTime.evidence.localWideOverload.defenders}),midpoint).status,"repelled");
+assert.equal(resolve(localFixture({}),.99).status,"repelled");
+let localDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(localFixture({}),{rng:()=>{localDraws++;return 0;}}),late);
+assert.equal(localDraws,1);
+const noLocal=resolve(localBase,0);
+for(const patch of [{period:1},{flank:"right"},{planId:"other"},{evidence:"unknown"},{remainingLane:"unknown"},
+  {attackerIds:["player_6","player_8","player_2"]},{attackerIds:["player_6","player_6"]},{deadlineSeconds:0},
+  {defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d1",arrivalSeconds:0}]},
+  {defenders:[{scenarioId:"d1",arrivalSeconds:5}]}]){
+  assert.deepEqual(localPhase(patch),noLocal);
+}
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(localFixture({}))),0),late);
+const localPeriod=advanceMatchClock(localFixture({})).timeline[0];
+assert.equal(localPeriod.tacticalPhase?.evidence?.localWideOverload?.numericalState,"overload");
+console.log("OK: local 2v1/3v2, deadline, numerical recovery, residual cover and clock");
