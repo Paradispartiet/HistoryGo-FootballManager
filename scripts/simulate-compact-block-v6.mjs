@@ -518,3 +518,63 @@ assert.equal(restoreNext.timeline[1].tacticalPhase.evidence.widthRestoration.sou
 assert.equal(restoreNext.timeline[1].tacticalXg,undefined);
 assert.deepEqual(restoreNext.timeline[0],restoreFirst.timeline[0]);
 console.log("OK: width restoration from prior period, coherent flank, duties, same chance ledger");
+
+
+// Halfspace response is an inside route choice after a coherent wide failure.
+const halfXI=decoyXI.map(p=>p.playerId==="player_2"?{...p,roleId:"holding_midfielder"}:p);
+const halfPrior=resolve({...restoreBase,lineupSnapshot:halfXI},.99);
+assert.equal(halfPrior.status,"repelled");
+const halfBase=session("central_possession_4231",{lineupSnapshot:halfXI,opponent:restoreCentral.opponent,
+  causalHalfspaceResponseVersion:1,causalPhaseResponsibilitiesVersion:1,timeline:[{segment:0,tacticalPhase:halfPrior}]});
+const halfRun=(patch={},draw=0)=>resolve({...halfBase,...patch},draw);
+const halfOpen=halfRun(),halfOld=halfRun({causalHalfspaceResponseVersion:undefined});
+assert.equal(halfOpen.evidence.halfspaceResponse.targetCorridor,"left_halfspace");
+assert.equal(halfOpen.evidence.halfspaceResponse.physicalSpaceKnown,false);
+assert.equal(halfOpen.evidence.halfspaceResponse.runnerId,"player_3");
+assert.equal(halfOpen.evidence.halfspaceResponse.passerId,"player_2");
+assert.equal(halfOpen.evidence.halfspaceResponse.supportId,"player_5");
+assert.equal(halfOpen.evidence.cover,"collective");
+assert.equal(halfOpen.xgDeltaFor,halfOld.xgDeltaFor);
+assert.equal(halfOpen.xgDeltaAgainst,halfOld.xgDeltaAgainst);
+const halfDuty=JSON.parse(JSON.stringify(widePlan));halfDuty.planId="central_possession_4231";
+halfDuty.phases.in_possession.forward_outlet=duty("player_4");
+halfDuty.phases.in_possession.forward_outlet.roleId="classic_ten";
+for(const phase of Object.values(halfDuty.phases)){
+  for(const task of Object.values(phase)){const player=halfXI.find(p=>p.slotId===task.slotId);task.roleId=player.roleId;}
+}
+const halfAssigned=halfRun({phaseResponsibilityPlan:halfDuty});
+assert.equal(halfAssigned.evidence.halfspaceResponse.runnerId,"player_4");
+assert.equal(halfAssigned.evidence.halfspaceResponse.passerId,"player_3");
+assert.ok(!halfAssigned.evidence.support.some(p=>["player_2","player_9"].includes(p.playerId)));
+const halfIncompatible=JSON.parse(JSON.stringify(halfDuty));
+halfIncompatible.phases.in_possession.forward_outlet={slotId:"slot-player_5",roleId:"linking_striker"};
+assert.deepEqual(halfRun({phaseResponsibilityPlan:halfIncompatible}),halfOld);
+const halfMirror=resolve({...restoreBase,lineupSnapshot:halfXI.map(p=>p.position==="RW"?{...p,matchScore:100}:p)},.99);
+assert.equal(halfRun({timeline:[{segment:0,tacticalPhase:halfMirror}]}).evidence.halfspaceResponse.targetCorridor,"right_halfspace");
+assert.deepEqual(halfRun({timeline:[]}),halfOld);
+for(const patch of [{status:"breakthrough"},{side:"against"},{route:"crossing"},
+  {evidence:{...halfPrior.evidence,cover:"unknown"}},
+  {evidence:{...halfPrior.evidence,support:halfPrior.evidence.support.map((p,i)=>i===2?{...p,position:"RB"}:p)}}]){
+  assert.deepEqual(halfRun({timeline:[{segment:0,tacticalPhase:{...halfPrior,...patch}}]}),halfOld);
+}
+assert.deepEqual(halfRun({timeline:[{segment:9,tacticalPhase:halfPrior}]}),halfOld);
+assert.equal(halfRun({lineupSnapshot:halfXI.map(p=>p.position==="ST"?{...p,roleId:"unknown"}:p)}).evidence.halfspaceResponse,undefined);
+assert.deepEqual(halfRun({opponent:{...halfBase.opponent,tacticalBehaviour:{...halfBase.opponent.tacticalBehaviour,ownDecoyThirdMan:{evidence:"unknown"}}}}),halfOld);
+let halfDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(halfBase,{rng:()=>{halfDraws++;return 0;}}),halfOpen);
+assert.equal(halfDraws,1);
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(halfBase)),0),halfOpen);
+// Execute the previous wide failure with the clock, then choose the inside plan.
+let halfSeed;
+for(let i=0;i<3000;i++){
+  const candidate={...restoreBase,lineupSnapshot:halfXI,id:"halfspace-"+i,events:[{},{}]};
+  if(resolve(candidate,highPressPhaseRoll(candidate,"1:compact-block"))?.status==="repelled"){halfSeed=candidate;break;}
+}
+assert.ok(halfSeed);
+const halfFirst=advanceMatchClock(halfSeed);
+assert.equal(halfFirst.timeline[1].tacticalPhase.status,"repelled");
+const halfNext=advanceMatchClock({...halfFirst,selectedTacticId:"central_possession_4231",tacticSnapshot:{id:"central_possession_4231"},causalHalfspaceResponseVersion:1});
+assert.equal(halfNext.timeline[2].tacticalPhase.evidence.halfspaceResponse.sourceSegment,1);
+assert.equal(halfNext.timeline[2].tacticalXg,undefined);
+assert.deepEqual(halfNext.timeline[1],halfFirst.timeline[1]);
+console.log("OK: halfspace response from prior flank, role fit, reserved duties and clock");
