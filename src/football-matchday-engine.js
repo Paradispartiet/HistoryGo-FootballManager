@@ -1,3 +1,4 @@
+import { resolveLeagueOwnSetPiece } from "./football-matchday-league-set-pieces.js";
 import { resolvePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 export { applyPhaseResponsibilityPlan, resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 import { validFinishingDuel, resolveFinishingDuel, createDuelChance } from "./football-matchday-finishing-duel.js";
@@ -1850,7 +1851,7 @@ export function applyMatchMarkingSystem(session,system) {
     {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
 }
 
-export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan } = {}) {
+export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, leagueSetPieceFixtureId, phaseResponsibilityPlan } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
   // Formasjons-matchup mot motstanderens spillestil (Formation Knowledge Engine).
@@ -2031,6 +2032,10 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalOwnCornerVersion: 1,
     causalRestartRulesVersion: 1,
     causalOwnFreeKickVersion: 1,
+    // Regular league only; absent in old saves, friendlies and qualification.
+    ...(typeof leagueSetPieceFixtureId === "string" && leagueSetPieceFixtureId.length > 0 &&
+      leagueSetPieceFixtureId === matchOpponent.matchId && !matchOpponent.isPlayoff
+      ? { leagueSetPieceFixtureId } : {}),
     causalPenaltyVersion: 1,
     causalFinishingDuelVersion: 1,
     causalSourcedCreativeBreakthroughVersion: 1,
@@ -2605,6 +2610,11 @@ export function advanceMatchClock(session) {
           ? annotateHighPressBuildUpChances(generatedChances, tacticalPhase)
           : annotatePeriodTacticalChances(session, generatedChances);
 
+  // League restart and shot credit are independent simulations. Preserve the
+  // restart as period evidence; drawing the shot from the same budget does not
+  // establish which pass created it. Do not tag any shot in the minute log.
+  const leagueSetPiece = resolveLeagueOwnSetPiece(session);
+
   const goalsFor = chances.filter((c) => c.side === "for" && c.scored).length;
   const goalsAgainst = chances.filter((c) => c.side === "against" && c.scored).length;
 
@@ -2674,6 +2684,7 @@ export function advanceMatchClock(session) {
         scoreAfter: { ...score },
         expectedGoals: { for: segmentXgFor, against: segmentXgAgainst },
         ...(tacticalXg ? { tacticalXg } : {}),
+        ...(leagueSetPiece ? { leagueSetPiece } : {}),
         ...(tacticalPhase ? {
           tacticalPhase,
           baselineExpectedGoals: { for: baselineForPhase, against: baselineAgainstPhase }

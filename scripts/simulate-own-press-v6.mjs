@@ -3735,6 +3735,122 @@ try{
 }finally{Math.random=freeKickRandom}
 console.log("OK: own legal free-kick variants, separate wall/keeper gates, zero acknowledgement and one terminal effect");
 
+// Ordinary league restarts share the already-allocated chance budget.
+const {
+  leagueSetPieceRoll, resolveLeagueOwnSetPiece, canPlanLeagueCorner, applyLeagueCornerRoutine
+} = await import("../src/football-matchday-league-set-pieces.js");
+const regularFixture = {
+  ...lskDeadFixture,
+  events: ownCornerBaseEvents,
+  timeline: [{}, {}],
+  minuteLog: [],
+  lineupSnapshot: glimtLineup,
+  opponent: { ...ownCornerOpp, matchId: "matchday-r2-0" },
+  leagueSetPieceFixtureId: "matchday-r2-0",
+  causalOwnCornerVersion: 1,
+  causalOwnFreeKickVersion: 1
+};
+const sampled = value => key => key === "occurrence" ? value : 0;
+const plansBeforeKickoff = { ...regularFixture, phase: "pre_match", lineupSnapshot: glimtLineup.map(
+  p => p.position === "CB" ? { ...p, sourcedAerialSkills: ["heading"] } : p) };
+assert.equal(canPlanLeagueCorner(plansBeforeKickoff), true);
+assert.equal(applyLeagueCornerRoutine(plansBeforeKickoff, "invalid"), plansBeforeKickoff);
+const nearPlan = applyLeagueCornerRoutine(plansBeforeKickoff, "near_post");
+const farPlan = applyLeagueCornerRoutine(nearPlan, "far_post");
+assert.notEqual(nearPlan, plansBeforeKickoff);
+assert.equal(plansBeforeKickoff.leagueCornerRoutine, undefined);
+assert.equal(applyLeagueCornerRoutine(farPlan, "auto").leagueCornerRoutine, "auto");
+const alreadyPlaying = { ...farPlan, phase: "event_3" };
+assert.equal(applyLeagueCornerRoutine(alreadyPlaying, "near_post"), alreadyPlaying);
+const nearPlayed = resolveLeagueOwnSetPiece(JSON.parse(JSON.stringify(nearPlan)), sampled(.01));
+const farPlayed = resolveLeagueOwnSetPiece(JSON.parse(JSON.stringify(farPlan)), sampled(.01));
+assert.equal(nearPlayed.route, "near_post");
+assert.equal(farPlayed.route, "far_post");
+assert.equal(farPlayed.evidence.requestedRoutine, "far_post");
+assert.notEqual(nearPlayed.evidence.targetPlayerId, farPlayed.evidence.targetPlayerId);
+assert.equal(farPlan.lineupSnapshot.find(p => p.playerId === farPlayed.evidence.targetPlayerId).position, "CB");
+assert.ok(!farPlayed.evidence.safetyPlayerIds.includes(farPlayed.evidence.targetPlayerId));
+assert.deepEqual(resolveLeagueOwnSetPiece(nearPlan, sampled(.23)), resolveLeagueOwnSetPiece(farPlan, sampled(.23)));
+const authoredPenaltyMatch = { ...nearPlan, events: [...nearPlan.events.slice(0, 2), { penaltyScenario: {} }] };
+assert.equal(canPlanLeagueCorner(authoredPenaltyMatch), false);
+assert.equal(resolveLeagueOwnSetPiece(authoredPenaltyMatch, sampled(.01)), null);
+
+const leagueCorner = resolveLeagueOwnSetPiece(regularFixture, sampled(.01));
+const leagueFree = resolveLeagueOwnSetPiece(regularFixture, sampled(.23));
+assert.equal(leagueCorner.situation, "own_corner");
+assert.equal(leagueCorner.side, "for");
+assert.equal(leagueCorner.evidence.basis, "league_restart_sample_v1_not_observed");
+assert.equal(leagueFree.situation, "own_free_kick");
+assert.equal(leagueFree.evidence.rule.status, "play_on");
+assert.equal(leagueFree.evidence.variant, "cross");
+assert.equal(leagueFree.evidence.side, undefined);
+for (const phase of [leagueCorner, leagueFree]) {
+  assert.equal(phase.xgDeltaFor, 0);
+  assert.equal(phase.xgDeltaAgainst, 0);
+
+}
+for (const overrides of [
+  { leagueSetPieceFixtureId: null }, { leagueSetPieceFixtureId: "different" },
+  { timeline: [{}] }, { timeline: [{}, {}, {}] },
+  { opponent: { ...regularFixture.opponent, isPlayoff: true } },
+  { lineupSnapshot: glimtLineup.slice(0, 10) },
+  { events: ownCornerScheduled }
+]) assert.equal(resolveLeagueOwnSetPiece({ ...regularFixture, ...overrides }, sampled(.01)), null);
+assert.equal(resolveLeagueOwnSetPiece(regularFixture, sampled(.72)), null);
+const seasonSamples = Array.from({ length: 30 }, (_, i) =>
+  leagueSetPieceRoll(`ordinary-season-match-${i + 1}`, "occurrence"));
+assert.ok(seasonSamples.some(n => n < .22) && seasonSamples.some(n => n >= .22 && n < .44) &&
+  seasonSamples.some(n => n >= .44));
+const alternateCornerId = "matchday-r5-0";
+const originalLeagueRandom = Math.random;
+try {
+  Math.random = () => .42;
+  for (const id of ["matchday-r2-0", alternateCornerId]) {
+    const fixture = { ...regularFixture, leagueSetPieceFixtureId: id,
+      opponent: { ...regularFixture.opponent, matchId: id } };
+    const plain = advanceMatchClock({ ...fixture, leagueSetPieceFixtureId: undefined });
+    const restored = JSON.parse(JSON.stringify(fixture));
+    const scheduled = advanceMatchClock(restored);
+    const { leagueSetPiece: restart, ...ordinaryPeriod } = scheduled.timeline.at(-1);
+    assert.ok(restart, id);
+    assert.equal(restart.situation, id === alternateCornerId ? "own_corner" : "own_free_kick");
+    assert.deepEqual(ordinaryPeriod, plain.timeline.at(-1));
+    assert.deepEqual(scheduled.score, plain.score);
+    assert.deepEqual(scheduled.events, plain.events);
+    assert.deepEqual(scheduled.minuteLog, plain.minuteLog);
+    assert.deepEqual(scheduled.goalCredits, plain.goalCredits);
+    assert.deepEqual(restored, fixture);
+    assert.equal(advanceMatchClock(scheduled).timeline.filter(p => p.leagueSetPiece).length, 1);
+  }
+} finally {
+  Math.random = originalLeagueRandom;
+}
+console.log("OK: regular league corners and free kicks are period-only, with unchanged shots and credits");
+// This exact fixture formerly put the corner delivery on a goal independently
+// credited to different players. Verify both records without inferring a link.
+const goalReplayFixtureId = "replay-goal-14";
+const goalReplayFixture = { ...nearPlan, leagueSetPieceFixtureId: goalReplayFixtureId,
+  opponent: { ...nearPlan.opponent, matchId: goalReplayFixtureId },
+  lineupSnapshot: nearPlan.lineupSnapshot.map(p => ({ ...p, name: `Spiller ${p.playerId}` })) };
+try {
+  Math.random = () => 0;
+  const covered = advanceMatchClock(goalReplayFixture);
+  const ordinary = advanceMatchClock({ ...goalReplayFixture, leagueSetPieceFixtureId: undefined });
+  const corner = covered.timeline.at(-1).leagueSetPiece;
+  const goal = covered.minuteLog.find(e => e.minute === 52 && e.side === "for" && e.type === "goal");
+  const credit = covered.goalCredits.find(c => c.minute === goal.minute);
+  assert.equal(corner.situation, "own_corner");
+  assert.equal(corner.status, "first_contact_threat");
+  assert.equal(corner.route, "near_post");
+  assert.ok(goal.scorer && goal.assist);
+  assert.notEqual(credit.scorer.playerId, corner.evidence.targetPlayerId);
+  assert.notEqual(credit.assist.playerId, corner.evidence.takerPlayerId);
+  assert.equal(goal.tacticalMoment, undefined);
+  assert.deepEqual(covered.minuteLog, ordinary.minuteLog);
+  assert.deepEqual(covered.goalCredits, ordinary.goalCredits);
+} finally {
+  Math.random = originalLeagueRandom;
+}
 // Penalty is a distinct shot, not another conversion of the same xG.
 const penaltyCue={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",
   context:"in_match",side:"for",period:0,actorPlayerId:"glimt-test-6",case:"legal_shot",
@@ -3823,6 +3939,14 @@ const duelCue={basis:"authored_scenario",evidence:"supported",period:0,side:"for
 const duelSchedule=(patch={},extra={})=>generateMatchdayEvents({opponent:ownCornerOpp,
   tacticalProfile:lskDeadFixture.teamFitSnapshot.tacticalProfile,finishingScenario:{...duelCue,...patch},...extra});
 const duelEvents=duelSchedule();
+// The league sampler must not narrate a made-up restart alongside an
+// explicit finishing scenario, even for a fixture with a scheduled sample.
+const duelLeagueFixture = { ...regularFixture, events: duelEvents };
+assert.equal(duelEvents.length, 3);
+assert.ok(duelEvents.some(event => event.finishingScenario));
+assert.equal(canPlanLeagueCorner(duelLeagueFixture), false);
+assert.equal(resolveLeagueOwnSetPiece(duelLeagueFixture, sampled(.01)), null);
+
 assert.equal(duelEvents.length,ownCornerBaseEvents.length);
 assert.equal(duelEvents[0].id,"finishing_duel_scenario");
 assert.deepEqual(duelEvents.slice(1),ownCornerBaseEvents.slice(1));

@@ -1,3 +1,4 @@
+import { applyLeagueCornerRoutine, canPlanLeagueCorner, LEAGUE_CORNER_ROUTINES } from "./football-matchday-league-set-pieces.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
 import { FOOTBALL_POSITIONS } from "./football-fit-engine.js";
@@ -13,7 +14,7 @@ import { createMatchFlowSnapshot } from "./ui/manager-shell-view.js";
 import { createClubIdentityView, renderClubIdentity } from "./ui/manager-club-identity.js";
 import { getTrainingWorkspaceTarget, syncTrainingWorkspace } from "./ui/training-workspace-view.js";
 import { compactPlayerName, describeTacticalFit } from "./ui/manager-lineup-presentation.js";
-import { visibleMatchLog, visibleMatchScore, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, readShotTacticalMoment, renderMatchPitchHighlight, createLatestPlayedTacticalPeriods, renderPlayedTacticalPeriod, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
 import { createOfficeSceneModel, renderOfficeCommand } from "./ui/manager-office-presentation.js";
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
@@ -4469,6 +4470,8 @@ function playMatchday() {
     // lagrede planen. Uten aktiv mini-sesong (null) velger kampmotoren
     // tilfeldig motstander som før (testkamp).
     opponent,
+    leagueSetPieceFixtureId: opponent?.matchId && analysisFixture?.fixtureId === opponent.matchId &&
+      state.leagueSeason?.status === "active" && !opponent?.isPlayoff ? opponent.matchId : null,
     trainingFocus,
     opponentAnalysisPlan: activeAnalysisPlan,
     phaseResponsibilityPlan: activePhaseSelection(state.phaseResponsibilitySelection, {
@@ -10283,7 +10286,7 @@ function getWeeklyTrainingChoiceLabel() {
   if (state.weeklyTrainingProgram?.programId) {
     const program = (Array.isArray(state.trainingPrograms) ? state.trainingPrograms : [])
       .find((item) => item?.id === state.weeklyTrainingProgram.programId);
-    return program?.name || state.weeklyTrainingProgram.programId;
+    return getSelectedTrainingProgramComposition()?.title || program?.name || "Treningsprogram valgt";
   }
   const focus = getTrainingFocus(state.weeklyTrainingFocus?.focusId);
   return focus?.name || null;
@@ -10327,6 +10330,10 @@ function appendMatchdayNavButton(parent, label, tab) {
 }
 
 async function openManagerMatchdayTarget(target) {
+  if (target === "opponent_analysis") {
+    resolveNextActionRun({ type: NEXT_ACTION_TYPES.CLUB_ROOM, room: "analysis" })?.();
+    return;
+  }
   if (target === "advance_matchday") {
     await handleManagerMatchdayPrimaryAction(target);
     return;
@@ -10889,6 +10896,7 @@ function renderMatchdaySessionPreMatch(container, session) {
   }
 
   appendMatchMarkingControl(card, session);
+  appendLeagueCornerRoutineControl(card, session);
   const kickoff = document.createElement("button");
   kickoff.type = "button";
   kickoff.className = "matchday-kickoff-button";
@@ -11355,8 +11363,8 @@ function appendMatchScoreboard(parent, session) {
   }
 
   parent.append(board);
-  appendMatchFlow(parent, session);
   appendMatchLiveControls(parent, session);
+  appendMatchFlow(parent, session);
   appendMatchMinuteLog(parent, session);
 }
 
@@ -11389,7 +11397,15 @@ function appendMatchFlow(parent, session) {
   hint.textContent = snapshot.minute > 0
     ? `Basert på sjanser og mål som er avdekket til ${snapshot.minute}. minutt.`
     : "Kampbildet formes når sjanser og mål avdekkes.";
-  panel.append(head, zones, hint);
+  panel.append(head);
+  renderMatchPitchHighlight(panel, session);
+  createLatestPlayedTacticalPeriods(session).forEach((period) => {
+    const context = period.to < Number(session.liveMinute)
+      ? "Fra forrige viste taktiske periode. Ikke en ekstra skuddsjanse."
+      : "Simulert periode, ikke en ekstra skuddsjanse.";
+    renderPlayedTacticalPeriod(panel, period, context);
+  });
+  panel.append(zones, hint);
 
   // Never reveal a period's xG before the live clock reaches its end.
   // Attribution is read ONLY from the already-played period snapshots;
@@ -11538,8 +11554,8 @@ function appendMatchMinuteLog(parent, session) {
     item.append(minute, body);
     // Tactical traces are attached to an already played chance. They never
     // create additional attempts/goals, and remain explicitly simulated.
-    if (entry.tacticalMoment && (entry.type === "goal" || entry.type === "chance")) {
-      const moment = entry.tacticalMoment;
+    const moment = readShotTacticalMoment(entry);
+    if (moment && (entry.type === "goal" || entry.type === "chance")) {
       const trace = document.createElement("details");
       trace.className = "matchday-tactical-moment";
       const head = document.createElement("summary");
@@ -11591,6 +11607,39 @@ const MARKING_SYSTEM_LABELS = Object.freeze({
 function validMarkingSystem(value) {
   return MATCH_MARKING_SYSTEMS.includes(value) ? value : null;
 }
+function appendLeagueCornerRoutineControl(parent, session) {
+  if (session.phase !== "pre_match" || !canPlanLeagueCorner(session)) return;
+  const field = document.createElement("p");
+  field.className = "pitch-control-field matchday-corner-routine";
+  const label = document.createElement("label");
+  label.htmlFor = "matchdayCornerRoutine";
+  label.textContent = "Cornerrutine";
+  const select = document.createElement("select");
+  select.id = "matchdayCornerRoutine";
+  select.setAttribute("aria-describedby", "matchdayCornerRoutineHint");
+  LEAGUE_CORNER_ROUTINES.forEach(({ id, label }) => select.add(new Option(label, id)));
+  select.value = LEAGUE_CORNER_ROUTINES.some(({ id }) => id === session.leagueCornerRoutine)
+    ? session.leagueCornerRoutine : "auto";
+  const hint = document.createElement("small");
+  hint.className = "muted-text";
+  hint.id = "matchdayCornerRoutineHint";
+  hint.textContent = "Gjelder denne kampen hvis vi får corner. Låses ved avspark.";
+  select.addEventListener("change", () => {
+    const active = state.matchday?.session;
+    if (active?.id !== session.id) return;
+    const next = applyLeagueCornerRoutine(active, select.value);
+    if (next === active) return;
+    state.matchday.session = next;
+    saveMatchdayState();
+    if (state.modeEnvelope) {
+      state.modeEnvelope.sessions[state.modeEnvelope.activeMode] = captureModeSession(state);
+      try { state.modeEnvelope = persistModeEnvelope(localStorage, state.modeEnvelope); } catch (_) { /* memory-only */ }
+    }
+  });
+  field.append(label, select, hint);
+  parent.append(field);
+}
+
 function appendMatchMarkingControl(parent, session) {
   if (session?.causalDefensiveMarkingSystemVersion !== 1 || session.phase === "resolved") return;
   const field = document.createElement("p");

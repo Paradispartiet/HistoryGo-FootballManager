@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { visibleMatchLog, visibleMatchScore } from "../src/ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, createMatchPitchHighlights, createMatchPitchHighlight, createPlayedTacticalPeriods, createLatestPlayedTacticalPeriods } from "../src/ui/manager-matchday-presentation.js";
 import { createMatchdaySceneModel } from "../src/ui/manager-matchday-presentation.js";
 
 let failures = 0;
@@ -30,6 +30,56 @@ assert.deepEqual(visibleMatchScore({ phase: "resolved", score: replay.score }), 
 assert.deepEqual(visibleMatchScore({ outcome: "win", score: replay.score }), replay.score);
 assert.equal(JSON.stringify(replay), originalReplay, "Replayvisningen endrer ikke motorens fasit");
 
+const highlights = Object.freeze([
+  Object.freeze({ minute: 4, type: "chance", side: "against", detail: "Redning" }),
+  Object.freeze({ minute: 7, type: "goal", side: "for", scorer: "Carlo Holse", quality: .31, scoreAfter: { for: 1, against: 0 },
+    tacticalMoment: { label: "Gjennombrudd", side: "for", cause: "Kantspill åpnet rom.", steps: [
+      { action: "Snu spillet", result: "available" }, { action: "Innlegg", result: "blocked" },
+      { action: "Oppfølging", result: "not_reached" }
+    ] } }),
+  Object.freeze({ minute: 9, type: "decision", side: "for", detail: "Angrip bredere" }),
+  Object.freeze({ minute: 12, type: "chance", side: "against", detail: "Utenfor" })
+]);
+const pitchAt = (liveMinute) => createMatchPitchHighlight({ phase: "event_1", liveMinute, minuteLog: highlights });
+assert.equal(pitchAt(3), null, "Ikke vis fremtidige sjanser");
+assert.deepEqual(pitchAt(4), { minute: 4, type: "chance", side: "against", label: "Sjanse imot", detail: "Redning", xg: null, score: "", tacticalLabel: "", tacticalCause: "", tacticalSteps: [] });
+assert.deepEqual(pitchAt(7), { minute: 7, type: "goal", side: "for", label: "Mål for oss", detail: "Carlo Holse", xg: .31, score: "1–0",
+  tacticalLabel: "Gjennombrudd", tacticalCause: "Kantspill åpnet rom.",
+  tacticalSteps: [{ action: "Snu spillet", stopped: false }, { action: "Innlegg", stopped: true }] });
+assert.deepEqual(pitchAt(11), pitchAt(7), "Beslutning er ikke et nytt skudd");
+assert.equal(pitchAt(12).side, "against");
+const sameMinute = { minute: 7, type: "chance", side: "against", detail: "Stolpeskudd",
+  tacticalMoment: { label: "Ikke samme side", side: "for" } };
+const allHighlights = createMatchPitchHighlights({ phase: "resolved", minuteLog: [...highlights, sameMinute] });
+assert.deepEqual(allHighlights.map(e => e.minute), [4, 7, 7, 12]);
+assert.equal(allHighlights[2].detail, "Stolpeskudd");
+assert.equal(allHighlights[2].tacticalLabel, "");
+assert.deepEqual(createMatchPitchHighlights({ phase: "event_1", liveMinute: 7, minuteLog: highlights }),
+  allHighlights.slice(0, 2));
+assert.equal(createMatchPitchHighlight({ liveMinute: 90 }), null, "Eldre lagringer uten logg får ingen oppdiktede hendelser");
+
+const tacticalTimeline = [
+  { range: { from: 1, to: 22 }, tacticalPhase: { situation: "opponent_set_piece", side: null,
+    cause: "Motstanderens dødball er klarert." }, chances: 0 },
+  { range: { from: 23, to: 45 }, tacticalPhase: { situation: "high_press_vs_build_up",
+    cause: "Press før balltap.", transition: { cause: "Restforsvaret stanser kontringen." } }, chances: 0 }
+];
+assert.deepEqual(createPlayedTacticalPeriods({ timeline: tacticalTimeline, liveMinute: 21 }), []);
+assert.deepEqual(createPlayedTacticalPeriods({ timeline: tacticalTimeline, liveMinute: 22 }),
+  [{ from: 1, to: 22, label: "Dødball imot", cause: "Motstanderens dødball er klarert." }]);
+assert.equal(createPlayedTacticalPeriods({ timeline: tacticalTimeline, liveMinute: 44 }).length, 1);
+assert.deepEqual(createPlayedTacticalPeriods({ timeline: tacticalTimeline, phase: "resolved" }).at(-1),
+  { from: 23, to: 45, label: "Omstilling etter balltap", cause: "Restforsvaret stanser kontringen." });
+assert.deepEqual(createPlayedTacticalPeriods({ timeline: [null], phase: "resolved" }), []);
+const latest = (minute) => createLatestPlayedTacticalPeriods({ timeline: tacticalTimeline, liveMinute: minute });
+assert.deepEqual(latest(21), []);
+assert.deepEqual(latest(23), latest(22));
+assert.deepEqual(latest(44), latest(22));
+assert.equal(latest(45).length, 1);
+assert.equal(latest(45)[0].label, "Omstilling etter balltap");
+assert.deepEqual(latest(46), latest(45));
+
+
 const common = {
   teamName: "Bislett FK",
   opponentBrief: "Viking · Eliteserien · Runde 4",
@@ -53,6 +103,13 @@ const blocked = createMatchdaySceneModel({
     blockers: [{ code: "training", message: "Velg treningsprogram.", target: "trening" }]
   }
 });
+
+const noOpponentAnalysis = createMatchdaySceneModel({
+  ...common,
+  readiness: { blockers: [{ code: "opponent_analysis_missing", target: "board" }] }
+});
+assert.equal(noOpponentAnalysis.primaryTarget, "opponent_analysis");
+assert.equal(noOpponentAnalysis.primaryAction, "Åpne motstanderanalysen");
 
 const ready = createMatchdaySceneModel({
   ...common,

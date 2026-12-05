@@ -589,3 +589,127 @@
 .matchday-scene-decision-jump:hover {
   background: rgba(38, 94, 165, 0.55);
 }
+
+/* Live broadcast board. The highlight marks a goal end, not tracking data. */
+.match-flow-pitch {
+  display: grid;
+  gap: .55rem;
+  margin: .5rem 0 .85rem;
+  min-width: 0;
+}
+
+.match-flow-pitch svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 22rem;
+  color: #d6ede0;
+  background: #12392f;
+  border-radius: .75rem;
+}
+
+.match-pitch-turf { fill: #1a5341; }
+.match-pitch-stripes { fill: #def4e5; opacity: .065; }
+.match-pitch-lines { fill: none; stroke: currentColor; stroke-width: 1.7; opacity: .85; }
+.match-pitch-own-end, .match-pitch-away-end, .match-pitch-marker { opacity: 0; }
+.match-pitch-own-end { fill: #ffc4a4; }
+.match-pitch-away-end { fill: #b9ffcc; }
+.match-pitch-marker { stroke-width: 4; stroke-linecap: round; fill: none; }
+.match-pitch-marker-own { stroke: #ffd2b9; }
+.match-pitch-marker-away { stroke: #c7ffd0; }
+
+.match-flow-pitch[data-highlight-side="against"] .match-pitch-own-end,
+.match-flow-pitch[data-highlight-side="for"] .match-pitch-away-end { opacity: .16; }
+.match-flow-pitch[data-highlight-side="against"] .match-pitch-marker-own,
+.match-flow-pitch[data-highlight-side="for"] .match-pitch-marker-away { opacity: 1; }
+.match-flow-pitch[data-highlight-type="goal"][data-highlight-side="against"] .match-pitch-own-end,
+.match-flow-pitch[data-highlight-type="goal"][data-highlight-side="for"] .match-pitch-away-end { opacity: .28; }
+
+.match-pitch-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  font-size: .77rem;
+  color: #c8d9e4;
+}
+
+.match-flow-pitch figcaption {
+  display: grid;
+  gap: .22rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.match-flow-pitch figcaption small {
+  color: #c8d9e4;
+  font-size: .78rem;
+  line-height: 1.4;
+}
+
+.matchday-live-view .matchday-scoreboard .matchday-score {
+  font-size: clamp(1.15rem, 4vw, 2.4rem);
+  overflow-wrap: anywhere;
+}
+
+.matchday-live-view > .matchday-live-controls button { min-height: 44px; }
+
+.match-pitch-tactical {
+  border-inline-start: 3px solid #8ee5bf;
+  padding: .35rem .65rem;
+  background: rgba(12, 44, 35, .66);
+  border-radius: .2rem .45rem .45rem .2rem;
+}
+
+.match-pitch-tactical p { margin: .25rem 0 0; font-size: .85rem; }
+.match-pitch-steps { margin: .4rem 0 0; padding-inline-start: 1.2rem; }
+.match-pitch-steps li + li { margin-top: .25rem; }
+
+.match-pitch-replay {
+  padding: .55rem .8rem;
+  border: 1px solid #41675b;
+  border-radius: .75rem;
+  min-width: 0;
+}
+
+.match-pitch-replay > summary {
+  align-content: center;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.match-pitch-picker {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+  font-size: .85rem;
+}
+
+.match-pitch-picker select {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  border: 1px solid #547d70;
+  border-radius: .4rem;
+  padding: .4rem .55rem;
+  background: #16332d;
+  color: #f3fff9;
+  font: inherit;
+}
+
+.match-pitch-replay :is(select, summary):focus-visible {
+  outline: 2px solid #99eec9;
+  outline-offset: 3px;
+}
+
+.match-pitch-period { margin-block: .4rem; }
+.match-pitch-period small { color: #c8d9e4; font-size: .76rem; }
+
+.matchday-corner-routine {
+  margin-block: .65rem;
+}
+
+.matchday-corner-routine select {
+  min-height: 44px;
+  max-width: 100%;
+}

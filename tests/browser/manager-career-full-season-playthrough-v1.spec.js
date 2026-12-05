@@ -1176,7 +1176,6 @@ async function startSeasonFromOnboarding(page) {
 
 async function openCurrentOpponentAnalysis(page, choiceIndex = 0) {
   await page.locator('.main-nav [role="tab"][data-tab-target="dashboard"]').click();
-  await expect(page.locator('[data-tab-section="calendar"]')).toBeVisible();
   await page.locator('.app-subtab[data-tab-target="board"]').click();
   await expect(page.locator("#managerClubOrganization")).toBeVisible();
   await page.locator('[data-club-room="analysis"]').click();
@@ -1202,9 +1201,15 @@ async function openCurrentOpponentAnalysis(page, choiceIndex = 0) {
   await expect(page.locator("#managerClubRoomDrawer")).toBeHidden();
 }
 
-async function advanceClubWeek(page, expectedPhase) {
+async function openCareerCalendar(page) {
   await page.locator('.main-nav [role="tab"][data-tab-target="dashboard"]').click();
+  // Dashboard opens Hjem, not Kalender. Drive the same visible subtab as a manager.
+  await page.locator('.app-subtab[data-tab-target="calendar"]').click();
   await expect(page.locator('[data-tab-section="calendar"]')).toBeVisible();
+}
+
+async function advanceClubWeek(page, expectedPhase) {
+  await openCareerCalendar(page);
 
   const advance = page.locator("#managerCalendarAdvancePhase");
   await expect(advance).toBeVisible();
@@ -1214,8 +1219,7 @@ async function advanceClubWeek(page, expectedPhase) {
 }
 
 async function inspectCurrentCalendarMessages(page, { openFirst = false } = {}) {
-  await page.locator('.main-nav [role="tab"][data-tab-target="dashboard"]').click();
-  await expect(page.locator('[data-tab-section="calendar"]')).toBeVisible();
+  await openCareerCalendar(page);
 
   const messages = [];
   let openedMessageId = null;
@@ -1917,8 +1921,7 @@ test("blank Rosenborg-save spiller full sesong med varierte valg og går canonic
   await expect(page.locator("#seasonReviewPanel")).toBeHidden();
   await expect(page.locator("#startNewLeagueSeasonButton")).toBeHidden();
 
-  await page.locator('.main-nav [role="tab"][data-tab-target="dashboard"]').click();
-  await expect(page.locator('[data-tab-section="calendar"]')).toBeVisible();
+  await openCareerCalendar(page);
   await expect(page.locator("#nextActionPrimary")).toBeEnabled();
 
   // Sesongskiftet er først bevist når den nye sesongen faktisk kan brukes.
