@@ -425,3 +425,44 @@ const stretchPeriod=advanceMatchClock(stretchFixture({})).timeline[0];
 assert.equal(stretchPeriod.tacticalPhase?.evidence?.decoyThirdMan?.movement?.kind,"stretch_meet");
 assert.equal(stretchPeriod.tacticalXg,undefined);
 console.log("OK: stretch–meet, separate actors, timing, existing lane penalty and clock");
+
+
+// Sweeping space: leaving an area, moving the marker, and arriving in the
+// cleared pocket are distinct events. No new probability gate or xG award.
+const sweepCue={...decoyCue,movement:"sweep_space",vacatedZone:"central_pocket",decoyDestination:"left_halfspace",
+  exitSeconds:1,markerExitSeconds:2,entrySeconds:3,receiptSeconds:4,coverArrivalSeconds:5};
+const sweepRun=(patch={},draw=0)=>resolve(decoyFixture({...sweepCue,...patch}),draw);
+const sweepOpen=sweepRun(),sweepLate=sweepRun({coverArrivalSeconds:4});
+assert.equal(sweepOpen.evidence.decoyThirdMan.movement.kind,"sweep_space");
+assert.equal(sweepOpen.evidence.decoyThirdMan.movement.cleared,true);
+assert.equal(sweepOpen.evidence.decoyThirdMan.laneOpened,true);
+assert.equal(sweepLate.evidence.decoyThirdMan.movement.cleared,true);
+assert.equal(sweepLate.evidence.decoyThirdMan.laneOpened,false);
+assert.equal(sweepOpen.probability,opened.probability);
+assert.equal(sweepLate.probability,covered.probability);
+assert.equal(sweepOpen.xgDeltaFor,sweepLate.xgDeltaFor);
+assert.equal(sweepOpen.xgDeltaAgainst,sweepLate.xgDeltaAgainst);
+assert.equal(sweepRun({decoyDestination:"right_halfspace"}).probability,sweepOpen.probability);
+for(const patch of [{entrySeconds:1},{entrySeconds:5},{markerExitSeconds:5},{remainingLane:"covered"},
+  {markerResponse:"holds",markerExitSeconds:null,remainingLane:"covered"}]){
+  const phase=sweepRun(patch);
+  assert.equal(phase.evidence.decoyThirdMan.laneOpened,false);
+  assert.equal(phase.probability,sweepLate.probability);
+}
+const sweepThreshold=(sweepOpen.probability+sweepLate.probability)/2;
+assert.equal(sweepRun({},sweepThreshold).status,"breakthrough");
+assert.equal(sweepRun({coverArrivalSeconds:4},sweepThreshold).status,"repelled");
+assert.equal(sweepRun({},.99).xgDeltaFor,0);
+for(const patch of [{vacatedZone:"unknown"},{decoyDestination:"central_pocket"},{exitSeconds:3},
+  {receiptSeconds:0},{markerExitSeconds:null},{entrySeconds:NaN},{coverArrivalSeconds:21},
+  {markerResponse:"holds",remainingLane:"covered"},{period:1},{runnerId:"player_5"}]){
+  assert.deepEqual(sweepRun(patch),oldDecoy);
+}
+let sweepDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(decoyFixture(sweepCue),{rng:()=>{sweepDraws++;return 0;}}),sweepOpen);
+assert.equal(sweepDraws,1);
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(decoyFixture(sweepCue))),0),sweepOpen);
+const sweepPeriod=advanceMatchClock(decoyFixture(sweepCue)).timeline[0];
+assert.equal(sweepPeriod.tacticalPhase?.evidence?.decoyThirdMan?.movement?.kind,"sweep_space");
+assert.equal(sweepPeriod.tacticalXg,undefined);
+console.log("OK: sweep space, marker exit, replacement timing, remaining cover and clock");
