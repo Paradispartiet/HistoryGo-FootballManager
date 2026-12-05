@@ -1958,6 +1958,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalCompactBlockVersion: 1,
     // New matches can respond to a prior simulated central attack with a compatible width unit.
     causalWidthRestorationVersion: 1,
+    causalHalfspaceResponseVersion: 1,
     // Only new matches opt in to pre-chance pressing/escape sequences.
     causalPressingVersion: 1,
     causalFirstDefenderDecisionVersion: 1,
