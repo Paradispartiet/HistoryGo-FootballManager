@@ -680,3 +680,52 @@ assert.equal(v2Clock.tacticalSpace.version,2);
 assert.equal(v2Clock.tacticalSpace.targetCorridor,"left_wide");
 assert.equal(v2Clock.tacticalXg,undefined);
 console.log("OK: local space V2, attacker arrivals, core pair, numerical recovery and corridor account");
+
+
+// Coordination: the existing local cover gate is relieved only when a
+// compatible progressive pass is available. A support preference is not a
+// second simulated event or proof of retained possession.
+const passCue={basis:"authored_scenario",evidence:"supported",ballCarrierId:"player_6",receiverId:"player_8",
+  releaseSeconds:2,runStartSeconds:1,orientation:"forward",pressure:"free",footLane:"open",spaceLane:"open",supportLane:"covered"};
+const passFixture=(p={},patch={})=>({...v2Fixture({...patch,passWindow:{...passCue,...p}}),causalLocalPassVersion:1});
+const passRun=(p={},patch={},draw=0)=>resolve(passFixture(p,patch),draw);
+const passSpace=passRun(),passFoot=passRun({releaseSeconds:3});
+assert.equal(passSpace.evidence.localWideOverload.passWindow.choice,"into_space");
+assert.equal(passFoot.evidence.localWideOverload.passWindow.choice,"to_feet");
+assert.equal(passSpace.probability,v2Early.probability);
+assert.equal(passFoot.probability,v2Early.probability);
+const passHard=passRun({pressure:"hard"}),passBack=passRun({orientation:"backwards"});
+assert.equal(passHard.evidence.localWideOverload.passWindow.choice,"no_coordinated_pass");
+assert.equal(passHard.probability,v2Late.probability);
+assert.equal(passBack.probability,v2Late.probability);
+assert.equal(passRun({runStartSeconds:2.5}).probability,v2Late.probability);
+assert.equal(passRun({spaceLane:"covered"}).probability,v2Late.probability);
+assert.equal(passRun({releaseSeconds:3,footLane:"covered"}).probability,v2Late.probability);
+assert.equal(passRun({pressure:"light",orientation:"sideways"}).probability,v2Early.probability);
+assert.equal(passRun({}, {remainingLane:"covered"}).probability,v2Late.probability);
+assert.equal(passRun({}, {defenders:onTime.evidence.localWideOverload.defenders}).probability,v2Late.probability);
+const passSupport=passRun({pressure:"hard",supportLane:"open"},{attackerIds:third,
+  attackerArrivals:[...v2Arrivals,{playerId:"player_3",arrivalSeconds:1}]});
+assert.equal(passSupport.evidence.localWideOverload.passWindow.choice,"support_preferred");
+assert.equal(passSupport.evidence.localWideOverload.passWindow.supportId,"player_3");
+assert.equal(passSupport.evidence.localWideOverload.coverPenalty,.18);
+assert.equal(passRun({pressure:"hard",supportLane:"open"}).evidence.localWideOverload.passWindow.choice,"no_coordinated_pass");
+assert.equal(passRun({}, {attackerArrivals:[{...v2Arrivals[0],arrivalSeconds:3},v2Arrivals[1]]}).evidence.localWideOverload.passWindow.carrierReady,false);
+assert.equal(passSpace.xgDeltaFor,passHard.xgDeltaFor);
+assert.equal(passSpace.xgDeltaAgainst,passHard.xgDeltaAgainst);
+for(const p of [{evidence:"unknown"},{releaseSeconds:4},{runStartSeconds:5},{receiverId:"player_2"},{pressure:"unknown"}]){
+  assert.deepEqual(passRun(p),noLocal);
+}
+assert.deepEqual(passRun({}, {attackerArrivals:undefined}),noLocal);
+assert.deepEqual(resolve({...passFixture(),causalLocalPassVersion:undefined},0),v2Early);
+const passAccount=resolveTacticalSpace(passFixture(),passSpace);
+assert.deepEqual(passAccount.corridors.find(c=>c.id==="left_wide").localNumbers.passWindow,passSpace.evidence.localWideOverload.passWindow);
+assert.equal(resolveTacticalSpace(passFixture(),{...passSpace,evidence:{...passSpace.evidence,localWideOverload:{...passSpace.evidence.localWideOverload,passWindow:{...passSpace.evidence.localWideOverload.passWindow,choice:"to_feet"}}}}),null);
+let passDraws=0;
+assert.deepEqual(resolveCompactBlockAttack(passFixture(),{rng:()=>{passDraws++;return 0;}}),passSpace);
+assert.equal(passDraws,1);
+assert.deepEqual(resolveTacticalSpace(JSON.parse(JSON.stringify(passFixture())),JSON.parse(JSON.stringify(passSpace))),passAccount);
+const passClock=advanceMatchClock(passFixture()).timeline[0];
+assert.equal(passClock.tacticalSpace.corridors.find(c=>c.id==="left_wide").localNumbers.passWindow.choice,"into_space");
+assert.equal(passClock.tacticalXg,undefined);
+console.log("OK: local pass coordination, timing, pressure, existing cover gate and clock");
