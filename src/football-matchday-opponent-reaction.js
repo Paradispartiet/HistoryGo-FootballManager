@@ -68,6 +68,139 @@ function collectiveCover(c,options){
   return {resolved,units:resolvedUnits,handoffs};
 }
 
+// V3: moving aggregate screening bands, NOT individual player positions.
+// x is left-to-right, y increases toward the opponent goal. Continuous
+// coverage inside each band is an explicit scenario assumption.
+export function resolveOpponentFormationGeometry(c,options){
+  const g=c.formationGeometry;
+  if(g?.basis!=="authored_screening_bands"||g.evidence!=="supported"||
+    g.coordinateFrame!=="own_goal_y0_left_x0"||
+    !finite(g.pitchWidth)||g.pitchWidth<45||g.pitchWidth>90||
+    !finite(g.pitchLength)||g.pitchLength<90||g.pitchLength>120||
+    !time(g.shiftEndSeconds)||g.shiftEndSeconds<=0||
+    !Array.isArray(g.lines)||g.lines.length!==2||
+    !["midfield","defence"].every(id=>g.lines.some(l=>l?.id===id))||
+    !Array.isArray(g.targets)||g.targets.length!==options.length||
+    new Set(g.targets.map(t=>t?.choice)).size!==options.length)return null;
+  const point=p=>finite(p?.x)&&p.x>=0&&p.x<=g.pitchWidth&&
+    finite(p.y)&&p.y>=0&&p.y<=g.pitchLength;
+  if(!point(g.carrier))return null;
+  const band=b=>finite(b?.left)&&finite(b.right)&&finite(b.y)&&
+    b.left>=0&&b.right<=g.pitchWidth&&b.left<b.right&&b.y>=0&&b.y<=g.pitchLength;
+  if(g.lines.some(l=>!band(l.start)||!band(l.end)||!finite(l.halfDepth)||
+    l.halfDepth<=0||l.halfDepth>5||
+    [l.start,l.end].some(b=>b.y-l.halfDepth<0||b.y+l.halfDepth>g.pitchLength)))return null;
+  const mid=g.lines.find(l=>l.id==="midfield"),def=g.lines.find(l=>l.id==="defence");
+  if(["start","end"].some(k=>mid[k].y+mid.halfDepth>=def[k].y-def.halfDepth))return null;
+  const at=(l,t)=>{
+    const q=Math.min(1,Math.max(0,t/g.shiftEndSeconds));
+    return Object.fromEntries(["left","right","y"].map(k=>[k,l.start[k]+(l.end[k]-l.start[k])*q]));
+  };
+  // Intersect four linear inequalities on a normalized time interval.
+  // Splitting at shift completion keeps each interval exactly linear.
+  const intersects=(a,b)=>{
+    let lo=0,hi=1;
+    for(let i=0;i<a.length;i++){
+      if(a[i]<0&&b[i]<0)return false;
+      if(a[i]<0)lo=Math.max(lo,-a[i]/(b[i]-a[i]));
+      else if(b[i]<0)hi=Math.min(hi,a[i]/(a[i]-b[i]));
+    }
+    return lo<=hi;
+  };
+  const evaluated=[];
+  for(const o of options){
+    const target=g.targets.find(t=>t?.choice===o.choice);
+    if(!target||target.receiverId!==o.receiverId||!point(target))return null;
+    const start=o.receptionSeconds-o.flightSeconds,end=o.receptionSeconds;
+    // A left/right wide target must actually be in its corresponding
+    // outside fifth. Central/depth/support are not inferred from x alone.
+    if((o.lane==="left_wide"&&target.x>g.pitchWidth/5)||
+      (o.lane==="right_wide"&&target.x<g.pitchWidth*4/5))return null;
+    const cuts=[start,...(g.shiftEndSeconds>start&&g.shiftEndSeconds<end?[g.shiftEndSeconds]:[]),end];
+    const screeningLineIds=g.lines.filter(l=>{
+      const values=t=>{
+        const q=(t-start)/(end-start);
+        const x=g.carrier.x+(target.x-g.carrier.x)*q,y=g.carrier.y+(target.y-g.carrier.y)*q;
+        const b=at(l,t);
+        return [x-b.left,b.right-x,y-b.y+l.halfDepth,b.y+l.halfDepth-y];
+      };
+      return cuts.slice(1).some((t,i)=>intersects(values(cuts[i]),values(t)));
+    }).map(l=>l.id);
+    evaluated.push({choice:o.choice,receiverId:o.receiverId,
+      target:{x:target.x,y:target.y},screeningLineIds,screened:screeningLineIds.length>0});
+  }
+  const shape=t=>{
+    const m=at(mid,t),d=at(def,t);
+    return {seconds:t,midfieldWidth:m.right-m.left,defenceWidth:d.right-d.left,
+      midfieldCentreX:(m.left+m.right)/2,defenceCentreX:(d.left+d.right)/2,
+      lineGap:d.y-m.y,unscreenedInterlineGap:d.y-def.halfDepth-m.y-mid.halfDepth};
+  };
+  return {basis:"simulated_aggregate_screening_bands_not_tracking",
+    shiftEndSeconds:g.shiftEndSeconds,start:shape(0),release:shape(c.releaseSeconds),
+    end:shape(g.shiftEndSeconds),options:evaluated,extraRandomDraws:0};
+}
+
+// V4: a bounded tactical memory, based on two consecutive completed,
+// successful, evidence-qualified passes in the SAME plan. Never learn
+// from a guessed fallback, a retained ball, an attempted/failed pass or
+// an advisory alone. Scenario policy is explicit, not learned statistics.
+function adaptOpponentFormation(session,c,options,baseline){
+  const policy=c.adaptationPolicy,g=c.formationGeometry;
+  if(session.causalOpponentTacticalMemoryVersion!==1||
+    policy?.basis!=="authored_adaptation_policy"||policy.evidence!=="supported"||
+    !finite(policy.maxShiftMeters)||policy.maxShiftMeters<=0||policy.maxShiftMeters>15||
+    !finite(policy.maxGapReductionMeters)||policy.maxGapReductionMeters<0||policy.maxGapReductionMeters>8||
+    !baseline)return null;
+  const timeline=session.timeline,period=Array.isArray(timeline)?timeline.length:0;
+  if(period<2)return null;
+  const observations=[];
+  for(const index of [period-2,period-1]){
+    const p=timeline[index],phase=p?.tacticalPhase,m=phase?.evidence?.meetingForward,s=m?.spatialChoice,r=s?.opponentReaction;
+    if(p?.segment!==index||!finite(p.expectedGoals?.for)||!finite(p.expectedGoals?.against)||
+      p.expectedGoals.for<0||p.expectedGoals.against<0||
+      phase?.situation!=="high_press_vs_build_up"||phase.status!=="breakthrough"||phase.side!=="for"||
+      phase.planId!==c.planId||phase.route!=="third_man"||s?.period!==index||s.planId!==c.planId||
+      !["kept","changed"].includes(s.status)||s.selectedChoice!==m.choice||
+      s.basis!=="generated_cover_reaction_windows_not_tracking"||
+      !["simulated_abstract_cover_reaction_not_tracking","simulated_collective_cover_reaction_not_tracking"].includes(r?.basis)||
+      r.period!==index||r.planId!==c.planId||r.carrierId!==m.forwardId||
+      !Array.isArray(s.considered)||!Array.isArray(r.options)||
+      !["central_layoff","wide_layoff","turn_and_release"].includes(m.choice))return null;
+    const choice=s.considered.filter(o=>o.choice===m.choice&&o.receiverId===m.receiverId&&o.available===true&&o.lane==="open");
+    const lanes=r.options.filter(o=>o.choice===m.choice&&o.receiverId===m.receiverId&&o.laneState==="open");
+    if(choice.length!==1||lanes.length!==1||!LANES.includes(lanes[0].lane))return null;
+    observations.push({segment:index,choice:m.choice,lane:lanes[0].lane,receiverId:m.receiverId});
+  }
+  const [first,last]=observations;
+  if(first.choice!==last.choice||first.lane!==last.lane)return null;
+  const option=options.find(o=>o.choice===last.choice&&o.lane===last.lane);
+  const target=option&&g.targets.find(t=>t.choice===option.choice&&t.receiverId===option.receiverId);
+  if(!target)return null;
+  // Redirect both end bands toward the currently eligible reception target.
+  // Keep widths, pitch bounds and initial geometry; move only future endpoints.
+  // Bring defence toward midfield without overlapping screening bands.
+  const mid=g.lines.find(l=>l.id==="midfield"),def=g.lines.find(l=>l.id==="defence");
+  const gap=def.end.y-def.halfDepth-mid.end.y-mid.halfDepth;
+  const reduction=Math.min(policy.maxGapReductionMeters,Math.max(0,gap-1));
+  const shifts=[];
+  const lines=g.lines.map(l=>{
+    const centre=(l.end.left+l.end.right)/2;
+    const dx=Math.max(-l.end.left,-policy.maxShiftMeters,
+      Math.min(g.pitchWidth-l.end.right,policy.maxShiftMeters,target.x-centre));
+    shifts.push({lineId:l.id,shiftMeters:dx,depthChangeMeters:l.id==="defence"?-reduction:0});
+    return {...l,end:{left:l.end.left+dx,right:l.end.right+dx,
+      y:l.end.y-(l.id==="defence"?reduction:0)}};
+  });
+  if(shifts.every(s=>s.shiftMeters===0&&s.depthChangeMeters===0))return null;
+  const adjusted=resolveOpponentFormationGeometry({...c,formationGeometry:{...g,lines}},options);
+  if(!adjusted)return null;
+  return {geometry:adjusted,evidence:{basis:"completed_simulated_pass_memory_not_tracking",
+    observedSegments:observations.map(o=>o.segment),observations,priorityLane:last.lane,
+    priorityChoice:last.choice,targetReceiverId:option.receiverId,
+    shifts,gapReductionMeters:reduction,baselineEnd:baseline.end,adjustedEnd:adjusted.end,
+    extraRandomDraws:0,scoring:"existing_execution_only"}};
+}
+
 export function resolveOpponentReactionWindows(session,forward,alternatives){
   const shape=session?.opponent?.tacticalBehaviour,c=shape?.ownOpponentReaction;
   const period=Array.isArray(session?.timeline)?session.timeline.length:0;
@@ -103,11 +236,22 @@ export function resolveOpponentReactionWindows(session,forward,alternatives){
   if(collective){
     const result=collectiveCover(c,options);
     if(!result)return null;
+    const baselineGeometry=session.causalOpponentFormationGeometryVersion===1&&c.formationGeometry!=null
+      ?resolveOpponentFormationGeometry(c,options):null;
+    const adaptation=adaptOpponentFormation(session,c,options,baselineGeometry);
+    const geometry=adaptation?.geometry??baselineGeometry;
+    if(geometry)result.resolved=result.resolved.map(o=>{
+      const g=geometry.options.find(v=>v.choice===o.choice);
+      return {...o,screeningLineIds:g.screeningLineIds,formationScreened:g.screened,
+        laneState:g.screened?"covered":o.laneState};
+    });
     return {cue:{basis:"authored_scenario",evidence:"supported",period,planId,
       carrierId:c.carrierId,orientation:c.orientation,pressure:c.pressure,releaseSeconds:c.releaseSeconds,
       windows:result.resolved.map(o=>({choice:o.choice,receiverId:o.receiverId,lane:o.laneState,
         arrivalSeconds:o.receptionSeconds,deadlineSeconds:o.deadlineSeconds}))},
-      evidence:{basis:"simulated_collective_cover_reaction_not_tracking",version:2,period,planId,
+      evidence:{basis:"simulated_collective_cover_reaction_not_tracking",version:adaptation?4:geometry?3:2,period,planId,
+        ...(adaptation?{tacticalMemory:adaptation.evidence}:{}),
+        ...(geometry?{formationGeometry:geometry}:{}),
         carrierId:c.carrierId,units:result.units,handoffs:result.handoffs,
         staticCoveredLanes:c.staticCoveredLanes.slice(),options:result.resolved,
         extraRandomDraws:0,scoring:"existing_execution_only"}};
