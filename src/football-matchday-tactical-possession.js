@@ -214,13 +214,20 @@ function resolveLocalTacticalSpace(session,phase,segment){
       JSON.stringify(o.readyAttackerIds)!==JSON.stringify(readyIds)||
       JSON.stringify(o.lateAttackerIds)!==JSON.stringify(ids.filter(id=>!readyIds.includes(id))))return null;
   }
+  const authoredPass=session.opponent?.tacticalBehaviour?.ownLocalWideOverload?.passWindow;
+  let passWindow=null;
+  if(session.causalLocalPassVersion===1&&authoredPass!=null){
+    if(!arrivals)return null;
+    passWindow=resolveLocalPassWindow(authoredPass,arrivals,{...r,players:support},o.deadlineSeconds);
+    if(!passWindow||JSON.stringify(passWindow)!==JSON.stringify(o.passWindow))return null;
+  }else if(o.passWindow!=null)return null;
   const readyDefs=defs.filter(d=>d.arrivalSeconds<=o.deadlineSeconds);
   const diff=readyIds.length-readyDefs.length;
   const state=diff>0?"overload":diff===0?"balanced":"underload";
   if(o.attackers!==readyIds.length||o.readyDefenders!==readyDefs.length||
     o.initialDefenders!==defs.filter(d=>d.arrivalSeconds===0).length||
     o.lateDefenders!==defs.length-readyDefs.length||o.numericalState!==state||
-    o.coverPenalty!==(diff>0&&corePairReady&&o.remainingLane==="open"?0.09:0.18))return null;
+    o.coverPenalty!==(diff>0&&corePairReady&&o.remainingLane==="open"&&(!passWindow||passWindow.progressive)?0.09:0.18))return null;
   const targetCorridor=o.flank+"_wide";
   const localNumbers={basis:o.basis,deadlineSeconds:o.deadlineSeconds,
     plannedAttackerIds:ids.slice(),readyAttackerIds:readyIds.slice(),lateAttackerIds:ids.filter(id=>!readyIds.includes(id)),
@@ -228,7 +235,8 @@ function resolveLocalTacticalSpace(session,phase,segment){
     readyDefenderScenarioIds:readyDefs.map(d=>d.scenarioId),
     lateDefenderScenarioIds:defs.filter(d=>d.arrivalSeconds>o.deadlineSeconds).map(d=>d.scenarioId),
     defenderArrivals:defs.map(d=>({...d})),attackers:readyIds.length,defenders:readyDefs.length,
-    difference:diff,numericalState:state,corePairReady,remainingLane:o.remainingLane,coverPenalty:o.coverPenalty};
+    difference:diff,numericalState:state,corePairReady,remainingLane:o.remainingLane,coverPenalty:o.coverPenalty,
+    ...(passWindow?{passWindow}: {})};
   const corridors=["left_wide","left_halfspace","central","right_halfspace","right_wide"];
   return {version:2,basis:"simulated_corridor_assignments_not_tracking",segment,planId:phase.planId,
     sourceSegment:null,targetCorridor,outcome:phase.status,physicalSpaceKnown:false,
@@ -239,4 +247,33 @@ function resolveLocalTacticalSpace(session,phase,segment){
     reservedDuties:{depthId:r.depthId,screenId:r.screenId},
     unassignedPlayerIds:lineup.filter(p=>!support.some(a=>a.playerId===p.playerId)).map(p=>p.playerId),
     extraRandomDraws:0,scoring:"existing_phase_only"};
+}
+
+// Fotballboka: coordinate release, body orientation and the receiving run.
+// Explicit scenario cues only; support preference is not a completed pass.
+export function resolveLocalPassWindow(cue,arrivals,responsibility,deadline){
+  if(cue?.basis!=="authored_scenario"||cue.evidence!=="supported"||
+    !Array.isArray(arrivals)||!finite(deadline)||deadline<=0||deadline>20||
+    cue.ballCarrierId!==responsibility?.outletId||cue.receiverId!==responsibility?.overlapId||
+    !["forward","sideways","backwards"].includes(cue.orientation)||
+    !["free","light","hard","duel"].includes(cue.pressure)||
+    ![cue.footLane,cue.spaceLane,cue.supportLane].every(x=>["open","covered"].includes(x))||
+    !finite(cue.releaseSeconds)||cue.releaseSeconds<0||cue.releaseSeconds>=deadline||
+    !finite(cue.runStartSeconds)||cue.runStartSeconds<0||cue.runStartSeconds>20)return null;
+  const arrival=id=>arrivals.find(a=>a.playerId===id)?.arrivalSeconds;
+  const carrier=arrival(cue.ballCarrierId),runner=arrival(cue.receiverId);
+  if(!finite(carrier)||!finite(runner)||cue.runStartSeconds>runner)return null;
+  const pivotId=responsibility.players?.[0]?.playerId;
+  const pivot=arrival(pivotId);
+  const carrierReady=carrier<=cue.releaseSeconds;
+  const forwardClimate=carrierReady&&["forward","sideways"].includes(cue.orientation)&&["free","light"].includes(cue.pressure);
+  const foot=forwardClimate&&runner<=cue.releaseSeconds&&cue.footLane==="open";
+  const space=forwardClimate&&cue.runStartSeconds<=cue.releaseSeconds&&runner>cue.releaseSeconds&&runner<=deadline&&cue.spaceLane==="open";
+  const support=carrierReady&&finite(pivot)&&pivot<=cue.releaseSeconds&&cue.supportLane==="open";
+  const choice=foot?"to_feet":space?"into_space":support?"support_preferred":"no_coordinated_pass";
+  return {basis:"authored_pass_window_not_tracking",ballCarrierId:cue.ballCarrierId,receiverId:cue.receiverId,
+    supportId:support?pivotId:null,releaseSeconds:cue.releaseSeconds,runStartSeconds:cue.runStartSeconds,
+    receiptDeadlineSeconds:deadline,receiverArrivalSeconds:runner,orientation:cue.orientation,pressure:cue.pressure,
+    footLane:cue.footLane,spaceLane:cue.spaceLane,supportLane:cue.supportLane,carrierReady,forwardClimate,
+    choice,progressive:foot||space,extraRandomDraws:0};
 }
