@@ -1,4 +1,5 @@
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
+import { resolveOpponentReactionWindows } from "./football-matchday-opponent-reaction.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
 // All numbers are explicit GAME-MODEL probabilities, not tracked match events.
 // Only existing role fit, available positions, tactical axes and opponent style
@@ -144,6 +145,53 @@ function buildUpProbability(players, metricValues, pressure, workload, coverPena
 // Football book: meeting_forward / build_up_patterns. Only when there is
 // an actual linking striker AND two distinct, role-suitable layoff options.
 // Never interpret missing cover as an available outlet. No extra RNG or xG.
+// Explicit current-period reception windows qualify EXISTING alternatives.
+// No new probability, tactical event or invented pass when all are closed.
+export function resolveSpaceChoice(session,forward,alternatives,preferred){
+  const reaction=resolveOpponentReactionWindows(session,forward,alternatives);
+  const cue=session?.opponent?.tacticalBehaviour?.ownSpaceChoice??reaction?.cue;
+  const planId=session?.activePlanSnapshot?.id||session?.tacticSnapshot?.id||session?.selectedTacticId;
+  const period=Array.isArray(session?.timeline)?session.timeline.length:0;
+  if(session?.causalAutonomousSpaceChoiceVersion!==1||
+    cue?.basis!=="authored_scenario"||cue.evidence!=="supported"||
+    cue.planId!==planId||cue.period!==period||cue.carrierId!==forward?.playerId||
+    !["forward","sideways","backwards"].includes(cue.orientation)||
+    !["free","light","hard"].includes(cue.pressure)||
+    !finite(cue.releaseSeconds)||cue.releaseSeconds<0||cue.releaseSeconds>20||
+    !Array.isArray(alternatives)||alternatives.length<2||
+    !Array.isArray(cue.windows)||cue.windows.length!==alternatives.length||
+    new Set(cue.windows.map(w=>w?.choice)).size!==alternatives.length)return null;
+  const considered=[];
+  for(const a of alternatives){
+    const w=cue.windows.find(w=>w?.choice===a.choice);
+    if(!w||w.receiverId!==a.receiver?.playerId||
+      !["open","covered"].includes(w.lane)||
+      ![w.arrivalSeconds,w.deadlineSeconds].every(v=>finite(v)&&v>=0&&v<=20)||
+      w.deadlineSeconds<=cue.releaseSeconds)return null;
+    const support=a.choice==="shield_and_recycle";
+    const timely=w.arrivalSeconds<=w.deadlineSeconds;
+    const orientationOK=support||cue.orientation!=="backwards";
+    const pressureOK=support||cue.pressure!=="hard";
+    const available=w.lane==="open"&&timely&&orientationOK&&pressureOK;
+    considered.push({choice:a.choice,receiverId:w.receiverId,lane:w.lane,
+      arrivalSeconds:w.arrivalSeconds,deadlineSeconds:w.deadlineSeconds,
+      probability:Math.round(a.probability*1000)/1000,available,
+      reason:w.lane!=="open"?"covered_lane":!timely?"late_receiver":!orientationOK?"orientation":!pressureOK?"pressure":"available"});
+  }
+  const eligible=alternatives.filter(a=>considered.some(c=>c.choice===a.choice&&c.available));
+  // Preserve the existing retention objective if its option remains viable;
+  // otherwise compare the same pre-existing execution probabilities.
+  const selected=eligible.includes(preferred)?preferred:
+    eligible.slice().sort((a,b)=>b.probability-a.probability)[0]||null;
+  return {selected,evidence:{basis:reaction?"generated_cover_reaction_windows_not_tracking":"authored_pre_pass_windows_not_tracking",
+    ...(reaction?{opponentReaction:reaction.evidence}:{}),
+    period,planId,carrierId:cue.carrierId,orientation:cue.orientation,pressure:cue.pressure,
+    releaseSeconds:cue.releaseSeconds,considered,previousChoice:preferred.choice,
+    selectedChoice:selected?.choice??null,
+    status:selected?(selected===preferred?"kept":"changed"):"no_supported_option",
+    extraRandomDraws:0,eventCount:1}};
+}
+
 export function resolveMeetingForwardChoice(session, pressure, workload) {
   if (![1, 2, 3, 4].includes(session?.causalMeetingForwardDecisionVersion) ||
       selectedRoute(session)?.name !== "third_man" || !finite(pressure)) return null;
@@ -251,7 +299,9 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
       selected = retain;
     }
   }
-  return {...selected, forward, ...(phaseResponsibility?{phaseResponsibility:{...phaseResponsibility,
+  const spatialChoice=resolveSpaceChoice(session,forward,alternatives,selected);
+  if(spatialChoice?.selected)selected=spatialChoice.selected;
+  return {...selected, forward, ...(spatialChoice?{spatialChoice:spatialChoice.evidence}:{}), ...(phaseResponsibility?{phaseResponsibility:{...phaseResponsibility,
     requestedOutletAvailable:alternatives.some(a=>a.receiver.playerId===phaseResponsibility.outletId),
     selectedReceiverId:selected.receiver.playerId}}:{}), ...(receiving ? {receiving} : {}), version: receiving ? 4 : selected.choice === "shield_and_recycle" ? 3 : alternatives.length > 2 ? 2 : 1, alternatives: alternatives.map(a => ({
     choice: a.choice, receiverId: a.receiver.playerId, coverPenalty: a.penalty,
@@ -413,6 +463,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
         forwardId: meeting.forward.playerId,
         receiverId: meeting.receiver.playerId,
         alternatives: meeting.alternatives,
+        ...(meeting.spatialChoice?{spatialChoice:meeting.spatialChoice}:{}),
         ...(meeting.receiving ? {receiving:meeting.receiving} : {}),
         basis: "simulated_role_fit_and_documented_collective_cover_not_tracking"
       }} : {}),

@@ -1743,6 +1743,54 @@ export function resolveFalsePress(session,route,counter,escapeEvidence,players,c
     basis:"authored_invitation_and_two_opponent_options_not_observed"};
 }
 
+// Three explicitly identified representatives of the selected press unit.
+// Longitudinal coordinates grow away from OUR goal. Two authored frames
+// distinguish compacting/stretching from static compactness, not tracking.
+export function resolveTeamLineSpacing(session,route,counter,escapeEvidence,players){
+  const shape=session?.opponent?.tacticalBehaviour;
+  const cue=shape?.ownTeamLineSpacing;
+  const period=Array.isArray(session?.timeline)?session.timeline.length:0;
+  if(session?.causalTeamLineSpacingVersion!==1||route!=="midfield_trap"||
+    counter!=="third_man"||escapeEvidence!=="supported"||
+    !hasVerifiedLineup(session.lineupSnapshot)||session.lineupSnapshot.length!==11||
+    !Array.isArray(players)||players.length!==4||
+    session.managerPressCounter||shape?.pressEscapeRoute!==counter||
+    ["pressEscapeTiming","pressEscapeActionSequence","pressEscapeCandidateRoutes",
+      "collectivePressTrigger","firstDefenderDuel","falsePress","collectiveRestPress",
+      "firstDefenderDecision","firstDefenderSteering"].some(k=>shape[k]!=null)||
+    cue?.basis!=="authored_scenario"||cue.evidence!=="supported"||cue.period!==period||
+    cue.route!==route||cue.coordinateFrame!=="own_goal_y0"||
+    !finite(cue.pitchLengthMeters)||cue.pitchLengthMeters<90||cue.pitchLengthMeters>120||
+    !finite(cue.outletSeconds)||cue.outletSeconds<=0||cue.outletSeconds>20)return null;
+  const ids=[players[3]?.playerId,players[2]?.playerId,players[0]?.playerId];
+  if(new Set(ids).size!==3||ids.some(id=>!id)||
+    cue.defenderId!==ids[0]||cue.midfielderId!==ids[1]||cue.forwardId!==ids[2])return null;
+  const limits=cue.limits;
+  if(!limits||![limits.maxDefenceMidfield,limits.maxMidfieldAttack,limits.maxTeamLength]
+    .every(v=>finite(v)&&v>0&&v<=cue.pitchLengthMeters))return null;
+  const frame=f=>{
+    if(!f||![f.defenceY,f.midfieldY,f.attackY].every(v=>finite(v)&&v>=0&&v<=cue.pitchLengthMeters))return null;
+    const defenceMidfield=f.midfieldY-f.defenceY,midfieldAttack=f.attackY-f.midfieldY,
+      teamLength=f.attackY-f.defenceY;
+    const gaps=[];
+    if(defenceMidfield<0||midfieldAttack<0)gaps.push("line_order");
+    if(defenceMidfield>limits.maxDefenceMidfield)gaps.push("defence_midfield");
+    if(midfieldAttack>limits.maxMidfieldAttack)gaps.push("midfield_attack");
+    if(teamLength>limits.maxTeamLength)gaps.push("team_length");
+    return {defenceY:f.defenceY,midfieldY:f.midfieldY,attackY:f.attackY,
+      defenceMidfield,midfieldAttack,teamLength,gaps,compact:gaps.length===0};
+  };
+  if(cue.start?.seconds!==0||cue.outlet?.seconds!==cue.outletSeconds)return null;
+  const start=frame(cue.start),outlet=frame(cue.outlet);
+  if(!start||!outlet)return null;
+  const lengthChange=outlet.teamLength-start.teamLength;
+  return {basis:"authored_team_line_spacing_not_tracking",period,route,counter,
+    defenderId:ids[0],midfielderId:ids[1],forwardId:ids[2],outletSeconds:cue.outletSeconds,
+    limits:{...limits},start,outlet,lengthChange,
+    movement:lengthChange<0?"compacting":lengthChange>0?"stretching":"unchanged",
+    extraRandomDraws:0,eventCount:1};
+}
+
 export function resolveOwnPressAgainstOpponent(session, {
   pressureRoll = Math.random,
   protectionRoll = Math.random
@@ -1906,7 +1954,7 @@ export function resolveOwnPressAgainstOpponent(session, {
     shape.directSecondBall.opponentSupport === "coordinated";
   const contestedCover = coordinatedSecondBall
     ? round3(cover.adjustment / 2) : 0;
-  const appliedCover = contestedCover
+  let appliedCover = contestedCover
     ? { ...cover, adjustment: round3(cover.adjustment - contestedCover) }
     : cover;
   const firstBallContainment = clamp(
@@ -1944,6 +1992,16 @@ export function resolveOwnPressAgainstOpponent(session, {
   if (firstDefender) {
     pressProbability = firstDefender.pressProbability;
     containment = firstDefender.containmentProbability;
+  }
+  const lineSpacing=!falsePress&&!restPress&&!trigger&&!duel&&!firstDefender&&!steering&&!keeperModel&&!routeChoice&&
+    resolveTeamLineSpacing(session,route,counter,escapeEvidence,players);
+  if(lineSpacing){
+    lineSpacing.originalSpecialistCover=round3(appliedCover.adjustment);
+    if(!lineSpacing.outlet.compact){
+      appliedCover={...appliedCover,adjustment:0};
+      containment=firstBallContainment;
+    }
+    lineSpacing.appliedSpecialistCover=round3(appliedCover.adjustment);
   }
   const regained = !recycled && clamp(pressResult, 0, 0.999999999) < pressProbability;
   const protection = regained || recycled ? null : restPress ? pressResult : Number(protectionRoll());
@@ -2131,6 +2189,7 @@ export function resolveOwnPressAgainstOpponent(session, {
           ? " I simuleringen stopper motpresset støttepasningen, og ingen alternativ utvei er verifisert."
           : "") +
       (appliedCover.triangle?.status==="misaligned" && !regained ? " Sikringsspillerne rekker frem, men oppfyller ikke scenarioets krav til forsvarstriangelet." : "") +
+      (lineSpacing&&!regained&&!recycled&&!lineSpacing.outlet.compact&&lineSpacing.originalSpecialistCover>0 ? " Avstanden mellom lagleddene bryter scenarioets avstandsavtale; den eksisterende spesialistsikringen faller bort." : "") +
       (ownRegainTransition ? " " + ownRegainTransition.step.action : "") +
       (terminalFinish ? " " + terminalFinish.explanation : "") +
       (keeperModel && !regained ? " Keeperens deltakelse gir motstanderen en ekstra oppspillsspiller; sentral sikring og bakrom må dekkes samtidig." : "")),
@@ -2139,6 +2198,7 @@ export function resolveOwnPressAgainstOpponent(session, {
     counterplay: counterplay && directSecondBall
       ? { ...counterplay, directSecondBall } : counterplay,
     evidence: {
+      ...(lineSpacing?{teamLineSpacing:{...lineSpacing,gateReached:!regained&&!recycled}}:{}),
       ...(pressResponsibility?{phaseResponsibility:pressResponsibility}:{}),
       opponentTrigger: config.opponentMetric, opponentValue: scenario,
       ...(scopedDirect ? { opponentTriggerBasis: "documented_direct_high_press_escape" } : {}),
