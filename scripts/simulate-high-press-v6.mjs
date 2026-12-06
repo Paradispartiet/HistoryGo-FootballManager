@@ -604,3 +604,75 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   }finally{Math.random=randomBefore}
   console.log("OK: pre-pass spatial choice, actual existing route selection, one draw and clock");
 }
+
+{
+  // Opponent movement derives lane states, before the existing choice and
+  // same execution roll. The cover unit is anonymous and scenario-local.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1};
+  const baseline=resolveHighPressBuildUp(base,{rng:()=>.01}),info=baseline.evidence.meetingForward;
+  const movements=info.alternatives.map(a=>({choice:a.choice,receiverId:a.receiverId,
+    startSeconds:0,readySeconds:2,flightSeconds:1,deadlineSeconds:6}));
+  const coverUnit={initialLane:"central",policy:"follow",triggerChoice:"wide_layoff",reactionSeconds:1,travelSeconds:1};
+  const cue={basis:"authored_scenario",evidence:"supported",period:0,planId:"patient_build_up",
+    carrierId:info.forwardId,orientation:"forward",pressure:"light",releaseSeconds:3,
+    movements,coverUnit,staticCoveredLanes:[]};
+  const fixture=(patch={},extra={})=>({...base,opponent:{...base.opponent,tacticalBehaviour:{
+    ...base.opponent.tacticalBehaviour,ownOpponentReaction:{...cue,...patch}}},...extra});
+  const run=(patch={},roll=.01,extra={})=>resolveHighPressBuildUp(fixture(patch,extra),{rng:()=>roll});
+  const follow=run(),ev=follow.evidence.meetingForward.spatialChoice;
+  const reaction=ev.opponentReaction;
+  const option=(result,choice)=>result.evidence.meetingForward.spatialChoice.opponentReaction.options.find(o=>o.choice===choice);
+  assert.equal(ev.basis,"generated_cover_reaction_windows_not_tracking");
+  assert.equal(reaction.responseStart,1);
+  assert.equal(reaction.responseEnd,2);
+  assert.equal(reaction.targetLane,"left_wide");
+  assert.equal(option(follow,"central_layoff").laneState,"open");
+  assert.equal(option(follow,"wide_layoff").laneState,"covered");
+  assert.equal(follow.evidence.meetingForward.choice,"central_layoff");
+  assert.equal(follow.probability,info.alternatives.find(a=>a.choice==="central_layoff").probability);
+  assert.equal(follow.xgDeltaFor,baseline.xgDeltaFor);
+  assert.equal(follow.xgDeltaAgainst,baseline.xgDeltaAgainst);
+  const hold=run({coverUnit:{...coverUnit,policy:"hold"}});
+  assert.equal(hold.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(option(hold,"central_layoff").laneState,"covered");
+  assert.equal(option(hold,"wide_layoff").laneState,"open");
+  assert.equal(hold.evidence.meetingForward.spatialChoice.opponentReaction.responseStart,null);
+  const early=run({releaseSeconds:0,coverUnit:{...coverUnit,reactionSeconds:5}});
+  assert.equal(early.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(option(early,"wide_layoff").receptionSeconds,3);
+  assert.equal(option(early,"wide_layoff").laneState,"open");
+  const moving=run({releaseSeconds:1});
+  assert.equal(option(moving,"central_layoff").laneState,"covered");
+  assert.equal(option(moving,"wide_layoff").laneState,"covered");
+  assert.equal(moving.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const residual=run({staticCoveredLanes:["central"]});
+  assert.equal(option(residual,"central_layoff").stationaryCovered,true);
+  assert.equal(residual.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const slow=run({movements:movements.map(m=>m.choice==="central_layoff"?{...m,flightSeconds:5}:m)});
+  assert.equal(slow.evidence.meetingForward.spatialChoice.considered.find(o=>o.choice==="central_layoff").reason,"late_receiver");
+  assert.equal(slow.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  for(const patch of [{period:1},{planId:"other"},{carrierId:"absent"},{evidence:"unknown"},
+    {movements:movements.slice(0,1)},{movements:movements.map(m=>({...m,receiverId:"absent"}))},
+    {coverUnit:{...coverUnit,travelSeconds:0}},{coverUnit:{...coverUnit,triggerChoice:"central_layoff"}},
+    {staticCoveredLanes:["unknown"]},{releaseSeconds:NaN}]){
+    assert.deepEqual(run(patch),baseline);
+  }
+  assert.deepEqual(run({},.01,{causalOpponentReactionWindowsVersion:undefined}),baseline);
+  assert.deepEqual(run({},.01,{causalAutonomousSpaceChoiceVersion:undefined}),baseline);
+  const withExplicit=fixture();
+  withExplicit.opponent.tacticalBehaviour.ownSpaceChoice={...cue,windows:movements.map(m=>({
+    choice:m.choice,receiverId:m.receiverId,lane:m.choice==="wide_layoff"?"open":"covered",arrivalSeconds:2,deadlineSeconds:6}))};
+  const explicit=resolveHighPressBuildUp(withExplicit,{rng:()=>.01});
+  assert.equal(explicit.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(explicit.evidence.meetingForward.spatialChoice.opponentReaction,undefined);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(fixture(),{rng:()=>{draws++;return .01}}),follow);
+  assert.equal(draws,1);
+  assert.equal(reaction.extraRandomDraws,0);
+  assert.equal(run({},.99).status,"turnover");
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(fixture())),{rng:()=>.01}),follow);
+  const period=advanceMatchClock(fixture()).timeline[0];
+  assert.equal(period.tacticalPhase.evidence.meetingForward.spatialChoice.opponentReaction.responseEnd,2);
+  assert.equal(period.tacticalXg,undefined);
+  console.log("OK: opponent cover reaction, generated windows, selection and existing scoring");
+}

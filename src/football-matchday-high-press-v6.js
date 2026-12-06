@@ -1,4 +1,5 @@
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
+import { resolveOpponentReactionWindows } from "./football-matchday-opponent-reaction.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
 // All numbers are explicit GAME-MODEL probabilities, not tracked match events.
 // Only existing role fit, available positions, tactical axes and opponent style
@@ -147,7 +148,8 @@ function buildUpProbability(players, metricValues, pressure, workload, coverPena
 // Explicit current-period reception windows qualify EXISTING alternatives.
 // No new probability, tactical event or invented pass when all are closed.
 export function resolveSpaceChoice(session,forward,alternatives,preferred){
-  const cue=session?.opponent?.tacticalBehaviour?.ownSpaceChoice;
+  const reaction=resolveOpponentReactionWindows(session,forward,alternatives);
+  const cue=session?.opponent?.tacticalBehaviour?.ownSpaceChoice??reaction?.cue;
   const planId=session?.activePlanSnapshot?.id||session?.tacticSnapshot?.id||session?.selectedTacticId;
   const period=Array.isArray(session?.timeline)?session.timeline.length:0;
   if(session?.causalAutonomousSpaceChoiceVersion!==1||
@@ -181,7 +183,8 @@ export function resolveSpaceChoice(session,forward,alternatives,preferred){
   // otherwise compare the same pre-existing execution probabilities.
   const selected=eligible.includes(preferred)?preferred:
     eligible.slice().sort((a,b)=>b.probability-a.probability)[0]||null;
-  return {selected,evidence:{basis:"authored_pre_pass_windows_not_tracking",
+  return {selected,evidence:{basis:reaction?"generated_cover_reaction_windows_not_tracking":"authored_pre_pass_windows_not_tracking",
+    ...(reaction?{opponentReaction:reaction.evidence}:{}),
     period,planId,carrierId:cue.carrierId,orientation:cue.orientation,pressure:cue.pressure,
     releaseSeconds:cue.releaseSeconds,considered,previousChoice:preferred.choice,
     selectedChoice:selected?.choice??null,
