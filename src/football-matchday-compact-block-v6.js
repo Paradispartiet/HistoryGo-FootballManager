@@ -292,16 +292,36 @@ export function resolveLocalWideOverload(session,planId,responsibility){
     !defenders.some(d=>d.arrivalSeconds===0))return null;
   const initial=defenders.filter(d=>d.arrivalSeconds===0).length;
   const ready=defenders.filter(d=>d.arrivalSeconds<=cue.deadlineSeconds);
-  const difference=ids.length-ready.length;
+  // Optional explicit attacker arrivals use the SAME deadline as defenders.
+  // The legacy scenario assumed every listed attacker was ready by deadline.
+  let arrivalEvidence=null;
+  let readyIds=ids.slice();
+  let balanceRestored=ids.length>initial&&ids.length-ready.length<=0;
+  if(session.causalLocalSpaceVersion===1&&cue.attackerArrivals!=null){
+    const arrivals=cue.attackerArrivals;
+    if(!Array.isArray(arrivals)||arrivals.length!==ids.length||
+      new Set(arrivals.map(a=>a?.playerId)).size!==ids.length||
+      arrivals.some(a=>!ids.includes(a?.playerId)||!finite(a.arrivalSeconds)||a.arrivalSeconds<0||a.arrivalSeconds>20))return null;
+    readyIds=arrivals.filter(a=>a.arrivalSeconds<=cue.deadlineSeconds).map(a=>a.playerId);
+    const times=[0,...arrivals.map(a=>a.arrivalSeconds),...defenders.map(d=>d.arrivalSeconds)]
+      .filter(t=>t<=cue.deadlineSeconds);
+    const earlierOverload=times.some(t=>arrivals.filter(a=>a.arrivalSeconds<=t).length>defenders.filter(d=>d.arrivalSeconds<=t).length);
+    balanceRestored=earlierOverload&&readyIds.length<=ready.length;
+    arrivalEvidence={attackerArrivals:arrivals.map(a=>({playerId:a.playerId,arrivalSeconds:a.arrivalSeconds})),
+      readyAttackerIds:readyIds,lateAttackerIds:ids.filter(id=>!readyIds.includes(id)),
+      corePairReady:readyIds.includes(responsibility.outletId)&&readyIds.includes(responsibility.overlapId)};
+  }
+  const difference=readyIds.length-ready.length;
   const numericalState=difference>0?"overload":difference===0?"balanced":"underload";
   // A free player may relieve half the EXISTING collective-cover penalty
   // only with an explicitly open lane. No additional xG or second draw.
-  const coverPenalty=difference>0&&cue.remainingLane==="open"?0.09:0.18;
+  const coverPenalty=difference>0&&cue.remainingLane==="open"&&(!arrivalEvidence||arrivalEvidence.corePairReady)?0.09:0.18;
   return {basis:"authored_local_numbers_and_arrivals_not_tracking",period:cue.period,flank:cue.flank,
     attackerIds:ids.slice(),defenders:defenders.map(d=>({scenarioId:d.scenarioId,arrivalSeconds:d.arrivalSeconds})),
-    deadlineSeconds:cue.deadlineSeconds,attackers:ids.length,initialDefenders:initial,
+    deadlineSeconds:cue.deadlineSeconds,attackers:readyIds.length,initialDefenders:initial,
+    ...(arrivalEvidence?{plannedAttackers:ids.length,...arrivalEvidence}:{}),
     readyDefenders:ready.length,lateDefenders:defenders.length-ready.length,
-    numericalState,balanceRestored:ids.length>initial&&difference<=0,
+    numericalState,balanceRestored,
     remainingLane:cue.remainingLane,coverPenalty,eventCount:1,extraRandomDraws:0};
 }
 
