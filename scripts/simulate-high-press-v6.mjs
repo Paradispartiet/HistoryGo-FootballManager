@@ -532,3 +532,75 @@ const clockM=advanceMatchClock(phaseMeeting).timeline[0];
 assert.equal(clockM.tacticalPhase.evidence.phaseResponsibility.outletId,"rw");
 assert.equal(clockM.tacticalXg,undefined);
 console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alternative, fallback and clock");
+
+{
+  // Select among existing pre-pass alternatives using complete, current
+  // scenario windows. Identical probability and single roll for execution.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1};
+  const legacy=resolveHighPressBuildUp(base,{rng:()=>.01});
+  const info=legacy.evidence.meetingForward;
+  const windows=info.alternatives.map(a=>({choice:a.choice,receiverId:a.receiverId,
+    lane:a.choice==="wide_layoff"?"covered":"open",arrivalSeconds:2,deadlineSeconds:4}));
+  const cue={basis:"authored_scenario",evidence:"supported",period:0,planId:"patient_build_up",
+    carrierId:info.forwardId,orientation:"forward",pressure:"light",releaseSeconds:1,windows};
+  const spatial=(patch={},extra={})=>({...base,opponent:{...base.opponent,tacticalBehaviour:{
+    ...base.opponent.tacticalBehaviour,ownSpaceChoice:{...cue,...patch}}},...extra});
+  const run=(patch={},roll=.01,extra={})=>resolveHighPressBuildUp(spatial(patch,extra),{rng:()=>roll});
+  const central=run(),choice=central.evidence.meetingForward.spatialChoice;
+  assert.equal(info.choice,"wide_layoff");
+  assert.equal(central.evidence.meetingForward.choice,"central_layoff");
+  assert.equal(choice.status,"changed");
+  assert.equal(choice.previousChoice,"wide_layoff");
+  assert.equal(choice.selectedChoice,"central_layoff");
+  assert.equal(central.probability,info.alternatives.find(a=>a.choice==="central_layoff").probability);
+  assert.equal(central.xgDeltaFor,legacy.xgDeltaFor);
+  assert.equal(central.xgDeltaAgainst,legacy.xgDeltaAgainst);
+  assert.equal(choice.considered.find(a=>a.choice==="wide_layoff").reason,"covered_lane");
+  const opened=windows.map(w=>({...w,lane:"open"}));
+  assert.equal(run({windows:opened}).evidence.meetingForward.spatialChoice.status,"kept");
+  const late=run({windows:opened.map(w=>w.choice==="wide_layoff"?{...w,arrivalSeconds:5}:w)});
+  assert.equal(late.evidence.meetingForward.choice,"central_layoff");
+  assert.equal(late.evidence.meetingForward.spatialChoice.considered.find(a=>a.choice==="wide_layoff").reason,"late_receiver");
+  for(const patch of [{orientation:"backwards"},{pressure:"hard"},{windows:windows.map(w=>({...w,lane:"covered"}))}]){
+    const no=run(patch),e=no.evidence.meetingForward.spatialChoice;
+    assert.equal(e.status,"no_supported_option");
+    assert.equal(e.selectedChoice,null);
+    assert.equal(no.probability,legacy.probability);
+    assert.equal(no.evidence.meetingForward.choice,info.choice);
+  }
+  for(const patch of [{period:1},{planId:"other"},{carrierId:"absent"},{evidence:"unknown"},
+    {windows:windows.slice(0,1)},{windows:[windows[0],windows[0]]},
+    {windows:windows.map(w=>({...w,receiverId:"absent"}))},
+    {releaseSeconds:4},{windows:windows.map(w=>({...w,arrivalSeconds:NaN}))}]){
+    assert.deepEqual(run(patch),legacy);
+  }
+  assert.deepEqual(run({},.01,{causalAutonomousSpaceChoiceVersion:undefined}),legacy);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(spatial(),{rng:()=>{draws++;return .01}}),central);
+  assert.equal(draws,1);
+  assert.equal(choice.extraRandomDraws,0);
+  assert.equal(run({},.99).status,"turnover");
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(spatial())),{rng:()=>.01}),central);
+  // Retention is an existing objective, not a new successful pass.
+  const retentionBase={...retentionSession,causalAutonomousSpaceChoiceVersion:1};
+  const retentionLegacy=resolveHighPressBuildUp(retentionBase,{rng:()=>.01});
+  const retentionInfo=retentionLegacy.evidence.meetingForward;
+  const retentionCue={...cue,carrierId:retentionInfo.forwardId,orientation:"backwards",pressure:"hard",
+    windows:retentionInfo.alternatives.map(a=>({choice:a.choice,receiverId:a.receiverId,lane:"open",arrivalSeconds:2,deadlineSeconds:4}))};
+  const retentionSpatial={...retentionBase,opponent:{...retentionBase.opponent,tacticalBehaviour:{
+    ...retentionBase.opponent.tacticalBehaviour,ownSpaceChoice:retentionCue}}};
+  const retained=resolveHighPressBuildUp(retentionSpatial,{rng:()=>.01});
+  assert.equal(retained.status,"retained");
+  assert.equal(retained.evidence.meetingForward.spatialChoice.selectedChoice,"shield_and_recycle");
+  assert.equal(retained.xgDeltaFor,0);
+  assert.equal(retained.xgDeltaAgainst,0);
+  const randomBefore=Math.random;
+  try{
+    Math.random=()=>.99;
+    const period=advanceMatchClock(spatial()).timeline[0];
+    assert.equal(period.tacticalPhase.evidence.meetingForward.spatialChoice.selectedChoice,"central_layoff");
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(period.tacticalPhase.evidence.meetingForward.spatialChoice.eventCount,1);
+  }finally{Math.random=randomBefore}
+  console.log("OK: pre-pass spatial choice, actual existing route selection, one draw and clock");
+}
