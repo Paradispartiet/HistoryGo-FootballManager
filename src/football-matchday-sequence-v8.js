@@ -385,7 +385,7 @@ function crossRecoveryRelease(session, profile, backs, centre, lineup, roll, cro
 // A switch demands two DIFFERENT tasks: close the delivery corridor and
 // preserve far-post protection. Scenario timing is explicit, not inferred
 // from a formation or an opponent's historic style.
-export // Five defensive representatives at three explicit scenario instants.
+// Five defensive representatives at three explicit scenario instants.
 // x is measured from our left touchline. Mirror into the target-side frame.
 // Width bands are game conventions, not measured player tracking.
 export function resolveCollectiveShiftGeometry(session,cue,near,far,pivot,backs){
@@ -431,7 +431,7 @@ export function resolveCollectiveShiftGeometry(session,cue,near,far,pivot,backs)
     boxCovered:box.farReady&&box.centralReady,extraRandomDraws:0};
 }
 
-function resolveCollectiveSideShift(session,left,right,centre,backs,crossProbability,boxProbability) {
+export function resolveCollectiveSideShift(session,left,right,centre,backs,crossProbability,boxProbability) {
   if(session?.causalCollectiveSideShiftVersion!==1||
     !verifiedMatchLineup(session.lineupSnapshot)||
     left.length!==1||right.length!==1||centre.length!==1||backs.length!==2||
