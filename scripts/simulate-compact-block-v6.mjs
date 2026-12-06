@@ -626,3 +626,57 @@ try{
   assert.deepEqual(spaceClockNew.timeline.slice(0,2),spaceClockInput.timeline);
 }finally{Math.random=spaceRandom;}
 console.log("OK: five-corridor assignment account, unknown occupancy, no extra scoring");
+
+
+// V2: attacker and defender arrivals at the same deadline. The scenario's
+// counts are exposed in the corridor account without pretending to track.
+const v2Arrivals=[{playerId:"player_6",arrivalSeconds:0},{playerId:"player_8",arrivalSeconds:3}];
+const v2Fixture=(patch={})=>({...localFixture({attackerArrivals:v2Arrivals,...patch}),causalLocalSpaceVersion:1,causalTacticalSpaceVersion:1});
+const v2Run=(patch={},draw=0)=>resolve(v2Fixture(patch),draw);
+const v2Early=v2Run(),v2Late=v2Run({attackerArrivals:[v2Arrivals[0],{...v2Arrivals[1],arrivalSeconds:5}]});
+assert.equal(v2Early.evidence.localWideOverload.attackers,2);
+assert.equal(v2Late.evidence.localWideOverload.attackers,1);
+assert.equal(v2Late.evidence.localWideOverload.corePairReady,false);
+assert.equal(v2Late.evidence.localWideOverload.numericalState,"balanced");
+assert.equal(v2Early.probability,late.probability);
+assert.equal(v2Late.probability,onTime.probability);
+assert.equal(v2Early.xgDeltaFor,v2Late.xgDeltaFor);
+assert.equal(v2Early.xgDeltaAgainst,v2Late.xgDeltaAgainst);
+assert.equal(v2Run({attackerArrivals:[v2Arrivals[0],{...v2Arrivals[1],arrivalSeconds:4}]}).probability,v2Early.probability);
+assert.equal(v2Run({remainingLane:"covered"}).probability,v2Late.probability);
+const v2ThreeLate=v2Run({attackerIds:third,attackerArrivals:[v2Arrivals[0],{...v2Arrivals[1],arrivalSeconds:5},{playerId:"player_3",arrivalSeconds:1}]});
+assert.equal(v2ThreeLate.evidence.localWideOverload.numericalState,"overload");
+assert.equal(v2ThreeLate.evidence.localWideOverload.corePairReady,false);
+assert.equal(v2ThreeLate.probability,v2Late.probability);
+const v2Balanced=v2Run({defenders:onTime.evidence.localWideOverload.defenders});
+assert.equal(v2Balanced.evidence.localWideOverload.balanceRestored,true);
+const v2NeverAhead=v2Run({attackerArrivals:[{...v2Arrivals[0],arrivalSeconds:4},{...v2Arrivals[1],arrivalSeconds:4}],defenders:onTime.evidence.localWideOverload.defenders});
+assert.equal(v2NeverAhead.evidence.localWideOverload.balanceRestored,false);
+for(const arrivals of [[],[v2Arrivals[0],v2Arrivals[0]],[v2Arrivals[0],{playerId:"player_2",arrivalSeconds:1}],
+  [v2Arrivals[0],{...v2Arrivals[1],arrivalSeconds:NaN}]]){
+  assert.deepEqual(v2Run({attackerArrivals:arrivals}),noLocal);
+}
+assert.deepEqual(resolve({...v2Fixture({}),causalLocalSpaceVersion:undefined},0),late);
+const v2Account=resolveTacticalSpace(v2Fixture(),v2Early);
+assert.equal(v2Account.version,2);
+assert.equal(v2Account.targetCorridor,"left_wide");
+assert.equal(v2Account.physicalSpaceKnown,false);
+const v2Numbers=v2Account.corridors.find(c=>c.id==="left_wide").localNumbers;
+assert.equal(v2Numbers.difference,1);
+assert.equal(v2Numbers.numericalState,"overload");
+assert.deepEqual(v2Numbers.readyDefenderScenarioIds,["d1"]);
+assert.deepEqual(v2Numbers.lateDefenderScenarioIds,["d2"]);
+assert.ok(v2Account.corridors.every(c=>c.actualOwnCount===null&&c.actualOpponentCount===null&&c.numericalBalance===null));
+assert.deepEqual(v2Account.reservedDuties,{depthId:"player_9",screenId:"player_2"});
+assert.equal(resolveTacticalSpace(v2Fixture(),{...v2Early,evidence:{...v2Early.evidence,localWideOverload:{...v2Early.evidence.localWideOverload,readyDefenders:0}}}),null);
+const v2Legacy=resolveTacticalSpace({...localFixture({}),causalLocalSpaceVersion:1,causalTacticalSpaceVersion:1},late);
+assert.equal(v2Legacy.corridors.find(c=>c.id==="left_wide").localNumbers.attackerArrivals,null);
+let v2Draws=0;
+assert.deepEqual(resolveCompactBlockAttack(v2Fixture(),{rng:()=>{v2Draws++;return 0;}}),v2Early);
+assert.equal(v2Draws,1);
+assert.deepEqual(resolveTacticalSpace(JSON.parse(JSON.stringify(v2Fixture())),JSON.parse(JSON.stringify(v2Early))),v2Account);
+const v2Clock=advanceMatchClock(v2Fixture()).timeline[0];
+assert.equal(v2Clock.tacticalSpace.version,2);
+assert.equal(v2Clock.tacticalSpace.targetCorridor,"left_wide");
+assert.equal(v2Clock.tacticalXg,undefined);
+console.log("OK: local space V2, attacker arrivals, core pair, numerical recovery and corridor account");
