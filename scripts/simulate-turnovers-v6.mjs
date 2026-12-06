@@ -590,3 +590,84 @@ assert.deepEqual(createMatchReport({analysis:["Eldre kamp"]}).analysis,["Eldre k
 assert.deepEqual(createMatchReport({analysis:["Eldre kamp"]}).phaseResponsibilityReview,[]);
 assert.equal(JSON.stringify(reviewTimeline),reviewSnapshot);
 console.log("OK: phase responsibility review from period evidence, one diagnostic per reached gate, legacy and no mutation");
+
+// Dynamic rest defence: attacking departure, replacement and central protection.
+const dynamicCue={basis:"authored_scenario",evidence:"supported",period:0,route:"third_man",
+  flank:"left",lossSeconds:2,outletDeadlineSeconds:4,
+  departures:[{playerId:"lb",fromCorridor:"left",departureSeconds:0,returnSeconds:5}],
+  coverArrivals:[{playerId:"cb2",corridor:"central",arrivalSeconds:1},
+    {playerId:"dm",corridor:"left",arrivalSeconds:3}]};
+const dynamicFixture=(patch={},extra={})=>({...phaseApplied,causalDynamicRestDefenceVersion:1,
+  opponent:{...opponent,tacticalBehaviour:{ownDynamicRestDefence:{...dynamicCue,...patch}}},...extra});
+const dynamicRun=(patch={},extra={})=>phaseRun(dynamicFixture(patch,extra));
+const dynamicEarly=dynamicRun();
+assert.equal(dynamicEarly.outcome,"contained");
+assert.deepEqual(dynamicEarly.probabilities,phaseSelected.probabilities);
+assert.deepEqual(dynamicEarly.evidence.dynamicRestDefence.exposedAtLoss,["left"]);
+assert.deepEqual(dynamicEarly.evidence.dynamicRestDefence.exposedAtOutlet,[]);
+assert.equal(dynamicEarly.evidence.dynamicRestDefence.coverDraws,1);
+assert.equal(dynamicEarly.evidence.dynamicRestDefence.extraRandomDraws,0);
+for(const arrivals of [
+  [{playerId:"cb2",corridor:"central",arrivalSeconds:1},{playerId:"dm",corridor:"left",arrivalSeconds:4}],
+  [{playerId:"cb2",corridor:"left",arrivalSeconds:1},{playerId:"dm",corridor:"left",arrivalSeconds:3}],
+  [{playerId:"cb2",corridor:"central",arrivalSeconds:1},{playerId:"dm",corridor:"central",arrivalSeconds:3}]
+]){
+  const p=resolveTurnoverTransition(dynamicFixture({coverArrivals:arrivals}),buildUp,
+    {firstPassRoll:()=>0,coverRoll:()=>{throw Error("exposed cover must not draw")}});
+  assert.equal(p.outcome,"counterattack");
+  assert.equal(p.xgDeltaAgainst,.14);
+  assert.equal(p.evidence.dynamicRestDefence.coverAvailable,false);
+  assert.equal(p.evidence.dynamicRestDefence.coverDraws,0);
+}
+const dynamicLate={coverArrivals:[{playerId:"cb2",corridor:"central",arrivalSeconds:1},
+  {playerId:"dm",corridor:"left",arrivalSeconds:4}]};
+const dynamicIntercept=resolveTurnoverTransition(dynamicFixture(dynamicLate),buildUp,
+  {firstPassRoll:()=>.99,coverRoll:()=>{throw Error("intercept ends chain")}});
+assert.equal(dynamicIntercept.outcome,"regained");
+assert.equal(dynamicIntercept.xgDeltaAgainst,0);
+assert.equal(dynamicIntercept.evidence.dynamicRestDefence.gateReached,false);
+const returningScreen={departures:[{playerId:"dm",fromCorridor:"left",departureSeconds:1,returnSeconds:3}]};
+assert.equal(dynamicRun(returningScreen).outcome,"contained");
+assert.deepEqual(dynamicRun({departures:[{...returningScreen.departures[0],returnSeconds:5}]}),phaseSelected);
+for(const patch of [{period:1},{route:"direct"},{evidence:"unknown"},{flank:"right"},
+  {outletDeadlineSeconds:2},{departures:[]},{departures:[{...dynamicCue.departures[0],playerId:"gk"}]},
+  {departures:[{...dynamicCue.departures[0],departureSeconds:3}]},
+  {departures:[...dynamicCue.departures,...dynamicCue.departures]},
+  {coverArrivals:[dynamicCue.coverArrivals[0],dynamicCue.coverArrivals[0]]},
+  {coverArrivals:[dynamicCue.coverArrivals[0],{...dynamicCue.coverArrivals[1],arrivalSeconds:NaN}]}]){
+  assert.deepEqual(dynamicRun(patch),phaseSelected);
+}
+assert.deepEqual(dynamicRun({}, {causalDynamicRestDefenceVersion:undefined}),phaseSelected);
+assert.deepEqual(dynamicRun({}, {phaseResponsibilityPlan:null}),phaseLegacy);
+assert.deepEqual(phaseRun(JSON.parse(JSON.stringify(dynamicFixture()))),dynamicEarly);
+const mirrored=dynamicRun({flank:"right",departures:[{...dynamicCue.departures[0],playerId:"rb",fromCorridor:"right"}],
+  coverArrivals:[dynamicCue.coverArrivals[0],{...dynamicCue.coverArrivals[1],corridor:"right"}]});
+assert.equal(mirrored.outcome,"contained");
+assert.deepEqual(mirrored.evidence.dynamicRestDefence.exposedAtLoss,["right"]);
+let dynamicSeed=null;
+for(let i=0;i<3000;i++){
+  const s=dynamicFixture({}, {id:"dynamic-rest-defence-"+i});
+  const p=resolveHighPressBuildUp(s,{rng:()=>highPressPhaseRoll(s,0)});
+  if(p?.status!=="turnover")continue;
+  const x=dynamicFixture({route:p.route},{id:s.id});
+  const t=resolveTurnoverTransition(x,p,{firstPassRoll:()=>highPressPhaseRoll(x,"0:forward-pass"),
+    coverRoll:()=>highPressPhaseRoll(x,"0:rest-defence")});
+  if(t?.outcome==="contained"){dynamicSeed={id:s.id,route:p.route};break;}
+}
+assert.ok(dynamicSeed);
+const dynamicRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  for(const [patch,outcome,price] of [[{},"contained",.02],[dynamicLate,"counterattack",.14]]){
+    const s=dynamicFixture({...patch,route:dynamicSeed.route},{id:dynamicSeed.id});
+    const played=advanceMatchClock(s),period=played.timeline[0];
+    assert.equal(period.tacticalPhase.transition.outcome,outcome);
+    assert.equal(period.tacticalPhase.transition.evidence.dynamicRestDefence.gateReached,true);
+    assert.equal(period.tacticalPhase.xgDeltaAgainst,price);
+    assert.equal(Math.round((period.expectedGoals.against-period.baselineExpectedGoals.against)*100)/100,price);
+    assert.equal(period.tacticalXg,undefined);
+    assert.equal(played.minuteLog.length,period.chances);
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[0].tacticalPhase,period.tacticalPhase);
+  }
+}finally{Math.random=dynamicRandom}
+console.log("OK: dynamic rest defence, attacking departure, central and flank cover, clock and single risk");
