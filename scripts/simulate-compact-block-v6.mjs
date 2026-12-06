@@ -1,6 +1,8 @@
 // Deterministic tests: attack compact low blocks before event / xG generation.
 import assert from "node:assert/strict";
 import { resolveTacticalSpace } from "../src/football-matchday-tactical-possession.js";
+import { resolvePeriodSpaceRegister } from "../src/football-matchday-space-register.js";
+import { resolvePeriodSpaceEvaluation } from "../src/football-matchday-space-evaluation.js";
 import { readFileSync } from "node:fs";
 import { resolveCompactBlockAttack, annotateCompactBlockChances }
   from "../src/football-matchday-compact-block-v6.js";
@@ -729,3 +731,138 @@ const passClock=advanceMatchClock(passFixture()).timeline[0];
 assert.equal(passClock.tacticalSpace.corridors.find(c=>c.id==="left_wide").localNumbers.passWindow.choice,"into_space");
 assert.equal(passClock.tacticalXg,undefined);
 console.log("OK: local pass coordination, timing, pressure, existing cover gate and clock");
+
+{
+  // Every completed period gets a fresh assignment account, even without
+  // specialist action. No empty corridor is claimed to be unmarked.
+  const xi=[...lineup,{playerId:"second-cb",position:"CB",roleId:"role_CB",matchScore:76,matchFitKnown:true}]
+    .map((p,i)=>({...p,slotId:"space-slot-"+i}));
+  const s=session("wide_fast_433",{lineupSnapshot:xi,causalPeriodSpaceRegisterVersion:1});
+  const initial=resolvePeriodSpaceRegister(s,null);
+  assert.equal(initial.version,3);
+  assert.equal(initial.players.length,11);
+  assert.equal(initial.previousSegment,null);
+  assert.equal(initial.planChanged,null);
+  assert.equal(initial.corridors.reduce((n,c)=>n+c.ownAssignmentCount,0),11);
+  assert.ok(initial.corridors.every(c=>c.availability==="unknown"&&c.actualOwnCount===null&&c.actualOpponentCount===null&&c.numericalBalance===null));
+  assert.equal(initial.corridors.find(c=>c.id==="left_halfspace").ownAssignmentCount,0);
+  assert.equal(initial.physicalSpaceKnown,false);
+  assert.equal(initial.scoring,"none");
+  assert.equal(initial.extraRandomDraws,0);
+  const wing=xi.find(p=>p.position==="LW");
+  const specialist={version:2,basis:"simulated_corridor_assignments_not_tracking",segment:0,planId:"wide_fast_433",physicalSpaceKnown:false,
+    corridors:initial.corridors.map(c=>({id:c.id,assignedPlayers:c.id==="left_halfspace"?[
+      {playerId:wing.playerId,position:wing.position,roleId:wing.roleId,duty:"inside_outlet"}]:[]}))};
+  const moved=resolvePeriodSpaceRegister(s,specialist);
+  assert.equal(moved.players.find(p=>p.playerId===wing.playerId).corridor,"left_halfspace");
+  assert.equal(moved.players.find(p=>p.playerId===wing.playerId).nominalCorridor,"left_wide");
+  assert.equal(moved.corridors.find(c=>c.id==="left_halfspace").specialistAssignmentCount,1);
+  assert.equal(moved.corridors.reduce((n,c)=>n+c.ownAssignmentCount,0),11);
+  const next={...s,timeline:[{spaceRegister:moved}]};
+  const reset=resolvePeriodSpaceRegister(next,null);
+  assert.equal(reset.previousSegment,0);
+  assert.deepEqual(reset.changes,[{slotId:wing.slotId,playerId:wing.playerId,
+    fromCorridor:"left_halfspace",toCorridor:"left_wide",kind:"assignment_changed"}]);
+  assert.equal(reset.planChanged,false);
+  const switched=resolvePeriodSpaceRegister({...next,activePlanSnapshot:{id:"target_man_focus"}},null);
+  assert.equal(switched.planChanged,true);
+  assert.equal(switched.planId,"target_man_focus");
+  const replaced=resolvePeriodSpaceRegister({...next,lineupSnapshot:xi.map(p=>p===wing?{...p,playerId:"reserve-wing"}:p)},null);
+  assert.deepEqual(replaced.changes,[{slotId:wing.slotId,playerId:"reserve-wing",previousPlayerId:wing.playerId,kind:"player_replaced"}]);
+  assert.ok(!replaced.players.some(p=>p.playerId===wing.playerId));
+  const unknown=resolvePeriodSpaceRegister({...s,lineupSnapshot:xi.map(p=>p===wing?{...p,position:"WB"}:p)},null);
+  assert.deepEqual(unknown.unknownPlayerIds,[wing.playerId]);
+  assert.equal(unknown.corridors.reduce((n,c)=>n+c.ownAssignmentCount,0),10);
+  for(const invalid of [{...specialist,segment:1},{...specialist,planId:"other"},
+    {...specialist,corridors:specialist.corridors.map(c=>c.id==="left_halfspace"?{...c,assignedPlayers:[...c.assignedPlayers,...c.assignedPlayers]}:c)}]){
+    assert.deepEqual(resolvePeriodSpaceRegister(s,invalid),initial);
+  }
+  for(const invalid of [{...s,causalPeriodSpaceRegisterVersion:undefined},
+    {...s,lineupSnapshot:xi.slice(0,9)},{...s,lineupSnapshot:[...xi,xi[0]]},
+    {...s,lineupSnapshot:xi.map(p=>p===wing?{...p,slotId:xi[0].slotId}:p)}]){
+    assert.equal(resolvePeriodSpaceRegister(invalid,null),null);
+  }
+  assert.deepEqual(resolvePeriodSpaceRegister(JSON.parse(JSON.stringify(next)),null),reset);
+  assert.equal(resolvePeriodSpaceRegister({...next,timeline:[{spaceRegister:{...moved,segment:8}}]},null).previousSegment,null);
+  const originalRandom=Math.random;
+  try{
+    Math.random=()=>.99;
+    const legacy=advanceMatchClock({...s,causalPeriodSpaceRegisterVersion:undefined});
+    const played=advanceMatchClock(s);
+    const {spaceRegister,...withoutRegister}=played.timeline[0];
+    assert.deepEqual(withoutRegister,legacy.timeline[0]);
+    assert.equal(spaceRegister.version,3);
+    assert.equal(spaceRegister.segment,0);
+    assert.equal(spaceRegister.players.length,11);
+    assert.deepEqual(played.minuteLog,legacy.minuteLog);
+    assert.deepEqual(played.score,legacy.score);
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[0],played.timeline[0]);
+  }finally{Math.random=originalRandom}
+  console.log("OK: period space register, unknown opponent, replacement, plan changes, no scoring effect");
+}
+
+{
+  // Evaluate only freshly validated local scenario evidence, not nominal counts.
+  const scenario=(patch={})=>({...v2Fixture(patch),causalPeriodSpaceRegisterVersion:1,causalPeriodSpaceEvaluationVersion:1});
+  const evaluate=(s,p=resolve(s,0))=>resolvePeriodSpaceEvaluation(s,p);
+  const s=scenario(),p=resolve(s,0),good=evaluate(s,p);
+  const corridor=a=>a.corridors.find(c=>c.id==="left_wide");
+  assert.equal(good.corridors.length,5);
+  assert.equal(corridor(good).state,"attack_candidate");
+  assert.equal(good.recommendation.action,"consider_progression");
+  assert.equal(good.recommendation.passExecuted,false);
+  assert.equal(good.recommendation.validForSegment,0);
+  assert.equal(good.recommendation.coordinatedPassChoice,null);
+  assert.equal(corridor(good).scenarioAttackers,2);
+  assert.equal(corridor(good).scenarioDefenders,1);
+  assert.equal(corridor(good).deadlineSeconds,4);
+  assert.equal(good.corridors.filter(c=>c.state==="unknown").length,4);
+  assert.deepEqual(good.restDefence,{depthId:"player_9",screenId:"player_2",
+    action:"preserve_reserved_duties",actualCoverKnown:false});
+  assert.equal(good.automaticallyExecuted,false);
+  assert.equal(good.extraRandomDraws,0);
+  assert.equal(good.scoring,"none");
+  for(const [patch,state,reason] of [
+    [{remainingLane:"covered"},"covered","remaining_lane_covered"],
+    [{attackerArrivals:[v2Arrivals[0],{...v2Arrivals[1],arrivalSeconds:5}]},"not_ready","core_pair_late"],
+    [{defenders:onTime.evidence.localWideOverload.defenders},"contested","no_local_numerical_advantage"],
+    [{defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:0},{scenarioId:"d3",arrivalSeconds:0}]},"contested","no_local_numerical_advantage"]
+  ]){
+    const result=evaluate(scenario(patch));
+    assert.equal(corridor(result).state,state);
+    assert.equal(result.recommendation.reason,reason);
+    assert.notEqual(result.recommendation.action,"consider_progression");
+  }
+  const noTiming={...localFixture({}),causalLocalSpaceVersion:1,causalTacticalSpaceVersion:1,
+    causalPeriodSpaceRegisterVersion:1,causalPeriodSpaceEvaluationVersion:1};
+  const untimed=evaluate(noTiming);
+  assert.equal(corridor(untimed).state,"unknown");
+  assert.equal(untimed.recommendation,null);
+  const neutral=evaluate(s,null);
+  assert.ok(neutral.corridors.every(c=>c.state==="unknown"&&c.scenarioAttackers===null));
+  assert.equal(neutral.recommendation,null);
+  assert.equal(neutral.restDefence,null);
+  const stale=evaluate({...s,timeline:[{spaceEvaluation:good}]},p);
+  assert.equal(stale.recommendation,null);
+  assert.equal(stale.segment,1);
+  const altered={...p,evidence:{...p.evidence,localWideOverload:{...p.evidence.localWideOverload,readyDefenders:0}}};
+  assert.equal(evaluate(s,altered).recommendation,null);
+  assert.equal(evaluate({...s,causalPeriodSpaceEvaluationVersion:undefined},p),null);
+  assert.equal(evaluate({...s,causalPeriodSpaceRegisterVersion:undefined},p),null);
+  assert.deepEqual(evaluate(JSON.parse(JSON.stringify(s)),JSON.parse(JSON.stringify(p))),good);
+  assert.equal(good.physicalSpaceKnown,false);
+  const before=JSON.stringify(s);
+  evaluate(s,p);
+  assert.equal(JSON.stringify(s),before);
+  const previousRandom=Math.random;
+  try{
+    Math.random=()=>.99;
+    const withAdvice=advanceMatchClock(s),legacy=advanceMatchClock({...s,causalPeriodSpaceEvaluationVersion:undefined});
+    const {spaceEvaluation,...period}=withAdvice.timeline[0];
+    assert.equal(spaceEvaluation.recommendation.action,"consider_progression");
+    assert.deepEqual(period,legacy.timeline[0]);
+    assert.deepEqual(withAdvice.score,legacy.score);
+    assert.deepEqual(withAdvice.minuteLog,legacy.minuteLog);
+  }finally{Math.random=previousRandom}
+  console.log("OK: current space evaluation, evidence gates, safe advisory, no scoring");
+}
