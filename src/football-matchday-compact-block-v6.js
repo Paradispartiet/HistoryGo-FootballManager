@@ -1,4 +1,5 @@
 import { resolvePhaseWideAttack, resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
+import { resolveLocalPassWindow } from "./football-matchday-tactical-possession.js";
 // Kampmotor v6: compact-low-block attacking chain, resolved BEFORE chance creation.
 // Principles: FIFA switch of play / third-man combinations and England Football
 // attacking width. The probabilities below are GAME-MODEL HEURISTICS, not
@@ -311,15 +312,22 @@ export function resolveLocalWideOverload(session,planId,responsibility){
       readyAttackerIds:readyIds,lateAttackerIds:ids.filter(id=>!readyIds.includes(id)),
       corePairReady:readyIds.includes(responsibility.outletId)&&readyIds.includes(responsibility.overlapId)};
   }
+  let passWindow=null;
+  if(session.causalLocalPassVersion===1&&cue.passWindow!=null){
+    if(!arrivalEvidence)return null;
+    passWindow=resolveLocalPassWindow(cue.passWindow,arrivalEvidence.attackerArrivals,responsibility,cue.deadlineSeconds);
+    if(!passWindow)return null;
+  }
   const difference=readyIds.length-ready.length;
   const numericalState=difference>0?"overload":difference===0?"balanced":"underload";
   // A free player may relieve half the EXISTING collective-cover penalty
   // only with an explicitly open lane. No additional xG or second draw.
-  const coverPenalty=difference>0&&cue.remainingLane==="open"&&(!arrivalEvidence||arrivalEvidence.corePairReady)?0.09:0.18;
+  const coverPenalty=difference>0&&cue.remainingLane==="open"&&(!arrivalEvidence||arrivalEvidence.corePairReady)&&(!passWindow||passWindow.progressive)?0.09:0.18;
   return {basis:"authored_local_numbers_and_arrivals_not_tracking",period:cue.period,flank:cue.flank,
     attackerIds:ids.slice(),defenders:defenders.map(d=>({scenarioId:d.scenarioId,arrivalSeconds:d.arrivalSeconds})),
     deadlineSeconds:cue.deadlineSeconds,attackers:readyIds.length,initialDefenders:initial,
     ...(arrivalEvidence?{plannedAttackers:ids.length,...arrivalEvidence}:{}),
+    ...(passWindow?{passWindow}:{}),
     readyDefenders:ready.length,lateDefenders:defenders.length-ready.length,
     numericalState,balanceRestored,
     remainingLane:cue.remainingLane,coverPenalty,eventCount:1,extraRandomDraws:0};
@@ -505,7 +513,7 @@ export function resolveCompactBlockAttack(session, { rng = Math.random } = {}) {
     status: success ? "breakthrough" : "repelled",
     side,
     probability: round3(probability),
-    cause: overload ? (overload.balanceRestored?"Forsvaret gjenoppretter lokal tallbalanse i scenarioet. ":overload.numericalState==="overload"?"Angrepet har lokalt overtall i scenarioet. ":"Forsvaret har minst like mange spillere lokalt. ")+(success?"Angrepet lykkes.":"Angrepet stoppes.") : sweep?(decoy.evidence.laneOpened?(success?"Spissen trekker markøren bort i scenarioet; en annen spiller utnytter det frigjorte rommet.":"Rommet frigjøres, men pasningskjeden lykkes ikke."):(success?"Angrepet lykkes til tross for begrenset rom eller timing.":"Rommet frigjøres ikke tidsnok, eller ny dekning hindrer mottaket.")):stretch?(decoy.evidence.laneOpened?(success?"Dybdeløpet strekker forsvarsleddet i scenarioet; møtende spiller utnytter mellomrommet.":"Mellomrommet åpnes, men pasningskjeden lykkes ikke."):(success?"Angrepet lykkes til tross for begrenset mellomrom.":"Timing eller dekning avverger mottaket i mellomrommet.")):decoy? (success? (decoy.evidence.laneOpened?"Møtende spiss trekker markøren ut i scenarioet; tredjemann utnytter åpningen.":"Tredjemann lykkes til tross for gjenværende dekning."):
+    cause: overload ? (overload.passWindow?({"to_feet":"Scenarioet tilbyr pasning på fot. ","into_space":"Scenarioet samordner pasning og løp i rom. ","support_preferred":"Støttepasning er foretrukket; ingen ekstra gjennombruddsfordel. ","no_coordinated_pass":"Ingen samordnet fremoverpasning i scenarioet. "}[overload.passWindow.choice]):"")+(overload.balanceRestored?"Forsvaret gjenoppretter lokal tallbalanse i scenarioet. ":overload.numericalState==="overload"?"Angrepet har lokalt overtall i scenarioet. ":"Forsvaret har minst like mange spillere lokalt. ")+(success?"Angrepet lykkes.":"Angrepet stoppes.") : sweep?(decoy.evidence.laneOpened?(success?"Spissen trekker markøren bort i scenarioet; en annen spiller utnytter det frigjorte rommet.":"Rommet frigjøres, men pasningskjeden lykkes ikke."):(success?"Angrepet lykkes til tross for begrenset rom eller timing.":"Rommet frigjøres ikke tidsnok, eller ny dekning hindrer mottaket.")):stretch?(decoy.evidence.laneOpened?(success?"Dybdeløpet strekker forsvarsleddet i scenarioet; møtende spiller utnytter mellomrommet.":"Mellomrommet åpnes, men pasningskjeden lykkes ikke."):(success?"Angrepet lykkes til tross for begrenset mellomrom.":"Timing eller dekning avverger mottaket i mellomrommet.")):decoy? (success? (decoy.evidence.laneOpened?"Møtende spiss trekker markøren ut i scenarioet; tredjemann utnytter åpningen.":"Tredjemann lykkes til tross for gjenværende dekning."):
       decoy.evidence.laneOpened?"Rommet åpnes i scenarioet, men angrepskjeden lykkes ikke.":"Gjenværende dekning avverger tredjemannsangrepet.") : restoration?(success?"Den valgte breddekombinasjonen bryter blokken etter forrige sentrale angrep.":"Breddekombinasjonen forsøkes etter det avvergede sentrale angrepet, men stoppes.") : halfspace?(success?"Den valgte halvkorridorkombinasjonen bryter blokken etter det avvergede kantangrepet.":"Halvkorridorkombinasjonen forsøkes etter det avvergede kantangrepet, men stoppes.") : success ? route.success :
       collectiveCover
         ? "Kollektiv dekning stenger neste løp eller mottaker i angrepskjeden."
