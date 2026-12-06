@@ -385,7 +385,53 @@ function crossRecoveryRelease(session, profile, backs, centre, lineup, roll, cro
 // A switch demands two DIFFERENT tasks: close the delivery corridor and
 // preserve far-post protection. Scenario timing is explicit, not inferred
 // from a formation or an opponent's historic style.
-export function resolveCollectiveSideShift(session,left,right,centre,backs,crossProbability,boxProbability) {
+export // Five defensive representatives at three explicit scenario instants.
+// x is measured from our left touchline. Mirror into the target-side frame.
+// Width bands are game conventions, not measured player tracking.
+export function resolveCollectiveShiftGeometry(session,cue,near,far,pivot,backs){
+  const g=cue?.geometry;
+  const shape=session?.opponent?.tacticalBehaviour;
+  if(session?.causalCollectiveShiftGeometryVersion!==1||
+    shape?.runnerHandoffCue!=null||shape?.markingSystemCue!=null||
+    g?.basis!=="authored_scenario"||g.evidence!=="supported"||
+    g.period!==(Array.isArray(session.timeline)?session.timeline.length:0)||
+    g.coordinateFrame!=="defending_goal_y0_right_xmax"||
+    !finite(g.pitchWidthMeters)||g.pitchWidthMeters<45||g.pitchWidthMeters>90||
+    !finite(g.maxCentreGapMeters)||g.maxCentreGapMeters<=0||g.maxCentreGapMeters>g.pitchWidthMeters||
+    !Array.isArray(backs)||backs.length!==2)return null;
+  const ids=[near?.playerId,far?.playerId,pivot?.playerId,...backs.map(p=>p.playerId)];
+  if(ids.some(id=>!id)||new Set(ids).size!==5||
+    !["left","right"].includes(cue.targetFlank))return null;
+  const w=g.pitchWidthMeters;
+  const mirror=x=>cue.targetFlank==="left"?x:w-x;
+  const frame=(f,seconds)=>{
+    const xs=f?.xByPlayerId;
+    if(f?.seconds!==seconds||!xs||typeof xs!=="object"||Array.isArray(xs)||
+      Object.keys(xs).length!==5||!ids.every(id=>Object.prototype.hasOwnProperty.call(xs,id)&&
+        finite(xs[id])&&xs[id]>=0&&xs[id]<=w))return null;
+    const [n,farX,p,b1,b2]=ids.map(id=>mirror(xs[id]));
+    const centralGap=Math.abs(b1-b2);
+    const centralReady=[b1,b2].every(x=>x>=.2*w&&x<=.8*w)&&
+      [b1,b2].some(x=>x>=.4*w&&x<=.6*w)&&centralGap<=g.maxCentreGapMeters;
+    return {seconds,xByPlayerId:Object.fromEntries(ids.map(id=>[id,xs[id]])),
+      nearReady:n<=.2*w,screenReady:p>=.2*w&&p<=.6*w,
+      farReady:farX>=.6*w&&farX<=.8*w,centralReady,centralGapMeters:centralGap};
+  };
+  const start=frame(g.start,0),delivery=frame(g.delivery,cue.deliveryDeadlineSeconds),
+    box=frame(g.box,cue.farPostDeadlineSeconds);
+  if(!start||!delivery||!box)return null;
+  // Equal deadlines imply the same physical instant.
+  if(delivery.seconds===box.seconds&&ids.some(id=>delivery.xByPlayerId[id]!==box.xByPlayerId[id]))return null;
+  const movement=ids.map(playerId=>({playerId,towardBallMeters:
+    mirror(start.xByPlayerId[playerId])-mirror(delivery.xByPlayerId[playerId])}));
+  return {basis:"authored_collective_width_geometry_not_tracking",period:g.period,
+    pitchWidthMeters:w,maxCentreGapMeters:g.maxCentreGapMeters,
+    targetFlank:cue.targetFlank,start,delivery,box,movement,
+    deliveryCovered:delivery.nearReady&&delivery.screenReady&&delivery.centralReady,
+    boxCovered:box.farReady&&box.centralReady,extraRandomDraws:0};
+}
+
+function resolveCollectiveSideShift(session,left,right,centre,backs,crossProbability,boxProbability) {
   if(session?.causalCollectiveSideShiftVersion!==1||
     !verifiedMatchLineup(session.lineupSnapshot)||
     left.length!==1||right.length!==1||centre.length!==1||backs.length!==2||
@@ -410,22 +456,25 @@ export function resolveCollectiveSideShift(session,left,right,centre,backs,cross
     Object.keys(times).length!==3||![near,pivot,far].every(p=>
       Object.prototype.hasOwnProperty.call(times,p.playerId)&&
       finite(times[p.playerId])&&times[p.playerId]>=0&&times[p.playerId]<=20))return null;
-  const nearReady=times[near.playerId]<=cue.deliveryDeadlineSeconds;
-  const screenReady=times[pivot.playerId]<=cue.deliveryDeadlineSeconds;
-  const farReady=times[far.playerId]<=cue.farPostDeadlineSeconds;
-  const coordinated=nearReady&&screenReady;
+  const geometry=resolveCollectiveShiftGeometry(session,cue,near,far,pivot,backs);
+  const nearReady=times[near.playerId]<=cue.deliveryDeadlineSeconds&&(!geometry||geometry.delivery.nearReady);
+  const screenReady=times[pivot.playerId]<=cue.deliveryDeadlineSeconds&&(!geometry||geometry.delivery.screenReady);
+  const farReady=times[far.playerId]<=cue.farPostDeadlineSeconds&&(!geometry||geometry.box.farReady);
+  const coordinated=nearReady&&screenReady&&(!geometry||geometry.delivery.centralReady);
+  const boxCovered=farReady&&(!geometry||geometry.box.centralReady);
   const clamp=p=>Math.max(.12,Math.min(.82,p));
   // Credit an explicitly timed joint closure once, only at the delivery
   // gate. Late cover at the far post changes ONLY conditional box exposure.
   // These are bounded game adjustments, not measured crossing frequencies.
   const cross=clamp(crossProbability+(coordinated?-.06:.06));
-  const box=clamp(boxProbability+(farReady?0:.10));
+  const box=clamp(boxProbability+(boxCovered?0:.10));
   return {basis:"authored_side_shift_timing_not_observed",targetFlank:cue.targetFlank,
     nearDefenderId:near.playerId,farDefenderId:far.playerId,screenId:pivot.playerId,
     deliveryDeadlineSeconds:cue.deliveryDeadlineSeconds,farPostDeadlineSeconds:cue.farPostDeadlineSeconds,
     arrivalSecondsByPlayerId:{...times},nearReady,screenReady,farReady,
     deliveryStatus:coordinated?"coordinated":"late",
     farPostStatus:farReady?"covered":"late",
+    ...(geometry?{geometry,boxCovered}:{}),
     crossProbability:cross,boxProbability:box};
 }
 
@@ -616,7 +665,7 @@ export function resolveOpponentSwitchCrossSequence(session, { rng = Math.random 
       (leagueMarking.choice==="track_box_runs"?"Kildebelagte markeringsspillere følger boksløpene, med separat romsikring. ":"Soneforsvaret fordeler boksdekningen mellom stoppere, sekser og begge backer. "):"")+(marking&&crossAvailable?
       (marking.choice==="follow"?"Stopperen følger løperen over i neste sone. ":"Løperen overlates til neste soneforsvarer. ")+
       (marking.runnerCovered?"Løperen er dekket. ":"Løperen blir fri. ")+
-      (marking.centralCovered?"Sentralt rom er sikret. ":"Sentralt rom blir ubeskyttet. "):"")+(runnerHandoff&&crossAvailable&&!marking?(runnerHandoff.status==="continuous"?"Stopper og motsatt back overleverer løperen uten å slippe dekningen. ":"Overleveringen av løperen brytes, selv om motsatt back er i sikringsrommet. "):"")+(sideShift?(sideShift.deliveryStatus==="coordinated"?"Ballnær back og sekser forskyver i tide. ":"Ballnær forskyvning kommer for sent. ") + (crossAvailable&&!sideShift.farReady?"Motsatt back rekker ikke å sikre bakre stolpe. ":""):"")+(counterattack?"Innlegget brytes, og kontrollert gjenvinning frigjør en fremoverpasning til bakromsspissen før motstanderen organiserer seg.":status==="wide_contained"
+      (marking.centralCovered?"Sentralt rom er sikret. ":"Sentralt rom blir ubeskyttet. "):"")+(runnerHandoff&&crossAvailable&&!marking?(runnerHandoff.status==="continuous"?"Stopper og motsatt back overleverer løperen uten å slippe dekningen. ":"Overleveringen av løperen brytes, selv om motsatt back er i sikringsrommet. "):"")+(sideShift?(sideShift.deliveryStatus==="coordinated"?"Ballnær back og sekser forskyver i tide. ":sideShift.geometry?"Ballnær forskyvning eller sentral romdekning er utilstrekkelig. ":"Ballnær forskyvning kommer for sent. ") + (crossAvailable&&!sideShift.farReady?"Motsatt back rekker ikke å sikre bakre stolpe. ":"")+(sideShift.geometry&&!sideShift.geometry.delivery.centralReady?"Stopperparet etterlater sentralt rom ved innleggstidspunktet. ":"")+(crossAvailable&&sideShift.geometry&&!sideShift.geometry.box.centralReady?"Stopperparet dekker ikke sentralt avslutningsrom i tide. ":""):"")+(counterattack?"Innlegget brytes, og kontrollert gjenvinning frigjør en fremoverpasning til bakromsspissen før motstanderen organiserer seg.":status==="wide_contained"
       ?"Kantforsvaret stenger innleggsvinduet etter spillvendingen."
       :status==="box_contained"
         ?"Innlegget kommer frem til boksen, men stopperne og midtbanestøtten kontrollerer avslutningsrommet."

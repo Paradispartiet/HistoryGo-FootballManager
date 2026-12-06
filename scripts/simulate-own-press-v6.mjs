@@ -3971,3 +3971,69 @@ try{
   }
 }finally{Math.random=duelRandom}
 console.log("OK: finishing duel decisions, one shot, xG accounting, actor attribution and no phantom pass-shot");
+
+{
+  // Geometry qualifies the existing timing gates; no additional modifier.
+  const cbIds=glimtLineup.filter(p=>p.position==="CB").map(p=>p.playerId);
+  const geometryFixture=(flank="left",patch={},extra={})=>{
+    const base=shiftFixture(flank),cue=base.opponent.tacticalBehaviour.sideShiftCue;
+    const frame=(seconds,values)=>({seconds,xByPlayerId:Object.fromEntries(
+      [cue.nearDefenderId,cue.farDefenderId,cue.screenId,...cbIds].map((id,i)=>[id,flank==="left"?values[i]:66-values[i]]))});
+    const geometry={basis:"authored_scenario",evidence:"supported",period:0,
+      coordinateFrame:"defending_goal_y0_right_xmax",pitchWidthMeters:66,maxCentreGapMeters:20,
+      start:frame(0,[19,58,39,35,45]),delivery:frame(2,[10,50,24,23,35]),
+      box:frame(3,[10,46,24,23,35]),...patch};
+    return {...base,causalCollectiveShiftGeometryVersion:1,
+      opponent:{...base.opponent,tacticalBehaviour:{...base.opponent.tacticalBehaviour,sideShiftCue:{...cue,geometry}}},...extra};
+  };
+  const gSession=geometryFixture(),gCue=gSession.opponent.tacticalBehaviour.sideShiftCue.geometry;
+  const gRun=(patch={},draw=.99)=>shiftRun(geometryFixture("left",patch),draw);
+  const compact=gRun(),geo=compact.evidence.collectiveSideShift.geometry;
+  assert.equal(geo.deliveryCovered,true);
+  assert.equal(geo.boxCovered,true);
+  assert.equal(geo.delivery.centralGapMeters,12);
+  assert.equal(geo.movement[0].towardBallMeters,9);
+  assert.equal(compact.evidence.crossProbability,goodShift.evidence.crossProbability);
+  assert.equal(compact.evidence.conditionalBoxProbability,goodShift.evidence.conditionalBoxProbability);
+  const nearId=shiftLeft.playerId,farId=shiftRight.playerId,screenId=shiftPivot.playerId;
+  const deliveryChange=(id,x)=>({delivery:{...gCue.delivery,xByPlayerId:{...gCue.delivery.xByPlayerId,[id]:x}}});
+  const boxChange=(id,x)=>({box:{...gCue.box,xByPlayerId:{...gCue.box.xByPlayerId,[id]:x}}});
+  for(const [patch,field] of [[deliveryChange(nearId,30),"nearReady"],
+    [deliveryChange(screenId,50),"screenReady"],[deliveryChange(cbIds[1],60),"centralReady"]]){
+    const phase=gRun(patch),s=phase.evidence.collectiveSideShift;
+    assert.equal(s.geometry.delivery[field],false);
+    assert.equal(s.deliveryStatus,"late");
+    assert.equal(phase.evidence.crossProbability,lateNear.evidence.crossProbability);
+    assert.equal(phase.evidence.conditionalBoxProbability,goodShift.evidence.conditionalBoxProbability);
+  }
+  for(const [patch,field] of [[boxChange(farId,60),"farReady"],[boxChange(cbIds[1],60),"centralReady"]]){
+    const phase=gRun(patch),s=phase.evidence.collectiveSideShift;
+    assert.equal(s.geometry.box[field],false);
+    assert.equal(s.boxCovered,false);
+    assert.equal(phase.evidence.conditionalBoxProbability,lateFar.evidence.conditionalBoxProbability);
+    assert.equal(phase.evidence.crossProbability,goodShift.evidence.crossProbability);
+  }
+  assert.equal(gRun(deliveryChange(nearId,30),.45).status,"box_contained");
+  assert.equal(gRun({},.45).status,"wide_contained");
+  assert.equal(gRun(boxChange(farId,60),.19).status,"breakthrough");
+  assert.equal(gRun({},.19).status,"box_contained");
+  const mirror=shiftRun(geometryFixture("right"));
+  assert.equal(mirror.probability,compact.probability);
+  assert.equal(mirror.evidence.collectiveSideShift.geometry.movement[0].towardBallMeters,9);
+  for(const patch of [{period:1},{evidence:"unknown"},{pitchWidthMeters:0},{maxCentreGapMeters:0},
+    {coordinateFrame:"unknown"},deliveryChange(nearId,-1),{delivery:{...gCue.delivery,seconds:1}},
+    {box:{...gCue.box,xByPlayerId:{}}}]){
+    assert.deepEqual(gRun(patch),goodShift);
+  }
+  assert.deepEqual(shiftRun({...gSession,causalCollectiveShiftGeometryVersion:undefined}),goodShift);
+  assert.deepEqual(shiftRun(JSON.parse(JSON.stringify(gSession))),compact);
+  let draws=0;
+  const drawPhase=resolveOpponentSwitchCrossSequence(gSession,{rng:()=>{draws++;return .1}});
+  assert.equal(draws,1);
+  assert.equal(drawPhase.evidence.eventCount,1);
+  const played=advanceMatchClock({...gSession,id:"collective-shift-geometry-clock"});
+  assert.equal(played.timeline[0].tacticalPhase.evidence.collectiveSideShift.geometry.deliveryCovered,true);
+  assert.equal(played.timeline[0].tacticalXg,undefined);
+  assert.equal(Math.round((played.timeline[0].expectedGoals.against-played.timeline[0].baselineExpectedGoals.against)*100)/100,played.timeline[0].tacticalPhase.xgDeltaAgainst);
+  console.log("OK: collective shift geometry, central protection, mirrored flanks, existing gates and clock");
+}

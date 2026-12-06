@@ -2022,6 +2022,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     // New matches can resolve a sourced switch-to-cross attack pattern.
     causalOpponentSwitchCrossVersion: 1,
     causalCollectiveSideShiftVersion: 1,
+    causalCollectiveShiftGeometryVersion: 1,
     causalDefensiveRunnerHandoffVersion: 1,
     causalDefensiveMarkingSystemVersion: 1,
     causalLeagueMarkingSystemVersion: 1,
