@@ -27,6 +27,7 @@ import {
 import { buildTacticalKnowledgeFeedback } from "./football-tactical-knowledge.js";
 import { resolveTacticalPossession, summarizeTacticalPossessions, resolveTacticalSpace } from "./football-matchday-tactical-possession.js";
 import { resolvePeriodSpaceRegister } from "./football-matchday-space-register.js";
+import { resolvePeriodSpaceEvaluation } from "./football-matchday-space-evaluation.js";
 
 // HG Football Manager — Matchday Engine (v1)
 //
@@ -1962,6 +1963,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalHalfspaceResponseVersion: 1,
     causalTacticalSpaceVersion: 1,
     causalPeriodSpaceRegisterVersion: 1,
+    causalPeriodSpaceEvaluationVersion: 1,
     causalLocalSpaceVersion: 1,
     // Only new matches opt in to pre-chance pressing/escape sequences.
     causalPressingVersion: 1,
@@ -2654,6 +2656,7 @@ export function advanceMatchClock(session) {
 
   const tacticalSpace=resolveTacticalSpace(session,tacticalPhase);
   const spaceRegister=resolvePeriodSpaceRegister(session,tacticalSpace);
+  const spaceEvaluation=resolvePeriodSpaceEvaluation(session,tacticalPhase);
   const note = goalsFor > 0 && goalsAgainst > 0
     ? "Mål i begge ender."
     : goalsFor > 0
@@ -2685,6 +2688,7 @@ export function advanceMatchClock(session) {
         ...(tacticalXg ? { tacticalXg } : {}),
         ...(tacticalSpace?{tacticalSpace}:{}),
         ...(spaceRegister?{spaceRegister}:{}),
+        ...(spaceEvaluation?{spaceEvaluation}:{}),
         ...(tacticalPhase ? {
           tacticalPhase,
           baselineExpectedGoals: { for: baselineForPhase, against: baselineAgainstPhase }

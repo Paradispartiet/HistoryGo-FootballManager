@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { resolveTacticalSpace } from "../src/football-matchday-tactical-possession.js";
 import { resolvePeriodSpaceRegister } from "../src/football-matchday-space-register.js";
+import { resolvePeriodSpaceEvaluation } from "../src/football-matchday-space-evaluation.js";
 import { readFileSync } from "node:fs";
 import { resolveCompactBlockAttack, annotateCompactBlockChances }
   from "../src/football-matchday-compact-block-v6.js";
@@ -749,4 +750,70 @@ console.log("OK: local space V2, attacker arrivals, core pair, numerical recover
     assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[0],played.timeline[0]);
   }finally{Math.random=originalRandom}
   console.log("OK: period space register, unknown opponent, replacement, plan changes, no scoring effect");
+}
+
+{
+  // Evaluate only freshly validated local scenario evidence, not nominal counts.
+  const scenario=(patch={})=>({...v2Fixture(patch),causalPeriodSpaceRegisterVersion:1,causalPeriodSpaceEvaluationVersion:1});
+  const evaluate=(s,p=resolve(s,0))=>resolvePeriodSpaceEvaluation(s,p);
+  const s=scenario(),p=resolve(s,0),good=evaluate(s,p);
+  const corridor=a=>a.corridors.find(c=>c.id==="left_wide");
+  assert.equal(good.corridors.length,5);
+  assert.equal(corridor(good).state,"attack_candidate");
+  assert.equal(good.recommendation.action,"consider_progression");
+  assert.equal(good.recommendation.passExecuted,false);
+  assert.equal(good.recommendation.validForSegment,0);
+  assert.equal(good.recommendation.coordinatedPassChoice,null);
+  assert.equal(corridor(good).scenarioAttackers,2);
+  assert.equal(corridor(good).scenarioDefenders,1);
+  assert.equal(corridor(good).deadlineSeconds,4);
+  assert.equal(good.corridors.filter(c=>c.state==="unknown").length,4);
+  assert.deepEqual(good.restDefence,{depthId:"player_9",screenId:"player_2",
+    action:"preserve_reserved_duties",actualCoverKnown:false});
+  assert.equal(good.automaticallyExecuted,false);
+  assert.equal(good.extraRandomDraws,0);
+  assert.equal(good.scoring,"none");
+  for(const [patch,state,reason] of [
+    [{remainingLane:"covered"},"covered","remaining_lane_covered"],
+    [{attackerArrivals:[v2Arrivals[0],{...v2Arrivals[1],arrivalSeconds:5}]},"not_ready","core_pair_late"],
+    [{defenders:onTime.evidence.localWideOverload.defenders},"contested","no_local_numerical_advantage"],
+    [{defenders:[{scenarioId:"d1",arrivalSeconds:0},{scenarioId:"d2",arrivalSeconds:0},{scenarioId:"d3",arrivalSeconds:0}]},"contested","no_local_numerical_advantage"]
+  ]){
+    const result=evaluate(scenario(patch));
+    assert.equal(corridor(result).state,state);
+    assert.equal(result.recommendation.reason,reason);
+    assert.notEqual(result.recommendation.action,"consider_progression");
+  }
+  const noTiming={...localFixture({}),causalLocalSpaceVersion:1,causalTacticalSpaceVersion:1,
+    causalPeriodSpaceRegisterVersion:1,causalPeriodSpaceEvaluationVersion:1};
+  const untimed=evaluate(noTiming);
+  assert.equal(corridor(untimed).state,"unknown");
+  assert.equal(untimed.recommendation,null);
+  const neutral=evaluate(s,null);
+  assert.ok(neutral.corridors.every(c=>c.state==="unknown"&&c.scenarioAttackers===null));
+  assert.equal(neutral.recommendation,null);
+  assert.equal(neutral.restDefence,null);
+  const stale=evaluate({...s,timeline:[{spaceEvaluation:good}]},p);
+  assert.equal(stale.recommendation,null);
+  assert.equal(stale.segment,1);
+  const altered={...p,evidence:{...p.evidence,localWideOverload:{...p.evidence.localWideOverload,readyDefenders:0}}};
+  assert.equal(evaluate(s,altered).recommendation,null);
+  assert.equal(evaluate({...s,causalPeriodSpaceEvaluationVersion:undefined},p),null);
+  assert.equal(evaluate({...s,causalPeriodSpaceRegisterVersion:undefined},p),null);
+  assert.deepEqual(evaluate(JSON.parse(JSON.stringify(s)),JSON.parse(JSON.stringify(p))),good);
+  assert.equal(good.physicalSpaceKnown,false);
+  const before=JSON.stringify(s);
+  evaluate(s,p);
+  assert.equal(JSON.stringify(s),before);
+  const previousRandom=Math.random;
+  try{
+    Math.random=()=>.99;
+    const withAdvice=advanceMatchClock(s),legacy=advanceMatchClock({...s,causalPeriodSpaceEvaluationVersion:undefined});
+    const {spaceEvaluation,...period}=withAdvice.timeline[0];
+    assert.equal(spaceEvaluation.recommendation.action,"consider_progression");
+    assert.deepEqual(period,legacy.timeline[0]);
+    assert.deepEqual(withAdvice.score,legacy.score);
+    assert.deepEqual(withAdvice.minuteLog,legacy.minuteLog);
+  }finally{Math.random=previousRandom}
+  console.log("OK: current space evaluation, evidence gates, safe advisory, no scoring");
 }
