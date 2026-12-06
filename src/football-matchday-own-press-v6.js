@@ -1754,7 +1754,7 @@ export function resolveTeamLineSpacing(session,route,counter,escapeEvidence,play
     counter!=="third_man"||escapeEvidence!=="supported"||
     !hasVerifiedLineup(session.lineupSnapshot)||session.lineupSnapshot.length!==11||
     !Array.isArray(players)||players.length!==4||
-    session.managerPressCounter||shape.pressEscapeRoute!==counter||
+    session.managerPressCounter||shape?.pressEscapeRoute!==counter||
     ["pressEscapeTiming","pressEscapeActionSequence","pressEscapeCandidateRoutes",
       "collectivePressTrigger","firstDefenderDuel","falsePress","collectiveRestPress",
       "firstDefenderDecision","firstDefenderSteering"].some(k=>shape[k]!=null)||
@@ -1957,13 +1957,6 @@ export function resolveOwnPressAgainstOpponent(session, {
   let appliedCover = contestedCover
     ? { ...cover, adjustment: round3(cover.adjustment - contestedCover) }
     : cover;
-  const lineSpacing=!steering&&!keeperModel&&!routeChoice&&
-    resolveTeamLineSpacing(session,route,counter,escapeEvidence,players);
-  if(lineSpacing){
-    lineSpacing.originalSpecialistCover=round3(appliedCover.adjustment);
-    if(!lineSpacing.outlet.compact)appliedCover={...appliedCover,adjustment:0};
-    lineSpacing.appliedSpecialistCover=round3(appliedCover.adjustment);
-  }
   const firstBallContainment = clamp(
     0.48 + (restDefense - 65) * 0.005 +
       (balance - 65) * 0.002 +
@@ -1999,6 +1992,16 @@ export function resolveOwnPressAgainstOpponent(session, {
   if (firstDefender) {
     pressProbability = firstDefender.pressProbability;
     containment = firstDefender.containmentProbability;
+  }
+  const lineSpacing=!falsePress&&!restPress&&!trigger&&!duel&&!firstDefender&&!steering&&!keeperModel&&!routeChoice&&
+    resolveTeamLineSpacing(session,route,counter,escapeEvidence,players);
+  if(lineSpacing){
+    lineSpacing.originalSpecialistCover=round3(appliedCover.adjustment);
+    if(!lineSpacing.outlet.compact){
+      appliedCover={...appliedCover,adjustment:0};
+      containment=firstBallContainment;
+    }
+    lineSpacing.appliedSpecialistCover=round3(appliedCover.adjustment);
   }
   const regained = !recycled && clamp(pressResult, 0, 0.999999999) < pressProbability;
   const protection = regained || recycled ? null : restPress ? pressResult : Number(protectionRoll());
@@ -2186,7 +2189,7 @@ export function resolveOwnPressAgainstOpponent(session, {
           ? " I simuleringen stopper motpresset støttepasningen, og ingen alternativ utvei er verifisert."
           : "") +
       (appliedCover.triangle?.status==="misaligned" && !regained ? " Sikringsspillerne rekker frem, men oppfyller ikke scenarioets krav til forsvarstriangelet." : "") +
-      (lineSpacing&&!regained&&!recycled&&!lineSpacing.outlet.compact ? " Avstanden mellom lagleddene bryter scenarioets avstandsavtale; den eksisterende spesialistsikringen faller bort." : "") +
+      (lineSpacing&&!regained&&!recycled&&!lineSpacing.outlet.compact&&lineSpacing.originalSpecialistCover>0 ? " Avstanden mellom lagleddene bryter scenarioets avstandsavtale; den eksisterende spesialistsikringen faller bort." : "") +
       (ownRegainTransition ? " " + ownRegainTransition.step.action : "") +
       (terminalFinish ? " " + terminalFinish.explanation : "") +
       (keeperModel && !regained ? " Keeperens deltakelse gir motstanderen en ekstra oppspillsspiller; sentral sikring og bakrom må dekkes samtidig." : "")),

@@ -3972,6 +3972,7 @@ try{
 }finally{Math.random=duelRandom}
 console.log("OK: finishing duel decisions, one shot, xG accounting, actor attribution and no phantom pass-shot");
 
+{
 // Team-line spacing: preserve the original specialist term only when all
 // three line representatives meet the authored spacing at the outlet.
 const lineBaseline=resolve(session("midfield_press_trap",{opponent:knownExit("third_man").opponent,lineupSnapshot:eleven}),.99,.99);
@@ -4042,3 +4043,5 @@ try{
   assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(lineFixture()))).timeline[0].tacticalPhase,period.tacticalPhase);
 }finally{Math.random=lineOriginalRandom}
 console.log("OK: team line spacing, compacting and stretching, existing cover term and clock");
+
+}
