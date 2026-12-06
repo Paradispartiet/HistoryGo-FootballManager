@@ -895,4 +895,49 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(clock.tacticalPhase.evidence.meetingForward.spatialChoice.opponentReaction.version,4);
   assert.equal(clock.tacticalXg,undefined);
   console.log("OK: opponent tactical memory, repeated successful route, bounded shape adjustment, no extra scoring");
+
+  // Own counter-adaptation changes the release time only if every original
+  // window is blocked by the current opponent-memory scenario.
+  const counterPolicy={basis:"authored_counter_timing_policy",evidence:"supported",releaseCandidates:[0,2]};
+  const counterPatch={counterTimingPolicy:counterPolicy,
+    coverUnits:[{...coverUnits[0],reactionSeconds:4},coverUnits[1]],
+    movements:movements.map(m=>m.choice==="wide_layoff"?{...m,readySeconds:0}:m),
+    formationGeometry:{...formationGeometry,targets:formationGeometry.targets.map(q=>
+      q.choice==="wide_layoff"?{...q,y:40}:q)}};
+  const counterFlag={causalOwnCounterTimingVersion:1};
+  const beforeCounter=run(history,counterPatch);
+  assert.equal(beforeCounter.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const counter=run(history,counterPatch,.01,counterFlag),ce=counter.evidence.meetingForward.spatialChoice.ownCounterTiming;
+  assert.equal(ce.status,"changed");
+  assert.equal(ce.baselineReleaseSeconds,3);
+  assert.equal(ce.selectedReleaseSeconds,2);
+  assert.equal(ce.selectedChoice,"wide_layoff");
+  assert.equal(ce.tempoChange,"earlier");
+  assert.equal(counter.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(counter.evidence.meetingForward.spatialChoice.releaseSeconds,2);
+  assert.equal(counter.probability,info.alternatives.find(a=>a.choice==="wide_layoff").probability);
+  assert.equal(counter.xgDeltaFor,beforeCounter.xgDeltaFor);
+  assert.equal(counter.xgDeltaAgainst,beforeCounter.xgDeltaAgainst);
+  assert.equal(ce.extraRandomDraws,0);
+  const noCounter=run(history,{...counterPatch,counterTimingPolicy:{...counterPolicy,releaseCandidates:[4]}},.01,counterFlag);
+  assert.equal(noCounter.evidence.meetingForward.spatialChoice.ownCounterTiming.status,"no_supported_counter");
+  assert.equal(noCounter.evidence.meetingForward.spatialChoice.ownCounterTiming.selectedChoice,null);
+  assert.equal(noCounter.probability,beforeCounter.probability);
+  for(const releaseCandidates of [[],[3],[0,0],[-1],[9],[NaN],[0,1,2,4,5]]){
+    assert.deepEqual(run(history,{...counterPatch,counterTimingPolicy:{...counterPolicy,releaseCandidates}},.01,counterFlag),beforeCounter);
+  }
+  assert.deepEqual(run(history,{...counterPatch,counterTimingPolicy:{...counterPolicy,evidence:"unknown"}},.01,counterFlag),beforeCounter);
+  assert.deepEqual(run(history,counterPatch,.01,{causalOwnCounterTimingVersion:undefined}),beforeCounter);
+  assert.equal(run([],counterPatch,.01,counterFlag).evidence.meetingForward.spatialChoice.ownCounterTiming,undefined);
+  assert.equal(run(history,counterPatch,.99,counterFlag).status,"turnover");
+  const counterInput=fixture(history,counterPatch,counterFlag);
+  let counterDraws=0;
+  assert.deepEqual(resolveHighPressBuildUp(counterInput,{rng:()=>{counterDraws++;return .01}}),counter);
+  assert.equal(counterDraws,1);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(counterInput)),{rng:()=>.01}),counter);
+  const counterClock=advanceMatchClock(counterInput).timeline[2];
+  assert.equal(counterClock.tacticalPhase.evidence.meetingForward.spatialChoice.ownCounterTiming.selectedReleaseSeconds,2);
+  assert.equal(counterClock.tacticalXg,undefined);
+  console.log("OK: own counter timing, alternate release, existing choice and one execution roll");
+
 }

@@ -147,6 +147,51 @@ function buildUpProbability(players, metricValues, pressure, workload, coverPena
 // Never interpret missing cover as an available outlet. No extra RNG or xG.
 // Explicit current-period reception windows qualify EXISTING alternatives.
 // No new probability, tactical event or invented pass when all are closed.
+// Counter a newly closed set of windows by testing only explicitly permitted
+// release times, with the same XI, movements, cover model and execution gate.
+// No extra possession, random draw or guaranteed pass.
+function resolveOwnCounterTiming(session,forward,alternatives,preferred,baseline){
+  const shape=session?.opponent?.tacticalBehaviour,c=shape?.ownOpponentReaction;
+  const policy=c?.counterTimingPolicy,memory=baseline?.evidence?.opponentReaction?.tacticalMemory;
+  if(session?.causalOwnCounterTimingVersion!==1||baseline?.selected||
+    !memory||baseline.evidence.status!=="no_supported_option"||
+    policy?.basis!=="authored_counter_timing_policy"||policy.evidence!=="supported"||
+    !Array.isArray(policy.releaseCandidates)||policy.releaseCandidates.length<1||policy.releaseCandidates.length>4||
+    new Set(policy.releaseCandidates).size!==policy.releaseCandidates.length||
+    policy.releaseCandidates.some(t=>!finite(t)||t<0||t>20||t===c.releaseSeconds||
+      Math.abs(t-c.releaseSeconds)>5))return null;
+  const attempts=[];
+  for(const releaseSeconds of policy.releaseCandidates){
+    const trial=resolveSpaceChoice({...session,causalOwnCounterTimingVersion:undefined,
+      opponent:{...session.opponent,tacticalBehaviour:{...shape,
+        ownOpponentReaction:{...c,releaseSeconds}}}},forward,alternatives,preferred);
+    // Require the same current adaptation, not a fallback to old geometry.
+    if(trial?.evidence?.opponentReaction?.version!==4||
+      trial.evidence.opponentReaction.tacticalMemory?.priorityLane!==memory.priorityLane)return null;
+    attempts.push({releaseSeconds,trial});
+  }
+  const viable=attempts.filter(a=>a.trial.selected);
+  // If the original objective was ball retention, preserve it where possible.
+  const retaining=preferred.choice==="shield_and_recycle";
+  const chosen=viable.sort((a,b)=>
+    (retaining?Number(b.trial.selected.choice==="shield_and_recycle")-Number(a.trial.selected.choice==="shield_and_recycle"):0)||
+    b.trial.selected.probability-a.trial.selected.probability||
+    Math.abs(a.releaseSeconds-c.releaseSeconds)-Math.abs(b.releaseSeconds-c.releaseSeconds)||
+    a.releaseSeconds-b.releaseSeconds)[0];
+  const evidence={basis:"simulated_counter_timing_not_tracking",
+    priorityLane:memory.priorityLane,baselineReleaseSeconds:c.releaseSeconds,
+    baselineStatus:baseline.evidence.status,
+    candidates:attempts.map(a=>({releaseSeconds:a.releaseSeconds,
+      choice:a.trial.selected?.choice??null,probability:a.trial.selected?Math.round(a.trial.selected.probability*1000)/1000:null})),
+    status:chosen?"changed":"no_supported_counter",
+    selectedReleaseSeconds:chosen?.releaseSeconds??null,
+    selectedChoice:chosen?.trial.selected?.choice??null,
+    tempoChange:chosen?(chosen.releaseSeconds<c.releaseSeconds?"earlier":"later"):null,
+    extraRandomDraws:0,scoring:"existing_execution_only"};
+  const result=chosen?.trial??baseline;
+  return {...result,evidence:{...result.evidence,ownCounterTiming:evidence}};
+}
+
 export function resolveSpaceChoice(session,forward,alternatives,preferred){
   const reaction=resolveOpponentReactionWindows(session,forward,alternatives);
   const cue=session?.opponent?.tacticalBehaviour?.ownSpaceChoice??reaction?.cue;
@@ -183,13 +228,14 @@ export function resolveSpaceChoice(session,forward,alternatives,preferred){
   // otherwise compare the same pre-existing execution probabilities.
   const selected=eligible.includes(preferred)?preferred:
     eligible.slice().sort((a,b)=>b.probability-a.probability)[0]||null;
-  return {selected,evidence:{basis:reaction?"generated_cover_reaction_windows_not_tracking":"authored_pre_pass_windows_not_tracking",
+  const baseline={selected,evidence:{basis:reaction?"generated_cover_reaction_windows_not_tracking":"authored_pre_pass_windows_not_tracking",
     ...(reaction?{opponentReaction:reaction.evidence}:{}),
     period,planId,carrierId:cue.carrierId,orientation:cue.orientation,pressure:cue.pressure,
     releaseSeconds:cue.releaseSeconds,considered,previousChoice:preferred.choice,
     selectedChoice:selected?.choice??null,
     status:selected?(selected===preferred?"kept":"changed"):"no_supported_option",
     extraRandomDraws:0,eventCount:1}};
+  return resolveOwnCounterTiming(session,forward,alternatives,preferred,baseline)??baseline;
 }
 
 export function resolveMeetingForwardChoice(session, pressure, workload) {
