@@ -3971,3 +3971,74 @@ try{
   }
 }finally{Math.random=duelRandom}
 console.log("OK: finishing duel decisions, one shot, xG accounting, actor attribution and no phantom pass-shot");
+
+// Team-line spacing: preserve the original specialist term only when all
+// three line representatives meet the authored spacing at the outlet.
+const lineBaseline=resolve(session("midfield_press_trap",{opponent:knownExit("third_man").opponent,lineupSnapshot:eleven}),.99,.99);
+const lineActors=lineBaseline.evidence.support;
+const lineCue={basis:"authored_scenario",evidence:"supported",period:0,route:"midfield_trap",
+  coordinateFrame:"own_goal_y0",pitchLengthMeters:105,outletSeconds:3,
+  defenderId:lineActors[3].playerId,midfielderId:lineActors[2].playerId,forwardId:lineActors[0].playerId,
+  limits:{maxDefenceMidfield:18,maxMidfieldAttack:18,maxTeamLength:32},
+  start:{seconds:0,defenceY:20,midfieldY:41,attackY:59},
+  outlet:{seconds:3,defenceY:27,midfieldY:42,attackY:57}};
+const lineFixture=(patch={},extra={})=>session("midfield_press_trap",{
+  causalTeamLineSpacingVersion:1,lineupSnapshot:eleven,
+  opponent:{...opponent,tacticalBehaviour:{pressEscapeRoute:"third_man",ownTeamLineSpacing:{...lineCue,...patch}}},...extra});
+const lineRun=(patch={},p=.99,c=.99,extra={})=>resolve(lineFixture(patch,extra),p,c);
+const compressed=lineRun();
+const lineEvidence=compressed.evidence.teamLineSpacing;
+assert.equal(lineEvidence.start.compact,false);
+assert.equal(lineEvidence.outlet.compact,true);
+assert.equal(lineEvidence.movement,"compacting");
+assert.equal(lineEvidence.lengthChange,-9);
+assert.equal(compressed.routeCoverAdjustment,lineBaseline.routeCoverAdjustment);
+assert.equal(compressed.containmentProbability,lineBaseline.containmentProbability);
+const stretchedPatch={outlet:{seconds:3,defenceY:18,midfieldY:43,attackY:63}};
+const stretched=lineRun(stretchedPatch);
+assert.equal(stretched.evidence.teamLineSpacing.movement,"stretching");
+assert.deepEqual(stretched.evidence.teamLineSpacing.outlet.gaps,["defence_midfield","midfield_attack","team_length"]);
+assert.equal(stretched.routeCoverAdjustment,0);
+assert.equal(stretched.counterplay.defensiveReply.containmentAdjustment,0);
+assert.ok(stretched.containmentProbability<compressed.containmentProbability);
+assert.equal(stretched.probability,compressed.probability);
+assert.equal(stretched.xgDeltaAgainst,compressed.xgDeltaAgainst);
+const lineDraw=(stretched.containmentProbability+compressed.containmentProbability)/2;
+assert.equal(lineRun({},.99,lineDraw).status,"contained");
+assert.equal(lineRun(stretchedPatch,.99,lineDraw).status,"escaped");
+for(const [outlet,gaps] of [
+  [{seconds:3,defenceY:20,midfieldY:39,attackY:50},["defence_midfield"]],
+  [{seconds:3,defenceY:20,midfieldY:31,attackY:50},["midfield_attack"]],
+  [{seconds:3,defenceY:20,midfieldY:37,attackY:54},["team_length"]],
+  [{seconds:3,defenceY:40,midfieldY:35,attackY:55},["line_order","midfield_attack"]]
+]){
+  const p=lineRun({outlet});
+  assert.deepEqual(p.evidence.teamLineSpacing.outlet.gaps,gaps);
+  assert.equal(p.routeCoverAdjustment,0);
+}
+assert.equal(lineRun({outlet:{seconds:3,defenceY:20,midfieldY:38,attackY:52}}).routeCoverAdjustment,lineBaseline.routeCoverAdjustment);
+let lineProtectionCalls=0;
+const lineRegain=resolveOwnPressAgainstOpponent(lineFixture(stretchedPatch),{
+  pressureRoll:()=>0,protectionRoll:()=>{lineProtectionCalls++;return 0}});
+assert.equal(lineRegain.status,"regain");
+assert.equal(lineProtectionCalls,0);
+assert.equal(lineRegain.evidence.teamLineSpacing.gateReached,false);
+assert.equal(lineRegain.evidence.teamLineSpacing.extraRandomDraws,0);
+for(const patch of [{period:1},{evidence:"unknown"},{route:"front_press"},{defenderId:"absent"},
+  {pitchLengthMeters:80},{coordinateFrame:"unknown"},{outletSeconds:0},
+  {limits:{...lineCue.limits,maxTeamLength:-1}},{outlet:{...lineCue.outlet,seconds:2}},
+  {start:{...lineCue.start,defenceY:-1}},{outlet:{...lineCue.outlet,attackY:106}}]){
+  assert.deepEqual(lineRun(patch),lineBaseline);
+}
+assert.deepEqual(lineRun({},.99,.99,{causalTeamLineSpacingVersion:undefined}),lineBaseline);
+assert.deepEqual(resolve(JSON.parse(JSON.stringify(lineFixture())),.99,.99),compressed);
+const lineOriginalRandom=Math.random;
+try{
+  Math.random=()=>.99;
+  const played=advanceMatchClock(lineFixture()),period=played.timeline[0];
+  assert.equal(period.tacticalPhase.evidence.teamLineSpacing.outlet.compact,true);
+  assert.equal(period.tacticalXg,undefined);
+  assert.equal(played.minuteLog.length,period.chances);
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(lineFixture()))).timeline[0].tacticalPhase,period.tacticalPhase);
+}finally{Math.random=lineOriginalRandom}
+console.log("OK: team line spacing, compacting and stretching, existing cover term and clock");
