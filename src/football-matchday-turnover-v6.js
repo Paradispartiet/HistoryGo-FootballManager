@@ -158,6 +158,63 @@ export function resolveTimedCoverHandover(session,buildUpPhase,responsibility){
     coverAvailable:inTime&&(!corridor||corridor.correctCorridor)&&(!collective||collective.coverAvailable),extraRandomDraws:0};
 }
 
+// Explicit attacking departures and compensating cover, not player tracking.
+// The existing transition cover pair must protect the centre and vacated flank
+// before the opponent's outlet. No new chance, probability or random draw.
+export function resolveDynamicRestDefence(session,buildUpPhase,responsibility){
+  const shape=session?.opponent?.tacticalBehaviour;
+  const cue=shape?.ownDynamicRestDefence;
+  const period=Array.isArray(session?.timeline)?session.timeline.length:0;
+  const cover=responsibility?.cover;
+  const xi=session?.lineupSnapshot;
+  if(session?.causalDynamicRestDefenceVersion!==1||
+    buildUpPhase?.situation!=="high_press_vs_build_up"||buildUpPhase.status!=="turnover"||
+    shape?.ownDefensiveTransition!=null||shape?.ownCoverHandover!=null||
+    cue?.basis!=="authored_scenario"||cue.evidence!=="supported"||
+    cue.period!==period||typeof cue.route!=="string"||!cue.route||cue.route!==buildUpPhase.route||
+    !["left","right"].includes(cue.flank)||
+    ![cue.lossSeconds,cue.outletDeadlineSeconds].every(v=>finite(v)&&v>=0&&v<=20)||
+    cue.outletDeadlineSeconds<=cue.lossSeconds||
+    !Array.isArray(cover)||cover.length!==2||cover[0].playerId===cover[1].playerId||
+    !Array.isArray(xi)||xi.length!==11||new Set(xi.map(p=>p?.playerId)).size!==11||
+    !Array.isArray(cue.departures)||cue.departures.length<1||cue.departures.length>10||
+    !Array.isArray(cue.coverArrivals)||cue.coverArrivals.length!==2)return null;
+  const eligible=p=>p?.playerId&&p.position!=="GK"&&p.matchFitKnown===true&&
+    finite(p.matchScore)&&p.matchScore>=0&&p.matchScore<=100&&typeof p.roleId==="string"&&p.roleId.length>0;
+  const players=new Map(xi.map(p=>[p?.playerId,p]));
+  const lanes=["central",cue.flank];
+  if(new Set(cue.departures.map(d=>d?.playerId)).size!==cue.departures.length)return null;
+  for(const d of cue.departures){
+    if(!eligible(players.get(d?.playerId))||!lanes.includes(d.fromCorridor)||
+      !finite(d.departureSeconds)||d.departureSeconds<0||d.departureSeconds>cue.lossSeconds||
+      !finite(d.returnSeconds)||d.returnSeconds<=cue.lossSeconds||d.returnSeconds>20)return null;
+  }
+  if(!cue.departures.some(d=>d.fromCorridor===cue.flank))return null;
+  if(new Set(cue.coverArrivals.map(a=>a?.playerId)).size!==2)return null;
+  const assignments=cover.map((p,i)=>{
+    const a=cue.coverArrivals.find(x=>x?.playerId===p.playerId);
+    const d=cue.departures.find(x=>x.playerId===p.playerId);
+    if(!eligible(players.get(p.playerId))||!a||!lanes.includes(a.corridor)||
+      !finite(a.arrivalSeconds)||a.arrivalSeconds<0||a.arrivalSeconds>20||
+      (d&&a.arrivalSeconds<d.returnSeconds))return null;
+    const requiredCorridor=i===0?"central":cue.flank;
+    const readyAtLoss=a.arrivalSeconds<=cue.lossSeconds;
+    const inTime=a.arrivalSeconds<cue.outletDeadlineSeconds;
+    return {playerId:p.playerId,duty:i===0?"depth_cover":"screen",requiredCorridor,
+      corridor:a.corridor,arrivalSeconds:a.arrivalSeconds,readyAtLoss,inTime,
+      correctCorridor:a.corridor===requiredCorridor,ready:inTime&&a.corridor===requiredCorridor};
+  });
+  if(assignments.some(a=>!a))return null;
+  const exposedAtLoss=assignments.filter(a=>!a.readyAtLoss||!a.correctCorridor).map(a=>a.requiredCorridor);
+  const exposedAtOutlet=assignments.filter(a=>!a.ready).map(a=>a.requiredCorridor);
+  return {basis:"authored_dynamic_rest_defence_not_tracking",period,route:cue.route,flank:cue.flank,
+    lossSeconds:cue.lossSeconds,outletDeadlineSeconds:cue.outletDeadlineSeconds,
+    departures:cue.departures.map(d=>({playerId:d.playerId,fromCorridor:d.fromCorridor,
+      departureSeconds:d.departureSeconds,returnSeconds:d.returnSeconds})),
+    assignments,exposedAtLoss,exposedAtOutlet,coverAvailable:exposedAtOutlet.length===0,
+    extraRandomDraws:0,eventCount:1};
+}
+
 // In a high press the opponent has won OUR build-up ball. Can the first
 // forward pass evade the counterpress? If so, does our rest defence hold?
 // Resolve both dependencies before xG/chance generation. A stop in either
@@ -200,13 +257,14 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
   );
   const decision=resolveDefensiveTransitionChoice(session,buildUpPhase,cover);
   const timedHandover=resolveTimedCoverHandover(session,buildUpPhase,responsibilityPlan);
+  const dynamicRestDefence=resolveDynamicRestDefence(session,buildUpPhase,responsibilityPlan);
   const nonPress=Boolean(decision&&decision.choice!=="counterpress");
   // In an explicitly completed-if-unpressed outlet scenario, delay/fall does not use
   // the interception gate. Only the existing cover gate can stop the attack.
   const firstRoll=nonPress?null:firstPassRoll();
   if (!nonPress&&!finite(firstRoll)) return null;
   const passCompleted=nonPress||clamp(firstRoll,0,0.999999999)<firstPassProbability;
-  const canContestDepth=(!nonPress||decision.coverAvailable)&&(!timedHandover||timedHandover.coverAvailable);
+  const canContestDepth=(!nonPress||decision.coverAvailable)&&(!timedHandover||timedHandover.coverAvailable)&&(!dynamicRestDefence||dynamicRestDefence.coverAvailable);
   const coverValue=passCompleted&&canContestDepth?coverRoll():null;
   if(passCompleted&&canContestDepth&&!finite(coverValue))return null;
   const contained=passCompleted&&canContestDepth&&
@@ -226,7 +284,9 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
       result: passCompleted ? "completed" : "intercepted" },
     { side: "for", action: "Nærmeste spiller presser mens støtte stenger neste pasningsvei",
       result: passCompleted ? "bypassed" : "regained" },
-    { side: "for", action: timedHandover&&!timedHandover.coverAvailable
+    { side: "for", action: dynamicRestDefence&&!dynamicRestDefence.coverAvailable
+        ? "Offensive løp etterlater usikret rom: "+dynamicRestDefence.exposedAtOutlet.join(", ")
+        : timedHandover&&!timedHandover.coverAvailable
         ? timedHandover.collective?.depthReady&&timedHandover.collective.screenReady&&timedHandover.collective.spacing&&!timedHandover.collective.spacing.compact
           ? "Avstanden eller dybderekkefølgen i sikringsparet åpner rom mellom spillerne"
           : timedHandover.collective?.depthReady&&!timedHandover.collective.screenReady
@@ -262,6 +322,7 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     evidence: {
       ...(decision?{defensiveTransitionChoice:{...decision,randomDraws:Number(!nonPress)+Number(passCompleted&&canContestDepth)}}:{}),
       ...(responsibilityPlan?{phaseResponsibility:responsibilityPlan}:{}),
+      ...(dynamicRestDefence?{dynamicRestDefence:{...dynamicRestDefence,gateReached:passCompleted,coverDraws:Number(passCompleted&&canContestDepth)}}:{}),
       ...(timedHandover?{timedCoverHandover:{...timedHandover,gateReached:passCompleted,coverDraws:Number(passCompleted&&canContestDepth)}}:{}),
       transitionThreat: threat, pressScore: press,
       balanceScore: balance, restDefenseScore: restDefence,

@@ -1948,6 +1948,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalTransitionsVersion: 1,
     // Explicit ball-loss scenarios can choose counterpress, delay or fall.
     causalDefensiveTransitionChoiceVersion: 1,
+    causalDynamicRestDefenceVersion: 1,
     causalPhaseResponsibilitiesVersion: 1,
     phaseResponsibilityPlan:resolvePhaseResponsibilities(phaseResponsibilityPlan,sourcedLineupSnapshot,tactic?.id)
       ?JSON.parse(JSON.stringify(phaseResponsibilityPlan)):null,
