@@ -1,6 +1,7 @@
 // Deterministic tests: attack compact low blocks before event / xG generation.
 import assert from "node:assert/strict";
 import { resolveTacticalSpace } from "../src/football-matchday-tactical-possession.js";
+import { resolvePeriodSpaceRegister } from "../src/football-matchday-space-register.js";
 import { readFileSync } from "node:fs";
 import { resolveCompactBlockAttack, annotateCompactBlockChances }
   from "../src/football-matchday-compact-block-v6.js";
@@ -680,3 +681,72 @@ assert.equal(v2Clock.tacticalSpace.version,2);
 assert.equal(v2Clock.tacticalSpace.targetCorridor,"left_wide");
 assert.equal(v2Clock.tacticalXg,undefined);
 console.log("OK: local space V2, attacker arrivals, core pair, numerical recovery and corridor account");
+
+{
+  // Every completed period gets a fresh assignment account, even without
+  // specialist action. No empty corridor is claimed to be unmarked.
+  const xi=[...lineup,{playerId:"second-cb",position:"CB",roleId:"role_CB",matchScore:76,matchFitKnown:true}]
+    .map((p,i)=>({...p,slotId:"space-slot-"+i}));
+  const s=session("wide_fast_433",{lineupSnapshot:xi,causalPeriodSpaceRegisterVersion:1});
+  const initial=resolvePeriodSpaceRegister(s,null);
+  assert.equal(initial.version,3);
+  assert.equal(initial.players.length,11);
+  assert.equal(initial.previousSegment,null);
+  assert.equal(initial.planChanged,null);
+  assert.equal(initial.corridors.reduce((n,c)=>n+c.ownAssignmentCount,0),11);
+  assert.ok(initial.corridors.every(c=>c.availability==="unknown"&&c.actualOwnCount===null&&c.actualOpponentCount===null&&c.numericalBalance===null));
+  assert.equal(initial.corridors.find(c=>c.id==="left_halfspace").ownAssignmentCount,0);
+  assert.equal(initial.physicalSpaceKnown,false);
+  assert.equal(initial.scoring,"none");
+  assert.equal(initial.extraRandomDraws,0);
+  const wing=xi.find(p=>p.position==="LW");
+  const specialist={version:2,basis:"simulated_corridor_assignments_not_tracking",segment:0,planId:"wide_fast_433",physicalSpaceKnown:false,
+    corridors:initial.corridors.map(c=>({id:c.id,assignedPlayers:c.id==="left_halfspace"?[
+      {playerId:wing.playerId,position:wing.position,roleId:wing.roleId,duty:"inside_outlet"}]:[]}))};
+  const moved=resolvePeriodSpaceRegister(s,specialist);
+  assert.equal(moved.players.find(p=>p.playerId===wing.playerId).corridor,"left_halfspace");
+  assert.equal(moved.players.find(p=>p.playerId===wing.playerId).nominalCorridor,"left_wide");
+  assert.equal(moved.corridors.find(c=>c.id==="left_halfspace").specialistAssignmentCount,1);
+  assert.equal(moved.corridors.reduce((n,c)=>n+c.ownAssignmentCount,0),11);
+  const next={...s,timeline:[{spaceRegister:moved}]};
+  const reset=resolvePeriodSpaceRegister(next,null);
+  assert.equal(reset.previousSegment,0);
+  assert.deepEqual(reset.changes,[{slotId:wing.slotId,playerId:wing.playerId,
+    fromCorridor:"left_halfspace",toCorridor:"left_wide",kind:"assignment_changed"}]);
+  assert.equal(reset.planChanged,false);
+  const switched=resolvePeriodSpaceRegister({...next,activePlanSnapshot:{id:"target_man_focus"}},null);
+  assert.equal(switched.planChanged,true);
+  assert.equal(switched.planId,"target_man_focus");
+  const replaced=resolvePeriodSpaceRegister({...next,lineupSnapshot:xi.map(p=>p===wing?{...p,playerId:"reserve-wing"}:p)},null);
+  assert.deepEqual(replaced.changes,[{slotId:wing.slotId,playerId:"reserve-wing",previousPlayerId:wing.playerId,kind:"player_replaced"}]);
+  assert.ok(!replaced.players.some(p=>p.playerId===wing.playerId));
+  const unknown=resolvePeriodSpaceRegister({...s,lineupSnapshot:xi.map(p=>p===wing?{...p,position:"WB"}:p)},null);
+  assert.deepEqual(unknown.unknownPlayerIds,[wing.playerId]);
+  assert.equal(unknown.corridors.reduce((n,c)=>n+c.ownAssignmentCount,0),10);
+  for(const invalid of [{...specialist,segment:1},{...specialist,planId:"other"},
+    {...specialist,corridors:specialist.corridors.map(c=>c.id==="left_halfspace"?{...c,assignedPlayers:[...c.assignedPlayers,...c.assignedPlayers]}:c)}]){
+    assert.deepEqual(resolvePeriodSpaceRegister(s,invalid),initial);
+  }
+  for(const invalid of [{...s,causalPeriodSpaceRegisterVersion:undefined},
+    {...s,lineupSnapshot:xi.slice(0,9)},{...s,lineupSnapshot:[...xi,xi[0]]},
+    {...s,lineupSnapshot:xi.map(p=>p===wing?{...p,slotId:xi[0].slotId}:p)}]){
+    assert.equal(resolvePeriodSpaceRegister(invalid,null),null);
+  }
+  assert.deepEqual(resolvePeriodSpaceRegister(JSON.parse(JSON.stringify(next)),null),reset);
+  assert.equal(resolvePeriodSpaceRegister({...next,timeline:[{spaceRegister:{...moved,segment:8}}]},null).previousSegment,null);
+  const originalRandom=Math.random;
+  try{
+    Math.random=()=>.99;
+    const legacy=advanceMatchClock({...s,causalPeriodSpaceRegisterVersion:undefined});
+    const played=advanceMatchClock(s);
+    const {spaceRegister,...withoutRegister}=played.timeline[0];
+    assert.deepEqual(withoutRegister,legacy.timeline[0]);
+    assert.equal(spaceRegister.version,3);
+    assert.equal(spaceRegister.segment,0);
+    assert.equal(spaceRegister.players.length,11);
+    assert.deepEqual(played.minuteLog,legacy.minuteLog);
+    assert.deepEqual(played.score,legacy.score);
+    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[0],played.timeline[0]);
+  }finally{Math.random=originalRandom}
+  console.log("OK: period space register, unknown opponent, replacement, plan changes, no scoring effect");
+}
