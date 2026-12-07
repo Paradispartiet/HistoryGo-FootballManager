@@ -1152,6 +1152,32 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(shapeClock.tacticalXg, undefined);
   console.log("OK: collective width and half-space movement, blocked lane, clock and one roll");
 
+  const plans = JSON.parse(readFileSync(new URL("../data/football_tactics.json", import.meta.url))).tactics;
+  const nextPlan = plans.find(plan => plan.id === "direct_second_balls");
+  const blockedPatch = {...shapePatch, staticCoveredLanes:["central"]};
+  const firstLoss = entry(0, run([], blockedPatch, .99, shapeFlag));
+  const secondLoss = entry(1, run([firstLoss], blockedPatch, .99, shapeFlag));
+  const planInput = {...fixture([firstLoss,secondLoss], blockedPatch, shapeFlag), events:[{},{}],
+    activePlanSnapshot:plans.find(plan => plan.id === "patient_build_up"),
+    autonomousPlanScenario:{basis:"authored_press_escape_plan", nextPlan}};
+  const changedPlan = advanceMatchClock(planInput);
+  assert.equal(changedPlan.activePlanSnapshot.id, "direct_second_balls");
+  assert.equal(changedPlan.timeline[2].tacticalPhase.route, "direct_outlet");
+  assert.deepEqual(changedPlan.planChanges[0].trigger.observedSegments, [0,1]);
+  assert.deepEqual(changedPlan.timeline.slice(0,2), planInput.timeline);
+  assert.deepEqual(advanceMatchClock(changedPlan), changedPlan);
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(planInput))).planChanges, changedPlan.planChanges);
+  assert.match(changedPlan.planChanges[0].feedback, /to perioder på rad/);
+  for (const input of [
+    {...planInput, autonomousPlanScenario:undefined},
+    {...planInput, timeline:[firstLoss]},
+    {...planInput, timeline:[firstLoss, {...secondLoss, tacticalPhase:{...secondLoss.tacticalPhase, status:"breakthrough"}}]}
+  ]) assert.equal(advanceMatchClock(input).selectedTacticId, "patient_build_up");
+  const manual = {...planInput, planChanges:[{toPlanId:"patient_build_up"}]};
+  assert.equal(advanceMatchClock(manual).selectedTacticId, "patient_build_up");
+  console.log("OK: two blocked build-ups trigger one authored plan switch, manual choice takes precedence");
+
+
 
 
 
