@@ -147,7 +147,233 @@ function buildUpProbability(players, metricValues, pressure, workload, coverPena
 // Never interpret missing cover as an available outlet. No extra RNG or xG.
 // Explicit current-period reception windows qualify EXISTING alternatives.
 // No new probability, tactical event or invented pass when all are closed.
-export function resolveSpaceChoice(session,forward,alternatives,preferred){
+// Counter a newly closed set of windows by testing only explicitly permitted
+// release times, with the same XI, movements, cover model and execution gate.
+// No extra possession, random draw or guaranteed pass.
+function resolveOwnCounterTiming(session,forward,alternatives,preferred,baseline){
+  const shape=session?.opponent?.tacticalBehaviour,c=shape?.ownOpponentReaction;
+  const policy=c?.counterTimingPolicy,memory=baseline?.evidence?.opponentReaction?.tacticalMemory;
+  if(session?.causalOwnCounterTimingVersion!==1||baseline?.selected||
+    !memory||baseline.evidence.status!=="no_supported_option"||
+    policy?.basis!=="authored_counter_timing_policy"||policy.evidence!=="supported"||
+    !Array.isArray(policy.releaseCandidates)||policy.releaseCandidates.length<1||policy.releaseCandidates.length>4||
+    new Set(policy.releaseCandidates).size!==policy.releaseCandidates.length||
+    policy.releaseCandidates.some(t=>!finite(t)||t<0||t>20||t===c.releaseSeconds||
+      Math.abs(t-c.releaseSeconds)>5))return null;
+  const attempts=[];
+  for(const releaseSeconds of policy.releaseCandidates){
+    const trial=resolveSpaceChoiceBaseline({...session,
+      opponent:{...session.opponent,tacticalBehaviour:{...shape,
+        ownOpponentReaction:{...c,releaseSeconds}}}},forward,alternatives,preferred);
+    // Require the same current adaptation, not a fallback to old geometry.
+    if(trial?.evidence?.opponentReaction?.version!==4||
+      trial.evidence.opponentReaction.tacticalMemory?.priorityLane!==memory.priorityLane)return null;
+    attempts.push({releaseSeconds,trial});
+  }
+  const viable=attempts.filter(a=>a.trial.selected);
+  // If the original objective was ball retention, preserve it where possible.
+  const retaining=preferred.choice==="shield_and_recycle";
+  const chosen=viable.sort((a,b)=>
+    (retaining?Number(b.trial.selected.choice==="shield_and_recycle")-Number(a.trial.selected.choice==="shield_and_recycle"):0)||
+    b.trial.selected.probability-a.trial.selected.probability||
+    Math.abs(a.releaseSeconds-c.releaseSeconds)-Math.abs(b.releaseSeconds-c.releaseSeconds)||
+    a.releaseSeconds-b.releaseSeconds)[0];
+  const evidence={basis:"simulated_counter_timing_not_tracking",
+    priorityLane:memory.priorityLane,baselineReleaseSeconds:c.releaseSeconds,
+    baselineStatus:baseline.evidence.status,
+    candidates:attempts.map(a=>({releaseSeconds:a.releaseSeconds,
+      choice:a.trial.selected?.choice??null,probability:a.trial.selected?Math.round(a.trial.selected.probability*1000)/1000:null})),
+    status:chosen?"changed":"no_supported_counter",
+    selectedReleaseSeconds:chosen?.releaseSeconds??null,
+    selectedChoice:chosen?.trial.selected?.choice??null,
+    tempoChange:chosen?(chosen.releaseSeconds<c.releaseSeconds?"earlier":"later"):null,
+    extraRandomDraws:0,scoring:"existing_execution_only"};
+  const result=chosen?.trial??baseline;
+  return {...result,evidence:{...result.evidence,ownCounterTiming:evidence}};
+}
+
+// V2 counter-adaptation: adjust one actual receiver's authored movement,
+// not the opposing defenders, destination, pass speed or release time.
+// Evaluate only after the unchanged action and optional timing trial fail.
+function resolveOwnCounterRuns(session,forward,alternatives,preferred,baseline){
+  const shape=session?.opponent?.tacticalBehaviour,c=shape?.ownOpponentReaction;
+  const policy=c?.counterRunPolicy,memory=baseline?.evidence?.opponentReaction?.tacticalMemory;
+  if(session?.causalOwnCounterRunsVersion!==1||baseline?.selected||
+    !memory||baseline.evidence.status!=="no_supported_option"||
+    policy?.basis!=="authored_counter_run_policy"||policy.evidence!=="supported"||
+    !Array.isArray(policy.candidates)||policy.candidates.length<1||policy.candidates.length>4)return null;
+  const duties=resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  const reserved=new Set(duties?[duties.depth_cover.playerId,duties.screen.playerId]:[]);
+  const seen=new Set(),attempts=[];
+  for(const change of policy.candidates){
+    const original=c.movements.find(m=>m.choice===change?.choice);
+    const candidate=alternatives.find(a=>a.choice===change?.choice);
+    if(!original||!candidate||!["central_layoff","wide_layoff","turn_and_release"].includes(change.choice)||
+      original.receiverId!==change.receiverId||candidate.receiver?.playerId!==change.receiverId||
+      reserved.has(change.receiverId)||change.receiverId===forward.playerId||
+      ![change.startSeconds,change.readySeconds].every(v=>finite(v)&&v>=0&&v<=20)||
+      change.startSeconds>change.readySeconds||
+      Math.abs(change.startSeconds-original.startSeconds)>3||
+      Math.abs(change.readySeconds-original.readySeconds)>3||
+      (change.startSeconds===original.startSeconds&&change.readySeconds===original.readySeconds))return null;
+    const key=JSON.stringify([change.choice,change.receiverId,change.startSeconds,change.readySeconds]);
+    if(seen.has(key))return null;
+    seen.add(key);
+    const movement={...original,startSeconds:change.startSeconds,readySeconds:change.readySeconds};
+    const movements=c.movements.map(m=>m===original?movement:m);
+    const trial=resolveSpaceChoiceBaseline({...session,
+      opponent:{...session.opponent,tacticalBehaviour:{...shape,
+        ownOpponentReaction:{...c,movements}}}},forward,alternatives,preferred);
+    if(trial?.evidence?.opponentReaction?.version!==4||
+      trial.evidence.opponentReaction.tacticalMemory?.priorityLane!==memory.priorityLane||
+      trial.evidence.releaseSeconds!==c.releaseSeconds)return null;
+    const cost=Math.abs(change.startSeconds-original.startSeconds)+Math.abs(change.readySeconds-original.readySeconds);
+    attempts.push({change:{choice:change.choice,receiverId:change.receiverId,
+      startSeconds:change.startSeconds,readySeconds:change.readySeconds,
+      previousStartSeconds:original.startSeconds,previousReadySeconds:original.readySeconds},cost,trial});
+  }
+  const retaining=preferred.choice==="shield_and_recycle";
+  const chosen=attempts.filter(a=>a.trial.selected).sort((a,b)=>
+    (retaining?Number(b.trial.selected.choice==="shield_and_recycle")-Number(a.trial.selected.choice==="shield_and_recycle"):0)||
+    b.trial.selected.probability-a.trial.selected.probability||a.cost-b.cost)[0];
+  const evidence={basis:"simulated_counter_runs_not_tracking",priorityLane:memory.priorityLane,
+    releaseSeconds:c.releaseSeconds,candidates:attempts.map(a=>({...a.change,
+      selectedChoice:a.trial.selected?.choice??null,probability:a.trial.selected?Math.round(a.trial.selected.probability*1000)/1000:null})),
+    status:chosen?"changed":"no_supported_counter",selectedMovement:chosen?.change??null,
+    selectedChoice:chosen?.trial.selected?.choice??null,extraRandomDraws:0,scoring:"existing_execution_only"};
+  const result=chosen?.trial??baseline;
+  return {...result,evidence:{...result.evidence,
+    ...(baseline.evidence.ownCounterTiming?{ownCounterTiming:baseline.evidence.ownCounterTiming}:{}),
+    ownCounterRuns:evidence}};
+}
+
+// V3: bounded polyline movement to an alternate reception point.
+// Path length determines readiness; endpoint determines the passing path.
+// Opponent reaction still uses existing run-start semantics, not tracking.
+function resolveOwnCounterPaths(session,forward,alternatives,preferred,baseline){
+  const shape=session?.opponent?.tacticalBehaviour,c=shape?.ownOpponentReaction;
+  const policy=c?.counterPathPolicy,g=c?.formationGeometry,memory=baseline?.evidence?.opponentReaction?.tacticalMemory;
+  if(session?.causalOwnCounterPathsVersion!==1||baseline?.selected||
+    !memory||baseline.evidence.status!=="no_supported_option"||
+    policy?.basis!=="authored_counter_path_policy"||policy.evidence!=="supported"||
+    !Array.isArray(policy.candidates)||policy.candidates.length<1||policy.candidates.length>4||
+    !Array.isArray(policy.origins)||!Array.isArray(g?.targets))return null;
+  const point=p=>finite(p?.x)&&finite(p?.y)&&p.x>=0&&p.x<=g.pitchWidth&&p.y>=0&&p.y<=g.pitchLength;
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  if(policy.origins.some(o=>!point(o)||typeof o.receiverId!=="string"||
+    !finite(o.speedMetersPerSecond)||o.speedMetersPerSecond<1||o.speedMetersPerSecond>9)||
+    new Set(policy.origins.map(o=>o.receiverId)).size!==policy.origins.length)return null;
+  const duties=resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  const reserved=new Set(duties?[duties.depth_cover.playerId,duties.screen.playerId]:[]);
+  const seen=new Set(),attempts=[];
+  for(const change of policy.candidates){
+    const original=c.movements.find(m=>m.choice===change?.choice);
+    const target=g.targets.find(t=>t.choice===change?.choice);
+    const candidate=alternatives.find(a=>a.choice===change?.choice);
+    const origin=policy.origins.find(o=>o.receiverId===change?.receiverId);
+    if(!original||!target||!candidate||!origin||
+      !["central_layoff","wide_layoff","turn_and_release"].includes(change.choice)||
+      original.receiverId!==change.receiverId||target.receiverId!==change.receiverId||
+      candidate.receiver?.playerId!==change.receiverId||reserved.has(change.receiverId)||
+      change.receiverId===forward.playerId||
+      !Array.isArray(change.waypoints)||change.waypoints.length<1||change.waypoints.length>3||
+      !change.waypoints.every(point))return null;
+    const points=[{x:origin.x,y:origin.y},...change.waypoints.map(p=>({x:p.x,y:p.y}))];
+    const end=points.at(-1),displacement=dist(target,end);
+    if(displacement<1||displacement>20||
+      (change.choice==="wide_layoff"&&
+        (candidate.receiver.position==="LW"?end.x>g.pitchWidth/5:end.x<g.pitchWidth*4/5))||
+      (change.choice==="central_layoff"&&(end.x<g.pitchWidth/5||end.x>g.pitchWidth*4/5))||
+      (change.choice==="turn_and_release"&&end.y<=g.carrier.y))return null;
+    const lengths=points.slice(1).map((p,i)=>dist(points[i],p));
+    const length=lengths.reduce((a,b)=>a+b,0);
+    if(lengths.some(d=>d<0.5)||length>35)return null;
+    const speed=dist(g.carrier,target)/original.flightSeconds;
+    if(!finite(speed)||speed<5||speed>35)return null;
+    const readySeconds=original.startSeconds+length/origin.speedMetersPerSecond;
+    const flightSeconds=dist(g.carrier,end)/speed;
+    if(readySeconds>20||flightSeconds<=0||flightSeconds>20)return null;
+    const key=JSON.stringify([change.choice,change.receiverId,points]);
+    if(seen.has(key))return null;
+    seen.add(key);
+    const movements=c.movements.map(m=>m===original?{...m,readySeconds,flightSeconds}:m);
+    const targets=g.targets.map(t=>t===target?{...t,...end}:t);
+    const trial=resolveSpaceChoiceBaseline({...session,
+      opponent:{...session.opponent,tacticalBehaviour:{...shape,
+        ownOpponentReaction:{...c,movements,formationGeometry:{...g,targets}}}}},forward,alternatives,preferred);
+    if(trial?.evidence?.opponentReaction?.version!==4||
+      trial.evidence.opponentReaction.tacticalMemory?.priorityLane!==memory.priorityLane||
+      trial.evidence.releaseSeconds!==c.releaseSeconds)return null;
+    attempts.push({path:{choice:change.choice,receiverId:change.receiverId,points,
+      lengthMeters:length,previousTarget:{x:target.x,y:target.y},target:end,
+      readySeconds,flightSeconds,ballSpeedMetersPerSecond:speed},trial});
+  }
+  // Count only a path that enables the moved player.
+  const chosen=attempts.filter(a=>a.trial.selected?.choice===a.path.choice).sort((a,b)=>
+    b.trial.selected.probability-a.trial.selected.probability||a.path.lengthMeters-b.path.lengthMeters)[0];
+  const evidence={basis:"simulated_counter_paths_not_tracking",priorityLane:memory.priorityLane,
+    releaseSeconds:c.releaseSeconds,candidates:attempts.map(a=>({...a.path,
+      selectedChoice:a.trial.selected?.choice??null})),status:chosen?"changed":"no_supported_counter",
+    selectedPath:chosen?.path??null,selectedChoice:chosen?.trial.selected?.choice??null,
+    extraRandomDraws:0,scoring:"existing_execution_only"};
+  const result=chosen?.trial??baseline;
+  return {...result,evidence:{...result.evidence,
+    ...(baseline.evidence.ownCounterTiming?{ownCounterTiming:baseline.evidence.ownCounterTiming}:{}),
+    ...(baseline.evidence.ownCounterRuns?{ownCounterRuns:baseline.evidence.ownCounterRuns}:{}),ownCounterPaths:evidence}};
+}
+
+// Hold the ball until a following unit vacates its lane. The runner can
+// accelerate from that instant, within the authored ball retention window.
+function resolveOwnCounterTempo(session, forward, alternatives, preferred, baseline) {
+  const shape = session.opponent?.tacticalBehaviour;
+  const cue = shape?.ownOpponentReaction;
+  const policy = cue?.counterTempoPolicy;
+  const reaction = baseline.evidence.opponentReaction;
+  if (session.causalOwnCounterTempoVersion !== 1 || baseline.selected ||
+      !reaction?.tacticalMemory || baseline.evidence.pressure === "hard" ||
+      shape.ownSpaceChoice != null || policy?.basis !== "authored_counter_tempo_policy" ||
+      policy.evidence !== "supported" ||
+      !finite(policy.maxHoldSeconds) || policy.maxHoldSeconds <= 0 || policy.maxHoldSeconds > 5 ||
+      !finite(policy.burstMultiplier) || policy.burstMultiplier <= 1 || policy.burstMultiplier > 2) return null;
+
+  const duties = resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  const attempts = [];
+  for (const unit of reaction.units) {
+    if (unit.policy !== "follow" || unit.responseEnd <= cue.releaseSeconds ||
+        unit.responseEnd - cue.releaseSeconds > policy.maxHoldSeconds) continue;
+    const option = reaction.options.find(o => o.lane === unit.initialLane &&
+      o.coverUnitIds.includes(unit.unitId) && o.choice !== "shield_and_recycle");
+    if (!option || option.receiverId === duties?.depth_cover.playerId ||
+        option.receiverId === duties?.screen.playerId) continue;
+
+    const releaseSeconds = unit.responseEnd;
+    const burstStart = Math.max(releaseSeconds, option.startSeconds);
+    const readySeconds = burstStart + (option.readySeconds - burstStart) / policy.burstMultiplier;
+    if (burstStart >= option.readySeconds || readySeconds + option.flightSeconds > option.deadlineSeconds) continue;
+
+    const movements = cue.movements.map(m => m.choice === option.choice ? {...m, readySeconds} : m);
+    const trial = resolveSpaceChoiceBaseline({...session,
+      opponent:{...session.opponent, tacticalBehaviour:{...shape,
+        ownOpponentReaction:{...cue, releaseSeconds, movements}}}}, forward, alternatives, preferred);
+    if (trial?.evidence.opponentReaction?.tacticalMemory?.priorityLane !== reaction.tacticalMemory.priorityLane ||
+        trial?.selected?.choice !== option.choice) continue;
+    attempts.push({trial, switchSeconds:releaseSeconds, holdSeconds:releaseSeconds - cue.releaseSeconds,
+      pressUnitId:unit.unitId, openedLane:unit.initialLane, previousReadySeconds:option.readySeconds, readySeconds});
+  }
+
+  const chosen = attempts.sort((a,b) => b.trial.selected.probability - a.trial.selected.probability ||
+    a.switchSeconds - b.switchSeconds)[0];
+  const result = chosen?.trial ?? baseline;
+  const {trial, ...tempo} = chosen ?? {};
+  return {...result, evidence:{...baseline.evidence, ...result.evidence, ownCounterTempo:{
+    basis:"simulated_hold_and_accelerate", status:chosen ? "changed" : "no_supported_counter",
+    baselineReleaseSeconds:cue.releaseSeconds, selectedChoice:result.selected?.choice ?? null,
+    ...(chosen ? {...tempo, burstMultiplier:policy.burstMultiplier} : {}),
+    extraRandomDraws:0
+  }}};
+}
+
+function resolveSpaceChoiceBaseline(session,forward,alternatives,preferred){
   const reaction=resolveOpponentReactionWindows(session,forward,alternatives);
   const cue=session?.opponent?.tacticalBehaviour?.ownSpaceChoice??reaction?.cue;
   const planId=session?.activePlanSnapshot?.id||session?.tacticSnapshot?.id||session?.selectedTacticId;
@@ -190,6 +416,15 @@ export function resolveSpaceChoice(session,forward,alternatives,preferred){
     selectedChoice:selected?.choice??null,
     status:selected?(selected===preferred?"kept":"changed"):"no_supported_option",
     extraRandomDraws:0,eventCount:1}};
+}
+
+export function resolveSpaceChoice(session,forward,alternatives,preferred){
+  const baseline=resolveSpaceChoiceBaseline(session,forward,alternatives,preferred);
+  if (!baseline) return null;
+  const timed=resolveOwnCounterTiming(session,forward,alternatives,preferred,baseline)??baseline;
+  const runs=resolveOwnCounterRuns(session,forward,alternatives,preferred,timed)??timed;
+  const paths=resolveOwnCounterPaths(session,forward,alternatives,preferred,runs)??runs;
+  return resolveOwnCounterTempo(session,forward,alternatives,preferred,paths)??paths;
 }
 
 export function resolveMeetingForwardChoice(session, pressure, workload) {
