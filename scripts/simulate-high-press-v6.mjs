@@ -1103,6 +1103,56 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(tempoClock.tacticalXg, undefined);
   console.log("OK: hold for press, accelerate into the vacated lane, respect handoff and deadline");
 
+  const shapeLineup = {lineupSnapshot:meetingXI.map(p => p.playerId === "cm" ? {...p, matchScore:100} : p)};
+  const withIndreloper = m => m.choice === "central_layoff" ? {...m, receiverId:"cm"} : m;
+  const shapeScenario = {movements:movements.map(withIndreloper),
+    formationGeometry:{...formationGeometry, targets:formationGeometry.targets.map(withIndreloper)}};
+  const shapeFirst = run([], shapeScenario, .01, shapeLineup);
+  const shapeSecond = run([entry(0,shapeFirst)], shapeScenario, .01, shapeLineup);
+  const shapeHistory = [entry(0,shapeFirst), entry(1,shapeSecond)];
+  const shapeBaseline = run(shapeHistory, shapeScenario, .01, shapeLineup);
+  const shapePolicy = {
+    basis:"authored_wide_and_half_space", evidence:"supported",
+    winger:{receiverId:wideId, target:{x:3,y:54}},
+    midfielder:{receiverId:"cm",
+      origin:{x:33,y:35}, target:{x:22,y:40}, speedMetersPerSecond:5}
+  };
+  const shapePatch = {...shapeScenario, collectiveAttackShapePolicy:shapePolicy};
+  const shapeFlag = {...shapeLineup, causalCollectiveAttackShapeVersion:1};
+  const reshaped = run(shapeHistory, shapePatch, .01, shapeFlag);
+  const shapeChoice = reshaped.evidence.meetingForward.spatialChoice;
+  assert.equal(shapeChoice.collectiveAttackShape?.status, "changed");
+  assert.equal(shapeChoice.selectedChoice, "central_layoff");
+  assert.match(reshaped.cause, /halvkorridoren/);
+  assert.deepEqual(shapeChoice.opponentReaction.formationGeometry.options
+    .find(o => o.choice === "wide_layoff").target, shapePolicy.winger.target);
+  assert.deepEqual(shapeChoice.opponentReaction.formationGeometry.options
+    .find(o => o.choice === "central_layoff").target, shapePolicy.midfielder.target);
+  const blockedShape = run(shapeHistory, {...shapePatch, staticCoveredLanes:["central"]}, .01, shapeFlag);
+  assert.equal(blockedShape.evidence.meetingForward.spatialChoice.collectiveAttackShape.status,
+    "no_supported_counter");
+  assert.equal(blockedShape.evidence.meetingForward.spatialChoice.selectedChoice, null);
+  const lateShape = {...shapePolicy, midfielder:{...shapePolicy.midfielder, speedMetersPerSecond:1}};
+  assert.equal(run(shapeHistory, {...shapeScenario, collectiveAttackShapePolicy:lateShape}, .01, shapeFlag)
+    .evidence.meetingForward.spatialChoice.collectiveAttackShape.status, "no_supported_counter");
+  const badShape = {...shapePolicy, midfielder:{...shapePolicy.midfielder, target:{x:33,y:40}}};
+  assert.deepEqual(run(shapeHistory, {...shapeScenario, collectiveAttackShapePolicy:badShape}, .01, shapeFlag), shapeBaseline);
+  assert.deepEqual(run(shapeHistory, shapePatch, .01, shapeLineup), shapeBaseline);
+  assert.equal(run(shapeHistory, shapePatch, .99, shapeFlag).status, "turnover");
+  let shapeDraws = 0;
+  const shapeInput = fixture(shapeHistory, shapePatch, shapeFlag);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(shapeInput)),
+    {rng:() => {shapeDraws++; return .01;}}), reshaped);
+  assert.equal(shapeDraws, 1);
+  assert.equal(reshaped.xgDeltaFor, shapeBaseline.xgDeltaFor);
+  assert.equal(reshaped.xgDeltaAgainst, shapeBaseline.xgDeltaAgainst);
+  const shapeClock = advanceMatchClock({...shapeInput, events:[{},{}]}).timeline[2];
+  assert.deepEqual(shapeClock.tacticalPhase.evidence.meetingForward.spatialChoice.collectiveAttackShape,
+    shapeChoice.collectiveAttackShape);
+  assert.equal(shapeClock.tacticalXg, undefined);
+  console.log("OK: collective width and half-space movement, blocked lane, clock and one roll");
+
+
 
 
 

@@ -1975,6 +1975,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     causalOwnCounterRunsVersion: 1,
     causalOwnCounterPathsVersion: 1,
     causalOwnCounterTempoVersion: 1,
+    causalCollectiveAttackShapeVersion: 1,
     causalLocalSpaceVersion: 1,
     causalLocalPassVersion: 1,
     // Only new matches opt in to pre-chance pressing/escape sequences.

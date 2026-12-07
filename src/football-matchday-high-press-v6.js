@@ -373,6 +373,81 @@ function resolveOwnCounterTempo(session, forward, alternatives, preferred, basel
   }}};
 }
 
+// The winger holds the outside lane while a midfielder moves inside them.
+function resolveCollectiveAttackShape(session, forward, alternatives, preferred, baseline) {
+  const shape = session.opponent?.tacticalBehaviour;
+  const cue = shape?.ownOpponentReaction;
+  const policy = cue?.collectiveAttackShapePolicy;
+  const geometry = cue?.formationGeometry;
+  const reaction = baseline.evidence.opponentReaction;
+  if (session.causalCollectiveAttackShapeVersion !== 1 || baseline.selected ||
+      reaction?.tacticalMemory?.priorityLane !== "central" ||
+      policy?.basis !== "authored_wide_and_half_space" || policy.evidence !== "supported") return null;
+
+  const wide = alternatives.find(a => a.choice === "wide_layoff")?.receiver;
+  const central = alternatives.find(a => a.choice === "central_layoff")?.receiver;
+  const originalCentral = reaction.options.find(o => o.choice === "central_layoff");
+  if (!wide || central?.position !== "CM" || !originalCentral?.formationScreened ||
+      policy.winger?.receiverId !== wide.playerId || policy.midfielder?.receiverId !== central.playerId) return null;
+
+  const duties = resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  const reserved = new Set(duties ? [duties.depth_cover.playerId, duties.screen.playerId] : []);
+  if (reserved.has(wide.playerId) || reserved.has(central.playerId)) return null;
+
+  if (!reaction.units.some(unit => unit.policy === "follow" &&
+      unit.initialLane === "central" && unit.triggerChoice === "wide_layoff")) return null;
+
+  const {winger, midfielder} = policy;
+  const onPitch = p => finite(p?.x) && p.x >= 0 && p.x <= geometry.pitchWidth &&
+    finite(p?.y) && p.y >= 0 && p.y <= geometry.pitchLength;
+  if (![winger.target, midfielder.origin, midfielder.target].every(onPitch) ||
+      !finite(midfielder.speedMetersPerSecond) ||
+      midfielder.speedMetersPerSecond < 1 || midfielder.speedMetersPerSecond > 9) return null;
+
+  const fromTouchline = p => wide.position === "LW" ? p.x : geometry.pitchWidth - p.x;
+  const fifth = geometry.pitchWidth / 5;
+  if (fromTouchline(winger.target) >= fifth ||
+      fromTouchline(midfielder.target) < fifth || fromTouchline(midfielder.target) >= 2 * fifth ||
+      midfielder.target.y <= geometry.carrier.y) return null;
+
+  const distance = (a,b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const runDistance = distance(midfielder.origin, midfielder.target);
+  if (runDistance < 1 || runDistance > 35) return null;
+  const changes = [
+    {choice:"wide_layoff", target:winger.target, startSeconds:0, readySeconds:0},
+    {choice:"central_layoff", target:midfielder.target, startSeconds:originalCentral.startSeconds,
+      readySeconds:originalCentral.startSeconds + runDistance / midfielder.speedMetersPerSecond}
+  ];
+  const movements = cue.movements.map(m => {
+    const change = changes.find(c => c.choice === m.choice);
+    if (!change) return m;
+    const previous = geometry.targets.find(t => t.choice === m.choice);
+    const ballSpeed = distance(geometry.carrier, previous) / m.flightSeconds;
+    return {...m, startSeconds:change.startSeconds, readySeconds:change.readySeconds,
+      flightSeconds:distance(geometry.carrier, change.target) / ballSpeed};
+  });
+  const targets = geometry.targets.map(t => {
+    const target = changes.find(c => c.choice === t.choice)?.target;
+    return target ? {...t, x:target.x, y:target.y} : t;
+  });
+  const trial = resolveSpaceChoiceBaseline({...session, opponent:{...session.opponent,
+    tacticalBehaviour:{...shape, ownOpponentReaction:{...cue, movements,
+      formationGeometry:{...geometry, targets}}}}}, forward, alternatives, preferred);
+  if (trial?.evidence.opponentReaction?.tacticalMemory?.priorityLane !== "central") return null;
+
+  const changed = trial.selected?.choice === "central_layoff";
+  const result = changed ? trial : baseline;
+  return {...result, evidence:{...baseline.evidence, ...result.evidence, collectiveAttackShape:{
+    status:changed ? "changed" : "no_supported_counter",
+    wingerId:wide.playerId, midfielderId:central.playerId,
+    flank:wide.position === "LW" ? "left" : "right",
+    wideTarget:{x:winger.target.x, y:winger.target.y},
+    halfSpaceTarget:{x:midfielder.target.x, y:midfielder.target.y},
+    selectedChoice:changed ? trial.selected.choice : null,
+    extraRandomDraws:0
+  }}};
+}
+
 function resolveSpaceChoiceBaseline(session,forward,alternatives,preferred){
   const reaction=resolveOpponentReactionWindows(session,forward,alternatives);
   const cue=session?.opponent?.tacticalBehaviour?.ownSpaceChoice??reaction?.cue;
@@ -424,7 +499,8 @@ export function resolveSpaceChoice(session,forward,alternatives,preferred){
   const timed=resolveOwnCounterTiming(session,forward,alternatives,preferred,baseline)??baseline;
   const runs=resolveOwnCounterRuns(session,forward,alternatives,preferred,timed)??timed;
   const paths=resolveOwnCounterPaths(session,forward,alternatives,preferred,runs)??runs;
-  return resolveOwnCounterTempo(session,forward,alternatives,preferred,paths)??paths;
+  const tempo=resolveOwnCounterTempo(session,forward,alternatives,preferred,paths)??paths;
+  return resolveCollectiveAttackShape(session,forward,alternatives,preferred,tempo)??tempo;
 }
 
 export function resolveMeetingForwardChoice(session, pressure, workload) {
@@ -620,6 +696,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     metricValues = flick.metricValues;
   }
   const probability = flick?.probability ?? baselineProbability;
+  const reshaped = meeting?.spatialChoice?.collectiveAttackShape?.status === "changed";
   const actions = flick ? [
     "Ballfører vurderer direkte oppspill under press",
     "Ballfører forsøker et løftet oppspill mot hodesterk spiss",
@@ -630,7 +707,9 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     "Stopper forsøker oppspill på møtende spiss",
     meeting.choice === "shield_and_recycle" ? "Spissen forsøker å skjerme ballen mens midtbanen tilbyr støtte" :
     meeting.choice === "turn_and_release" ? "Spissen forsøker å vende med ballen" :
-      meeting.choice === "wide_layoff" ? "Spissen forsøker avlegg ut mot bred kant" : "Spissen forsøker avlegg til sentral støtte",
+      meeting.choice === "wide_layoff" ? "Spissen forsøker avlegg ut mot bred kant" :
+        reshaped ? "Vingen holder bredden, og spissen forsøker å finne indreløperen i halvkorridoren" :
+          "Spissen forsøker avlegg til sentral støtte",
     meeting.choice === "shield_and_recycle" ? "Spissen forsøker å spille tilbake til støtte og beholde ballen" :
     meeting.choice === "turn_and_release" ? "Spissen forsøker å frigjøre bakromsspissen" :
       "Mottakeren forsøker å spille laget forbi presset"
@@ -661,7 +740,8 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     side: retained ? null : attacking ? "for" : "against",
     probability: Math.round(probability * 1000) / 1000,
     cause: retained ? "Spissen skjermer ballen til støtte er tilgjengelig og spiller tilbake. Laget beholder ballen uten gjennombrudd." : succeeded ? flick ? "Spissen stusser oppspillet videre til bakromsløperen." : meeting
-      ? meeting.choice === "turn_and_release" ? "Møtende spiss vender med ballen og frigjør bakromsspissen."
+      ? reshaped ? "Vingen holder bredden, og indreløperen mottar avlegget i halvkorridoren."
+        : meeting.choice === "turn_and_release" ? "Møtende spiss vender med ballen og frigjør bakromsspissen."
         : meeting.choice === "wide_layoff" ? "Møtende spiss legger av mot bredde; laget spiller seg forbi presset." : "Møtende spiss legger av til sentral støtte; laget spiller seg forbi presset."
       : route.success
       : flick ? "Det direkte oppspillet med stuss lykkes ikke; ballen tapes." : meeting ? retaining ? "Spissen mister ballen under skjerming." : meeting.choice === "turn_and_release"
