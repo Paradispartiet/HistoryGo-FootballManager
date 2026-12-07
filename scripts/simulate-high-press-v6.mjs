@@ -943,4 +943,61 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(counterClock.tacticalXg,undefined);
   console.log("OK: own counter timing, alternate release, existing choice and one execution roll");
 
+  // Keep release time fixed. A delayed wide run changes the opponent's
+  // response start and opens an otherwise closed reception window.
+  const wideId=info.alternatives.find(a=>a.choice==="wide_layoff").receiverId;
+  const lateRun={choice:"wide_layoff",receiverId:wideId,startSeconds:1,readySeconds:1};
+  const ineffective={...lateRun,startSeconds:0};
+  const runPolicy={basis:"authored_counter_run_policy",evidence:"supported",candidates:[ineffective,lateRun]};
+  const runPatch={...counterPatch,counterTimingPolicy:undefined,counterRunPolicy:runPolicy};
+  const runFlag={causalOwnCounterRunsVersion:1};
+  const originalRun=run(history,runPatch);
+  assert.equal(originalRun.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const adjustedRun=run(history,runPatch,.01,runFlag);
+  const re=adjustedRun.evidence.meetingForward.spatialChoice.ownCounterRuns;
+  assert.equal(re.status,"changed");
+  assert.equal(re.releaseSeconds,3);
+  assert.equal(re.selectedChoice,"wide_layoff");
+  assert.equal(re.selectedMovement.receiverId,wideId);
+  assert.equal(re.selectedMovement.startSeconds,1);
+  assert.equal(re.selectedMovement.previousStartSeconds,0);
+  assert.equal(re.candidates[0].selectedChoice,null);
+  assert.equal(adjustedRun.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(adjustedRun.evidence.meetingForward.spatialChoice.releaseSeconds,3);
+  assert.equal(reaction(adjustedRun).units.find(u=>u.unitId==="cover-a").responseStart,5);
+  assert.equal(adjustedRun.probability,info.alternatives.find(a=>a.choice==="wide_layoff").probability);
+  assert.equal(adjustedRun.xgDeltaFor,originalRun.xgDeltaFor);
+  assert.equal(adjustedRun.xgDeltaAgainst,originalRun.xgDeltaAgainst);
+  assert.equal(re.extraRandomDraws,0);
+  const noRun=run(history,{...runPatch,counterRunPolicy:{...runPolicy,candidates:[ineffective]}},.01,runFlag);
+  assert.equal(noRun.evidence.meetingForward.spatialChoice.ownCounterRuns.status,"no_supported_counter");
+  assert.equal(noRun.probability,originalRun.probability);
+  for(const candidates of [[],[lateRun,lateRun],[{...lateRun,receiverId:"absent"}],
+    [{...lateRun,startSeconds:2,readySeconds:1}],[{...lateRun,startSeconds:4,readySeconds:4}],
+    [{...lateRun,readySeconds:NaN}],[{...lateRun,choice:"shield_and_recycle"}],
+    [{...lateRun,startSeconds:0,readySeconds:0}]]){
+    assert.deepEqual(run(history,{...runPatch,counterRunPolicy:{...runPolicy,candidates}},.01,runFlag),originalRun);
+  }
+  assert.deepEqual(run(history,{...runPatch,counterRunPolicy:{...runPolicy,evidence:"unknown"}},.01,runFlag),originalRun);
+  assert.deepEqual(run(history,runPatch,.01,{causalOwnCounterRunsVersion:undefined}),originalRun);
+  const timingFirst=run(history,{...runPatch,counterTimingPolicy:counterPolicy},.01,{...runFlag,...counterFlag});
+  assert.equal(timingFirst.evidence.meetingForward.spatialChoice.ownCounterTiming.status,"changed");
+  assert.equal(timingFirst.evidence.meetingForward.spatialChoice.ownCounterRuns,undefined);
+  const both=run(history,{...runPatch,counterTimingPolicy:{...counterPolicy,releaseCandidates:[4]}},.01,{...runFlag,...counterFlag});
+  assert.equal(both.evidence.meetingForward.spatialChoice.ownCounterTiming.status,"no_supported_counter");
+  assert.equal(both.evidence.meetingForward.spatialChoice.ownCounterRuns.status,"changed");
+  assert.equal(run([],runPatch,.01,runFlag).evidence.meetingForward.spatialChoice.ownCounterRuns,undefined);
+  assert.equal(run(history,runPatch,.99,runFlag).status,"turnover");
+  const runInput=fixture(history,runPatch,runFlag);
+  let runDraws=0;
+  assert.deepEqual(resolveHighPressBuildUp(runInput,{rng:()=>{runDraws++;return .01}}),adjustedRun);
+  assert.equal(runDraws,1);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(runInput)),{rng:()=>.01}),adjustedRun);
+  const runClock=advanceMatchClock({...runInput,events:[{},{}]}).timeline[2];
+  assert.ok(runClock);
+  assert.equal(runClock.tacticalPhase.evidence.meetingForward.spatialChoice.ownCounterRuns.selectedMovement.startSeconds,1);
+  assert.equal(runClock.tacticalXg,undefined);
+  console.log("OK: own counter runs, delayed trigger, preserved pass timing, one execution roll");
+
+
 }
