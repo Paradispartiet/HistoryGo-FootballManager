@@ -999,5 +999,59 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(runClock.tacticalXg,undefined);
   console.log("OK: own counter runs, delayed trigger, preserved pass timing, one execution roll");
 
+  // Change the endpoint and derive readiness from the actual polyline.
+  const pathA={choice:"wide_layoff",receiverId:wideId,waypoints:[{x:8,y:51}]};
+  const pathB={choice:"wide_layoff",receiverId:wideId,waypoints:[{x:10,y:36},{x:8,y:40}]};
+  const pathPolicy={basis:"authored_counter_path_policy",evidence:"supported",
+    origins:[{receiverId:wideId,x:12,y:32,speedMetersPerSecond:5}],candidates:[pathA,pathB]};
+  const pathPatch={counterPathPolicy:pathPolicy,coverUnits:[{...coverUnits[0],reactionSeconds:5},coverUnits[1]]};
+  const pathFlag={causalOwnCounterPathsVersion:1};
+  const pathBase=run(history,pathPatch);
+  assert.equal(pathBase.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const pathResult=run(history,pathPatch,.01,pathFlag),pe=pathResult.evidence.meetingForward.spatialChoice.ownCounterPaths;
+  assert.equal(pe.status,"changed");
+  assert.equal(pe.selectedChoice,"wide_layoff");
+  assert.deepEqual(pe.selectedPath.target,{x:8,y:40});
+  assert.deepEqual(pe.selectedPath.previousTarget,{x:8,y:55});
+  assert.equal(pe.selectedPath.points.length,3);
+  assert.ok(Math.abs(pe.selectedPath.lengthMeters-Math.sqrt(20)*2)<1e-9);
+  assert.ok(Math.abs(pe.selectedPath.readySeconds-Math.sqrt(20)*2/5)<1e-9);
+  assert.ok(Math.abs(pe.selectedPath.flightSeconds-Math.hypot(25,5)/Math.hypot(25,20))<1e-9);
+  assert.equal(pe.candidates[0].selectedChoice,null);
+  assert.equal(pathResult.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(pathResult.evidence.meetingForward.spatialChoice.releaseSeconds,3);
+  assert.equal(pathResult.probability,info.alternatives.find(a=>a.choice==="wide_layoff").probability);
+  assert.equal(pathResult.xgDeltaFor,pathBase.xgDeltaFor);
+  assert.equal(pathResult.xgDeltaAgainst,pathBase.xgDeltaAgainst);
+  const noPath=run(history,{...pathPatch,counterPathPolicy:{...pathPolicy,candidates:[pathA]}},.01,pathFlag);
+  assert.equal(noPath.evidence.meetingForward.spatialChoice.ownCounterPaths.status,"no_supported_counter");
+  assert.equal(noPath.probability,pathBase.probability);
+  for(const candidates of [[],[pathB,pathB],[{...pathB,receiverId:"absent"}],
+    [{...pathB,waypoints:[{x:-1,y:40}]}],[{...pathB,waypoints:[{x:33,y:40}]}],
+    [{...pathB,waypoints:[{x:8,y:55}]}],[{...pathB,waypoints:[{x:12,y:32},{x:8,y:40}]}],
+    [{...pathB,waypoints:[{x:8,y:100}]}],[{...pathB,waypoints:[{x:8,y:NaN}]}]]){
+    assert.deepEqual(run(history,{...pathPatch,counterPathPolicy:{...pathPolicy,candidates}},.01,pathFlag),pathBase);
+  }
+  for(const origins of [[],[{...pathPolicy.origins[0],speedMetersPerSecond:0}],
+    [{...pathPolicy.origins[0],speedMetersPerSecond:10}], [pathPolicy.origins[0],pathPolicy.origins[0]]]){
+    assert.deepEqual(run(history,{...pathPatch,counterPathPolicy:{...pathPolicy,origins}},.01,pathFlag),pathBase);
+  }
+  assert.deepEqual(run(history,{...pathPatch,counterPathPolicy:{...pathPolicy,evidence:"unknown"}},.01,pathFlag),pathBase);
+  assert.deepEqual(run(history,pathPatch,.01,{causalOwnCounterPathsVersion:undefined}),pathBase);
+  assert.equal(run([],pathPatch,.01,pathFlag).evidence.meetingForward.spatialChoice.ownCounterPaths,undefined);
+  assert.equal(pe.extraRandomDraws,0);
+  assert.equal(run(history,pathPatch,.99,pathFlag).status,"turnover");
+  const pathInput=fixture(history,pathPatch,pathFlag);
+  let pathDraws=0;
+  assert.deepEqual(resolveHighPressBuildUp(pathInput,{rng:()=>{pathDraws++;return .01}}),pathResult);
+  assert.equal(pathDraws,1);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(pathInput)),{rng:()=>.01}),pathResult);
+  const pathClock=advanceMatchClock({...pathInput,events:[{},{}]}).timeline[2];
+  assert.ok(pathClock);
+  assert.equal(pathClock.tacticalPhase.evidence.meetingForward.spatialChoice.ownCounterPaths.selectedChoice,"wide_layoff");
+  assert.equal(pathClock.tacticalXg,undefined);
+  console.log("OK: counter path geometry, arrival, pass travel and one execution roll");
+
+
 
 }
