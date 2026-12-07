@@ -745,6 +745,27 @@ export function resolveSecondBallSupport(session, players) {
     candidates:candidates.map(c=>c.observation),extraRandomDraws:0}};
 }
 
+// Read-only pre-pass preview: no execution, random draw or xG calculation.
+export function previewCentralBuildUpWindow(session) {
+  const pressure=pressingOpponent(session?.opponent);
+  if (pressure===null) return null;
+  const meeting=resolveMeetingForwardChoice(session,pressure,opponentPressWorkload(session));
+  const spatial=meeting?.spatialChoice;
+  if (meeting?.choice!=="central_layoff" || spatial?.selectedChoice!=="central_layoff" ||
+      spatial.planId!=="patient_build_up" || spatial.period!==session.timeline?.length ||
+      !["kept","changed"].includes(spatial.status)) return null;
+  const available=spatial.considered?.find(c=>c.choice==="central_layoff" &&
+    c.receiverId===meeting.receiver.playerId && c.available===true && c.lane==="open");
+  if (!available) return null;
+  const duties=resolveActivePhaseResponsibilities(session);
+  if (session.phaseResponsibilityPlan?.planId==="patient_build_up" && !duties) return null;
+  const d=duties?.phases.in_possession;
+  if (d && [d.depth_cover.playerId,d.screen.playerId].includes(meeting.receiver.playerId)) return null;
+  return {basis:"validated_central_window_preview_not_execution",period:spatial.period,
+    receiverId:meeting.receiver.playerId,choice:meeting.choice,probability:Math.round(meeting.probability*1000)/1000,
+    extraRandomDraws:0};
+}
+
 export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   if (!session || typeof session !== "object") return null;
   const route = selectedRoute(session);
