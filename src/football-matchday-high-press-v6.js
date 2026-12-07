@@ -675,7 +675,7 @@ function secondBallOpponentResponse(session,policy) {
       phase.planId==="direct_second_balls" && phase.route==="direct_outlet" &&
       phase.status==="breakthrough" && support?.basis==="simulated_second_ball_arrival_not_tracking" &&
       support.status==="supported" && typeof support.selectedSupportId==="string" &&
-      support.candidates?.some(c=>c.playerId===support.selectedSupportId&&c.reason==="available") &&
+      Array.isArray(support.candidates) && support.candidates.some(c=>c?.playerId===support.selectedSupportId&&c.reason==="available") &&
       support.landing?.x===policy.landing.x && support.landing?.y===policy.landing.y;
   })) return null;
   const readySeconds=Math.max(0,policy.opponentReadySeconds-rule.advanceSeconds);
@@ -739,7 +739,7 @@ export function resolveSecondBallSupport(session, players) {
     landing:{x:policy.landing.x,y:policy.landing.y},ballArrivalSeconds:policy.ballArrivalSeconds,
     opponentReadySeconds,baselineSupportId:players[2].playerId,
     ...(response?{opponentAdaptation:{...response,
-      status:closedByResponse?"closed_window":"window_remains",
+      status:closedByResponse?"closed_window":previous?"window_remains":"no_initial_window",
       previousSupportId:previous?.player.playerId || null}}:{}),
     selectedSupportId:chosen?.player.playerId || null,
     candidates:candidates.map(c=>c.observation),extraRandomDraws:0}};
