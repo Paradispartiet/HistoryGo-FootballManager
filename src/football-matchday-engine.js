@@ -2308,7 +2308,12 @@ export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamF
   if (!change) return session;
 
   const next = { ...session };
-  next.planChanges = [...asArray(session.planChanges), { ...change, atPhase: session.phase }];
+  const previousChanges = asArray(session.planChanges).map(previous =>
+    previous.trigger?.basis === "repeated_central_build_up_block" &&
+      previous.evaluation?.status === "pending"
+      ? {...previous, evaluation:{...previous.evaluation, status:"interrupted"}}
+      : previous);
+  next.planChanges = [...previousChanges, { ...change, atPhase: session.phase }];
   next.selectedTacticId = nextPlan?.id || next.selectedTacticId;
   if (updatedBaseline !== session.sourcedSubstitutionBaseline) {
     next.lineupSnapshot = updatedLineup;
@@ -2486,6 +2491,42 @@ function applyAutonomousPressEscapePlan(session, played) {
   planChanges[planChanges.length - 1] = {...change, feedback:`${explanation} ${change.feedback}`,
     trigger:{basis:"repeated_central_build_up_block", observedSegments, explanation}};
   return {...next, planChanges};
+}
+
+// Observe two periods after the authored switch; this is reporting, not a
+// causal estimate or a second simulation. Never infer a second-ball win.
+export function evaluateAutonomousPressEscapePlan(change, timeline, complete = false) {
+  const trigger = change?.trigger;
+  const observed = trigger?.observedSegments;
+  if (trigger?.basis !== "repeated_central_build_up_block" ||
+      change.toPlanId !== "direct_second_balls" ||
+      !Array.isArray(observed) || observed.length !== 2 ||
+      !Number.isInteger(observed[0]) || observed[0] < 0 ||
+      observed[1] !== observed[0] + 1) return null;
+  const start = observed[1] + 1;
+  const history = asArray(timeline);
+  const periods = [start, start + 1].filter(index => index < history.length);
+  const observations = periods.map(index => {
+    const entry = history[index];
+    const phase = entry?.tacticalPhase;
+    const comparable = entry?.segment === index &&
+      phase?.situation === "high_press_vs_build_up" &&
+      phase.planId === "direct_second_balls" && phase.route === "direct_outlet" &&
+      ["breakthrough", "retained", "turnover"].includes(phase.status);
+    return {segment:index, outcome:comparable ? phase.status : "not_comparable"};
+  });
+  const comparable = observations.filter(entry => entry.outcome !== "not_comparable");
+  const breakthroughs = comparable.filter(entry => entry.outcome === "breakthrough").length;
+  const retained = comparable.filter(entry => entry.outcome === "retained").length;
+  const turnovers = comparable.filter(entry => entry.outcome === "turnover").length;
+  let status = "pending";
+  if (periods.length === 2 || complete) {
+    status = comparable.length < 2 ? "insufficient_evidence" :
+      turnovers === 2 ? "no_improvement_observed" :
+      turnovers === 1 ? "mixed_observed" : "improvement_observed";
+  }
+  return {basis:"observed_direct_outlet_after_switch", status,
+    requiredPeriods:2, observations, breakthroughs, retained, turnovers};
 }
 
 export function advanceMatchClock(session) {
@@ -2718,7 +2759,7 @@ export function advanceMatchClock(session) {
           ? "Sjanser, men ingen mål."
           : "Rolig periode.";
 
-  return {
+  const nextSession = {
     ...session,
     score,
     // Målene laget har scoret, med scorer og målgivende.
@@ -2748,6 +2789,16 @@ export function advanceMatchClock(session) {
       }
     ]
   };
+  const changes = asArray(nextSession.planChanges);
+  const last = changes.at(-1);
+  if (last?.trigger?.basis === "repeated_central_build_up_block" &&
+      (!last.evaluation || last.evaluation.status === "pending") &&
+      nextSession.activePlanSnapshot?.id === "direct_second_balls") {
+    const evaluation = evaluateAutonomousPressEscapePlan(last, nextSession.timeline,
+      nextSession.timeline.length >= totalSegments);
+    if (evaluation) nextSession.planChanges = [...changes.slice(0,-1), {...last,evaluation}];
+  }
+  return nextSession;
 }
 
 // Legg en managerhendelse inn i minuttloggen — et grep, et planbytte eller
