@@ -752,3 +752,147 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(clock.tacticalXg,undefined);
   console.log("OK: collective cover, handoff, timing gap, residual protection, one existing draw");
 }
+
+{
+  // Moving aggregate line bands screen the actual candidate pass segment.
+  // Never reopen a lane already covered by a V2 unit.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    causalOpponentFormationGeometryVersion:1};
+  const baseline=resolveHighPressBuildUp(base,{rng:()=>.01}),info=baseline.evidence.meetingForward;
+  const movements=info.alternatives.map(a=>({choice:a.choice,receiverId:a.receiverId,
+    startSeconds:0,readySeconds:2,flightSeconds:1,deadlineSeconds:8}));
+  const primary={unitId:"cover-a",initialLane:"central",policy:"follow",triggerChoice:"wide_layoff",reactionSeconds:1,travelSeconds:1};
+  const backup={unitId:"cover-b",initialLane:"depth",policy:"handoff",replacesUnitId:"cover-a",reactionSeconds:0,travelSeconds:5};
+  const lines=[{id:"midfield",halfDepth:1,start:{left:18,right:48,y:45},end:{left:2,right:25,y:45}},
+    {id:"defence",halfDepth:1,start:{left:15,right:51,y:65},end:{left:2,right:28,y:65}}];
+  const targets=info.alternatives.map(a=>({choice:a.choice,receiverId:a.receiverId,
+    x:a.choice==="wide_layoff"?8:33,y:55}));
+  const geometry={basis:"authored_screening_bands",evidence:"supported",
+    coordinateFrame:"own_goal_y0_left_x0",pitchWidth:66,pitchLength:105,shiftEndSeconds:2,
+    carrier:{x:33,y:35},targets,lines};
+  const cue={basis:"authored_scenario",evidence:"supported",period:0,planId:"patient_build_up",
+    carrierId:info.forwardId,orientation:"forward",pressure:"light",releaseSeconds:3,
+    movements,coverUnits:[primary,backup],staticCoveredLanes:[],formationGeometry:geometry};
+  const fixture=(patch={},extra={})=>({...base,opponent:{...base.opponent,tacticalBehaviour:{
+    ...base.opponent.tacticalBehaviour,ownOpponentReaction:{...cue,...patch}}},...extra});
+  const run=(patch={},roll=.01,extra={})=>resolveHighPressBuildUp(fixture(patch,extra),{rng:()=>roll});
+  const reaction=p=>p.evidence.meetingForward.spatialChoice.opponentReaction;
+  const option=(p,choice)=>reaction(p).options.find(o=>o.choice===choice);
+  const shifted=run(),g=reaction(shifted).formationGeometry;
+  assert.equal(reaction(shifted).version,3);
+  assert.equal(g.start.lineGap,20);
+  assert.equal(g.start.unscreenedInterlineGap,18);
+  assert.equal(g.start.midfieldWidth,30);
+  assert.equal(g.end.midfieldWidth,23);
+  assert.equal(g.end.midfieldCentreX,13.5);
+  assert.equal(option(shifted,"central_layoff").formationScreened,false);
+  assert.equal(option(shifted,"central_layoff").laneState,"open");
+  assert.equal(option(shifted,"wide_layoff").laneState,"covered");
+  assert.equal(shifted.evidence.meetingForward.choice,"central_layoff");
+  const compact=run({formationGeometry:{...geometry,lines:lines.map(l=>({...l,end:l.start}))}});
+  assert.deepEqual(option(compact,"central_layoff").screeningLineIds,["midfield"]);
+  assert.equal(option(compact,"central_layoff").laneState,"covered");
+  assert.equal(compact.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const moving=run({formationGeometry:{...geometry,shiftEndSeconds:8}});
+  assert.equal(option(moving,"central_layoff").formationScreened,true);
+  const depthTarget=targets.map(t=>t.choice==="central_layoff"?{...t,y:80}:t);
+  const two=run({formationGeometry:{...geometry,targets:depthTarget,lines:lines.map(l=>({...l,end:l.start}))}});
+  assert.deepEqual(option(two,"central_layoff").screeningLineIds,["midfield","defence"]);
+  const legacy=run({formationGeometry:undefined});
+  for(const patch of [{pitchWidth:0},{pitchLength:80},{shiftEndSeconds:0},{evidence:"unknown"},
+    {targets:targets.slice(0,1)},{targets:targets.map(t=>({...t,receiverId:"absent"}))},
+    {targets:targets.map(t=>t.choice==="wide_layoff"?{...t,x:33}:t)},
+    {lines:[lines[0],{...lines[1],start:{...lines[1].start,y:40}}]},
+    {lines:lines.map(l=>({...l,halfDepth:0}))},{carrier:{x:NaN,y:35}}]){
+    assert.deepEqual(run({formationGeometry:{...geometry,...patch}}),legacy);
+  }
+  assert.deepEqual(run({},.01,{causalOpponentFormationGeometryVersion:undefined}),legacy);
+  assert.equal(shifted.probability,legacy.probability);
+  assert.equal(shifted.xgDeltaFor,legacy.xgDeltaFor);
+  assert.equal(shifted.xgDeltaAgainst,legacy.xgDeltaAgainst);
+  assert.equal(g.extraRandomDraws,0);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(fixture(),{rng:()=>{draws++;return .01}}),shifted);
+  assert.equal(draws,1);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(fixture())),{rng:()=>.01}),shifted);
+  const clock=advanceMatchClock(fixture()).timeline[0];
+  assert.equal(clock.tacticalPhase.evidence.meetingForward.spatialChoice.opponentReaction.version,3);
+  assert.equal(clock.tacticalXg,undefined);
+  console.log("OK: moving opponent line bands, screened passes, compactness and existing gates");
+}
+
+{
+  // Two actual resolved breakthroughs with supported windows teach the
+  // opponent to redirect its screening bands in the next period.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    causalOpponentFormationGeometryVersion:1,causalOpponentTacticalMemoryVersion:1};
+  const baseline=resolveHighPressBuildUp(base,{rng:()=>.01}),info=baseline.evidence.meetingForward;
+  const movements=info.alternatives.map(a=>({choice:a.choice,receiverId:a.receiverId,
+    startSeconds:0,readySeconds:2,flightSeconds:1,deadlineSeconds:8}));
+  const coverUnits=[{unitId:"cover-a",initialLane:"central",policy:"follow",triggerChoice:"wide_layoff",reactionSeconds:1,travelSeconds:1},
+    {unitId:"cover-b",initialLane:"depth",policy:"handoff",replacesUnitId:"cover-a",reactionSeconds:0,travelSeconds:5}];
+  const formationGeometry={basis:"authored_screening_bands",evidence:"supported",coordinateFrame:"own_goal_y0_left_x0",
+    pitchWidth:66,pitchLength:105,shiftEndSeconds:2,carrier:{x:33,y:35},
+    targets:info.alternatives.map(a=>({choice:a.choice,receiverId:a.receiverId,x:a.choice==="wide_layoff"?8:33,y:55})),
+    lines:[{id:"midfield",halfDepth:1,start:{left:18,right:48,y:45},end:{left:2,right:25,y:45}},
+      {id:"defence",halfDepth:1,start:{left:15,right:51,y:65},end:{left:2,right:28,y:65}}]};
+  const adaptationPolicy={basis:"authored_adaptation_policy",evidence:"supported",maxShiftMeters:10,maxGapReductionMeters:4};
+  const cue={basis:"authored_scenario",evidence:"supported",planId:"patient_build_up",carrierId:info.forwardId,
+    orientation:"forward",pressure:"light",releaseSeconds:3,movements,coverUnits,staticCoveredLanes:[],
+    formationGeometry,adaptationPolicy};
+  const fixture=(timeline=[],patch={},extra={})=>({...base,timeline,opponent:{...base.opponent,tacticalBehaviour:{
+    ...base.opponent.tacticalBehaviour,ownOpponentReaction:{...cue,period:timeline.length,...patch}}},...extra});
+  const run=(timeline=[],patch={},roll=.01,extra={})=>resolveHighPressBuildUp(fixture(timeline,patch,extra),{rng:()=>roll});
+  const reaction=p=>p.evidence.meetingForward.spatialChoice.opponentReaction;
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.3,against:.2}});
+  const p0=run(),h0=[entry(0,p0)],p1=run(h0),history=[...h0,entry(1,p1)];
+  assert.equal(p0.status,"breakthrough");
+  assert.equal(p0.evidence.meetingForward.choice,"central_layoff");
+  assert.equal(reaction(p0).version,3);
+  assert.equal(reaction(p1).version,3);
+  const p2=run(history),r2=reaction(p2),memory=r2.tacticalMemory;
+  assert.equal(r2.version,4);
+  assert.deepEqual(memory.observedSegments,[0,1]);
+  assert.equal(memory.priorityLane,"central");
+  assert.equal(memory.priorityChoice,"central_layoff");
+  assert.equal(memory.shifts[0].shiftMeters,10);
+  assert.equal(memory.gapReductionMeters,4);
+  assert.equal(memory.baselineEnd.lineGap,20);
+  assert.equal(memory.adjustedEnd.lineGap,16);
+  assert.equal(memory.adjustedEnd.midfieldWidth,memory.baselineEnd.midfieldWidth);
+  assert.equal(r2.options.find(o=>o.choice==="central_layoff").laneState,"covered");
+  assert.equal(p2.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const old=run(history,{adaptationPolicy:undefined});
+  assert.equal(reaction(old).version,3);
+  assert.equal(old.evidence.meetingForward.choice,"central_layoff");
+  assert.deepEqual(run(history,{},.01,{causalOpponentTacticalMemoryVersion:undefined}),old);
+  for(const patch of [{evidence:"unknown"},{maxShiftMeters:0},{maxShiftMeters:16},{maxGapReductionMeters:9}]){
+    assert.deepEqual(run(history,{adaptationPolicy:{...adaptationPolicy,...patch}}),old);
+  }
+  for(const bad of [
+    [history[0],{...history[1],segment:0}],
+    [history[0],{...history[1],expectedGoals:null}],
+    [history[0],entry(1,{...p1,status:"turnover"})],
+    [history[0],entry(1,{...p1,planId:"other"})],
+    [history[0],entry(1,{...p1,evidence:{...p1.evidence,meetingForward:{...p1.evidence.meetingForward,
+      spatialChoice:{...p1.evidence.meetingForward.spatialChoice,status:"no_supported_option"}}}})],
+    [history[0],entry(1,run(h0,{coverUnits:[{...coverUnits[0],policy:"hold",triggerChoice:undefined},
+      {...coverUnits[1],policy:"hold",replacesUnitId:undefined}],formationGeometry:undefined}))] ]){
+    assert.equal(reaction(run(bad)).version,3);
+  }
+  const snapshot=JSON.stringify(history);
+  assert.deepEqual(run(JSON.parse(snapshot)),p2);
+  assert.equal(JSON.stringify(history),snapshot);
+  assert.equal(memory.extraRandomDraws,0);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(fixture(history),{rng:()=>{draws++;return .01}}),p2);
+  assert.equal(draws,1);
+  assert.equal(p2.xgDeltaFor,p0.xgDeltaFor);
+  assert.equal(p2.xgDeltaAgainst,p0.xgDeltaAgainst);
+  const clock=advanceMatchClock(fixture(history,{}, {events:[{},{}]})).timeline[2];
+  assert.equal(clock.tacticalPhase.evidence.meetingForward.spatialChoice.opponentReaction.version,4);
+  assert.equal(clock.tacticalXg,undefined);
+  console.log("OK: opponent tactical memory, repeated successful route, bounded shape adjustment, no extra scoring");
+}
