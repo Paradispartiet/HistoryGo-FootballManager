@@ -659,6 +659,32 @@ export function resolveDirectFlickChoice(session, pressure, workload, baselinePr
     baselineProbability};
 }
 
+// A bounded opponent response to two completed, successful direct outlets
+// in the same authored landing area. No learning from recommendations alone.
+function secondBallOpponentResponse(session,policy) {
+  const rule=policy.opponentAdaptation;
+  if (rule?.basis!=="authored_second_ball_cover_response" || rule.evidence!=="supported" ||
+      session.opponent?.tacticalBehaviour?.pressCoordination!=="collective" ||
+      !finite(rule.advanceSeconds) || rule.advanceSeconds<=0 || rule.advanceSeconds>2) return null;
+  const history=session.timeline;
+  if (!Array.isArray(history) || history.length<2) return null;
+  const observedSegments=[history.length-2,history.length-1];
+  if (!observedSegments.every(index=>{
+    const entry=history[index], phase=entry?.tacticalPhase, support=phase?.evidence?.secondBallSupport;
+    return entry?.segment===index && phase?.situation==="high_press_vs_build_up" &&
+      phase.planId==="direct_second_balls" && phase.route==="direct_outlet" &&
+      phase.status==="breakthrough" && support?.basis==="simulated_second_ball_arrival_not_tracking" &&
+      support.status==="supported" && typeof support.selectedSupportId==="string" &&
+      support.candidates?.some(c=>c.playerId===support.selectedSupportId&&c.reason==="available") &&
+      support.landing?.x===policy.landing.x && support.landing?.y===policy.landing.y;
+  })) return null;
+  const readySeconds=Math.max(0,policy.opponentReadySeconds-rule.advanceSeconds);
+  if (readySeconds===policy.opponentReadySeconds) return null;
+  return {basis:"simulated_repeated_direct_outlet_cover",observedSegments,
+    previousReadySeconds:policy.opponentReadySeconds,readySeconds,
+    advanceSeconds:policy.opponentReadySeconds-readySeconds};
+}
+
 // Authored game-scenario geometry in metres, not tracked positions or
 // measured speed. The candidate changes the existing support group only.
 export function resolveSecondBallSupport(session, players) {
@@ -682,6 +708,8 @@ export function resolveSecondBallSupport(session, players) {
   const d = duties?.phases.in_possession;
   const reserved = new Set([players[0].playerId,players[1].playerId,
     ...(d?[d.depth_cover.playerId,d.screen.playerId]:[])]);
+  const response=secondBallOpponentResponse(session,policy);
+  const opponentReadySeconds=response?.readySeconds ?? policy.opponentReadySeconds;
   const candidates = [];
   for (const candidate of policy.candidates) {
     if (!point(candidate?.origin) || !inRange(candidate.speedMetersPerSecond,0.1,9) ||
@@ -692,19 +720,27 @@ export function resolveSecondBallSupport(session, players) {
     const distance = Math.hypot(candidate.origin.x-policy.landing.x,candidate.origin.y-policy.landing.y);
     const ready = candidate.reactionSeconds+distance/candidate.speedMetersPerSecond;
     const arrival = Math.max(ready,policy.ballArrivalSeconds);
-    const reason = reserved.has(player.playerId) ? "reserved_duty" :
-      arrival+0.2 <= policy.opponentReadySeconds ? "available" : "too_late";
-    candidates.push({player,arrival,observation:{playerId:player.playerId,
+    const reservedDuty=reserved.has(player.playerId);
+    const previouslyAvailable=!reservedDuty && arrival+0.2<=policy.opponentReadySeconds;
+    const reason = reservedDuty ? "reserved_duty" :
+      arrival+0.2 <= opponentReadySeconds ? "available" : "too_late";
+    candidates.push({player,arrival,previouslyAvailable,observation:{playerId:player.playerId,
       distanceMeters:Math.round(distance*100)/100,readySeconds:Math.round(ready*100)/100,
       reason}});
   }
-  const chosen = candidates.filter(c=>c.observation.reason==="available")
-    .sort((a,b)=>a.arrival-b.arrival || b.player.matchScore-a.player.matchScore ||
-      a.player.playerId.localeCompare(b.player.playerId))[0];
-  return {player:chosen?.player || null,evidence:{
+  const rank=(a,b)=>a.arrival-b.arrival || b.player.matchScore-a.player.matchScore ||
+      a.player.playerId.localeCompare(b.player.playerId);
+  const chosen = candidates.filter(c=>c.observation.reason==="available").sort(rank)[0];
+  const previous = candidates.filter(c=>c.previouslyAvailable).sort(rank)[0];
+  const closedByResponse=Boolean(response && previous && !chosen);
+  return {player:chosen?.player || null,previousPlayer:response?previous?.player:null,
+    closedByResponse,evidence:{
     basis:"simulated_second_ball_arrival_not_tracking",status:chosen?"supported":"no_supported_support",
     landing:{x:policy.landing.x,y:policy.landing.y},ballArrivalSeconds:policy.ballArrivalSeconds,
-    opponentReadySeconds:policy.opponentReadySeconds,baselineSupportId:players[2].playerId,
+    opponentReadySeconds,baselineSupportId:players[2].playerId,
+    ...(response?{opponentAdaptation:{...response,
+      status:closedByResponse?"closed_window":"window_remains",
+      previousSupportId:previous?.player.playerId || null}}:{}),
     selectedSupportId:chosen?.player.playerId || null,
     candidates:candidates.map(c=>c.observation),extraRandomDraws:0}};
 }
@@ -747,11 +783,18 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   }
   const secondBallSupport = !flick && !meeting && route.name === "direct_outlet"
     ? resolveSecondBallSupport(session,players) : null;
+  const previousSupportProbability=secondBallSupport?.previousPlayer
+    ? buildUpProbability([players[0],players[1],secondBallSupport.previousPlayer],metricValues,pressure,workload,0)
+    : baselineProbability;
   if (secondBallSupport?.player) players = [players[0],players[1],secondBallSupport.player];
-  // With no validated alternative, report the limitation and retain the
-  // legacy direct-outlet model; never claim the geometry guarantees a win.
-  const probability = flick?.probability ?? (secondBallSupport?.player
-    ? buildUpProbability(players,metricValues,pressure,workload,0) : baselineProbability);
+  // Only a newly closed, previously validated window gets the existing
+  // covered-route penalty. One execution draw, no extra chance or xG bonus.
+  const supportProbability=secondBallSupport?.player
+    ? buildUpProbability(players,metricValues,pressure,workload,0) : baselineProbability;
+  const probability = flick?.probability ?? (secondBallSupport?.closedByResponse
+    ? Math.min(previousSupportProbability,buildUpProbability(players,metricValues,pressure,workload,0.2))
+    : secondBallSupport?.previousPlayer ? Math.min(previousSupportProbability,supportProbability)
+    : supportProbability);
   const reshaped = meeting?.spatialChoice?.collectiveAttackShape?.status === "changed";
   const actions = flick ? [
     "Ballfører vurderer direkte oppspill under press",
@@ -803,6 +846,8 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
       : flick ? "Det direkte oppspillet med stuss lykkes ikke; ballen tapes." : meeting ? retaining ? "Spissen mister ballen under skjerming." : meeting.choice === "turn_and_release"
         ? "Oppspill og vendingsforsøk lykkes ikke mot presset; ballen tapes."
         : "Oppspill og valgt avlegg lykkes ikke mot presset; ballen tapes."
+      : secondBallSupport?.closedByResponse
+        ? "Motstanderen kommer tidligere inn i nedfallsrommet, og det direkte oppspillet brytes."
       : coveredLane
         ? "Samordnet press og dokumentert pasningsdekning bryter kjeden."
         : "Utførelsen lykkes ikke mot presset; ballen tapes før neste angrep.",
