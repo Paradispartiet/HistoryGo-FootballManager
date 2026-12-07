@@ -1157,7 +1157,7 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   const blockedPatch = {...shapePatch, staticCoveredLanes:["central"]};
   const firstLoss = entry(0, run([], blockedPatch, .99, shapeFlag));
   const secondLoss = entry(1, run([firstLoss], blockedPatch, .99, shapeFlag));
-  const planInput = {...fixture([firstLoss,secondLoss], blockedPatch, shapeFlag), events:[{},{}],
+  const planInput = {...fixture([firstLoss,secondLoss], blockedPatch, shapeFlag), id:"v7-plan-replay-regression", events:[{},{}],
     activePlanSnapshot:plans.find(plan => plan.id === "patient_build_up"),
     autonomousPlanScenario:{basis:"authored_press_escape_plan", nextPlan}};
   const changedPlan = advanceMatchClock(planInput);
@@ -1273,16 +1273,16 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(partial.evidence.secondBallSupport.opponentAdaptation.status,"window_remains");
   assert.equal(partial.evidence.secondBallSupport.selectedSupportId,"cm");
   assert.equal(partial.probability,successful.probability);
-  const old=responseRun({...responsePolicy,opponentAdaptation:undefined},repeated);
+  const beforeResponse=responseRun({...responsePolicy,opponentAdaptation:undefined},repeated);
   for(const history of [[],repeated.slice(0,1),
     [repeated[0],completed(1,{...successful,status:"turnover"})],
     [repeated[0],completed(1,{...successful,planId:"patient_build_up"})],
     [repeated[0],completed(3,successful)],
     [repeated[0],completed(1,{...successful,evidence:{...successful.evidence,
       secondBallSupport:{...successful.evidence.secondBallSupport,candidates:{}}}})]
-  ]) assert.deepEqual(responseRun(responsePolicy,history),old);
+  ]) assert.deepEqual(responseRun(responsePolicy,history),beforeResponse);
   for(const advanceSeconds of [0,3,Infinity]) assert.deepEqual(responseRun({
-    ...responsePolicy,opponentAdaptation:{...responsePolicy.opponentAdaptation,advanceSeconds}},repeated),old);
+    ...responsePolicy,opponentAdaptation:{...responsePolicy.opponentAdaptation,advanceSeconds}},repeated),beforeResponse);
   assert.equal(responseRun({...responsePolicy,landing:{x:61,y:34}},repeated)
     .evidence.secondBallSupport.opponentAdaptation,undefined);
   let responseDraws=0;
