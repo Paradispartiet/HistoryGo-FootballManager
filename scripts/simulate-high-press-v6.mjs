@@ -1052,6 +1052,58 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(pathClock.tacticalXg,undefined);
   console.log("OK: counter path geometry, arrival, pass travel and one execution roll");
 
+  const tempoPolicy = {basis:"authored_counter_tempo_policy", evidence:"supported",
+    maxHoldSeconds:2, burstMultiplier:2};
+  const tempoPatch = {
+    counterTempoPolicy:tempoPolicy,
+    coverUnits:[{...coverUnits[0], reactionSeconds:3}, coverUnits[1]],
+    movements:movements.map(m => m.choice === "central_layoff"
+      ? {...m, readySeconds:7, deadlineSeconds:6.5} : m),
+    formationGeometry:{...formationGeometry, targets:formationGeometry.targets.map(t =>
+      t.choice === "central_layoff" ? {...t, y:40} : t)}
+  };
+  const tempoFlag = {causalOwnCounterTempoVersion:1};
+  const tempoBefore = run(history, tempoPatch);
+  assert.equal(tempoBefore.evidence.meetingForward.spatialChoice.status, "no_supported_option");
+  const tempo = run(history, tempoPatch, .01, tempoFlag);
+  const tempoChoice = tempo.evidence.meetingForward.spatialChoice;
+  assert.deepEqual(tempoChoice.ownCounterTempo, {
+    basis:"simulated_hold_and_accelerate", status:"changed", baselineReleaseSeconds:3,
+    selectedChoice:"central_layoff", switchSeconds:4, holdSeconds:1, pressUnitId:"cover-a",
+    openedLane:"central", previousReadySeconds:7, readySeconds:5.5, burstMultiplier:2, extraRandomDraws:0
+  });
+  assert.equal(tempoChoice.considered.find(o => o.choice === "central_layoff").arrivalSeconds, 6.5);
+  assert.equal(tempo.probability, info.alternatives.find(a => a.choice === "central_layoff").probability);
+  assert.equal(tempo.xgDeltaFor, tempoBefore.xgDeltaFor);
+  assert.equal(tempo.xgDeltaAgainst, tempoBefore.xgDeltaAgainst);
+  for (const patch of [
+    {counterTempoPolicy:{...tempoPolicy, maxHoldSeconds:.5}},
+    {counterTempoPolicy:{...tempoPolicy, burstMultiplier:1.5}},
+    {staticCoveredLanes:["central"]},
+    {coverUnits:[tempoPatch.coverUnits[0], {...coverUnits[1], reactionSeconds:0, travelSeconds:1}]}
+  ]) {
+    const result = run(history, {...tempoPatch, ...patch}, .01, tempoFlag);
+    assert.equal(result.evidence.meetingForward.spatialChoice.ownCounterTempo.status, "no_supported_counter");
+  }
+  for (const policy of [undefined, {...tempoPolicy, maxHoldSeconds:Infinity},
+    {...tempoPolicy, burstMultiplier:3}, {...tempoPolicy, evidence:"unknown"}]) {
+    assert.deepEqual(run(history, {...tempoPatch, counterTempoPolicy:policy}, .01, tempoFlag), tempoBefore);
+  }
+  assert.equal(run(history, {...tempoPatch, pressure:"hard"}, .01, tempoFlag)
+    .evidence.meetingForward.spatialChoice.ownCounterTempo, undefined);
+  assert.equal(run(history, tempoPatch, .99, tempoFlag).status, "turnover");
+  const tempoInput = fixture(history, tempoPatch, tempoFlag);
+  let tempoDraws = 0;
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(tempoInput)),
+    {rng:() => {tempoDraws++; return .01;}}), tempo);
+  assert.equal(tempoDraws, 1);
+  const tempoClock = advanceMatchClock({...tempoInput, events:[{},{}]}).timeline[2];
+  assert.deepEqual(tempoClock.tacticalPhase.evidence.meetingForward.spatialChoice.ownCounterTempo,
+    tempoChoice.ownCounterTempo);
+  assert.equal(tempoClock.tacticalXg, undefined);
+  console.log("OK: hold for press, accelerate into the vacated lane, respect handoff and deadline");
+
+
 
 
 }

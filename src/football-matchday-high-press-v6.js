@@ -162,7 +162,7 @@ function resolveOwnCounterTiming(session,forward,alternatives,preferred,baseline
       Math.abs(t-c.releaseSeconds)>5))return null;
   const attempts=[];
   for(const releaseSeconds of policy.releaseCandidates){
-    const trial=resolveSpaceChoice({...session,causalOwnCounterTimingVersion:undefined,causalOwnCounterRunsVersion:undefined,causalOwnCounterPathsVersion:undefined,
+    const trial=resolveSpaceChoiceBaseline({...session,
       opponent:{...session.opponent,tacticalBehaviour:{...shape,
         ownOpponentReaction:{...c,releaseSeconds}}}},forward,alternatives,preferred);
     // Require the same current adaptation, not a fallback to old geometry.
@@ -221,7 +221,7 @@ function resolveOwnCounterRuns(session,forward,alternatives,preferred,baseline){
     seen.add(key);
     const movement={...original,startSeconds:change.startSeconds,readySeconds:change.readySeconds};
     const movements=c.movements.map(m=>m===original?movement:m);
-    const trial=resolveSpaceChoice({...session,causalOwnCounterTimingVersion:undefined,causalOwnCounterRunsVersion:undefined,causalOwnCounterPathsVersion:undefined,
+    const trial=resolveSpaceChoiceBaseline({...session,
       opponent:{...session.opponent,tacticalBehaviour:{...shape,
         ownOpponentReaction:{...c,movements}}}},forward,alternatives,preferred);
     if(trial?.evidence?.opponentReaction?.version!==4||
@@ -298,8 +298,7 @@ function resolveOwnCounterPaths(session,forward,alternatives,preferred,baseline)
     seen.add(key);
     const movements=c.movements.map(m=>m===original?{...m,readySeconds,flightSeconds}:m);
     const targets=g.targets.map(t=>t===target?{...t,...end}:t);
-    const trial=resolveSpaceChoice({...session,causalOwnCounterTimingVersion:undefined,
-      causalOwnCounterRunsVersion:undefined,causalOwnCounterPathsVersion:undefined,
+    const trial=resolveSpaceChoiceBaseline({...session,
       opponent:{...session.opponent,tacticalBehaviour:{...shape,
         ownOpponentReaction:{...c,movements,formationGeometry:{...g,targets}}}}},forward,alternatives,preferred);
     if(trial?.evidence?.opponentReaction?.version!==4||
@@ -323,7 +322,58 @@ function resolveOwnCounterPaths(session,forward,alternatives,preferred,baseline)
     ...(baseline.evidence.ownCounterRuns?{ownCounterRuns:baseline.evidence.ownCounterRuns}:{}),ownCounterPaths:evidence}};
 }
 
-export function resolveSpaceChoice(session,forward,alternatives,preferred){
+// Hold the ball until a following unit vacates its lane. The runner can
+// accelerate from that instant, within the authored ball retention window.
+function resolveOwnCounterTempo(session, forward, alternatives, preferred, baseline) {
+  const shape = session.opponent?.tacticalBehaviour;
+  const cue = shape?.ownOpponentReaction;
+  const policy = cue?.counterTempoPolicy;
+  const reaction = baseline.evidence.opponentReaction;
+  if (session.causalOwnCounterTempoVersion !== 1 || baseline.selected ||
+      !reaction?.tacticalMemory || baseline.evidence.pressure === "hard" ||
+      shape.ownSpaceChoice != null || policy?.basis !== "authored_counter_tempo_policy" ||
+      policy.evidence !== "supported" ||
+      !finite(policy.maxHoldSeconds) || policy.maxHoldSeconds <= 0 || policy.maxHoldSeconds > 5 ||
+      !finite(policy.burstMultiplier) || policy.burstMultiplier <= 1 || policy.burstMultiplier > 2) return null;
+
+  const duties = resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  const attempts = [];
+  for (const unit of reaction.units) {
+    if (unit.policy !== "follow" || unit.responseEnd <= cue.releaseSeconds ||
+        unit.responseEnd - cue.releaseSeconds > policy.maxHoldSeconds) continue;
+    const option = reaction.options.find(o => o.lane === unit.initialLane &&
+      o.coverUnitIds.includes(unit.unitId) && o.choice !== "shield_and_recycle");
+    if (!option || option.receiverId === duties?.depth_cover.playerId ||
+        option.receiverId === duties?.screen.playerId) continue;
+
+    const releaseSeconds = unit.responseEnd;
+    const burstStart = Math.max(releaseSeconds, option.startSeconds);
+    const readySeconds = burstStart + (option.readySeconds - burstStart) / policy.burstMultiplier;
+    if (burstStart >= option.readySeconds || readySeconds + option.flightSeconds > option.deadlineSeconds) continue;
+
+    const movements = cue.movements.map(m => m.choice === option.choice ? {...m, readySeconds} : m);
+    const trial = resolveSpaceChoiceBaseline({...session,
+      opponent:{...session.opponent, tacticalBehaviour:{...shape,
+        ownOpponentReaction:{...cue, releaseSeconds, movements}}}}, forward, alternatives, preferred);
+    if (trial?.evidence.opponentReaction?.tacticalMemory?.priorityLane !== reaction.tacticalMemory.priorityLane ||
+        trial?.selected?.choice !== option.choice) continue;
+    attempts.push({trial, switchSeconds:releaseSeconds, holdSeconds:releaseSeconds - cue.releaseSeconds,
+      pressUnitId:unit.unitId, openedLane:unit.initialLane, previousReadySeconds:option.readySeconds, readySeconds});
+  }
+
+  const chosen = attempts.sort((a,b) => b.trial.selected.probability - a.trial.selected.probability ||
+    a.switchSeconds - b.switchSeconds)[0];
+  const result = chosen?.trial ?? baseline;
+  const {trial, ...tempo} = chosen ?? {};
+  return {...result, evidence:{...baseline.evidence, ...result.evidence, ownCounterTempo:{
+    basis:"simulated_hold_and_accelerate", status:chosen ? "changed" : "no_supported_counter",
+    baselineReleaseSeconds:cue.releaseSeconds, selectedChoice:result.selected?.choice ?? null,
+    ...(chosen ? {...tempo, burstMultiplier:policy.burstMultiplier} : {}),
+    extraRandomDraws:0
+  }}};
+}
+
+function resolveSpaceChoiceBaseline(session,forward,alternatives,preferred){
   const reaction=resolveOpponentReactionWindows(session,forward,alternatives);
   const cue=session?.opponent?.tacticalBehaviour?.ownSpaceChoice??reaction?.cue;
   const planId=session?.activePlanSnapshot?.id||session?.tacticSnapshot?.id||session?.selectedTacticId;
@@ -359,16 +409,22 @@ export function resolveSpaceChoice(session,forward,alternatives,preferred){
   // otherwise compare the same pre-existing execution probabilities.
   const selected=eligible.includes(preferred)?preferred:
     eligible.slice().sort((a,b)=>b.probability-a.probability)[0]||null;
-  const baseline={selected,evidence:{basis:reaction?"generated_cover_reaction_windows_not_tracking":"authored_pre_pass_windows_not_tracking",
+  return {selected,evidence:{basis:reaction?"generated_cover_reaction_windows_not_tracking":"authored_pre_pass_windows_not_tracking",
     ...(reaction?{opponentReaction:reaction.evidence}:{}),
     period,planId,carrierId:cue.carrierId,orientation:cue.orientation,pressure:cue.pressure,
     releaseSeconds:cue.releaseSeconds,considered,previousChoice:preferred.choice,
     selectedChoice:selected?.choice??null,
     status:selected?(selected===preferred?"kept":"changed"):"no_supported_option",
     extraRandomDraws:0,eventCount:1}};
+}
+
+export function resolveSpaceChoice(session,forward,alternatives,preferred){
+  const baseline=resolveSpaceChoiceBaseline(session,forward,alternatives,preferred);
+  if (!baseline) return null;
   const timed=resolveOwnCounterTiming(session,forward,alternatives,preferred,baseline)??baseline;
   const runs=resolveOwnCounterRuns(session,forward,alternatives,preferred,timed)??timed;
-  return resolveOwnCounterPaths(session,forward,alternatives,preferred,runs)??runs;
+  const paths=resolveOwnCounterPaths(session,forward,alternatives,preferred,runs)??runs;
+  return resolveOwnCounterTempo(session,forward,alternatives,preferred,paths)??paths;
 }
 
 export function resolveMeetingForwardChoice(session, pressure, workload) {
