@@ -1295,6 +1295,46 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
     adapted.evidence.secondBallSupport.opponentAdaptation);
   console.log("OK: opponent anticipates repeated successful direct outlets, bounded cover and clock replay");
 
+  // V10: an actual adapted loss is required, and the original plan needs
+  // a current, supported central window rather than an assumed open lane.
+  const returnHistory=[firstLoss,secondLoss,entry(2,successful),entry(3,successful)];
+  const adaptedLoss=responseRun(responsePolicy,returnHistory,.99);
+  assert.equal(adaptedLoss.evidence.secondBallSupport.opponentAdaptation.status,"closed_window");
+  returnHistory.push(entry(4,adaptedLoss));
+  const originalPlan=plans.find(p=>p.id==="patient_build_up");
+  const centralAlternatives=shapeFirst.evidence.meetingForward.alternatives;
+  const returnCue={basis:"authored_scenario",evidence:"supported",period:5,
+    planId:"patient_build_up",carrierId:shapeFirst.evidence.meetingForward.forwardId,
+    orientation:"forward",pressure:"light",releaseSeconds:1,
+    windows:centralAlternatives.map(a=>({choice:a.choice,receiverId:a.receiverId,
+      lane:a.choice==="central_layoff"?"open":"covered",arrivalSeconds:2,deadlineSeconds:4}))};
+  const returnInput={...planInput,...shapeFlag,events:[{},{},{},{},{},{}],timeline:returnHistory,
+    selectedTacticId:nextPlan.id,activePlanSnapshot:nextPlan,
+    planChanges:[{...autoChange,evaluation:evaluateAutonomousPressEscapePlan(autoChange,returnHistory)}],
+    autonomousPlanScenario:{...planInput.autonomousPlanScenario,
+      returnPolicy:{basis:"authored_controlled_build_up_return",returnPlan:originalPlan}},
+    opponent:{...planInput.opponent,tacticalBehaviour:{...planInput.opponent.tacticalBehaviour,
+      ownOpponentReaction:undefined,ownSpaceChoice:returnCue,ownSecondBallSupport:responsePolicy}}};
+  const returned=advanceMatchClock(returnInput);
+  assert.equal(returned.activePlanSnapshot.id,"patient_build_up");
+  assert.equal(returned.planChanges.length,2);
+  assert.equal(returned.planChanges[1].trigger.basis,"adapted_direct_outlet_and_reopened_central_window");
+  assert.equal(returned.planChanges[1].trigger.preview.choice,"central_layoff");
+  assert.deepEqual(returned.timeline.slice(0,5),returnHistory);
+  assert.equal(returned.timeline[5].tacticalPhase.evidence.meetingForward.spatialChoice.selectedChoice,"central_layoff");
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(returnInput))).planChanges,returned.planChanges);
+  assert.equal(advanceMatchClock(returned).planChanges.length,2);
+  const returnWithCue=cue=>({...returnInput,opponent:{...returnInput.opponent,tacticalBehaviour:{
+    ...returnInput.opponent.tacticalBehaviour,ownSpaceChoice:cue}}});
+  for(const input of [
+    {...returnInput,autonomousPlanScenario:{...returnInput.autonomousPlanScenario,returnPolicy:undefined}},
+    {...returnInput,planChanges:[...returnInput.planChanges,{toPlanId:"direct_second_balls"}]},
+    {...returnInput,timeline:[...returnHistory.slice(0,4),entry(4,{...adaptedLoss,status:"breakthrough"})]},
+    returnWithCue(undefined),returnWithCue({...returnCue,period:4}),
+    returnWithCue({...returnCue,windows:returnCue.windows.map(w=>({...w,lane:"covered"}))})
+  ]) assert.equal(advanceMatchClock(input).activePlanSnapshot.id,"direct_second_balls");
+  console.log("OK: controlled return after adapted loss, current central window, manual precedence and save replay");
+
 
 
 
