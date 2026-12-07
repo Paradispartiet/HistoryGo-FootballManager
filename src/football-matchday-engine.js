@@ -11,7 +11,7 @@ import { evaluateTrainingDecisionSupport } from "./football-training-week.js";
 import { buildMatchExplanation } from "./football-match-explanation-engine.js";
 import { evaluateHistoricalOpponentMatchup } from "./football-historical-opponent-profiles.js";
 import { annotatePeriodTacticalChances } from "./football-tactical-match-moments.js";
-import { resolveHighPressBuildUp, annotateHighPressBuildUpChances, highPressPhaseRoll } from "./football-matchday-high-press-v6.js";
+import { resolveHighPressBuildUp, annotateHighPressBuildUpChances, highPressPhaseRoll, previewCentralBuildUpWindow } from "./football-matchday-high-press-v6.js";
 import { resolveTurnoverTransition } from "./football-matchday-turnover-v6.js";
 import { resolveCompactBlockAttack, annotateCompactBlockChances } from "./football-matchday-compact-block-v6.js";
 import { resolveOwnPressAgainstOpponent, annotateOwnPressChances, getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
@@ -2159,7 +2159,13 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     ...(autonomousPlanScenario?.basis === "authored_press_escape_plan" && autonomousPlanScenario.nextPlan
       ? {autonomousPlanScenario:{basis:autonomousPlanScenario.basis,
         nextPlan:{...autonomousPlanScenario.nextPlan,
-          gameStates:asArray(autonomousPlanScenario.nextPlan.gameStates).slice()}}}
+          gameStates:asArray(autonomousPlanScenario.nextPlan.gameStates).slice()},
+        ...(autonomousPlanScenario.returnPolicy?.basis==="authored_controlled_build_up_return" &&
+          autonomousPlanScenario.returnPolicy.returnPlan?.id==="patient_build_up"
+          ? {returnPolicy:{basis:autonomousPlanScenario.returnPolicy.basis,
+              returnPlan:{...autonomousPlanScenario.returnPolicy.returnPlan,
+                gameStates:asArray(autonomousPlanScenario.returnPolicy.returnPlan.gameStates).slice()}}}
+          : {})}}
       : {}),
     // Planen du VELGER skal telle mot denne motstanderen fra avspark, ikke bare
     // hvis du tilfeldigvis bytter underveis. Uten dette var kampplanvalget
@@ -2529,12 +2535,59 @@ export function evaluateAutonomousPressEscapePlan(change, timeline, complete = f
     requiredPeriods:2, observations, breakthroughs, retained, turnovers};
 }
 
+// At most one automatic return, after a completed adapted direct-play loss.
+// A new supported central window is required; a closed direct window alone
+// never proves that central play is available.
+function applyControlledBuildUpReturn(session,played) {
+  const scenario=session.autonomousPlanScenario;
+  const policy=scenario?.returnPolicy;
+  const changes=asArray(session.planChanges);
+  const initial=changes[0];
+  const current=session.activePlanSnapshot || session.tacticSnapshot;
+  if (scenario?.basis!=="authored_press_escape_plan" ||
+      policy?.basis!=="authored_controlled_build_up_return" ||
+      policy.returnPlan?.id!=="patient_build_up" || current?.id!=="direct_second_balls" ||
+      changes.length!==1 || initial?.fromPlanId!=="patient_build_up" ||
+      initial.toPlanId!=="direct_second_balls" ||
+      initial.trigger?.basis!=="repeated_central_build_up_block" ||
+      initial.evaluation?.status!=="improvement_observed" || played<5) return session;
+  const history=asArray(session.timeline);
+  const last=history[played-1],phase=last?.tacticalPhase;
+  const support=phase?.evidence?.secondBallSupport, response=support?.opponentAdaptation;
+  const originalSegments=initial.trigger.observedSegments;
+  if (!Array.isArray(originalSegments)||originalSegments.length!==2 ||
+      !Number.isInteger(originalSegments[1])||originalSegments[1]>=played-3 ||
+      last?.segment!==played-1 || phase?.situation!=="high_press_vs_build_up" ||
+      phase.planId!=="direct_second_balls" || phase.route!=="direct_outlet" ||
+      phase.status!=="turnover" || support?.basis!=="simulated_second_ball_arrival_not_tracking" ||
+      support.status!=="no_supported_support" || response?.basis!=="simulated_repeated_direct_outlet_cover" ||
+      response.status!=="closed_window" || response.observedSegments?.[0]!==played-3 ||
+      response.observedSegments?.[1]!==played-2 ||
+      ![played-3,played-2].every(i=>history[i]?.segment===i &&
+        history[i]?.tacticalPhase?.status==="breakthrough" &&
+        history[i]?.tacticalPhase?.planId==="direct_second_balls" &&
+        history[i]?.tacticalPhase?.route==="direct_outlet")) return session;
+  const preview=previewCentralBuildUpWindow({...session,activePlanSnapshot:policy.returnPlan,
+    selectedTacticId:policy.returnPlan.id});
+  if (!preview || preview.period!==played) return session;
+  const next=applyMatchPlanChange(session,policy.returnPlan);
+  if (next===session) return session;
+  const planChanges=next.planChanges.slice();
+  const explanation="Motstanderen stengte nedfallsrommet. Et nytt sentralt pasningsvindu er validert, og laget går tilbake til tålmodig oppbygging.";
+  const change=planChanges.at(-1);
+  planChanges[planChanges.length-1]={...change,feedback:explanation+" "+change.feedback,
+    trigger:{basis:"adapted_direct_outlet_and_reopened_central_window",
+      observedSegments:[played-3,played-2,played-1],preview,explanation}};
+  return {...next,planChanges};
+}
+
 export function advanceMatchClock(session) {
   if (!session || typeof session !== "object") return session;
   const totalSegments = asArray(session.events).length + 1;
   const played = asArray(session.timeline).length;
   if (played >= totalSegments) return session;
   session = applyAutonomousPressEscapePlan(session, played);
+  session = applyControlledBuildUpReturn(session, played);
 
   // v6 resolves the high-press/build-up chain BEFORE producing chances.
   // While v6 owns this situation, remove the old static plan-edge projection
