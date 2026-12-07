@@ -895,4 +895,215 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(clock.tacticalPhase.evidence.meetingForward.spatialChoice.opponentReaction.version,4);
   assert.equal(clock.tacticalXg,undefined);
   console.log("OK: opponent tactical memory, repeated successful route, bounded shape adjustment, no extra scoring");
+
+  // Own counter-adaptation changes the release time only if every original
+  // window is blocked by the current opponent-memory scenario.
+  const counterPolicy={basis:"authored_counter_timing_policy",evidence:"supported",releaseCandidates:[0,2]};
+  const counterPatch={counterTimingPolicy:counterPolicy,
+    coverUnits:[{...coverUnits[0],reactionSeconds:4},coverUnits[1]],
+    movements:movements.map(m=>m.choice==="wide_layoff"?{...m,readySeconds:0}:m),
+    formationGeometry:{...formationGeometry,targets:formationGeometry.targets.map(q=>
+      q.choice==="wide_layoff"?{...q,y:40}:q)}};
+  const counterFlag={causalOwnCounterTimingVersion:1};
+  const beforeCounter=run(history,counterPatch);
+  assert.equal(beforeCounter.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const counter=run(history,counterPatch,.01,counterFlag),ce=counter.evidence.meetingForward.spatialChoice.ownCounterTiming;
+  assert.equal(ce.status,"changed");
+  assert.equal(ce.baselineReleaseSeconds,3);
+  assert.equal(ce.selectedReleaseSeconds,2);
+  assert.equal(ce.selectedChoice,"wide_layoff");
+  assert.equal(ce.tempoChange,"earlier");
+  assert.equal(counter.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(counter.evidence.meetingForward.spatialChoice.releaseSeconds,2);
+  assert.equal(counter.probability,info.alternatives.find(a=>a.choice==="wide_layoff").probability);
+  assert.equal(counter.xgDeltaFor,beforeCounter.xgDeltaFor);
+  assert.equal(counter.xgDeltaAgainst,beforeCounter.xgDeltaAgainst);
+  assert.equal(ce.extraRandomDraws,0);
+  const noCounter=run(history,{...counterPatch,counterTimingPolicy:{...counterPolicy,releaseCandidates:[4]}},.01,counterFlag);
+  assert.equal(noCounter.evidence.meetingForward.spatialChoice.ownCounterTiming.status,"no_supported_counter");
+  assert.equal(noCounter.evidence.meetingForward.spatialChoice.ownCounterTiming.selectedChoice,null);
+  assert.equal(noCounter.probability,beforeCounter.probability);
+  for(const releaseCandidates of [[],[3],[0,0],[-1],[9],[NaN],[0,1,2,4,5]]){
+    assert.deepEqual(run(history,{...counterPatch,counterTimingPolicy:{...counterPolicy,releaseCandidates}},.01,counterFlag),beforeCounter);
+  }
+  assert.deepEqual(run(history,{...counterPatch,counterTimingPolicy:{...counterPolicy,evidence:"unknown"}},.01,counterFlag),beforeCounter);
+  assert.deepEqual(run(history,counterPatch,.01,{causalOwnCounterTimingVersion:undefined}),beforeCounter);
+  assert.equal(run([],counterPatch,.01,counterFlag).evidence.meetingForward.spatialChoice.ownCounterTiming,undefined);
+  assert.equal(run(history,counterPatch,.99,counterFlag).status,"turnover");
+  const counterInput=fixture(history,counterPatch,counterFlag);
+  let counterDraws=0;
+  assert.deepEqual(resolveHighPressBuildUp(counterInput,{rng:()=>{counterDraws++;return .01}}),counter);
+  assert.equal(counterDraws,1);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(counterInput)),{rng:()=>.01}),counter);
+  // The two completed periods require two scheduled events to allow a third.
+  const counterClockInput={...counterInput,events:[{},{}]};
+  const counterClock=advanceMatchClock(counterClockInput).timeline[2];
+  assert.ok(counterClock,"third period must be playable before checking counter timing");
+  assert.equal(counterClock.tacticalPhase.evidence.meetingForward.spatialChoice.ownCounterTiming.selectedReleaseSeconds,2);
+  assert.equal(counterClock.tacticalXg,undefined);
+  console.log("OK: own counter timing, alternate release, existing choice and one execution roll");
+
+  // Keep release time fixed. A delayed wide run changes the opponent's
+  // response start and opens an otherwise closed reception window.
+  const wideId=info.alternatives.find(a=>a.choice==="wide_layoff").receiverId;
+  const lateRun={choice:"wide_layoff",receiverId:wideId,startSeconds:1,readySeconds:1};
+  const ineffective={...lateRun,startSeconds:0};
+  const runPolicy={basis:"authored_counter_run_policy",evidence:"supported",candidates:[ineffective,lateRun]};
+  const runPatch={...counterPatch,counterTimingPolicy:undefined,counterRunPolicy:runPolicy};
+  const runFlag={causalOwnCounterRunsVersion:1};
+  const originalRun=run(history,runPatch);
+  assert.equal(originalRun.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const adjustedRun=run(history,runPatch,.01,runFlag);
+  const re=adjustedRun.evidence.meetingForward.spatialChoice.ownCounterRuns;
+  assert.equal(re.status,"changed");
+  assert.equal(re.releaseSeconds,3);
+  assert.equal(re.selectedChoice,"wide_layoff");
+  assert.equal(re.selectedMovement.receiverId,wideId);
+  assert.equal(re.selectedMovement.startSeconds,1);
+  assert.equal(re.selectedMovement.previousStartSeconds,0);
+  assert.equal(re.candidates[0].selectedChoice,null);
+  assert.equal(adjustedRun.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(adjustedRun.evidence.meetingForward.spatialChoice.releaseSeconds,3);
+  assert.equal(reaction(adjustedRun).units.find(u=>u.unitId==="cover-a").responseStart,5);
+  assert.equal(adjustedRun.probability,info.alternatives.find(a=>a.choice==="wide_layoff").probability);
+  assert.equal(adjustedRun.xgDeltaFor,originalRun.xgDeltaFor);
+  assert.equal(adjustedRun.xgDeltaAgainst,originalRun.xgDeltaAgainst);
+  assert.equal(re.extraRandomDraws,0);
+  const noRun=run(history,{...runPatch,counterRunPolicy:{...runPolicy,candidates:[ineffective]}},.01,runFlag);
+  assert.equal(noRun.evidence.meetingForward.spatialChoice.ownCounterRuns.status,"no_supported_counter");
+  assert.equal(noRun.probability,originalRun.probability);
+  for(const candidates of [[],[lateRun,lateRun],[{...lateRun,receiverId:"absent"}],
+    [{...lateRun,startSeconds:2,readySeconds:1}],[{...lateRun,startSeconds:4,readySeconds:4}],
+    [{...lateRun,readySeconds:NaN}],[{...lateRun,choice:"shield_and_recycle"}],
+    [{...lateRun,startSeconds:0,readySeconds:0}]]){
+    assert.deepEqual(run(history,{...runPatch,counterRunPolicy:{...runPolicy,candidates}},.01,runFlag),originalRun);
+  }
+  assert.deepEqual(run(history,{...runPatch,counterRunPolicy:{...runPolicy,evidence:"unknown"}},.01,runFlag),originalRun);
+  assert.deepEqual(run(history,runPatch,.01,{causalOwnCounterRunsVersion:undefined}),originalRun);
+  const timingFirst=run(history,{...runPatch,counterTimingPolicy:counterPolicy},.01,{...runFlag,...counterFlag});
+  assert.equal(timingFirst.evidence.meetingForward.spatialChoice.ownCounterTiming.status,"changed");
+  assert.equal(timingFirst.evidence.meetingForward.spatialChoice.ownCounterRuns,undefined);
+  const both=run(history,{...runPatch,counterTimingPolicy:{...counterPolicy,releaseCandidates:[4]}},.01,{...runFlag,...counterFlag});
+  assert.equal(both.evidence.meetingForward.spatialChoice.ownCounterTiming.status,"no_supported_counter");
+  assert.equal(both.evidence.meetingForward.spatialChoice.ownCounterRuns.status,"changed");
+  assert.equal(run([],runPatch,.01,runFlag).evidence.meetingForward.spatialChoice.ownCounterRuns,undefined);
+  assert.equal(run(history,runPatch,.99,runFlag).status,"turnover");
+  const runInput=fixture(history,runPatch,runFlag);
+  let runDraws=0;
+  assert.deepEqual(resolveHighPressBuildUp(runInput,{rng:()=>{runDraws++;return .01}}),adjustedRun);
+  assert.equal(runDraws,1);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(runInput)),{rng:()=>.01}),adjustedRun);
+  const runClock=advanceMatchClock({...runInput,events:[{},{}]}).timeline[2];
+  assert.ok(runClock);
+  assert.equal(runClock.tacticalPhase.evidence.meetingForward.spatialChoice.ownCounterRuns.selectedMovement.startSeconds,1);
+  assert.equal(runClock.tacticalXg,undefined);
+  console.log("OK: own counter runs, delayed trigger, preserved pass timing, one execution roll");
+
+  // Change the endpoint and derive readiness from the actual polyline.
+  const pathA={choice:"wide_layoff",receiverId:wideId,waypoints:[{x:8,y:51}]};
+  const pathB={choice:"wide_layoff",receiverId:wideId,waypoints:[{x:10,y:36},{x:8,y:40}]};
+  const pathPolicy={basis:"authored_counter_path_policy",evidence:"supported",
+    origins:[{receiverId:wideId,x:12,y:32,speedMetersPerSecond:5}],candidates:[pathA,pathB]};
+  const pathPatch={counterPathPolicy:pathPolicy,coverUnits:[{...coverUnits[0],reactionSeconds:5},coverUnits[1]]};
+  const pathFlag={causalOwnCounterPathsVersion:1};
+  const pathBase=run(history,pathPatch);
+  assert.equal(pathBase.evidence.meetingForward.spatialChoice.status,"no_supported_option");
+  const pathResult=run(history,pathPatch,.01,pathFlag),pe=pathResult.evidence.meetingForward.spatialChoice.ownCounterPaths;
+  assert.equal(pe.status,"changed");
+  assert.equal(pe.selectedChoice,"wide_layoff");
+  assert.deepEqual(pe.selectedPath.target,{x:8,y:40});
+  assert.deepEqual(pe.selectedPath.previousTarget,{x:8,y:55});
+  assert.equal(pe.selectedPath.points.length,3);
+  assert.ok(Math.abs(pe.selectedPath.lengthMeters-Math.sqrt(20)*2)<1e-9);
+  assert.ok(Math.abs(pe.selectedPath.readySeconds-Math.sqrt(20)*2/5)<1e-9);
+  assert.ok(Math.abs(pe.selectedPath.flightSeconds-Math.hypot(25,5)/Math.hypot(25,20))<1e-9);
+  assert.equal(pe.candidates[0].selectedChoice,null);
+  assert.equal(pathResult.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(pathResult.evidence.meetingForward.spatialChoice.releaseSeconds,3);
+  assert.equal(pathResult.probability,info.alternatives.find(a=>a.choice==="wide_layoff").probability);
+  assert.equal(pathResult.xgDeltaFor,pathBase.xgDeltaFor);
+  assert.equal(pathResult.xgDeltaAgainst,pathBase.xgDeltaAgainst);
+  const noPath=run(history,{...pathPatch,counterPathPolicy:{...pathPolicy,candidates:[pathA]}},.01,pathFlag);
+  assert.equal(noPath.evidence.meetingForward.spatialChoice.ownCounterPaths.status,"no_supported_counter");
+  assert.equal(noPath.probability,pathBase.probability);
+  for(const candidates of [[],[pathB,pathB],[{...pathB,receiverId:"absent"}],
+    [{...pathB,waypoints:[{x:-1,y:40}]}],[{...pathB,waypoints:[{x:33,y:40}]}],
+    [{...pathB,waypoints:[{x:8,y:55}]}],[{...pathB,waypoints:[{x:12,y:32},{x:8,y:40}]}],
+    [{...pathB,waypoints:[{x:8,y:100}]}],[{...pathB,waypoints:[{x:8,y:NaN}]}]]){
+    assert.deepEqual(run(history,{...pathPatch,counterPathPolicy:{...pathPolicy,candidates}},.01,pathFlag),pathBase);
+  }
+  for(const origins of [[],[{...pathPolicy.origins[0],speedMetersPerSecond:0}],
+    [{...pathPolicy.origins[0],speedMetersPerSecond:10}], [pathPolicy.origins[0],pathPolicy.origins[0]]]){
+    assert.deepEqual(run(history,{...pathPatch,counterPathPolicy:{...pathPolicy,origins}},.01,pathFlag),pathBase);
+  }
+  assert.deepEqual(run(history,{...pathPatch,counterPathPolicy:{...pathPolicy,evidence:"unknown"}},.01,pathFlag),pathBase);
+  assert.deepEqual(run(history,pathPatch,.01,{causalOwnCounterPathsVersion:undefined}),pathBase);
+  assert.equal(run([],pathPatch,.01,pathFlag).evidence.meetingForward.spatialChoice.ownCounterPaths,undefined);
+  assert.equal(pe.extraRandomDraws,0);
+  assert.equal(run(history,pathPatch,.99,pathFlag).status,"turnover");
+  const pathInput=fixture(history,pathPatch,pathFlag);
+  let pathDraws=0;
+  assert.deepEqual(resolveHighPressBuildUp(pathInput,{rng:()=>{pathDraws++;return .01}}),pathResult);
+  assert.equal(pathDraws,1);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(pathInput)),{rng:()=>.01}),pathResult);
+  const pathClock=advanceMatchClock({...pathInput,events:[{},{}]}).timeline[2];
+  assert.ok(pathClock);
+  assert.equal(pathClock.tacticalPhase.evidence.meetingForward.spatialChoice.ownCounterPaths.selectedChoice,"wide_layoff");
+  assert.equal(pathClock.tacticalXg,undefined);
+  console.log("OK: counter path geometry, arrival, pass travel and one execution roll");
+
+  const tempoPolicy = {basis:"authored_counter_tempo_policy", evidence:"supported",
+    maxHoldSeconds:2, burstMultiplier:2};
+  const tempoPatch = {
+    counterTempoPolicy:tempoPolicy,
+    coverUnits:[{...coverUnits[0], reactionSeconds:3}, coverUnits[1]],
+    movements:movements.map(m => m.choice === "central_layoff"
+      ? {...m, readySeconds:7, deadlineSeconds:6.5} : m),
+    formationGeometry:{...formationGeometry, targets:formationGeometry.targets.map(t =>
+      t.choice === "central_layoff" ? {...t, y:40} : t)}
+  };
+  const tempoFlag = {causalOwnCounterTempoVersion:1};
+  const tempoBefore = run(history, tempoPatch);
+  assert.equal(tempoBefore.evidence.meetingForward.spatialChoice.status, "no_supported_option");
+  const tempo = run(history, tempoPatch, .01, tempoFlag);
+  const tempoChoice = tempo.evidence.meetingForward.spatialChoice;
+  assert.deepEqual(tempoChoice.ownCounterTempo, {
+    basis:"simulated_hold_and_accelerate", status:"changed", baselineReleaseSeconds:3,
+    selectedChoice:"central_layoff", switchSeconds:4, holdSeconds:1, pressUnitId:"cover-a",
+    openedLane:"central", previousReadySeconds:7, readySeconds:5.5, burstMultiplier:2, extraRandomDraws:0
+  });
+  assert.equal(tempoChoice.considered.find(o => o.choice === "central_layoff").arrivalSeconds, 6.5);
+  assert.equal(tempo.probability, info.alternatives.find(a => a.choice === "central_layoff").probability);
+  assert.equal(tempo.xgDeltaFor, tempoBefore.xgDeltaFor);
+  assert.equal(tempo.xgDeltaAgainst, tempoBefore.xgDeltaAgainst);
+  for (const patch of [
+    {counterTempoPolicy:{...tempoPolicy, maxHoldSeconds:.5}},
+    {counterTempoPolicy:{...tempoPolicy, burstMultiplier:1.5}},
+    {staticCoveredLanes:["central"]},
+    {coverUnits:[tempoPatch.coverUnits[0], {...coverUnits[1], reactionSeconds:0, travelSeconds:1}]}
+  ]) {
+    const result = run(history, {...tempoPatch, ...patch}, .01, tempoFlag);
+    assert.equal(result.evidence.meetingForward.spatialChoice.ownCounterTempo.status, "no_supported_counter");
+  }
+  for (const policy of [undefined, {...tempoPolicy, maxHoldSeconds:Infinity},
+    {...tempoPolicy, burstMultiplier:3}, {...tempoPolicy, evidence:"unknown"}]) {
+    assert.deepEqual(run(history, {...tempoPatch, counterTempoPolicy:policy}, .01, tempoFlag), tempoBefore);
+  }
+  assert.equal(run(history, {...tempoPatch, pressure:"hard"}, .01, tempoFlag)
+    .evidence.meetingForward.spatialChoice.ownCounterTempo, undefined);
+  assert.equal(run(history, tempoPatch, .99, tempoFlag).status, "turnover");
+  const tempoInput = fixture(history, tempoPatch, tempoFlag);
+  let tempoDraws = 0;
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(tempoInput)),
+    {rng:() => {tempoDraws++; return .01;}}), tempo);
+  assert.equal(tempoDraws, 1);
+  const tempoClock = advanceMatchClock({...tempoInput, events:[{},{}]}).timeline[2];
+  assert.deepEqual(tempoClock.tacticalPhase.evidence.meetingForward.spatialChoice.ownCounterTempo,
+    tempoChoice.ownCounterTempo);
+  assert.equal(tempoClock.tacticalXg, undefined);
+  console.log("OK: hold for press, accelerate into the vacated lane, respect handoff and deadline");
+
+
+
+
 }
