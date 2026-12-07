@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, sourcedReceivingSkillsForPlayer, createLineupSnapshot } from "../src/football-player-stats.js";
 import { resolveHighPressBuildUp, annotateHighPressBuildUpChances }
   from "../src/football-matchday-high-press-v6.js";
-import { advanceMatchClock, finalizeMatchdaySession }
+import { advanceMatchClock, finalizeMatchdaySession, evaluateAutonomousPressEscapePlan, applyMatchPlanChange }
   from "../src/football-matchday-engine.js";
 
 const highPress = {
@@ -1176,6 +1176,39 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   const manual = {...planInput, planChanges:[{toPlanId:"patient_build_up"}]};
   assert.equal(advanceMatchClock(manual).selectedTacticId, "patient_build_up");
   console.log("OK: two blocked build-ups trigger one authored plan switch, manual choice takes precedence");
+
+  // V7: only completed direct outlets under the chosen plan count.
+  const autoChange = changedPlan.planChanges[0];
+  const observedOutcome = changedPlan.timeline[2].tacticalPhase.status;
+  assert.equal(autoChange.evaluation.status, "insufficient_evidence");
+  assert.deepEqual(autoChange.evaluation.observations, [{segment:2,outcome:observedOutcome}]);
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(planInput))).planChanges,
+    changedPlan.planChanges);
+  const longerInput = {...planInput, events:[{},{},{}]};
+  const firstObserved = advanceMatchClock(longerInput);
+  assert.equal(firstObserved.planChanges[0].evaluation.status, "pending");
+  const secondObserved = advanceMatchClock(firstObserved);
+  assert.equal(secondObserved.planChanges[0].evaluation.observations.length, 2);
+  assert.notEqual(secondObserved.planChanges[0].evaluation.status, "pending");
+  assert.deepEqual(secondObserved.timeline.slice(0,3), firstObserved.timeline);
+  const manualAfter = applyMatchPlanChange(firstObserved, plans.find(plan => plan.id === "patient_build_up"));
+  assert.equal(manualAfter.planChanges[0].evaluation.status, "interrupted");
+  assert.equal(manualAfter.activePlanSnapshot.id, "patient_build_up");
+  assert.deepEqual(advanceMatchClock(manualAfter).planChanges[0], manualAfter.planChanges[0]);
+
+  const direct = (segment,status,patch={}) => ({segment,tacticalPhase:{
+    situation:"high_press_vs_build_up",planId:"direct_second_balls",route:"direct_outlet",status,...patch}});
+  const evaluate = (a,b) => evaluateAutonomousPressEscapePlan(autoChange,[firstLoss,secondLoss,a,b]);
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(3,"breakthrough")).status,"improvement_observed");
+  assert.equal(evaluate(direct(2,"turnover"),direct(3,"turnover")).status,"no_improvement_observed");
+  assert.equal(evaluate(direct(2,"retained"),direct(3,"turnover")).status,"mixed_observed");
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(3,"breakthrough",{route:"third_man"})).status,"insufficient_evidence");
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(3,"breakthrough",{planId:"patient_build_up"})).status,"insufficient_evidence");
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(4,"breakthrough")).status,"insufficient_evidence");
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(3,"unknown")).status,"insufficient_evidence");
+  assert.equal(evaluateAutonomousPressEscapePlan({toPlanId:"direct_second_balls"},[]),null);
+  assert.equal(evaluateAutonomousPressEscapePlan({...autoChange,trigger:{...autoChange.trigger,observedSegments:[0,2]}},[]),null);
+  console.log("OK: observed plan evaluation, limited sample, manual interruption and clock replay");
 
 
 
