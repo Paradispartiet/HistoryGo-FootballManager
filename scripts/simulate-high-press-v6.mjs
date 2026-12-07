@@ -1249,6 +1249,52 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(advanceMatchClock(supportReplay).timeline[0].tacticalPhase.evidence.secondBallSupport.selectedSupportId,"cm");
   console.log("OK: second-ball support arrival, late fallback, evidence and single execution roll");
 
+  const responsePolicy={...supportPolicy,opponentAdaptation:{
+    basis:"authored_second_ball_cover_response",evidence:"supported",advanceSeconds:2}};
+  const responseInput=(policy,history)=>({...supportInput(policy),timeline:history,
+    opponent:{...directInput.opponent,tacticalBehaviour:{
+      ...directInput.opponent.tacticalBehaviour,pressCoordination:"collective",ownSecondBallSupport:policy}}});
+  const responseRun=(policy,history,roll=.01)=>resolveHighPressBuildUp(responseInput(policy,history),{rng:()=>roll});
+  const successful=responseRun(responsePolicy,[]);
+  assert.equal(successful.status,"breakthrough");
+  assert.equal(successful.evidence.secondBallSupport.opponentAdaptation,undefined);
+  const completed=(segment,tacticalPhase)=>({segment,tacticalPhase});
+  const repeated=[completed(0,successful),completed(1,successful)];
+  const adapted=responseRun(responsePolicy,repeated);
+  assert.deepEqual(adapted.evidence.secondBallSupport.opponentAdaptation,{
+    basis:"simulated_repeated_direct_outlet_cover",observedSegments:[0,1],
+    previousReadySeconds:4,readySeconds:2,advanceSeconds:2,
+    status:"closed_window",previousSupportId:"cm"});
+  assert.equal(adapted.evidence.secondBallSupport.selectedSupportId,null);
+  assert.ok(adapted.probability<successful.probability);
+  assert.equal(adapted.xgDeltaFor,successful.xgDeltaFor);
+  assert.equal(adapted.xgDeltaAgainst,successful.xgDeltaAgainst);
+  const partial=responseRun({...responsePolicy,opponentAdaptation:{...responsePolicy.opponentAdaptation,advanceSeconds:1}},repeated);
+  assert.equal(partial.evidence.secondBallSupport.opponentAdaptation.status,"window_remains");
+  assert.equal(partial.evidence.secondBallSupport.selectedSupportId,"cm");
+  assert.equal(partial.probability,successful.probability);
+  const old=responseRun({...responsePolicy,opponentAdaptation:undefined},repeated);
+  for(const history of [[],repeated.slice(0,1),
+    [repeated[0],completed(1,{...successful,status:"turnover"})],
+    [repeated[0],completed(1,{...successful,planId:"patient_build_up"})],
+    [repeated[0],completed(3,successful)],
+    [repeated[0],completed(1,{...successful,evidence:{...successful.evidence,
+      secondBallSupport:{...successful.evidence.secondBallSupport,candidates:{}}}})]
+  ]) assert.deepEqual(responseRun(responsePolicy,history),old);
+  for(const advanceSeconds of [0,3,Infinity]) assert.deepEqual(responseRun({
+    ...responsePolicy,opponentAdaptation:{...responsePolicy.opponentAdaptation,advanceSeconds}},repeated),old);
+  assert.equal(responseRun({...responsePolicy,landing:{x:61,y:34}},repeated)
+    .evidence.secondBallSupport.opponentAdaptation,undefined);
+  let responseDraws=0;
+  const replay=JSON.parse(JSON.stringify(responseInput(responsePolicy,repeated)));
+  assert.deepEqual(resolveHighPressBuildUp(replay,{rng:()=>{responseDraws++;return .01}}),adapted);
+  assert.equal(responseDraws,1);
+  assert.match(responseRun(responsePolicy,repeated,.99).cause,/nedfallsrommet/);
+  const clockResponse=advanceMatchClock({...replay,events:[{},{}]}).timeline[2];
+  assert.deepEqual(clockResponse.tacticalPhase.evidence.secondBallSupport.opponentAdaptation,
+    adapted.evidence.secondBallSupport.opponentAdaptation);
+  console.log("OK: opponent anticipates repeated successful direct outlets, bounded cover and clock replay");
+
 
 
 
