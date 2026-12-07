@@ -935,7 +935,10 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.deepEqual(resolveHighPressBuildUp(counterInput,{rng:()=>{counterDraws++;return .01}}),counter);
   assert.equal(counterDraws,1);
   assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(counterInput)),{rng:()=>.01}),counter);
-  const counterClock=advanceMatchClock(counterInput).timeline[2];
+  // The two completed periods require two scheduled events to allow a third.
+  const counterClockInput={...counterInput,events:[{},{}]};
+  const counterClock=advanceMatchClock(counterClockInput).timeline[2];
+  assert.ok(counterClock,"third period must be playable before checking counter timing");
   assert.equal(counterClock.tacticalPhase.evidence.meetingForward.spatialChoice.ownCounterTiming.selectedReleaseSeconds,2);
   assert.equal(counterClock.tacticalXg,undefined);
   console.log("OK: own counter timing, alternate release, existing choice and one execution roll");
