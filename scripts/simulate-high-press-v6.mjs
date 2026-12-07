@@ -1210,6 +1210,45 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(evaluateAutonomousPressEscapePlan({...autoChange,trigger:{...autoChange.trigger,observedSegments:[0,2]}},[]),null);
   console.log("OK: observed plan evaluation, limited sample, manual interruption and clock replay");
 
+  const supportPolicy = {
+    basis:"authored_second_ball_support",evidence:"supported",
+    passerId:"gk",forwardId:"st",landing:{x:60,y:34},
+    ballArrivalSeconds:2,opponentReadySeconds:4,
+    candidates:[
+      {playerId:"dm",origin:{x:35,y:34},speedMetersPerSecond:5,reactionSeconds:0},
+      {playerId:"cm",origin:{x:52,y:34},speedMetersPerSecond:5,reactionSeconds:0.2}
+    ]
+  };
+  const directInput = session({selectedTacticId:"direct_second_balls",
+    tacticSnapshot:{id:"direct_second_balls"},lineupSnapshot:meetingXI});
+  const supportInput = policy => ({...directInput,opponent:{...directInput.opponent,
+    tacticalBehaviour:{...directInput.opponent.tacticalBehaviour,ownSecondBallSupport:policy}}});
+  const baselineDirect = resolveHighPressBuildUp(directInput,{rng:()=>.01});
+  let supportDraws=0;
+  const supported = resolveHighPressBuildUp(supportInput(supportPolicy),{rng:()=>{supportDraws++;return .01;}});
+  assert.equal(supportDraws,1);
+  assert.equal(supported.evidence.secondBallSupport.selectedSupportId,"cm");
+  assert.equal(supported.evidence.secondBallSupport.baselineSupportId,"dm");
+  assert.deepEqual(supported.evidence.support.map(p=>p.playerId),["gk","st","cm"]);
+  assert.equal(supported.evidence.secondBallSupport.candidates[0].reason,"too_late");
+  assert.equal(supported.evidence.secondBallSupport.candidates[1].reason,"available");
+  assert.equal(supported.xgDeltaFor,baselineDirect.xgDeltaFor);
+  assert.equal(supported.xgDeltaAgainst,baselineDirect.xgDeltaAgainst);
+  const tooLate = resolveHighPressBuildUp(supportInput({...supportPolicy,opponentReadySeconds:1}),{rng:()=>.01});
+  assert.equal(tooLate.evidence.secondBallSupport.status,"no_supported_support");
+  assert.equal(tooLate.probability,baselineDirect.probability);
+  for(const patch of [
+    {evidence:"unknown"},{passerId:"cb"},{landing:{x:106,y:34}},
+    {candidates:[supportPolicy.candidates[0],supportPolicy.candidates[0]]},
+    {candidates:[{...supportPolicy.candidates[1],speedMetersPerSecond:Infinity}]},
+    {candidates:[{...supportPolicy.candidates[1],playerId:"absent"}]}
+  ]) assert.deepEqual(resolveHighPressBuildUp(supportInput({...supportPolicy,...patch}),{rng:()=>.01}),baselineDirect);
+  const supportReplay = JSON.parse(JSON.stringify(supportInput(supportPolicy)));
+  assert.deepEqual(resolveHighPressBuildUp(supportReplay,{rng:()=>.01}),supported);
+  assert.equal(resolveHighPressBuildUp(supportReplay,{rng:()=>.99}).status,"turnover");
+  assert.equal(advanceMatchClock(supportReplay).timeline[0].tacticalPhase.evidence.secondBallSupport.selectedSupportId,"cm");
+  console.log("OK: second-ball support arrival, late fallback, evidence and single execution roll");
+
 
 
 
