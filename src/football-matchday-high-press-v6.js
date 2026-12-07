@@ -659,6 +659,56 @@ export function resolveDirectFlickChoice(session, pressure, workload, baselinePr
     baselineProbability};
 }
 
+// Authored game-scenario geometry in metres, not tracked positions or
+// measured speed. The candidate changes the existing support group only.
+export function resolveSecondBallSupport(session, players) {
+  const policy = session?.opponent?.tacticalBehaviour?.ownSecondBallSupport;
+  const plan = session?.activePlanSnapshot?.id || session?.tacticSnapshot?.id || session?.selectedTacticId;
+  const inRange = (n,lo,hi) => finite(n) && n >= lo && n <= hi;
+  const point = p => inRange(p?.x,0,105) && inRange(p?.y,0,68);
+  if (plan !== "direct_second_balls" || policy?.basis !== "authored_second_ball_support" ||
+      policy.evidence !== "supported" || !point(policy.landing) ||
+      !inRange(policy.ballArrivalSeconds,0.1,15) ||
+      !inRange(policy.opponentReadySeconds,0,15) ||
+      !Array.isArray(players) || players.length !== 3 ||
+      policy.passerId !== players[0].playerId || policy.forwardId !== players[1].playerId ||
+      !Array.isArray(policy.candidates) || policy.candidates.length < 1 || policy.candidates.length > 4 ||
+      new Set(policy.candidates.map(c=>c?.playerId)).size !== policy.candidates.length) return null;
+  const lineup = session.lineupSnapshot;
+  if (!Array.isArray(lineup) || lineup.length !== 11 ||
+      lineup.some(p=>!p?.playerId) || new Set(lineup.map(p=>p.playerId)).size !== 11) return null;
+  const duties = resolveActivePhaseResponsibilities(session);
+  if (session.phaseResponsibilityPlan?.planId === plan && !duties) return null;
+  const d = duties?.phases.in_possession;
+  const reserved = new Set([players[0].playerId,players[1].playerId,
+    ...(d?[d.depth_cover.playerId,d.screen.playerId]:[])]);
+  const candidates = [];
+  for (const candidate of policy.candidates) {
+    if (!point(candidate?.origin) || !inRange(candidate.speedMetersPerSecond,0.1,9) ||
+        !inRange(candidate.reactionSeconds,0,5)) return null;
+    const player = lineup.find(p=>p.playerId===candidate.playerId);
+    if (!player || !["DM","CM"].includes(player.position) || player.matchFitKnown !== true ||
+        !inRange(player.matchScore,0,100)) return null;
+    const distance = Math.hypot(candidate.origin.x-policy.landing.x,candidate.origin.y-policy.landing.y);
+    const ready = candidate.reactionSeconds+distance/candidate.speedMetersPerSecond;
+    const arrival = Math.max(ready,policy.ballArrivalSeconds);
+    const reason = reserved.has(player.playerId) ? "reserved_duty" :
+      arrival+0.2 <= policy.opponentReadySeconds ? "available" : "too_late";
+    candidates.push({player,arrival,observation:{playerId:player.playerId,
+      distanceMeters:Math.round(distance*100)/100,readySeconds:Math.round(ready*100)/100,
+      reason}});
+  }
+  const chosen = candidates.filter(c=>c.observation.reason==="available")
+    .sort((a,b)=>a.arrival-b.arrival || b.player.matchScore-a.player.matchScore ||
+      a.player.playerId.localeCompare(b.player.playerId))[0];
+  return {player:chosen?.player || null,evidence:{
+    basis:"simulated_second_ball_arrival_not_tracking",status:chosen?"supported":"no_supported_support",
+    landing:{x:policy.landing.x,y:policy.landing.y},ballArrivalSeconds:policy.ballArrivalSeconds,
+    opponentReadySeconds:policy.opponentReadySeconds,baselineSupportId:players[2].playerId,
+    selectedSupportId:chosen?.player.playerId || null,
+    candidates:candidates.map(c=>c.observation),extraRandomDraws:0}};
+}
+
 export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   if (!session || typeof session !== "object") return null;
   const route = selectedRoute(session);
@@ -695,7 +745,13 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     metricNames = flick.metricNames;
     metricValues = flick.metricValues;
   }
-  const probability = flick?.probability ?? baselineProbability;
+  const secondBallSupport = !flick && !meeting && route.name === "direct_outlet"
+    ? resolveSecondBallSupport(session,players) : null;
+  if (secondBallSupport?.player) players = [players[0],players[1],secondBallSupport.player];
+  // With no validated alternative, report the limitation and retain the
+  // legacy direct-outlet model; never claim the geometry guarantees a win.
+  const probability = flick?.probability ?? (secondBallSupport?.player
+    ? buildUpProbability(players,metricValues,pressure,workload,0) : baselineProbability);
   const reshaped = meeting?.spatialChoice?.collectiveAttackShape?.status === "changed";
   const actions = flick ? [
     "Ballfører vurderer direkte oppspill under press",
@@ -771,6 +827,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
         probability: Math.round(flick.probability*1000)/1000,
         basis: "simulated_direct_plan_and_sourced_heading_not_observed"
       }} : {}),
+      ...(secondBallSupport?{secondBallSupport:secondBallSupport.evidence}:{}),
       ...(meeting?.phaseResponsibility?{phaseResponsibility:meeting.phaseResponsibility}:{}),
       ...(meeting ? {meetingForward: {
         version: meeting.version,
