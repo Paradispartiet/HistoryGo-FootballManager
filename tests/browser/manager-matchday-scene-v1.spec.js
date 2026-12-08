@@ -1019,6 +1019,14 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("Direkte spill og andreballer");
   await expect(notice).toContainText("to oppspillsperioder på rad");
+  const reading = notice.locator("details");
+  const heading = reading.locator("summary");
+  await expect(heading).toHaveText("Fotballboka – Motgrep ved låst oppspill");
+  await expect(heading).toBeVisible();
+  await expect(reading.locator("p")).toBeHidden();
+  await heading.click();
+  await expect(reading.locator("p")).toContainText("mottaker og andreballstøtte");
+  await expect(reading.locator("p")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   await page.setViewportSize({ width: 1180, height: 820 });

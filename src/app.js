@@ -1,3 +1,4 @@
+import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { renderPressEscapeScenario } from "./football-press-escape-scenario.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
@@ -11385,6 +11386,19 @@ function appendMatchScoreboard(parent, session) {
     reason.className = "matchday-decision-feedback";
     reason.textContent = trigger.explanation;
     notice.append(title, reason);
+    const bookDetail = MATCH_MANAGEMENT_V2_CHAPTERS
+      .find(chapter => chapter.id === "v2_match_countermeasures")?.sourceDetails
+      .find(detail => detail.id === "v2_countermeasure_buildup");
+    if (bookDetail) {
+      const reading = document.createElement("details");
+      const heading = document.createElement("summary");
+      heading.textContent = `Fotballboka – ${bookDetail.title}`;
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = bookDetail.text;
+      reading.append(heading, explanation);
+      notice.append(reading);
+    }
     parent.append(notice);
   }
   appendMatchFlow(parent, session);
