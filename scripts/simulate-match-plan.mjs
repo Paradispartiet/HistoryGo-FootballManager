@@ -13,6 +13,7 @@ import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/foot
 import { resolveTacticalPossession, summarizeTacticalPossessions } from "../src/football-matchday-tactical-possession.js";
 import { deriveTacticalChanceMoment, annotatePeriodTacticalChances } from "../src/football-tactical-match-moments.js";
 import { readFileSync } from "node:fs";
+import { getRestDefenceReading } from "../src/football-book-rest-defence-reading.js";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
@@ -199,6 +200,21 @@ check("faktiske managergrep lager én strukturert balltap-/gjenvinningskjede ute
   assert.equal(failed.chancePressure, "increased");
   assert.equal(failed.steps[2].result, "countered");
   assert.notEqual(failed.summary, stopped.summary);
+  for (const eventId of ["opp_counter_threat", "opp_counter_second_wave", "modern_transition_threat", "rest_counter_test", "rest_counterpress_gap", "press_space_behind"]) {
+    for (const tone of ["positive", "negative"]) {
+      const chain = resolveTacticalPossession({ event: { id: eventId }, decision: { ...option, tone } });
+      const before = JSON.stringify(chain);
+      const reading = getRestDefenceReading(chain);
+      assert.equal(reading.detail.id, "v2_rest_offensive_marking");
+      assert.ok(reading.detail.source && reading.observation.includes(tone === "positive" ? "avverget" : "farligere"));
+      assert.equal(JSON.stringify(chain), before);
+    }
+  }
+  for (const chain of [null, {}, { ...stopped, eventId: "unknown" }, { ...stopped, kind: "second_ball" },
+    { ...stopped, outcome: "neutral" }, { ...stopped, steps: [] },
+    { ...stopped, scoring: "unknown" }, { ...stopped, side: "against" }]) {
+    assert.equal(getRestDefenceReading(chain), null);
+  }
   const exitPress = resolveTacticalPossession({
     event: { id: "opp_high_press", sequence: 1 },
     decision: { optionId: "calm_buildup", tone: "positive",
