@@ -11367,6 +11367,26 @@ function appendMatchScoreboard(parent, session) {
   }
 
   parent.append(board);
+  const latestPlan = Array.isArray(session.planChanges) ? session.planChanges.at(-1) : null;
+  const trigger = latestPlan?.trigger;
+  const observedSegment = trigger?.observedSegments?.at(-1);
+  const observedEnd = timeline[observedSegment]?.range?.to;
+  if (trigger?.basis === "repeated_league_build_up_losses" &&
+      Number.isFinite(observedEnd) && live >= observedEnd &&
+      latestPlan.toPlanId === session.activePlanSnapshot?.id) {
+    const notice = document.createElement("aside");
+    notice.className = "matchday-latest-decision matchday-decision-entry is-neutral";
+    notice.setAttribute("aria-label", "Automatisk kampplanbytte");
+    appendMatchdayMeta(notice, "Automatisk kampplanbytte");
+    const title = document.createElement("strong");
+    title.className = "matchday-decision-title";
+    title.textContent = latestPlan.toPlanName;
+    const reason = document.createElement("p");
+    reason.className = "matchday-decision-feedback";
+    reason.textContent = trigger.explanation;
+    notice.append(title, reason);
+    parent.append(notice);
+  }
   appendMatchFlow(parent, session);
   appendMatchLiveControls(parent, session);
   appendMatchMinuteLog(parent, session);
