@@ -604,6 +604,34 @@ export const MATCH_MANAGEMENT_V2_CHAPTERS = [
   }
 ];
 
+// Read only validated local scenario numbers from a completed period.
+// These are timely arrivals in one corridor, not full-team counts or tracking.
+export function getLocalNumbersReading(period, visibleMinute) {
+  const evaluation = period?.spaceEvaluation;
+  if (!Number.isFinite(visibleMinute) || !Number.isFinite(period?.range?.to) ||
+      period.range.to > visibleMinute || evaluation?.version !== 1 ||
+      evaluation.basis !== "validated_current_scenario_advice_not_tracking" ||
+      evaluation.segment !== period.segment ||
+      !Number.isInteger(period.segment) || !Array.isArray(evaluation.corridors)) return null;
+  const candidates = evaluation.corridors.filter(c => ["left_wide", "right_wide"].includes(c?.id) &&
+    ["attack_candidate", "covered", "not_ready", "contested"].includes(c.state) &&
+    Number.isInteger(c.scenarioAttackers) && c.scenarioAttackers >= 0 && c.scenarioAttackers <= 3 &&
+    Number.isInteger(c.scenarioDefenders) && c.scenarioDefenders >= 0 && c.scenarioDefenders <= 4 &&
+    Number.isFinite(c.deadlineSeconds) && c.deadlineSeconds > 0 && c.deadlineSeconds <= 20);
+  if (candidates.length !== 1) return null;
+  const corridor = candidates[0];
+  const diff = corridor.scenarioAttackers - corridor.scenarioDefenders;
+  const balance = diff > 0 ? "overload" : diff < 0 ? "underload" : "balanced";
+  if (corridor.numericalState !== balance || (corridor.state === "attack_candidate" && diff <= 0)) return null;
+  const chapterId = diff > 0 ? "v2_substitutions_numbers" : "v2_match_diagnosis";
+  const detailId = diff > 0 ? "v2_man_advantage" : "v2_diagnosis_phase";
+  const reading = MATCH_MANAGEMENT_V2_CHAPTERS.find(chapter => chapter.id === chapterId)
+    ?.sourceDetails.find(detail => detail.id === detailId);
+  return reading ? { reading, corridor: corridor.id, balance,
+    attackers: corridor.scenarioAttackers, defenders: corridor.scenarioDefenders,
+    state: corridor.state } : null;
+}
+
 // Contextual reading only: a recorded opponent response is not proof that
 // our own build-up or press has failed. Unknown responses receive no advice.
 export function getOpponentResponseReading(adjustment) {
