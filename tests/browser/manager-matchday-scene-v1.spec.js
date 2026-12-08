@@ -949,6 +949,8 @@ test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ pag
   await expect(score).toContainText("0 – 0");
   await expect(plan).toContainText("0–0");
   await expect(result.locator(".matchday-clock")).toHaveText("0' · Avspark");
+  const reading = result.locator("details[data-scoreline-book-reading]");
+  await expect(reading).toHaveCount(0);
   const session = await page.evaluate(() => JSON.parse(localStorage.getItem("hgfm.matchday.v1")).session);
   const end = session.timeline.at(-1).range.to;
   for (let minute = 1; minute <= end; minute += 1) {
@@ -957,7 +959,19 @@ test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ pag
     const expected = latest?.scoreAfter || { for: 0, against: 0 };
     await expect(score).toContainText(`${expected.for} – ${expected.against}`);
     await expect(plan).toContainText(`${expected.for}–${expected.against}`);
+    if (minute < end) await expect(reading).toHaveCount(0);
   }
+  const actual = (await score.textContent()).match(/(\d+)\s*–\s*(\d+)/);
+  expect(actual).not.toBeNull();
+  const home = Number(actual[1]);
+  const away = Number(actual[2]);
+  const expectedReading = home > away ? "v2_protect_lead"
+    : home < away ? "v2_chase_goal" : "v2_draw_objective";
+  await expect(reading).toHaveAttribute("data-scoreline-book-reading", expectedReading);
+  await expect(reading.locator("p")).toBeHidden();
+  await reading.locator("summary").click();
+  await expect(reading.locator("p")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });
 
 
