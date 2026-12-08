@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, sourcedReceivingSkillsForPlayer, createLineupSnapshot } from "../src/football-player-stats.js";
-import { resolveHighPressBuildUp, annotateHighPressBuildUpChances }
+import { resolveHighPressBuildUp, annotateHighPressBuildUpChances, highPressPhaseRoll }
   from "../src/football-matchday-high-press-v6.js";
-import { advanceMatchClock, finalizeMatchdaySession }
+import { advanceMatchClock, applyMatchPlanChange, createLeaguePressEscapePolicy, finalizeMatchdaySession }
   from "../src/football-matchday-engine.js";
 
 const highPress = {
@@ -1176,6 +1176,38 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   const manual = {...planInput, planChanges:[{toPlanId:"patient_build_up"}]};
   assert.equal(advanceMatchClock(manual).selectedTacticId, "patient_build_up");
   console.log("OK: two blocked build-ups trigger one authored plan switch, manual choice takes precedence");
+  const homeBrann = {...brannOpponent, isClubProfile:true, homeAway:"home", matchId:"league-brann-home"};
+  const patient = planInput.activePlanSnapshot;
+  const policy = createLeaguePressEscapePolicy(homeBrann, patient, nextPlan);
+  assert.equal(policy?.basis, "league_brann_home_press_escape");
+  for (const patch of [{homeAway:"away"}, {id:"molde"}, {isPlayoff:true}, {matchId:null},
+    {isClubProfile:false}, {tacticalBehaviour:{...homeBrann.tacticalBehaviour,passingLaneCover:"wide"}}]) {
+    assert.equal(createLeaguePressEscapePolicy({...homeBrann,...patch}, patient, nextPlan), null);
+  }
+  const seedFor = (wanted) => Array.from({length:100}, (_,index) => "brann-league-regression-"+index)
+    .find(id => [0,1].every(period => wanted(highPressPhaseRoll({id},period))));
+  const ordinary = {...meetingSession, activePlanSnapshot:patient, opponent:homeBrann,
+    autonomousPlanScenario:policy, id:seedFor(roll => roll > .8), events:[{},{}]};
+  const first = advanceMatchClock(ordinary);
+  const second = advanceMatchClock(first);
+  assert.deepEqual(second.timeline.map(period => period.tacticalPhase.status), ["turnover","turnover"]);
+  assert.equal(second.planChanges.length, 0);
+  const third = advanceMatchClock(second);
+  assert.equal(third.timeline[2].tacticalPhase.route, "direct_outlet");
+  assert.equal(third.planChanges[0].trigger.basis, "repeated_league_build_up_losses");
+  assert.match(finalizeMatchdaySession(third).planChanges[0].feedback, /Branns samordnede press/);
+
+  const kept = advanceMatchClock(advanceMatchClock(advanceMatchClock({
+    ...ordinary, id:seedFor(roll => roll < .2)
+  })));
+  assert.equal(kept.planChanges.length, 0);
+  assert.match(finalizeMatchdaySession(kept).pressEscapeReview, /beholdt kampplanen/);
+  const manuallyChanged = advanceMatchClock(applyMatchPlanChange(second, plans.find(plan => plan.id === "wide_fast_433")));
+  assert.equal(manuallyChanged.activePlanSnapshot.id, "wide_fast_433");
+  assert.equal(manuallyChanged.planChanges.length, 1);
+  assert.match(finalizeMatchdaySession(manuallyChanged).pressEscapeReview, /manuelle kampplanvalget fikk forrang/);
+  console.log("OK: home league pilot with Brann profile, actual match periods, reporting and manual precedence");
+
 
 
 
