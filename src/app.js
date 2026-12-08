@@ -1,3 +1,4 @@
+import { renderPressEscapeScenario } from "./football-press-escape-scenario.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
 import { FOOTBALL_POSITIONS } from "./football-fit-engine.js";
@@ -14003,6 +14004,8 @@ function renderScenarioList() {
 
   const scenarios = Array.isArray(state.scenarios) ? state.scenarios : [];
   list.textContent = "";
+  const pressEscape = renderPressEscapeScenario(state.leagueClubProfiles, state.tactics);
+  if (pressEscape) list.append(pressEscape);
 
   if (scenarios.length === 0) {
     const empty = document.createElement("p");
