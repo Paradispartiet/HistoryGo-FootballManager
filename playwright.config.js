@@ -8,7 +8,9 @@ export default defineConfig({
   timeout: 30_000,
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? "github" : "list",
+  reporter: process.env.CI
+    ? (process.env.PLAYWRIGHT_JSON_OUTPUT_FILE ? [["github"], ["json"]] : "github")
+    : "list",
   use: {
     baseURL: "http://127.0.0.1:4173",
     trace: "retain-on-failure",
