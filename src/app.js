@@ -48,7 +48,7 @@ import {
   evaluateFormationMatchupVsOpponent
 } from "./football-matchday-engine.js";
 import { getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
-import { getOpponentResponseReading } from "./football-book-match-management-v2.js";
+import { getOpponentResponseReading, getPressCounterReading } from "./football-book-match-management-v2.js";
 import {
   HISTORICAL_OPPONENT_PROFILES,
   getHistoricalOpponentProfile,
@@ -11087,6 +11087,19 @@ function appendMatchPressCounter(parent, session, periodSeen) {
   description.textContent = "Prioriter én kjent utvei etter å ha sett den i kampen. " +
     "Sikring flyttes fra en annen dokumentert korridor, ikke fra en ekstra bonus.";
   wrap.append(description);
+  const reading = getPressCounterReading(options);
+  if (reading) {
+    const panel = document.createElement("details");
+    panel.className = "matchday-decision-entry";
+    panel.dataset.pressBookReading = reading.id;
+    const heading = document.createElement("summary");
+    heading.textContent = "Fotballboka – " + reading.title;
+    const explanation = document.createElement("p");
+    explanation.className = "matchday-decision-feedback";
+    explanation.textContent = reading.text;
+    panel.append(heading, explanation);
+    wrap.append(panel);
+  }
   if (active?.route) {
     const current = document.createElement("p");
     current.className = "matchday-meta";
