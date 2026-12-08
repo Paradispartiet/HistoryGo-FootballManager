@@ -1003,7 +1003,12 @@ test("markeringsforsvar lagres per modus og endres i kampens beslutningspauser",
 
 test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", { tag: "@brann-pilot" }, async ({ page }) => {
   // This session seed makes Brann force a loss in each of the first two build-ups.
-  await page.clock.setFixedTime(1796725000006);
+  // Freeze the clock between test actions, so slower WebKit interactions cannot
+  // accidentally reach a decision pause (which legitimately rebuilds the card).
+  const seedTime = 1796725000006;
+  await page.clock.install({ time: new Date(seedTime - 10_000) });
+  await page.clock.pauseAt(new Date(seedTime));
+  await page.clock.setFixedTime(seedTime);
   await prepareAndOpenPreMatch(page);
   await page.locator(".matchday-kickoff-button").click();
 
@@ -1019,9 +1024,43 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("Direkte spill og andreballer");
   await expect(notice).toContainText("to oppspillsperioder på rad");
+  const reading = notice.locator("details");
+  const heading = reading.locator("summary");
+  await expect(heading).toHaveText("Fotballboka – Motgrep ved låst oppspill");
+  await expect(heading).toBeVisible();
+  await expect(reading.locator("p")).toBeHidden();
+  const originalReading = await reading.elementHandle();
+  const clock = result.locator(".matchday-live-view .matchday-clock");
+  const before = await clock.textContent();
+  const pause = result.getByRole("button", { name: "Pause", exact: true });
+  await expect(pause).toBeVisible();
+  await page.clock.runFor(130);
+  await expect(clock).not.toHaveText(before);
+  await expect(pause).toBeVisible();
+  expect(await originalReading.evaluate(node => node.isConnected)).toBe(true);
+  await heading.click();
+  await expect(reading.locator("p")).toContainText("mottaker og andreballstøtte");
+  await expect(reading.locator("p")).toBeVisible();
+  const openMinute = await clock.textContent();
+  await page.clock.runFor(130);
+  await expect(clock).not.toHaveText(openMinute);
+  await expect(pause).toBeVisible();
+  expect(await originalReading.evaluate(node => node.isConnected)).toBe(true);
+  await expect(reading.locator("p")).toBeVisible();
+  await pause.click();
+  await expect(result.getByRole("button", { name: "Spill av", exact: true })).toBeVisible();
+  await expect(reading.locator("p")).toBeVisible();
   await expectNoHorizontalOverflow(page);
+
+  // A real decision pause can rebuild the whole card; reading must stay open.
+  await next.click();
+  await expect(next).toHaveCount(0);
+  await expect(reading.locator("p")).toBeVisible();
 
   await page.setViewportSize({ width: 1180, height: 820 });
   await expect(notice).toBeVisible();
+  await expect(reading.locator("p")).toBeVisible();
+  await heading.click();
+  await expect(reading.locator("p")).toBeHidden();
   await expectNoHorizontalOverflow(page);
 });

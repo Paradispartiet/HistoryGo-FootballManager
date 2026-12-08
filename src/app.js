@@ -1,3 +1,4 @@
+import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { renderPressEscapeScenario } from "./football-press-escape-scenario.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
@@ -11194,6 +11195,15 @@ const MATCH_LIVE_SPEEDS = [
 ];
 
 let matchLiveTimer = null;
+let matchBookReadingKey = null;
+let matchBookReadingOpen = false;
+
+function rememberMatchBookReading(host) {
+  const reading = host?.querySelector("details[data-match-book-key]");
+  if (reading && reading.dataset.matchBookKey === matchBookReadingKey) {
+    matchBookReadingOpen = reading.open;
+  }
+}
 
 function getMatchLiveSpeed() {
   return MATCH_LIVE_SPEEDS.find((speed) => speed.id === state.matchLiveSpeedId) || MATCH_LIVE_SPEEDS[1];
@@ -11279,6 +11289,7 @@ function renderMatchLive() {
   if (!session || !host) return;
   // The live controls must stay connected while a user is tapping them.
   // Replacing the whole host every 45–260 ms cancels pointer/focus sequences.
+  rememberMatchBookReading(host);
   const fresh = document.createElement("div");
   appendMatchScoreboard(fresh, session);
   const currentBar = host.querySelector(":scope > .matchday-live-controls");
@@ -11286,16 +11297,22 @@ function renderMatchLive() {
   const currentButtons = currentBar ? [...currentBar.querySelectorAll("button")] : [];
   const nextButtons = nextBar ? [...nextBar.querySelectorAll("button")] : [];
   if (currentBar && nextBar && currentButtons.length === nextButtons.length) {
-    // Keep the existing bar and its listeners in place. Replace only its
-    // dynamic siblings, preserving the original order on both sides.
+    // Keep interactive nodes connected during clock ticks, including the
+    // current Fotballboka notice. Removing it cancels native summary clicks.
+    const currentNotice = host.querySelector(":scope > [data-match-book-notice]");
+    const nextNotice = fresh.querySelector(":scope > [data-match-book-notice]");
+    const keepNotice = currentNotice && nextNotice &&
+      currentNotice.dataset.matchBookNotice === nextNotice.dataset.matchBookNotice;
     for (const child of [...host.children]) {
-      if (child !== currentBar) child.remove();
+      if (child !== currentBar && !(keepNotice && child === currentNotice)) child.remove();
     }
-    while (fresh.firstElementChild !== nextBar) {
-      host.insertBefore(fresh.firstElementChild, currentBar);
+    let cursor = host.firstElementChild;
+    for (const child of [...fresh.children]) {
+      const node = child === nextBar ? currentBar :
+        keepNotice && child === nextNotice ? currentNotice : child;
+      if (node !== cursor) host.insertBefore(node, cursor);
+      cursor = node.nextElementSibling;
     }
-    nextBar.remove();
-    host.append(...fresh.children);
     currentButtons.forEach((button, index) => {
       const next = nextButtons[index];
       if (button.textContent !== next.textContent) button.textContent = next.textContent;
@@ -11385,6 +11402,27 @@ function appendMatchScoreboard(parent, session) {
     reason.className = "matchday-decision-feedback";
     reason.textContent = trigger.explanation;
     notice.append(title, reason);
+    const bookDetail = MATCH_MANAGEMENT_V2_CHAPTERS
+      .find(chapter => chapter.id === "v2_match_countermeasures")?.sourceDetails
+      .find(detail => detail.id === "v2_countermeasure_buildup");
+    if (bookDetail) {
+      const key = JSON.stringify([session.id, latestPlan.toPlanId, observedSegment, bookDetail.id]);
+      if (matchBookReadingKey !== key) {
+        matchBookReadingKey = key;
+        matchBookReadingOpen = false;
+      }
+      notice.dataset.matchBookNotice = key;
+      const reading = document.createElement("details");
+      reading.dataset.matchBookKey = key;
+      reading.open = matchBookReadingOpen;
+      const heading = document.createElement("summary");
+      heading.textContent = `Fotballboka – ${bookDetail.title}`;
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = bookDetail.text;
+      reading.append(heading, explanation);
+      notice.append(reading);
+    }
     parent.append(notice);
   }
   appendMatchFlow(parent, session);
@@ -12279,6 +12317,7 @@ function renderMatchday(teamFit) {
     return;
   }
 
+  rememberMatchBookReading(container);
   container.textContent = "";
   const commandContainer = elements.matchdayCommand || container;
   if (commandContainer !== container) commandContainer.textContent = "";
