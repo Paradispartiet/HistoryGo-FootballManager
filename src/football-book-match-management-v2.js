@@ -604,6 +604,28 @@ export const MATCH_MANAGEMENT_V2_CHAPTERS = [
   }
 ];
 
+// Tempo advice needs a revealed period with a positive, recorded capacity
+// effect. The opponent's simulated workload is not measured player fitness.
+export function getCapacityReading(period, visibleMinute) {
+  const phase = period?.tacticalPhase;
+  const fatigue = phase?.evidence?.fatigue;
+  if (!Number.isFinite(visibleMinute) || !Number.isFinite(period?.range?.to) ||
+      period.range.to > visibleMinute ||
+      phase?.situation !== "opponent_coordinated_runs" ||
+      fatigue?.basis !== "simulated_repeat_workload_and_existing_match_tiredness" ||
+      !Number.isFinite(fatigue.minute) || fatigue.minute < 0 ||
+      fatigue.minute > period.range.to) return null;
+  const ownLoad = fatigue.defendingEvidence === "known" &&
+    Number.isFinite(fatigue.defendingFatigue) && fatigue.defendingFatigue > 0 &&
+    Array.isArray(fatigue.supportingPlayers) && fatigue.supportingPlayers.length > 0;
+  const opponentLoad = Number.isFinite(fatigue.opponentRunLoad) && fatigue.opponentRunLoad > 0;
+  if (!ownLoad && !opponentLoad) return null;
+  const reading = MATCH_MANAGEMENT_V2_CHAPTERS
+    .find(chapter => chapter.id === "v2_scoreline_risk")?.sourceDetails
+    .find(detail => detail.id === "v2_tempo_fatigue");
+  return reading ? { reading, ownLoad, opponentLoad } : null;
+}
+
 // Contextual reading only: a recorded opponent response is not proof that
 // our own build-up or press has failed. Unknown responses receive no advice.
 export function getOpponentResponseReading(adjustment) {
