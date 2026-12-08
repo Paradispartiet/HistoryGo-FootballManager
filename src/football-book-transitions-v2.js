@@ -691,3 +691,44 @@ export const TRANSITIONS_V2_CHAPTERS = [
     ]
   }
 ];
+
+// Explain only a completed simulated transition, never a predicted outcome.
+export function getTransitionReading(period, visibleMinute) {
+  if (!Number.isFinite(visibleMinute) || !Number.isFinite(period?.range?.to) ||
+      period.range.to > visibleMinute || !Number.isInteger(period.segment)) return null;
+  const phase = period.tacticalPhase;
+  let detailId, context;
+  if (phase?.situation === "high_press_vs_build_up" && phase.status === "turnover") {
+    const transition = phase.transition;
+    if (transition?.situation !== "turnover_to_defensive_transition" ||
+        transition.trigger !== phase.situation || transition.status !== transition.outcome ||
+        !Array.isArray(transition.steps) || !transition.steps.length) return null;
+    // The regain-specific lesson belongs to the separate recovery integration.
+    if (transition.outcome === "contained") {
+      detailId = "v2_recovery_runs";
+      context = "Motstanderen passerte første press, men restforsvaret stanset kontringen.";
+    } else if (transition.outcome === "counterattack") {
+      detailId = "v2_counterpress_abort";
+      context = "Motstanderen fikk et kontringsvindu etter balltapet.";
+    } else return null;
+  } else if (phase?.situation === "our_press_vs_opponent_build_up" && phase.status === "regain") {
+    const transition = phase.evidence?.ownRegainTransition;
+    if (transition?.basis !== "authored_scenario_simulated_regain_not_observed" ||
+        transition.period !== period.segment || transition.route !== phase.route ||
+        transition.eventCount !== 1) return null;
+    if (transition.decision === "counterattack" && transition.step?.result === "simulated_available") {
+      detailId = "v2_transition_window";
+      context = "En fremoverhandling var tilgjengelig etter kontrollert ballvinning; gjennombrudd er ikke garantert.";
+    } else if (transition.decision === "retain" && transition.step?.result === "retained") {
+      detailId = "v2_transition_abort";
+      context = "Laget valgte å beholde ballen fremfor å tvinge frem kontringen.";
+    } else return null;
+  } else if (phase?.situation === "our_press_vs_opponent_build_up" && phase.status === "regain_lost" &&
+      phase.evidence?.regainCounterpress?.status === "regain_lost") {
+    detailId = "v2_double_transition";
+    context = "Laget vant ballen, men mistet den igjen under motstanderens gjenvinningspress.";
+  } else return null;
+  const reading = TRANSITIONS_V2_CHAPTERS.flatMap(chapter => chapter.sourceDetails)
+    .find(detail => detail.id === detailId);
+  return reading ? { reading, context } : null;
+}
