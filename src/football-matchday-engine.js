@@ -1852,13 +1852,19 @@ export function applyMatchMarkingSystem(session,system) {
     {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
 }
 
+const leaguePressEscapeOpponents = new Map([["brann", "Brann"], ["rosenborg", "Rosenborg"]]);
+
+function isLeaguePressEscapePolicy(policy) {
+  return ["league_home_press_escape", "league_brann_home_press_escape"].includes(policy?.basis);
+}
+
 export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan) {
-  if (opponent?.id !== "brann" || opponent.isClubProfile !== true || opponent.isPlayoff ||
-      opponent.homeAway !== "home" || !opponent.matchId ||
+  if (!leaguePressEscapeOpponents.has(opponent?.id) || opponent.isClubProfile !== true || opponent.isPlayoff ||
+      opponent.homeAway !== "home" || !opponent.matchId || !opponent.matchupStyles?.includes("high_press") ||
       opponent.tacticalBehaviour?.pressCoordination !== "collective" ||
       opponent.tacticalBehaviour?.passingLaneCover !== "central" ||
       initialPlan?.id !== "patient_build_up" || nextPlan?.id !== "direct_second_balls") return null;
-  return {basis:"league_brann_home_press_escape", nextPlan};
+  return {basis:"league_home_press_escape", nextPlan};
 }
 
 export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario } = {}) {
@@ -2165,7 +2171,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     // Kampplanen kan byttes underveis. Byttene ligger her og summeres sammen
     // med managergrepene — de er beslutninger på lik linje, med en pris.
     planChanges: [],
-    ...(["authored_press_escape_plan", "league_brann_home_press_escape"].includes(autonomousPlanScenario?.basis) && autonomousPlanScenario.nextPlan
+    ...((autonomousPlanScenario?.basis === "authored_press_escape_plan" || isLeaguePressEscapePolicy(autonomousPlanScenario)) && autonomousPlanScenario.nextPlan
       ? {autonomousPlanScenario:{basis:autonomousPlanScenario.basis,
         nextPlan:{...autonomousPlanScenario.nextPlan,
           gameStates:asArray(autonomousPlanScenario.nextPlan.gameStates).slice()}}}
@@ -2469,7 +2475,7 @@ function currentExpectedGoalRate(session) {
 function applyAutonomousPressEscapePlan(session, played) {
   const scenario = session.autonomousPlanScenario;
   const currentPlan = session.activePlanSnapshot || session.tacticSnapshot;
-  const leaguePilot = scenario?.basis === "league_brann_home_press_escape";
+  const leaguePilot = isLeaguePressEscapePolicy(scenario);
   if ((!leaguePilot && scenario?.basis !== "authored_press_escape_plan") ||
       scenario.nextPlan?.id !== "direct_second_balls" || currentPlan?.id !== "patient_build_up" ||
       played < 2 || asArray(session.planChanges).length > 0) return session;
@@ -2497,7 +2503,7 @@ function applyAutonomousPressEscapePlan(session, played) {
   const planChanges = next.planChanges.slice();
   const change = planChanges.at(-1);
   const explanation = leaguePilot
-    ? "Laget mistet ballen i to oppspillsperioder på rad mot Branns samordnede press med sentral pasningsdekning. Derfor prøver laget direkte spill med støtte rundt andreballen."
+    ? `Laget mistet ballen i to oppspillsperioder på rad mot ${leaguePressEscapeOpponents.get(session.opponent?.id) || "motstanderen"} under samordnet press med sentral pasningsdekning. Derfor prøver laget direkte spill med støtte rundt andreballen.`
     : "Det sentrale oppspillet ble stengt i to perioder på rad. Laget bytter til direkte spill med støtte rundt andreballen.";
   planChanges[planChanges.length - 1] = {...change, feedback:`${explanation} ${change.feedback}`,
     trigger:{basis:leaguePilot ? "repeated_league_build_up_losses" : "repeated_central_build_up_block", observedSegments, explanation}};
@@ -3434,7 +3440,7 @@ export function finalizeMatchdaySession(session) {
     // Planbyttene står for seg i rapporten: manageren skal kunne lese hva
     // omstillingen faktisk kostet og ga.
     planChanges: planChanges.map((change) => ({ ...change })),
-    ...(session.autonomousPlanScenario?.basis === "league_brann_home_press_escape" &&
+    ...(isLeaguePressEscapePolicy(session.autonomousPlanScenario) &&
         !planChanges.some(change => change.trigger?.basis === "repeated_league_build_up_losses")
       ? {pressEscapeReview: planChanges.length
         ? "Det manuelle kampplanvalget fikk forrang."
