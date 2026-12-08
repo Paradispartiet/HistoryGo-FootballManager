@@ -49,6 +49,7 @@ import {
 } from "./football-matchday-engine.js";
 import { getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
 import { getOpponentResponseReading } from "./football-book-match-management-v2.js";
+import { getTransitionReading } from "./football-book-transitions-v2.js";
 import {
   HISTORICAL_OPPONENT_PROFILES,
   getHistoricalOpponentProfile,
@@ -11032,6 +11033,24 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   eventCard.append(options);
 
   card.append(eventCard);
+  if (periodSeen) {
+    const transition = getTransitionReading(session.timeline?.at(-1), Number(session.liveMinute));
+    if (transition) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.transitionBookReading = transition.reading.id;
+      const summary = document.createElement("summary");
+      summary.textContent = "Fotballboka – " + transition.reading.title;
+      const context = document.createElement("p");
+      context.className = "matchday-meta";
+      context.textContent = "Simulert overgang: " + transition.context;
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = transition.reading.text;
+      panel.append(summary, context, explanation);
+      card.append(panel);
+    }
+  }
   const continueHint = document.createElement("p");
   continueHint.className = "matchday-meta";
   continueHint.textContent = periodSeen
