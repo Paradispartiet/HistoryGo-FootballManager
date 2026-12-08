@@ -7,7 +7,7 @@
 // byttet ender opp i kampresultatet. Exit 1 ved brudd.
 
 import assert from "node:assert/strict";
-import { getOpponentResponseReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
+import { getOpponentResponseReading, getScorelineReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
 import { TACTICAL_SEQUENCES, evaluateTacticalSequences } from "../src/football-tactical-sequences.js";
 import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/football-live-tactical-exchange.js";
 import { resolveTacticalPossession, summarizeTacticalPossessions } from "../src/football-matchday-tactical-possession.js";
@@ -2139,6 +2139,27 @@ check("Fotballboka: dokumenterte motstandersvar gir kun relevant lesestoff", () 
   assert.equal(getOpponentResponseReading({ id: "unknown" }), null);
   assert.equal(getOpponentResponseReading({ id: "toString" }), null);
   assert.equal(getOpponentResponseReading(null), null);
+});
+
+check("Fotballboka: stillingen, ikke momentum, bestemmer relevant lesestoff", () => {
+  const details = MATCH_MANAGEMENT_V2_CHAPTERS.find(chapter => chapter.id === "v2_scoreline_risk").sourceDetails;
+  for (const [home, away, state, detailId] of [
+    [2, 1, "behind", "v2_protect_lead"],
+    [1, 2, "leading", "v2_chase_goal"],
+    [0, 0, "leading", "v2_draw_objective"],
+    [3, 3, "behind", "v2_draw_objective"]
+  ]) {
+    const game = { scoreKnown: true, score: { for: home, against: away }, state };
+    const before = JSON.stringify(game);
+    assert.equal(getScorelineReading(game), details.find(detail => detail.id === detailId));
+    assert.equal(JSON.stringify(game), before);
+  }
+  for (const game of [
+    null, {}, { scoreKnown: false, score: { for: 1, against: 0 } },
+    { scoreKnown: true, score: { for: -1, against: 0 } },
+    { scoreKnown: true, score: { for: "1", against: 0 } },
+    { scoreKnown: true, score: { for: 0.5, against: 0 } }
+  ]) assert.equal(getScorelineReading(game), null);
 });
 
 console.log(`\nAlle ${checks.length} kampplansjekker besto (${plans.length} planer).`);
