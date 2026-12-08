@@ -603,3 +603,17 @@ export const MATCH_MANAGEMENT_V2_CHAPTERS = [
     ]
   }
 ];
+
+// Contextual reading only: a recorded opponent response is not proof that
+// our own build-up or press has failed. Unknown responses receive no advice.
+export function getOpponentResponseReading(adjustment) {
+  const detailId = new Map([
+    ["push_up", "v2_countermeasure_buildup"],
+    ["sit_back", "v2_countermeasure_low_block"],
+    ["vary_attack_route", "v2_countermeasure_opponent"]
+  ]).get(adjustment?.id);
+  if (!detailId) return null;
+  return MATCH_MANAGEMENT_V2_CHAPTERS
+    .find(chapter => chapter.id === "v2_match_countermeasures")?.sourceDetails
+    .find(detail => detail.id === detailId) ?? null;
+}
