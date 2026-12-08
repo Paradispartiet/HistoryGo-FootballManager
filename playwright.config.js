@@ -46,7 +46,8 @@ export default defineConfig({
     ...(process.env.HGFM_TACTICS_WEBKIT === "1" ? [{
       // Opt-in Safari-engine check; physical iPad Safari sign-off is separate.
       name: "webkit-ipad-tactics",
-      testMatch: /(?:manager-tactics-responsive-v1|manager-portal-landing-ipad-v1|press-escape-scenario)\.spec\.js$/,
+      testMatch: /(?:manager-tactics-responsive-v1|manager-portal-landing-ipad-v1|press-escape-scenario|manager-matchday-scene-v1)\.spec\.js$/,
+      grep: /manager-tactics-responsive-v1|manager-portal-landing-ipad-v1|press-escape-scenario|@brann-pilot/,
       use: {
         ...devices["Desktop Safari"],
         viewport: { width: 1194, height: 834 },
