@@ -7,7 +7,7 @@
 // byttet ender opp i kampresultatet. Exit 1 ved brudd.
 
 import assert from "node:assert/strict";
-import { getOpponentResponseReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
+import { getOpponentResponseReading, getLocalNumbersReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
 import { TACTICAL_SEQUENCES, evaluateTacticalSequences } from "../src/football-tactical-sequences.js";
 import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/football-live-tactical-exchange.js";
 import { resolveTacticalPossession, summarizeTacticalPossessions } from "../src/football-matchday-tactical-possession.js";
@@ -2117,6 +2117,33 @@ check("kampplanens xG: ingen ny effekt, bare etterprøvbar periodeattribusjon", 
   const report = finalizeMatchdaySession(continued);
   assert.deepEqual(report.timeline[0].tacticalXg, live.tacticalXg,
     "a completed match preserves xG provenance for later review");
+});
+
+check("Fotballboka: lokalt overtall og undertall krever validert, synlig romgrunnlag", () => {
+  const scenario = (attackers, defenders, overrides = {}) => ({
+    segment: 1, range: { from: 23, to: 45 }, spaceEvaluation: {
+      version: 1, basis: "validated_current_scenario_advice_not_tracking", segment: 1,
+      corridors: [{ id: "left_wide", state: attackers > defenders ? "attack_candidate" : "contested",
+        scenarioAttackers: attackers, scenarioDefenders: defenders,
+        numericalState: attackers > defenders ? "overload" : attackers < defenders ? "underload" : "balanced",
+        deadlineSeconds: 3, ...overrides }]
+    }
+  });
+  const over = scenario(3, 2);
+  const before = JSON.stringify(over);
+  assert.equal(getLocalNumbersReading(over, 44), null);
+  assert.equal(getLocalNumbersReading(over, 45).reading.id, "v2_man_advantage");
+  assert.equal(getLocalNumbersReading(over, 45).balance, "overload");
+  assert.equal(getLocalNumbersReading(scenario(2, 3), 45).balance, "underload");
+  assert.equal(getLocalNumbersReading(scenario(2, 2), 45).balance, "balanced");
+  assert.equal(getLocalNumbersReading(scenario(3, 2, { state: "covered" }), 45).state, "covered");
+  assert.equal(getLocalNumbersReading(scenario(3, 2, { state: "unknown" }), 45), null);
+  assert.equal(getLocalNumbersReading(scenario(2, 3, { state: "attack_candidate" }), 45), null);
+  assert.equal(getLocalNumbersReading(scenario(3, 2, { numericalState: "underload" }), 45), null);
+  assert.equal(getLocalNumbersReading(scenario(3, 2, { deadlineSeconds: 0 }), 45), null);
+  assert.equal(getLocalNumbersReading({ ...over, segment: 2 }, 45), null);
+  assert.equal(getLocalNumbersReading(null, 45), null);
+  assert.equal(JSON.stringify(over), before);
 });
 
 check("Fotballboka: dokumenterte motstandersvar gir kun relevant lesestoff", () => {
