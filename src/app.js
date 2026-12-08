@@ -47,6 +47,7 @@ import {
   evaluateFormationMatchupVsOpponent
 } from "./football-matchday-engine.js";
 import { getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
+import { getOpponentResponseReading } from "./football-book-match-management-v2.js";
 import {
   HISTORICAL_OPPONENT_PROFILES,
   getHistoricalOpponentProfile,
@@ -10962,6 +10963,23 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
     alert.className = "matchday-opponent-shift";
     alert.textContent = `${lastAdjustment.label}: ${lastAdjustment.note}`;
     card.append(alert);
+    // At the decision pause, offer relevant theory without diagnosing a
+    // failure that the match engine has not actually observed.
+    if (Number(session.liveMinute) >= currentPeriodEndMinute(session)) {
+      const reading = getOpponentResponseReading(lastAdjustment);
+      if (reading) {
+        const panel = document.createElement("details");
+        panel.className = "matchday-decision-entry";
+        panel.dataset.opponentBookReading = reading.id;
+        const summary = document.createElement("summary");
+        summary.textContent = "Fotballboka – " + reading.title;
+        const explanation = document.createElement("p");
+        explanation.className = "matchday-decision-feedback";
+        explanation.textContent = reading.text;
+        panel.append(summary, explanation);
+        card.append(panel);
+      }
+    }
   }
 
   const eventCard = document.createElement("div");
