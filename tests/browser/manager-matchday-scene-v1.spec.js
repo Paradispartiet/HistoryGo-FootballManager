@@ -1003,6 +1003,7 @@ test("markeringsforsvar lagres per modus og endres i kampens beslutningspauser",
 
 test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", { tag: "@brann-pilot" }, async ({ page }) => {
   // This session seed makes Brann force a loss in each of the first two build-ups.
+  await page.clock.install({ time: new Date(1796725000006) });
   await page.clock.setFixedTime(1796725000006);
   await prepareAndOpenPreMatch(page);
   await page.locator(".matchday-kickoff-button").click();
@@ -1024,12 +1025,27 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
   await expect(heading).toHaveText("Fotballboka – Motgrep ved låst oppspill");
   await expect(heading).toBeVisible();
   await expect(reading.locator("p")).toBeHidden();
+  const originalReading = await reading.elementHandle();
+  const clock = result.locator(".matchday-live-view .matchday-clock");
+  const before = await clock.textContent();
+  await page.clock.runFor(260);
+  await expect(clock).not.toHaveText(before);
+  expect(await originalReading.evaluate(node => node.isConnected)).toBe(true);
   await heading.click();
   await expect(reading.locator("p")).toContainText("mottaker og andreballstøtte");
+  await expect(reading.locator("p")).toBeVisible();
+  await page.clock.runFor(260);
+  expect(await originalReading.evaluate(node => node.isConnected)).toBe(true);
+  await expect(reading.locator("p")).toBeVisible();
+  await result.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(result.getByRole("button", { name: "Spill av", exact: true })).toBeVisible();
   await expect(reading.locator("p")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   await page.setViewportSize({ width: 1180, height: 820 });
   await expect(notice).toBeVisible();
+  await expect(reading.locator("p")).toBeVisible();
+  await heading.click();
+  await expect(reading.locator("p")).toBeHidden();
   await expectNoHorizontalOverflow(page);
 });
