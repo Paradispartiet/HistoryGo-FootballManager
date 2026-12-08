@@ -1,4 +1,5 @@
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
+import { getRestDefenceReading } from "./football-book-rest-defence-reading.js";
 import { renderPressEscapeScenario } from "./football-press-escape-scenario.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
@@ -10598,6 +10599,24 @@ function appendTacticalPossessionLog(parent, decisions, heading, { latestOnly = 
   });
 }
 
+function appendRestDefenceBookReading(parent, chain) {
+  const reading = getRestDefenceReading(chain);
+  if (!reading) return;
+  const panel = document.createElement("details");
+  panel.className = "matchday-decision-entry";
+  panel.dataset.restDefenceBookReading = reading.detail.id;
+  const summary = document.createElement("summary");
+  summary.textContent = "Fotballboka – restforsvar og dybdesikring";
+  const observation = document.createElement("p");
+  observation.className = "matchday-decision-feedback";
+  observation.textContent = reading.observation;
+  const explanation = document.createElement("p");
+  explanation.className = "matchday-decision-feedback";
+  explanation.textContent = reading.detail.text;
+  panel.append(summary, observation, explanation);
+  parent.append(panel);
+}
+
 function appendMatchdayDecisionLog(parent, decisions, heading) {
   if (!Array.isArray(decisions) || decisions.length === 0) {
     return;
@@ -10647,6 +10666,7 @@ function appendMatchdayDecisionLog(parent, decisions, heading) {
       entry.append(observation);
     }
 
+    appendRestDefenceBookReading(entry, decision.tacticalPossession);
     parent.append(entry);
   });
 }
@@ -11038,6 +11058,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
     ? "Fortsett kampen ved å velge ett managergrep over."
     : "Kampen pågår. Grepet åpner når perioden er spilt — eller hopp til pausen.";
   card.append(continueHint);
+  if (periodSeen && latestDecision) appendRestDefenceBookReading(card, latestDecision.tacticalPossession);
 
   // Keep the current situation and its choices ahead of the growing history.
   // Reuse the recorded feedback without changing decisions or engine state.
