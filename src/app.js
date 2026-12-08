@@ -48,7 +48,7 @@ import {
   evaluateFormationMatchupVsOpponent
 } from "./football-matchday-engine.js";
 import { getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
-import { getOpponentResponseReading } from "./football-book-match-management-v2.js";
+import { getOpponentResponseReading, getLocalNumbersReading } from "./football-book-match-management-v2.js";
 import {
   HISTORICAL_OPPONENT_PROFILES,
   getHistoricalOpponentProfile,
@@ -10980,6 +10980,30 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
         panel.append(summary, explanation);
         card.append(panel);
       }
+    }
+  }
+
+  if (Number(session.liveMinute) >= currentPeriodEndMinute(session)) {
+    const local = getLocalNumbersReading(session.timeline?.at(-1), Number(session.liveMinute));
+    if (local) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.localNumbersBookReading = local.balance;
+      const summary = document.createElement("summary");
+      const balanceLabel = { overload: "Lokalt overtall", balanced: "Likhet i antall", underload: "Lokalt undertall" }[local.balance];
+      summary.textContent = "Fotballboka – " + balanceLabel;
+      const context = document.createElement("p");
+      context.className = "matchday-meta";
+      const flank = local.corridor === "left_wide" ? "venstre" : "høyre";
+      context.textContent = `${local.attackers} mot ${local.defenders} på ${flank} side innenfor det simulerte tidsvinduet. ` +
+        (local.state === "attack_candidate" ? "Mulig spillvei – ikke en utført pasning." :
+          "Vurder støtte, timing eller ny spillvei før gjennombrudd.") +
+        " Lokale scenarioantall, ikke totalt spillerantall eller spillertracking.";
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = local.reading.text;
+      panel.append(summary, context, explanation);
+      card.append(panel);
     }
   }
 
