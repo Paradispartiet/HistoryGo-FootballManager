@@ -1,4 +1,4 @@
-import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
+import { MATCH_MANAGEMENT_V2_CHAPTERS, getCapacityReading } from "./football-book-match-management-v2.js";
 import { renderPressEscapeScenario } from "./football-press-escape-scenario.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
@@ -11032,6 +11032,27 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   eventCard.append(options);
 
   card.append(eventCard);
+  if (periodSeen) {
+    const capacity = getCapacityReading(session.timeline?.at(-1), Number(session.liveMinute));
+    if (capacity) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.capacityBookReading = capacity.reading.id;
+      const summary = document.createElement("summary");
+      summary.textContent = "Fotballboka – " + capacity.reading.title;
+      const context = document.createElement("p");
+      context.className = "matchday-meta";
+      context.textContent = [
+        capacity.ownLoad ? "Simulert tretthet hos egne sikringsspillere." : "",
+        capacity.opponentLoad ? "Simulert belastning fra motstanderens gjentatte løp." : ""
+      ].filter(Boolean).join(" ");
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = capacity.reading.text;
+      panel.append(summary, context, explanation);
+      card.append(panel);
+    }
+  }
   const continueHint = document.createElement("p");
   continueHint.className = "matchday-meta";
   continueHint.textContent = periodSeen
