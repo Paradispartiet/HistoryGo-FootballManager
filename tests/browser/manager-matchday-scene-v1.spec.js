@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-function seededSeason() {
+function seededSeason(isBrannPilot) {
   const clubs = [
     { id: "rosenborg", name: "Rosenborg", isManager: true, ground: "Lerkendal", strength: 82 },
     { id: "brann", name: "Brann", isManager: false, ground: "Brann stadion", strength: 80 },
@@ -31,8 +31,12 @@ function seededSeason() {
     currentRound: 2,
     status: "active",
     fixtures: [
-      round(1, [{ home: "rosenborg", away: "brann", result: { homeGoals: 2, awayGoals: 0 } }, { home: "viking", away: "molde", result: { homeGoals: 1, awayGoals: 1 } }], true),
-      round(2, [{ home: "viking", away: "rosenborg" }, { home: "brann", away: "molde" }]),
+      isBrannPilot
+        ? round(1, [{ home: "viking", away: "rosenborg", result: { homeGoals: 0, awayGoals: 2 } }, { home: "brann", away: "molde", result: { homeGoals: 1, awayGoals: 1 } }], true)
+        : round(1, [{ home: "rosenborg", away: "brann", result: { homeGoals: 2, awayGoals: 0 } }, { home: "viking", away: "molde", result: { homeGoals: 1, awayGoals: 1 } }], true),
+      isBrannPilot
+        ? round(2, [{ home: "rosenborg", away: "brann" }, { home: "viking", away: "molde" }])
+        : round(2, [{ home: "viking", away: "rosenborg" }, { home: "brann", away: "molde" }]),
       round(3, [{ home: "rosenborg", away: "molde" }, { home: "brann", away: "viking" }]),
       round(4, [{ home: "brann", away: "rosenborg" }, { home: "molde", away: "viking" }]),
       round(5, [{ home: "rosenborg", away: "viking" }, { home: "molde", away: "brann" }]),
@@ -66,14 +70,15 @@ async function prepareAndOpenPreMatch(page) {
   await expect(page.locator(".matchday-kickoff-button")).toBeVisible();
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  const isBrannPilot = testInfo.tags.includes("@brann-pilot");
   page.on("pageerror", (error) => console.error(`[pageerror] ${error.stack || error.message}`));
   page.on("console", (message) => {
     if (message.type() === "error") console.error(`[browser-console] ${message.text()}`);
   });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize(isBrannPilot ? { width: 820, height: 1180 } : { width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript((season) => {
+  await page.addInitScript(({ season, isBrannPilot }) => {
     // Init scripts run on every reload. Seed only the first navigation so
     // reload tests can verify actual persistence rather than reset the save.
     if (localStorage.getItem("hgfm.matchdaySceneFixtureSeeded.v1") === "1") return;
@@ -109,18 +114,19 @@ test.beforeEach(async ({ page }) => {
       activeMode: "league",
       sessions: {
         league: {
+          ...(isBrannPilot ? { selectedTacticId: "patient_build_up" } : {}),
           opponentAnalysisPlan: {
             version: "opponent-analysis.v1",
             fixtureId: "matchday-r2-0",
-            opponentId: "viking",
-            opponentName: "Viking",
+            opponentId: isBrannPilot ? "brann" : "viking",
+            opponentName: isBrannPilot ? "Brann" : "Viking",
             round: 2,
             week: 1,
             focusId: "press",
             focusLabel: "Presset deres",
             question: "Hvor starter presset, og hvilken pasning forsøker de å tvinge fram?",
             hypothesis: "Behold en fri spiller bak første pressledd.",
-            evidence: ["Viking presser høyt"],
+            evidence: [isBrannPilot ? "Brann presser høyt" : "Viking presser høyt"],
             countermeasureId: "free_player",
             countermeasureLabel: "Skap en fri spiller",
             target: "system",
@@ -136,7 +142,7 @@ test.beforeEach(async ({ page }) => {
       }
     }));
     localStorage.setItem("hgfm.matchdaySceneFixtureSeeded.v1", "1");
-  }, seededSeason());
+  }, { season: seededSeason(isBrannPilot), isBrannPilot });
   await page.goto("/");
   await expect(page.locator("#formationSelect option").first()).toBeAttached();
   await expect(page.locator("#onboardingScreen")).toBeHidden();
@@ -992,5 +998,30 @@ test("markeringsforsvar lagres per modus og endres i kampens beslutningspauser",
   expect(saved.matchday.session.markingSystem).toBe("hybrid");
   expect(saved.matchday.session.markingSystemChanges.map(c=>c.to)).toEqual(["man_oriented","hybrid"]);
   expect(saved.matchday.session.markingSystemChanges[1].afterSegments).toBeGreaterThan(0);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", { tag: "@brann-pilot" }, async ({ page }) => {
+  // This session seed makes Brann force a loss in each of the first two build-ups.
+  await page.clock.setFixedTime(1796725000006);
+  await prepareAndOpenPreMatch(page);
+  await page.locator(".matchday-kickoff-button").click();
+
+  const notice = page.getByRole("complementary", { name: "Automatisk kampplanbytte" });
+  const result = page.locator("#matchdayResult");
+  const next = result.getByRole("button", { name: "Hopp til pausen" });
+  for (let period = 0; period < 2; period++) {
+    await next.click();
+    await expect(notice).toHaveCount(0);
+    await result.locator(".matchday-event-card .matchday-decision-button").first().click();
+  }
+
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("Direkte spill og andreballer");
+  await expect(notice).toContainText("to oppspillsperioder på rad");
+  await expectNoHorizontalOverflow(page);
+
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(notice).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
