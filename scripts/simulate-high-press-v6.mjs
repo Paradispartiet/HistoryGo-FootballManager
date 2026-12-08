@@ -1179,7 +1179,7 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   const homeBrann = {...brannOpponent, isClubProfile:true, homeAway:"home", matchId:"league-brann-home"};
   const patient = planInput.activePlanSnapshot;
   const policy = createLeaguePressEscapePolicy(homeBrann, patient, nextPlan);
-  assert.equal(policy?.basis, "league_brann_home_press_escape");
+  assert.equal(policy?.basis, "league_home_press_escape");
   for (const patch of [{homeAway:"away"}, {id:"molde"}, {isPlayoff:true}, {matchId:null},
     {isClubProfile:false}, {tacticalBehaviour:{...homeBrann.tacticalBehaviour,passingLaneCover:"wide"}}]) {
     assert.equal(createLeaguePressEscapePolicy({...homeBrann,...patch}, patient, nextPlan), null);
@@ -1195,7 +1195,7 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   const third = advanceMatchClock(second);
   assert.equal(third.timeline[2].tacticalPhase.route, "direct_outlet");
   assert.equal(third.planChanges[0].trigger.basis, "repeated_league_build_up_losses");
-  assert.match(finalizeMatchdaySession(third).planChanges[0].feedback, /Branns samordnede press/);
+  assert.match(finalizeMatchdaySession(third).planChanges[0].feedback, /mot Brann under samordnet press/);
 
   const kept = advanceMatchClock(advanceMatchClock(advanceMatchClock({
     ...ordinary, id:seedFor(roll => roll < .2)
@@ -1206,6 +1206,18 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(manuallyChanged.activePlanSnapshot.id, "wide_fast_433");
   assert.equal(manuallyChanged.planChanges.length, 1);
   assert.match(finalizeMatchdaySession(manuallyChanged).pressEscapeReview, /manuelle kampplanvalget fikk forrang/);
+  const rosenborg = leagueProfiles.find(profile => profile.clubId === "rosenborg");
+  const homeRosenborg = {...homeBrann, ...rosenborg, id:"rosenborg", name:"Rosenborg", matchId:"league-rosenborg-home"};
+  const rosePolicy = createLeaguePressEscapePolicy(homeRosenborg, patient, nextPlan);
+  assert.equal(rosePolicy?.basis, "league_home_press_escape");
+  assert.equal(createLeaguePressEscapePolicy({...homeRosenborg, matchupStyles:[]}, patient, nextPlan), null);
+  assert.equal(createLeaguePressEscapePolicy({...homeRosenborg, homeAway:"away"}, patient, nextPlan), null);
+  const roseMatch = {...ordinary, opponent:homeRosenborg, autonomousPlanScenario:rosePolicy};
+  const roseResult = advanceMatchClock(advanceMatchClock(advanceMatchClock(roseMatch)));
+  assert.equal(roseResult.timeline[2].tacticalPhase.route, "direct_outlet");
+  assert.match(finalizeMatchdaySession(roseResult).planChanges[0].feedback, /mot Rosenborg under samordnet press/);
+  const legacyPilot = {...second, autonomousPlanScenario:{...policy, basis:"league_brann_home_press_escape"}};
+  assert.equal(advanceMatchClock(legacyPilot).planChanges[0].trigger.basis, "repeated_league_build_up_losses");
   console.log("OK: home league pilot with Brann profile, actual match periods, reporting and manual precedence");
 
 
