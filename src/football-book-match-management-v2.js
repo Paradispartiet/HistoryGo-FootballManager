@@ -617,3 +617,16 @@ export function getOpponentResponseReading(adjustment) {
     .find(chapter => chapter.id === "v2_match_countermeasures")?.sourceDetails
     .find(detail => detail.id === detailId) ?? null;
 }
+
+// Reading follows the score already revealed to the manager. Momentum alone
+// must never determine whether we are leading or chasing a goal.
+export function getScorelineReading(gameState) {
+  const score = gameState?.score;
+  if (gameState?.scoreKnown !== true || !Number.isInteger(score?.for) ||
+      !Number.isInteger(score?.against) || score.for < 0 || score.against < 0) return null;
+  const detailId = score.for > score.against ? "v2_protect_lead"
+    : score.for < score.against ? "v2_chase_goal" : "v2_draw_objective";
+  return MATCH_MANAGEMENT_V2_CHAPTERS
+    .find(chapter => chapter.id === "v2_scoreline_risk")?.sourceDetails
+    .find(detail => detail.id === detailId) ?? null;
+}
