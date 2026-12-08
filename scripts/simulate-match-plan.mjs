@@ -7,6 +7,7 @@
 // byttet ender opp i kampresultatet. Exit 1 ved brudd.
 
 import assert from "node:assert/strict";
+import { getOpponentResponseReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
 import { TACTICAL_SEQUENCES, evaluateTacticalSequences } from "../src/football-tactical-sequences.js";
 import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/football-live-tactical-exchange.js";
 import { resolveTacticalPossession, summarizeTacticalPossessions } from "../src/football-matchday-tactical-possession.js";
@@ -2116,6 +2117,28 @@ check("kampplanens xG: ingen ny effekt, bare etterprøvbar periodeattribusjon", 
   const report = finalizeMatchdaySession(continued);
   assert.deepEqual(report.timeline[0].tacticalXg, live.tacticalXg,
     "a completed match preserves xG provenance for later review");
+});
+
+check("Fotballboka: dokumenterte motstandersvar gir kun relevant lesestoff", () => {
+  const entries = MATCH_MANAGEMENT_V2_CHAPTERS.find(chapter => chapter.id === "v2_match_countermeasures").sourceDetails;
+  const leading = deriveOpponentAdjustment("leading");
+  const behind = deriveOpponentAdjustment("behind");
+  const varied = Object.freeze({ id: "vary_attack_route", routePreference: "short_combination" });
+  for (const [adjustment, detailId] of [
+    [leading, "v2_countermeasure_buildup"],
+    [behind, "v2_countermeasure_low_block"],
+    [varied, "v2_countermeasure_opponent"]
+  ]) {
+    const before = JSON.stringify(adjustment);
+    const reading = getOpponentResponseReading(adjustment);
+    assert.equal(reading, entries.find(entry => entry.id === detailId));
+    assert.ok(reading.title && reading.text && reading.source);
+    assert.equal(JSON.stringify(adjustment), before);
+  }
+  assert.equal(getOpponentResponseReading(deriveOpponentAdjustment("level")), null);
+  assert.equal(getOpponentResponseReading({ id: "unknown" }), null);
+  assert.equal(getOpponentResponseReading({ id: "toString" }), null);
+  assert.equal(getOpponentResponseReading(null), null);
 });
 
 console.log(`\nAlle ${checks.length} kampplansjekker besto (${plans.length} planer).`);
