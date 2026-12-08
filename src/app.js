@@ -48,7 +48,7 @@ import {
   evaluateFormationMatchupVsOpponent
 } from "./football-matchday-engine.js";
 import { getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
-import { getOpponentResponseReading } from "./football-book-match-management-v2.js";
+import { getOpponentResponseReading, getScorelineReading } from "./football-book-match-management-v2.js";
 import {
   HISTORICAL_OPPONENT_PROFILES,
   getHistoricalOpponentProfile,
@@ -11015,6 +11015,23 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   // Beslutningen står for tur når perioden er spilt av. Å kunne gripe inn i et
   // minutt du ennå ikke har sett ville gjort avspillingen meningsløs.
   const periodSeen = Number(session.liveMinute) >= currentPeriodEndMinute(session);
+
+  if (periodSeen) {
+    const gameState = visibleMatchGameState(session);
+    const reading = getScorelineReading(gameState);
+    if (reading) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.scorelineBookReading = reading.id;
+      const summary = document.createElement("summary");
+      summary.textContent = "Fotballboka – " + reading.title;
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = reading.text;
+      panel.append(summary, explanation);
+      eventCard.append(panel);
+    }
+  }
 
   const options = document.createElement("div");
   options.className = "matchday-decision-options";
