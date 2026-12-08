@@ -7,6 +7,7 @@
 // byttet ender opp i kampresultatet. Exit 1 ved brudd.
 
 import assert from "node:assert/strict";
+import { getCapacityReading } from "../src/football-book-match-management-v2.js";
 import { getOpponentResponseReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
 import { TACTICAL_SEQUENCES, evaluateTacticalSequences } from "../src/football-tactical-sequences.js";
 import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/football-live-tactical-exchange.js";
@@ -57,6 +58,35 @@ function check(label, run) {
 }
 
 console.log("Kampplan v1 — strategi og bytte underveis\n");
+
+check("Fotballboka: tempo og kapasitet krever synlig, registrert belastning", () => {
+  const fatigue = { minute: 45, basis: "simulated_repeat_workload_and_existing_match_tiredness",
+    defendingEvidence: "known", defendingFatigue: 0.04, opponentRunLoad: 0,
+    supportingPlayers: [{ playerId: "p1", tiredness: 0.3 }] };
+  const period = { range: { from: 46, to: 60 }, tacticalPhase: {
+    situation: "opponent_coordinated_runs", evidence: { fatigue }
+  }};
+  const withFatigue = overrides => ({ ...period, tacticalPhase: {
+    ...period.tacticalPhase, evidence: { fatigue: { ...fatigue, ...overrides } }
+  }});
+  const before = JSON.stringify(period);
+  assert.equal(getCapacityReading(period, 59), null);
+  assert.equal(getCapacityReading(period, 60).reading.id, "v2_tempo_fatigue");
+  assert.equal(getCapacityReading(period, 60).ownLoad, true);
+  assert.equal(getCapacityReading(period, 60).opponentLoad, false);
+  assert.equal(getCapacityReading(withFatigue({ defendingEvidence: "unknown" }), 60), null);
+  assert.equal(getCapacityReading(withFatigue({ defendingFatigue: 0 }), 60), null);
+  assert.equal(getCapacityReading(withFatigue({ supportingPlayers: [] }), 60), null);
+  const opponent = getCapacityReading(withFatigue({ defendingEvidence: "unknown", opponentRunLoad: 0.02 }), 60);
+  assert.equal(opponent.ownLoad, false);
+  assert.equal(opponent.opponentLoad, true);
+  assert.equal(getCapacityReading(withFatigue({ basis: "unknown" }), 60), null);
+  assert.equal(getCapacityReading(withFatigue({ minute: 61 }), 60), null);
+  assert.equal(getCapacityReading(null, 60), null);
+  assert.equal(getCapacityReading(period, NaN), null);
+  assert.equal(JSON.stringify(period), before);
+});
+
 
 // A live response is explicit state, not an inferred property of a historical
 // club. These assertions separate first pressure from collective coverage.
