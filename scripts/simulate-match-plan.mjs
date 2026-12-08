@@ -7,6 +7,7 @@
 // byttet ender opp i kampresultatet. Exit 1 ved brudd.
 
 import assert from "node:assert/strict";
+import { getTransitionReading } from "../src/football-book-transitions-v2.js";
 import { getOpponentResponseReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
 import { TACTICAL_SEQUENCES, evaluateTacticalSequences } from "../src/football-tactical-sequences.js";
 import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/football-live-tactical-exchange.js";
@@ -57,6 +58,33 @@ function check(label, run) {
 }
 
 console.log("Kampplan v1 — strategi og bytte underveis\n");
+
+check("Fotballboka: overgangsfaser krever ferdigspilt periode og faktisk motorutfall", () => {
+  const period = tacticalPhase => ({ segment: 1, range: { from: 23, to: 45 }, tacticalPhase });
+  const loss = outcome => period({ situation: "high_press_vs_build_up", status: "turnover",
+    transition: { situation: "turnover_to_defensive_transition", trigger: "high_press_vs_build_up",
+      status: outcome, outcome, steps: [{ result: "completed" }] } });
+  const regain = (decision, result) => period({ situation: "our_press_vs_opponent_build_up", status: "regain",
+    route: "high_press", evidence: { ownRegainTransition: {
+      basis: "authored_scenario_simulated_regain_not_observed", period: 1, route: "high_press",
+      eventCount: 1, decision, step: { result } } } });
+  const forward = regain("counterattack", "simulated_available");
+  const before = JSON.stringify(forward);
+  assert.equal(getTransitionReading(forward, 44), null);
+  assert.equal(getTransitionReading(forward, 45).reading.id, "v2_transition_window");
+  assert.equal(getTransitionReading(regain("retain", "retained"), 45).reading.id, "v2_transition_abort");
+  assert.equal(getTransitionReading(regain("counterattack", "retained"), 45), null);
+  assert.equal(getTransitionReading({ ...forward, segment: 2 }, 45), null);
+  assert.equal(getTransitionReading(loss("contained"), 45).reading.id, "v2_recovery_runs");
+  assert.equal(getTransitionReading(loss("counterattack"), 45).reading.id, "v2_counterpress_abort");
+  assert.equal(getTransitionReading(loss("regained"), 45), null);
+  assert.equal(getTransitionReading(period({ situation: "our_press_vs_opponent_build_up", status: "regain_lost",
+    evidence: { regainCounterpress: { status: "regain_lost" } } }), 45).reading.id, "v2_double_transition");
+  assert.equal(getTransitionReading(period({ situation: "our_press_vs_opponent_build_up", status: "regain" }), 45), null);
+  assert.equal(getTransitionReading(null, 45), null);
+  assert.equal(JSON.stringify(forward), before);
+});
+
 
 // A live response is explicit state, not an inferred property of a historical
 // club. These assertions separate first pressure from collective coverage.
