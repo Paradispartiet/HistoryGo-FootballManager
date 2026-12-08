@@ -7,7 +7,7 @@
 // byttet ender opp i kampresultatet. Exit 1 ved brudd.
 
 import assert from "node:assert/strict";
-import { getOpponentResponseReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
+import { getOpponentResponseReading, getPressCounterReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
 import { TACTICAL_SEQUENCES, evaluateTacticalSequences } from "../src/football-tactical-sequences.js";
 import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/football-live-tactical-exchange.js";
 import { resolveTacticalPossession, summarizeTacticalPossessions } from "../src/football-matchday-tactical-possession.js";
@@ -2139,6 +2139,20 @@ check("Fotballboka: dokumenterte motstandersvar gir kun relevant lesestoff", () 
   assert.equal(getOpponentResponseReading({ id: "unknown" }), null);
   assert.equal(getOpponentResponseReading({ id: "toString" }), null);
   assert.equal(getOpponentResponseReading(null), null);
+});
+
+check("Fotballboka: pressmotgrep krever registrert utvei og tilgjengelig valg", () => {
+  const entry = MATCH_MANAGEMENT_V2_CHAPTERS.find(c => c.id === "v2_match_countermeasures").sourceDetails.find(d => d.id === "v2_countermeasure_press");
+  for (const route of ["third_man", "switch_play", "direct"]) {
+    const options = Object.freeze({ sourceSegment: 1, observedRoute: route, routes: Object.freeze([route]) });
+    const before = JSON.stringify(options);
+    assert.equal(getPressCounterReading(options), entry);
+    assert.ok(entry.title && entry.text && entry.source);
+    assert.equal(JSON.stringify(options), before);
+  }
+  for (const options of [null, {}, { sourceSegment: 1, observedRoute: "unknown", routes: ["direct"] }, { sourceSegment: 1, observedRoute: "direct", routes: [] }, { sourceSegment: 1, observedRoute: "direct", routes: ["unknown"] }, { observedRoute: "direct", routes: ["direct"] }]) {
+    assert.equal(getPressCounterReading(options), null);
+  }
 });
 
 console.log(`\nAlle ${checks.length} kampplansjekker besto (${plans.length} planer).`);
