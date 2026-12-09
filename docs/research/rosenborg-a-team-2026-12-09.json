@@ -3,7 +3,7 @@
   "clubId": "rosenborg",
   "observedOn": "2026-12-09",
   "source": "https://www.rbk.no/lag",
-  "scope": "Listed men's A-team, excluding separately listed loans. Broad group is not a verified precise position.",
+  "scope": "28 names on retrieved men's A-team page, excluding separate loans, plus one separately verified A-team contract in additionalContractPlayers. Not a definitive NFF registration list.",
   "corroboratingMatchSources": [
     "https://www.rbk.no/nyheter/deilig-lagseier-mot-rivalene",
     "https://www.rbk.no/nyheter/chiakha-dobbel-i-ny-malfest-pa-lerkendal"
@@ -294,6 +294,18 @@
       "position": "ST",
       "source": "https://www.rbk.no/nyheter/comeback-pa-backplassene",
       "basis": "Central forward in published 4-3-3 lineup; corroborate natural position separately"
+    }
+  ],
+  "additionalContractPlayers": [
+    {
+      "number": 26,
+      "name": "Ulrik Hald-Hernes",
+      "group": "DEF",
+      "catalogueId": null,
+      "initialReview": "identity_research_required",
+      "source": "https://www.rbk.no/nyheter/hald-hernes-skrev-a-lagskontrakt",
+      "secondarySource": "https://www.rbkweb.no/squad",
+      "note": "A-team contract confirmed March 2026; omitted from retrieved club A-team page, present on RBKweb and club reserve profile. Separate scope, not counted as official listing."
     }
   ]
 }
