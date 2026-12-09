@@ -141,8 +141,8 @@
       "usablePositions": [],
       "classHeight": 75,
       "strengths": [],
-      "positionSource": "https://www.rbk.no/nyheter/kjolo-debuterer-fra-start",
-      "evidence": "Centre-back in 2026 official lineup; no skill inferred."
+      "positionSource": "https://www.rbk.no/nyheter/volden-signerte-a-lagskontrakt-med-rosenborg",
+      "evidence": "Official 2024 A-team contract explicitly identifies centre-back; 2026 lineup corroborates. No individual strength inferred."
     },
     {
       "id": "jonas_mortensen",
@@ -224,9 +224,14 @@
         "LW"
       ],
       "classHeight": 79,
-      "strengths": [],
+      "strengths": [
+        "runs_behind",
+        "work_rate"
+      ],
       "positionSource": "https://www.fotmob.com/en-GB/players/1343933/noah-sahsah",
-      "evidence": "Both wings reported by provider; no finishing inference from goals."
+      "evidence": "Sporting director Dorsin describes runs behind and hard work in August 2024; qualitative profile, not a current measured rating. FotMob confirms both wings.",
+      "strengthSource": "https://www.rbk.no/nyheter/sahsah-klar-for-rosenborg-dette-var-en-no-brainer",
+      "period": "2024 signing description; 2026 position provider"
     },
     {
       "id": "amin_chiakha",
@@ -297,13 +302,44 @@
       "evidence": "Club calls him a striker prospect; provider records ST start and RW appearance in 2026. Coach describes hard work and intensity. No finishing rating from goals.",
       "strengthSource": "https://www.rbkweb.no/spiller/soboczynski",
       "secondaryPositionSource": "https://www.fotmob.com/players/1748914/maciej-soboczynski"
+    },
+    {
+      "id": "ulrik_hald_hernes",
+      "number": 26,
+      "name": "Ulrik Hald-Hernes",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "RB"
+      ],
+      "usablePositions": [
+        "CB"
+      ],
+      "classHeight": 75,
+      "strengths": [
+        "work_rate"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/18252",
+      "strengthSource": "https://www.rbkweb.no/vis/18252",
+      "contractSource": "https://www.rbk.no/nyheter/hald-hernes-skrev-a-lagskontrakt",
+      "evidence": "Player describes himself as a right-back with academy centre-back experience and full effort. Sporting director praises attitude. A-team contract verified March 2026; listed in RBKweb squad but not in retrieved official A-team listing. Work rate is a qualitative self-description, not measured performance.",
+      "period": "2026-03-19",
+      "rosterScope": "additional_contract_player"
     }
   ],
-  "scope": "17 researched candidates; not canonical profiles until migration and tests pass.",
+  "scope": "18 researched candidates: 17 official club-list gaps plus one separately verified A-team contract. Not canonical until materialized.",
   "rosterCrosscheck": {
     "club": "https://www.rbk.no/lag",
     "nff": "https://www.fotball.no/fotballdata/Lag/Hjem/?fiksId=145",
     "match": "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359",
     "note": "Fresh club search lists 28. NFF registration differs: separate review, no automatic additions. Match on 2026-12-05 corroborates 20 club players."
-  }
+  },
+  "identityCorrections": [
+    {
+      "id": "leopold_wahlstedt",
+      "field": "nationality",
+      "from": "Norge",
+      "to": "Sverige",
+      "source": "https://www.rbk.no/lag/leopold-wahlstedt"
+    }
+  ]
 }
