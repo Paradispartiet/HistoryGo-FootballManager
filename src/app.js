@@ -10603,7 +10603,7 @@ function appendRestDefenceBookReading(parent, chain) {
   const reading = getRestDefenceReading(chain);
   if (!reading) return;
   const panel = document.createElement("details");
-  panel.className = "matchday-decision-entry";
+  panel.className = "matchday-book-reading";
   panel.dataset.restDefenceBookReading = reading.detail.id;
   const summary = document.createElement("summary");
   summary.textContent = "Fotballboka – restforsvar og dybdesikring";
