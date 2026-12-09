@@ -1123,7 +1123,7 @@ test("Valgregister husker manuelle grep og gjenbruker innlært valg etter avspil
   expect(recorded.history.optionId).toBe(recorded.decision.optionId);
 
   await page.locator('.main-nav [data-tab-target="dashboard"]').click();
-  const register=page.locator("#officeCommand .manager-choice-register");
+  const register=page.locator("#managerChoiceRegisterHost .manager-choice-register");
   await register.locator(":scope > summary").click();
   const row=register.locator(".manager-choice-register-entry").first();
   await expect(row).toContainText("Læring · 1/3");
@@ -1154,6 +1154,8 @@ test("Valgregister husker manuelle grep og gjenbruker innlært valg etter avspil
         options:event.options.map(o=>({id:o.id,label:o.label})),optionId:option.id,
         manualCount:3,reviewAfter:0,manualOnly:false});
     }
+    // Ensure this fixture represents a plan-capable pause.
+    if(!session.opponent.matchupStyles?.length)session.opponent.matchupStyles=["high_press"];
     const period=session.timeline.at(-1);
     session.liveMinute=period.range.from-1;
     localStorage.setItem(key,JSON.stringify(envelope));
@@ -1167,9 +1169,24 @@ test("Valgregister husker manuelle grep og gjenbruker innlært valg etter avspil
   const before=await page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.matchday.session.decisions.length);
   expect(before).toBe(learned.count);
   await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  const reuse=result.locator("[data-saved-choice-continue]");
+  await expect(reuse).toBeVisible();
+  const plan=result.locator(".match-plan-switcher");
+  if(!await plan.evaluate(el=>el.open))await plan.locator(":scope > summary").click();
+  const keep=plan.getByRole("button",{name:"Behold kampplanen · husk valget"});
+  await expect(keep).toBeVisible();
+  await keep.click();
+  await expect(reuse).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.matchday.session.decisions.length)).toBe(learned.count);
+  await reuse.click();
   await expect.poll(async()=>page.evaluate(scope=>{
     const league=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league;
     return league.managerChoiceRegisters[scope].history.at(-1);
   },scope)).toMatchObject({source:"automatic",eventIndex:learned.index,optionId:learned.optionId});
+  const planRecord=await page.evaluate(({scope,index})=>{
+    const r=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.managerChoiceRegisters[scope];
+    return r.history.find(h=>h.eventIndex===index&&JSON.parse(h.encounterId)[2]==="plan");
+  },{scope,index:learned.index});
+  expect(planRecord).toMatchObject({source:"manual",eventIndex:learned.index});
   await expect(result.getByRole("complementary",{name:"Siste managergrep"})).toBeVisible();
 });
