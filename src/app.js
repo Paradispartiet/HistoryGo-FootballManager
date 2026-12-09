@@ -1,5 +1,6 @@
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
+import { getSubstitutionReading } from "./football-book-substitution-reading.js";
 import { renderPressEscapeScenario } from "./football-press-escape-scenario.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
@@ -11147,6 +11148,24 @@ function appendMatchPressCounter(parent, session, periodSeen) {
 // Hva motstanderen gjorde med kampen. Uten dette ser det ut som om planen din
 // «sluttet å virke» av seg selv.
 // Byttene i sluttrapporten: hva omstillingen kostet og ga, som planbyttene.
+function appendSubstitutionBookReading(parent, entry) {
+  const reading = getSubstitutionReading(entry);
+  if (!reading) return;
+  const panel = document.createElement("details");
+  panel.className = "matchday-book-reading";
+  panel.dataset.substitutionBookReading = reading.detail.id;
+  const heading = document.createElement("summary");
+  heading.textContent = "Fotballboka – spillerbytte og funksjon";
+  const observation = document.createElement("p");
+  observation.className = "matchday-decision-feedback";
+  observation.textContent = reading.observation;
+  const explanation = document.createElement("p");
+  explanation.className = "matchday-decision-feedback";
+  explanation.textContent = reading.detail.text;
+  panel.append(heading, observation, explanation);
+  parent.append(panel);
+}
+
 function appendSubstitutionLog(parent, lastMatch) {
   const subs = Array.isArray(lastMatch?.substitutions) ? lastMatch.substitutions : [];
   if (!subs.length) return;
@@ -11162,6 +11181,7 @@ function appendSubstitutionLog(parent, lastMatch) {
     detail.className = "matchday-decision-detail";
     detail.textContent = (entry.reasons || []).join(" ");
     item.append(title, detail);
+    appendSubstitutionBookReading(item, entry);
     parent.append(item);
   });
 }
@@ -11967,6 +11987,7 @@ function appendMatchSubstitutions(card, session) {
       log.append(item);
     });
     wrap.append(log);
+    appendSubstitutionBookReading(wrap, done.at(-1));
   }
 
   if (remaining <= 0) {
