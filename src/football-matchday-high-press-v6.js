@@ -766,6 +766,48 @@ export function previewCentralBuildUpWindow(session) {
     extraRandomDraws:0};
 }
 
+// Bounded route-level game heuristic for the league pilot. No measured
+// geometry, inferred ball recovery, or additional execution roll.
+function resolveLeagueDirectResponse(session,players) {
+  const policy=session.autonomousPlanScenario, opponent=session.opponent;
+  const shape=opponent?.tacticalBehaviour;
+  const history=session.timeline, changes=session.planChanges;
+  if (policy?.basis!=="league_home_press_escape" || policy.directResponseVersion!==1 ||
+      !["brann","rosenborg"].includes(opponent?.id) || opponent.isClubProfile!==true ||
+      opponent.homeAway!=="home" || opponent.isPlayoff || !opponent.matchId ||
+      !opponent.matchupStyles?.includes("high_press") ||
+      shape?.pressCoordination!=="collective" || shape.passingLaneCover!=="central" ||
+      shape.ownSecondBallSupport != null || !Array.isArray(history) || history.length<2 ||
+      !Array.isArray(changes) || changes.length>1) return null;
+  const directFromKickoff=changes.length===0 && session.tacticSnapshot?.id==="direct_second_balls";
+  const change=changes[0], evaluation=change?.evaluation;
+  if (!directFromKickoff && (change?.trigger?.basis!=="repeated_league_build_up_losses" ||
+      change.fromPlanId!=="patient_build_up" || change.toPlanId!=="direct_second_balls" ||
+      evaluation?.status!=="improvement_observed" ||
+      !Array.isArray(evaluation.observations) || evaluation.observations.length!==2 ||
+      !evaluation.observations.every(item=>item?.outcome==="breakthrough"))) return null;
+  if (players.length!==3 || new Set(players.map(p=>p.playerId)).size!==3) return null;
+  const segments=[history.length-2,history.length-1];
+  const triggerSegments=change?.trigger?.observedSegments;
+  if (!directFromKickoff && (!Array.isArray(triggerSegments) || triggerSegments.length!==2 ||
+      !Number.isInteger(triggerSegments[0]) || triggerSegments[0]<0 ||
+      triggerSegments[1]!==triggerSegments[0]+1 ||
+      !evaluation.observations.every((item,i)=>item.segment===triggerSegments[1]+1+i) ||
+      segments[0]<=triggerSegments[1])) return null;
+  const playerIds=players.map(p=>p.playerId);
+  if (!segments.every(index=>{
+    const period=history[index], phase=period?.tacticalPhase, evidence=phase?.evidence;
+    return period?.segment===index && phase?.situation==="high_press_vs_build_up" &&
+      phase.planId==="direct_second_balls" && phase.route==="direct_outlet" &&
+      phase.status==="breakthrough" && evidence?.coordination==="collective" &&
+      evidence.laneCover==="central" && !evidence.directFlick && !evidence.secondBallSupport &&
+      Array.isArray(evidence.support) && evidence.support.length===3 &&
+      evidence.support.every((player,i)=>player?.playerId===playerIds[i]);
+  })) return null;
+  return {basis:"simulated_league_direct_route_anticipation",observedSegments:segments,
+    playerIds,coverPenalty:0.08,extraRandomDraws:0};
+}
+
 export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   if (!session || typeof session !== "object") return null;
   const route = selectedRoute(session);
@@ -812,9 +854,13 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   // covered-route penalty. One execution draw, no extra chance or xG bonus.
   const supportProbability=secondBallSupport?.player
     ? buildUpProbability(players,metricValues,pressure,workload,0) : baselineProbability;
+  const leagueDirectResponse = !flick && !meeting && !secondBallSupport && route.name==="direct_outlet" &&
+    (session.activePlanSnapshot?.id || session.tacticSnapshot?.id || session.selectedTacticId)==="direct_second_balls"
+    ? resolveLeagueDirectResponse(session,players) : null;
   const probability = flick?.probability ?? (secondBallSupport?.closedByResponse
     ? Math.min(previousSupportProbability,buildUpProbability(players,metricValues,pressure,workload,0.2))
     : secondBallSupport?.previousPlayer ? Math.min(previousSupportProbability,supportProbability)
+    : leagueDirectResponse ? buildUpProbability(players,metricValues,pressure,workload,leagueDirectResponse.coverPenalty)
     : supportProbability);
   const reshaped = meeting?.spatialChoice?.collectiveAttackShape?.status === "changed";
   const actions = flick ? [
@@ -863,12 +909,13 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
       ? reshaped ? "Vingen holder bredden, og indreløperen mottar avlegget i halvkorridoren."
         : meeting.choice === "turn_and_release" ? "Møtende spiss vender med ballen og frigjør bakromsspissen."
         : meeting.choice === "wide_layoff" ? "Møtende spiss legger av mot bredde; laget spiller seg forbi presset." : "Møtende spiss legger av til sentral støtte; laget spiller seg forbi presset."
-      : route.success
+      : leagueDirectResponse ? "Laget spiller seg forbi presset tross simulert motstandertilpasning til samme oppspillsrute." : route.success
       : flick ? "Det direkte oppspillet med stuss lykkes ikke; ballen tapes." : meeting ? retaining ? "Spissen mister ballen under skjerming." : meeting.choice === "turn_and_release"
         ? "Oppspill og vendingsforsøk lykkes ikke mot presset; ballen tapes."
         : "Oppspill og valgt avlegg lykkes ikke mot presset; ballen tapes."
       : secondBallSupport?.closedByResponse
         ? "Motstanderen kommer tidligere inn i nedfallsrommet, og det direkte oppspillet brytes."
+      : leagueDirectResponse ? "Motstanderens simulerte tilpasning gjør den gjentatte oppspillsruten vanskeligere; ballen tapes."
       : coveredLane
         ? "Samordnet press og dokumentert pasningsdekning bryter kjeden."
         : "Utførelsen lykkes ikke mot presset; ballen tapes før neste angrep.",
@@ -894,6 +941,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
         basis: "simulated_direct_plan_and_sourced_heading_not_observed"
       }} : {}),
       ...(secondBallSupport?{secondBallSupport:secondBallSupport.evidence}:{}),
+      ...(leagueDirectResponse?{leagueDirectResponse}:{}),
       ...(meeting?.phaseResponsibility?{phaseResponsibility:meeting.phaseResponsibility}:{}),
       ...(meeting ? {meetingForward: {
         version: meeting.version,
