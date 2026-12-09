@@ -1,4 +1,5 @@
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
+import { getSecondBallReading } from "./football-book-second-ball-reading.js";
 import { renderPressEscapeScenario } from "./football-press-escape-scenario.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
@@ -10567,6 +10568,24 @@ function appendTrainingObservationPrompt(parent, hypothesis, event) {
 // sluttrapporten.
 // Four-step possession/transition chain from the scored manager choice.
 // This display is not a second match simulation and does not add xG.
+function appendSecondBallBookReading(parent, chain) {
+  const reading = getSecondBallReading(chain);
+  if (!reading) return;
+  const panel = document.createElement("details");
+  panel.className = "matchday-decision-entry";
+  panel.dataset.secondBallBookReading = reading.detail.id;
+  const summary = document.createElement("summary");
+  summary.textContent = "Fotballboka – andreball og støtte";
+  const observation = document.createElement("p");
+  observation.className = "matchday-decision-feedback";
+  observation.textContent = reading.observation;
+  const explanation = document.createElement("p");
+  explanation.className = "matchday-decision-feedback";
+  explanation.textContent = reading.detail.text;
+  panel.append(summary, observation, explanation);
+  parent.append(panel);
+}
+
 function appendTacticalPossessionLog(parent, decisions, heading, { latestOnly = false } = {}) {
   const chains = Array.isArray(decisions)
     ? decisions.map((decision) => decision?.tacticalPossession).filter(Boolean)
@@ -10594,6 +10613,7 @@ function appendTacticalPossessionLog(parent, decisions, heading, { latestOnly = 
       "xG " + signed(xg.for) + " for / " + signed(xg.against) + " mot. " +
       "Dette legges ikke til en gang til. Ingen enkeltpasning eller avslutning er fysisk sporet.";
     details.append(summary, list, explanation);
+    appendSecondBallBookReading(details, chain);
     parent.append(details);
   });
 }
@@ -10950,6 +10970,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
       feedback.textContent = latestDecision.feedback;
       latest.append(feedback);
     }
+    appendSecondBallBookReading(latest, latestDecision.tacticalPossession);
     card.append(latest);
   }
 

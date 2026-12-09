@@ -11,6 +11,7 @@ import { getOpponentResponseReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src
 import { TACTICAL_SEQUENCES, evaluateTacticalSequences } from "../src/football-tactical-sequences.js";
 import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/football-live-tactical-exchange.js";
 import { resolveTacticalPossession, summarizeTacticalPossessions } from "../src/football-matchday-tactical-possession.js";
+import { getSecondBallReading } from "../src/football-book-second-ball-reading.js";
 import { deriveTacticalChanceMoment, annotatePeriodTacticalChances } from "../src/football-tactical-match-moments.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -218,6 +219,21 @@ check("faktiske managergrep lager én strukturert balltap-/gjenvinningskjede ute
   });
   assert.equal(secondBall.kind, "second_ball");
   assert.ok(secondBall.steps[2].action.includes("andreballen"));
+  for (const eventId of ["opp_press_second_balls", "cat_second_ball_pressure", "pyramid_second_ball"]) {
+    for (const tone of ["positive", "negative"]) {
+      const chain = resolveTacticalPossession({ event: { id: eventId }, decision: { ...option, tone } });
+      const before = JSON.stringify(chain);
+      const reading = getSecondBallReading(chain);
+      assert.equal(reading.detail.id, "v2_countermeasure_buildup");
+      assert.ok(reading.detail.source && reading.observation.includes(tone === "positive" ? "sikret laget" : "motstanderen"));
+      assert.equal(JSON.stringify(chain), before);
+    }
+  }
+  for (const chain of [null, {}, exitPress, { ...secondBall, eventId: "opp_set_piece_second_ball" },
+    { ...secondBall, outcome: "unknown" }, { ...secondBall, steps: [] },
+    { ...secondBall, scoring: "unknown" }, { ...secondBall, side: "against" }]) {
+    assert.equal(getSecondBallReading(chain), null);
+  }
   assert.equal(resolveTacticalPossession({
     event, decision: { ...option, tone: "neutral" }
   }), null, "neutral outcome cannot imply a turnover");
