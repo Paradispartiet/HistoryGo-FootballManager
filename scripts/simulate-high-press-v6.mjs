@@ -1376,6 +1376,91 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.match(finalizeMatchdaySession(roseResult).planChanges[0].feedback, /mot Rosenborg under samordnet press/);
   const legacyPilot = {...second, autonomousPlanScenario:{...policy, basis:"league_brann_home_press_escape"}};
   assert.equal(advanceMatchClock(legacyPilot).planChanges[0].trigger.basis, "repeated_league_build_up_losses");
+  assert.equal(third.planChanges[0].evaluation.status,"insufficient_evidence");
+  assert.equal(third.planChanges[0].evaluation.observations.length,1);
+  assert.match(finalizeMatchdaySession(third).pressEscapeReview,/For få sammenlignbare/);
+  assert.equal(roseResult.planChanges[0].evaluation.status,"insufficient_evidence");
+  assert.match(finalizeMatchdaySession(roseResult).pressEscapeReview,/simulerte utfall/);
+  const leagueLong = {...ordinary,events:[{},{},{}]};
+  const leaguePending = advanceMatchClock(advanceMatchClock(advanceMatchClock(leagueLong)));
+  assert.equal(leaguePending.planChanges[0].evaluation.status,"pending");
+  const leagueFinal = advanceMatchClock(leaguePending);
+  const leagueEvaluation = leagueFinal.planChanges[0].evaluation;
+  assert.equal(leagueEvaluation.observations.length,2);
+  assert.notEqual(leagueEvaluation.status,"pending");
+  assert.deepEqual(leagueEvaluation,evaluateAutonomousPressEscapePlan(leagueFinal.planChanges[0],leagueFinal.timeline,true));
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(leaguePending))).planChanges,leagueFinal.planChanges);
+  assert.deepEqual(advanceMatchClock(leagueFinal),leagueFinal);
+  assert.equal(leagueFinal.planChanges.length,1);
+  assert.match(finalizeMatchdaySession(leagueFinal).pressEscapeReview,/ikke en måling av vunne andreballer/);
+  const leagueInterrupted = applyMatchPlanChange(leaguePending,patient);
+  assert.equal(leagueInterrupted.planChanges[0].evaluation.status,"interrupted");
+  assert.deepEqual(advanceMatchClock(leagueInterrupted).planChanges[0],leagueInterrupted.planChanges[0]);
+  assert.match(finalizeMatchdaySession(advanceMatchClock(leagueInterrupted)).pressEscapeReview,/avbrutt/);
+  const leagueEval = (a,b) => evaluateAutonomousPressEscapePlan(leagueFinal.planChanges[0],[...second.timeline,a,b]);
+  assert.equal(leagueEval(direct(2,"breakthrough"),direct(3,"retained")).status,"improvement_observed");
+  assert.equal(leagueEval(direct(2,"turnover"),direct(3,"turnover")).status,"no_improvement_observed");
+  assert.equal(leagueEval(direct(2,"retained"),direct(3,"turnover")).status,"mixed_observed");
+  assert.equal(leagueEval(direct(2,"breakthrough"),direct(3,"breakthrough",{route:"third_man"})).status,"insufficient_evidence");
+  // V12 uses a controlled history of resolved direct phases; no authored geometry.
+  const directPilot={...third,events:[{},{},{},{},{}],timeline:second.timeline,
+    activePlanSnapshot:nextPlan,selectedTacticId:nextPlan.id};
+  const leagueSuccess=resolveHighPressBuildUp(directPilot,{rng:()=>.01});
+  assert.equal(leagueSuccess.route,"direct_outlet");
+  assert.equal(leagueSuccess.status,"breakthrough");
+  assert.equal(leagueSuccess.evidence.directFlick,undefined);
+  const leagueHistory=[...second.timeline,
+    {segment:2,tacticalPhase:leagueSuccess},{segment:3,tacticalPhase:leagueSuccess}];
+  const leagueChange={...third.planChanges[0],
+    evaluation:evaluateAutonomousPressEscapePlan(third.planChanges[0],leagueHistory)};
+  const v12Input={...directPilot,timeline:leagueHistory,planChanges:[leagueChange]};
+  const legacyInput={...v12Input,autonomousPlanScenario:{...policy,directResponseVersion:undefined}};
+  const legacyDirect=resolveHighPressBuildUp(legacyInput,{rng:()=>.01});
+  let v12Draws=0;
+  const v12Response=resolveHighPressBuildUp(v12Input,{rng:()=>{v12Draws++;return .01;}});
+  assert.equal(v12Draws,1);
+  assert.deepEqual(v12Response.evidence.leagueDirectResponse.observedSegments,[2,3]);
+  assert.deepEqual(v12Response.evidence.leagueDirectResponse.playerIds,leagueSuccess.evidence.support.map(p=>p.playerId));
+  assert.equal(v12Response.evidence.leagueDirectResponse.extraRandomDraws,0);
+  assert.ok(v12Response.probability<legacyDirect.probability);
+  assert.equal(v12Response.xgDeltaFor,legacyDirect.xgDeltaFor);
+  assert.equal(v12Response.xgDeltaAgainst,legacyDirect.xgDeltaAgainst);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(v12Input)),{rng:()=>.01}),v12Response);
+  const clockV12=advanceMatchClock(v12Input);
+  assert.deepEqual(clockV12.timeline.slice(0,4),leagueHistory);
+  assert.deepEqual(clockV12.timeline[4].tacticalPhase.evidence.leagueDirectResponse,v12Response.evidence.leagueDirectResponse);
+  assert.equal(clockV12.planChanges.length,1);
+  const boundary=(v12Response.probability+legacyDirect.probability)/2;
+  assert.equal(resolveHighPressBuildUp(v12Input,{rng:()=>boundary}).status,"turnover");
+  assert.equal(resolveHighPressBuildUp(legacyInput,{rng:()=>boundary}).status,"breakthrough");
+  const changeHistory=(phase)=>[...leagueHistory.slice(0,3),{segment:3,tacticalPhase:phase}];
+  for (const input of [
+    legacyInput,
+    {...v12Input,planChanges:[leagueChange,{toPlanId:"direct_second_balls"}]},
+    {...v12Input,timeline:changeHistory({...leagueSuccess,status:"turnover"})},
+    {...v12Input,timeline:changeHistory({...leagueSuccess,evidence:{...leagueSuccess.evidence,
+      support:leagueSuccess.evidence.support.map((p,i)=>i===1?{...p,playerId:"other"}:p)}})},
+    {...v12Input,opponent:{...homeBrann,homeAway:"away"}},
+    {...v12Input,opponent:{...homeBrann,tacticalBehaviour:{...homeBrann.tacticalBehaviour,ownSecondBallSupport:{}}}},
+    {...v12Input,planChanges:[{...leagueChange,evaluation:{...leagueChange.evaluation,status:"mixed_observed"}}]}
+  ]) assert.equal(resolveHighPressBuildUp(input,{rng:()=>.01}).evidence.leagueDirectResponse,undefined);
+  // Ordinary match clock has at most four periods. A direct plan chosen at
+  // kickoff can be anticipated within this clock; a V11 switch cannot yet.
+  const kickoffPolicy=createLeaguePressEscapePolicy(homeBrann,nextPlan,nextPlan);
+  assert.equal(kickoffPolicy.directResponseVersion,1);
+  const kickoff={...directPilot,tacticSnapshot:nextPlan,activePlanSnapshot:nextPlan,
+    autonomousPlanScenario:kickoffPolicy,events:[{},{},{}],planChanges:[],
+    timeline:[{segment:0,tacticalPhase:leagueSuccess},{segment:1,tacticalPhase:leagueSuccess}]};
+  const kickoffResponse=resolveHighPressBuildUp(kickoff,{rng:()=>.01});
+  assert.deepEqual(kickoffResponse.evidence.leagueDirectResponse.observedSegments,[0,1]);
+  const kickoffClock=advanceMatchClock(kickoff);
+  assert.deepEqual(kickoffClock.timeline[2].tacticalPhase.evidence.leagueDirectResponse.observedSegments,[0,1]);
+  assert.equal(kickoffClock.planChanges.length,0);
+  assert.equal(finalizeMatchdaySession(kickoffClock).pressEscapeReview,undefined);
+  assert.equal(resolveHighPressBuildUp({...kickoff,tacticSnapshot:patient},{rng:()=>.01}).evidence.leagueDirectResponse,undefined);
+  assert.equal(resolveHighPressBuildUp({...kickoff,planChanges:[{toPlanId:"direct_second_balls"}]},{rng:()=>.01}).evidence.leagueDirectResponse,undefined);
+  console.log("OK: V12 league route anticipation, same actors, single roll, causal boundary, replay and exclusions");
+  console.log("OK: V11 league evaluation, limited evidence, replay, reporting and manual interruption");
   console.log("OK: home league pilot with Brann profile, actual match periods, reporting and manual precedence");
 
 
