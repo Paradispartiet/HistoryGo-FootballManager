@@ -11087,19 +11087,6 @@ function appendMatchPressCounter(parent, session, periodSeen) {
   description.textContent = "Prioriter én kjent utvei etter å ha sett den i kampen. " +
     "Sikring flyttes fra en annen dokumentert korridor, ikke fra en ekstra bonus.";
   wrap.append(description);
-  const reading = getPressCounterReading(options);
-  if (reading) {
-    const panel = document.createElement("details");
-    panel.className = "matchday-decision-entry";
-    panel.dataset.pressBookReading = reading.id;
-    const heading = document.createElement("summary");
-    heading.textContent = "Fotballboka – " + reading.title;
-    const explanation = document.createElement("p");
-    explanation.className = "matchday-decision-feedback";
-    explanation.textContent = reading.text;
-    panel.append(heading, explanation);
-    wrap.append(panel);
-  }
   if (active?.route) {
     const current = document.createElement("p");
     current.className = "matchday-meta";
@@ -11134,6 +11121,19 @@ function appendMatchPressCounter(parent, session, periodSeen) {
     wrap.append(note);
   }
   parent.append(wrap);
+  const reading = getPressCounterReading(options);
+  if (reading) {
+    const panel = document.createElement("details");
+    panel.className = "matchday-book-reading";
+    panel.dataset.pressBookReading = reading.id;
+    const heading = document.createElement("summary");
+    heading.textContent = "Fotballboka – " + reading.title;
+    const explanation = document.createElement("p");
+    explanation.className = "matchday-decision-feedback";
+    explanation.textContent = reading.text;
+    panel.append(heading, explanation);
+    parent.append(panel);
+  }
 }
 
 // Hva motstanderen gjorde med kampen. Uten dette ser det ut som om planen din
