@@ -617,3 +617,60 @@ export function getOpponentResponseReading(adjustment) {
     .find(chapter => chapter.id === "v2_match_countermeasures")?.sourceDetails
     .find(detail => detail.id === detailId) ?? null;
 }
+
+export function getScorelineReading(gameState) {
+  const score = gameState?.score;
+  if (gameState?.scoreKnown !== true || !Number.isInteger(score?.for) ||
+      !Number.isInteger(score?.against) || score.for < 0 || score.against < 0) return null;
+  const detailId = score.for > score.against ? "v2_protect_lead"
+    : score.for < score.against ? "v2_chase_goal" : "v2_draw_objective";
+  return MATCH_MANAGEMENT_V2_CHAPTERS
+    .find(chapter => chapter.id === "v2_scoreline_risk")?.sourceDetails
+    .find(detail => detail.id === detailId) ?? null;
+}
+
+export function getCapacityReading(period, visibleMinute) {
+  const phase = period?.tacticalPhase;
+  const fatigue = phase?.evidence?.fatigue;
+  if (!Number.isFinite(visibleMinute) || !Number.isFinite(period?.range?.to) ||
+      period.range.to > visibleMinute ||
+      phase?.situation !== "opponent_coordinated_runs" ||
+      fatigue?.basis !== "simulated_repeat_workload_and_existing_match_tiredness" ||
+      !Number.isFinite(fatigue.minute) || fatigue.minute < 0 ||
+      fatigue.minute > period.range.to) return null;
+  const ownLoad = fatigue.defendingEvidence === "known" &&
+    Number.isFinite(fatigue.defendingFatigue) && fatigue.defendingFatigue > 0 &&
+    Array.isArray(fatigue.supportingPlayers) && fatigue.supportingPlayers.length > 0;
+  const opponentLoad = Number.isFinite(fatigue.opponentRunLoad) && fatigue.opponentRunLoad > 0;
+  if (!ownLoad && !opponentLoad) return null;
+  const reading = MATCH_MANAGEMENT_V2_CHAPTERS
+    .find(chapter => chapter.id === "v2_scoreline_risk")?.sourceDetails
+    .find(detail => detail.id === "v2_tempo_fatigue");
+  return reading ? { reading, ownLoad, opponentLoad } : null;
+}
+
+export function getLocalNumbersReading(period, visibleMinute) {
+  const evaluation = period?.spaceEvaluation;
+  if (!Number.isFinite(visibleMinute) || !Number.isFinite(period?.range?.to) ||
+      period.range.to > visibleMinute || evaluation?.version !== 1 ||
+      evaluation.basis !== "validated_current_scenario_advice_not_tracking" ||
+      evaluation.segment !== period.segment ||
+      !Number.isInteger(period.segment) || !Array.isArray(evaluation.corridors)) return null;
+  const candidates = evaluation.corridors.filter(c => ["left_wide", "right_wide"].includes(c?.id) &&
+    ["attack_candidate", "covered", "not_ready", "contested"].includes(c.state) &&
+    Number.isInteger(c.scenarioAttackers) && c.scenarioAttackers >= 0 && c.scenarioAttackers <= 3 &&
+    Number.isInteger(c.scenarioDefenders) && c.scenarioDefenders >= 0 && c.scenarioDefenders <= 4 &&
+    Number.isFinite(c.deadlineSeconds) && c.deadlineSeconds > 0 && c.deadlineSeconds <= 20);
+  if (candidates.length !== 1) return null;
+  const corridor = candidates[0];
+  const diff = corridor.scenarioAttackers - corridor.scenarioDefenders;
+  const balance = diff > 0 ? "overload" : diff < 0 ? "underload" : "balanced";
+  if (corridor.numericalState !== balance || (corridor.state === "attack_candidate" && diff <= 0)) return null;
+  const chapterId = diff > 0 ? "v2_substitutions_numbers" : "v2_match_diagnosis";
+  const detailId = diff > 0 ? "v2_man_advantage" : "v2_diagnosis_phase";
+  const reading = MATCH_MANAGEMENT_V2_CHAPTERS.find(chapter => chapter.id === chapterId)
+    ?.sourceDetails.find(detail => detail.id === detailId);
+  return reading ? { reading, corridor: corridor.id, balance,
+    attackers: corridor.scenarioAttackers, defenders: corridor.scenarioDefenders,
+    state: corridor.state } : null;
+}

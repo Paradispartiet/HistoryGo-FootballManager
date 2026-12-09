@@ -7,7 +7,8 @@
 // byttet ender opp i kampresultatet. Exit 1 ved brudd.
 
 import assert from "node:assert/strict";
-import { getOpponentResponseReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
+import { getTransitionReading, getRecoveryReading } from "../src/football-book-transitions-v2.js";
+import { getOpponentResponseReading, getScorelineReading, getCapacityReading, getLocalNumbersReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
 import { TACTICAL_SEQUENCES, evaluateTacticalSequences } from "../src/football-tactical-sequences.js";
 import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/football-live-tactical-exchange.js";
 import { resolveTacticalPossession, summarizeTacticalPossessions } from "../src/football-matchday-tactical-possession.js";
@@ -2155,6 +2156,127 @@ check("Fotballboka: dokumenterte motstandersvar gir kun relevant lesestoff", () 
   assert.equal(getOpponentResponseReading({ id: "unknown" }), null);
   assert.equal(getOpponentResponseReading({ id: "toString" }), null);
   assert.equal(getOpponentResponseReading(null), null);
+});
+
+check("Fotballboka: stillingen, ikke momentum, bestemmer relevant lesestoff", () => {
+  const details = MATCH_MANAGEMENT_V2_CHAPTERS.find(chapter => chapter.id === "v2_scoreline_risk").sourceDetails;
+  for (const [home, away, state, detailId] of [
+    [2, 1, "behind", "v2_protect_lead"],
+    [1, 2, "leading", "v2_chase_goal"],
+    [0, 0, "leading", "v2_draw_objective"],
+    [3, 3, "behind", "v2_draw_objective"]
+  ]) {
+    const game = { scoreKnown: true, score: { for: home, against: away }, state };
+    const before = JSON.stringify(game);
+    assert.equal(getScorelineReading(game), details.find(detail => detail.id === detailId));
+    assert.equal(JSON.stringify(game), before);
+  }
+  for (const game of [
+    null, {}, { scoreKnown: false, score: { for: 1, against: 0 } },
+    { scoreKnown: true, score: { for: -1, against: 0 } },
+    { scoreKnown: true, score: { for: "1", against: 0 } },
+    { scoreKnown: true, score: { for: 0.5, against: 0 } }
+  ]) assert.equal(getScorelineReading(game), null);
+});
+
+check("Fotballboka: tempo og kapasitet krever synlig, registrert belastning", () => {
+  const fatigue = { minute: 45, basis: "simulated_repeat_workload_and_existing_match_tiredness",
+    defendingEvidence: "known", defendingFatigue: 0.04, opponentRunLoad: 0,
+    supportingPlayers: [{ playerId: "p1", tiredness: 0.3 }] };
+  const period = { range: { from: 46, to: 60 }, tacticalPhase: {
+    situation: "opponent_coordinated_runs", evidence: { fatigue }
+  }};
+  const withFatigue = overrides => ({ ...period, tacticalPhase: {
+    ...period.tacticalPhase, evidence: { fatigue: { ...fatigue, ...overrides } }
+  }});
+  const before = JSON.stringify(period);
+  assert.equal(getCapacityReading(period, 59), null);
+  assert.equal(getCapacityReading(period, 60).reading.id, "v2_tempo_fatigue");
+  assert.equal(getCapacityReading(period, 60).ownLoad, true);
+  assert.equal(getCapacityReading(period, 60).opponentLoad, false);
+  assert.equal(getCapacityReading(withFatigue({ defendingEvidence: "unknown" }), 60), null);
+  assert.equal(getCapacityReading(withFatigue({ defendingFatigue: 0 }), 60), null);
+  assert.equal(getCapacityReading(withFatigue({ supportingPlayers: [] }), 60), null);
+  const opponent = getCapacityReading(withFatigue({ defendingEvidence: "unknown", opponentRunLoad: 0.02 }), 60);
+  assert.equal(opponent.ownLoad, false);
+  assert.equal(opponent.opponentLoad, true);
+  assert.equal(getCapacityReading(withFatigue({ basis: "unknown" }), 60), null);
+  assert.equal(getCapacityReading(withFatigue({ minute: 61 }), 60), null);
+  assert.equal(getCapacityReading(null, 60), null);
+  assert.equal(getCapacityReading(period, NaN), null);
+  assert.equal(JSON.stringify(period), before);
+});
+
+check("Fotballboka: lokalt overtall og undertall krever validert, synlig romgrunnlag", () => {
+  const scenario = (attackers, defenders, overrides = {}) => ({
+    segment: 1, range: { from: 23, to: 45 }, spaceEvaluation: {
+      version: 1, basis: "validated_current_scenario_advice_not_tracking", segment: 1,
+      corridors: [{ id: "left_wide", state: attackers > defenders ? "attack_candidate" : "contested",
+        scenarioAttackers: attackers, scenarioDefenders: defenders,
+        numericalState: attackers > defenders ? "overload" : attackers < defenders ? "underload" : "balanced",
+        deadlineSeconds: 3, ...overrides }]
+    }
+  });
+  const over = scenario(3, 2);
+  const before = JSON.stringify(over);
+  assert.equal(getLocalNumbersReading(over, 44), null);
+  assert.equal(getLocalNumbersReading(over, 45).reading.id, "v2_man_advantage");
+  assert.equal(getLocalNumbersReading(over, 45).balance, "overload");
+  assert.equal(getLocalNumbersReading(scenario(2, 3), 45).balance, "underload");
+  assert.equal(getLocalNumbersReading(scenario(2, 2), 45).balance, "balanced");
+  assert.equal(getLocalNumbersReading(scenario(3, 2, { state: "covered" }), 45).state, "covered");
+  assert.equal(getLocalNumbersReading(scenario(3, 2, { state: "unknown" }), 45), null);
+  assert.equal(getLocalNumbersReading(scenario(2, 3, { state: "attack_candidate" }), 45), null);
+  assert.equal(getLocalNumbersReading(scenario(3, 2, { numericalState: "underload" }), 45), null);
+  assert.equal(getLocalNumbersReading(scenario(3, 2, { deadlineSeconds: 0 }), 45), null);
+  assert.equal(getLocalNumbersReading({ ...over, segment: 2 }, 45), null);
+  assert.equal(getLocalNumbersReading(null, 45), null);
+  assert.equal(JSON.stringify(over), before);
+});
+
+check("Fotballboka: overgangsfaser krever ferdigspilt periode og faktisk motorutfall", () => {
+  const period = tacticalPhase => ({ segment: 1, range: { from: 23, to: 45 }, tacticalPhase });
+  const loss = outcome => period({ situation: "high_press_vs_build_up", status: "turnover",
+    transition: { situation: "turnover_to_defensive_transition", trigger: "high_press_vs_build_up",
+      status: outcome, outcome, steps: [{ result: "completed" }] } });
+  const regain = (decision, result) => period({ situation: "our_press_vs_opponent_build_up", status: "regain",
+    route: "high_press", evidence: { ownRegainTransition: {
+      basis: "authored_scenario_simulated_regain_not_observed", period: 1, route: "high_press",
+      eventCount: 1, decision, step: { result } } } });
+  const forward = regain("counterattack", "simulated_available");
+  const before = JSON.stringify(forward);
+  assert.equal(getTransitionReading(forward, 44), null);
+  assert.equal(getTransitionReading(forward, 45).reading.id, "v2_transition_window");
+  assert.equal(getTransitionReading(regain("retain", "retained"), 45).reading.id, "v2_transition_abort");
+  assert.equal(getTransitionReading(regain("counterattack", "retained"), 45), null);
+  assert.equal(getTransitionReading({ ...forward, segment: 2 }, 45), null);
+  assert.equal(getTransitionReading(loss("contained"), 45).reading.id, "v2_recovery_runs");
+  assert.equal(getTransitionReading(loss("counterattack"), 45).reading.id, "v2_counterpress_abort");
+  assert.equal(getTransitionReading(loss("regained"), 45), null);
+  assert.equal(getTransitionReading(period({ situation: "our_press_vs_opponent_build_up", status: "regain_lost",
+    evidence: { regainCounterpress: { status: "regain_lost" } } }), 45).reading.id, "v2_double_transition");
+  assert.equal(getTransitionReading(period({ situation: "our_press_vs_opponent_build_up", status: "regain" }), 45), null);
+  assert.equal(getTransitionReading(null, 45), null);
+  assert.equal(JSON.stringify(forward), before);
+});
+
+check("Fotballboka: gjenvinning krever registrert ballvinning uten nytt tap", () => {
+  const period = tacticalPhase => ({ segment: 1, range: { from: 23, to: 45 }, tacticalPhase });
+  const own = period({ situation: "our_press_vs_opponent_build_up", status: "regain",
+    steps: [{ result: "completed" }], evidence: {} });
+  const loss = period({ situation: "high_press_vs_build_up", status: "turnover",
+    transition: { situation: "turnover_to_defensive_transition", trigger: "high_press_vs_build_up",
+      status: "regained", outcome: "regained", steps: [{ result: "regained" }] } });
+  const before = JSON.stringify(own);
+  assert.equal(getRecoveryReading(own, 44), null);
+  assert.equal(getRecoveryReading(own, 45).reading.id, "v2_regain_control");
+  assert.equal(getRecoveryReading(loss, 45).reading.id, "v2_counterpress_roles");
+  assert.equal(getRecoveryReading(period({ ...own.tacticalPhase, status: "regain_lost" }), 45), null);
+  assert.equal(getRecoveryReading(period({ ...own.tacticalPhase, steps: [{ result: "failed" }] }), 45), null);
+  assert.equal(getRecoveryReading(period({ ...own.tacticalPhase, evidence: { ownRegainTransition: {} } }), 45), null);
+  assert.equal(getRecoveryReading(period({ ...loss.tacticalPhase, transition: { ...loss.tacticalPhase.transition, outcome: "counterattack" } }), 45), null);
+  assert.equal(getRecoveryReading(null, 45), null);
+  assert.equal(JSON.stringify(own), before);
 });
 
 console.log(`\nAlle ${checks.length} kampplansjekker besto (${plans.length} planer).`);
