@@ -1123,7 +1123,7 @@ test("Valgregister husker manuelle grep og gjenbruker innlært valg etter avspil
   expect(recorded.history.optionId).toBe(recorded.decision.optionId);
 
   await page.locator('.main-nav [data-tab-target="dashboard"]').click();
-  const register=page.locator("#officeCommand .manager-choice-register");
+  const register=page.locator("#managerChoiceRegisterHost .manager-choice-register");
   await register.locator(":scope > summary").click();
   const row=register.locator(".manager-choice-register-entry").first();
   await expect(row).toContainText("Læring · 1/3");
