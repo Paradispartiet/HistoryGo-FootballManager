@@ -1444,6 +1444,21 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
     {...v12Input,opponent:{...homeBrann,tacticalBehaviour:{...homeBrann.tacticalBehaviour,ownSecondBallSupport:{}}}},
     {...v12Input,planChanges:[{...leagueChange,evaluation:{...leagueChange.evaluation,status:"mixed_observed"}}]}
   ]) assert.equal(resolveHighPressBuildUp(input,{rng:()=>.01}).evidence.leagueDirectResponse,undefined);
+  // Ordinary match clock has at most four periods. A direct plan chosen at
+  // kickoff can be anticipated within this clock; a V11 switch cannot yet.
+  const kickoffPolicy=createLeaguePressEscapePolicy(homeBrann,nextPlan,nextPlan);
+  assert.equal(kickoffPolicy.directResponseVersion,1);
+  const kickoff={...directPilot,tacticSnapshot:nextPlan,activePlanSnapshot:nextPlan,
+    autonomousPlanScenario:kickoffPolicy,events:[{},{},{}],planChanges:[],
+    timeline:[{segment:0,tacticalPhase:leagueSuccess},{segment:1,tacticalPhase:leagueSuccess}]};
+  const kickoffResponse=resolveHighPressBuildUp(kickoff,{rng:()=>.01});
+  assert.deepEqual(kickoffResponse.evidence.leagueDirectResponse.observedSegments,[0,1]);
+  const kickoffClock=advanceMatchClock(kickoff);
+  assert.deepEqual(kickoffClock.timeline[2].tacticalPhase.evidence.leagueDirectResponse.observedSegments,[0,1]);
+  assert.equal(kickoffClock.planChanges.length,0);
+  assert.equal(finalizeMatchdaySession(kickoffClock).pressEscapeReview,undefined);
+  assert.equal(resolveHighPressBuildUp({...kickoff,tacticSnapshot:patient},{rng:()=>.01}).evidence.leagueDirectResponse,undefined);
+  assert.equal(resolveHighPressBuildUp({...kickoff,planChanges:[{toPlanId:"direct_second_balls"}]},{rng:()=>.01}).evidence.leagueDirectResponse,undefined);
   console.log("OK: V12 league route anticipation, same actors, single roll, causal boundary, replay and exclusions");
   console.log("OK: V11 league evaluation, limited evidence, replay, reporting and manual interruption");
   console.log("OK: home league pilot with Brann profile, actual match periods, reporting and manual precedence");
