@@ -1867,7 +1867,7 @@ export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan) {
       opponent.homeAway !== "home" || !opponent.matchId || !opponent.matchupStyles?.includes("high_press") ||
       opponent.tacticalBehaviour?.pressCoordination !== "collective" ||
       opponent.tacticalBehaviour?.passingLaneCover !== "central" ||
-      initialPlan?.id !== "patient_build_up" || nextPlan?.id !== "direct_second_balls") return null;
+      !["patient_build_up","direct_second_balls"].includes(initialPlan?.id) || nextPlan?.id !== "direct_second_balls") return null;
   return {basis:"league_home_press_escape", nextPlan, directResponseVersion:1};
 }
 
@@ -3571,7 +3571,8 @@ export function finalizeMatchdaySession(session) {
     // Planbyttene står for seg i rapporten: manageren skal kunne lese hva
     // omstillingen faktisk kostet og ga.
     planChanges: planChanges.map((change) => ({ ...change })),
-    ...(isLeaguePressEscapePolicy(session.autonomousPlanScenario) && leaguePressEscapeReview(planChanges)
+    ...(isLeaguePressEscapePolicy(session.autonomousPlanScenario) &&
+        session.tacticSnapshot?.id !== "direct_second_balls" && leaguePressEscapeReview(planChanges)
       ? {pressEscapeReview: leaguePressEscapeReview(planChanges)} : {}),
     opponentAdjustments: asArray(session.opponentAdjustments).map((entry) => ({ ...entry })),
     // Tidslinja: når målene falt, og hva stillingen var da.
