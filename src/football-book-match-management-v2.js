@@ -674,3 +674,15 @@ export function getLocalNumbersReading(period, visibleMinute) {
     attackers: corridor.scenarioAttackers, defenders: corridor.scenarioDefenders,
     state: corridor.state } : null;
 }
+
+// The press engine supplies this evidence only after an executed escape.
+// This is contextual reading, not an extra tactical effect or diagnosis.
+export function getPressCounterReading(options) {
+  const known = new Set(["third_man", "switch_play", "direct"]);
+  if (!Number.isInteger(options?.sourceSegment) || !known.has(options.observedRoute) ||
+      !Array.isArray(options.routes) || !options.routes.length ||
+      options.routes.some(route => !known.has(route))) return null;
+  return MATCH_MANAGEMENT_V2_CHAPTERS
+    .find(chapter => chapter.id === "v2_match_countermeasures")?.sourceDetails
+    .find(detail => detail.id === "v2_countermeasure_press") ?? null;
+}

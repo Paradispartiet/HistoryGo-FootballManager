@@ -1,5 +1,8 @@
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
+import { getRestDefenceReading } from "./football-book-rest-defence-reading.js";
+import { getSubstitutionReading } from "./football-book-substitution-reading.js";
 import { renderPressEscapeScenario } from "./football-press-escape-scenario.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
@@ -49,7 +52,7 @@ import {
   evaluateFormationMatchupVsOpponent
 } from "./football-matchday-engine.js";
 import { getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
-import { getOpponentResponseReading, getScorelineReading, getCapacityReading, getLocalNumbersReading } from "./football-book-match-management-v2.js";
+import { getOpponentResponseReading, getScorelineReading, getCapacityReading, getLocalNumbersReading, getPressCounterReading } from "./football-book-match-management-v2.js";
 import { getTransitionReading, getRecoveryReading } from "./football-book-transitions-v2.js";
 import {
   HISTORICAL_OPPONENT_PROFILES,
@@ -597,6 +600,7 @@ const state = {
   // (faser pre_match → event_1..3 → resolved med managerbeslutninger). Kun
   // UI/progresjon i localStorage – ingen serie, tabell, sesong eller livekamp.
   matchday: { lastMatch: null, session: null },
+  managerChoiceRegisters: {},
   // Mini Season v0.1: aktiv/fullført 5-kampers prøveperiode, eller null når
   // ingen prøveperiode er startet. Kun UI/progresjon i localStorage.
   miniSeason: null,
@@ -4557,7 +4561,24 @@ function startMatchdayKickoff() {
 // Ta et managergrep for gjeldende hendelse: vurder valget mot sesjonens
 // snapshots, lagre beslutningen med konsekvens, og gå videre til neste
 // hendelse — eller avslutt kampen og bygg sluttrapporten.
-function chooseMatchdayDecision(optionId) {
+function managerChoiceScope() {
+  return "league:" + (state.gameStartState?.activeLeagueSaveId || "legacy");
+}
+function currentChoiceRegister() {
+  return normalizeChoiceRegister(state.managerChoiceRegisters?.[managerChoiceScope()]);
+}
+function saveChoiceRegister(register) {
+  state.managerChoiceRegisters = { ...state.managerChoiceRegisters, [managerChoiceScope()]: register };
+}
+function tryAutomaticMatchdayChoice() {
+  if (!isLeagueModeActive() || document.querySelector('[data-tab-section="kamp"]')?.hidden !== false) return;
+  const session=state.matchday?.session, index=getSessionEventIndex(session);
+  if (!session || index===null || !session.timeline?.length ||
+      !Number.isFinite(session.liveMinute) || session.liveMinute<currentPeriodEndMinute(session)) return;
+  const action=choiceDecision(currentChoiceRegister(),session.events[index],visibleMatchGameState(session).state);
+  if(action.mode==="automatic") chooseMatchdayDecision(action.optionId,{automatic:true});
+}
+function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   ensureMatchdayState();
   // `let`: motstanderens tilpasning gir en NY sesjon (motorene muterer ikke),
   // og resten av funksjonen må jobbe videre på den.
@@ -4569,6 +4590,11 @@ function chooseMatchdayDecision(optionId) {
   }
 
   const event = session.events[eventIndex];
+  if (Number(session.liveMinute) < currentPeriodEndMinute(session)) return;
+  const standing = visibleMatchGameState(session).state;
+  const register = isLeagueModeActive() ? currentChoiceRegister() : null;
+  if (automatic && (!register || choiceDecision(register,event,standing).optionId !== optionId ||
+      choiceDecision(register,event,standing).mode !== "automatic")) return;
   const option = (event.options || []).find((candidate) => candidate.id === optionId);
 
   if (!option) {
@@ -4590,11 +4616,13 @@ function chooseMatchdayDecision(optionId) {
     return;
   }
 
+  if (register) saveChoiceRegister(recordChoice(register,{event,standing,optionId,matchId:session.id,eventIndex,automatic}));
+
   // Grepet inn i minuttloggen, så kampen leses som én sammenhengende fortelling.
   state.matchday.session = logMatchMoment(session, {
     type: "decision",
     side: "for",
-    detail: `Ditt grep: ${option.label}`
+    detail: `${automatic ? "Lagret managergrep" : "Ditt grep"}: ${option.label}`
   });
   session = state.matchday.session;
 
@@ -4605,6 +4633,7 @@ function chooseMatchdayDecision(optionId) {
     eventTitle: event.title,
     optionId: option.id,
     optionLabel: option.label,
+    choiceSource: automatic ? "automatic" : "manual",
     tone: resolution.tone,
     effects: resolution.effects,
     feedback: resolution.feedback,
@@ -4673,6 +4702,7 @@ function chooseMatchdayDecision(optionId) {
     const completedLeagueFixture = isLeagueModeActive() && state.leagueSeason?.status === "active"
       ? getNextLeagueOpponent(state.leagueSeason)
       : null;
+    if (register) saveChoiceRegister(completeChoiceMatch(currentChoiceRegister(),session.id));
     state.matchday.lastMatch = finalizeMatchdaySession(session);
     if (completedLeagueFixture) {
       state.matchday.lastMatch.leagueContext = {
@@ -5845,6 +5875,74 @@ function renderGameModeStatus(teamFit) {
   void teamFit;
 }
 
+function renderManagerChoiceRegister() {
+  // League Kontor redirects to Inbox; legacy office is moved into officeHelp.
+  // Mount directly on the real, navigable office surface.
+  const inbox=document.querySelector('[data-tab-section="inbox"]');
+  if(!inbox)return;
+  let host=document.getElementById("managerChoiceRegisterHost");
+  if(!host){
+    host=document.createElement("section");host.id="managerChoiceRegisterHost";
+    host.className="manager-surface";host.setAttribute("aria-label","Valgregister");
+  }
+  if(host.parentElement!==inbox)inbox.append(host);
+  host.replaceChildren();
+  host.hidden=!isLeagueModeActive()||(!isLeagueSeasonActive()&&!currentChoiceRegister().entries.length);
+  if(!host.hidden)appendManagerChoiceRegister(host);
+}
+function appendManagerChoiceRegister(parent) {
+  if(!isLeagueModeActive())return;
+  const r=currentChoiceRegister();
+  const panel=document.createElement("details");
+  panel.className="manager-choice-register";
+  panel.open=Boolean(state.managerChoiceRegisterOpen);
+  panel.addEventListener("toggle",()=>{if(panel.isConnected)state.managerChoiceRegisterOpen=panel.open;});
+  const summary=document.createElement("summary");
+  summary.textContent="Valgregister · "+r.entries.length+" lagrede situasjoner";
+  const info=document.createElement("p");
+  info.className="muted-text";
+  info.textContent="To valg, én senere repetisjon. Lagrede valg brukes i samme situasjon og stillingsstatus.";
+  const enable=document.createElement("label"),check=document.createElement("input");
+  check.type="checkbox";check.checked=r.enabled;
+  check.addEventListener("change",()=>{saveChoiceRegister({...currentChoiceRegister(),enabled:check.checked});renderApp();});
+  enable.append(check,document.createTextNode(" Bruk lagrede valg automatisk"));
+  panel.append(summary,info,enable);
+  for(const entry of [...r.entries].reverse()){
+    const row=document.createElement("div");
+    row.className="manager-choice-register-entry";
+    const title=document.createElement("strong");
+    const stateLabel={leading:"Leder",level:"Uavgjort",behind:"Ligger under"}[entry.standing]||"";
+    title.textContent=entry.title+" · "+stateLabel;
+    const status=document.createElement("p");
+    status.className="muted-text";
+    status.textContent=entry.manualOnly?"Manuelt":entry.manualCount===3?"Innlært · 3/3":
+      entry.manualCount===2?"Bekreftet · repetisjon "+Math.max(0,entry.reviewAfter-r.completed.length)+" kamper igjen":"Læring · 1/3";
+    const select=document.createElement("select");
+    select.setAttribute("aria-label","Lagret valg for "+title.textContent);
+    for(const option of entry.options){
+      const item=document.createElement("option");item.value=option.id;item.textContent=option.label;
+      select.append(item);
+    }
+    select.value=entry.optionId;
+    select.addEventListener("change",()=>{saveChoiceRegister(editChoice(currentChoiceRegister(),entry.key,{optionId:select.value}));renderApp();});
+    const manual=document.createElement("label"),manualCheck=document.createElement("input");
+    manualCheck.type="checkbox";manualCheck.checked=entry.manualOnly===true;
+    manualCheck.addEventListener("change",()=>{saveChoiceRegister(editChoice(currentChoiceRegister(),entry.key,{manualOnly:manualCheck.checked}));renderApp();});
+    manual.append(manualCheck,document.createTextNode(" Spør alltid manuelt"));
+    const history=document.createElement("details"),historyTitle=document.createElement("summary");
+    const records=r.history.filter(h=>h.key===entry.key);
+    historyTitle.textContent="Valghistorikk · "+records.length;
+    history.append(historyTitle);
+    for(const h of records.slice().reverse()){
+      const p=document.createElement("p");
+      p.textContent=(h.source==="automatic"?"Automatisk: ":"Manuelt: ")+h.optionLabel;
+      history.append(p);
+    }
+    row.append(title,status,select,manual,history);
+    panel.append(row);
+  }
+  parent.append(panel);
+}
 function renderOfficeScene(teamFit) {
   const container = elements.officeCommand;
   if (!container) return;
@@ -10619,6 +10717,24 @@ function appendTacticalPossessionLog(parent, decisions, heading, { latestOnly = 
   });
 }
 
+function appendRestDefenceBookReading(parent, chain) {
+  const reading = getRestDefenceReading(chain);
+  if (!reading) return;
+  const panel = document.createElement("details");
+  panel.className = "matchday-book-reading";
+  panel.dataset.restDefenceBookReading = reading.detail.id;
+  const summary = document.createElement("summary");
+  summary.textContent = "Fotballboka – restforsvar og dybdesikring";
+  const observation = document.createElement("p");
+  observation.className = "matchday-decision-feedback";
+  observation.textContent = reading.observation;
+  const explanation = document.createElement("p");
+  explanation.className = "matchday-decision-feedback";
+  explanation.textContent = reading.detail.text;
+  panel.append(summary, observation, explanation);
+  parent.append(panel);
+}
+
 function appendMatchdayDecisionLog(parent, decisions, heading) {
   if (!Array.isArray(decisions) || decisions.length === 0) {
     return;
@@ -10633,7 +10749,7 @@ function appendMatchdayDecisionLog(parent, decisions, heading) {
 
     const title = document.createElement("p");
     title.className = "matchday-decision-title";
-    title.textContent = `${decision.eventTitle}: ${decision.optionLabel}`;
+    title.textContent = `${decision.eventTitle}: ${decision.optionLabel}${decision.choiceSource === "automatic" ? " · lagret valg" : ""}`;
     entry.append(title);
 
     if (decision.feedback) {
@@ -10668,6 +10784,7 @@ function appendMatchdayDecisionLog(parent, decisions, heading) {
       entry.append(observation);
     }
 
+    appendRestDefenceBookReading(entry, decision.tacticalPossession);
     parent.append(entry);
   });
 }
@@ -11080,6 +11197,15 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
     }
   }
 
+  if (periodSeen && isLeagueModeActive()) {
+    const learning=choiceDecision(currentChoiceRegister(),event,visibleMatchGameState(session).state);
+    const status=document.createElement("p");status.className="muted-text";
+    status.dataset.choiceLearningStage=learning.stage;
+    status.textContent={first:"Nytt valg · lagres i Valgregisteret.",confirm:"Bekreft eller endre tidligere valg.",
+      review:"Senere repetisjon · siste ordinære spørsmål.",paused:"Automatikk er slått av.",
+      learned:"Innlært valg · brukes automatisk.",awaiting_review:"Bekreftet valg · brukes automatisk frem til repetisjon."}[learning.stage];
+    eventCard.append(status);
+  }
   const options = document.createElement("div");
   options.className = "matchday-decision-options";
   (event.options || []).forEach((option) => {
@@ -11151,6 +11277,32 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
       explanation.textContent = recovery.reading.text;
       panel.append(summary, context, explanation);
       contextualBookPanels.push({ panel, priority: 15 });
+    }
+  }
+  if (periodSeen) {
+    const pressReading = getPressCounterReading(getManagerPressCounterOptions(session));
+    if (pressReading) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.pressBookReading = pressReading.id;
+      const summary = document.createElement("summary");
+      summary.textContent = "Fotballboka – " + pressReading.title;
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = pressReading.text;
+      panel.append(summary, explanation);
+      contextualBookPanels.push({ panel, priority: 12 });
+    }
+    // The previous manager decision is a separate recorded sequence, not
+    // a claim about the current phase's physical geometry.
+    if (latestDecision && !getTransitionReading(session.timeline?.at(-1), Number(session.liveMinute))) {
+      const holder = document.createElement("div");
+      appendRestDefenceBookReading(holder, latestDecision.tacticalPossession);
+      const panel = holder.firstElementChild;
+      if (panel) {
+        panel.className = "matchday-decision-entry";
+        contextualBookPanels.push({ panel, priority: 18 });
+      }
     }
   }
   const continueHint = document.createElement("p");
@@ -11269,6 +11421,24 @@ function appendMatchPressCounter(parent, session, periodSeen) {
 // Hva motstanderen gjorde med kampen. Uten dette ser det ut som om planen din
 // «sluttet å virke» av seg selv.
 // Byttene i sluttrapporten: hva omstillingen kostet og ga, som planbyttene.
+function appendSubstitutionBookReading(parent, entry) {
+  const reading = getSubstitutionReading(entry);
+  if (!reading) return;
+  const panel = document.createElement("details");
+  panel.className = "matchday-book-reading";
+  panel.dataset.substitutionBookReading = reading.detail.id;
+  const heading = document.createElement("summary");
+  heading.textContent = "Fotballboka – spillerbytte og funksjon";
+  const observation = document.createElement("p");
+  observation.className = "matchday-decision-feedback";
+  observation.textContent = reading.observation;
+  const explanation = document.createElement("p");
+  explanation.className = "matchday-decision-feedback";
+  explanation.textContent = reading.detail.text;
+  panel.append(heading, observation, explanation);
+  parent.append(panel);
+}
+
 function appendSubstitutionLog(parent, lastMatch) {
   const subs = Array.isArray(lastMatch?.substitutions) ? lastMatch.substitutions : [];
   if (!subs.length) return;
@@ -11284,6 +11454,7 @@ function appendSubstitutionLog(parent, lastMatch) {
     detail.className = "matchday-decision-detail";
     detail.textContent = (entry.reasons || []).join(" ");
     item.append(title, detail);
+    appendSubstitutionBookReading(item, entry);
     parent.append(item);
   });
 }
@@ -12089,6 +12260,7 @@ function appendMatchSubstitutions(card, session) {
       log.append(item);
     });
     wrap.append(log);
+    appendSubstitutionBookReading(wrap, done.at(-1));
   }
 
   if (remaining <= 0) {
@@ -17292,6 +17464,7 @@ function renderApp() {
   renderInboxThreads();
   renderDepartments();
   renderOfficeScene(teamFit);
+  renderManagerChoiceRegister();
 
   // History Go-unlocks (v1): sted → person → ekspertise → program → badge → lagklasse.
   renderHistoryGoSyncStatus();
@@ -17319,6 +17492,7 @@ function renderApp() {
     state.modeEnvelope.sessions[state.modeEnvelope.activeMode] = captureModeSession(state);
     try { state.modeEnvelope = persistModeEnvelope(localStorage, state.modeEnvelope); } catch (_) { /* memory-only */ }
   }
+  queueMicrotask(tryAutomaticMatchdayChoice);
 }
 
 function bindEvents() {
@@ -18262,6 +18436,7 @@ function activateTab(target) {
   // forsvinner «Se kampanalyse» fra Neste handling-stripa. Stille persistens;
   // selve rerendret skjer der navigasjonen utløses (initTabs / handlinger).
   if (target === "kamp") {
+    queueMicrotask(tryAutomaticMatchdayChoice);
     markMatchReportSeen();
     if (!state.firstTimePlaythrough?.completed && state.matchday?.lastMatch) {
       state.firstTimePlaythrough = { ...normalizeFirstTimePlaythrough(state.firstTimePlaythrough), currentStep: "report" };

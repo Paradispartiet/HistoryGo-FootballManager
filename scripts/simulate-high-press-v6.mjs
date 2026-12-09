@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, sourcedReceivingSkillsForPlayer, createLineupSnapshot } from "../src/football-player-stats.js";
 import { resolveHighPressBuildUp, annotateHighPressBuildUpChances, highPressPhaseRoll }
   from "../src/football-matchday-high-press-v6.js";
-import { advanceMatchClock, applyMatchPlanChange, createLeaguePressEscapePolicy, finalizeMatchdaySession }
+import { advanceMatchClock, applyMatchPlanChange, createLeaguePressEscapePolicy, finalizeMatchdaySession, evaluateAutonomousPressEscapePlan }
   from "../src/football-matchday-engine.js";
 
 const highPress = {
@@ -1157,7 +1157,7 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   const blockedPatch = {...shapePatch, staticCoveredLanes:["central"]};
   const firstLoss = entry(0, run([], blockedPatch, .99, shapeFlag));
   const secondLoss = entry(1, run([firstLoss], blockedPatch, .99, shapeFlag));
-  const planInput = {...fixture([firstLoss,secondLoss], blockedPatch, shapeFlag), events:[{},{}],
+  const planInput = {...fixture([firstLoss,secondLoss], blockedPatch, shapeFlag), id:"v7-plan-replay-regression", events:[{},{}],
     activePlanSnapshot:plans.find(plan => plan.id === "patient_build_up"),
     autonomousPlanScenario:{basis:"authored_press_escape_plan", nextPlan}};
   const changedPlan = advanceMatchClock(planInput);
@@ -1176,6 +1176,164 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   const manual = {...planInput, planChanges:[{toPlanId:"patient_build_up"}]};
   assert.equal(advanceMatchClock(manual).selectedTacticId, "patient_build_up");
   console.log("OK: two blocked build-ups trigger one authored plan switch, manual choice takes precedence");
+  // V7: only completed direct outlets under the chosen plan count.
+  const autoChange = changedPlan.planChanges[0];
+  const observedOutcome = changedPlan.timeline[2].tacticalPhase.status;
+  assert.equal(autoChange.evaluation.status, "insufficient_evidence");
+  assert.deepEqual(autoChange.evaluation.observations, [{segment:2,outcome:observedOutcome}]);
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(planInput))).planChanges,
+    changedPlan.planChanges);
+  const longerInput = {...planInput, events:[{},{},{}]};
+  const firstObserved = advanceMatchClock(longerInput);
+  assert.equal(firstObserved.planChanges[0].evaluation.status, "pending");
+  const secondObserved = advanceMatchClock(firstObserved);
+  assert.equal(secondObserved.planChanges[0].evaluation.observations.length, 2);
+  assert.notEqual(secondObserved.planChanges[0].evaluation.status, "pending");
+  assert.deepEqual(secondObserved.timeline.slice(0,3), firstObserved.timeline);
+  const manualAfter = applyMatchPlanChange(firstObserved, plans.find(plan => plan.id === "patient_build_up"));
+  assert.equal(manualAfter.planChanges[0].evaluation.status, "interrupted");
+  assert.equal(manualAfter.activePlanSnapshot.id, "patient_build_up");
+  assert.deepEqual(advanceMatchClock(manualAfter).planChanges[0], manualAfter.planChanges[0]);
+
+  const direct = (segment,status,patch={}) => ({segment,tacticalPhase:{
+    situation:"high_press_vs_build_up",planId:"direct_second_balls",route:"direct_outlet",status,...patch}});
+  const evaluate = (a,b) => evaluateAutonomousPressEscapePlan(autoChange,[firstLoss,secondLoss,a,b]);
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(3,"breakthrough")).status,"improvement_observed");
+  assert.equal(evaluate(direct(2,"turnover"),direct(3,"turnover")).status,"no_improvement_observed");
+  assert.equal(evaluate(direct(2,"retained"),direct(3,"turnover")).status,"mixed_observed");
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(3,"breakthrough",{route:"third_man"})).status,"insufficient_evidence");
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(3,"breakthrough",{planId:"patient_build_up"})).status,"insufficient_evidence");
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(4,"breakthrough")).status,"insufficient_evidence");
+  assert.equal(evaluate(direct(2,"breakthrough"),direct(3,"unknown")).status,"insufficient_evidence");
+  assert.equal(evaluateAutonomousPressEscapePlan({toPlanId:"direct_second_balls"},[]),null);
+  assert.equal(evaluateAutonomousPressEscapePlan({...autoChange,trigger:{...autoChange.trigger,observedSegments:[0,2]}},[]),null);
+  console.log("OK: observed plan evaluation, limited sample, manual interruption and clock replay");
+
+  const supportPolicy = {
+    basis:"authored_second_ball_support",evidence:"supported",
+    passerId:"gk",forwardId:"st",landing:{x:60,y:34},
+    ballArrivalSeconds:2,opponentReadySeconds:4,
+    candidates:[
+      {playerId:"dm",origin:{x:35,y:34},speedMetersPerSecond:5,reactionSeconds:0},
+      {playerId:"cm",origin:{x:52,y:34},speedMetersPerSecond:5,reactionSeconds:0.2}
+    ]
+  };
+  const directInput = session({selectedTacticId:"direct_second_balls",
+    tacticSnapshot:{id:"direct_second_balls"},lineupSnapshot:meetingXI});
+  const supportInput = policy => ({...directInput,opponent:{...directInput.opponent,
+    tacticalBehaviour:{...directInput.opponent.tacticalBehaviour,ownSecondBallSupport:policy}}});
+  const baselineDirect = resolveHighPressBuildUp(directInput,{rng:()=>.01});
+  let supportDraws=0;
+  const supported = resolveHighPressBuildUp(supportInput(supportPolicy),{rng:()=>{supportDraws++;return .01;}});
+  assert.equal(supportDraws,1);
+  assert.equal(supported.evidence.secondBallSupport.selectedSupportId,"cm");
+  assert.equal(supported.evidence.secondBallSupport.baselineSupportId,"dm");
+  assert.deepEqual(supported.evidence.support.map(p=>p.playerId),["gk","st","cm"]);
+  assert.equal(supported.evidence.secondBallSupport.candidates[0].reason,"too_late");
+  assert.equal(supported.evidence.secondBallSupport.candidates[1].reason,"available");
+  assert.equal(supported.xgDeltaFor,baselineDirect.xgDeltaFor);
+  assert.equal(supported.xgDeltaAgainst,baselineDirect.xgDeltaAgainst);
+  const tooLate = resolveHighPressBuildUp(supportInput({...supportPolicy,opponentReadySeconds:1}),{rng:()=>.01});
+  assert.equal(tooLate.evidence.secondBallSupport.status,"no_supported_support");
+  assert.equal(tooLate.probability,baselineDirect.probability);
+  for(const patch of [
+    {evidence:"unknown"},{passerId:"cb"},{landing:{x:106,y:34}},
+    {candidates:[supportPolicy.candidates[0],supportPolicy.candidates[0]]},
+    {candidates:[{...supportPolicy.candidates[1],speedMetersPerSecond:Infinity}]},
+    {candidates:[{...supportPolicy.candidates[1],playerId:"absent"}]}
+  ]) assert.deepEqual(resolveHighPressBuildUp(supportInput({...supportPolicy,...patch}),{rng:()=>.01}),baselineDirect);
+  const supportReplay = JSON.parse(JSON.stringify(supportInput(supportPolicy)));
+  assert.deepEqual(resolveHighPressBuildUp(supportReplay,{rng:()=>.01}),supported);
+  assert.equal(resolveHighPressBuildUp(supportReplay,{rng:()=>.99}).status,"turnover");
+  assert.equal(advanceMatchClock(supportReplay).timeline[0].tacticalPhase.evidence.secondBallSupport.selectedSupportId,"cm");
+  console.log("OK: second-ball support arrival, late fallback, evidence and single execution roll");
+
+  const responsePolicy={...supportPolicy,opponentAdaptation:{
+    basis:"authored_second_ball_cover_response",evidence:"supported",advanceSeconds:2}};
+  const responseInput=(policy,history)=>({...supportInput(policy),timeline:history,
+    opponent:{...directInput.opponent,tacticalBehaviour:{
+      ...directInput.opponent.tacticalBehaviour,pressCoordination:"collective",ownSecondBallSupport:policy}}});
+  const responseRun=(policy,history,roll=.01)=>resolveHighPressBuildUp(responseInput(policy,history),{rng:()=>roll});
+  const successful=responseRun(responsePolicy,[]);
+  assert.equal(successful.status,"breakthrough");
+  assert.equal(successful.evidence.secondBallSupport.opponentAdaptation,undefined);
+  const completed=(segment,tacticalPhase)=>({segment,tacticalPhase});
+  const repeated=[completed(0,successful),completed(1,successful)];
+  const adapted=responseRun(responsePolicy,repeated);
+  assert.deepEqual(adapted.evidence.secondBallSupport.opponentAdaptation,{
+    basis:"simulated_repeated_direct_outlet_cover",observedSegments:[0,1],
+    previousReadySeconds:4,readySeconds:2,advanceSeconds:2,
+    status:"closed_window",previousSupportId:"cm"});
+  assert.equal(adapted.evidence.secondBallSupport.selectedSupportId,null);
+  assert.ok(adapted.probability<successful.probability);
+  assert.equal(adapted.xgDeltaFor,successful.xgDeltaFor);
+  assert.equal(adapted.xgDeltaAgainst,successful.xgDeltaAgainst);
+  const partial=responseRun({...responsePolicy,opponentAdaptation:{...responsePolicy.opponentAdaptation,advanceSeconds:1}},repeated);
+  assert.equal(partial.evidence.secondBallSupport.opponentAdaptation.status,"window_remains");
+  assert.equal(partial.evidence.secondBallSupport.selectedSupportId,"cm");
+  assert.equal(partial.probability,successful.probability);
+  const beforeResponse=responseRun({...responsePolicy,opponentAdaptation:undefined},repeated);
+  for(const history of [[],repeated.slice(0,1),
+    [repeated[0],completed(1,{...successful,status:"turnover"})],
+    [repeated[0],completed(1,{...successful,planId:"patient_build_up"})],
+    [repeated[0],completed(3,successful)],
+    [repeated[0],completed(1,{...successful,evidence:{...successful.evidence,
+      secondBallSupport:{...successful.evidence.secondBallSupport,candidates:{}}}})]
+  ]) assert.deepEqual(responseRun(responsePolicy,history),beforeResponse);
+  for(const advanceSeconds of [0,3,Infinity]) assert.deepEqual(responseRun({
+    ...responsePolicy,opponentAdaptation:{...responsePolicy.opponentAdaptation,advanceSeconds}},repeated),beforeResponse);
+  assert.equal(responseRun({...responsePolicy,landing:{x:61,y:34}},repeated)
+    .evidence.secondBallSupport.opponentAdaptation,undefined);
+  let responseDraws=0;
+  const replay=JSON.parse(JSON.stringify(responseInput(responsePolicy,repeated)));
+  assert.deepEqual(resolveHighPressBuildUp(replay,{rng:()=>{responseDraws++;return .01}}),adapted);
+  assert.equal(responseDraws,1);
+  assert.match(responseRun(responsePolicy,repeated,.99).cause,/nedfallsrommet/);
+  const clockResponse=advanceMatchClock({...replay,events:[{},{}]}).timeline[2];
+  assert.deepEqual(clockResponse.tacticalPhase.evidence.secondBallSupport.opponentAdaptation,
+    adapted.evidence.secondBallSupport.opponentAdaptation);
+  console.log("OK: opponent anticipates repeated successful direct outlets, bounded cover and clock replay");
+
+  // V10: an actual adapted loss is required, and the original plan needs
+  // a current, supported central window rather than an assumed open lane.
+  const returnHistory=[firstLoss,secondLoss,entry(2,successful),entry(3,successful)];
+  const adaptedLoss=responseRun(responsePolicy,returnHistory,.99);
+  assert.equal(adaptedLoss.evidence.secondBallSupport.opponentAdaptation.status,"closed_window");
+  returnHistory.push(entry(4,adaptedLoss));
+  const originalPlan=plans.find(p=>p.id==="patient_build_up");
+  const centralAlternatives=shapeFirst.evidence.meetingForward.alternatives;
+  const returnCue={basis:"authored_scenario",evidence:"supported",period:5,
+    planId:"patient_build_up",carrierId:shapeFirst.evidence.meetingForward.forwardId,
+    orientation:"forward",pressure:"light",releaseSeconds:1,
+    windows:centralAlternatives.map(a=>({choice:a.choice,receiverId:a.receiverId,
+      lane:a.choice==="central_layoff"?"open":"covered",arrivalSeconds:2,deadlineSeconds:4}))};
+  const returnInput={...planInput,...shapeFlag,events:[{},{},{},{},{},{}],timeline:returnHistory,
+    selectedTacticId:nextPlan.id,activePlanSnapshot:nextPlan,
+    planChanges:[{...autoChange,evaluation:evaluateAutonomousPressEscapePlan(autoChange,returnHistory)}],
+    autonomousPlanScenario:{...planInput.autonomousPlanScenario,
+      returnPolicy:{basis:"authored_controlled_build_up_return",returnPlan:originalPlan}},
+    opponent:{...planInput.opponent,tacticalBehaviour:{...planInput.opponent.tacticalBehaviour,
+      ownOpponentReaction:undefined,ownSpaceChoice:returnCue,ownSecondBallSupport:responsePolicy}}};
+  const returned=advanceMatchClock(returnInput);
+  assert.equal(returned.activePlanSnapshot.id,"patient_build_up");
+  assert.equal(returned.planChanges.length,2);
+  assert.equal(returned.planChanges[1].trigger.basis,"adapted_direct_outlet_and_reopened_central_window");
+  assert.equal(returned.planChanges[1].trigger.preview.choice,"central_layoff");
+  assert.deepEqual(returned.timeline.slice(0,5),returnHistory);
+  assert.equal(returned.timeline[5].tacticalPhase.evidence.meetingForward.spatialChoice.selectedChoice,"central_layoff");
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(returnInput))).planChanges,returned.planChanges);
+  assert.equal(advanceMatchClock(returned).planChanges.length,2);
+  const returnWithCue=cue=>({...returnInput,opponent:{...returnInput.opponent,tacticalBehaviour:{
+    ...returnInput.opponent.tacticalBehaviour,ownSpaceChoice:cue}}});
+  for(const input of [
+    {...returnInput,autonomousPlanScenario:{...returnInput.autonomousPlanScenario,returnPolicy:undefined}},
+    {...returnInput,planChanges:[...returnInput.planChanges,{toPlanId:"direct_second_balls"}]},
+    {...returnInput,timeline:[...returnHistory.slice(0,4),entry(4,{...adaptedLoss,status:"breakthrough"})]},
+    returnWithCue(undefined),returnWithCue({...returnCue,period:4}),
+    returnWithCue({...returnCue,windows:returnCue.windows.map(w=>({...w,lane:"covered"}))})
+  ]) assert.equal(advanceMatchClock(input).activePlanSnapshot.id,"direct_second_balls");
+  console.log("OK: controlled return after adapted loss, current central window, manual precedence and save replay");
+
   const homeBrann = {...brannOpponent, isClubProfile:true, homeAway:"home", matchId:"league-brann-home"};
   const patient = planInput.activePlanSnapshot;
   const policy = createLeaguePressEscapePolicy(homeBrann, patient, nextPlan);
@@ -1218,6 +1376,33 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.match(finalizeMatchdaySession(roseResult).planChanges[0].feedback, /mot Rosenborg under samordnet press/);
   const legacyPilot = {...second, autonomousPlanScenario:{...policy, basis:"league_brann_home_press_escape"}};
   assert.equal(advanceMatchClock(legacyPilot).planChanges[0].trigger.basis, "repeated_league_build_up_losses");
+  assert.equal(third.planChanges[0].evaluation.status,"insufficient_evidence");
+  assert.equal(third.planChanges[0].evaluation.observations.length,1);
+  assert.match(finalizeMatchdaySession(third).pressEscapeReview,/For få sammenlignbare/);
+  assert.equal(roseResult.planChanges[0].evaluation.status,"insufficient_evidence");
+  assert.match(finalizeMatchdaySession(roseResult).pressEscapeReview,/simulerte utfall/);
+  const leagueLong = {...ordinary,events:[{},{},{}]};
+  const leaguePending = advanceMatchClock(advanceMatchClock(advanceMatchClock(leagueLong)));
+  assert.equal(leaguePending.planChanges[0].evaluation.status,"pending");
+  const leagueFinal = advanceMatchClock(leaguePending);
+  const leagueEvaluation = leagueFinal.planChanges[0].evaluation;
+  assert.equal(leagueEvaluation.observations.length,2);
+  assert.notEqual(leagueEvaluation.status,"pending");
+  assert.deepEqual(leagueEvaluation,evaluateAutonomousPressEscapePlan(leagueFinal.planChanges[0],leagueFinal.timeline,true));
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(leaguePending))).planChanges,leagueFinal.planChanges);
+  assert.deepEqual(advanceMatchClock(leagueFinal),leagueFinal);
+  assert.equal(leagueFinal.planChanges.length,1);
+  assert.match(finalizeMatchdaySession(leagueFinal).pressEscapeReview,/ikke en måling av vunne andreballer/);
+  const leagueInterrupted = applyMatchPlanChange(leaguePending,patient);
+  assert.equal(leagueInterrupted.planChanges[0].evaluation.status,"interrupted");
+  assert.deepEqual(advanceMatchClock(leagueInterrupted).planChanges[0],leagueInterrupted.planChanges[0]);
+  assert.match(finalizeMatchdaySession(advanceMatchClock(leagueInterrupted)).pressEscapeReview,/avbrutt/);
+  const leagueEval = (a,b) => evaluateAutonomousPressEscapePlan(leagueFinal.planChanges[0],[...second.timeline,a,b]);
+  assert.equal(leagueEval(direct(2,"breakthrough"),direct(3,"retained")).status,"improvement_observed");
+  assert.equal(leagueEval(direct(2,"turnover"),direct(3,"turnover")).status,"no_improvement_observed");
+  assert.equal(leagueEval(direct(2,"retained"),direct(3,"turnover")).status,"mixed_observed");
+  assert.equal(leagueEval(direct(2,"breakthrough"),direct(3,"breakthrough",{route:"third_man"})).status,"insufficient_evidence");
+  console.log("OK: V11 league evaluation, limited evidence, replay, reporting and manual interruption");
   console.log("OK: home league pilot with Brann profile, actual match periods, reporting and manual precedence");
 
 

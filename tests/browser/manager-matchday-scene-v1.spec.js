@@ -1100,3 +1100,81 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
   await expect(reading.locator("p")).toBeHidden();
   await expectNoHorizontalOverflow(page);
 });
+
+
+test("Valgregister husker manuelle grep og gjenbruker innlært valg etter avspilling", async ({ page }) => {
+  test.setTimeout(90000);
+  await prepareAndOpenPreMatch(page);
+  await page.clock.install();
+  await page.locator("#matchdayCommand .matchday-scene-action").click();
+  const result=page.locator("#matchdayResult");
+  await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  await expect(result.locator("[data-choice-learning-stage]")).toHaveAttribute("data-choice-learning-stage","first");
+  await result.locator(".matchday-event-card .matchday-decision-button").first().click();
+  await result.getByRole("button",{name:"Pause",exact:true}).click();
+  const scope="league:matchday_scene_v1";
+  const recorded=await page.evaluate(scope=>{
+    const envelope=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1"));
+    const league=envelope.sessions.league, r=league.managerChoiceRegisters[scope];
+    const session=league.matchday.session,decision=session.decisions[0];
+    const history=r.history.find(h=>h.encounterId===JSON.stringify([session.id,0]));
+    return {entry:r.entries.find(e=>e.key===history?.key),history,decision};
+  },scope);
+  expect(recorded.entry.manualCount).toBe(1);
+  expect(recorded.history.source).toBe("manual");
+  expect(recorded.history.optionId).toBe(recorded.decision.optionId);
+
+  await page.locator('.main-nav [data-tab-target="dashboard"]').click();
+  await expect(page.locator('[data-tab-section="inbox"]')).toBeVisible();
+  const register=page.locator("#managerChoiceRegisterHost .manager-choice-register");
+  await expect(register.locator(":scope > summary")).toBeVisible();
+  await register.locator(":scope > summary").click();
+  const row=register.locator(".manager-choice-register-entry").filter({hasText:recorded.entry.title});
+  await expect(row).toContainText("Læring · 1/3");
+  const alternative=recorded.entry.options.find(o=>o.id!==recorded.entry.optionId);
+  await row.locator("select").selectOption(alternative.id);
+  await expect(row.locator("select")).toHaveValue(alternative.id);
+  await row.getByLabel("Spør alltid manuelt").check();
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  await page.locator('.main-nav [data-tab-target="dashboard"]').click();
+  await expect(page.locator('[data-tab-section="inbox"]')).toBeVisible();
+  if(!await register.locator(":scope > summary").evaluate(el=>el.parentElement.open)) {
+    await register.locator(":scope > summary").click();
+  }
+  await expect(row.locator("select")).toHaveValue(alternative.id);
+  await expect(row.getByLabel("Spør alltid manuelt")).toBeChecked();
+
+  // Fixture: the next event was previously learned in this save. Seed all
+  // three scoreline contexts; the actual revealed score selects the record.
+  const learned=await page.evaluate(scope=>{
+    const key="hgfm.modeSessions.v1", envelope=JSON.parse(localStorage.getItem(key));
+    const league=envelope.sessions.league, session=league.matchday.session;
+    const index=Number(session.phase.split("_")[1])-1, event=session.events[index];
+    const option=event.options.at(-1), r=league.managerChoiceRegisters[scope];
+    for(const standing of ["leading","level","behind"]){
+      const id=JSON.stringify([event.id,standing,event.options.map(o=>o.id).sort()]);
+      r.entries=r.entries.filter(e=>e.key!==id);
+      r.entries.push({key:id,eventId:event.id,title:event.title,standing,
+        options:event.options.map(o=>({id:o.id,label:o.label})),optionId:option.id,
+        manualCount:3,reviewAfter:0,manualOnly:false});
+    }
+    const period=session.timeline.at(-1);
+    session.liveMinute=period.range.from-1;
+    localStorage.setItem(key,JSON.stringify(envelope));
+    localStorage.setItem("hgfm.matchday.v1",JSON.stringify(league.matchday));
+    return {index,optionId:option.id,count:session.decisions.length};
+  },scope);
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  await openMatchday(page);
+  await expect(result.locator(".matchday-event-card .matchday-decision-button").first()).toBeDisabled();
+  const before=await page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.matchday.session.decisions.length);
+  expect(before).toBe(learned.count);
+  await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  await expect.poll(async()=>page.evaluate(scope=>{
+    const league=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league;
+    return league.managerChoiceRegisters[scope].history.at(-1);
+  },scope)).toMatchObject({source:"automatic",eventIndex:learned.index,optionId:learned.optionId});
+  await expect(result.getByRole("complementary",{name:"Siste managergrep"})).toBeVisible();
+});
