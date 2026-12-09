@@ -1,4 +1,4 @@
-import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice } from "./football-manager-choice-register.js";
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
 import { getRestDefenceReading } from "./football-book-rest-defence-reading.js";
@@ -4578,6 +4578,23 @@ function tryAutomaticMatchdayChoice() {
   const action=choiceDecision(currentChoiceRegister(),session.events[index],visibleMatchGameState(session).state);
   if(action.mode==="automatic") chooseMatchdayDecision(action.optionId,{automatic:true});
 }
+function pendingPlanPreference(session,index) {
+  const pending=session?.managerPlanPreference;
+  return pending?.index===index?pending:null;
+}
+function planPreferenceContext(session,index) {
+  if(!isLeagueModeActive()||index===null||!session.timeline?.length||
+    !Number.isFinite(session.liveMinute)||session.liveMinute<currentPeriodEndMinute(session))return null;
+  return planChoiceEvent(session,state.tactics,index);
+}
+function rememberPlanPreference(session,planId) {
+  const index=getSessionEventIndex(session);
+  const pending=pendingPlanPreference(session,index);
+  const event=pending?.event||planPreferenceContext(session,index);
+  if(!event?.options.some(o=>o.id===planId))return session;
+  return {...session,managerPlanPreference:{index,event,optionId:planId,
+    standing:pending?.standing||visibleMatchGameState(session).state}};
+}
 function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   ensureMatchdayState();
   // `let`: motstanderens tilpasning gir en NY sesjon (motorene muterer ikke),
@@ -4601,6 +4618,25 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
     return;
   }
 
+  // Apply a learned optional plan only when advancing from the visible pause.
+  // A manual or engine-triggered plan change in this phase always wins.
+  let planPreference=null;
+  if(register){
+    const pending=pendingPlanPreference(session,eventIndex);
+    if(pending)planPreference={...pending,automatic:false};
+    else if(!(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
+      const context=planPreferenceContext(session,eventIndex);
+      const learned=context?choiceDecision(register,context,standing):null;
+      if(learned?.mode==="automatic"){
+        const active=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;
+        const next=learned.optionId===active?session:applyManagerPlanChoice(session,learned.optionId);
+        if(learned.optionId===active||next!==session){
+          session=next;
+          planPreference={event:context,optionId:learned.optionId,standing,automatic:true};
+        }
+      }
+    }
+  }
   let matchJustFinished = false;
   let startNextPeriodPlayback = false;
   const resolution = resolveMatchdayDecision({
@@ -4616,7 +4652,19 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
     return;
   }
 
-  if (register) saveChoiceRegister(recordChoice(register,{event,standing,optionId,matchId:session.id,eventIndex,automatic}));
+  if (register) {
+    let updated=register;
+    if(planPreference){
+      updated=recordChoice(updated,{event:planPreference.event,standing:planPreference.standing,
+        optionId:planPreference.optionId,matchId:session.id,eventIndex,automatic:planPreference.automatic,domain:"plan"});
+      if(planPreference.automatic)state.selectedTacticId=session.activePlanSnapshot?.id||state.selectedTacticId;
+    }
+    saveChoiceRegister(recordChoice(updated,{event,standing,optionId,matchId:session.id,eventIndex,automatic}));
+  }
+  if(session.managerPlanPreference) {
+    const {managerPlanPreference,...cleanSession}=session;
+    session=cleanSession;
+  }
 
   // Grepet inn i minuttloggen, så kampen leses som én sammenhengende fortelling.
   state.matchday.session = logMatchMoment(session, {
@@ -12040,6 +12088,28 @@ function appendMatchPlanSwitcher(card, session, periodSeen = false) {
     : "";
   lead.textContent = `${currentPlan?.intent ? currentPlan.intent + " " : ""}${matchupNote} Et bytte koster omstilling – laget må finne formen på nytt.`.trim();
   wrap.append(lead);
+  if (periodSeen && isLeagueModeActive()) {
+    const index=getSessionEventIndex(session);
+    const pending=pendingPlanPreference(session,index);
+    const context=pending?.event||planPreferenceContext(session,index);
+    if(context){
+      const learning=choiceDecision(currentChoiceRegister(),context,pending?.standing||visibleMatchGameState(session).state);
+      const note=document.createElement("p");note.className="muted-text";
+      note.textContent=pending?"Kampplanvalg registrert for denne pausen.":learning.mode==="automatic"?
+        "Lagret kampplanvalg brukes når du går videre, med mindre du velger selv.":
+        learning.stage==="review"?"Senere repetisjon: bekreft eller endre kampplanen hvis du ønsker.":"Velg ny kampplan eller registrer at du vil beholde den.";
+      const keep=document.createElement("button");keep.type="button";keep.className="matchday-decision-button";
+      keep.textContent="Behold kampplanen · husk valget";
+      keep.addEventListener("click",()=>{
+        const live=state.matchday?.session;
+        if(!live||getSessionEventIndex(live)!==index||Number(live.liveMinute)<currentPeriodEndMinute(live))return;
+        const active=live.activePlanSnapshot?.id||live.tacticSnapshot?.id||live.selectedTacticId;
+        state.matchday.session=rememberPlanPreference(live,active);
+        saveMatchdayState();renderApp();
+      });
+      wrap.append(note,keep);
+    }
+  }
   if (periodSeen) appendMatchMarkingControl(wrap, session);
 
   // Explain the actual football: four linked moves, opponent counter, our reply.
@@ -12361,11 +12431,10 @@ function makeSubstitution(outPlayerId, inPlayerId) {
 }
 
 // Utfør planbyttet på den aktive kampsesjonen.
-function switchMatchPlanDuringMatch(planId) {
-  const session = state.matchday?.session;
-  if (!session || session.phase === "resolved") return;
+function applyManagerPlanChoice(session,planId) {
+  if (!session || session.phase === "resolved") return session;
   const plan = (Array.isArray(state.tactics) ? state.tactics : []).find((item) => item.id === planId);
-  if (!plan) return;
+  if (!plan) return session;
   // Compare exactly the same XI and roles under the old and proposed tactic.
   // This prevents the next match period from using the old plan's press,
   // width, depth, build-up, balance and rest-defence scores.
@@ -12378,8 +12447,14 @@ function switchMatchPlanDuringMatch(planId) {
     opponent: session.opponent, currentTeamFit, nextTeamFit, currentPlanData,
     players: state.players, roles: state.roles
   });
-  if (next === session) return;
-  state.matchday.session = next;
+  return next;
+}
+function switchMatchPlanDuringMatch(planId) {
+  const session=state.matchday?.session;
+  const next=applyManagerPlanChoice(session,planId);
+  if (!next || next === session) return;
+  const remembered=rememberPlanPreference(session,planId);
+  state.matchday.session = remembered.managerPlanPreference?{...next,managerPlanPreference:remembered.managerPlanPreference}:next;
   // Kampplanen utenfor kampen følger med, slik at neste kamp starter der du
   // faktisk endte opp — ikke på planen du forlot. Valget lagres av
   // modus-sesjonen i renderApp, som all annen oppsettstate.
