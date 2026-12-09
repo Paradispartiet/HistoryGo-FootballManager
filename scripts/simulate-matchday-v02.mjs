@@ -1,4 +1,4 @@
-import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent } from "../src/football-manager-choice-register.js";
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "../src/football-manager-choice-register.js";
 // scripts/simulate-matchday-v02.mjs
 //
 // Read-only simulering av Kampdag v0.2 (src/football-matchday-engine.js).
@@ -965,6 +965,21 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   r=recordChoice(r,{event,standing:"level",optionId:"p2",matchId:"m2",eventIndex:0,domain:"substitution:s1"});
   check("bytteregister gjenbruker bekreftet spiller",choiceDecision(r,event,"level").optionId==="p2");
   check("bytteregister avviser feil automatisk spiller",JSON.stringify(recordChoice(r,{event,standing:"level",optionId:"p3",matchId:"m3",eventIndex:0,domain:"substitution:s1",automatic:true}))===JSON.stringify(r));
+}
+{
+  const focuses=[{id:"pressing",name:"Press"},{id:"build_up",name:"Oppbygging"}];
+  const context={formationId:"433",planId:"a",opponent:{isClubProfile:true,homeAway:"home",matchupStyles:["high_press"]},programId:"p",weakness:"balanceScore",fatigueBand:1};
+  const event=trainingFocusChoiceEvent(context,focuses);
+  check("treningsregister har gyldige fokus",event?.options.length===2);
+  check("treningsregister avviser ukjent motstander",trainingFocusChoiceEvent({...context,opponent:{...context.opponent,isClubProfile:false}},focuses)===null);
+  check("treningsregister skiller hjemme og borte",event.id!==trainingFocusChoiceEvent({...context,opponent:{...context.opponent,homeAway:"away"}},focuses).id);
+  check("treningsregister skiller treningsprogram",event.id!==trainingFocusChoiceEvent({...context,programId:"q"},focuses).id);
+  check("treningsregister skiller belastning",event.id!==trainingFocusChoiceEvent({...context,fatigueBand:2},focuses).id);
+  check("treningsregister skiller svakhet",event.id!==trainingFocusChoiceEvent({...context,weakness:"pressScore"},focuses).id);
+  let r=recordChoice(null,{event,standing:"level",optionId:"pressing",matchId:"m1",eventIndex:0,domain:"training_focus"});
+  r=recordChoice(r,{event,standing:"level",optionId:"build_up",matchId:"m2",eventIndex:0,domain:"training_focus"});
+  check("treningsregister husker bekreftet fokus",choiceDecision(r,event,"level").optionId==="build_up");
+  check("treningsregister teller ikke samme kamp to ganger",recordChoice(r,{event,standing:"level",optionId:"build_up",matchId:"m2",eventIndex:0,domain:"training_focus",automatic:true}).history.length===2);
 }
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
 process.exit(failures === 0 ? 0 : 1);
