@@ -1,0 +1,227 @@
+{
+  "purpose": "Research snapshot only; not a runtime roster or replacement for the historical player pool.",
+  "clubId": "rosenborg",
+  "observedOn": "2026-12-09",
+  "source": "https://www.rbk.no/lag",
+  "scope": "Listed men's A-team, excluding separately listed loans. Broad group is not a verified precise position.",
+  "corroboratingMatchSources": [
+    "https://www.rbk.no/nyheter/deilig-lagseier-mot-rivalene",
+    "https://www.rbk.no/nyheter/chiakha-dobbel-i-ny-malfest-pa-lerkendal"
+  ],
+  "players": [
+    {
+      "number": 1,
+      "name": "Leopold Wahlstedt",
+      "group": "GK",
+      "catalogueId": "leopold_wahlstedt",
+      "initialReview": "missing_club_affiliation"
+    },
+    {
+      "number": 12,
+      "name": "Rasmus Semundseth Sandberg",
+      "group": "GK",
+      "catalogueId": "rasmus_sandberg",
+      "initialReview": "missing_club_affiliation"
+    },
+    {
+      "number": 24,
+      "name": "Haakon Ingdal Sørum",
+      "group": "GK",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 3,
+      "name": "Tobias Solheim Dahl",
+      "group": "DEF",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 4,
+      "name": "Mikkel Konradsen Ceide",
+      "group": "DEF",
+      "catalogueId": "mikkel_konradsen_ceide",
+      "initialReview": "existing_club_affiliation"
+    },
+    {
+      "number": 5,
+      "name": "Håkon Singsdal Volden",
+      "group": "DEF",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 15,
+      "name": "Jonas Mortensen",
+      "group": "DEF",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 16,
+      "name": "Aslak Fonn Witry",
+      "group": "DEF",
+      "catalogueId": "aslak_fonn_witry",
+      "initialReview": "existing_club_affiliation"
+    },
+    {
+      "number": 19,
+      "name": "Adrian Pereira",
+      "group": "DEF",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 21,
+      "name": "Tomás Nemcík",
+      "group": "DEF",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 22,
+      "name": "Jonas Svensson",
+      "group": "DEF",
+      "catalogueId": "jonas_svensson",
+      "initialReview": "existing_club_affiliation"
+    },
+    {
+      "number": 23,
+      "name": "Mark Mampassi",
+      "group": "DEF",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 6,
+      "name": "Mathias Kjølø",
+      "group": "MID",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 7,
+      "name": "Simen Bolkan Nordli",
+      "group": "MID",
+      "catalogueId": "simen_bolkan_nordli",
+      "initialReview": "missing_club_affiliation"
+    },
+    {
+      "number": 8,
+      "name": "Iver Fossum",
+      "group": "MID",
+      "catalogueId": "iver_fossum",
+      "initialReview": "missing_club_affiliation"
+    },
+    {
+      "number": 10,
+      "name": "Ole Selnæs",
+      "group": "MID",
+      "catalogueId": "ole_selnaes",
+      "initialReview": "existing_club_affiliation"
+    },
+    {
+      "number": 17,
+      "name": "Mads Bomholt",
+      "group": "MID",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 20,
+      "name": "Aleksander Borgersen",
+      "group": "MID",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 25,
+      "name": "Johan Bakke",
+      "group": "MID",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 28,
+      "name": "Elias Vullum Slørdal",
+      "group": "MID",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 9,
+      "name": "Dino Islamovic",
+      "group": "ATT",
+      "catalogueId": "dino_islamovic",
+      "initialReview": "existing_club_affiliation"
+    },
+    {
+      "number": 11,
+      "name": "Noah Sahsah",
+      "group": "ATT",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 14,
+      "name": "Jesper Reitan-Sunde",
+      "group": "ATT",
+      "catalogueId": "jesper_reitan_sunde",
+      "initialReview": "existing_club_affiliation"
+    },
+    {
+      "number": 18,
+      "name": "Amin Chiakha",
+      "group": "ATT",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 27,
+      "name": "Daniel Thorstensen",
+      "group": "ATT",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 29,
+      "name": "Dávid Duris",
+      "group": "ATT",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 30,
+      "name": "Maciej Soboczynski",
+      "group": "ATT",
+      "catalogueId": null,
+      "initialReview": "identity_research_required"
+    },
+    {
+      "number": 35,
+      "name": "Emil Konradsen Ceide",
+      "group": "ATT",
+      "catalogueId": "emil_konradsen_ceide",
+      "initialReview": "existing_club_affiliation"
+    }
+  ],
+  "research": [
+    {
+      "number": 6,
+      "source": "https://www.rbk.no/nyheter/kjolo-er-rosenborg-spiller",
+      "evidence": "Player self-description: extensive running, team-oriented contribution, can use both feet. Candidate work_rate and teamwork; precise role and canonical identity still need review.",
+      "candidateStrengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "status": "not_imported"
+    },
+    {
+      "number": 4,
+      "source": "https://statfinch.com/Eliteserien/2026/player/1050304/mikkel-konradsen-ceide",
+      "evidence": "Season duel win rate reported as 63.4%, 88th percentile among 108 defenders. Candidate evidence for duels; validate sample and provider before mapping.",
+      "status": "not_imported"
+    }
+  ]
+}
