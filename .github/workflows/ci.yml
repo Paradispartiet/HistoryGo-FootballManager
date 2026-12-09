@@ -88,6 +88,8 @@ jobs:
           npm run audit:product-status
           npm run audit:clubs
           npm run audit:club-heritage
+          node scripts/migrate-rosenborg-roster-affiliations.mjs
+          node scripts/audit-eliteserien-player-depth.mjs
           npm run audit:import-club-heritage
           npm run audit:nff-squad
           node scripts/sync-club-affiliations.mjs
