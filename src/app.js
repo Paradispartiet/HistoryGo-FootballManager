@@ -10976,6 +10976,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   }
 
   const event = session.events[eventIndex];
+  const contextualBookPanels = [];
 
   // Har motstanderen justert seg, er det den viktigste nye opplysningen i
   // kampen: planen din måles nå mot noe annet enn den gjorde ved avspark.
@@ -11000,7 +11001,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
         explanation.className = "matchday-decision-feedback";
         explanation.textContent = reading.text;
         panel.append(summary, explanation);
-        card.append(panel);
+        contextualBookPanels.push({ panel, priority: 50 });
       }
     }
   }
@@ -11025,7 +11026,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
       explanation.className = "matchday-decision-feedback";
       explanation.textContent = local.reading.text;
       panel.append(summary, context, explanation);
-      card.append(panel);
+      contextualBookPanels.push({ panel, priority: 20 });
     }
   }
 
@@ -11075,7 +11076,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
       explanation.className = "matchday-decision-feedback";
       explanation.textContent = reading.text;
       panel.append(summary, explanation);
-      eventCard.append(panel);
+      contextualBookPanels.push({ panel, priority: 60 });
     }
   }
 
@@ -11113,7 +11114,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
       explanation.className = "matchday-decision-feedback";
       explanation.textContent = capacity.reading.text;
       panel.append(summary, context, explanation);
-      card.append(panel);
+      contextualBookPanels.push({ panel, priority: 30 });
     }
   }
   if (periodSeen) {
@@ -11131,7 +11132,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
       explanation.className = "matchday-decision-feedback";
       explanation.textContent = transition.reading.text;
       panel.append(summary, context, explanation);
-      card.append(panel);
+      contextualBookPanels.push({ panel, priority: 10 });
     }
   }
   if (periodSeen) {
@@ -11149,7 +11150,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
       explanation.className = "matchday-decision-feedback";
       explanation.textContent = recovery.reading.text;
       panel.append(summary, context, explanation);
-      card.append(panel);
+      contextualBookPanels.push({ panel, priority: 15 });
     }
   }
   const continueHint = document.createElement("p");
@@ -11158,6 +11159,28 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
     ? "Fortsett kampen ved å velge ett managergrep over."
     : "Kampen pågår. Grepet åpner når perioden er spilt — eller hopp til pausen.";
   card.append(continueHint);
+
+  // Contextual theory is secondary to the current decision. Keep one compact
+  // disclosure at the pause, without moving the independent live/second-ball notices.
+  if (contextualBookPanels.length) {
+    const group = document.createElement("details");
+    group.className = "matchday-book-group";
+    group.dataset.contextualBookGroup = "true";
+    const summary = document.createElement("summary");
+    const count = contextualBookPanels.length;
+    summary.textContent = "Fotballboka · " + count + (count === 1 ? " relevant emne" : " relevante emner");
+    const body = document.createElement("div");
+    body.className = "matchday-book-group-body";
+    contextualBookPanels.sort((a, b) => a.priority - b.priority).forEach(({ panel }) => {
+      const title = panel.querySelector("summary");
+      title.textContent = title.textContent.replace(/^Fotballboka – /, "");
+      // A single lesson needs only one tap, not two.
+      panel.open = count === 1;
+      body.append(panel);
+    });
+    group.append(summary, body);
+    card.append(group);
+  }
 
   // Keep the current situation and its choices ahead of the growing history.
   // Reuse the recorded feedback without changing decisions or engine state.
