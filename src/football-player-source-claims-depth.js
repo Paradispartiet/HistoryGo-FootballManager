@@ -20,7 +20,7 @@ const documented = [
       "pace",
       "combination_play"
     ],
-    "claim": "Samtidig kampreferat fra Sandefjord–Rosenborg 9. oktober 1960, gjengitt i RBKs offisielle statistikkarkiv, beskriver Fornes som hurtig og aktiv i småspillet sammen med Thingstad og Hansen. Dette støtter fart og kombinasjonsspill, ikke en bestemt tallverdi eller generell avslutningsstyrke.",
+    "claim": "Samtidig kampreferat fra Sandefjord–Rosenborg 9. oktober 1960, gjengitt i RBKs offisielle statistikkarkiv, beskriver «Farlige og hurtige Paul Fornes» og at han var «meget aktive i småspillet» sammen med Thingstad og Hansen. Dette støtter fart og kombinasjonsspill, ikke en bestemt tallverdi eller generell avslutningsstyrke.",
     "source": "https://statistikk.rbk.no/liste_lagoppstilling.php?kamp_id=1572&kjonn=M",
     "sourceKind": "press"
   },
@@ -1652,8 +1652,8 @@ const documented = [
   {
     playerId: "iver_fossum",
     clubId: "stromsgodset",
-    strengths: ["game_reading"],
-    claim: "Aftenpostens kampanalyse omtaler Fossum direkte: «Iver Fossum har situasjonsforståelse og ballfølelse over gjennomsnittet». Situasjonsforståelse dokumenterer spillelesning; det registreres ingen skudd- eller pasningsstyrke fra scoringsepisoden.",
+    strengths: ["game_reading","late_runs"],
+    claim: "Aftenpostens kampanalyse omtaler Fossum direkte: «Iver Fossum har situasjonsforståelse og ballfølelse over gjennomsnittet». Situasjonsforståelse dokumenterer spillelesning; det registreres ingen skudd- eller pasningsstyrke fra scoringsepisoden. VG 27.11.2020 (https://www.aftenposten.no/sport/fotball/i/we3lAM/derfor-er-fossum-foedt-paa-ny-loesnet-skikkelig) beskriver i Godset-perioden hvor godt han timet løpene inn i boksen; dette dokumenterer late_runs, ikke en målt fart eller avslutningsrating.",
     source: "https://www.aftenposten.no/sport/meninger/i/qLJavw/godset-henger-etter",
     sourceKind: "press"
   },
@@ -2918,8 +2918,8 @@ const documented = [
   {
     playerId: "dino_islamovic",
     clubId: "rosenborg",
-    strengths: ["pressing","hold_up_play","work_rate"],
-    claim: "Rosenborg-trener Alfred Johansson vurderte Islamović etter Tromsø-kampen 27. juli 2025 slik: «bidrar ekstremt mye i presspillet, i returløp, på defensive dødballer og som oppspillspunkt mot mann-mann-press». Treneren fremhevet også at han fortsatte å «jobbe hardt for laget». Dette belegger press, oppspillspunkt og arbeidsinnsats; fire scoringer i én kamp er ikke brukt til å anslå finishing.",
+    strengths: ["pressing","hold_up_play","work_rate","first_touch","combination_play","box_presence"],
+    claim: "Rosenborg-trener Alfred Johansson vurderte Islamović etter Tromsø-kampen 27. juli 2025 slik: «bidrar ekstremt mye i presspillet, i returløp, på defensive dødballer og som oppspillspunkt mot mann-mann-press». Treneren fremhevet også at han fortsatte å «jobbe hardt for laget». Dette belegger press, oppspillspunkt og arbeidsinnsats; fire scoringer i én kamp er ikke brukt til å anslå finishing. RBK-trener Eirik Horneland beskrev ham i 2020 som sterk i mottaket, kombinasjonsspiller og smart og sterk i boksen (https://www.eurosport.no/fotball/eliteserien/2020/har-planen-klar-for-nysigneringen-ma-gi-ham-tid-til-a-bli-en-topp-topp-rosenborg-spiss_sto7615908/story.shtml). Dette dokumenterer first_touch, combination_play og box_presence i denne perioden.",
     source: "https://www.rbkweb.no/vis/17925",
     sourceKind: "football_editorial"
   },
