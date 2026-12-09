@@ -1116,16 +1116,20 @@ test("Valgregister husker manuelle grep og gjenbruker innlært valg etter avspil
   const recorded=await page.evaluate(scope=>{
     const envelope=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1"));
     const league=envelope.sessions.league, r=league.managerChoiceRegisters[scope];
-    return {entry:r.entries[0],history:r.history[0],decision:league.matchday.session.decisions[0]};
+    const session=league.matchday.session,decision=session.decisions[0];
+    const history=r.history.find(h=>h.encounterId===JSON.stringify([session.id,0]));
+    return {entry:r.entries.find(e=>e.key===history?.key),history,decision};
   },scope);
   expect(recorded.entry.manualCount).toBe(1);
   expect(recorded.history.source).toBe("manual");
   expect(recorded.history.optionId).toBe(recorded.decision.optionId);
 
   await page.locator('.main-nav [data-tab-target="dashboard"]').click();
+  await expect(page.locator('[data-tab-section="inbox"]')).toBeVisible();
   const register=page.locator("#managerChoiceRegisterHost .manager-choice-register");
+  await expect(register.locator(":scope > summary")).toBeVisible();
   await register.locator(":scope > summary").click();
-  const row=register.locator(".manager-choice-register-entry").first();
+  const row=register.locator(".manager-choice-register-entry").filter({hasText:recorded.entry.title});
   await expect(row).toContainText("Læring · 1/3");
   const alternative=recorded.entry.options.find(o=>o.id!==recorded.entry.optionId);
   await row.locator("select").selectOption(alternative.id);
@@ -1134,6 +1138,7 @@ test("Valgregister husker manuelle grep og gjenbruker innlært valg etter avspil
   await page.reload();
   await expect(page.locator("#onboardingScreen")).toBeHidden();
   await page.locator('.main-nav [data-tab-target="dashboard"]').click();
+  await expect(page.locator('[data-tab-section="inbox"]')).toBeVisible();
   if(!await register.locator(":scope > summary").evaluate(el=>el.parentElement.open)) {
     await register.locator(":scope > summary").click();
   }
