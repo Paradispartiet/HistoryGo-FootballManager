@@ -8,6 +8,7 @@
 // i**, ikke på klassen sin. En spiller med lavere `overall` som passer plassen
 // bedre skal løfte laget.
 
+import { getSubstitutionReading } from "../src/football-book-substitution-reading.js";
 import {
   MAX_SUBSTITUTIONS,
   aggregateSourcedMetricBonuses,
@@ -407,6 +408,29 @@ console.log("\n10. Planbytte og innbytte bruker samme taktiske grunnlag");
   check("the original XI remains unchanged",
     session.lineupSnapshot[9].sourcedRecoverySkills.includes("anticipation") &&
     session.lineupSnapshot[9].sourcedDefensiveReactionSkills.includes("pace"));
+}
+
+// A recorded swap can explain function without changing its effects.
+{
+  const session = baseSession();
+  const after = applySubstitution(session, {
+    outPlayerId: session.lineupSnapshot[0].playerId,
+    inPlayerId: session.benchSnapshot[0].playerId, minute: 62
+  });
+  const entry = after.substitutions.at(-1);
+  const before = JSON.stringify(entry);
+  const reading = getSubstitutionReading(entry);
+  check("Fotballboka bruker gjennomført bytte", reading?.detail.id === "v2_substitution_function");
+  check("Fotballboka endrer ikke byttet", JSON.stringify(entry) === before);
+  for (const fitDelta of [-4, 0, 4]) {
+    const answer = getSubstitutionReading({ ...entry, fitDelta });
+    check("Fotballboka forklarer passform " + fitDelta,
+      answer?.observation.includes(fitDelta < 0 ? "svakere" : fitDelta > 0 ? "bedre" : "omtrent lik"));
+  }
+  for (const invalid of [null, {}, { ...entry, fitDelta: null }, { ...entry, effects: null },
+    { ...entry, inPlayerId: entry.outPlayerId }]) {
+    check("Fotballboka avviser ufullstendig bytte", getSubstitutionReading(invalid) === null);
+  }
 }
 
 // A substitute must bring his own condition and actual minutes, not inherit

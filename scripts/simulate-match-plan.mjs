@@ -8,13 +8,14 @@
 
 import assert from "node:assert/strict";
 import { getTransitionReading, getRecoveryReading } from "../src/football-book-transitions-v2.js";
-import { getOpponentResponseReading, getScorelineReading, getCapacityReading, getLocalNumbersReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
+import { getOpponentResponseReading, getPressCounterReading, getScorelineReading, getCapacityReading, getLocalNumbersReading, MATCH_MANAGEMENT_V2_CHAPTERS } from "../src/football-book-match-management-v2.js";
 import { TACTICAL_SEQUENCES, evaluateTacticalSequences } from "../src/football-tactical-sequences.js";
 import { LIVE_EXCHANGE_RULES, behaviourForOpponentAdjustment } from "../src/football-live-tactical-exchange.js";
 import { resolveTacticalPossession, summarizeTacticalPossessions } from "../src/football-matchday-tactical-possession.js";
 import { getSecondBallReading } from "../src/football-book-second-ball-reading.js";
 import { deriveTacticalChanceMoment, annotatePeriodTacticalChances } from "../src/football-tactical-match-moments.js";
 import { readFileSync } from "node:fs";
+import { getRestDefenceReading } from "../src/football-book-rest-defence-reading.js";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
@@ -201,6 +202,21 @@ check("faktiske managergrep lager én strukturert balltap-/gjenvinningskjede ute
   assert.equal(failed.chancePressure, "increased");
   assert.equal(failed.steps[2].result, "countered");
   assert.notEqual(failed.summary, stopped.summary);
+  for (const eventId of ["opp_counter_threat", "opp_counter_second_wave", "modern_transition_threat", "rest_counter_test", "rest_counterpress_gap", "press_space_behind"]) {
+    for (const tone of ["positive", "negative"]) {
+      const chain = resolveTacticalPossession({ event: { id: eventId }, decision: { ...option, tone } });
+      const before = JSON.stringify(chain);
+      const reading = getRestDefenceReading(chain);
+      assert.equal(reading.detail.id, "v2_rest_offensive_marking");
+      assert.ok(reading.detail.source && reading.observation.includes(tone === "positive" ? "avverget" : "farligere"));
+      assert.equal(JSON.stringify(chain), before);
+    }
+  }
+  for (const chain of [null, {}, { ...stopped, eventId: "unknown" }, { ...stopped, kind: "second_ball" },
+    { ...stopped, outcome: "neutral" }, { ...stopped, steps: [] },
+    { ...stopped, scoring: "unknown" }, { ...stopped, side: "against" }]) {
+    assert.equal(getRestDefenceReading(chain), null);
+  }
   const exitPress = resolveTacticalPossession({
     event: { id: "opp_high_press", sequence: 1 },
     decision: { optionId: "calm_buildup", tone: "positive",
@@ -2277,6 +2293,20 @@ check("Fotballboka: gjenvinning krever registrert ballvinning uten nytt tap", ()
   assert.equal(getRecoveryReading(period({ ...loss.tacticalPhase, transition: { ...loss.tacticalPhase.transition, outcome: "counterattack" } }), 45), null);
   assert.equal(getRecoveryReading(null, 45), null);
   assert.equal(JSON.stringify(own), before);
+});
+
+check("Fotballboka: pressmotgrep krever registrert utvei og tilgjengelig valg", () => {
+  const entry = MATCH_MANAGEMENT_V2_CHAPTERS.find(c => c.id === "v2_match_countermeasures").sourceDetails.find(d => d.id === "v2_countermeasure_press");
+  for (const route of ["third_man", "switch_play", "direct"]) {
+    const options = Object.freeze({ sourceSegment: 1, observedRoute: route, routes: Object.freeze([route]) });
+    const before = JSON.stringify(options);
+    assert.equal(getPressCounterReading(options), entry);
+    assert.ok(entry.title && entry.text && entry.source);
+    assert.equal(JSON.stringify(options), before);
+  }
+  for (const options of [null, {}, { sourceSegment: 1, observedRoute: "unknown", routes: ["direct"] }, { sourceSegment: 1, observedRoute: "direct", routes: [] }, { sourceSegment: 1, observedRoute: "direct", routes: ["unknown"] }, { observedRoute: "direct", routes: ["direct"] }]) {
+    assert.equal(getPressCounterReading(options), null);
+  }
 });
 
 console.log(`\nAlle ${checks.length} kampplansjekker besto (${plans.length} planer).`);

@@ -1,5 +1,7 @@
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
+import { getRestDefenceReading } from "./football-book-rest-defence-reading.js";
+import { getSubstitutionReading } from "./football-book-substitution-reading.js";
 import { renderPressEscapeScenario } from "./football-press-escape-scenario.js";
 import { activePhaseSelection, renderPhaseResponsibilityEditor } from "./ui/manager-phase-responsibility-editor.js";
 import { migrateSavedPlayerIdentityStorage, normalizePlayablePlayerCatalog } from "./football-player-identity.js";
@@ -49,7 +51,7 @@ import {
   evaluateFormationMatchupVsOpponent
 } from "./football-matchday-engine.js";
 import { getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
-import { getOpponentResponseReading, getScorelineReading, getCapacityReading, getLocalNumbersReading } from "./football-book-match-management-v2.js";
+import { getOpponentResponseReading, getScorelineReading, getCapacityReading, getLocalNumbersReading, getPressCounterReading } from "./football-book-match-management-v2.js";
 import { getTransitionReading, getRecoveryReading } from "./football-book-transitions-v2.js";
 import {
   HISTORICAL_OPPONENT_PROFILES,
@@ -10619,6 +10621,24 @@ function appendTacticalPossessionLog(parent, decisions, heading, { latestOnly = 
   });
 }
 
+function appendRestDefenceBookReading(parent, chain) {
+  const reading = getRestDefenceReading(chain);
+  if (!reading) return;
+  const panel = document.createElement("details");
+  panel.className = "matchday-book-reading";
+  panel.dataset.restDefenceBookReading = reading.detail.id;
+  const summary = document.createElement("summary");
+  summary.textContent = "Fotballboka – restforsvar og dybdesikring";
+  const observation = document.createElement("p");
+  observation.className = "matchday-decision-feedback";
+  observation.textContent = reading.observation;
+  const explanation = document.createElement("p");
+  explanation.className = "matchday-decision-feedback";
+  explanation.textContent = reading.detail.text;
+  panel.append(summary, observation, explanation);
+  parent.append(panel);
+}
+
 function appendMatchdayDecisionLog(parent, decisions, heading) {
   if (!Array.isArray(decisions) || decisions.length === 0) {
     return;
@@ -10668,6 +10688,7 @@ function appendMatchdayDecisionLog(parent, decisions, heading) {
       entry.append(observation);
     }
 
+    appendRestDefenceBookReading(entry, decision.tacticalPossession);
     parent.append(entry);
   });
 }
@@ -11153,6 +11174,32 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
       contextualBookPanels.push({ panel, priority: 15 });
     }
   }
+  if (periodSeen) {
+    const pressReading = getPressCounterReading(getManagerPressCounterOptions(session));
+    if (pressReading) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.pressBookReading = pressReading.id;
+      const summary = document.createElement("summary");
+      summary.textContent = "Fotballboka – " + pressReading.title;
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = pressReading.text;
+      panel.append(summary, explanation);
+      contextualBookPanels.push({ panel, priority: 12 });
+    }
+    // The previous manager decision is a separate recorded sequence, not
+    // a claim about the current phase's physical geometry.
+    if (latestDecision && !getTransitionReading(session.timeline?.at(-1), Number(session.liveMinute))) {
+      const holder = document.createElement("div");
+      appendRestDefenceBookReading(holder, latestDecision.tacticalPossession);
+      const panel = holder.firstElementChild;
+      if (panel) {
+        panel.className = "matchday-decision-entry";
+        contextualBookPanels.push({ panel, priority: 18 });
+      }
+    }
+  }
   const continueHint = document.createElement("p");
   continueHint.className = "matchday-meta";
   continueHint.textContent = periodSeen
@@ -11269,6 +11316,24 @@ function appendMatchPressCounter(parent, session, periodSeen) {
 // Hva motstanderen gjorde med kampen. Uten dette ser det ut som om planen din
 // «sluttet å virke» av seg selv.
 // Byttene i sluttrapporten: hva omstillingen kostet og ga, som planbyttene.
+function appendSubstitutionBookReading(parent, entry) {
+  const reading = getSubstitutionReading(entry);
+  if (!reading) return;
+  const panel = document.createElement("details");
+  panel.className = "matchday-book-reading";
+  panel.dataset.substitutionBookReading = reading.detail.id;
+  const heading = document.createElement("summary");
+  heading.textContent = "Fotballboka – spillerbytte og funksjon";
+  const observation = document.createElement("p");
+  observation.className = "matchday-decision-feedback";
+  observation.textContent = reading.observation;
+  const explanation = document.createElement("p");
+  explanation.className = "matchday-decision-feedback";
+  explanation.textContent = reading.detail.text;
+  panel.append(heading, observation, explanation);
+  parent.append(panel);
+}
+
 function appendSubstitutionLog(parent, lastMatch) {
   const subs = Array.isArray(lastMatch?.substitutions) ? lastMatch.substitutions : [];
   if (!subs.length) return;
@@ -11284,6 +11349,7 @@ function appendSubstitutionLog(parent, lastMatch) {
     detail.className = "matchday-decision-detail";
     detail.textContent = (entry.reasons || []).join(" ");
     item.append(title, detail);
+    appendSubstitutionBookReading(item, entry);
     parent.append(item);
   });
 }
@@ -12089,6 +12155,7 @@ function appendMatchSubstitutions(card, session) {
       log.append(item);
     });
     wrap.append(log);
+    appendSubstitutionBookReading(wrap, done.at(-1));
   }
 
   if (remaining <= 0) {
