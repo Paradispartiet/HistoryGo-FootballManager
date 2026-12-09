@@ -2319,7 +2319,10 @@ export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamF
       previous.evaluation?.status === "pending"
       ? {...previous, evaluation:{...previous.evaluation, status:"interrupted"}}
       : previous);
-  next.planChanges = [...previousChanges, { ...change, atPhase: session.phase }];
+  // Older or synthetic sessions may have no phase. Keep the log JSON-stable.
+  next.planChanges = [...previousChanges, {
+    ...change, ...(session.phase !== undefined ? { atPhase: session.phase } : {})
+  }];
   next.selectedTacticId = nextPlan?.id || next.selectedTacticId;
   if (updatedBaseline !== session.sourcedSubstitutionBaseline) {
     next.lineupSnapshot = updatedLineup;
