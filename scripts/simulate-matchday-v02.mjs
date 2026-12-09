@@ -1,4 +1,4 @@
-import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent } from "../src/football-manager-choice-register.js";
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent } from "../src/football-manager-choice-register.js";
 // scripts/simulate-matchday-v02.mjs
 //
 // Read-only simulering av Kampdag v0.2 (src/football-matchday-engine.js).
@@ -944,6 +944,27 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   r=recordChoice(r,{event,standing:"level",optionId:"hybrid",matchId:"m2",eventIndex:0,domain:"marking"});
   check("markeringsvalg læres etter to valg",choiceDecision(r,event,"level").optionId==="hybrid");
   check("markeringsvalg kan fortsatt overstyres",choiceDecision(editChoice(r,choiceDecision(r,event,"level").key,{manualOnly:true}),event,"level").mode==="manual");
+}
+{
+  const session={phase:"event_1",events:[{id:"press",title:"Press"}],activePlanSnapshot:{id:"a"},selectedFormationId:"433",markingSystem:"zonal",opponent:{matchupStyles:["high_press"]}};
+  const out={playerId:"p1",slotId:"s1",roleId:"r1",position:"CM",name:"Player One"};
+  const ranked=[{outPlayerId:"p1",slotId:"s1",inPlayerId:"p2",inName:"Player Two",tiredness:0.6},{outPlayerId:"p1",slotId:"s1",inPlayerId:"p3",inName:"Player Three",tiredness:0.6}];
+  const bands={p2:4,p3:4};
+  const make=(s=session,o=out,r=ranked,m=60,q=3,b=bands)=>substitutionChoiceEvent(s,o,r,m,q,0,b);
+  const event=make();
+  check("bytteregister har to gyldige kandidater",event?.options.length===2);
+  check("bytteregister avviser brukt kvote",make(session,out,ranked,60,0)===null);
+  check("bytteregister avviser manglende eller skadet kandidat",make(session,out,ranked,60,3,{p2:4})===null);
+  check("bytteregister skiller minutt",event.id!==make(session,out,ranked,70).id);
+  check("bytteregister skiller kvote",event.id!==make(session,out,ranked,60,2).id);
+  check("bytteregister skiller rolle",event.id!==make(session,{...out,roleId:"r2"}).id);
+  check("bytteregister skiller friskhet",event.id!==make(session,out,ranked,60,3,{p2:2,p3:4}).id);
+  check("bytteregister skiller belastning",event.id!==make(session,out,ranked.map(o=>({...o,tiredness:0.1}))).id);
+  check("bytteregister skiller stilling",choiceDecision(recordChoice(null,{event,standing:"level",optionId:"p2",matchId:"m1",eventIndex:0,domain:"substitution:s1"}),event,"behind").stage==="first");
+  let r=recordChoice(null,{event,standing:"level",optionId:"p2",matchId:"m1",eventIndex:0,domain:"substitution:s1"});
+  r=recordChoice(r,{event,standing:"level",optionId:"p2",matchId:"m2",eventIndex:0,domain:"substitution:s1"});
+  check("bytteregister gjenbruker bekreftet spiller",choiceDecision(r,event,"level").optionId==="p2");
+  check("bytteregister avviser feil automatisk spiller",JSON.stringify(recordChoice(r,{event,standing:"level",optionId:"p3",matchId:"m3",eventIndex:0,domain:"substitution:s1",automatic:true}))===JSON.stringify(r));
 }
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
 process.exit(failures === 0 ? 0 : 1);
