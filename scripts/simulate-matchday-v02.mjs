@@ -1,3 +1,4 @@
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice } from "../src/football-manager-choice-register.js";
 // scripts/simulate-matchday-v02.mjs
 //
 // Read-only simulering av Kampdag v0.2 (src/football-matchday-engine.js).
@@ -873,6 +874,38 @@ check(
 );
 const v1Report = createMatchReport(v1Result);
 check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.scoreLine.includes("–") && v1Report.decisions.length === 0);
+
+// Choice register: first, confirmation, later review, automatic replay.
+{
+  const event={id:"test",title:"Test",options:[{id:"a",label:"A"},{id:"b",label:"B"}]};
+  let r=normalizeChoiceRegister(null);
+  const d=()=>choiceDecision(r,event,"level");
+  const take=(matchId,optionId="a",automatic=false)=>{r=recordChoice(r,{event,standing:"level",optionId,matchId,eventIndex:0,automatic});};
+  check("valgregister starter manuelt",d().stage==="first");
+  take("m1");r=completeChoiceMatch(r,"m1");
+  check("valgregister bekrefter neste gang",d().stage==="confirm");
+  take("m2","b");r=completeChoiceMatch(r,"m2");
+  check("valgregister gjenbruker bekreftet valg",d().mode==="automatic"&&d().optionId==="b");
+  const snapshot=JSON.stringify(r);
+  take("m2","b",true);
+  check("valgregister teller ikke samme hendelse dobbelt",JSON.stringify(r)===snapshot);
+  check("valgregister skiller stillingsstatus",choiceDecision(r,event,"behind").stage==="first");
+  check("valgregister avviser endret svarsett",choiceDecision(r,{...event,options:[...event.options,{id:"c",label:"C"}]},"level").stage==="first");
+  for(const id of ["m3","m4","m5"]){take(id,"b",true);r=completeChoiceMatch(r,id);}
+  check("valgregister tredje repetisjon etter tre mellomliggende kamper",d().stage==="review");
+  take("m6","a");r=completeChoiceMatch(r,"m6");
+  check("valgregister innlært etter tre manuelle valg",d().stage==="learned"&&d().optionId==="a");
+  const history=r.history.length,key=d().key;
+  r=editChoice(r,key,{optionId:"b"});
+  check("valgregister redigerer uten tap av historikk",d().optionId==="b"&&r.history.length===history);
+  r=editChoice(r,key,{manualOnly:true});
+  check("valgregister kan låses til manuelt",d().mode==="manual");
+  r=editChoice(r,key,{manualOnly:false});r={...r,enabled:false};
+  check("valgregister global avbryter",d().mode==="manual");
+  r={...r,enabled:true};
+  check("valgregister tåler lagring og omlasting",JSON.stringify(normalizeChoiceRegister(JSON.parse(JSON.stringify(r))))===JSON.stringify(r));
+  check("valgregister avviser ikke-lagret automatisk valg",JSON.stringify(recordChoice(r,{event,standing:"level",optionId:"a",matchId:"m7",eventIndex:0,automatic:true}))===JSON.stringify(r));
+}
 
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
 process.exit(failures === 0 ? 0 : 1);

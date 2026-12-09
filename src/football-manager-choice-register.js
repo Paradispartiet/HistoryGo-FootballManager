@@ -1,0 +1,60 @@
+// Preferences are manager choices, not player skill or extra match effects.
+const valid = v => typeof v === "string" && v.trim().length > 0;
+const standings = ["leading","level","behind"];
+const optionsFor = event => Array.isArray(event?.options) ? event.options.filter(o=>valid(o?.id)&&valid(o?.label)) : [];
+export function choiceKey(event,standing) {
+  const options=optionsFor(event);
+  if (!valid(event?.id)||!standings.includes(standing)||options.length<2||
+      options.length!==event.options.length||new Set(options.map(o=>o.id)).size!==options.length) return null;
+  return JSON.stringify([event.id,standing,options.map(o=>o.id).sort()]);
+}
+export function normalizeChoiceRegister(raw) {
+  const entries=Array.isArray(raw?.entries)?raw.entries.filter(e=>valid(e?.key)&&valid(e?.optionId)&&
+    Array.isArray(e.options)&&e.options.some(o=>o?.id===e.optionId)&&
+    Number.isInteger(e.manualCount)&&e.manualCount>=1&&e.manualCount<=3&&
+    Number.isInteger(e.reviewAfter)&&e.reviewAfter>=0):[];
+  const completed=Array.isArray(raw?.completed)?[...new Set(raw.completed.filter(valid))]:[];
+  const history=Array.isArray(raw?.history)?raw.history.filter(h=>valid(h?.key)&&valid(h?.optionId)&&valid(h?.encounterId)):[];
+  return {version:1,enabled:raw?.enabled!==false,entries,completed,history};
+}
+export function choiceDecision(register,event,standing) {
+  const r=normalizeChoiceRegister(register),key=choiceKey(event,standing);
+  const entry=key?r.entries.find(e=>e.key===key):null;
+  if(!entry||!optionsFor(event).some(o=>o.id===entry.optionId))return {mode:"manual",stage:"first",key};
+  if(!r.enabled||entry.manualOnly)return {mode:"manual",stage:"paused",key,entry};
+  if(entry.manualCount===1)return {mode:"manual",stage:"confirm",key,entry};
+  if(entry.manualCount===2&&r.completed.length>=entry.reviewAfter)
+    return {mode:"manual",stage:"review",key,entry};
+  return {mode:"automatic",stage:entry.manualCount===3?"learned":"awaiting_review",key,entry,optionId:entry.optionId};
+}
+export function recordChoice(register,{event,standing,optionId,matchId,eventIndex,automatic=false}={}) {
+  const r=normalizeChoiceRegister(register),decision=choiceDecision(r,event,standing),key=decision.key;
+  const options=optionsFor(event),option=options.find(o=>o.id===optionId);
+  if(!key||!option||!valid(matchId)||!Number.isInteger(eventIndex)||eventIndex<0||
+      (automatic&&(decision.mode!=="automatic"||decision.optionId!==optionId)))return r;
+  const encounterId=JSON.stringify([matchId,eventIndex]);
+  if(r.history.some(h=>h.encounterId===encounterId))return r;
+  const previous=decision.entry;
+  const manualCount=automatic?previous.manualCount:Math.min(3,(previous?.manualCount||0)+
+    (decision.stage==="paused"?0:1));
+  const count=Math.max(1,manualCount);
+  // Count the current match plus three intervening completed matches.
+  const reviewAfter=count===2&&previous?.manualCount!==2?r.completed.length+4:previous?.reviewAfter||0;
+  const entry={key,eventId:event.id,title:valid(event.title)?event.title:event.id,standing,
+    options:options.map(o=>({id:o.id,label:o.label})),optionId,manualCount:count,reviewAfter,
+    manualOnly:previous?.manualOnly===true};
+  return {...r,entries:[...r.entries.filter(e=>e.key!==key),entry],
+    history:[...r.history,{key,encounterId,matchId,eventIndex,optionId,optionLabel:option.label,
+      source:automatic?"automatic":"manual",stage:decision.stage}]};
+}
+export function completeChoiceMatch(register,matchId) {
+  const r=normalizeChoiceRegister(register);
+  return valid(matchId)&&!r.completed.includes(matchId)?{...r,completed:[...r.completed,matchId]}:r;
+}
+export function editChoice(register,key,{optionId,manualOnly}={}) {
+  const r=normalizeChoiceRegister(register);
+  return {...r,entries:r.entries.map(e=>e.key!==key?e:{
+    ...e,optionId:e.options.some(o=>o.id===optionId)?optionId:e.optionId,
+    manualOnly:typeof manualOnly==="boolean"?manualOnly:e.manualOnly
+  })};
+}
