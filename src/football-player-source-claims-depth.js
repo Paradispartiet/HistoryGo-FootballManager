@@ -13,6 +13,17 @@
 export const SOURCE_DEPTH_CLAIMS_VERSION = "historygo-football-manager.source-depth-claims.v1";
 
 const documented = [
+  {
+    "playerId": "paul_fornes",
+    "clubId": "rosenborg",
+    "strengths": [
+      "pace",
+      "combination_play"
+    ],
+    "claim": "Samtidig kampreferat fra Sandefjord–Rosenborg 9. oktober 1960, gjengitt i RBKs offisielle statistikkarkiv, beskriver Fornes som hurtig og aktiv i småspillet sammen med Thingstad og Hansen. Dette støtter fart og kombinasjonsspill, ikke en bestemt tallverdi eller generell avslutningsstyrke.",
+    "source": "https://statistikk.rbk.no/liste_lagoppstilling.php?kamp_id=1572&kjonn=M",
+    "sourceKind": "press"
+  },
   // Molde 2016: contemporary teammate evaluation; no ratings from historical reputation.
   {
     playerId: "eidur_gudjohnsen",
