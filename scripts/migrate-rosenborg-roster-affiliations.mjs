@@ -54,6 +54,15 @@ for (const correction of research.identityCorrections || []) {
   p.nationality=correction.to; corrected.push(correction.id);
 }
 const validSkills = new Set(JSON.parse(fs.readFileSync(new URL("football_attributes.json",root),"utf8")).attributes.map(a=>a.id));
+const strengthened = [];
+for (const claim of research.existingStrengthClaims || []) {
+  const p=playerData.players.find(p=>p.id===claim.id);
+  assert.ok(p?.clubAffiliations?.some(a=>a.clubId===club.id),"missing existing strength identity");
+  assert.ok(claim.source.startsWith("https://") && claim.strengths.length && claim.strengths.every(s=>validSkills.has(s)));
+  if (JSON.stringify(p.strengths)===JSON.stringify(claim.strengths)) continue;
+  assert.deepEqual(p.strengths,claim.expectedStrengths,"unexpected existing strength state");
+  p.strengths=[...claim.strengths]; strengthened.push(p.id);
+}
 const normalize = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ø/g,"o").replace(/æ/g,"ae").replace(/[^a-z]/g,"");
 assert.equal(evidence.players.length, 28, "club snapshot size");
 assert.equal(roster.length,29,"official list plus separately verified contract");
@@ -86,7 +95,7 @@ for (const record of candidates) {
   });
   added.push(record.id);
 }
-// Existing records may only acquire the four approved affiliations and one sourced nationality correction.
+// Existing records may only acquire approved affiliations, sourced nationality and explicitly researched strengths.
 const byId = new Map(playerData.players.map(p=>[p.id,p]));
 assert.equal(byId.size, playerData.players.length, "duplicate final ID");
 for (const old of originalPlayers) {
@@ -95,6 +104,7 @@ for (const old of originalPlayers) {
   const restored = {...next};
   if (changed.includes(old.id)) restored.clubAffiliations=next.clubAffiliations.filter(a=>a.clubId!==club.id);
   if (corrected.includes(old.id)) restored.nationality=old.nationality;
+  if (strengthened.includes(old.id)) restored.strengths=old.strengths;
   assert.deepEqual(restored,old,"unexpected existing profile edit "+old.id);
 }
 const after = { pool:pool().length, playable:pool().filter(playable).length };
@@ -157,10 +167,10 @@ if (chiakha) {
 }
 const write = process.argv.includes("--write");
 assert.ok(!write || deferred.length===0,"deferred profiles: do not write incomplete batch");
-if (write && (changed.length || added.length || corrected.length)) {
+if (write && (changed.length || added.length || corrected.length || strengthened.length)) {
   fs.writeFileSync(playerUrl, JSON.stringify(playerData,null,2) + "\n");
   fs.writeFileSync(clubUrl, JSON.stringify(clubData,null,2) + "\n");
   fs.writeFileSync(unlockUrl, JSON.stringify(unlockData,null,2) + "\n");
   fs.writeFileSync(docsUrl, nextDocs);
 }
-console.log(JSON.stringify({mode:write?"write":"dry-run",changed,added,corrected,deferred,newUnlocks,before,after,numericProfiles,profilesWithStrengths,profilesWithDerivedWeaknesses,missingStrengths,officialListCount:evidence.players.length,additionalContractCount:roster.length-evidence.players.length,source:evidence.source},null,2));
+console.log(JSON.stringify({mode:write?"write":"dry-run",changed,added,corrected,strengthened,deferred,newUnlocks,before,after,numericProfiles,profilesWithStrengths,profilesWithDerivedWeaknesses,missingStrengths,officialListCount:evidence.players.length,additionalContractCount:roster.length-evidence.players.length,source:evidence.source},null,2));
