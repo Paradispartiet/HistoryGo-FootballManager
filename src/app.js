@@ -5875,6 +5875,21 @@ function renderGameModeStatus(teamFit) {
   void teamFit;
 }
 
+function renderManagerChoiceRegister() {
+  // The legacy office panel can be hidden by the active manager portal.
+  // Keep the register in its own dashboard surface, independent of that panel.
+  const office=elements.officeCommandPanel;
+  if(!office)return;
+  let host=document.getElementById("managerChoiceRegisterHost");
+  if(!host){
+    host=document.createElement("section");host.id="managerChoiceRegisterHost";
+    host.className="manager-surface";host.setAttribute("aria-label","Valgregister");
+    office.after(host);
+  }
+  host.replaceChildren();
+  host.hidden=!isLeagueModeActive()||(!isLeagueSeasonActive()&&!currentChoiceRegister().entries.length);
+  if(!host.hidden)appendManagerChoiceRegister(host);
+}
 function appendManagerChoiceRegister(parent) {
   if(!isLeagueModeActive())return;
   const r=currentChoiceRegister();
@@ -5969,7 +5984,6 @@ function renderOfficeScene(teamFit) {
   });
 
   renderOfficeCommand(container, model, { onOpenArea: (target) => activateTab(target) });
-  appendManagerChoiceRegister(container);
 }
 
 function renderModeIsolation() {
@@ -17450,6 +17464,7 @@ function renderApp() {
   renderInboxThreads();
   renderDepartments();
   renderOfficeScene(teamFit);
+  renderManagerChoiceRegister();
 
   // History Go-unlocks (v1): sted → person → ekspertise → program → badge → lagklasse.
   renderHistoryGoSyncStatus();
