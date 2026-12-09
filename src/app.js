@@ -4575,6 +4575,9 @@ function tryAutomaticMatchdayChoice() {
   const session=state.matchday?.session, index=getSessionEventIndex(session);
   if (!session || index===null || !session.timeline?.length ||
       !Number.isFinite(session.liveMinute) || session.liveMinute<currentPeriodEndMinute(session)) return;
+  // A plan-capable pause must remain visible until the manager advances it.
+  // Reuse the saved event with one Continue click, without re-answering it.
+  if (pendingPlanPreference(session,index)||planPreferenceContext(session,index)) return;
   const action=choiceDecision(currentChoiceRegister(),session.events[index],visibleMatchGameState(session).state);
   if(action.mode==="automatic") chooseMatchdayDecision(action.optionId,{automatic:true});
 }
@@ -5923,6 +5926,21 @@ function renderGameModeStatus(teamFit) {
   void teamFit;
 }
 
+function renderManagerChoiceRegister() {
+  // The legacy office panel can be hidden by the active manager portal.
+  // Keep the register in its own dashboard surface, independent of that panel.
+  const office=elements.officeCommandPanel;
+  if(!office)return;
+  let host=document.getElementById("managerChoiceRegisterHost");
+  if(!host){
+    host=document.createElement("section");host.id="managerChoiceRegisterHost";
+    host.className="manager-surface";host.setAttribute("aria-label","Valgregister");
+    office.after(host);
+  }
+  host.replaceChildren();
+  host.hidden=!isLeagueModeActive()||(!isLeagueSeasonActive()&&!currentChoiceRegister().entries.length);
+  if(!host.hidden)appendManagerChoiceRegister(host);
+}
 function appendManagerChoiceRegister(parent) {
   if(!isLeagueModeActive())return;
   const r=currentChoiceRegister();
@@ -6017,7 +6035,6 @@ function renderOfficeScene(teamFit) {
   });
 
   renderOfficeCommand(container, model, { onOpenArea: (target) => activateTab(target) });
-  appendManagerChoiceRegister(container);
 }
 
 function renderModeIsolation() {
@@ -11231,13 +11248,16 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
     }
   }
 
-  if (periodSeen && isLeagueModeActive()) {
-    const learning=choiceDecision(currentChoiceRegister(),event,visibleMatchGameState(session).state);
+  const eventLearning=periodSeen&&isLeagueModeActive()?choiceDecision(currentChoiceRegister(),event,visibleMatchGameState(session).state):null;
+  const planPause=Boolean(periodSeen&&(pendingPlanPreference(session,getSessionEventIndex(session))||planPreferenceContext(session,getSessionEventIndex(session))));
+  if (eventLearning) {
+    const learning=eventLearning;
     const status=document.createElement("p");status.className="muted-text";
     status.dataset.choiceLearningStage=learning.stage;
     status.textContent={first:"Nytt valg · lagres i Valgregisteret.",confirm:"Bekreft eller endre tidligere valg.",
       review:"Senere repetisjon · siste ordinære spørsmål.",paused:"Automatikk er slått av.",
       learned:"Innlært valg · brukes automatisk.",awaiting_review:"Bekreftet valg · brukes automatisk frem til repetisjon."}[learning.stage];
+    if(planPause&&learning.mode==="automatic")status.textContent="Lagret grep klart · fortsett med det eller endre kampplanen først.";
     eventCard.append(status);
   }
   const options = document.createElement("div");
@@ -11246,10 +11266,14 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "matchday-decision-button";
-    button.textContent = option.label;
+    const reuse=planPause&&eventLearning?.mode==="automatic"&&eventLearning.optionId===option.id;
+    button.textContent = reuse ? `Fortsett med lagret grep · ${option.label}` : option.label;
+    if(reuse)button.dataset.savedChoiceContinue="true";
     button.disabled = !periodSeen;
     button.addEventListener("click", () => {
-      chooseMatchdayDecision(option.id);
+      const live=state.matchday?.session;
+      if(live?.id!==session.id||live.phase!==session.phase)return;
+      chooseMatchdayDecision(option.id,{automatic:Boolean(reuse)});
     });
     options.append(button);
   });
@@ -17525,6 +17549,7 @@ function renderApp() {
   renderInboxThreads();
   renderDepartments();
   renderOfficeScene(teamFit);
+  renderManagerChoiceRegister();
 
   // History Go-unlocks (v1): sted → person → ekspertise → program → badge → lagklasse.
   renderHistoryGoSyncStatus();
