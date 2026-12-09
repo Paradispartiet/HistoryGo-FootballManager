@@ -286,15 +286,20 @@
       "naturalPositions": [
         "ST"
       ],
-      "usablePositions": [],
+      "usablePositions": [
+        "RW"
+      ],
       "classHeight": 75,
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "positionSource": "https://www.rbk.no/nyheter/soboczynski-skrev-ny-kontrakt",
-      "evidence": "Listed forward by club and in December NFF match squad. Precise striker role needs recheck: contract article inaccessible in latest retrieval; do not import until verified.",
-      "reviewRequired": true
+      "evidence": "Club calls him a striker prospect; provider records ST start and RW appearance in 2026. Coach describes hard work and intensity. No finishing rating from goals.",
+      "strengthSource": "https://www.rbkweb.no/spiller/soboczynski",
+      "secondaryPositionSource": "https://www.fotmob.com/players/1748914/maciej-soboczynski"
     }
   ],
-  "scope": "17 candidates, not canonical profiles. Review-required entries must not be materialized.",
+  "scope": "17 researched candidates; not canonical profiles until migration and tests pass.",
   "rosterCrosscheck": {
     "club": "https://www.rbk.no/lag",
     "nff": "https://www.fotball.no/fotballdata/Lag/Hjem/?fiksId=145",
