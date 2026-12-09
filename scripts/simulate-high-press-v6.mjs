@@ -1376,6 +1376,33 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.match(finalizeMatchdaySession(roseResult).planChanges[0].feedback, /mot Rosenborg under samordnet press/);
   const legacyPilot = {...second, autonomousPlanScenario:{...policy, basis:"league_brann_home_press_escape"}};
   assert.equal(advanceMatchClock(legacyPilot).planChanges[0].trigger.basis, "repeated_league_build_up_losses");
+  assert.equal(third.planChanges[0].evaluation.status,"insufficient_evidence");
+  assert.equal(third.planChanges[0].evaluation.observations.length,1);
+  assert.match(finalizeMatchdaySession(third).pressEscapeReview,/For få sammenlignbare/);
+  assert.equal(roseResult.planChanges[0].evaluation.status,"insufficient_evidence");
+  assert.match(finalizeMatchdaySession(roseResult).pressEscapeReview,/simulerte utfall/);
+  const leagueLong = {...ordinary,events:[{},{},{}]};
+  const leaguePending = advanceMatchClock(advanceMatchClock(advanceMatchClock(leagueLong)));
+  assert.equal(leaguePending.planChanges[0].evaluation.status,"pending");
+  const leagueFinal = advanceMatchClock(leaguePending);
+  const leagueEvaluation = leagueFinal.planChanges[0].evaluation;
+  assert.equal(leagueEvaluation.observations.length,2);
+  assert.notEqual(leagueEvaluation.status,"pending");
+  assert.deepEqual(leagueEvaluation,evaluateAutonomousPressEscapePlan(leagueFinal.planChanges[0],leagueFinal.timeline,true));
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(leaguePending))).planChanges,leagueFinal.planChanges);
+  assert.deepEqual(advanceMatchClock(leagueFinal),leagueFinal);
+  assert.equal(leagueFinal.planChanges.length,1);
+  assert.match(finalizeMatchdaySession(leagueFinal).pressEscapeReview,/ikke en måling av vunne andreballer/);
+  const leagueInterrupted = applyMatchPlanChange(leaguePending,patient);
+  assert.equal(leagueInterrupted.planChanges[0].evaluation.status,"interrupted");
+  assert.deepEqual(advanceMatchClock(leagueInterrupted).planChanges[0],leagueInterrupted.planChanges[0]);
+  assert.match(finalizeMatchdaySession(advanceMatchClock(leagueInterrupted)).pressEscapeReview,/avbrutt/);
+  const leagueEval = (a,b) => evaluateAutonomousPressEscapePlan(leagueFinal.planChanges[0],[...second.timeline,a,b]);
+  assert.equal(leagueEval(direct(2,"breakthrough"),direct(3,"retained")).status,"improvement_observed");
+  assert.equal(leagueEval(direct(2,"turnover"),direct(3,"turnover")).status,"no_improvement_observed");
+  assert.equal(leagueEval(direct(2,"retained"),direct(3,"turnover")).status,"mixed_observed");
+  assert.equal(leagueEval(direct(2,"breakthrough"),direct(3,"breakthrough",{route:"third_man"})).status,"insufficient_evidence");
+  console.log("OK: V11 league evaluation, limited evidence, replay, reporting and manual interruption");
   console.log("OK: home league pilot with Brann profile, actual match periods, reporting and manual precedence");
 
 
