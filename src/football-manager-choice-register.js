@@ -108,3 +108,17 @@ export function substitutionChoiceEvent(session,out,ranked,minute,remaining,inde
     out.playerId,out.slotId,out.roleId,out.position,minute,remaining,Math.floor(choices[0].tiredness*4),
     [...new Set(styles)].sort(),bands]),title:"Innbytte · "+(out.name||out.playerId)+" · "+minute+" min",options};
 }
+
+/** Weekly tactical focus, scoped to documented opponent and current preparation. */
+export function trainingFocusChoiceEvent(context,focuses) {
+  const {formationId,planId,opponent,programId,weakness,fatigueBand}=context||{};
+  const styles=opponent?.matchupStyles;
+  if(!valid(formationId)||!valid(planId)||opponent?.isClubProfile!==true||
+    !["home","away"].includes(opponent.homeAway)||!Array.isArray(styles)||!styles.length||
+    !styles.every(valid)||!Number.isInteger(fatigueBand)||fatigueBand<0||!Array.isArray(focuses))return null;
+  const options=focuses.filter(f=>valid(f?.id)&&valid(f?.name)).map(f=>({id:f.id,label:f.name}));
+  if(options.length<2||new Set(options.map(o=>o.id)).size!==options.length)return null;
+  return {id:"training_focus:"+JSON.stringify([formationId,planId,opponent.homeAway,
+    [...new Set(styles)].sort(),programId||null,weakness||null,fatigueBand]),
+    title:"Ukens treningsfokus",options};
+}
