@@ -31,16 +31,13 @@
       "naturalPositions": [
         "DM"
       ],
-      "usablePositions": [
-        "CM",
-        "AM"
-      ],
+      "usablePositions": [],
       "classHeight": 79,
       "strengths": [
         "work_rate",
         "teamwork"
       ],
-      "positionSource": "https://www.transfermarkt.com/mathias-kjolo/profil/spieler/528652",
+      "positionSource": "https://www.rbk.no/nyheter/kjolo-debuterer-fra-start",
       "strengthSource": "https://www.rbk.no/nyheter/kjolo-er-rosenborg-spiller",
       "evidence": "Player describes extensive running and support for teammates."
     },
@@ -53,7 +50,6 @@
         "CM"
       ],
       "usablePositions": [
-        "AM",
         "ST"
       ],
       "classHeight": 79,
@@ -77,14 +73,13 @@
         "LB"
       ],
       "usablePositions": [
-        "RB",
-        "RW"
+        "RB"
       ],
       "classHeight": 79,
       "strengths": [],
       "positionSource": "https://www.rbkweb.no/vis/18387",
       "secondaryPositionSource": "https://www.rbkweb.no/vis/17622",
-      "evidence": "Regular left-back; documented appearances as right-back and right-wing. No individual strengths inferred from appearances."
+      "evidence": "Regular left-back; right-back cover. Right-wing described as unfamiliar; not imported."
     },
     {
       "id": "tomas_nemcik",
@@ -113,6 +108,197 @@
       "strengths": [],
       "positionSource": "https://www.rbk.no/lag",
       "evidence": "Official roster identifies goalkeeper; lower provisional class tier until senior career evidence is reviewed."
+    },
+    {
+      "id": "tobias_solheim_dahl",
+      "number": 3,
+      "name": "Tobias Solheim Dahl",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [
+        "LB",
+        "DM"
+      ],
+      "classHeight": 75,
+      "strengths": [
+        "game_reading",
+        "composure"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/17526",
+      "strengthSource": "https://www.rbkweb.no/vis/17526",
+      "evidence": "2024 sporting director describes reading and calm play; former six, left centre-back and possible left-back."
+    },
+    {
+      "id": "hakon_singsdal_volden",
+      "number": 5,
+      "name": "Håkon Singsdal Volden",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "classHeight": 75,
+      "strengths": [],
+      "positionSource": "https://www.rbk.no/nyheter/kjolo-debuterer-fra-start",
+      "evidence": "Centre-back in 2026 official lineup; no skill inferred."
+    },
+    {
+      "id": "jonas_mortensen",
+      "number": 15,
+      "name": "Jonas Mortensen",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "RB"
+      ],
+      "usablePositions": [],
+      "classHeight": 79,
+      "strengths": [
+        "pace",
+        "work_rate"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/mortensen-klar-for-rosenborg",
+      "strengthSource": "https://www.rbk.no/nyheter/mortensen-klar-for-rosenborg",
+      "evidence": "Right-back; player describes speed and willingness to run, not measured ratings."
+    },
+    {
+      "id": "aleksander_borgersen",
+      "number": 20,
+      "name": "Aleksander Borgersen",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "AM"
+      ],
+      "usablePositions": [
+        "RW"
+      ],
+      "classHeight": 75,
+      "strengths": [],
+      "positionSource": "https://www.transfermarkt.us/aleksander-borgersen/profil/spieler/1259945",
+      "evidence": "Position provider; club lists midfield. Fine position provisional."
+    },
+    {
+      "id": "johan_bakke",
+      "number": 25,
+      "name": "Johan Bakke",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [],
+      "classHeight": 79,
+      "strengths": [
+        "late_runs"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/bakke-er-rosenborg-spiller",
+      "strengthSource": "https://www.rbk.no/nyheter/bakke-er-rosenborg-spiller",
+      "evidence": "Sporting director describes box-to-box role and arriving late in attack."
+    },
+    {
+      "id": "elias_vullum_slordal",
+      "number": 28,
+      "name": "Elias Vullum Slørdal",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [],
+      "classHeight": 75,
+      "strengths": [
+        "game_reading"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/17671",
+      "strengthSource": "https://www.rbk.no/nyheter/slordal-skrev-a-lagskontrakt",
+      "evidence": "Sporting director explicitly praises game understanding."
+    },
+    {
+      "id": "noah_sahsah",
+      "number": 11,
+      "name": "Noah Sahsah",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "RW"
+      ],
+      "usablePositions": [
+        "LW"
+      ],
+      "classHeight": 79,
+      "strengths": [],
+      "positionSource": "https://www.fotmob.com/en-GB/players/1343933/noah-sahsah",
+      "evidence": "Both wings reported by provider; no finishing inference from goals."
+    },
+    {
+      "id": "amin_chiakha",
+      "number": 18,
+      "name": "Amin Chiakha",
+      "nationality": "Algerie",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [
+        "CM"
+      ],
+      "classHeight": 79,
+      "strengths": [
+        "pressing",
+        "teamwork"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/18226",
+      "strengthSource": "https://www.rbkweb.no/vis/18226",
+      "evidence": "Coach names striker best and central midfield alternative; praises pressing and team play."
+    },
+    {
+      "id": "daniel_thorstensen",
+      "number": 27,
+      "name": "Daniel Thorstensen",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [],
+      "classHeight": 75,
+      "strengths": [],
+      "positionSource": "https://www.rbk.no/nyheter/17-aring-scoret-da-rbk-spilte-uavgjort-mot-til",
+      "evidence": "Named central striker in 2024 friendly; no skill from one goal."
+    },
+    {
+      "id": "david_duris",
+      "number": 29,
+      "name": "Dávid Ďuriš",
+      "nationality": "Slovakia",
+      "naturalPositions": [
+        "RW"
+      ],
+      "usablePositions": [
+        "CM"
+      ],
+      "classHeight": 79,
+      "strengths": [],
+      "positionSource": "https://www.fotmob.com/nb/players/962390/david-duris",
+      "evidence": "Provider lists right wing and central midfield; no durable skill from one match."
+    },
+    {
+      "id": "maciej_soboczynski",
+      "number": 30,
+      "name": "Maciej Soboczynski",
+      "nationality": "Polen",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [],
+      "classHeight": 75,
+      "strengths": [],
+      "positionSource": "https://www.rbk.no/nyheter/soboczynski-skrev-ny-kontrakt",
+      "evidence": "Listed forward by club and in December NFF match squad. Precise striker role needs recheck: contract article inaccessible in latest retrieval; do not import until verified.",
+      "reviewRequired": true
     }
-  ]
+  ],
+  "scope": "17 candidates, not canonical profiles. Review-required entries must not be materialized.",
+  "rosterCrosscheck": {
+    "club": "https://www.rbk.no/lag",
+    "nff": "https://www.fotball.no/fotballdata/Lag/Hjem/?fiksId=145",
+    "match": "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359",
+    "note": "Fresh club search lists 28. NFF registration differs: separate review, no automatic additions. Match on 2026-12-05 corroborates 20 club players."
+  }
 }
