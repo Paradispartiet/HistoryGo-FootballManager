@@ -1868,7 +1868,7 @@ export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan) {
       opponent.tacticalBehaviour?.pressCoordination !== "collective" ||
       opponent.tacticalBehaviour?.passingLaneCover !== "central" ||
       initialPlan?.id !== "patient_build_up" || nextPlan?.id !== "direct_second_balls") return null;
-  return {basis:"league_home_press_escape", nextPlan};
+  return {basis:"league_home_press_escape", nextPlan, directResponseVersion:1};
 }
 
 export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario } = {}) {
@@ -2179,6 +2179,8 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
       ? {autonomousPlanScenario:{basis:autonomousPlanScenario.basis,
         nextPlan:{...autonomousPlanScenario.nextPlan,
           gameStates:asArray(autonomousPlanScenario.nextPlan.gameStates).slice()},
+        ...(isLeaguePressEscapePolicy(autonomousPlanScenario) && autonomousPlanScenario.directResponseVersion===1
+          ? {directResponseVersion:1} : {}),
         ...(autonomousPlanScenario.basis === "authored_press_escape_plan" && autonomousPlanScenario.returnPolicy?.basis==="authored_controlled_build_up_return" &&
           autonomousPlanScenario.returnPolicy.returnPlan?.id==="patient_build_up"
           ? {returnPolicy:{basis:autonomousPlanScenario.returnPolicy.basis,
