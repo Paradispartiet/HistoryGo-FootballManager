@@ -994,7 +994,7 @@ const KJENT_UDOKUMENTERT = {
   // mest dokumentasjon av alle og lavest dekning av de fire, fordi mesteparten
   // handler om meritter og kampmengde. Haugesund har halvparten så mye tekst og
   // dobbelt så mange spillerbeskrivelser.
-  lerkendal_stadion: 0.14,   // Rosenborg: 10/83 eksklusive uten dokumenterte styrker (12,05 %); tak 14 % etter kildepass 2026-10-17
+  lerkendal_stadion: 0.12,   // Rosenborg: målt 10,84 % eksklusive uten dokumenterte styrker; tak 12 % etter CI 2026-12-09
   aker_stadion: 0.11,       // Molde: 5/54 uten styrker etter Gudjohnsen (9,26 %; tak 11 %)
   marienlyst_stadion: 0.15,  // Strømsgodset: 11/84 eksklusive uten styrker (13,10 %); tak 15 % etter kildepass 2026-10-19
   haugesund_stadion: 0.38,   // Haugesund/Haugar/Djerv: 32/87 eksklusive uten styrker (36,78 %); tak 38 % etter kildepass 2026-10-17
