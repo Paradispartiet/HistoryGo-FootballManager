@@ -27,12 +27,12 @@ export function choiceDecision(register,event,standing) {
     return {mode:"manual",stage:"review",key,entry};
   return {mode:"automatic",stage:entry.manualCount===3?"learned":"awaiting_review",key,entry,optionId:entry.optionId};
 }
-export function recordChoice(register,{event,standing,optionId,matchId,eventIndex,automatic=false}={}) {
+export function recordChoice(register,{event,standing,optionId,matchId,eventIndex,automatic=false,domain="event"}={}) {
   const r=normalizeChoiceRegister(register),decision=choiceDecision(r,event,standing),key=decision.key;
   const options=optionsFor(event),option=options.find(o=>o.id===optionId);
   if(!key||!option||!valid(matchId)||!Number.isInteger(eventIndex)||eventIndex<0||
       (automatic&&(decision.mode!=="automatic"||decision.optionId!==optionId)))return r;
-  const encounterId=JSON.stringify([matchId,eventIndex]);
+  const encounterId=JSON.stringify(domain==="event"?[matchId,eventIndex]:[matchId,eventIndex,domain]);
   if(r.history.some(h=>h.encounterId===encounterId))return r;
   const previous=decision.entry;
   const manualCount=automatic?previous.manualCount:Math.min(3,(previous?.manualCount||0)+
@@ -57,4 +57,19 @@ export function editChoice(register,key,{optionId,manualOnly}={}) {
     ...e,optionId:e.options.some(o=>o.id===optionId)?optionId:e.optionId,
     manualOnly:typeof manualOnly==="boolean"?manualOnly:e.manualOnly
   })};
+}
+
+// Optional plan decisions use a separate namespace and conservative context.
+// No inference from a missing click: keeping a plan must be explicit.
+export function planChoiceEvent(session,plans,index) {
+  const event=session?.events?.[index];
+  const planId=session?.activePlanSnapshot?.id||session?.tacticSnapshot?.id||session?.selectedTacticId;
+  const formation=session?.selectedFormationId;
+  const styles=session?.opponent?.matchupStyles;
+  if(!valid(event?.id)||!valid(planId)||!valid(formation)||!Array.isArray(styles)||
+    !styles.length||!styles.every(valid)||!Array.isArray(plans)||!plans.some(p=>p?.id===planId))return null;
+  const options=plans.filter(p=>valid(p?.id)&&valid(p?.name)).map(p=>({id:p.id,label:p.id===planId?"Behold "+p.name:p.name}));
+  if(!options.some(p=>p.id===planId)||options.length<2)return null;
+  return {id:"plan:"+JSON.stringify([event.id,formation,planId,[...new Set(styles)].sort()]),
+    title:"Kampplan · "+(event.title||event.id),options};
 }
