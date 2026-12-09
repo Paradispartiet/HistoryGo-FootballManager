@@ -5927,16 +5927,16 @@ function renderGameModeStatus(teamFit) {
 }
 
 function renderManagerChoiceRegister() {
-  // The legacy office panel can be hidden by the active manager portal.
-  // Keep the register in its own dashboard surface, independent of that panel.
-  const office=elements.officeCommandPanel;
-  if(!office)return;
+  // League Kontor redirects to Inbox; legacy office is moved into officeHelp.
+  // Mount directly on the real, navigable office surface.
+  const inbox=document.querySelector('[data-tab-section="inbox"]');
+  if(!inbox)return;
   let host=document.getElementById("managerChoiceRegisterHost");
   if(!host){
     host=document.createElement("section");host.id="managerChoiceRegisterHost";
     host.className="manager-surface";host.setAttribute("aria-label","Valgregister");
-    office.after(host);
   }
+  if(host.parentElement!==inbox)inbox.append(host);
   host.replaceChildren();
   host.hidden=!isLeagueModeActive()||(!isLeagueSeasonActive()&&!currentChoiceRegister().entries.length);
   if(!host.hidden)appendManagerChoiceRegister(host);
