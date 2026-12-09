@@ -279,9 +279,15 @@
         "CM"
       ],
       "classHeight": 79,
-      "strengths": [],
+      "strengths": [
+        "runs_behind",
+        "finishing",
+        "work_rate"
+      ],
       "positionSource": "https://www.fotmob.com/nb/players/962390/david-duris",
-      "evidence": "Provider lists right wing and central midfield; no durable skill from one match."
+      "evidence": "Sporting director Dorsin explicitly describes runs behind, finishing and hard work at signing in August 2025. Qualitative source, not measured ratings. Provider reports right wing and central midfield; club confirms versatility across attack.",
+      "strengthSource": "https://www.rbk.no/nyheter/david-duris-klar-for-rosenborg",
+      "period": "2025-08-06"
     },
     {
       "id": "maciej_soboczynski",
@@ -340,6 +346,21 @@
       "from": "Norge",
       "to": "Sverige",
       "source": "https://www.rbk.no/lag/leopold-wahlstedt"
+    }
+  ],
+  "existingStrengthClaims": [
+    {
+      "id": "simen_bolkan_nordli",
+      "expectedStrengths": [],
+      "strengths": [
+        "final_pass",
+        "finishing",
+        "work_rate",
+        "teamwork"
+      ],
+      "source": "https://www.rbk.no/nyheter/bolkan-nordli-klar-for-rosenborg",
+      "period": "2025-07-21",
+      "evidence": "Sporting director Dorsin describes ability to deliver final pass, finish, work hard and contribute to team. Source describes player at signing, not a 2026 numeric assessment."
     }
   ]
 }
