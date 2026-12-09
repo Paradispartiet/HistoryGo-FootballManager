@@ -589,3 +589,48 @@
 .matchday-scene-decision-jump:hover {
   background: rgba(38, 94, 165, 0.55);
 }
+
+/* One secondary reading entry per decision pause, with touch-sized summaries. */
+.matchday-book-group {
+  min-width: 0;
+  margin-top: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--panel-strong);
+  overflow-wrap: anywhere;
+}
+
+.matchday-book-group > summary,
+.matchday-book-group-body details > summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 12px 14px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.matchday-book-group summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.matchday-book-group-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 10px 10px;
+}
+
+.matchday-book-group-body details {
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.matchday-book-group-body details > summary {
+  padding-inline: 4px;
+}
+
+.matchday-book-group-body details[open] {
+  padding-bottom: 8px;
+}

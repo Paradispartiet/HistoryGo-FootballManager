@@ -949,6 +949,10 @@ test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ pag
   await expect(score).toContainText("0 – 0");
   await expect(plan).toContainText("0–0");
   await expect(result.locator(".matchday-clock")).toHaveText("0' · Avspark");
+  const group = result.locator("details[data-contextual-book-group]");
+  const reading = result.locator("details[data-scoreline-book-reading]");
+  await expect(group).toHaveCount(0);
+  await expect(reading).toHaveCount(0);
   const session = await page.evaluate(() => JSON.parse(localStorage.getItem("hgfm.matchday.v1")).session);
   const end = session.timeline.at(-1).range.to;
   for (let minute = 1; minute <= end; minute += 1) {
@@ -957,7 +961,39 @@ test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ pag
     const expected = latest?.scoreAfter || { for: 0, against: 0 };
     await expect(score).toContainText(`${expected.for} – ${expected.against}`);
     await expect(plan).toContainText(`${expected.for}–${expected.against}`);
+    if (minute < end) {
+      await expect(group).toHaveCount(0);
+      await expect(reading).toHaveCount(0);
+    }
   }
+  const actual = (await score.textContent()).match(/(\d+)\s*–\s*(\d+)/);
+  expect(actual).not.toBeNull();
+  const home = Number(actual[1]);
+  const away = Number(actual[2]);
+  const expectedReading = home > away ? "v2_protect_lead"
+    : home < away ? "v2_chase_goal" : "v2_draw_objective";
+  await expect(reading).toHaveAttribute("data-scoreline-book-reading", expectedReading);
+  await expect(group).toHaveCount(1);
+  await expect(group).not.toHaveAttribute("open", "");
+  await expect(reading.locator("p")).toBeHidden();
+  await expect(result.locator(".matchday-event-card .matchday-decision-button").first()).toBeEnabled();
+  expect(await group.evaluate(node => Boolean(node.previousElementSibling?.classList.contains("matchday-meta")))).toBe(true);
+  const lessons = group.locator(".matchday-book-group-body > details");
+  const count = await lessons.count();
+  expect(count).toBeGreaterThan(0);
+  await expect(group.locator(":scope > summary")).toContainText(String(count));
+  expect(await group.locator(":scope > summary").evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await group.locator(":scope > summary").click();
+  if (count > 1) await reading.locator("summary").click();
+  await expect(reading.locator("p")).toBeVisible();
+  for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await expect(reading.locator("p")).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  }
+  await group.locator(":scope > summary").click();
+  await expect(reading.locator("p")).toBeHidden();
+  await expect(result.locator(".matchday-event-card .matchday-decision-button").first()).toBeEnabled();
 });
 
 

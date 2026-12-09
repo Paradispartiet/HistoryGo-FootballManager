@@ -49,7 +49,8 @@ import {
   evaluateFormationMatchupVsOpponent
 } from "./football-matchday-engine.js";
 import { getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
-import { getOpponentResponseReading } from "./football-book-match-management-v2.js";
+import { getOpponentResponseReading, getScorelineReading, getCapacityReading, getLocalNumbersReading } from "./football-book-match-management-v2.js";
+import { getTransitionReading, getRecoveryReading } from "./football-book-transitions-v2.js";
 import {
   HISTORICAL_OPPONENT_PROFILES,
   getHistoricalOpponentProfile,
@@ -10975,6 +10976,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   }
 
   const event = session.events[eventIndex];
+  const contextualBookPanels = [];
 
   // Har motstanderen justert seg, er det den viktigste nye opplysningen i
   // kampen: planen din måles nå mot noe annet enn den gjorde ved avspark.
@@ -10999,8 +11001,32 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
         explanation.className = "matchday-decision-feedback";
         explanation.textContent = reading.text;
         panel.append(summary, explanation);
-        card.append(panel);
+        contextualBookPanels.push({ panel, priority: 50 });
       }
+    }
+  }
+
+  if (Number(session.liveMinute) >= currentPeriodEndMinute(session)) {
+    const local = getLocalNumbersReading(session.timeline?.at(-1), Number(session.liveMinute));
+    if (local) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.localNumbersBookReading = local.balance;
+      const summary = document.createElement("summary");
+      const balanceLabel = { overload: "Lokalt overtall", balanced: "Likhet i antall", underload: "Lokalt undertall" }[local.balance];
+      summary.textContent = "Fotballboka – " + balanceLabel;
+      const context = document.createElement("p");
+      context.className = "matchday-meta";
+      const flank = local.corridor === "left_wide" ? "venstre" : "høyre";
+      context.textContent = `${local.attackers} mot ${local.defenders} på ${flank} side innenfor det simulerte tidsvinduet. ` +
+        (local.state === "attack_candidate" ? "Mulig spillvei – ikke en utført pasning." :
+          "Vurder støtte, timing eller ny spillvei før gjennombrudd.") +
+        " Lokale scenarioantall, ikke totalt spillerantall eller spillertracking.";
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = local.reading.text;
+      panel.append(summary, context, explanation);
+      contextualBookPanels.push({ panel, priority: 20 });
     }
   }
 
@@ -11037,6 +11063,23 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   // minutt du ennå ikke har sett ville gjort avspillingen meningsløs.
   const periodSeen = Number(session.liveMinute) >= currentPeriodEndMinute(session);
 
+  if (periodSeen) {
+    const gameState = visibleMatchGameState(session);
+    const reading = getScorelineReading(gameState);
+    if (reading) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.scorelineBookReading = reading.id;
+      const summary = document.createElement("summary");
+      summary.textContent = "Fotballboka – " + reading.title;
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = reading.text;
+      panel.append(summary, explanation);
+      contextualBookPanels.push({ panel, priority: 60 });
+    }
+  }
+
   const options = document.createElement("div");
   options.className = "matchday-decision-options";
   (event.options || []).forEach((option) => {
@@ -11053,12 +11096,91 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   eventCard.append(options);
 
   card.append(eventCard);
+  if (periodSeen) {
+    const capacity = getCapacityReading(session.timeline?.at(-1), Number(session.liveMinute));
+    if (capacity) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.capacityBookReading = capacity.reading.id;
+      const summary = document.createElement("summary");
+      summary.textContent = "Fotballboka – " + capacity.reading.title;
+      const context = document.createElement("p");
+      context.className = "matchday-meta";
+      context.textContent = [
+        capacity.ownLoad ? "Simulert tretthet hos egne sikringsspillere." : "",
+        capacity.opponentLoad ? "Simulert belastning fra motstanderens gjentatte løp." : ""
+      ].filter(Boolean).join(" ");
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = capacity.reading.text;
+      panel.append(summary, context, explanation);
+      contextualBookPanels.push({ panel, priority: 30 });
+    }
+  }
+  if (periodSeen) {
+    const transition = getTransitionReading(session.timeline?.at(-1), Number(session.liveMinute));
+    if (transition) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.transitionBookReading = transition.reading.id;
+      const summary = document.createElement("summary");
+      summary.textContent = "Fotballboka – " + transition.reading.title;
+      const context = document.createElement("p");
+      context.className = "matchday-meta";
+      context.textContent = "Simulert overgang: " + transition.context;
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = transition.reading.text;
+      panel.append(summary, context, explanation);
+      contextualBookPanels.push({ panel, priority: 10 });
+    }
+  }
+  if (periodSeen) {
+    const recovery = getRecoveryReading(session.timeline?.at(-1), Number(session.liveMinute));
+    if (recovery) {
+      const panel = document.createElement("details");
+      panel.className = "matchday-decision-entry";
+      panel.dataset.recoveryBookReading = recovery.reading.id;
+      const summary = document.createElement("summary");
+      summary.textContent = "Fotballboka – " + recovery.reading.title;
+      const context = document.createElement("p");
+      context.className = "matchday-meta";
+      context.textContent = "Simulert ballvinning: " + recovery.context;
+      const explanation = document.createElement("p");
+      explanation.className = "matchday-decision-feedback";
+      explanation.textContent = recovery.reading.text;
+      panel.append(summary, context, explanation);
+      contextualBookPanels.push({ panel, priority: 15 });
+    }
+  }
   const continueHint = document.createElement("p");
   continueHint.className = "matchday-meta";
   continueHint.textContent = periodSeen
     ? "Fortsett kampen ved å velge ett managergrep over."
     : "Kampen pågår. Grepet åpner når perioden er spilt — eller hopp til pausen.";
   card.append(continueHint);
+
+  // Contextual theory is secondary to the current decision. Keep one compact
+  // disclosure at the pause, without moving the independent live/second-ball notices.
+  if (contextualBookPanels.length) {
+    const group = document.createElement("details");
+    group.className = "matchday-book-group";
+    group.dataset.contextualBookGroup = "true";
+    const summary = document.createElement("summary");
+    const count = contextualBookPanels.length;
+    summary.textContent = "Fotballboka · " + count + (count === 1 ? " relevant emne" : " relevante emner");
+    const body = document.createElement("div");
+    body.className = "matchday-book-group-body";
+    contextualBookPanels.sort((a, b) => a.priority - b.priority).forEach(({ panel }) => {
+      const title = panel.querySelector("summary");
+      title.textContent = title.textContent.replace(/^Fotballboka – /, "");
+      // A single lesson needs only one tap, not two.
+      panel.open = count === 1;
+      body.append(panel);
+    });
+    group.append(summary, body);
+    card.append(group);
+  }
 
   // Keep the current situation and its choices ahead of the growing history.
   // Reuse the recorded feedback without changing decisions or engine state.
