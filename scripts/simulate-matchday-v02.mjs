@@ -1,4 +1,4 @@
-import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice } from "../src/football-manager-choice-register.js";
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent } from "../src/football-manager-choice-register.js";
 // scripts/simulate-matchday-v02.mjs
 //
 // Read-only simulering av Kampdag v0.2 (src/football-matchday-engine.js).
@@ -907,5 +907,23 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("valgregister avviser ikke-lagret automatisk valg",JSON.stringify(recordChoice(r,{event,standing:"level",optionId:"a",matchId:"m7",eventIndex:0,automatic:true}))===JSON.stringify(r));
 }
 
+{
+  const plans=[{id:"a",name:"A"},{id:"b",name:"B"}];
+  const session={events:[{id:"press",title:"Press",options:[{id:"x",label:"X"},{id:"y",label:"Y"}]}],
+    activePlanSnapshot:{id:"a"},selectedFormationId:"433",opponent:{matchupStyles:["high_press"]}};
+  const plan=planChoiceEvent(session,plans,0);
+  check("planregister har eksplisitt behold-alternativ",plan.options[0].label==="Behold A");
+  check("planregister skiller tidligere kampplan",plan.id!==planChoiceEvent({...session,activePlanSnapshot:{id:"b"}},plans,0).id);
+  check("planregister skiller motstanderstil",plan.id!==planChoiceEvent({...session,opponent:{matchupStyles:["low_block"]}},plans,0).id);
+  check("planregister avviser ukjent kontekst",planChoiceEvent({...session,opponent:{}},plans,0)===null);
+  let r=recordChoice(null,{event:session.events[0],standing:"level",optionId:"x",matchId:"m",eventIndex:0});
+  r=recordChoice(r,{event:plan,standing:"level",optionId:"a",matchId:"m",eventIndex:0,domain:"plan"});
+  check("planvalg og hendelsesvalg lagres separat ved samme pause",r.entries.length===2&&r.history.length===2);
+  check("planregister teller ikke duplikat",recordChoice(r,{event:plan,standing:"level",optionId:"a",matchId:"m",eventIndex:0,domain:"plan"}).history.length===2);
+  r=completeChoiceMatch(r,"m");
+  r=recordChoice(r,{event:plan,standing:"level",optionId:"b",matchId:"m2",eventIndex:0,domain:"plan"});
+  check("planregister lærer sist bekreftede plan",choiceDecision(r,plan,"level").optionId==="b");
+  check("planregister påvirker ikke hendelsespreferanse",choiceDecision(r,session.events[0],"level").stage==="confirm");
+}
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
 process.exit(failures === 0 ? 0 : 1);
