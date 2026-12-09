@@ -1,0 +1,118 @@
+{
+  "clubId": "rosenborg",
+  "source": "https://www.rbk.no/lag",
+  "observedOn": "2026-12-09",
+  "classHeightPolicy": "Provisional derived minimum values in existing tiers, not researched individual scores; review before release.",
+  "records": [
+    {
+      "id": "mark_mampassi",
+      "number": 23,
+      "name": "Mark Mampassi",
+      "nationality": "Ukraina",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "classHeight": 79,
+      "strengths": [
+        "duels",
+        "pace",
+        "aggression"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/mampassi-klar-for-rosenborg",
+      "strengthSource": "https://www.rbk.no/nyheter/mampassi-klar-for-rosenborg",
+      "evidence": "Self-described physical duels, use of speed and aggressive defensive style; not independently measured ratings."
+    },
+    {
+      "id": "mathias_kjolo",
+      "number": 6,
+      "name": "Mathias Kjølø",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "DM"
+      ],
+      "usablePositions": [
+        "CM",
+        "AM"
+      ],
+      "classHeight": 79,
+      "strengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "positionSource": "https://www.transfermarkt.com/mathias-kjolo/profil/spieler/528652",
+      "strengthSource": "https://www.rbk.no/nyheter/kjolo-er-rosenborg-spiller",
+      "evidence": "Player describes extensive running and support for teammates."
+    },
+    {
+      "id": "mads_bomholt",
+      "number": 17,
+      "name": "Mads Bomholt",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [
+        "AM",
+        "ST"
+      ],
+      "classHeight": 79,
+      "strengths": [
+        "game_reading",
+        "decisions",
+        "stamina",
+        "chance_creation",
+        "flair"
+      ],
+      "positionSource": "https://www.fotmob.com/nb/players/1437590/mads-bomholt",
+      "strengthSource": "https://www.rbk.no/nyheter/bomholt-er-rosenborg-spiller",
+      "evidence": "Sporting director describes decision-making, football intelligence and endurance; player describes creating opportunities and creative play."
+    },
+    {
+      "id": "adrian_pereira",
+      "number": 19,
+      "name": "Adrian Pereira",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "LB"
+      ],
+      "usablePositions": [
+        "RB",
+        "RW"
+      ],
+      "classHeight": 79,
+      "strengths": [],
+      "positionSource": "https://www.rbkweb.no/vis/18387",
+      "secondaryPositionSource": "https://www.rbkweb.no/vis/17622",
+      "evidence": "Regular left-back; documented appearances as right-back and right-wing. No individual strengths inferred from appearances."
+    },
+    {
+      "id": "tomas_nemcik",
+      "number": 21,
+      "name": "Tomás Nemcík",
+      "nationality": "Slovakia",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "classHeight": 79,
+      "strengths": [],
+      "positionSource": "https://www.rbkweb.no/vis/17201",
+      "evidence": "Explicitly described as left centre-back."
+    },
+    {
+      "id": "haakon_ingdal_sorum",
+      "number": 24,
+      "name": "Haakon Ingdal Sørum",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "GK"
+      ],
+      "usablePositions": [],
+      "classHeight": 75,
+      "strengths": [],
+      "positionSource": "https://www.rbk.no/lag",
+      "evidence": "Official roster identifies goalkeeper; lower provisional class tier until senior career evidence is reviewed."
+    }
+  ]
+}
