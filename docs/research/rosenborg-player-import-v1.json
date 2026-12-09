@@ -76,10 +76,16 @@
         "RB"
       ],
       "classHeight": 79,
-      "strengths": [],
+      "strengths": [
+        "crossing",
+        "runs_behind"
+      ],
       "positionSource": "https://www.rbkweb.no/vis/18387",
       "secondaryPositionSource": "https://www.rbkweb.no/vis/17622",
-      "evidence": "Regular left-back; right-back cover. Right-wing described as unfamiliar; not imported."
+      "evidence": "Regular left-back; right-back cover. Right-wing described as unfamiliar; not imported. Club match report describes a run in behind and assist from a cross against Sarpsborg; additional official report against Kristiansund describes two dangerous crosses. Repeated crossing evidence; runs in behind recorded as an observed action, not a measured rating.",
+      "strengthSource": "https://www.rbk.no/nyheter/storseier-i-sarpsborg",
+      "strengthPeriod": "2026",
+      "secondaryStrengthSource": "https://www.rbk.no/nyheter/storseier-i-freyrs-debut"
     },
     {
       "id": "tomas_nemcik",
@@ -91,9 +97,15 @@
       ],
       "usablePositions": [],
       "classHeight": 79,
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "composure"
+      ],
       "positionSource": "https://www.rbkweb.no/vis/17201",
-      "evidence": "Explicitly described as left centre-back."
+      "evidence": "Explicitly described as left centre-back. Player explicitly describes reading the game; independent 2025 Rabona season review describes calm possession and effective defensive transition interventions. Composure supported by secondary source, not by the signing quote alone.",
+      "strengthSource": "https://www.rbk.no/nyheter/nemcik-klar-for-rosenborg",
+      "strengthPeriod": "2024-01-31",
+      "secondaryStrengthSource": "https://rabonapod.no/2025/03/18/rabonalupen-2025-nr-2-rosenborg/"
     },
     {
       "id": "haakon_ingdal_sorum",
@@ -105,9 +117,14 @@
       ],
       "usablePositions": [],
       "classHeight": 75,
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "one_vs_one"
+      ],
       "positionSource": "https://www.rbk.no/lag",
-      "evidence": "Official roster identifies goalkeeper; lower provisional class tier until senior career evidence is reviewed."
+      "evidence": "Official roster identifies goalkeeper; lower provisional class tier until senior career evidence is reviewed. Self-described shot stopping and one-on-one goalkeeping strengths when joining the senior squad; no measured numeric rating.",
+      "strengthSource": "https://www.rbkweb.no/vis/18053",
+      "strengthPeriod": "2025-10-09"
     },
     {
       "id": "tobias_solheim_dahl",
@@ -142,7 +159,7 @@
       "classHeight": 75,
       "strengths": [],
       "positionSource": "https://www.rbk.no/nyheter/volden-signerte-a-lagskontrakt-med-rosenborg",
-      "evidence": "Official 2024 A-team contract explicitly identifies centre-back; 2026 lineup corroborates. No individual strength inferred."
+      "evidence": "Official 2024 A-team contract explicitly identifies centre-back; 2026 lineup corroborates. No individual strength inferred. Further research: Coro reports 45/59 duels won in 722 league minutes in 2025 and 20/31 in a partial 2026 sample (https://coro.no/fotballspiller/53233). No comparable league baseline or direct individual trait appraisal verified; leave strength empty pending review."
     },
     {
       "id": "jonas_mortensen",
@@ -176,7 +193,7 @@
       "classHeight": 75,
       "strengths": [],
       "positionSource": "https://www.transfermarkt.us/aleksander-borgersen/profil/spieler/1259945",
-      "evidence": "Position provider; club lists midfield. Fine position provisional."
+      "evidence": "Position provider; club lists midfield. Fine position provisional. Official club contract article (https://www.rbk.no/nyheter/borgersen-skrev-ny-kontrakt) verifies youth captaincy and senior membership but not an individual technical strength. Do not infer leadership or finishing from captaincy or goals alone."
     },
     {
       "id": "johan_bakke",
@@ -263,9 +280,14 @@
       ],
       "usablePositions": [],
       "classHeight": 75,
-      "strengths": [],
+      "strengths": [
+        "runs_behind",
+        "finishing"
+      ],
       "positionSource": "https://www.rbk.no/nyheter/17-aring-scoret-da-rbk-spilte-uavgjort-mot-til",
-      "evidence": "Named central striker in 2024 friendly; no skill from one goal."
+      "evidence": "Named central striker in 2024 friendly; no skill from one goal. Sporting director describes effective runs behind and recurring goals across youth teams and senior training; qualitative youth-period assessment, not proof of senior finishing level.",
+      "strengthSource": "https://www.rbk.no/nyheter/thorstensen-skrev-ny-kontrakt-med-rosenborg",
+      "strengthPeriod": "2025-11-20"
     },
     {
       "id": "david_duris",
@@ -361,6 +383,17 @@
       "source": "https://www.rbk.no/nyheter/bolkan-nordli-klar-for-rosenborg",
       "period": "2025-07-21",
       "evidence": "Sporting director Dorsin describes ability to deliver final pass, finish, work hard and contribute to team. Source describes player at signing, not a 2026 numeric assessment."
+    },
+    {
+      "id": "rasmus_sandberg",
+      "expectedStrengths": [],
+      "strengths": [
+        "reflexes",
+        "shot_stopping"
+      ],
+      "source": "https://www.rbk.no/nyheter/om-fem-ar-er-jeg-fast-i-rosenborg-malet",
+      "period": "2018 (academy)",
+      "evidence": "Player explicitly identifies reactions and saves on the goal line as technical strengths at age 17. Historical self-report, not a current comparative rating."
     }
   ]
 }
