@@ -4,18 +4,27 @@
 // Add only separately reviewed roster candidates; provisional class tiers are derived.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { listClubPoolPlayers, isSimulationReadyPlayer, resolveClubSquadAccess } from "../src/football-club-squad.js";
+import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
+import { calculatePlayerMatchFit } from "../src/football-fit-engine.js";
 const root = new URL("../data/", import.meta.url);
 const playerUrl = new URL("football_players.json", root);
 const clubUrl = new URL("football_clubs.json", root);
 const playerData = JSON.parse(fs.readFileSync(playerUrl, "utf8"));
 const clubData = JSON.parse(fs.readFileSync(clubUrl, "utf8"));
+const unlockUrl = new URL("football_unlocks.json", root);
+const unlockData = JSON.parse(fs.readFileSync(unlockUrl, "utf8"));
+const docsUrl = new URL("../docs/klubbvalg.md", import.meta.url);
+const docs = fs.readFileSync(docsUrl, "utf8");
+const originalPlayers = structuredClone(playerData.players);
+assert.equal(new Set(originalPlayers.map(p=>p.id)).size, originalPlayers.length, "duplicate existing ID");
 const evidence = JSON.parse(fs.readFileSync(new URL("../docs/research/rosenborg-a-team-2026-12-09.json", import.meta.url), "utf8"));
 const ids = ["leopold_wahlstedt","rasmus_sandberg","simen_bolkan_nordli","iver_fossum"];
 const positions = new Set(["GK","CB","LB","RB","WB","DM","CM","AM","LW","RW","ST"]);
 const club = clubData.clubs.find(c => c.id === "rosenborg");
 assert.ok(club);
-const pool = () => playerData.players.filter(p => p.clubAffiliations?.some(a => a.clubId === "rosenborg"));
-const playable = p => [...(p.naturalPositions || []), ...(p.usablePositions || [])].some(x => positions.has(x));
+const pool = () => listClubPoolPlayers({clubId:club.id,players:playerData.players});
+const playable = isSimulationReadyPlayer;
 const before = { pool: pool().length, playable: pool().filter(playable).length };
 assert.equal(club.playerPoolSize, before.pool, "existing pool drift; sync and review first");
 assert.equal(club.playablePlayerPoolSize, before.playable, "existing playable pool drift");
@@ -33,8 +42,14 @@ for (const id of ids) {
 const candidates = JSON.parse(fs.readFileSync(new URL("../docs/research/rosenborg-player-import-v1.json", import.meta.url), "utf8")).records;
 const validSkills = new Set(JSON.parse(fs.readFileSync(new URL("football_attributes.json",root),"utf8")).attributes.map(a=>a.id));
 const normalize = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ø/g,"o").replace(/æ/g,"ae").replace(/[^a-z]/g,"");
+assert.equal(evidence.players.length, 28, "club snapshot size");
+assert.equal(new Set(evidence.players.map(p=>p.number)).size, evidence.players.length, "duplicate roster number");
+assert.equal(candidates.length, 17, "candidate count");
+assert.equal(new Set(candidates.map(p=>p.id)).size, candidates.length, "duplicate candidate ID");
 const added = [];
+const deferred = [];
 for (const record of candidates) {
+  if (record.reviewRequired) { deferred.push(record.id); continue; }
   const old = playerData.players.find(p => p.id === record.id);
   if (old) {
     assert.equal(normalize(old.name),normalize(record.name),"identity conflict");
@@ -57,14 +72,73 @@ for (const record of candidates) {
   });
   added.push(record.id);
 }
+// Existing records may only acquire the four approved affiliations.
+const byId = new Map(playerData.players.map(p=>[p.id,p]));
+assert.equal(byId.size, playerData.players.length, "duplicate final ID");
+for (const old of originalPlayers) {
+  const next = byId.get(old.id);
+  assert.ok(next, "deleted existing identity "+old.id);
+  if (changed.includes(old.id)) {
+    const restored = {...next, clubAffiliations:next.clubAffiliations.filter(a=>a.clubId!==club.id)};
+    assert.deepEqual(restored, old, "unexpected existing profile edit "+old.id);
+  } else assert.deepEqual(next, old, "unexpected existing profile edit "+old.id);
+}
 const after = { pool:pool().length, playable:pool().filter(playable).length };
 assert.equal(after.pool, before.pool + changed.length + added.length);
 club.playerPoolSize = after.pool;
 club.playablePlayerPoolSize = after.playable;
 club.playerPoolStatus = after.playable >= 15 ? "ready" : "pending";
+// Match the existing importer's unlock contract, without changing old sourcePlaceIds.
+const ground = unlockData.placeUnlocks.find(p=>p.placeId===club.homePlaceId);
+assert.ok(ground, "missing home ground");
+const unlockIds = new Set(ground.unlocks.filter(u=>u.type==="player_candidate").map(u=>u.targetId));
+const newUnlocks = [];
+for (const p of pool().filter(playable)) {
+  if (!unlockIds.has(p.id)) {
+    ground.unlocks.push({type:"player_candidate",targetId:p.id});
+    unlockIds.add(p.id); newUnlocks.push(p.id);
+  }
+}
+const docRow = "| Rosenborg | Lerkendal | "+before.pool+" |";
+assert.equal(docs.split(docRow).length,2,"missing or ambiguous club docs row");
+const nextDocs = docs.replace(docRow,"| Rosenborg | Lerkendal | "+after.pool+" |");
+// Validate using the real attribute and fit engines, on a clone because
+// source overlays intentionally mutate their input. No synthetic ratings written.
+const effective = structuredClone(playerData.players);
+const catalogue = normalizeAttributeCatalogue(JSON.parse(fs.readFileSync(new URL("football_attributes.json",root),"utf8")));
+const roles = JSON.parse(fs.readFileSync(new URL("football_roles.json",root),"utf8")).roles;
+assert.equal(catalogue.attributes.length,58);
+const profiles = derivePlayerAttributeIndex(effective,{catalogue,roles}).profiles;
+const resolved = evidence.players.map(row=>row.catalogueId || candidates.find(c=>c.number===row.number)?.id);
+assert.equal(new Set(resolved).size,28,"unresolved or duplicate roster identity");
+const effectiveById = new Map(effective.map(p=>[p.id,p]));
+let numericProfiles = 0;
+for (const id of resolved) {
+  if (deferred.includes(id)) continue;
+  const p = effectiveById.get(id);
+  assert.ok(p?.clubAffiliations?.some(a=>a.clubId===club.id), "missing club membership "+id);
+  const profile = profiles[id];
+  assert.ok(catalogue.attributes.every(a=>Number.isFinite(profile?.values[a.id]) && profile.values[a.id]>=1 && profile.values[a.id]<=20), "invalid numeric profile "+id);
+  numericProfiles++;
+}
+const access = resolveClubSquadAccess({club,players:playerData.players,unlockedPlaceIds:[],squadSize:15});
+assert.equal(access.baseSquad.length,20,"Rosenborg season squad depth");
+assert.ok(access.baseSquad.every(id=>pool().some(p=>p.id===id)), "foreign player in base squad");
+const chiakha = effectiveById.get("amin_chiakha");
+if (chiakha) {
+  const role = roles.find(r=>r.requires?.includes("pressing") && r.positions?.includes("ST")) || roles.find(r=>r.requires?.includes("pressing"));
+  assert.ok(role,"missing pressing role");
+  const tactic = {id:"test",tags:[]};
+  const fit = p=>calculatePlayerMatchFit(p,{position:"ST"},role,tactic,roles);
+  const without = {...chiakha,strengths:chiakha.strengths.filter(s=>s!=="pressing")};
+  assert.ok(fit(chiakha).roleFit>fit(without).roleFit,"documented pressing must change role fit");
+}
 const write = process.argv.includes("--write");
+assert.ok(!write || deferred.length===0,"deferred profiles: do not write incomplete batch");
 if (write && (changed.length || added.length)) {
   fs.writeFileSync(playerUrl, JSON.stringify(playerData,null,2) + "\n");
   fs.writeFileSync(clubUrl, JSON.stringify(clubData,null,2) + "\n");
+  fs.writeFileSync(unlockUrl, JSON.stringify(unlockData,null,2) + "\n");
+  fs.writeFileSync(docsUrl, nextDocs);
 }
-console.log(JSON.stringify({mode:write?"write":"dry-run",changed,added,before,after,source:evidence.source},null,2));
+console.log(JSON.stringify({mode:write?"write":"dry-run",changed,added,deferred,newUnlocks,before,after,numericProfiles,source:evidence.source},null,2));
