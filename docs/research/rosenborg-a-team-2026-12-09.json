@@ -222,6 +222,78 @@
       "source": "https://statfinch.com/Eliteserien/2026/player/1050304/mikkel-konradsen-ceide",
       "evidence": "Season duel win rate reported as 63.4%, 88th percentile among 108 defenders. Candidate evidence for duels; validate sample and provider before mapping.",
       "status": "not_imported"
+    },
+    {
+      "number": 12,
+      "source": "https://www.rbk.no/nyheter/ny-seier-etter-sterk-forsteomgang-mot-start",
+      "corroboration": "https://www.rbk.no/nyheter/rosenborg-ute-av-cupen",
+      "evidence": "Two match reports describe saves, one in a 2026 friendly, one in the October cup match. Limited evidence of shot stopping.",
+      "candidateStrengths": [
+        "shot_stopping"
+      ],
+      "status": "not_imported"
+    },
+    {
+      "number": 29,
+      "source": "https://www.rbk.no/nyheter/delte-poengene-i-intenst-oppgjor",
+      "evidence": "Club report identifies Duris as winger and describes repeated runs behind the defensive line in September 2025.",
+      "candidateStrengths": [
+        "runs_behind"
+      ],
+      "status": "not_imported"
+    },
+    {
+      "number": 15,
+      "source": "https://www.rbk.no/nyheter/mortensen-reddet-poeng-i-eliteseriedebuten",
+      "evidence": "Single goal-line block; retain as event, not a general defensive skill rating.",
+      "status": "event_only"
+    },
+    {
+      "number": 8,
+      "source": "https://www.aftenposten.no/sport/fotball/i/we3lAM/derfor-er-fossum-foedt-paa-ny-loesnet-skikkelig",
+      "evidence": "Period-specific evidence of timed runs into the box.",
+      "candidateStrengths": [
+        "late_runs"
+      ],
+      "status": "added_to_existing_depth_record"
+    },
+    {
+      "number": 9,
+      "source": "https://www.eurosport.no/fotball/eliteserien/2020/har-planen-klar-for-nysigneringen-ma-gi-ham-tid-til-a-bli-en-topp-topp-rosenborg-spiss_sto7615908/story.shtml",
+      "evidence": "Coach description of receiving, combination play and box presence.",
+      "candidateStrengths": [
+        "first_touch",
+        "combination_play",
+        "box_presence"
+      ],
+      "status": "added_to_existing_depth_record"
+    }
+  ],
+  "revalidatedOn": "2026-12-09",
+  "positionEvidence": [
+    {
+      "number": 24,
+      "position": "GK",
+      "source": "https://www.rbk.no/lag",
+      "basis": "Explicit keeper group"
+    },
+    {
+      "number": 15,
+      "position": "RB",
+      "source": "https://www.rbk.no/nyheter/tapte-tross-store-malsjanser-mot-ifk-goteborg",
+      "basis": "Explicit right-back description"
+    },
+    {
+      "number": 21,
+      "position": "CB",
+      "source": "https://www.rbk.no/nyheter/-jo-flere-som-kommer-jo-artigere-blir-det",
+      "basis": "Explicit centre-back description"
+    },
+    {
+      "number": 18,
+      "position": "ST",
+      "source": "https://www.rbk.no/nyheter/comeback-pa-backplassene",
+      "basis": "Central forward in published 4-3-3 lineup; corroborate natural position separately"
     }
   ]
 }
