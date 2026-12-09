@@ -1,3 +1,4 @@
+import { allocateOpenPlayXg, reportClockXg } from "../src/football-match-clock-xg.js";
 import { buildMatchClockSchedule, nextMatchClockBlock } from "../src/football-match-clock-schedule.js";
 // Focused deterministic regression for matchday v6's first playable situation.
 import assert from "node:assert/strict";
@@ -1497,4 +1498,31 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(buildMatchClockSchedule(3,99),null);
   for(const n of [0,1,2,3]) assert.equal(buildMatchClockSchedule(n).length,n+1);
   console.log("OK: clock V2 schedule, manager boundaries, exact 90 minutes, save cursor and legacy compatibility");
+}
+
+{
+  const baseline={for:1.62,against:1.08},delta={for:.12,against:-.03};
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+  const allocate=s=>s.map(p=>allocateOpenPlayXg(p.durationMinutes,baseline,delta));
+  const old=allocate(buildMatchClockSchedule(3)),next=allocate(buildMatchClockSchedule(3,2));
+  for(const side of ["for","against"]) {
+    close(old.reduce((n,p)=>n+p.baseline[side],0),baseline[side]);
+    close(next.reduce((n,p)=>n+p.baseline[side],0),baseline[side]);
+    close(next.reduce((n,p)=>n+p.requestedDelta[side],0),4*delta[side]);
+    close(old.reduce((n,p)=>n+p.expectedGoals[side],0),next.reduce((n,p)=>n+p.expectedGoals[side],0));
+  }
+  const report=reportClockXg(next);
+  assert.deepEqual(report.total,{for:2.10,against:.96});
+  for(const side of ["for","against"]) close(report.entries.reduce((n,p)=>n+p[side],0),report.total[side]);
+  const low=allocateOpenPlayXg(5,{for:0,against:.1},{for:-.12,against:-.2});
+  assert.deepEqual(low.expectedGoals,{for:0,against:0});
+  close(low.appliedDelta.against,-low.baseline.against);
+  const varied=next.map((p,i)=>i<4?p:allocateOpenPlayXg(5,{for:2,against:1},delta));
+  close(varied.reduce((n,p)=>n+p.baseline.for,0),1.62*20/90+2*70/90);
+  assert.deepEqual(reportClockXg(JSON.parse(JSON.stringify(next))),report);
+  for(const n of [0,-1,91,2.5,NaN]) assert.equal(allocateOpenPlayXg(n,baseline,delta),null);
+  assert.equal(allocateOpenPlayXg(5,{for:-1,against:1},delta),null);
+  assert.equal(allocateOpenPlayXg(5,baseline,{for:NaN,against:0}),null);
+  assert.equal(reportClockXg([{expectedGoals:{for:-1,against:0}}]),null);
+  console.log("OK: clock V2 open-play xG conservation, changing rates, signed clamp and additive rounding");
 }
