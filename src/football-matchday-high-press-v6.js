@@ -777,22 +777,23 @@ function resolveLeagueDirectResponse(session,players) {
       opponent.homeAway!=="home" || opponent.isPlayoff || !opponent.matchId ||
       !opponent.matchupStyles?.includes("high_press") ||
       shape?.pressCoordination!=="collective" || shape.passingLaneCover!=="central" ||
-      shape.ownSecondBallSupport != null || !Array.isArray(history) || history.length<4 ||
-      !Array.isArray(changes) || changes.length!==1) return null;
+      shape.ownSecondBallSupport != null || !Array.isArray(history) || history.length<2 ||
+      !Array.isArray(changes) || changes.length>1) return null;
+  const directFromKickoff=changes.length===0 && session.tacticSnapshot?.id==="direct_second_balls";
   const change=changes[0], evaluation=change?.evaluation;
-  if (change?.trigger?.basis!=="repeated_league_build_up_losses" ||
+  if (!directFromKickoff && (change?.trigger?.basis!=="repeated_league_build_up_losses" ||
       change.fromPlanId!=="patient_build_up" || change.toPlanId!=="direct_second_balls" ||
       evaluation?.status!=="improvement_observed" ||
       !Array.isArray(evaluation.observations) || evaluation.observations.length!==2 ||
-      !evaluation.observations.every(item=>item?.outcome==="breakthrough") ||
-      players.length!==3 || new Set(players.map(p=>p.playerId)).size!==3) return null;
+      !evaluation.observations.every(item=>item?.outcome==="breakthrough"))) return null;
+  if (players.length!==3 || new Set(players.map(p=>p.playerId)).size!==3) return null;
   const segments=[history.length-2,history.length-1];
-  const triggerSegments=change.trigger.observedSegments;
-  if (!Array.isArray(triggerSegments) || triggerSegments.length!==2 ||
+  const triggerSegments=change?.trigger?.observedSegments;
+  if (!directFromKickoff && (!Array.isArray(triggerSegments) || triggerSegments.length!==2 ||
       !Number.isInteger(triggerSegments[0]) || triggerSegments[0]<0 ||
       triggerSegments[1]!==triggerSegments[0]+1 ||
       !evaluation.observations.every((item,i)=>item.segment===triggerSegments[1]+1+i) ||
-      segments[0]<=triggerSegments[1]) return null;
+      segments[0]<=triggerSegments[1])) return null;
   const playerIds=players.map(p=>p.playerId);
   if (!segments.every(index=>{
     const period=history[index], phase=period?.tacticalPhase, evidence=phase?.evidence;
