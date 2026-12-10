@@ -4664,11 +4664,12 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   // Apply a learned optional plan only when advancing from the visible pause.
   // A manual or engine-triggered plan change in this phase always wins.
   const originalMarkingContext=register?markingPreferenceContext(session,eventIndex):null;
+  const pendingIndividual=Boolean(register&&session.managerIndividualMarkingPreference?.index===eventIndex&&activeIndividualMarking(session));
   let planPreference=null;
   if(register){
     const pending=pendingPlanPreference(session,eventIndex);
     if(pending)planPreference={...pending,automatic:false};
-    else if(!(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
+    else if(!pendingIndividual&&!(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
       const context=planPreferenceContext(session,eventIndex);
       const learned=context?choiceDecision(register,context,standing):null;
       if(learned?.mode==="automatic"){
@@ -4686,7 +4687,7 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
     const pending=pendingMarkingPreference(session,eventIndex);
     const context=markingPreferenceContext(session,eventIndex);
     if(pending)markingPreference={...pending,automatic:false};
-    else if(context&&context.id===originalMarkingContext?.id&&
+    else if(!pendingIndividual&&context&&context.id===originalMarkingContext?.id&&
       !(session.markingSystemChanges||[]).some(c=>c.afterSegments===session.timeline.length)&&
       !(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
       const learned=choiceDecision(register,context,standing);
