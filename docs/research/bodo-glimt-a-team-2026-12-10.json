@@ -1,0 +1,523 @@
+{
+  "purpose": "Read-only club research, not a definitive registration list or approved import",
+  "observedOn": "2026-12-10",
+  "clubId": "bodo_glimt",
+  "canonicalBlob": "1b4a08a9e4f0aff44022cc2ead62102e183f3c77",
+  "source": "https://www.glimt.no/lag",
+  "registrationSource": "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=4",
+  "counts": {
+    "clubListed": 24,
+    "existingCatalogue": 19,
+    "existingAffiliation": 14,
+    "missingAffiliation": 5,
+    "newIdentityCandidates": 5,
+    "positionGroupDisagreements": 3,
+    "individualEvidenceRows": 9,
+    "proposedStrengthProfiles": 4,
+    "proposedStrengths": 6,
+    "canonicalPool": 89
+  },
+  "scopeNotes": [
+    "All 24 club-listed players matched by name or shirt number to NFF; Joel Mvuka/Joel Mugisha is an alias candidate requiring explicit identity review before import.",
+    "NFF and club list different broad positions for Riisnæs, Määttä and Sanyang. Existing catalogue also differs for Evjen, Blomberg and August Mikkelsen; preserve natural positions pending role review.",
+    "Historical affiliation is not present-day squad membership. Do not remove historical players or change stadium unlocks.",
+    "Self-reported skills and statistical candidates require review; no rating is inferred from position, height, age or goals."
+  ],
+  "loanListed": [
+    "Gift Sunday",
+    "Syver Skeide",
+    "Samuel Burakovsky"
+  ],
+  "nffOnly": [
+    "Kasper Johansen Solhaug",
+    "Mathias Blix Olsen",
+    "Tobias Solbakken",
+    "Matias Bobo Høgsæt Jaiteh",
+    "Erling Eliassen"
+  ],
+  "players": [
+    {
+      "number": 1,
+      "name": "Julian Faye Lund",
+      "registrationName": "Julian Rekdahl Faye Lund",
+      "listedGroup": "GK",
+      "registrationGroup": "GK",
+      "catalogueId": null,
+      "candidateId": "julian_rekdahl_faye_lund",
+      "verifiedPosition": "GK",
+      "review": "identity_research_required",
+      "rawPositions": [],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 12,
+      "name": "Nikita Haikin",
+      "registrationName": "Nikita Haikin",
+      "listedGroup": "GK",
+      "registrationGroup": "GK",
+      "catalogueId": "nikita_haikin",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "GK"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [
+        "shot_stopping"
+      ],
+      "evidence": {
+        "strengths": [
+          "shot_stopping"
+        ],
+        "source": "https://www.fotmob.com/nb/players/625360/nikita-haikin",
+        "kind": "statistical_candidate",
+        "claim": "Positivt antall mål forhindret relativt til forventede mål på skudd på mål i 2026-utdraget (4,20). Kun kandidat til skuddredning; må gjennom separat kilde-/metodekontroll før import."
+      }
+    },
+    {
+      "number": 45,
+      "name": "Isak Sjong",
+      "registrationName": "Isak Aron Sjong",
+      "listedGroup": "GK",
+      "registrationGroup": "GK",
+      "catalogueId": null,
+      "candidateId": "isak_aron_sjong",
+      "verifiedPosition": "GK",
+      "review": "identity_research_required",
+      "rawPositions": [],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 2,
+      "name": "Villads Nielsen",
+      "registrationName": "Villads Schmidt Nielsen",
+      "listedGroup": "DEF",
+      "registrationGroup": "DEF",
+      "catalogueId": null,
+      "candidateId": "villads_schmidt_nielsen",
+      "verifiedPosition": "CB",
+      "review": "identity_research_required",
+      "rawPositions": [],
+      "rawStrengths": [],
+      "candidateStrengths": [
+        "simple_passing",
+        "passing_range"
+      ],
+      "evidence": {
+        "strengths": [
+          "simple_passing",
+          "passing_range"
+        ],
+        "source": "https://www.glimt.no/nyheter/vilads-nielsen-klar-for-glimt",
+        "kind": "self_report",
+        "claim": "Ved signeringen i 2024 fremhevet spilleren korte og lange pasninger. Midtstopperrollen var uttrykkelig angitt. Ikke grunnlag for hodespill fra høyde alene."
+      }
+    },
+    {
+      "number": 4,
+      "name": "Odin Bjørtuft",
+      "registrationName": "Odin Luraas Bjørtuft",
+      "listedGroup": "DEF",
+      "registrationGroup": "DEF",
+      "catalogueId": "odin_bjortuft",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "CB"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 5,
+      "name": "Haitam Aleesami",
+      "registrationName": "Haitam Aleesami",
+      "listedGroup": "DEF",
+      "registrationGroup": "DEF",
+      "catalogueId": "haitam_aleesami",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "LB"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 6,
+      "name": "Jostein Gundersen",
+      "registrationName": "Jostein Maurstad Gundersen",
+      "listedGroup": "DEF",
+      "registrationGroup": "DEF",
+      "catalogueId": "jostein_gundersen",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "CB"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 15,
+      "name": "Fredrik Bjørkan",
+      "registrationName": "Fredrik André Bjørkan",
+      "listedGroup": "DEF",
+      "registrationGroup": "DEF",
+      "catalogueId": "fredrik_andre_bjorkan",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "LB"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 20,
+      "name": "Fredrik Sjøvold",
+      "registrationName": "Fredrik Sjøvold",
+      "listedGroup": "DEF",
+      "registrationGroup": "DEF",
+      "catalogueId": "fredrik_sjovold",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "RB"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [
+        "positioning",
+        "defensive_reading"
+      ],
+      "evidence": {
+        "strengths": [
+          "positioning",
+          "defensive_reading"
+        ],
+        "source": "https://www.uefa.com/uefachampionsleague/news/02aa-21d7792d592d-f3a995d26940-1000--champions-league-performance-insights-how-fredrik-sjovold-/",
+        "kind": "technical_observer",
+        "claim": "UEFAs tekniske observatør Steve Cooper fremhever posisjonering uten ball, dekning av stoppere og bakre stolpe; analysen viser orientering før defensive handlinger. Ikke bruk offensiv one_vs_one for defensive dueller."
+      }
+    },
+    {
+      "number": 28,
+      "name": "Assan Sanyang",
+      "registrationName": "Assan Sanyang",
+      "listedGroup": "MID",
+      "registrationGroup": "ATT",
+      "catalogueId": null,
+      "candidateId": "assan_sanyang",
+      "verifiedPosition": null,
+      "review": "identity_research_required",
+      "rawPositions": [],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": {
+        "strengths": [],
+        "source": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+        "kind": "identity_only",
+        "claim": "Permanent overgang i september 2026 fra Tijan Jaiteh Football Academy. Ingen presis sentral rolle eller ferdighet belagt."
+      }
+    },
+    {
+      "number": 7,
+      "name": "Patrick Berg",
+      "registrationName": "Patrick Berg",
+      "listedGroup": "MID",
+      "registrationGroup": "MID",
+      "catalogueId": "patrick_berg",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "DM",
+        "CM"
+      ],
+      "rawStrengths": [
+        "work_rate",
+        "passing_range",
+        "game_reading",
+        "positioning"
+      ],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 8,
+      "name": "Sondre Auklend",
+      "registrationName": "Sondre Auklend",
+      "listedGroup": "MID",
+      "registrationGroup": "MID",
+      "catalogueId": "sondre_auklend",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "missing_affiliation",
+      "rawPositions": [
+        "CM"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [
+        "stamina"
+      ],
+      "evidence": {
+        "strengths": [
+          "stamina"
+        ],
+        "source": "https://www.glimt.no/nyheter/sondre-er-ny-glimt-spiller--foles-utrolig-deilig",
+        "kind": "self_report",
+        "claim": "I signeringsintervjuet 10. august 2024 beskrev Auklend seg som løpssterk og som en spiller som bidrar i begge retninger. Kun utholdenhet foreslås; ikke numerisk nivå."
+      }
+    },
+    {
+      "number": 14,
+      "name": "Ulrik Saltnes",
+      "registrationName": "Ulrik Saltnes",
+      "listedGroup": "MID",
+      "registrationGroup": "MID",
+      "catalogueId": "ulrik_saltnes",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "CM"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 16,
+      "name": "Joshua Gaston Kitolano",
+      "registrationName": "Joshua Gaston Kitolano",
+      "listedGroup": "MID",
+      "registrationGroup": "MID",
+      "catalogueId": "joshua_kitolano",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "missing_affiliation",
+      "rawPositions": [
+        "CM"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": {
+        "strengths": [],
+        "source": "https://www.glimt.no/nyheter/joshua-kitolano-blir-glimt-spiller",
+        "kind": "identity_only",
+        "claim": "Overgang fra Sparta Rotterdam gjeldende 1. juli 2026; ingen spesifikk ferdighetsbeskrivelse."
+      }
+    },
+    {
+      "number": 19,
+      "name": "Sondre Brunstad Fet",
+      "registrationName": "Sondre Brunstad Fet",
+      "listedGroup": "MID",
+      "registrationGroup": "MID",
+      "catalogueId": "sondre_fet",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "CM"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": {
+        "strengths": [],
+        "source": "https://www.uefa.com/uefachampionsleague/clubs/players/250141862--sondre-brunstad-fet/statistics/",
+        "kind": "statistics_only",
+        "claim": "UEFA oppgir 11,51 km per kamp og 90,6 prosent pasningstreff i utvalget. Ingen styrke tildeles uten posisjonsjustert sammenligning og kontroll av spilletid."
+      }
+    },
+    {
+      "number": 23,
+      "name": "Magnus Riisnæs",
+      "registrationName": "Magnus Bech Riisnæs",
+      "listedGroup": "MID",
+      "registrationGroup": "DEF",
+      "catalogueId": null,
+      "candidateId": "magnus_bech_riisnaes",
+      "verifiedPosition": null,
+      "review": "identity_research_required",
+      "rawPositions": [],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": {
+        "strengths": [],
+        "source": "https://www.vif-fotball.no/nyheter/magnus-riisnaes-solgt-til-bodo-glimt",
+        "kind": "identity_only",
+        "claim": "Overgang fra Vålerenga i juli 2025; NFF grupperer ham som forsvarer, klubben som midtbanespiller. Eksakt rolle må avklares."
+      }
+    },
+    {
+      "number": 26,
+      "name": "Håkon Evjen",
+      "registrationName": "Håkon Evjen",
+      "listedGroup": "MID",
+      "registrationGroup": "MID",
+      "catalogueId": "hakon_evjen",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "RW"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 22,
+      "name": "Joel Mvuka",
+      "registrationName": "Joel Mugisha",
+      "listedGroup": "ATT",
+      "registrationGroup": "ATT",
+      "catalogueId": "joel_mvuka",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "RW"
+      ],
+      "rawStrengths": [
+        "dribbling",
+        "first_touch",
+        "teamwork"
+      ],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 10,
+      "name": "Jens Petter Hauge",
+      "registrationName": "Jens Petter Hauge",
+      "listedGroup": "ATT",
+      "registrationGroup": "ATT",
+      "catalogueId": "jens_petter_hauge",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "LW"
+      ],
+      "rawStrengths": [
+        "acceleration",
+        "first_touch",
+        "finishing"
+      ],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 11,
+      "name": "Ole Didrik Blomberg",
+      "registrationName": "Ole Didrik Blomberg",
+      "listedGroup": "ATT",
+      "registrationGroup": "ATT",
+      "catalogueId": "ole_didrik_blomberg",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "missing_affiliation",
+      "rawPositions": [
+        "RB"
+      ],
+      "rawStrengths": [
+        "teamwork",
+        "overlapping_runs"
+      ],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 17,
+      "name": "Ola Brynhildsen",
+      "registrationName": "Ola Brynhildsen",
+      "listedGroup": "ATT",
+      "registrationGroup": "ATT",
+      "catalogueId": "ola_brynhildsen",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "missing_affiliation",
+      "rawPositions": [
+        "RW"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": {
+        "strengths": [],
+        "source": "https://www.fcm.dk/nyheder/ola-brynhildsen-solgt-til-bodoe-glimt/",
+        "kind": "identity_only",
+        "claim": "Permanent overgang i mars 2026 bekreftet av avgivende klubb."
+      }
+    },
+    {
+      "number": 21,
+      "name": "Andreas Helmersen",
+      "registrationName": "Andreas Klausen Helmersen",
+      "listedGroup": "ATT",
+      "registrationGroup": "ATT",
+      "catalogueId": "andreas_helmersen",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "missing_affiliation",
+      "rawPositions": [
+        "ST"
+      ],
+      "rawStrengths": [
+        "finishing",
+        "box_finishing"
+      ],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 25,
+      "name": "Isak Määttä",
+      "registrationName": "Isak Dybvik Määttä",
+      "listedGroup": "ATT",
+      "registrationGroup": "DEF",
+      "catalogueId": "isak_dybvik_maatta",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "LB"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    },
+    {
+      "number": 94,
+      "name": "August Mikkelsen",
+      "registrationName": "August Mikkelsen",
+      "listedGroup": "ATT",
+      "registrationGroup": "ATT",
+      "catalogueId": "august_mikkelsen",
+      "candidateId": null,
+      "verifiedPosition": null,
+      "review": "existing_affiliation",
+      "rawPositions": [
+        "AM"
+      ],
+      "rawStrengths": [],
+      "candidateStrengths": [],
+      "evidence": null
+    }
+  ]
+}
