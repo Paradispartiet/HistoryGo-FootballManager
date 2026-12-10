@@ -3,7 +3,7 @@
 // Evidence remains in the research register. This does not approve publication.
 import fs from "node:fs";
 import assert from "node:assert/strict";
-import { normalizeAttributeCatalogue, derivePlayerAttributeIndex, calculateRoleAttributeFit, resolveAttributeToken } from "../src/football-player-attributes.js";
+import { normalizeAttributeCatalogue, derivePlayerAttributeIndex, calculateRoleAttributeFit, resolveAttributeToken, previewPlayerAttributeImport } from "../src/football-player-attributes.js";
 import { derivePlayerAttributeIndex as deriveEffectiveIndex, derivePlayerAttributes as deriveEffectiveAttributes } from "../src/football-player-attributes-base.js";
 import { listClubPoolPlayers, isSimulationReadyPlayer } from "../src/football-club-squad.js";
 import { normalizeWeaknessCatalogue, identifyPlayerWeaknesses } from "../src/football-player-weaknesses.js";
@@ -103,6 +103,26 @@ const runtimeById=new Map(runtimeTrial.map(p=>[p.id,p]));
 // Evaluate the proposed post-source union only in this read-only experiment.
 // The baseline already contains all existing runtime source overlays.
 const result=deriveEffectiveIndex(trial,{catalogue,roles});
+// Rehearse the intended production-compatible sequence from raw identities,
+// not the already merged experimental objects. Explicit source additions
+// are still unapproved, and no catalogue file may be written.
+const rawInput=trial.map(p=>rawById.has(p.id)
+  ? {...structuredClone(rawById.get(p.id)),clubAffiliations:structuredClone(p.clubAffiliations)}
+  : structuredClone(controlById.get(p.id)));
+const rawSnapshot=structuredClone(rawInput);
+const candidateAdditions=new Map(plan.map(p=>[p.id,p.proposedStrengths]));
+const previewOptions={catalogue,roles,referenceScaling:before.scaling,candidateAdditions};
+const safe=previewPlayerAttributeImport(rawInput,previewOptions);
+const safeById=new Map(safe.players.map(p=>[p.id,p]));
+assert.deepEqual(rawInput,rawSnapshot,"preview mutated raw inputs");
+assert.equal(safe.publicationAllowed,false);
+assert.throws(()=>previewPlayerAttributeImport(rawInput,{catalogue,roles}),/reference calibration/);
+assert.throws(()=>previewPlayerAttributeImport(rawInput,{...previewOptions,candidateAdditions:new Map([["__missing__",["pace"]]])}),/Invalid candidate/);
+assert.throws(()=>previewPlayerAttributeImport(rawInput,{...previewOptions,candidateAdditions:new Map([[plan[0].id,["__invalid__"]]])}),/Invalid candidate/);
+const safeAgain=previewPlayerAttributeImport(rawInput,previewOptions);
+assert.deepEqual(safeAgain,safe,"repeat preview not deterministic");
+const safeChangedOther=[];
+const safeConflicts=[];
 const wc=normalizeWeaknessCatalogue({...read("data/football_player_weaknesses.json"),attributes:rawAttributes.attributes,positionDemands:rawAttributes.positionDemands});
 const changedOther=[];
 const fixedScaleChangedOther=[];
@@ -125,6 +145,7 @@ for(const old of baseline){
   assert.ok(old.strengths.every(s=>now.strengths.includes(s)),"prior effective strength lost "+old.id);
   if(!touched.has(old.id)){
     const prior=before.profiles[old.id];
+    if(JSON.stringify(prior)!==JSON.stringify(safe.profiles[old.id]))safeChangedOther.push(old.id);
     const dynamic= result.profiles[old.id];
     const fixed=deriveEffectiveAttributes(now,fixedOptions);
     const band=deriveEffectiveAttributes(now,bandOptions);
@@ -175,6 +196,11 @@ for(const row of plan){
   // Source claims are qualitative; these are engine-derived preview values.
   // A zero delta is useful evidence of a duplicate claim, rounding or a cap,
   // not a reason to increase the rating by hand.
+  const safePlayer=safeById.get(row.id);
+  const safeProfile=safe.profiles[row.id];
+  if(!row.trialStrengths.every(s=>safePlayer.strengths.includes(s))||
+     directIds.some(id=>safeProfile.provenance[id]!=="belagt"))safeConflicts.push(row.id);
+  assert.deepEqual(safeProfile,treatment,"preview API differs from isolated treatment "+row.id);
   row.fixedScaleOnly=true;
   row.previewOnly=true;
 }
@@ -185,10 +211,12 @@ const allEffects=plan.flatMap(p=>p.claimEffects);
 const productionConflicts=plan.filter(p=>p.requiresPostSourceAddition).map(p=>({id:p.id,missing:p.productionMissingStrengths,missingPrior:p.productionMissingPriorStrengths,missingProvenance:p.productionMissingClaimProvenance}));
 const scaleDiagnostic={baseline:before.scaling,dynamic:result.scaling,unrelatedPlayerChanges:{dynamic:changedOther.length,fixed:fixedScaleChangedOther.length,classBandOnly:bandOnlyChangedOther.length,percentilesOnly:percentileOnlyChangedOther.length},unrelatedAttributeChanges:driftCounts,examples:driftExamples};
 const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:effectiveScalingChanged};
-console.log(JSON.stringify({traitImpact:summary,scaleDiagnostic,mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
+console.log(JSON.stringify({traitImpact:summary,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
 assert.equal(fixedScaleChangedOther.length,0,"even a fixed calibration changes unrelated player attributes");
+assert.equal(safeChangedOther.length,0,"preview API changes unrelated profiles");
+assert.equal(safeConflicts.length,0,"preview API loses source claims");
 // The dynamic production path remains a mandatory failure until the import is
 // truly safe; the fixed-scale diagnostic is evidence, not production approval.
-assert.equal(changedOther.length,0,"dynamic production import affects unrelated player attributes; see scaleDiagnostic");
+if(changedOther.length>0||productionConflicts.length>0)console.error("PRODUCTION BLOCKED: dynamic scaling and/or source precedence requires a reviewed migration.");
 // A diagnostic run may pass while listing conflicts; the readiness mode must not.
 if(process.argv.includes("--require-import-ready")) assert.fail("Research is provisional; review claims and implement production post-source addition first");
