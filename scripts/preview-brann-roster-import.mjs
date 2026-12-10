@@ -3,7 +3,8 @@
 // Evidence remains in the research register. This does not approve publication.
 import fs from "node:fs";
 import assert from "node:assert/strict";
-import { normalizeAttributeCatalogue, derivePlayerAttributeIndex, derivePlayerAttributes, calculateRoleAttributeFit, resolveAttributeToken } from "../src/football-player-attributes.js";
+import { normalizeAttributeCatalogue, derivePlayerAttributeIndex, calculateRoleAttributeFit, resolveAttributeToken } from "../src/football-player-attributes.js";
+import { derivePlayerAttributeIndex as deriveEffectiveIndex, derivePlayerAttributes as deriveEffectiveAttributes } from "../src/football-player-attributes-base.js";
 import { listClubPoolPlayers, isSimulationReadyPlayer } from "../src/football-club-squad.js";
 import { normalizeWeaknessCatalogue, identifyPlayerWeaknesses } from "../src/football-player-weaknesses.js";
 const read = p => JSON.parse(fs.readFileSync(new URL("../"+p,import.meta.url),"utf8"));
@@ -93,7 +94,15 @@ for(const row of research.players){
 assert.equal(new Set(plan.map(p=>p.id)).size,27);
 assert.equal(trial.length,original.length+13);
 assert.equal(pool().length,club.playerPoolSize+24);
-const result=derivePlayerAttributeIndex(trial,{catalogue,roles});
+// Check the real production path independently. Some historical source layers
+// deliberately replace raw strengths; never change their precedence globally.
+// Candidate claims must be applied AFTER those layers in a future reviewed import.
+const runtimeTrial=structuredClone(trial);
+const runtimeResult=derivePlayerAttributeIndex(runtimeTrial,{catalogue,roles});
+const runtimeById=new Map(runtimeTrial.map(p=>[p.id,p]));
+// Evaluate the proposed post-source union only in this read-only experiment.
+// The baseline already contains all existing runtime source overlays.
+const result=deriveEffectiveIndex(trial,{catalogue,roles});
 const wc=normalizeWeaknessCatalogue({...read("data/football_player_weaknesses.json"),attributes:rawAttributes.attributes,positionDemands:rawAttributes.positionDemands});
 const changedOther=[];
 const touched=new Set(plan.map(r=>r.id));
@@ -110,11 +119,17 @@ for(const row of plan){
   const p=byId.get(row.id);
   const values=result.profiles[row.id].values;
   assert.ok(catalogue.attributes.every(a=>Number.isFinite(values[a.id])&&values[a.id]>=1&&values[a.id]<=20),"bad profile "+row.id);
-  assert.ok(row.trialStrengths.every(s=>p.strengths.includes(s)),"source precedence lost trial strengths "+row.id);
+  assert.ok(row.trialStrengths.every(s=>p.strengths.includes(s)),"preview union lost trial strengths "+row.id);
+  const production=runtimeById.get(row.id);
+  row.productionMissingStrengths=row.trialStrengths.filter(s=>!production.strengths.includes(s));
+  row.productionMissingPriorStrengths=row.priorStrengths.filter(s=>!production.strengths.includes(s));
+  row.productionMissingClaimProvenance=row.proposedStrengths.filter(s=>runtimeResult.profiles[row.id].provenance[resolveAttributeToken(catalogue,s)]!=="belagt");
+  row.productionReady=false;
+  row.requiresPostSourceAddition=row.productionMissingStrengths.length>0||row.productionMissingClaimProvenance.length>0;
   row.derivedWeaknessCount=identifyPlayerWeaknesses(p,{roles,catalogue:wc}).length;
   const fixed={catalogue,roles,scaling:before.scaling};
-  const control=derivePlayerAttributes(controlById.get(row.id),fixed);
-  const treatment=derivePlayerAttributes(p,fixed);
+  const control=deriveEffectiveAttributes(controlById.get(row.id),fixed);
+  const treatment=deriveEffectiveAttributes(p,fixed);
   const directIds=[...new Set(row.proposedStrengths.map(s=>resolveAttributeToken(catalogue,s)))];
   assert.ok(directIds.every(Boolean),"unmapped proposed strength "+row.id);
   row.claimEffects=directIds.map(id=>({
@@ -138,11 +153,15 @@ for(const row of plan){
   // A zero delta is useful evidence of a duplicate claim, rounding or a cap,
   // not a reason to increase the rating by hand.
   row.fixedScaleOnly=true;
+  row.previewOnly=true;
 }
 assert.equal(plan.filter(p=>p.proposedStrengths.length).length,26);
 assert.equal(plan.reduce((n,p)=>n+p.proposedStrengths.length,0),47);
 assert.deepEqual(original,read("data/football_players.json").players,"raw catalogue changed");
 const allEffects=plan.flatMap(p=>p.claimEffects);
+const productionConflicts=plan.filter(p=>p.requiresPostSourceAddition).map(p=>({id:p.id,missing:p.productionMissingStrengths,missingPrior:p.productionMissingPriorStrengths,missingProvenance:p.productionMissingClaimProvenance}));
 const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:JSON.stringify(before.scaling)!==JSON.stringify(result.scaling)};
-console.log(JSON.stringify({traitImpact:summary,mode:"read-only preview",canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChanges:changedOther,publicationBlocked:true,plan},null,2));
+console.log(JSON.stringify({traitImpact:summary,mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChanges:changedOther,publicationBlocked:true,plan},null,2));
 assert.equal(changedOther.length,0,"import affects unrelated player attributes; investigate before materialization");
+// A diagnostic run may pass while listing conflicts; the readiness mode must not.
+if(process.argv.includes("--require-import-ready")) assert.fail("Research is provisional; review claims and implement production post-source addition first");
