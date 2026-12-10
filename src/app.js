@@ -1,3 +1,4 @@
+import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
@@ -4047,6 +4048,10 @@ function sanitizeStoredMatchdaySession(session) {
   if (!Array.isArray(session.decisions)) {
     return null;
   }
+  if (Object.hasOwn(session,"opponentIdentity") && !readOpponentFixtureIdentity(session)) {
+    const {opponentIdentity:discarded,...rest}=session;
+    return rest;
+  }
   return session;
 }
 
@@ -4480,6 +4485,8 @@ function playMatchday() {
     // tilfeldig motstander som før (testkamp).
     opponent,
     trainingFocus,
+    opponentIdentityContext: isLeagueModeActive() && isLeagueSeasonActive()
+      ? {formations:state.legacyFormations,players:state.players}:null,
     opponentAnalysisPlan: activeAnalysisPlan,
     autonomousPlanScenario: isLeagueModeActive()
       ? createLeaguePressEscapePolicy(opponent, getTactic(),
