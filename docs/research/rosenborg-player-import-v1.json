@@ -198,14 +198,16 @@
       "classHeight": 75,
       "strengths": [
         "chance_creation",
-        "determination"
+        "determination",
+        "anticipation"
       ],
       "positionSource": "https://www.transfermarkt.us/aleksander-borgersen/profil/spieler/1259945",
-      "evidence": "The player's direct RBKweb debut interview describes himself as a creative attacking midfielder capable of opening a defence (chance_creation; self-report). Academy leader Christer Basma's official 2024 article explicitly describes continuous ambition, seeking new challenges and a drive to improve (determination; academy assessment). These are provisional qualitative traits, not senior comparative ratings. Do not infer finishing, leadership or measured technical ability from goals or captaincy.",
+      "evidence": "The player's direct RBKweb debut interview describes himself as a creative attacking midfielder capable of opening a defence (chance_creation; self-report). Academy leader Christer Basma's official 2024 article explicitly describes continuous ambition, seeking new challenges and a drive to improve (determination; academy assessment). These are provisional qualitative traits, not senior comparative ratings. Do not infer finishing, leadership or measured technical ability from goals or captaincy. Senior coach Alfred Johansson separately describes Borgersen as forutseende (anticipatory), playing with few touches and seeking forward play, while noting low intensity and larger spaces in his brief debut. This supports anticipation as a provisional qualitative trait, not a measured senior rating.",
       "strengthSource": "https://www.rbkweb.no/vis/18016",
       "secondaryStrengthSource": "https://www.rbk.no/nyheter/gratulerer-til-fotballen-i-trondelag",
-      "strengthPeriod": "2024-04-12 academy assessment and 2025-09-15 debut interview",
-      "strengthEvidenceKind": "player_self_report_and_academy_coach"
+      "strengthPeriod": "2024-04-12 academy assessment and 2025-09-15 debut interview; 2025-09-14 senior coach assessment",
+      "strengthEvidenceKind": "player_self_report_and_coach_assessments",
+      "coachStrengthSource": "https://www.rbkweb.no/vis/18015"
     },
     {
       "id": "johan_bakke",
