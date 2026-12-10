@@ -174,7 +174,8 @@ export function sanitizeWeeklyTrainingFocus(value) {
     week,
     appliedSessionId: typeof value.appliedSessionId === "string" && value.appliedSessionId
       ? value.appliedSessionId
-      : null
+      : null,
+    ...(typeof value.choiceReuseKey==="string"&&value.choiceReuseKey?{choiceReuseKey:value.choiceReuseKey}:{})
   };
 }
 

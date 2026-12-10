@@ -1,4 +1,4 @@
-import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent } from "./football-manager-choice-register.js";
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
 import { getRestDefenceReading } from "./football-book-rest-defence-reading.js";
@@ -4527,6 +4527,14 @@ function playMatchday() {
   // Reservér ukas fokus til denne sesjonen med én gang. Dermed kan reload eller
   // «Nullstill kamp» aldri gi samme ukebonus til en ny kamp.
   if (trainingFocus && state.matchday.session?.id) {
+    const context=weeklyTrainingPreferenceContext(opponent,teamFit);
+    if(context&&!state.weeklyTrainingFocus?.appliedSessionId){
+      const r=currentChoiceRegister(),optionId=state.weeklyTrainingFocus?.focusId;
+      const action=choiceDecision(r,context,"level"),savedKey=state.weeklyTrainingFocus?.choiceReuseKey;
+      const automatic=Boolean(savedKey&&action.mode==="automatic"&&action.key===savedKey&&action.optionId===optionId);
+      if(!savedKey||automatic)saveChoiceRegister(recordChoice(r,{event:context,standing:"level",
+        optionId,matchId:state.matchday.session.id,eventIndex:0,domain:"training_focus",automatic}));
+    }
     state.weeklyTrainingFocus = {
       ...state.weeklyTrainingFocus,
       appliedSessionId: state.matchday.session.id
@@ -6004,7 +6012,7 @@ function appendManagerChoiceRegister(parent) {
     row.className="manager-choice-register-entry";
     const title=document.createElement("strong");
     const stateLabel={leading:"Leder",level:"Uavgjort",behind:"Ligger under"}[entry.standing]||"";
-    title.textContent=entry.title+" · "+stateLabel;
+    title.textContent=entry.title+" · "+(entry.eventId?.startsWith("training_focus:")?"Før kamp":stateLabel);
     const status=document.createElement("p");
     status.className="muted-text";
     status.textContent=entry.manualOnly?"Manuelt":entry.manualCount===3?"Innlært · 3/3":
@@ -7454,14 +7462,28 @@ function saveWeeklyTrainingFocus() {
   }
 }
 
-function selectWeeklyTrainingFocus(focusId) {
+function weeklyTrainingPreferenceContext(opponent=getMiniSeasonNextOpponent(),teamFit=getTeamFit()) {
+  if(!isLeagueModeActive()||!isLeagueSeasonActive()||isLeaguePreseason())return null;
+  return trainingFocusChoiceEvent({formationId:getFormation()?.id,planId:getTactic()?.id,opponent,
+    programId:state.weeklyTrainingProgram?.programId,
+    weakness:state.matchday?.lastMatch?.exposedWeaknessMetric,
+    fatigueBand:Math.floor(getSquadFatiguePenalty(teamFit)/2)},TRAINING_FOCUSES);
+}
+function selectWeeklyTrainingFocus(focusId,{savedKey=null}={}) {
   const focus = getTrainingFocus(focusId);
   const week = Number(state.clubWeekState?.week);
   if (!focus || !Number.isInteger(week) || state.matchday?.session || state.weeklyTrainingFocus?.appliedSessionId) {
     return;
   }
+  if(savedKey){
+    if(state.clubWeekState?.phase!=="training"||state.weeklyTrainingFocus?.focusId)return;
+    const context=weeklyTrainingPreferenceContext();
+    const action=context?choiceDecision(currentChoiceRegister(),context,"level"):null;
+    if(action?.mode!=="automatic"||action.key!==savedKey||action.optionId!==focus.id)return;
+  }
   const previousFocusId = state.weeklyTrainingFocus?.focusId || null;
-  state.weeklyTrainingFocus = { focusId: focus.id, week, appliedSessionId: null };
+  state.weeklyTrainingFocus = { focusId: focus.id, week, appliedSessionId: null,
+    ...(savedKey?{choiceReuseKey:savedKey}:{}) };
   saveWeeklyTrainingFocus();
 
   // Treningsvalget beveger konteksten utenfor banen. Vi anvender effekten kun
@@ -13696,6 +13718,16 @@ function renderWeeklyTrainingFocus(teamFit) {
   recommendationEl.textContent = recommendation.reason;
 
   options.textContent = "";
+  const preference=weeklyTrainingPreferenceContext(nextOpponentForFocus,teamFit);
+  const learned=preference?choiceDecision(currentChoiceRegister(),preference,"level"):null;
+  if(!selected&&!used&&!state.matchday?.session&&state.clubWeekState?.phase==="training"&&learned?.mode==="automatic"){
+    const saved=preference.options.find(o=>o.id===learned.optionId);
+    const button=document.createElement("button");button.type="button";
+    button.dataset.savedTrainingFocus="true";
+    button.textContent="Bruk lagret treningsfokus · "+saved.label;
+    button.addEventListener("click",()=>selectWeeklyTrainingFocus(saved.id,{savedKey:learned.key}));
+    options.append(button);
+  }
   const orderedFocuses = [
     ...TRAINING_FOCUSES.filter((focus) => recommendation.focusIds.includes(focus.id)),
     ...TRAINING_FOCUSES.filter((focus) => !recommendation.focusIds.includes(focus.id))

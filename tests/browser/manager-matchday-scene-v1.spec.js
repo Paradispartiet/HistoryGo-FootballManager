@@ -1344,3 +1344,85 @@ test("Valgregister V4: lagret bytte krever eksplisitt klikk og bruker faktisk by
     history:[{source:"automatic",optionId:fixture.in,eventIndex:fixture.index}]});
   await expect(saved).toHaveCount(0);
 });
+
+
+// Use an actual recorded focus context from the match reservation rather than
+// inventing a key in the fixture. Revisit the same context in a fresh training
+// phase and require an explicit click; recording belongs to reservation only.
+test("Valgregister V6: treningsfokus velges eksplisitt og registreres én gang ved kampreservasjon", async ({page})=>{
+  test.setTimeout(120_000);
+  const scope="league:matchday_scene_v1";
+  const snapshot=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));
+  const read=()=>page.evaluate(scope=>{
+    const league=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league;
+    const r=league.managerChoiceRegisters?.[scope];
+    return {focus:league.weeklyTrainingFocus,matchId:league.matchday?.session?.id||null,
+      entries:r?.entries?.filter(e=>e.eventId.startsWith("training_focus:"))||[],
+      history:r?.history?.filter(h=>JSON.parse(h.encounterId)[2]==="training_focus")||[]};
+  },scope);
+  expect(await read()).toMatchObject({history:[],matchId:null});
+  await prepareAndOpenPreMatch(page);
+  await expect.poll(async()=>(await read()).history.length).toBe(1);
+  const first=await read();
+  expect(first.focus.appliedSessionId).toBe(first.matchId);
+  expect(first.history[0]).toMatchObject({source:"manual",optionId:first.focus.focusId,matchId:first.matchId});
+  expect(first.entries).toHaveLength(1);
+  expect(first.entries[0]).toMatchObject({manualCount:1,optionId:first.focus.focusId});
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  expect((await read()).history).toEqual(first.history);
+
+  // Return to the pre-reservation snapshot to simulate an already learned
+  // context. The phase transitions here are fixture setup, not the feature
+  // under test. Selection and reservation below use the real UI.
+  await page.evaluate(({snapshot,entry,scope})=>{
+    localStorage.clear();
+    for(const [k,v] of Object.entries(snapshot))localStorage.setItem(k,v);
+    const key="hgfm.modeSessions.v1",env=JSON.parse(localStorage.getItem(key));
+    const league=env.sessions.league;
+    league.clubWeekState={...league.clubWeekState,phase:"training"};
+    league.teamMerits={...league.teamMerits,clubWeekState:league.clubWeekState};
+    league.weeklyTrainingFocus=null;
+    league.managerChoiceRegisters={...league.managerChoiceRegisters,[scope]:{
+      version:1,enabled:true,completed:[],history:[],
+      entries:[{...entry,manualCount:3,reviewAfter:0,manualOnly:false}]
+    }};
+    localStorage.setItem(key,JSON.stringify(env));
+    localStorage.setItem("hgfm.teamMerits.v1",JSON.stringify(league.teamMerits));
+    localStorage.setItem("hgfm.clubWeekState.v1",JSON.stringify(league.clubWeekState));
+    localStorage.removeItem("hgfm.weeklyTrainingFocus.v1");
+  },{snapshot,entry:first.entries[0],scope});
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  await page.locator('.main-nav [role="tab"][data-tab-target="tactics"]').click();
+  await page.locator('.app-subtab[data-tab-target="trening"]').click();
+  await page.locator("#trainingDayChangeFocus").click();
+  const saved=page.locator("#managerTeamChoiceDrawerBody [data-saved-training-focus]");
+  await expect(saved).toBeVisible();
+  expect(await read()).toMatchObject({focus:null,history:[],matchId:null});
+  await saved.click();
+  await expect.poll(read).toMatchObject({focus:{focusId:first.focus.focusId,
+    choiceReuseKey:first.entries[0].key,appliedSessionId:null},history:[],matchId:null});
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  expect(await read()).toMatchObject({focus:{focusId:first.focus.focusId,
+    choiceReuseKey:first.entries[0].key,appliedSessionId:null},history:[],matchId:null});
+  await page.evaluate(()=>{
+    const key="hgfm.modeSessions.v1",env=JSON.parse(localStorage.getItem(key)),league=env.sessions.league;
+    league.clubWeekState={...league.clubWeekState,phase:"matchday"};
+    league.teamMerits={...league.teamMerits,clubWeekState:league.clubWeekState};
+    localStorage.setItem(key,JSON.stringify(env));
+    localStorage.setItem("hgfm.teamMerits.v1",JSON.stringify(league.teamMerits));
+    localStorage.setItem("hgfm.clubWeekState.v1",JSON.stringify(league.clubWeekState));
+  });
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  await prepareAndOpenPreMatch(page);
+  await expect.poll(async()=>(await read()).history.length).toBe(1);
+  const reused=await read();
+  expect(reused.focus.appliedSessionId).toBe(reused.matchId);
+  expect(reused.history[0]).toMatchObject({source:"automatic",optionId:first.focus.focusId,matchId:reused.matchId});
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  expect((await read()).history).toEqual(reused.history);
+});
