@@ -2,7 +2,7 @@
 // The 75 classHeight below is a shared TEST input, NOT an assessed player rating.
 // Evidence remains in the research register. This does not approve publication.
 import fs from "node:fs";
-import { BRANN_POSITION_EVIDENCE, classifyBrannRolePosition, listBrannRoleHypotheses } from "../src/football-brann-position-evidence.js";
+import { createPositionEvidenceFilter } from "../src/football-brann-position-evidence.js";
 import assert from "node:assert/strict";
 import { normalizeAttributeCatalogue, derivePlayerAttributeIndex, calculateRoleAttributeFit, resolveAttributeToken, previewPlayerAttributeImport } from "../src/football-player-attributes.js";
 import { derivePlayerAttributeIndex as deriveEffectiveIndex, derivePlayerAttributes as deriveEffectiveAttributes } from "../src/football-player-attributes-base.js";
@@ -11,6 +11,10 @@ import { normalizeWeaknessCatalogue, identifyPlayerWeaknesses } from "../src/foo
 const read = p => JSON.parse(fs.readFileSync(new URL("../"+p,import.meta.url),"utf8"));
 assert.ok(!process.argv.includes("--write"),"This preview cannot write canonical data");
 const research=read("docs/research/brann-a-team-2026-12-10.json");
+const evidenceDocument=read("docs/research/brann-position-evidence-2026-12-10.json");
+assert.equal(evidenceDocument.publicationAllowed,false);
+const {records:BRANN_POSITION_EVIDENCE,classify:classifyBrannRolePosition,list:listBrannRoleHypotheses}=createPositionEvidenceFilter(evidenceDocument.records);
+assert.throws(()=>createPositionEvidenceFilter([evidenceDocument.records[0],evidenceDocument.records[0]]),/Duplicate/);
 const original=read("data/football_players.json").players;
 const clubs=read("data/football_clubs.json").clubs;
 const club=clubs.find(c=>c.id==="brann");
@@ -240,6 +244,16 @@ for(const row of plan){
     return {...h,before:previous,after:next,delta:previous===null||next===null?null:next-previous};
   });
   row.excludedInheritedRoles=row.roleEffects.filter(r=>!all.some(h=>h.roleId===r.role)).map(r=>r.role);
+  // Sensitivity experiment, NOT individual class ratings. Use the same
+  // class hypotheses for all players; never write them to the catalogue.
+  const {low,high}=before.scaling.classBand;
+  const levels=[low,Math.round((low+high)/2),high];
+  const levelProfiles=levels.map(classHeight=>deriveEffectiveAttributes({...p,classHeight},fixed));
+  for(const a of catalogue.attributes) {
+    assert.ok(levelProfiles.every(x=>Number.isFinite(x.values[a.id])));
+    assert.ok(levelProfiles[0].values[a.id]<=levelProfiles[1].values[a.id]&&levelProfiles[1].values[a.id]<=levelProfiles[2].values[a.id],"nonmonotonic sensitivity "+row.id+" "+a.id);
+  }
+  row.levelSensitivity={hypothetical:true,levels,attributesWithLevelEffect:catalogue.attributes.filter(a=>levelProfiles[0].values[a.id]!==levelProfiles[2].values[a.id]).length,roleScenarios:strict.map(h=>({roleId:h.roleId,position:h.position,fits:levelProfiles.map(x=>calculateRoleAttributeFit(x,roleById.get(h.roleId),catalogue))}))};
   row.fixedScaleOnly=true;
   row.previewOnly=true;
 }
@@ -250,8 +264,9 @@ const allEffects=plan.flatMap(p=>p.claimEffects);
 const productionConflicts=plan.filter(p=>p.requiresPostSourceAddition).map(p=>({id:p.id,missing:p.productionMissingStrengths,missingPrior:p.productionMissingPriorStrengths,missingProvenance:p.productionMissingClaimProvenance}));
 const scaleDiagnostic={baseline:before.scaling,dynamic:result.scaling,unrelatedPlayerChanges:{dynamic:changedOther.length,fixed:fixedScaleChangedOther.length,classBandOnly:bandOnlyChangedOther.length,percentilesOnly:percentileOnlyChangedOther.length},unrelatedAttributeChanges:driftCounts,examples:driftExamples};
 const positionSummary={researchProfiles:BRANN_POSITION_EVIDENCE.length,withSupportedPositions:BRANN_POSITION_EVIDENCE.filter(r=>r.supported.length).length,conditionalOnly:BRANN_POSITION_EVIDENCE.filter(r=>!r.supported.length).map(r=>r.id),supportedRolePositionPairs:plan.flatMap(r=>r.clubRoleHypotheses).filter(r=>r.evidence==="supported_research").length,conditionalRolePositionPairs:plan.flatMap(r=>r.clubRoleHypotheses).filter(r=>r.evidence==="conditional_research").length,excludedInheritedRoles:plan.reduce((n,r)=>n+r.excludedInheritedRoles.length,0),canonicalChanges:0,publicationAllowed:false};
+const levelSummary={hypothetical:true,players:plan.length,profiles:plan.length*3,attributeCalculations:plan.length*3*catalogue.attributes.length,roleScenarios:plan.reduce((n,r)=>n+r.levelSensitivity.roleScenarios.length*3,0),approvedIndividualRatings:0};
 const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:effectiveScalingChanged};
-console.log(JSON.stringify({traitImpact:summary,positionSummary,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
+console.log(JSON.stringify({traitImpact:summary,positionSummary,levelSummary,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
 assert.equal(fixedScaleChangedOther.length,0,"even a fixed calibration changes unrelated player attributes");
 assert.equal(safeChangedOther.length,0,"preview API changes unrelated profiles");
 assert.equal(safeConflicts.length,0,"preview API loses source claims");
