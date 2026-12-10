@@ -142,7 +142,20 @@ const effective = structuredClone(playerData.players);
 const catalogue = normalizeAttributeCatalogue(JSON.parse(fs.readFileSync(new URL("football_attributes.json",root),"utf8")));
 const roles = JSON.parse(fs.readFileSync(new URL("football_roles.json",root),"utf8")).roles;
 assert.equal(catalogue.attributes.length,58);
-const profiles = derivePlayerAttributeIndex(effective,{catalogue,roles}).profiles;
+const baseline = derivePlayerAttributeIndex(structuredClone(originalPlayers),{catalogue,roles});
+const imported = derivePlayerAttributeIndex(effective,{catalogue,roles});
+const { profiles } = imported;
+// A roster import must not silently recalibrate the rest of the game.
+assert.deepEqual(imported.scaling.classBand,baseline.scaling.classBand,"unexpected class-band change");
+for (const key of ["low","high"]) {
+  assert.equal(imported.scaling[key],baseline.scaling[key],"unexpected global attribute scale change: "+key);
+}
+const changedExistingProfiles = [];
+for (const old of originalPlayers) {
+  if (JSON.stringify(baseline.profiles[old.id].values) === JSON.stringify(profiles[old.id].values)) continue;
+  assert.ok(strengthened.includes(old.id),"unrelated existing numeric profile changed: "+old.id);
+  changedExistingProfiles.push(old.id);
+}
 const resolved = roster.map(row=>row.catalogueId || candidates.find(c=>c.number===row.number)?.id);
 assert.ok(resolved.every(Boolean),"unresolved roster identity");
 assert.equal(new Set(resolved).size,roster.length,"duplicate roster identity");
@@ -185,4 +198,4 @@ if (write && (changed.length || added.length || corrected.length || strengthened
   fs.writeFileSync(unlockUrl, JSON.stringify(unlockData,null,2) + "\n");
   fs.writeFileSync(docsUrl, nextDocs);
 }
-console.log(JSON.stringify({mode:write?"write":"dry-run",changed,added,corrected,strengthened,deferred,newUnlocks,before,after,numericProfiles,profilesWithStrengths,profilesWithDerivedWeaknesses,missingStrengths,officialListCount:evidence.players.length,additionalContractCount:roster.length-evidence.players.length,source:evidence.source},null,2));
+console.log(JSON.stringify({mode:write?"write":"dry-run",changed,added,corrected,strengthened,deferred,newUnlocks,before,after,numericProfiles,profilesWithStrengths,profilesWithDerivedWeaknesses,changedExistingProfiles,missingStrengths,officialListCount:evidence.players.length,additionalContractCount:roster.length-evidence.players.length,source:evidence.source},null,2));
