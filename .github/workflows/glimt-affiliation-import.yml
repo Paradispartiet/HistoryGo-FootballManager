@@ -35,3 +35,38 @@ jobs:
         with:
           name: glimt-affiliation-import-patch
           path: /tmp/glimt-affiliations.patch
+
+  materialize:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/research/bodo-glimt-affiliation-import' && github.repository == 'Paradispartiet/HistoryGo-FootballManager'
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Materialize only the verified affiliation data on the draft branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=refs/heads/research/bodo-glimt-affiliation-import
+          test "$(git ls-remote origin "$target" | cut -f1)" = "$GITHUB_SHA"
+          node scripts/import-bodo-glimt-affiliations.mjs --write
+          if git diff --quiet; then
+            echo "Already applied; no commit needed."
+            exit 0
+          fi
+          git diff --check
+          test "$(git diff --name-only | sort)" = "$(printf '%s\n' data/football_clubs.json data/football_players.json)"
+          test "$(git diff --numstat | awk '{a+=$1;d+=$2} END {print a,d}')" = "32 2"
+          node scripts/import-bodo-glimt-affiliations.mjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- data/football_clubs.json data/football_players.json
+          git commit -m 'Import five verified Glimt club affiliations'
+          git push origin "HEAD:$target"
