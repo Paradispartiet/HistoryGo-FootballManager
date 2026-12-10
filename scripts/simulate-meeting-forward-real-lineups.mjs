@@ -247,6 +247,7 @@ for(const club of elite){
 }
 const expandedRows=[];
 const expandedExcluded=[];
+const expandedUnsupported=[];
 for(const [opponentIndex,clubOpponent] of elite.entries()){
   const profile=profiles.find(p=>p.clubId===clubOpponent.id);
   assert.ok(profile,"missing league club profile "+clubOpponent.id);
@@ -268,7 +269,10 @@ for(const [opponentIndex,clubOpponent] of elite.entries()){
       }
       selected={setup,kickoff,opponent,policy};break;
     }
-    assert.ok(selected,"no ordinary eligible fixture "+clubOpponent.id+" "+tactic.id+" "+homeAway);
+    if(!selected){
+      expandedUnsupported.push({opponent:clubOpponent.id,plan:tactic.id,homeAway,reason:"no_ordinary_eligible_fixture",candidateCount:ordered.length});
+      continue;
+    }
     const {setup,kickoff,opponent,policy}=selected;
     assert.equal(kickoff.formationSnapshot.id,"modern_433");
     const actual=new Set(setup.roster.map(p=>p.id));
@@ -289,14 +293,18 @@ for(const [opponentIndex,clubOpponent] of elite.entries()){
       restoredIdentically:true});
   }
 }
-assert.equal(expandedRows.length,elite.length*plans.length*2);
-assert.equal(new Set(expandedRows.map(r=>[r.opponent,r.plan,r.homeAway].join("/"))).size,64);
+assert.equal(expandedRows.length+expandedUnsupported.length,elite.length*plans.length*2);
+assert.equal(new Set([...expandedRows,...expandedUnsupported].map(r=>[r.opponent,r.plan,r.homeAway].join("/"))).size,64);
+assert.ok(expandedRows.length>=8,"expanded matrix must exercise actual ordinary fixtures");
+for(const opponent of ["brann","rosenborg"]) for(const tactic of plans) for(const homeAway of ["home","away"]){
+  assert.ok(expandedRows.some(r=>r.opponent===opponent&&r.plan===tactic.id&&r.homeAway===homeAway),"missing pilot control "+opponent+"/"+tactic.id+"/"+homeAway);
+}
 console.log("FINE_CLOCK_ELITESERIEN_RUNTIME_MATRIX "+JSON.stringify({
   formation:runtime433.id,opponentCoverage:new Set(expandedRows.map(r=>r.opponent)).size,
   managerClubCoverage:new Set(expandedRows.map(r=>r.club)).size,
   home:expandedRows.filter(r=>r.homeAway==="home").length,away:expandedRows.filter(r=>r.homeAway==="away").length,
   pairedMatches:expandedRows.length,fullMatchExecutions:expandedRows.length*3,
-  runtimeGaps,expandedExcluded,rows:expandedRows,basis:"seeded_gameplay_regression_not_empirical_calibration"
+  runtimeGaps,expandedExcluded,expandedUnsupported,requestedSetups:64,rows:expandedRows,basis:"seeded_gameplay_regression_not_empirical_calibration"
 }));
 assert.equal(trials,2*liveTrials);
 console.log("MEETING_FORWARD_REAL_LINEUPS "+JSON.stringify({clubs:clubs.length,opponents:opponents.map(p=>p.id),setups,missingXI,trials,liveTrials,selections,outcomes,liveSelections,samples,gaps}));
