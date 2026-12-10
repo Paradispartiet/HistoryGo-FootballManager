@@ -408,6 +408,80 @@
       ],
       "kind": "club_and_self_report",
       "note": "Club identifies quick winger and confirms A contract by correction; preferred flank not established. Player describes speed and physicality; only pace carried provisionally."
+    },
+    {
+      "number": 19,
+      "source": "https://www.brann.no/nyheter/bekreftet-islending-klar-for-brann",
+      "period": "2025 signing",
+      "candidatePositions": [
+        "AM"
+      ],
+      "candidateStrengths": [
+        "aggression"
+      ],
+      "kind": "self_report",
+      "note": "Player describes aggressive, high-intensity play and challenging opponents. Map aggression only; fighting for duels does not establish win rate."
+    },
+    {
+      "number": 18,
+      "source": "https://www.brann.no/nyheter/ny-danske-pa-plass",
+      "period": "2025 signing",
+      "candidatePositions": [
+        "DM",
+        "CM",
+        "CB"
+      ],
+      "candidateStrengths": [
+        "tempo_control"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player describes controlling game tempo as holding midfielder; other historical positions and passing mentioned without specific accuracy or range. Confirm flank before adding back position."
+    },
+    {
+      "number": 25,
+      "source": "https://www.brann.no/nyheter/niklas-16-har-signert-ny-kontrakt--tas-opp-pa-a-laget",
+      "period": "2021 academy-to-senior coach assessment",
+      "candidatePositions": [
+        "CM"
+      ],
+      "candidateStrengths": [
+        "stamina"
+      ],
+      "kind": "coach_assessment",
+      "note": "Coach Kåre Ingebrigtsen explicitly identifies running capacity and quick rhythm in play. Map stamina as historical qualitative trait, not current rating; general ball skill too broad."
+    },
+    {
+      "number": 4,
+      "source": "https://www.brann.no/nyheter/na-er-overgangen-bekreftet",
+      "period": "2025-08-29",
+      "candidatePositions": [
+        "CB"
+      ],
+      "candidateStrengths": [],
+      "kind": "club_position",
+      "note": "Official transfer confirmation names centre-back and verifies identity; no specific strength assessment found."
+    },
+    {
+      "number": 36,
+      "source": "https://www.brann.no/lag/hakon-melas-hellesoy",
+      "period": "2026 club profile",
+      "candidatePositions": [
+        "GK"
+      ],
+      "candidateStrengths": [],
+      "kind": "club_position",
+      "note": "NFF and club confirm goalkeeper and reserve-team participation; no comparative senior ability claim."
+    },
+    {
+      "number": 10,
+      "source": "https://www.brann.no/nyheter/ny-islending-har-signert-for-brann",
+      "period": "2026 signing; Nov 2026 lineup",
+      "candidatePositions": [
+        "CM"
+      ],
+      "candidateStrengths": [],
+      "kind": "club_position",
+      "note": "Sporting director confirms offensive versatility; November Sint-Truiden lineup confirms right central midfield. Precise alternative positions and individual skill evidence needed; goals alone insufficient."
     }
   ],
   "notes": [
@@ -417,5 +491,12 @@
     "Source listed broad group does not override historical natural positions.",
     "Candidate skills are qualitative, no fabricated values or negative traits. Review each source and identity before materialization.",
     "Keep Rosenborg PR independent until tests and actual import are complete."
-  ]
+  ],
+  "evidenceCoverage": {
+    "unresolvedIdentityCandidates": 13,
+    "withPositionEvidence": 13,
+    "withProvisionalStrengths": 9,
+    "skillClaims": 13,
+    "note": "All 13 have source research; no trait fabricated where sources lack specificity."
+  }
 }
