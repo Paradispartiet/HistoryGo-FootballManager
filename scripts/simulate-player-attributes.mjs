@@ -579,7 +579,18 @@ const flatShare = flatSignaturer.size / dokumenterte.length;
 // hva kildene sier, ikke en malimport, og et tak på 12 ville felt neste
 // ekte import av en midtstopper. Det som faktisk fanger en malgenerert arv
 // er per-klubb-målingen lenger ned.
-check("ingen stor gruppe spillere er bytte-identiske", largestClone <= 14, String(largestClone));
+// Diagnostic identifies the exact profiles rather than inviting an arbitrary cap increase.
+const cloneDetails = largestClone > 14
+  ? [...signatures.entries()].filter(([, count]) => count > 14).map(([signature, count]) => ({
+      count,
+      players: dokumenterte.filter(p => JSON.stringify(profiles[p.id].values) === signature).map(p => ({
+        id: p.id, name: p.name, era: p.era, classHeight: p.classHeight,
+        positions: p.naturalPositions, strengths: p.strengths, places: p.sourcePlaceIds
+      }))
+    }))
+  : [];
+check("ingen stor gruppe spillere er bytte-identiske", largestClone <= 14,
+  JSON.stringify({ largestClone, groups: cloneDetails }));
 
 // Profilandelen alene er for treg til å fange EN klubb importert på mal. Målt:
 // å reversere Brann til malstyrker koster bare 2 poeng (75 % → 73 %), fordi
