@@ -71,14 +71,15 @@ async function prepareAndOpenPreMatch(page) {
 }
 
 test.beforeEach(async ({ page }, testInfo) => {
-  const isBrannPilot = testInfo.tags.includes("@brann-pilot");
+  const isFineClock = testInfo.tags.includes("@fine-clock-pilot");
+  const isBrannPilot = isFineClock || testInfo.tags.includes("@brann-pilot");
   page.on("pageerror", (error) => console.error(`[pageerror] ${error.stack || error.message}`));
   page.on("console", (message) => {
     if (message.type() === "error") console.error(`[browser-console] ${message.text()}`);
   });
   await page.setViewportSize(isBrannPilot ? { width: 820, height: 1180 } : { width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(({ season, isBrannPilot }) => {
+  await page.addInitScript(({ season, isBrannPilot, isFineClock }) => {
     // Init scripts run on every reload. Seed only the first navigation so
     // reload tests can verify actual persistence rather than reset the save.
     if (localStorage.getItem("hgfm.matchdaySceneFixtureSeeded.v1") === "1") return;
@@ -115,6 +116,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       sessions: {
         league: {
           ...(isBrannPilot ? { selectedTacticId: "patient_build_up" } : {}),
+          ...(isFineClock ? { selectedFormationId: "4-3-3" } : {}),
           opponentAnalysisPlan: {
             version: "opponent-analysis.v1",
             fixtureId: "matchday-r2-0",
@@ -142,8 +144,8 @@ test.beforeEach(async ({ page }, testInfo) => {
       }
     }));
     localStorage.setItem("hgfm.matchdaySceneFixtureSeeded.v1", "1");
-  }, { season: seededSeason(isBrannPilot), isBrannPilot });
-  await page.goto("/");
+  }, { season: seededSeason(isBrannPilot), isBrannPilot, isFineClock });
+  await page.goto(isFineClock ? "/?clock=2" : "/");
   await expect(page.locator("#formationSelect option").first()).toBeAttached();
   await expect(page.locator("#onboardingScreen")).toBeHidden();
 });
@@ -1425,4 +1427,52 @@ test("Valgregister V6: treningsfokus velges eksplisitt og registreres én gang v
   await page.reload();
   await expect(page.locator("#onboardingScreen")).toBeHidden();
   expect((await read()).history).toEqual(reused.history);
+});
+
+test("avgrenset femminutters ligapilot spiller 90 minutter og gjenopptar siste blokk", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  test.setTimeout(120000);
+  await page.clock.install();
+  await prepareAndOpenPreMatch(page);
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.matchday);
+  const pre=await read();
+  expect(pre.session.formationSnapshot.id).toBe("4-3-3");
+  expect(pre.session.opponent.id).toBe("brann");
+  await page.locator(".matchday-kickoff-button").click();
+  const result=page.locator("#matchdayResult");
+  for(const [i,end,count] of [[0,20,4],[1,45,9],[2,70,14]]){
+    const s=(await read()).session;
+    expect(s.matchClockVersion).toBe(2);
+    expect(s.timeline).toHaveLength(count);
+    expect(s.timeline.at(-1).range.to).toBe(end);
+    expect(s.decisions).toHaveLength(i);
+    await result.getByRole("button",{name:"Hopp til pausen"}).click();
+    const at=(await read()).session;
+    expect(at.liveMinute).toBe(end);
+    const choice=result.locator(".matchday-event-card .matchday-decision-button").first();
+    await expect(choice).toBeEnabled();
+    await choice.click();
+  }
+  const pending=await read();
+  expect(pending.session.phase).toBe("final_playback");
+  expect(pending.session.timeline).toHaveLength(18);
+  expect(pending.session.decisions).toHaveLength(3);
+  expect(pending.session.timeline.at(-1).range.to).toBe(90);
+  expect(pending.lastMatch?.id??null).toBe(pre.lastMatch?.id??null);
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  await openMatchday(page);
+  const restored=(await read()).session;
+  expect(restored.id).toBe(pending.session.id);
+  expect(restored.timeline).toEqual(pending.session.timeline);
+  expect(restored.decisions).toEqual(pending.session.decisions);
+  await result.getByRole("button",{name:"Hopp til full tid"}).click();
+  await expect(result.getByRole("button",{name:"Åpne kamprapport"})).toBeVisible();
+  expect((await read()).session.liveMinute).toBe(90);
+  await result.getByRole("button",{name:"Åpne kamprapport"}).click();
+  const done=await read();
+  expect(done.session).toBeNull();
+  expect(done.lastMatch.matchClockVersion).toBe(2);
+  expect(done.lastMatch.score).toEqual(pending.session.score);
+  expect(done.lastMatch.timeline).toHaveLength(18);
+  await expectNoHorizontalOverflow(page);
 });
