@@ -25,8 +25,8 @@
     "historicalPool": 75,
     "existingHistoricalWithEffectiveStrengths": 52,
     "existingMatchedWithEffectiveStrengths": 5,
-    "profilesWithNewResearch": 17,
-    "projectedRosterStrengthCoverage": 20,
+    "profilesWithNewResearch": 21,
+    "projectedRosterStrengthCoverage": 24,
     "positionResearch": 11,
     "officialIdentityProfiles": 11
   },
@@ -136,7 +136,8 @@
         "nationality": "Norge",
         "source": "https://www.brann.no/lag/hakon-melas-hellesoy",
         "catalogueMatchVerified": false
-      }
+      },
+      "reviewNote": "Official profile shows Brann 2 appearances and A-team bench appearances but no individual skill evidence. No strength inferred from age, selection or position."
     },
     {
       "name": "Leo Cornic",
@@ -173,6 +174,21 @@
           "Rosenborg"
         ],
         "review": "Check catalogue ID against Grorud history; no new strength inferred from offensive style alone."
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "crossing",
+          "chance_creation"
+        ],
+        "source": "https://pctile.com/player/50181?view=report",
+        "period": "2026-12-09, rolling 365 days, 1834 minutes",
+        "evidence": "1.23 accurate crosses per 90, 30.1% success (91st/85th percentiles in source fullback comparison), 91st xA percentile. Brann describes offensive style and FotMob corroborates 24 successful crosses; mixed club period, no league adjustment or rating inferred.",
+        "supportingSources": [
+          "https://www.fotmob.com/players/942362/leo-cornic",
+          "https://www.brann.no/nyheter/leo-cornic-klar-for-brann"
+        ],
+        "reviewRequired": true,
+        "evidenceKind": "comparative_statistics"
       }
     },
     {
@@ -222,7 +238,12 @@
         "source": "https://www.brann.no/nyheter/na-er-overgangen-bekreftet",
         "previousClub": "Sheriff Tiraspol",
         "review": "No individual strength from transfer reputation."
-      }
+      },
+      "reviewNote": "2026 FotMob league sample only 134 min, 4/12 duels won. No reliable individual strength from this or unlabeled aggregate competition sample. Retain empty pending historical source.",
+      "reviewSources": [
+        "https://www.fotmob.com/players/1659878/nana-boakye",
+        "https://www.squawka.com/en/stats/players/nana-boakye/"
+      ]
     },
     {
       "name": "Jonas Torsvik",
@@ -317,6 +338,19 @@
         "nationality": "Norge",
         "source": "https://www.brann.no/lag/vetle-dragsnes",
         "catalogueMatchVerified": false
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "passing_range"
+        ],
+        "source": "https://pctile.com/player/3291?view=report",
+        "period": "2026-12-09, rolling 365 days, 1419 minutes",
+        "evidence": "3.49 accurate long balls per 90, 50% accuracy (98th and 78th percentiles in source fullback comparison); team-role effects possible, not an absolute rating.",
+        "supportingSources": [
+          "https://www.fotmob.com/players/532947/vetle-dragsnes"
+        ],
+        "reviewRequired": true,
+        "evidenceKind": "comparative_statistics"
       }
     },
     {
@@ -587,6 +621,20 @@
         "nationality": "Norge",
         "source": "https://www.brann.no/lag/niklas-jensen-wassberg",
         "catalogueMatchVerified": false
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "ball_carrying",
+          "tackling"
+        ],
+        "source": "https://pctile.com/player/13498",
+        "period": "2026-12-09 rolling 365 days",
+        "evidence": "2.31 progressive carries per 90 (91st percentile, 857 tracked minutes); tackle success 71.7% (91st percentile) and 2.11 tackles won per 90 (97th percentile). FotMob corroborates 50 tackles in 1402 league minutes. Dribble success only 47%; no dribbling proficiency claim.",
+        "supportingSources": [
+          "https://www.fotmob.com/nb/players/1233201/niklas-jensen-wassberg"
+        ],
+        "reviewRequired": true,
+        "evidenceKind": "comparative_statistics"
       }
     },
     {
@@ -731,6 +779,20 @@
         "nationality": "Island",
         "source": "https://www.brann.no/lag/kristall-ingason",
         "catalogueMatchVerified": false
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "tackling",
+          "interceptions"
+        ],
+        "source": "https://pctile.com/player/12267?view=report",
+        "period": "2026-12-09 rolling 365 days, 1648 minutes",
+        "evidence": "Tackles won 99th and interceptions 96th percentiles relative to strikers in provider reference pool. May partly reflect playing in midfield, so provisional trait candidates only; role-dependent comparison must be checked before acceptance. No finishing claim from goal total.",
+        "supportingSources": [
+          "https://www.brann.no/lag/kristall-ingason"
+        ],
+        "reviewRequired": true,
+        "evidenceKind": "comparative_statistics"
       }
     },
     {
@@ -815,7 +877,12 @@
         "source": "https://www.brann.no/nyheter/har-signert-ut-2030",
         "previousClub": "Moss (loan)",
         "review": "Brann confirms Moss loan, matching existing catalogue affiliation; retain Moss connection."
-      }
+      },
+      "reviewNote": "Official KFUM report records a press on the keeper that created a goal; single action, retain as observation rather than general pressing strength pending repeat evidence.",
+      "reviewSources": [
+        "https://www.brann.no/nyheter/tok-tre-poeng-i-kulden",
+        "https://www.brann.no/nyheter/har-signert-ut-2030"
+      ]
     },
     {
       "name": "Chinedu Cyprain Ononogbo",
@@ -877,6 +944,7 @@
     "Raw strengths may be supplemented by source overlays; calculate effective strength coverage separately.",
     "Preserve original historic pool, stable IDs and calibrated attribute scale; no import yet.",
     "Proposed strength claims require final semantic review before canonical integration; qualitative preferences are not numeric proficiency. Existing 5 effective strength lists verified using P1/P2/source-depth/additions in repository JavaScript.",
-    "2026-12-10: live search and opened roster snapshots have different crawl dates; do not treat either as a definitive real-time roster. Contract/individual profile and November/December team sheets are preferred to older cached team pages. 7 new strength candidates added, still research-only."
+    "2026-12-10: live search and opened roster snapshots have different crawl dates; do not treat either as a definitive real-time roster. Contract/individual profile and November/December team sheets are preferred to older cached team pages. 7 new strength candidates added, still research-only.",
+    "Statistical sources are candidate evidence only; Pctile reference is top-five-league positional comparison without league-strength adjustment, rolling period, minutes and role effects explicitly recorded. Do not map percentiles to numerical ratings. Three players remain without candidate strengths."
   ]
 }
