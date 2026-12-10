@@ -13,6 +13,53 @@
 export const SOURCE_DEPTH_CLAIMS_VERSION = "historygo-football-manager.source-depth-claims.v1";
 
 const documented = [
+  // RBK historical evidence, 2026-12-10. Single match observations remain qualitative.
+  {
+    "playerId": "egil_nygaard",
+    "clubId": "rosenborg",
+    "strengths": [
+      "stamina",
+      "tackling",
+      "dribbling"
+    ],
+    "careerContext": "Rosenborg–Frigg, 24 August 1960",
+    "sourceKind": "press",
+    "source": "https://statistikk.rbk.no/liste_lagoppstilling.php?kamp_id=1569&kjonn=M",
+    "claim": "Samtidig kampreferat i Rosenborgs offisielle arkiv fremhever Egil Nygård som «helt uoppslitelig med en veldig rekkevidde, taklet og fintet frekt». Dette dokumenterer utholdenhet, taklinger og dribling i kampen, ikke en målt karriererating. Arkivets lagoppstilling identifiserer ham som Egil Nygaard."
+  },
+  {
+    "playerId": "knut_jenssen",
+    "clubId": "rosenborg",
+    "strengths": [
+      "interceptions"
+    ],
+    "careerContext": "1964 NM final; coach assessment",
+    "sourceKind": "football_editorial",
+    "source": "https://www.rbkweb.no/vis/11533",
+    "claim": "RBKweb gjengir trener Næss etter cupfinalen i 1964, med Knut Jenssen og Kjell Hvidsand navngitt: «De to karene gikk i bresjen når det gjaldt å bryte sarpingenes angrep». Dette støtter avskjæringer i den konkrete kampen, ikke et målt nivå eller andre defensive ferdigheter."
+  },
+  {
+    "playerId": "svein_erik_jakobsen",
+    "clubId": "rosenborg",
+    "strengths": [
+      "chance_creation"
+    ],
+    "careerContext": "1960 NM final, 23 October",
+    "sourceKind": "press",
+    "source": "https://statistikk.rbk.no/liste_lagoppstilling.php?kamp_id=1557&kjonn=M",
+    "claim": "Samtidig referat fra cupfinalen 23. oktober 1960, gjengitt i RBKs statistikkarkiv, trekker frem «Svein E. Jakobsen som skapte sjansene». Det dokumenterer sjanseskaping i finalen; ikke målt pasningskvalitet, dribleevne eller generell karriererating."
+  },
+  {
+    "playerId": "bjorn_rime",
+    "clubId": "rosenborg",
+    "strengths": [
+      "concentration"
+    ],
+    "careerContext": "Rosenborg career 1968–1975, retrospective 2010",
+    "sourceKind": "press",
+    "source": "https://www.aftenposten.no/sport/fotball/i/dOvr5z/bremseskjermpakker-assistent",
+    "claim": "Adresseavisens/Aftenpostens tilbakeblikk om Rime omtaler ham som stopperen som «aldri gjorde aldri en feil» (ordlyd i nettartikkelen). Forsiktig kvalitativ tolkning: konsentrasjon og pålitelighet; ikke en påstand om bokstavelig feilfrihet, numerisk rating eller teknisk spesialferdighet."
+  },
   // Keep P2's original Stjørdals-Blink catalogue record empty; career evidence lives in this overlay.
   {
     "playerId": "rasmus_sandberg",
