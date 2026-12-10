@@ -606,11 +606,23 @@ stage("16. Kampplan");
   // i app.js uten at funksjonen var importert. Modulen parset fint, men kallet
   // kastet ReferenceError i nettleseren og kampen startet aldri. Krev derfor at
   // hver motor-API app.js bruker faktisk er importert.
+  const clockApi = importedNames.has("advanceMatchClockBlock") ? "advanceMatchClockBlock" : "advanceMatchClock";
+  const kickoffBody = app.slice(app.indexOf("function startMatchdayKickoff()"),app.indexOf("function managerChoiceScope()"));
+  const choiceBody = app.slice(app.indexOf("function chooseMatchdayDecision("),app.indexOf("// Norske etiketter og kort tekst for kampkonsekvenser"));
+  const clockCall = new RegExp("\\b"+clockApi+"\\(");
   check(
     "klokka går ved avspark og etter hvert grep",
-    (app.match(/advanceMatchClock\(session\)/g) || []).length >= 3
+    clockCall.test(kickoffBody) &&
+      (choiceBody.match(new RegExp("\\b"+clockApi+"\\(","g")) || []).length >= 2 &&
+      (clockApi!=="advanceMatchClockBlock" || (
+        matchdayEngine.includes("export function advanceMatchClockBlock") &&
+        matchdayEngine.includes("return advanceMatchClock(session)") &&
+        choiceBody.includes('phase:"final_playback"') &&
+        choiceBody.includes("validateFineClockSave(final)") &&
+        choiceBody.includes("commitCompletedMatchday(session)")
+      ))
   );
-  ["advanceMatchClock", "applyMatchPlanChange", "applyOpponentAdaptation"].forEach((name) => {
+  [clockApi, "applyMatchPlanChange", "applyOpponentAdaptation"].forEach((name) => {
     check(`${name} er importert i app.js`, importedNames.has(name));
   });
   check(

@@ -1,3 +1,5 @@
+import { validateFineClockSave } from "../src/football-match-clock-save.js";
+import { buildMatchClockSchedule } from "../src/football-match-clock-schedule.js";
 import assert from "node:assert/strict";
 import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState } from "../src/ui/manager-matchday-presentation.js";
 import { createMatchdaySceneModel } from "../src/ui/manager-matchday-presentation.js";
@@ -54,6 +56,44 @@ assert.equal(JSON.stringify(replay), originalReplay, "Replayvisningen endrer ikk
   assert.equal(visibleMatchPlanState({...s,liveMinute:45,planChanges:[change1,{...change2,atPhase:"event_3"}]}).planId,"direct_second_balls");
   assert.equal(JSON.stringify(s),before);
   console.log("OK: 46 fine-clock minutes, no future plan disclosure, save replay, legacy and invalid history");
+}
+{
+  const schedule=buildMatchClockSchedule(3,2);
+  const make=(index,specialist=false)=>{
+    const count=[0,4,9,14,18][index+1],score={for:0,against:0},minuteLog=[];
+    const timeline=schedule.slice(0,count).map((p,i)=>{
+      const goal=i===1||i===8;
+      if(goal){score.for++;minuteLog.push({minute:p.range.to,type:"goal",side:"for",quality:1/3,scoreAfter:{...score}});}
+      const budget={for:.1,against:.08},dedicated={for:0,against:0};
+      return {...p,clockBlock:p.block,endsManagerBlock:p.endsBlock,goalsFor:goal?1:0,goalsAgainst:0,
+        scoreAfter:{...score},expectedGoals:budget,sampledShotXg:{for:goal?1/3:0,against:0},
+        xgBasis:specialist?"opportunity_budget_plus_dedicated_shot_xg":"open_play_opportunity_budget_not_sampled_shot_xg",
+        ...(specialist?{nonDedicatedBudgetXg:budget,dedicatedShotXg:dedicated}:{})};
+    });
+    return {matchClockVersion:2,...(specialist?{fineClockSpecialistsVersion:1}:{}),
+      phase:index<0?"pre_match":index===3?"final_playback":`event_${index+1}`,events:[{id:"a"},{id:"b"},{id:"c"}],
+      timeline,decisions:Array.from({length:Math.max(0,index)},()=>({})),score,minuteLog,
+      liveMinute:index<0?0:timeline.at(-1).range.to};
+  };
+  for(const specialist of [false,true])for(let i=-1;i<4;i++){
+    const s=make(i,specialist);
+    const start=i<=0?0:[20,45,70][i-1];
+    for(let m=start;m<=s.liveMinute;m++){
+      assert.equal(validateFineClockSave(JSON.parse(JSON.stringify({...s,liveMinute:m}))),true);
+    }
+    assert.equal(validateFineClockSave({...s,liveMinute:s.liveMinute+1}),false);
+    assert.equal(validateFineClockSave({...s,score:{for:99,against:0}}),false);
+    assert.equal(validateFineClockSave({...s,decisions:[...s.decisions,{}]}),false);
+    if(i>=0){
+      assert.equal(validateFineClockSave({...s,timeline:s.timeline.slice(0,-1)}),false);
+      assert.equal(validateFineClockSave({...s,minuteLog:[]}),false);
+      assert.equal(validateFineClockSave({...s,timeline:s.timeline.map((p,k)=>k===0?{...p,range:{from:1,to:6}}:p)}),false);
+      assert.equal(validateFineClockSave({...s,timeline:s.timeline.map((p,k)=>k===0?{...p,sampledShotXg:{for:.5,against:0}}:p)}),false);
+    }
+  }
+  assert.equal(validateFineClockSave(null),false);
+  assert.equal(validateFineClockSave({...make(0),matchClockVersion:1}),false);
+  console.log("OK: fine-clock stored manager blocks, every reveal minute, score, shot ledger and malformed history");
 }
 const common = {
   teamName: "Bislett FK",
