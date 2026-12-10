@@ -82,9 +82,9 @@
       ],
       "positionSource": "https://www.rbkweb.no/vis/18387",
       "secondaryPositionSource": "https://www.rbkweb.no/vis/17622",
-      "evidence": "Regular left-back; right-back cover. Right-wing described as unfamiliar; not imported. Club match report describes a run in behind and assist from a cross against Sarpsborg; additional official report against Kristiansund describes two dangerous crosses. Repeated crossing evidence; runs in behind recorded as an observed action, not a measured rating.",
+      "evidence": "Regular left-back; right-back cover. Right-wing described as unfamiliar; not imported. Club match report describes a run in behind and assist from a cross against Sarpsborg; additional official report against Kristiansund describes two dangerous crosses. Repeated crossing evidence; runs in behind recorded as an observed action, not a measured rating. Rechecked official reports; October 18 match also archived at https://statistikk.rbk.no/kamp/3832/sarpsborg-08-rosenborg. Single run behind is an observed action; crosses repeated.",
       "strengthSource": "https://www.rbk.no/nyheter/storseier-i-sarpsborg",
-      "strengthPeriod": "2026",
+      "strengthPeriod": "2026-10-18 and 2026 Kristiansund match",
       "secondaryStrengthSource": "https://www.rbk.no/nyheter/storseier-i-freyrs-debut"
     },
     {
@@ -102,7 +102,7 @@
         "composure"
       ],
       "positionSource": "https://www.rbkweb.no/vis/17201",
-      "evidence": "Explicitly described as left centre-back. Player explicitly describes reading the game; independent 2025 Rabona season review describes calm possession and effective defensive transition interventions. Composure supported by secondary source, not by the signing quote alone.",
+      "evidence": "Explicitly described as left centre-back. Player explicitly describes reading the game; independent 2025 Rabona season review describes calm possession and effective defensive transition interventions. Composure supported by secondary source, not by the signing quote alone. Rechecked official 2024 interview and Rabona 2025 preseason analysis of 2024 performance, not a current 2026 form assessment.",
       "strengthSource": "https://www.rbk.no/nyheter/nemcik-klar-for-rosenborg",
       "strengthPeriod": "2024-01-31",
       "secondaryStrengthSource": "https://rabonapod.no/2025/03/18/rabonalupen-2025-nr-2-rosenborg/"
@@ -122,7 +122,7 @@
         "one_vs_one"
       ],
       "positionSource": "https://www.rbk.no/lag",
-      "evidence": "Official roster identifies goalkeeper; lower provisional class tier until senior career evidence is reviewed. Self-described shot stopping and one-on-one goalkeeping strengths when joining the senior squad; no measured numeric rating.",
+      "evidence": "Official roster identifies goalkeeper; lower provisional class tier until senior career evidence is reviewed. Self-described shot stopping and one-on-one goalkeeping strengths when joining the senior squad; no measured numeric rating. Source rechecked via indexed RBKweb article on 2026-12-09; self-report explicitly supports both tokens.",
       "strengthSource": "https://www.rbkweb.no/vis/18053",
       "strengthPeriod": "2025-10-09"
     },
@@ -157,9 +157,14 @@
       ],
       "usablePositions": [],
       "classHeight": 75,
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "positionSource": "https://www.rbk.no/nyheter/volden-signerte-a-lagskontrakt-med-rosenborg",
-      "evidence": "Official 2024 A-team contract explicitly identifies centre-back; 2026 lineup corroborates. No individual strength inferred. Further research: Coro reports 45/59 duels won in 722 league minutes in 2025 and 20/31 in a partial 2026 sample (https://coro.no/fotballspiller/53233). No comparable league baseline or direct individual trait appraisal verified; leave strength empty pending review."
+      "evidence": "Official 2024 A-team contract identifies centre-back; 2026 lineup corroborates. FotMob partial 2026 league snapshot: 23/32 duels won (71.9%), 15/18 aerial duels won (83.3%), 329 minutes; positional comparison gives 74th percentile for aerial duels won. Provisional duel strength only, limited sample; no numeric rating or attacking heading skill inferred. Earlier Coro 2025 figures require separate verification.",
+      "strengthSource": "https://www.fotmob.com/nb/players/1633631/hakon-volden",
+      "strengthPeriod": "2026 partial season snapshot, 329 minutes",
+      "strengthEvidenceKind": "observed_statistics"
     },
     {
       "id": "jonas_mortensen",
@@ -193,7 +198,7 @@
       "classHeight": 75,
       "strengths": [],
       "positionSource": "https://www.transfermarkt.us/aleksander-borgersen/profil/spieler/1259945",
-      "evidence": "Position provider; club lists midfield. Fine position provisional. Official club contract article (https://www.rbk.no/nyheter/borgersen-skrev-ny-kontrakt) verifies youth captaincy and senior membership but not an individual technical strength. Do not infer leadership or finishing from captaincy or goals alone."
+      "evidence": "Position provider; club lists midfield. Fine position provisional. Official club contract article (https://www.rbk.no/nyheter/borgersen-skrev-ny-kontrakt) verifies youth captaincy and senior membership but not an individual technical strength. Do not infer leadership or finishing from captaincy or goals alone. Rechecked 2025 club contract and September 2025 RBKweb interview, plus 2026 official match statistics; no explicit individual strength established. Keep empty."
     },
     {
       "id": "johan_bakke",
