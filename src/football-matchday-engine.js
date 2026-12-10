@@ -1,3 +1,5 @@
+import { discardInvalidIndividualMarking } from "./football-individual-marking.js";
+export { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions } from "./football-individual-marking.js";
 import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { buildMatchClockSchedule, nextMatchClockBlock } from "./football-match-clock-schedule.js";
 import { allocateOpenPlayXg } from "./football-match-clock-xg.js";
@@ -1852,8 +1854,8 @@ export const MATCH_MARKING_SYSTEMS=Object.freeze(["zonal","man_oriented","hybrid
 export function applyMatchMarkingSystem(session,system) {
   if(session?.causalDefensiveMarkingSystemVersion!==1||session.phase==="resolved"||
     !MATCH_MARKING_SYSTEMS.includes(system)||session.markingSystem===system)return session;
-  return {...session,markingSystem:system,markingSystemChanges:[...asArray(session.markingSystemChanges),
-    {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
+  return discardInvalidIndividualMarking({...session,markingSystem:system,markingSystemChanges:[...asArray(session.markingSystemChanges),
+    {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]});
 }
 
 const leaguePressEscapeOpponents = new Map([["brann", "Brann"], ["rosenborg", "Rosenborg"]]);
@@ -2387,7 +2389,7 @@ export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamF
     buildUp: nextPlan?.buildUp || "",
     defensiveLine: nextPlan?.defensiveLine || ""
   };
-  return next;
+  return discardInvalidIndividualMarking(next);
 }
 
 // ----------------------------------------------------------------------------
@@ -3377,7 +3379,7 @@ export function applyMatchdaySubstitution(session, { outPlayerId, inPlayerId, mi
     : next;
   const done = asArray(rechecked.substitutions);
   const latest = done[done.length - 1];
-  return logMatchMoment(rechecked, {
+  return logMatchMoment(discardInvalidIndividualMarking(rechecked), {
     minute: at,
     type: "substitution",
     side: "for",
