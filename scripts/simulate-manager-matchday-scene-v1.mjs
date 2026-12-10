@@ -60,7 +60,7 @@ assert.equal(JSON.stringify(replay), originalReplay, "Replayvisningen endrer ikk
 {
   const schedule=buildMatchClockSchedule(3,2);
   const make=(index,specialist=false)=>{
-    const count=[0,4,9,14][index+1],score={for:0,against:0},minuteLog=[];
+    const count=[0,4,9,14,18][index+1],score={for:0,against:0},minuteLog=[];
     const timeline=schedule.slice(0,count).map((p,i)=>{
       const goal=i===1||i===8;
       if(goal){score.for++;minuteLog.push({minute:p.range.to,type:"goal",side:"for",quality:1/3,scoreAfter:{...score}});}
@@ -71,13 +71,13 @@ assert.equal(JSON.stringify(replay), originalReplay, "Replayvisningen endrer ikk
         ...(specialist?{nonDedicatedBudgetXg:budget,dedicatedShotXg:dedicated}:{})};
     });
     return {matchClockVersion:2,...(specialist?{fineClockSpecialistsVersion:1}:{}),
-      phase:index<0?"pre_match":`event_${index+1}`,events:[{id:"a"},{id:"b"},{id:"c"}],
+      phase:index<0?"pre_match":index===3?"final_playback":`event_${index+1}`,events:[{id:"a"},{id:"b"},{id:"c"}],
       timeline,decisions:Array.from({length:Math.max(0,index)},()=>({})),score,minuteLog,
       liveMinute:index<0?0:timeline.at(-1).range.to};
   };
-  for(const specialist of [false,true])for(let i=-1;i<3;i++){
+  for(const specialist of [false,true])for(let i=-1;i<4;i++){
     const s=make(i,specialist);
-    const start=i<=0?0:[20,45][i-1];
+    const start=i<=0?0:[20,45,70][i-1];
     for(let m=start;m<=s.liveMinute;m++){
       assert.equal(validateFineClockSave(JSON.parse(JSON.stringify({...s,liveMinute:m}))),true);
     }
