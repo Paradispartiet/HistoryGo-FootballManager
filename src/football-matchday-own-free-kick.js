@@ -1,3 +1,4 @@
+import { currentScheduledMatchEvent } from "./football-match-clock-events.js";
 // Fotballboka 2.0 – own free-kick variants in one existing match period.
 // Explicit game scenarios, not tracking or measured set-piece ability.
 import { resolveRestartRule } from "./football-matchday-restart-rules.js";
@@ -40,8 +41,10 @@ export function validOwnFreeKickScenario(c,lineup){
 }
 export function resolveOwnFreeKick(session,{rng=Math.random}={}){
   if(session?.causalOwnFreeKickVersion!==1)return null;
-  const period=Array.isArray(session.timeline)?session.timeline.length:0;
-  const event=session.events?.[period],c=event?.freeKickScenario;
+  const scheduled=currentScheduledMatchEvent(session);
+  if(!scheduled)return null;
+  const period=scheduled.authoredPeriod;
+  const event=scheduled.event,c=event?.freeKickScenario;
   if(event?.id!=="own_free_kick_scenario"||c?.period!==period||
     !Array.isArray(session.lineupSnapshot)||!validOwnFreeKickScenario(c,session.lineupSnapshot))return null;
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;
