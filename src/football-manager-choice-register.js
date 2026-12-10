@@ -138,7 +138,8 @@ export function individualMarkingChoiceEvent(session,index) {
   if(!identity||identity.formationId!=="4-3-3"||session.markingSystem!=="man_oriented"||
     session.causalRunMarkingSystemVersion!==1||session.opponent?.tacticalBehaviour?.attackingRunPattern!=="coordinated_433_breakthrough"||
     ["defensiveLineCue","runnerHandoffCue","sideShiftCue","markingSystemCue"].some(k=>session.opponent.tacticalBehaviour[k]!=null)||
-    !valid(phaseId)||!valid(plan?.id)||!valid(formation)||!Array.isArray(styles)||!styles.length||!styles.every(valid))return null;
+    !valid(phaseId)||!valid(plan?.id)||!["low","medium_low","medium","medium_high","high"].includes(plan.defensiveLine)||
+    !valid(formation)||!Array.isArray(styles)||!styles.length||!styles.every(valid))return null;
   const target=identity.lineup.find(p=>p.position==="ST"&&p.slotId==="st");
   const own=session.lineupSnapshot;
   if(!target||!Array.isArray(own)||own.length<10||own.length>11||
