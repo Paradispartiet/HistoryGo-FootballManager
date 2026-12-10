@@ -33,7 +33,7 @@ const valid=new Set(catalogue.attributes.map(a=>a.id));
 const touched=new Set();
 let adds=0, newIdentities=0, skillProfiles=0, skillTokens=0;
 const normalize=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ø/g,"o").replace(/[^a-z]/g,"");
-const qualitative=new Set(["technical_observer","self_report","coach","match_report"]);
+const qualitative=new Set(["technical_observer","self_report","coach","match_report","teammate"]);
 const trialClassHeight=75; // common TEST fixture only, not a rating
 const originalById=new Map(original.map(p=>[p.id,p]));
 for(const row of research.players){
@@ -257,3 +257,73 @@ const venueContrast=seasonMatches.filter(m=>m.venue==="home").map(h=>{
   assert.ok(a);return {opponentId:h.opponentId,xgForDelta:h.xg.for-a.xg.for,xgAgainstDelta:h.xg.against-a.xg.against};
 });
 console.log(JSON.stringify({seasonRehearsal:{matches:30,home,away,tableRow,venueContrast,benchmark:benchmark.seasons,warning:"Diagnostic only: fixed lineup, generic opponent style, random scores, no physical venue effects added, no calibration acceptance."}},null,2));
+
+// Exact distribution diagnostics. No Math.random, no production changes.
+// Legacy score sampler is replicated from rollGoals (floor + Bernoulli,
+// plus independent 18% goal above 1.6). Poisson is an alternative hypothesis,
+// not a claim that real goals are independent Poisson draws.
+function legacyDistribution(xg){
+  const x=Math.max(0,Math.min(6,xg)),base=Math.floor(x),f=x-base,b=x>1.6?0.18:0;
+  const p=Array(7).fill(0);
+  for(const [i,pi] of [[0,1-f],[1,f]])for(const [j,pj] of [[0,1-b],[1,b]])p[Math.min(6,base+i+j)]+=pi*pj;
+  return p;
+}
+function poissonDistribution(xg){
+  assert.ok(Number.isFinite(xg)&&xg>=0);
+  const p=[Math.exp(-xg)];
+  for(let k=1;k<20;k++)p.push(p[k-1]*xg/k);
+  p.push(Math.max(0,1-p.reduce((a,b)=>a+b,0)));
+  return p;
+}
+function moments(p){
+  const mean=p.reduce((n,v,k)=>n+k*v,0);
+  return {mean,variance:p.reduce((n,v,k)=>n+(k-mean)**2*v,0)};
+}
+function outcomeProbabilities(h,a){
+  const result={win:0,draw:0,loss:0};
+  for(let i=0;i<h.length;i++)for(let j=0;j<a.length;j++)result[i>j?"win":i===j?"draw":"loss"]+=h[i]*a[j];
+  assert.ok(Math.abs(result.win+result.draw+result.loss-1)<1e-9);
+  return {...result,points:3*result.win+result.draw};
+}
+for(const x of [0,0.2,0.53,1,1.6,1.94,2.4,4]){
+  for(const p of [legacyDistribution(x),poissonDistribution(x)]){
+    assert.ok(p.every(v=>v>=0&&Number.isFinite(v)));
+    assert.ok(Math.abs(p.reduce((a,b)=>a+b,0)-1)<1e-9);
+  }
+  assert.ok(Math.abs(moments(poissonDistribution(x)).mean-x)<1e-8);
+}
+const old=outcomeProbabilities(legacyDistribution(1.94),legacyDistribution(.53));
+const alternative=outcomeProbabilities(poissonDistribution(1.94),poissonDistribution(.53));
+assert.equal(old.loss,0);
+assert.ok(alternative.loss>0&&alternative.draw>0);
+const sensitivity=[];
+for(const model of ["legacy","poisson"]){
+  const dist=model==="legacy"?legacyDistribution:poissonDistribution;
+  // Reciprocal generic venue stress test, not inferred from Glimt results.
+  // Shift expected scoring/conceding symmetrically between venues.
+  for(const edge of [0,0.1,0.2,0.3]){
+    const rows=seasonMatches.map(m=>{
+      const sign=m.venue==="home"?1:-1;
+      const gf=Math.max(.1,m.xg.for+sign*edge),ga=Math.max(.1,m.xg.against-sign*edge);
+      return {venue:m.venue,gf,ga,...outcomeProbabilities(dist(gf),dist(ga))};
+    });
+    const total=rows.reduce((n,m)=>n+m.points,0);
+    const avg=(venue,key)=>rows.filter(m=>m.venue===venue).reduce((n,m)=>n+m[key],0)/15;
+    sensitivity.push({model,edge,expectedPoints:total,expectedWins:rows.reduce((n,m)=>n+m.win,0),expectedDraws:rows.reduce((n,m)=>n+m.draw,0),expectedLosses:rows.reduce((n,m)=>n+m.loss,0),homePointsPerGame:avg("home","points"),awayPointsPerGame:avg("away","points")});
+  }
+}
+assert.equal(sensitivity.length,8);
+const rawSignatures=new Map();
+for(const p of current){
+  const raw=derivePlayerAttributes(p,{catalogue,roles,rawOnly:true}).values;
+  const sig=JSON.stringify(raw);
+  rawSignatures.set(sig,[...(rawSignatures.get(sig)||[]),p.id]);
+}
+const rawIdentical=[...rawSignatures.values()].filter(ids=>ids.length>1);
+const blockers=[];
+if(identicalProfiles.length)blockers.push("identical numeric player profiles");
+if(changedOther.length)blockers.push("recomputed global scaling changes unrelated players");
+if(venueContrast.every(v=>v.xgForDelta===0&&v.xgAgainstDelta===0))blockers.push("no venue sensitivity in simple match engine");
+if(old.loss===0)blockers.push("legacy score distribution rules out plausible defeats");
+if(!isSimulationReadyPlayer(byId.get("assan_sanyang")))blockers.push("Sanyang precise position unresolved");
+console.log(JSON.stringify({qualityDiagnostics:{legacyExample:old,poissonExample:alternative,legacyMoments:moments(legacyDistribution(1.94)),poissonMoments:moments(poissonDistribution(1.94)),sensitivity,rawIdentical,identicalProfiles,globalScale:{before:before.scaling,after:after.scaling,unrelatedProfilesChanged:changedOther.length},publicationBlockers:blockers,publicationBlocked:blockers.length>0,warning:"Diagnostic hypotheses only; production simulation and canonical scaling unchanged."}},null,2));
