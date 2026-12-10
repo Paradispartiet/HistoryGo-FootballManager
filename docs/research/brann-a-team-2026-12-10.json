@@ -25,9 +25,10 @@
     "historicalPool": 75,
     "existingHistoricalWithEffectiveStrengths": 52,
     "existingMatchedWithEffectiveStrengths": 5,
-    "profilesWithNewResearch": 10,
-    "projectedRosterStrengthCoverage": 13,
-    "positionResearch": 8
+    "profilesWithNewResearch": 17,
+    "projectedRosterStrengthCoverage": 20,
+    "positionResearch": 11,
+    "officialIdentityProfiles": 11
   },
   "roster": [
     {
@@ -48,7 +49,25 @@
       "reviewRequired": true,
       "fullName": "Mathias Lønne Dyngeland",
       "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
-      "effectiveStrengths": []
+      "effectiveStrengths": [],
+      "identityEvidence": {
+        "birthDate": "1995-10-07",
+        "nationality": "Norge",
+        "source": "https://www.brann.no/lag/mathias-lonne-dyngeland",
+        "catalogueMatchVerified": false
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "distribution"
+        ],
+        "source": "https://www.brann.no/nyheter/dyngeland-har-signert--gleder-meg-veldig",
+        "period": "2022-01-12; 2026-12-09",
+        "evidence": "Keeper explicitly describes comfort with ball at feet. Independent 2026 report identifies distribution as standout quality (76th percentile in its comparison pool; 1350 minutes). This supports distribution, not shot stopping or a numeric 1–20 rating.",
+        "supportingSources": [
+          "https://pctile.com/player/3287?view=report"
+        ],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Simen Vidtun Nilsen",
@@ -57,7 +76,24 @@
       "matches": [],
       "reviewRequired": true,
       "fullName": "Simen Vidtun Nilsen",
-      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b"
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "identityEvidence": {
+        "birthDate": "2000-03-03",
+        "nationality": "Norge",
+        "source": "https://www.brann.no/lag/simen-vidtun-nilsen",
+        "catalogueMatchVerified": false
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "command_of_area",
+          "distribution"
+        ],
+        "source": "https://www.brann.no/nyheter/ny-keeper-klar-for-brann-",
+        "period": "2026-02-04",
+        "evidence": "Keeper describes field work as his main strength and ability with ball at feet; qualitative self-report.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Tom Bramel",
@@ -65,7 +101,28 @@
       "matchMethod": "no_match",
       "matches": [],
       "reviewRequired": true,
-      "fullName": "Tom Bramel"
+      "fullName": "Tom Bramel",
+      "identityEvidence": {
+        "birthDate": "2005-07-24",
+        "nationality": "Nederland",
+        "source": "https://www.brann.no/lag/tom-bramel",
+        "catalogueMatchVerified": false
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "shot_stopping",
+          "distribution"
+        ],
+        "source": "https://www.brann.no/nyheter/nederlandsk-keeper-klar-for-brann",
+        "period": "2025-08-25",
+        "evidence": "Keeper describes ability on goal line and with feet; qualitative self-report.",
+        "supportingSources": [],
+        "reviewRequired": true
+      },
+      "availabilityReview": {
+        "source": "https://www.brann.no/nyheter/lanes-ut-til-nederlandsk-klubb",
+        "detail": "2026 winter loan to summer; newer roster search lists him, older rendered roster lists loan. Verify return before active squad import."
+      }
     },
     {
       "name": "Håkon Hellesøy",
@@ -73,7 +130,13 @@
       "matchMethod": "no_match",
       "matches": [],
       "reviewRequired": true,
-      "fullName": "Håkon Hellesøy"
+      "fullName": "Håkon Melås Hellesøy",
+      "identityEvidence": {
+        "birthDate": "2009-09-01",
+        "nationality": "Norge",
+        "source": "https://www.brann.no/lag/hakon-melas-hellesoy",
+        "catalogueMatchVerified": false
+      }
     },
     {
       "name": "Leo Cornic",
@@ -93,7 +156,24 @@
       "reviewRequired": true,
       "fullName": "Leo Cornic",
       "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
-      "effectiveStrengths": []
+      "effectiveStrengths": [],
+      "positionResearch": {
+        "natural": [
+          "RB"
+        ],
+        "usable": [],
+        "source": "https://www.brann.no/nyheter/leo-cornic-klar-for-brann"
+      },
+      "clubAffiliationEvidence": {
+        "source": "https://www.brann.no/nyheter/leo-cornic-klar-for-brann",
+        "previousClub": "Tromsø",
+        "priorClubs": [
+          "Vålerenga",
+          "Grorud",
+          "Rosenborg"
+        ],
+        "review": "Check catalogue ID against Grorud history; no new strength inferred from offensive style alone."
+      }
     },
     {
       "name": "Fredrik Pallesen Knudsen",
@@ -131,6 +211,17 @@
         ],
         "usable": [],
         "source": "https://www.brann.no/nyheter/na-er-overgangen-bekreftet"
+      },
+      "identityEvidence": {
+        "birthDate": "2005-12-05",
+        "nationality": "Ghana",
+        "source": "https://www.brann.no/lag/nana-boakye",
+        "catalogueMatchVerified": false
+      },
+      "clubAffiliationEvidence": {
+        "source": "https://www.brann.no/nyheter/na-er-overgangen-bekreftet",
+        "previousClub": "Sheriff Tiraspol",
+        "review": "No individual strength from transfer reputation."
       }
     },
     {
@@ -140,7 +231,24 @@
       "matches": [],
       "reviewRequired": true,
       "fullName": "Jonas Torsvik",
-      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b"
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "proposedStrengthClaims": {
+        "strengths": [
+          "determination"
+        ],
+        "source": "https://www.brann.no/nyheter/har-skrevet-ny-kontrakt-ut-2029",
+        "period": "2026-09-22",
+        "evidence": "Player explicitly describes sustained motivation and persistence through setbacks; qualitative self-report, not fitness or current availability.",
+        "supportingSources": [],
+        "reviewRequired": true
+      },
+      "positionResearch": {
+        "natural": [
+          "LB"
+        ],
+        "usable": [],
+        "source": "https://www.brann.no/nyheter/har-skrevet-ny-kontrakt-ut-2029"
+      }
     },
     {
       "name": "Joachim Soltvedt",
@@ -203,6 +311,12 @@
           "CB"
         ],
         "source": "https://www.brann.no/nyheter/bekreftet-vetle-dragsnes-blir-brann-spiller"
+      },
+      "identityEvidence": {
+        "birthDate": "1994-02-06",
+        "nationality": "Norge",
+        "source": "https://www.brann.no/lag/vetle-dragsnes",
+        "catalogueMatchVerified": false
       }
     },
     {
@@ -400,7 +514,35 @@
       "matches": [],
       "reviewRequired": true,
       "fullName": "Jacob Lungi Sørensen",
-      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b"
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "identityEvidence": {
+        "birthDate": "1998-03-03",
+        "nationality": "Danmark",
+        "source": "https://www.brann.no/lag/jacob-lungi-sorensen",
+        "catalogueMatchVerified": false
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "simple_passing",
+          "tempo_control"
+        ],
+        "source": "https://www.brann.no/nyheter/ny-danske-pa-plass",
+        "period": "2025-07-07",
+        "evidence": "Player explicitly describes passing and controlling match tempo. Fine position DM, with documented CM, fullback and CB experience.",
+        "supportingSources": [],
+        "reviewRequired": true
+      },
+      "positionResearch": {
+        "natural": [
+          "DM"
+        ],
+        "usable": [
+          "CM",
+          "CB"
+        ],
+        "source": "https://www.brann.no/nyheter/ny-danske-pa-plass",
+        "review": "Fullback also documented without side; do not assign side without evidence."
+      }
     },
     {
       "name": "Eggert Aron Gudmundsson",
@@ -439,7 +581,13 @@
       "matches": [],
       "reviewRequired": true,
       "fullName": "Niklas Jensen Wassberg",
-      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b"
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "identityEvidence": {
+        "birthDate": "2004-06-12",
+        "nationality": "Norge",
+        "source": "https://www.brann.no/lag/niklas-jensen-wassberg",
+        "catalogueMatchVerified": false
+      }
     },
     {
       "name": "Kristian Eriksen",
@@ -537,7 +685,27 @@
       "reviewRequired": true,
       "fullName": "Bård Finne",
       "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
-      "effectiveStrengths": []
+      "effectiveStrengths": [],
+      "identityEvidence": {
+        "birthDate": "1995-02-13",
+        "nationality": "Norge",
+        "source": "https://www.brann.no/lag/bard-finne",
+        "catalogueMatchVerified": false
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "runs_behind",
+          "finishing",
+          "work_rate"
+        ],
+        "source": "https://www.bt.no/sport/i/vQ5nbV/deila-om-finne-han-har-vaert-god-fra-foerste-dag",
+        "period": "2017-03-28; 2026 VG match report",
+        "evidence": "Coach Ronny Deila describes movement behind defenders, finishing and sustained effort. Historical coach evaluation; 2026 match commentary corroborates finishing, not current work-rate level.",
+        "supportingSources": [
+          "https://vglive.vg.no/fotball/event/brann-viking/731120"
+        ],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Kristall Ingason",
@@ -545,7 +713,7 @@
       "matchMethod": "no_match",
       "matches": [],
       "reviewRequired": true,
-      "fullName": "Kristall Máni Ingason",
+      "fullName": "Kristall Mani Ingason",
       "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
       "positionResearch": {
         "natural": [
@@ -556,7 +724,13 @@
         ],
         "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
         "secondary": "https://www.brann.no/nyheter/klar-for-conference-league-etter-hoydramatisk-kamp-mot-paok",
-        "review": "Observed role not definitive natural position."
+        "review": "Official player profile lists attacker and signing describes multiple attacking positions; observed central midfield role does not establish natural CM. Defer exact position."
+      },
+      "identityEvidence": {
+        "birthDate": "2002-01-18",
+        "nationality": "Island",
+        "source": "https://www.brann.no/lag/kristall-ingason",
+        "catalogueMatchVerified": false
       }
     },
     {
@@ -630,7 +804,18 @@
       "reviewRequired": true,
       "fullName": "Julian Lægreid",
       "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
-      "effectiveStrengths": []
+      "effectiveStrengths": [],
+      "identityEvidence": {
+        "birthDate": "2007-03-08",
+        "nationality": "Norge",
+        "source": "https://www.brann.no/lag/julian-laegreid",
+        "catalogueMatchVerified": false
+      },
+      "clubAffiliationEvidence": {
+        "source": "https://www.brann.no/nyheter/har-signert-ut-2030",
+        "previousClub": "Moss (loan)",
+        "review": "Brann confirms Moss loan, matching existing catalogue affiliation; retain Moss connection."
+      }
     },
     {
       "name": "Chinedu Cyprain Ononogbo",
@@ -638,7 +823,17 @@
       "matchMethod": "no_match",
       "matches": [],
       "reviewRequired": true,
-      "fullName": "Chinedu Cyprain Ononogbo"
+      "fullName": "Chinedu Cyprain Ononogbo",
+      "proposedStrengthClaims": {
+        "strengths": [
+          "pace"
+        ],
+        "source": "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt",
+        "period": "2026 contract announcement",
+        "evidence": "Club identifies a quick winger; no specific side or measured speed inferred.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     }
   ],
   "matchSquadSupplements": [
@@ -681,6 +876,7 @@
     "Match-squad supplements are not automatically A-team contract players.",
     "Raw strengths may be supplemented by source overlays; calculate effective strength coverage separately.",
     "Preserve original historic pool, stable IDs and calibrated attribute scale; no import yet.",
-    "Proposed strength claims require final semantic review before canonical integration; qualitative preferences are not numeric proficiency. Existing 5 effective strength lists verified using P1/P2/source-depth/additions in repository JavaScript."
+    "Proposed strength claims require final semantic review before canonical integration; qualitative preferences are not numeric proficiency. Existing 5 effective strength lists verified using P1/P2/source-depth/additions in repository JavaScript.",
+    "2026-12-10: live search and opened roster snapshots have different crawl dates; do not treat either as a definitive real-time roster. Contract/individual profile and November/December team sheets are preferred to older cached team pages. 7 new strength candidates added, still research-only."
   ]
 }
