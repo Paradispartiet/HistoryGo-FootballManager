@@ -1,3 +1,4 @@
+import { currentScheduledMatchEvent } from "./football-match-clock-events.js";
 // Fotballboka 2.0. Authored match scenario, not real tracking or inferred skills.
 // One scheduled own-corner phase. Probability weights and prices are gameplay
 // heuristics, not empirical corner conversion rates.
@@ -36,8 +37,10 @@ export function validOwnCornerScenario(cue,lineup){
 
 export function resolveOwnCorner(session,{rng=Math.random}={}){
   if(session?.causalOwnCornerVersion!==1)return null;
-  const period=Array.isArray(session.timeline)?session.timeline.length:0;
-  const event=session.events?.[period],cue=event?.cornerScenario;
+  const scheduled=currentScheduledMatchEvent(session);
+  if(!scheduled)return null;
+  const period=scheduled.authoredPeriod;
+  const event=scheduled.event,cue=event?.cornerScenario;
   if(event?.id!=="own_corner_scenario"||cue?.period!==period||
     !Array.isArray(session.lineupSnapshot)||!validOwnCornerScenario(cue,session.lineupSnapshot))return null;
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;

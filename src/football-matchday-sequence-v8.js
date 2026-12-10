@@ -1,3 +1,4 @@
+import { currentScheduledMatchEvent } from "./football-match-clock-events.js";
 import { resolveCornerDefence } from "./football-matchday-corner-defence.js";
 // v8.0 first step: when no specialised v6 phase owns the period, resolve
 // an already-authored four-action plan sequence BEFORE chance generation.
@@ -1050,8 +1051,10 @@ export function resolveOpponentSetPiece(session,{rng=Math.random}={}){
   if(session?.causalOpponentSetPieceVersion!==1 ||
       !["historical_delivery_box_duel","historical_set_piece_focus"].includes(pattern) ||
       !verifiedMatchLineup(session.lineupSnapshot))return null;
-  const segment=Array.isArray(session.timeline)?session.timeline.length:0;
-  const eventId=session.events?.[segment]?.id;
+  const scheduled=currentScheduledMatchEvent(session);
+  if(!scheduled)return null;
+  const segment=scheduled.authoredPeriod;
+  const eventId=scheduled.event?.id;
   if(!["opp_set_piece_threat","opp_set_piece_second_ball"].includes(eventId))return null;
   const afterClearance=eventId==="opp_set_piece_second_ball";
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;

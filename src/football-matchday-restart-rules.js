@@ -1,3 +1,4 @@
+import { currentScheduledMatchEvent } from "./football-match-clock-events.js";
 // IFAB 2026/27, selected restart cases. Explicit referee/scenario facts,
 // never guessed offences, player tracking, elapsed time or scored goals.
 const kinds=["direct_free_kick","indirect_free_kick","throw_in","goal_kick","kick_off","dropped_ball"];
@@ -70,8 +71,10 @@ export function validRestartScenario(c){
 }
 export function resolveRestartPhase(session){
   if(session?.causalRestartRulesVersion!==1)return null;
-  const period=Array.isArray(session.timeline)?session.timeline.length:0;
-  const event=session.events?.[period],c=event?.restartScenario;
+  const scheduled=currentScheduledMatchEvent(session);
+  if(!scheduled)return null;
+  const period=scheduled.authoredPeriod;
+  const event=scheduled.event,c=event?.restartScenario;
   if(event?.id!=="restart_rule_scenario"||c?.period!==period||!validRestartScenario(c))return null;
   const rule=resolveRestartRule(c);
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;

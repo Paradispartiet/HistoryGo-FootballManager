@@ -1,3 +1,5 @@
+import { currentScheduledMatchEvent } from "../src/football-match-clock-events.js";
+import { buildMatchClockSchedule } from "../src/football-match-clock-schedule.js";
 // Scenarioer v2 — simulering
 //
 // Kjører den rene motoren (`src/football-scenarios.js`) sammen med
@@ -160,6 +162,36 @@ console.log("\n7. Renhet");
   check("ingen hardkodede spillere eller formasjoner", !/naturalPositions|slotId/.test(source));
 }
 
+// Clock V2: authored event routing is independent of simulation frequency.
+{
+  const events=[{id:"penalty_scenario",penaltyScenario:{period:0}},
+    {id:"opp_set_piece_threat"},{id:"own_corner_scenario",cornerScenario:{period:2}}];
+  const schedule=buildMatchClockSchedule(3,2);
+  const seen=[];
+  for(let i=0;i<18;i++){
+    const p=schedule[i];
+    const session={matchClockVersion:2,events,timeline:schedule.slice(0,i),
+      phase:`event_${Math.min(3,p.block+1)}`,decisions:Array.from({length:p.block},()=>({}))};
+    const before=JSON.stringify(session);
+    const route=currentScheduledMatchEvent(session);
+    check(`mikroperiode ${i}: korrekt hendelsesport`,(route?.authoredPeriod??null)===p.managerEventIndex);
+    if(route){
+      seen.push([route.authoredPeriod,route.simulationPeriod,route.minute]);
+      check(`hendelse ${route.authoredPeriod}: samme originalobjekt`,route.event===events[route.authoredPeriod]);
+      check(`hendelse ${route.authoredPeriod}: lagring beholder rute`,
+        JSON.stringify(currentScheduledMatchEvent(JSON.parse(before)))===JSON.stringify(route));
+      check(`hendelse ${route.authoredPeriod}: feil beslutningstall avvises`,currentScheduledMatchEvent({...session,decisions:[...session.decisions,{}]})===null);
+    }
+    check(`mikroperiode ${i}: inngang uendret`,JSON.stringify(session)===before);
+  }
+  check("tre enkelthendelser ved 20, 45, 70",JSON.stringify(seen)===JSON.stringify([[0,3,20],[1,8,45],[2,13,70]]));
+  for(let i=0;i<4;i++){
+    const old=currentScheduledMatchEvent({events,timeline:Array(i).fill({})});
+    check(`eldre klokke ${i}: original indeks`,old.authoredPeriod===i&&old.event===events[i]);
+  }
+  check("fulltid utløser ingen hendelse",currentScheduledMatchEvent({matchClockVersion:2,events,timeline:schedule,phase:"event_3",decisions:[{},{},{}]})===null);
+  check("ugyldig lagret mikroperiode avvises",currentScheduledMatchEvent({matchClockVersion:2,events,timeline:[{segment:0,range:{from:1,to:6}}],phase:"event_1",decisions:[]})===null);
+}
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
   console.error(`\n✗ Scenario-simulering feilet: ${failed} sjekk(er).`);

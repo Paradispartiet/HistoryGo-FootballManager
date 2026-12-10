@@ -1,3 +1,4 @@
+import { currentScheduledMatchEvent } from "./football-match-clock-events.js";
 // Fotballboka: v2_keeper_live_command, v2_keeper_duel_read,
 // v2_attacker_keeper_response. Authored scenario, not tracking.
 // All quality values are provisional game priors, not empirical xG.
@@ -43,8 +44,10 @@ export function chooseFinishingAction(c){
 }
 export function resolveFinishingDuel(session,{rng=Math.random}={}){
   if(session?.causalFinishingDuelVersion!==1)return null;
-  const period=Array.isArray(session.timeline)?session.timeline.length:0;
-  const e=session.events?.[period],c=e?.finishingScenario;
+  const scheduled=currentScheduledMatchEvent(session);
+  if(!scheduled)return null;
+  const period=scheduled.authoredPeriod;
+  const e=scheduled.event,c=e?.finishingScenario;
   if(e?.id!=="finishing_duel_scenario"||c?.period!==period||
     !Array.isArray(session.lineupSnapshot)||!validFinishingDuel(c,session.lineupSnapshot))return null;
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;
