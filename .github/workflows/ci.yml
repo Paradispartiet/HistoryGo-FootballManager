@@ -277,3 +277,22 @@ jobs:
       - name: iPad Safari-motortest av taktikk og Hjem-navigasjon
         if: steps.scope.outputs.lane == 'full'
         run: HGFM_TACTICS_WEBKIT=1 npx playwright test tests/browser/manager-tactics-responsive-v1.spec.js tests/browser/manager-portal-landing-ipad-v1.spec.js tests/browser/press-escape-scenario.spec.js tests/browser/manager-matchday-scene-v1.spec.js --project=webkit-ipad-tactics
+
+  # Temporary read-only research check. Does not modify or deploy the database.
+  brann-roster-preview:
+    if: github.event_name == 'pull_request' && github.head_ref == 'research/brann-player-depth-2026-12-10'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Preview all Brann identities and attributes
+        run: |
+          node --check scripts/preview-brann-roster-import.mjs
+          node scripts/preview-brann-roster-import.mjs
+          git diff --exit-code
