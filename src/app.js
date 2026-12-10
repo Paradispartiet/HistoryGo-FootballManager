@@ -4550,6 +4550,26 @@ function playMatchday() {
   renderApp();
 }
 
+// Explicit, bounded pilot for newly kicked-off matches only. A saved match
+// keeps its own clock version even when the URL no longer opts in.
+function prepareFineClockPilot(session){
+  if(session?.matchClockVersion!==undefined || !isLeagueModeActive() ||
+    new URLSearchParams(window.location.search).get("clock")!=="2" ||
+    session?.phase!=="pre_match" || session.formationSnapshot?.id!=="4-3-3" ||
+    !["patient_build_up","direct_second_balls"].includes(session.activePlanSnapshot?.id||session.tacticSnapshot?.id) ||
+    session.autonomousPlanScenario?.basis!=="league_home_press_escape" ||
+    !["brann","rosenborg"].includes(session.opponent?.id) ||
+    session.opponent?.homeAway!=="home" || session.opponent?.isPlayoff ||
+    session.opponent?.isClubProfile!==true || !session.opponent?.matchId ||
+    !Array.isArray(session.events) || session.events.length!==3 ||
+    session.events.some(e=>!e||typeof e.id!=="string"||/scenario|opp_set_piece/.test(e.id)) ||
+    !Array.isArray(session.lineupSnapshot)||session.lineupSnapshot.length!==11 ||
+    new Set(session.lineupSnapshot.map(p=>p.playerId)).size!==11 ||
+    !Array.isArray(session.minuteLog)||session.minuteLog.length!==0)return session;
+  const candidate={...session,matchClockVersion:2};
+  return validateFineClockSave(candidate)?candidate:session;
+}
+
 // Avspark: kampplanen er sett, gå fra pre_match til første hendelse.
 function startMatchdayKickoff() {
   ensureMatchdayState();
@@ -4559,12 +4579,13 @@ function startMatchdayKickoff() {
     return;
   }
 
-  const kickoff={...session,phase:"event_1"};
+  const pilot=prepareFineClockPilot(session);
+  const kickoff={...pilot,phase:"event_1"};
   const played=advanceMatchClockBlock(kickoff);
   // A rejected fine-clock block must not advance the saved phase.
-  if(session.matchClockVersion===2 && played===kickoff)return;
+  if(pilot.matchClockVersion===2 && played===kickoff)return;
   state.matchday.session={...played,liveMinute:0};
-  if(session.matchClockVersion===2 && !validateFineClockSave(state.matchday.session)){
+  if(pilot.matchClockVersion===2 && !validateFineClockSave(state.matchday.session)){
     state.matchday.session=session;
     return;
   }
