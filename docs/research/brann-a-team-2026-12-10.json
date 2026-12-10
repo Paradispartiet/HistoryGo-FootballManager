@@ -498,5 +498,82 @@
     "withProvisionalStrengths": 9,
     "skillClaims": 13,
     "note": "All 13 have source research; no trait fabricated where sources lack specificity."
+  },
+  "existingPlayerEvidence": [
+    {
+      "catalogueId": "ulrik_mathisen",
+      "number": 14,
+      "source": "https://www.brann.no/nyheter/har-signert-trearsavtale",
+      "period": "2023-03-07",
+      "candidateStrengths": [
+        "pace",
+        "stamina"
+      ],
+      "kind": "sporting_director_assessment",
+      "note": "Club sporting director specifically describes good running capacity and quick feet. Contract extension to 2027 corroborates affiliation."
+    },
+    {
+      "catalogueId": "vetle_dragsnes",
+      "number": 20,
+      "source": "https://www.brann.no/nyheter/bekreftet-vetle-dragsnes-blir-brann-spiller",
+      "period": "2025-08-19",
+      "candidateStrengths": [
+        "stamina",
+        "wide_support"
+      ],
+      "candidatePositions": [
+        "LB",
+        "CB"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player explicitly describes running capacity and supporting attacks from full-back. Club confirms central defensive alternative; no inference about crossing or tackling."
+    },
+    {
+      "catalogueId": "sondre_tronstad",
+      "number": 8,
+      "source": "https://www.brann.no/nyheter/sondre-tronstad-er-klar-for-brann",
+      "period": "2026-08-12",
+      "candidateStrengths": [
+        "leadership"
+      ],
+      "kind": "sporting_director_assessment",
+      "note": "Sporting director describes leader and culture bearer; midfielder with multiple roles. No skill inferred from current injury or past club level."
+    },
+    {
+      "catalogueId": "leo_cornic",
+      "number": 2,
+      "source": "https://www.brann.no/nyheter/leo-cornic-klar-for-brann",
+      "period": "2026-08-29",
+      "candidateStrengths": [],
+      "candidatePositions": [
+        "RB"
+      ],
+      "kind": "club_affiliation_and_position",
+      "note": "Official signing through 2030 and right-back identity confirmed; broad offensive style alone not mapped to a specific trait."
+    },
+    {
+      "catalogueId": "niklas_castro",
+      "number": 9,
+      "source": "https://www.brann.no/nyheter/castro-klar-for-brann",
+      "secondarySource": "https://www.brann.no/nyheter/har-forlenget-med-tre-ar",
+      "period": "2022-03-28; 2024-10-19",
+      "candidateStrengths": [
+        "flair",
+        "final_pass"
+      ],
+      "candidatePositions": [
+        "RW",
+        "LW",
+        "AM",
+        "ST"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player describes attempting difficult actions, club's 2024 article specifically praises inventive assists. Qualitative flair and final pass, not numerical precision."
+    }
+  ],
+  "existingPlayerEvidenceCoverage": {
+    "researched": 5,
+    "withCandidateStrengths": 4,
+    "skillClaims": 7
   }
 }
