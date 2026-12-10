@@ -1,3 +1,4 @@
+import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
 import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking } from "../src/football-individual-marking.js";
 import { applyMatchMarkingSystem } from "../src/football-matchday-engine.js";
 import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "../src/football-opponent-identity.js";
@@ -1049,6 +1050,45 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("individuell markering: avsluttet kamp avviser oppgave",!activeIndividualMarking({...assigned,phase:"resolved"}));
   check("individuell markering: eksplisitt nullstilling",!Object.hasOwn(applyIndividualMarking(assigned,{clear:true}),"individualMarking"));
   check("individuell markering: uten identitet ingen alternativer",individualMarkingOptions(withoutIdentity).targets.length===0);
+  // Controlled own-role fixtures; names/positions of opponent XI come from the
+  // real catalogue. Model hypothesis, not observed individual performance.
+  const entry=(id,position,roleId,matchScore,skills=[])=>({playerId:id,name:id,slotId:id,
+    position,roleId,matchScore,matchFitKnown:true,sourcedDefensiveReactionSkills:skills});
+  const defenders=[
+    entry("pilot_cb_high","CB","stopper",80,["marking"]),
+    entry("pilot_cb_low","CB","stopper",60,["marking"]),
+    entry("pilot_dm","DM","balancing_six",70),
+    entry("pilot_lb","LB","support_fullback",70),
+    entry("pilot_rb","RB","support_fullback",70)
+  ];
+  const others=["GK","CM","CM","LW","RW","ST"].map((pos,i)=>entry("pilot_other_"+i,pos,"fixture_role",70));
+  const pilot={...withIdentity,markingSystem:"man_oriented",lineupSnapshot:[...defenders,...others],
+    benchSnapshot:[],activePlanSnapshot:{id:tactic.id,defensiveLine:"medium"},
+    teamFitSnapshot:{tacticalProfile:{balanceScore:70,restDefenseScore:70}}};
+  const choose=(markerId,targetId=target?.playerId)=>applyIndividualMarking(pilot,{markerId,targetId});
+  const high=choose("pilot_cb_high"),low=choose("pilot_cb_low");
+  const phase=(session,roll=.01)=>{let draws=0;const result=resolveOpponentRunSequence(session,{rng:()=>{draws++;return roll;}});
+    return {result,draws};};
+  const original=phase(pilot),h=phase(high),l=phase(low);
+  const eh=h.result?.evidence?.runMarking?.individualMarking,el=l.result?.evidence?.runMarking?.individualMarking;
+  check("individuell markering V4: navngitt spiss aktiverer eksisterende fase",Boolean(eh&&el&&eh.targetId===target?.playerId));
+  check("individuell markering V4: svakere markør gir større ubalanse",Boolean(eh&&el&&el.probability>eh.probability));
+  check("individuell markering V4: samme fem forsvarere fordeles",Boolean(eh&&eh.coverIds.length===4&&new Set([eh.markerId,...eh.coverIds]).size===5));
+  check("individuell markering V4: eksisterende risiko erstattes, ikke stables",Boolean(el&&Math.abs(el.probability-Math.min(.82,l.result.evidence.runMarking.baseline+el.penalty))<1e-9&&el.penalty<=.06));
+  check("individuell markering V4: ett tilfeldig trekk",original.draws===1&&h.draws===1&&l.draws===1);
+  check("individuell markering V4: kontrast kan endre faktisk gjennombrudd",Boolean(eh&&el&&phase(high,(eh.probability+el.probability)/2).result?.status==="contained"&&phase(low,(eh.probability+el.probability)/2).result?.status==="breakthrough"));
+  const wingTarget=identity?.lineup.find(p=>p.position==="LW");
+  check("individuell markering V4: annet mål endrer ikke denne fasen",JSON.stringify(phase(choose("pilot_cb_low",wingTarget?.playerId)))===JSON.stringify(original));
+  check("individuell markering V4: annen egen rolle endrer ikke denne fasen",JSON.stringify(phase(choose("pilot_dm")))===JSON.stringify(original));
+  const unverified={...pilot,lineupSnapshot:pilot.lineupSnapshot.map(p=>p.playerId==="pilot_cb_low"?{...p,sourcedDefensiveReactionSkills:[]}:p)};
+  check("individuell markering V4: ukjent markeringsferdighet gir ingen effekt",
+    JSON.stringify(phase(applyIndividualMarking(unverified,{markerId:"pilot_cb_low",targetId:target?.playerId})))===JSON.stringify(phase(unverified)));
+  check("individuell markering V4: soneforsvar får ingen individuell effekt",
+    JSON.stringify(phase({...low,markingSystem:"zonal"}))===JSON.stringify(phase({...pilot,markingSystem:"zonal"})));
+  check("individuell markering V4: utløpt oppgave gir ingen effekt",
+    JSON.stringify(phase({...low,opponent:{...fixture,matchId:"other"}}))===JSON.stringify(phase({...pilot,opponent:{...fixture,matchId:"other"}})));
+  check("individuell markering V4: gjenopptak gir samme fase",JSON.stringify(phase(JSON.parse(JSON.stringify(low))))===JSON.stringify(l));
+
 }
 
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
