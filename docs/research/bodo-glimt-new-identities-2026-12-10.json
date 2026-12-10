@@ -1,0 +1,176 @@
+{
+  "schema": "glimt-new-identities-review.v1",
+  "observedOn": "2026-12-10",
+  "clubId": "bodo_glimt",
+  "basePool": 94,
+  "targetPool": 99,
+  "referenceClassScenarios": [
+    77,
+    79,
+    82
+  ],
+  "method": "Class scenarios are sensitivity inputs only, not individual ratings. No canonical import while classHeight is unresolved. Sanyang is tested both without a precise role and with provisional CM.",
+  "candidates": [
+    {
+      "id": "julian_rekdahl_faye_lund",
+      "name": "Julian Rekdahl Faye Lund",
+      "displayName": "Julian Faye Lund",
+      "nationality": "Norge",
+      "birthDate": "1999-05-20",
+      "positionEvidence": [
+        "GK"
+      ],
+      "source": "https://www.glimt.no/lag/julian-rekdahl-faye-lund",
+      "roleEvidence": "https://www.glimt.no/lag/julian-rekdahl-faye-lund",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/faye-lund-blir-glimt-spiller--skal-jobbe-hver-dag",
+      "strengthCandidates": [],
+      "skillEvidence": {
+        "source": "https://www.glimt.no/nyheter/faye-lund-blir-glimt-spiller--skal-jobbe-hver-dag",
+        "kind": "identity_only",
+        "claim": "Keeper, overgang fra Rosenborg i 2022. Tidligere utlån til Levanger, Mjøndalen og HamKam. Ikke grunnlag for keeperferdigheter.",
+        "strengths": []
+      },
+      "secondaryEvidence": [
+        {
+          "source": "https://www.fotmob.com/nb/players/635198/julian-faye-lund",
+          "claim": "Svært lite utvalg i tilgjengelig 2026-statistikk; verken en svak redningsprosent eller få kamper brukes til permanent profil. Ingen kunstig forskjell fra Sjong."
+        }
+      ],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": false
+    },
+    {
+      "id": "isak_aron_sjong",
+      "name": "Isak Aron Sjong",
+      "displayName": "Isak Sjong",
+      "nationality": "Norge",
+      "birthDate": "2007-01-08",
+      "positionEvidence": [
+        "GK"
+      ],
+      "source": "https://www.glimt.no/lag/isak-sjong",
+      "roleEvidence": "https://www.glimt.no/lag/isak-sjong",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/sjong-blir-en-del-av-a-laget--sett-opp-til-gutta-i-mange-ar",
+      "strengthCandidates": [
+        "shot_stopping"
+      ],
+      "skillEvidence": {
+        "source": "https://www.glimt.no/nyheter/sjong-blir-en-del-av-a-laget--sett-opp-til-gutta-i-mange-ar",
+        "kind": "coach",
+        "claim": "Keepertrener Jonas Kolstad beskriver en naturlig evne til å stoppe baller. Ung keeper; ingen tallrating eller dokumentert A-lagsdebut.",
+        "strengths": [
+          "shot_stopping"
+        ]
+      },
+      "secondaryEvidence": [],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": true
+    },
+    {
+      "id": "villads_schmidt_nielsen",
+      "name": "Villads Schmidt Nielsen",
+      "displayName": "Villads Nielsen",
+      "nationality": "Danmark",
+      "birthDate": "2005-01-29",
+      "positionEvidence": [
+        "CB"
+      ],
+      "source": "https://www.glimt.no/lag",
+      "roleEvidence": "https://www.glimt.no/nyheter/vilads-nielsen-klar-for-glimt",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/vilads-nielsen-klar-for-glimt",
+      "strengthCandidates": [
+        "simple_passing",
+        "passing_range"
+      ],
+      "skillEvidence": {
+        "strengths": [
+          "simple_passing",
+          "passing_range"
+        ],
+        "source": "https://www.glimt.no/nyheter/vilads-nielsen-klar-for-glimt",
+        "kind": "self_report",
+        "claim": "Ved signeringen i 2024 fremhevet spilleren korte og lange pasninger. Midtstopperrollen var uttrykkelig angitt. Ikke grunnlag for hodespill fra høyde alene."
+      },
+      "secondaryEvidence": [],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": false
+    },
+    {
+      "id": "assan_sanyang",
+      "name": "Assan Sanyang",
+      "displayName": "Assan Sanyang",
+      "nationality": "Gambia",
+      "birthDate": "2008-08-03",
+      "positionEvidence": [],
+      "source": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+      "roleEvidence": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+      "strengthCandidates": [],
+      "skillEvidence": {
+        "strengths": [],
+        "source": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+        "kind": "identity_only",
+        "claim": "Permanent overgang i september 2026 fra Tijan Jaiteh Football Academy. Ingen presis sentral rolle eller ferdighet belagt."
+      },
+      "secondaryEvidence": [
+        {
+          "source": "https://www.glimt.no/lag/assan-sanyang",
+          "claim": "Official profile: midfielder, Gambia, born 2008-08-03."
+        },
+        {
+          "source": "https://www.uefa.com/uefachampionsleague/clubs/players/250225019--assan-sanyang/",
+          "claim": "UEFA lists midfielder."
+        },
+        {
+          "source": "https://norwegianleague.com/club/bodo-glimt",
+          "claim": "Secondary squad listing: central midfield."
+        },
+        {
+          "source": "https://squadstat.com/teams/501",
+          "claim": "Secondary squad listing: central midfield."
+        }
+      ],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": false,
+      "provisionalPosition": [
+        "CM"
+      ],
+      "positionStatus": "broad official midfield; precise role provisionally supported by secondary sources, not approved"
+    },
+    {
+      "id": "magnus_bech_riisnaes",
+      "name": "Magnus Bech Riisnæs",
+      "displayName": "Magnus Riisnæs",
+      "nationality": "Norge",
+      "birthDate": "2004-11-04",
+      "positionEvidence": [
+        "RB",
+        "CM"
+      ],
+      "source": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass",
+      "roleEvidence": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass",
+      "strengthCandidates": [
+        "ball_carrying",
+        "game_reading"
+      ],
+      "skillEvidence": {
+        "source": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass",
+        "kind": "coach",
+        "claim": "Knutsen beskriver ballføring i fart og god fotballforståelse; spilleren oppgir høyreback og indreløper som foretrukne roller.",
+        "strengths": [
+          "ball_carrying",
+          "game_reading"
+        ]
+      },
+      "secondaryEvidence": [],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": false
+    }
+  ]
+}
