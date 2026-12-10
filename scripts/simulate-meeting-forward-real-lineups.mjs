@@ -148,7 +148,10 @@ function testClockLeaguePair({club,opponent,scope,formation,tactic,lineup,fit,ro
   const old=playClockTrial(kickoff,1,seed,false);
   const fine=playClockTrial(kickoff,2,seed,false);
   const replay=playClockTrial(kickoff,2,seed,true);
-  assert.deepEqual(replay,fine,"JSON resume must preserve the full seeded match");
+  // Compare the persisted representation: JSON canonicalizes signed zero.
+  // All scores, chances, decisions, evidence and timeline fields must match.
+  assert.deepEqual(JSON.parse(JSON.stringify(replay)),JSON.parse(JSON.stringify(fine)),
+    "JSON resume must preserve the full seeded match");
   clockCoverage[opponent.id]++;
   clockRows.push({club:club.id,opponent:opponent.id,plan:tactic.id,seed,
     legacy:{score:old.score,xg:old.xg,shots:old.shots},
