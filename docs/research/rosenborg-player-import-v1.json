@@ -196,9 +196,16 @@
         "RW"
       ],
       "classHeight": 75,
-      "strengths": [],
+      "strengths": [
+        "chance_creation",
+        "determination"
+      ],
       "positionSource": "https://www.transfermarkt.us/aleksander-borgersen/profil/spieler/1259945",
-      "evidence": "Position provider; club lists midfield. Fine position provisional. Official club contract article (https://www.rbk.no/nyheter/borgersen-skrev-ny-kontrakt) verifies youth captaincy and senior membership but not an individual technical strength. Do not infer leadership or finishing from captaincy or goals alone. Rechecked 2025 club contract and September 2025 RBKweb interview, plus 2026 official match statistics; no explicit individual strength established. Keep empty."
+      "evidence": "The player's direct RBKweb debut interview describes himself as a creative attacking midfielder capable of opening a defence (chance_creation; self-report). Academy leader Christer Basma's official 2024 article explicitly describes continuous ambition, seeking new challenges and a drive to improve (determination; academy assessment). These are provisional qualitative traits, not senior comparative ratings. Do not infer finishing, leadership or measured technical ability from goals or captaincy.",
+      "strengthSource": "https://www.rbkweb.no/vis/18016",
+      "secondaryStrengthSource": "https://www.rbk.no/nyheter/gratulerer-til-fotballen-i-trondelag",
+      "strengthPeriod": "2024-04-12 academy assessment and 2025-09-15 debut interview",
+      "strengthEvidenceKind": "player_self_report_and_academy_coach"
     },
     {
       "id": "johan_bakke",
