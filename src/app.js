@@ -1,5 +1,6 @@
 import { discardInvalidIndividualMarking } from "./football-individual-marking.js";
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
+import { validateFineClockSave } from "./football-match-clock-save.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
@@ -42,7 +43,7 @@ import {
   resolveMatchdayDecision,
   finalizeMatchdaySession,
   getSessionEventIndex,
-  advanceMatchClock,
+  advanceMatchClockBlock,
   logMatchMoment,
   applyMatchPlanChange,
   applyMatchMarkingSystem,
@@ -4032,7 +4033,7 @@ function getTeamFit(tacticOverride = null) {
 
 // Gyldige sesjonsfaser. Brukes til å forkaste korrupt/ukjent session-state fra
 // localStorage uten å krasje.
-const MATCHDAY_SESSION_PHASES = ["pre_match", "event_1", "event_2", "event_3"];
+const MATCHDAY_SESSION_PHASES = ["pre_match", "event_1", "event_2", "event_3", "final_playback"];
 
 // Minimal strukturell validering av en lagret kampsesjon. Returnerer sesjonen
 // eller null — aldri en runtime-feil.
@@ -4049,6 +4050,9 @@ function sanitizeStoredMatchdaySession(session) {
   if (!Array.isArray(session.decisions)) {
     return null;
   }
+  // Fine-clock saves are explicit; never silently reinterpret as old clock.
+  if (session.phase==="final_playback" && session.matchClockVersion!==2) return null;
+  if (session.matchClockVersion===2 && !validateFineClockSave(session)) return null;
   if (Object.hasOwn(session,"opponentIdentity") && !readOpponentFixtureIdentity(session)) {
     const {opponentIdentity:discarded,...rest}=session;
     return discardInvalidIndividualMarking(rest);
@@ -4554,6 +4558,26 @@ function playMatchday() {
   renderApp();
 }
 
+// Explicit, bounded pilot for newly kicked-off matches only. A saved match
+// keeps its own clock version even when the URL no longer opts in.
+function prepareFineClockPilot(session){
+  if(session?.matchClockVersion!==undefined || !isLeagueModeActive() ||
+    new URLSearchParams(window.location.search).get("clock")!=="2" ||
+    session?.phase!=="pre_match" || !["modern_433","4-3-3"].includes(session.formationSnapshot?.id) ||
+    !["patient_build_up","direct_second_balls"].includes(session.activePlanSnapshot?.id||session.tacticSnapshot?.id) ||
+    session.autonomousPlanScenario?.basis!=="league_home_press_escape" ||
+    !["brann","rosenborg"].includes(session.opponent?.id) ||
+    session.opponent?.homeAway!=="home" || session.opponent?.isPlayoff ||
+    session.opponent?.isClubProfile!==true || !session.opponent?.matchId ||
+    !Array.isArray(session.events) || session.events.length!==3 ||
+    session.events.some(e=>!e||typeof e.id!=="string"||/scenario|opp_set_piece/.test(e.id)) ||
+    !Array.isArray(session.lineupSnapshot)||session.lineupSnapshot.length!==11 ||
+    new Set(session.lineupSnapshot.map(p=>p.playerId)).size!==11 ||
+    !Array.isArray(session.minuteLog)||session.minuteLog.length!==0)return session;
+  const candidate={...session,matchClockVersion:2};
+  return validateFineClockSave(candidate)?candidate:session;
+}
+
 // Avspark: kampplanen er sett, gå fra pre_match til første hendelse.
 function startMatchdayKickoff() {
   ensureMatchdayState();
@@ -4563,12 +4587,16 @@ function startMatchdayKickoff() {
     return;
   }
 
-  session.phase = "event_1";
-  // Første periode: fra avspark til første hendelse. Kampen har en stilling
-  // allerede før du tar ditt første grep — akkurat som en ekte kamp.
-  state.matchday.session = advanceMatchClock(session);
-  // Kampen starter fra 0 og spilles av minutt for minutt.
-  state.matchday.session.liveMinute = 0;
+  const pilot=prepareFineClockPilot(session);
+  const kickoff={...pilot,phase:"event_1"};
+  const played=advanceMatchClockBlock(kickoff);
+  // A rejected fine-clock block must not advance the saved phase.
+  if(pilot.matchClockVersion===2 && played===kickoff)return;
+  state.matchday.session={...played,liveMinute:0};
+  if(pilot.matchClockVersion===2 && !validateFineClockSave(state.matchday.session)){
+    state.matchday.session=session;
+    return;
+  }
   saveMatchdayState();
   renderApp();
   startMatchLive();
@@ -4653,6 +4681,23 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   if (!option) {
     return;
   }
+  const fineClock=session.matchClockVersion===2;
+  const previousSession=session;
+  if(fineClock && (!validateFineClockSave(session) || session.liveMinute!==currentPeriodEndMinute(session)))return;
+  if(fineClock)session={...session,decisions:[...session.decisions]};
+  let stagedRegister=null;
+  let stagedPlanId=null;
+  let stagedMarking;
+  const commitLearning=()=>{
+    if(stagedRegister)saveChoiceRegister(stagedRegister);
+    if(stagedPlanId)state.selectedTacticId=stagedPlanId;
+    if(stagedMarking!==undefined)state.selectedMarkingSystem=stagedMarking;
+  };
+  const rejectBlock=()=>{
+    state.matchday.session=previousSession;
+    saveMatchdayState();
+    renderApp();
+  };
 
   // Apply a learned optional plan only when advancing from the visible pause.
   // A manual or engine-triggered plan change in this phase always wins.
@@ -4712,14 +4757,20 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
     if(planPreference){
       updated=recordChoice(updated,{event:planPreference.event,standing:planPreference.standing,
         optionId:planPreference.optionId,matchId:session.id,eventIndex,automatic:planPreference.automatic,domain:"plan"});
-      if(planPreference.automatic)state.selectedTacticId=session.activePlanSnapshot?.id||state.selectedTacticId;
+      if(planPreference.automatic){
+        const id=session.activePlanSnapshot?.id||state.selectedTacticId;
+        if(fineClock)stagedPlanId=id;else state.selectedTacticId=id;
+      }
     }
     if(markingPreference){
       updated=recordChoice(updated,{event:markingPreference.event,standing:markingPreference.standing,
         optionId:markingPreference.optionId,matchId:session.id,eventIndex,automatic:markingPreference.automatic,domain:"marking"});
-      if(markingPreference.automatic)state.selectedMarkingSystem=session.markingSystem;
+      if(markingPreference.automatic){
+        if(fineClock)stagedMarking=session.markingSystem;else state.selectedMarkingSystem=session.markingSystem;
+      }
     }
-    saveChoiceRegister(recordChoice(updated,{event,standing,optionId,matchId:session.id,eventIndex,automatic}));
+    const learned=recordChoice(updated,{event,standing,optionId,matchId:session.id,eventIndex,automatic});
+    if(fineClock)stagedRegister=learned;else saveChoiceRegister(learned);
   }
   if(session.managerPlanPreference||session.managerMarkingPreference) {
     const {managerPlanPreference,managerMarkingPreference,...cleanSession}=session;
@@ -4786,23 +4837,45 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
     // Spill ferdig perioden fram til neste hendelse. Grepet du nettopp tok
     // gjelder for den — derfor teller tidlige grep i flere perioder enn sene.
     const periodStart = currentPeriodEndMinute(session);
-    session = advanceMatchClock(session);
-    // Neste periode spilles av fra der den forrige sluttet.
-    session.liveMinute = periodStart;
-    state.matchday.session = session;
-    // Motstanderen svarer på kampbildet — nå den ekte stillingen. Skyver de
-    // laget opp eller trekker de seg ned, er ikke planen din like god lenger.
-    const adapted = applyOpponentAdaptation(session);
-    if (adapted !== session) {
-      state.matchday.session = adapted;
-      session = adapted;
-    }
+    // Fine-clock opponent response uses the observed pause, not unseen
+    // results of the next block. Keep legacy sequencing unchanged.
+    const input=fineClock?applyOpponentAdaptation(session):session;
+    const played=advanceMatchClockBlock(input);
+    session={...played,liveMinute:periodStart};
+    if(fineClock){
+      if(!validateFineClockSave(session)){rejectBlock();return;}
+      commitLearning();
+    }else session=applyOpponentAdaptation(session);
+    state.matchday.session=session;
     startNextPeriodPlayback = true;
   } else {
-    // Siste periode: fra siste hendelse til full tid.
-    session = advanceMatchClock(session);
-    session.liveMinute = 90;
-    state.matchday.session = session;
+    if(fineClock) {
+      const advanced=advanceMatchClockBlock(applyOpponentAdaptation(session));
+      const final={...advanced,phase:"final_playback",liveMinute:70};
+      if(!validateFineClockSave(final)){rejectBlock();return;}
+      state.matchday.session=final;
+      commitLearning();
+      startNextPeriodPlayback=true;
+    } else {
+      session=advanceMatchClockBlock(session);
+      session.liveMinute=90;
+      state.matchday.session=session;
+      matchJustFinished=commitCompletedMatchday(session);
+    }
+  }
+
+  saveMatchdayState();
+  renderApp();
+  // Neste periode spilles av med det samme, så kampen føles sammenhengende.
+  if (startNextPeriodPlayback) startMatchLive();
+  if(matchJustFinished)focusCompletedMatchday();
+}
+
+// Shared registration path, used once for either clock after a valid result.
+function commitCompletedMatchday(session) {
+  if(state.matchday?.session!==session)return false;
+  const result=finalizeMatchdaySession(session);
+  if(!result)return false;
     // Siste hendelse besvart: avslutt kampen og vis sluttrapporten.
     // Fang terminlistekonteksten FØR completeLeagueRound() flytter serien til
     // neste runde. Rapporten må aldri blande forrige motstander med neste
@@ -4810,8 +4883,8 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
     const completedLeagueFixture = isLeagueModeActive() && state.leagueSeason?.status === "active"
       ? getNextLeagueOpponent(state.leagueSeason)
       : null;
-    if (register) saveChoiceRegister(completeChoiceMatch(currentChoiceRegister(),session.id));
-    state.matchday.lastMatch = finalizeMatchdaySession(session);
+    if (isLeagueModeActive()) saveChoiceRegister(completeChoiceMatch(currentChoiceRegister(),session.id));
+    state.matchday.lastMatch = result;
     if (completedLeagueFixture) {
       state.matchday.lastMatch.leagueContext = {
         fixtureId: completedLeagueFixture.matchId || completedLeagueFixture.fixtureId || null,
@@ -4845,17 +4918,10 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
     recordRoleFamiliarityFromMatch(completedTeamFit);
     recordPlayerPartnershipsFromMatch(completedTeamFit);
     state.matchday.session = null;
-    matchJustFinished = true;
-  }
 
-  saveMatchdayState();
-  renderApp();
-  // Neste periode spilles av med det samme, så kampen føles sammenhengende.
-  if (startNextPeriodPlayback) startMatchLive();
-  // Club Week Orchestrator v1.1: spilt kamp nudger uka til Oppsummering-fasen
-  // (gate-sikkert — kampdag→oppsummering krever nettopp en spilt kamp). Selve
-  // uke-rullen skjer fortsatt via «Til managerkontoret».
-  if (matchJustFinished) {
+  return true;
+}
+function focusCompletedMatchday(){
     const completedMatchId = state.matchday.lastMatch?.id;
     syncClubWeekPhaseToProgress().then(() => {
       requestAnimationFrame(() => {
@@ -4873,7 +4939,16 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
         });
       });
     }).catch(console.error);
-  }
+
+}
+function completeFineClockPlayback(){
+  const session=state.matchday?.session;
+  if(session?.phase!=="final_playback"||session.liveMinute!==90||!validateFineClockSave(session))return;
+  if(!commitCompletedMatchday(session))return;
+  stopMatchLive();
+  saveMatchdayState();
+  renderApp();
+  focusCompletedMatchday();
 }
 
 // Norske etiketter og kort tekst for kampkonsekvenser, f.eks.
@@ -11169,6 +11244,29 @@ function renderMatchdaySessionPreMatch(container, session) {
   container.append(card);
 }
 
+// Final block has no fourth manager decision and no early result registration.
+function renderFineClockFinalPlayback(container,session){
+  const card=document.createElement("article");
+  card.className="matchday-result-card";
+  appendMatchdayMeta(card,`Kamp mot ${session.opponent?.name||"Ukjent motstander"}`);
+  const phase=document.createElement("p");
+  phase.className="matchday-phase";
+  phase.textContent=session.liveMinute===90?"Full tid":"Siste kampperiode";
+  card.append(phase);
+  const live=document.createElement("div");
+  live.className="matchday-live-view";
+  appendMatchScoreboard(live,session);
+  card.append(live);
+  if(session.liveMinute===90){
+    const report=document.createElement("button");
+    report.type="button";report.className="matchday-kickoff-button";
+    report.textContent="Åpne kamprapport";
+    report.addEventListener("click",completeFineClockPlayback);
+    card.append(report);
+  }
+  container.append(card);
+}
+
 // Event-fase: kampstatus, tidligere grep med konsekvens, aktuell hendelse og
 // managerens valgknapper.
 function renderMatchdaySessionEvent(container, session, eventIndex) {
@@ -11704,6 +11802,8 @@ function startMatchLive() {
     if (!live) { stopMatchLive(); return; }
     const end = currentPeriodEndMinute(live);
     live.liveMinute = Math.min(end, Number(live.liveMinute || 0) + 1);
+    // Opt-in pilot: persist the reveal cursor, not just the precomputed block.
+    if(live.matchClockVersion===2)persistFineClockPlayback();
     if (live.liveMinute >= end) {
       stopMatchLive();
       saveMatchdayState();
@@ -11717,6 +11817,15 @@ function startMatchLive() {
 }
 
 // Hopp til slutten av perioden. Manageren skal aldri måtte vente på klokka.
+function persistFineClockPlayback(){
+  if(state.matchday?.session?.matchClockVersion!==2)return;
+  saveMatchdayState();
+  if(state.modeEnvelope){
+    state.modeEnvelope.sessions[state.modeEnvelope.activeMode]=captureModeSession(state);
+    try{state.modeEnvelope=persistModeEnvelope(localStorage,state.modeEnvelope);}catch(_){/* memory-only */}
+  }
+}
+
 function skipMatchLive() {
   stopMatchLive();
   const session = state.matchday?.session;
@@ -11986,7 +12095,7 @@ function appendMatchLiveControls(parent, session) {
     const skip = document.createElement("button");
     skip.type = "button";
     skip.className = "matchday-live-button is-secondary";
-    skip.textContent = "Hopp til pausen";
+    skip.textContent = session.phase==="final_playback"?"Hopp til full tid":"Hopp til pausen";
     skip.addEventListener("click", skipMatchLive);
     bar.append(skip);
   }
@@ -12904,6 +13013,10 @@ function renderMatchday(teamFit) {
       return;
     }
 
+    if(session.phase==="final_playback"&&session.matchClockVersion===2){
+      renderFineClockFinalPlayback(container,session);
+      return;
+    }
     const eventIndex = getSessionEventIndex(session);
     if (eventIndex !== null) {
       renderMatchdaySessionEvent(container, session, eventIndex);
@@ -19012,6 +19125,8 @@ function hydrateModeSessions() {
   } else {
     applyModeSession(state, state.modeEnvelope.sessions[mode]);
   }
+  if(state.matchday?.session?.matchClockVersion===2 &&
+      !validateFineClockSave(state.matchday.session))state.matchday.session=null;
   state.medicalRehabilitationPlan = sanitizeMedicalRehabilitationPlan(state.medicalRehabilitationPlan);
   state.gameStartState = normalizeGameStartState({ ...state.gameStartState, selectedMode: mode });
   // Availability er klubb- og modusavhengig. hydratePersistedUiState() kan ha
