@@ -1655,3 +1655,58 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   }finally{Math.random=oldRandom;}
   console.log("OK: fine clock actual engine open-play pilot, three decision boundaries, 90 minutes, saved resume and separate xG ledgers");
 }
+
+{
+  const penalty=(period,side,extra={})=>({lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",
+    context:"in_match",side,otherOffencesExcluded:true,refereeSignal:true,penaltyAwarded:true,
+    case:"legal_shot",procedureConfirmed:true,period,actorPlayerId:side==="for"?"st":"gk",...extra});
+  const event=c=>({id:"penalty_scenario",penaltyScenario:c});
+  const run=events=>{
+    let played=session({id:"fine-specialists",phase:"event_1",matchClockVersion:2,fineClockSpecialistsVersion:1,
+      causalPenaltyVersion:1,causalFinishingDuelVersion:1,events,
+      lineupSnapshot:[...lineup,player("rw","RW"),player("lw","LW"),player("cb2","CB")]});
+    for(let block=0;block<4;block++){
+      if(block)played={...played,phase:`event_${Math.min(block+1,3)}`,decisions:[...played.decisions,{effects:{}}]};
+      played=advanceMatchClockBlock(played);
+      assert.equal(played.timeline.length,[4,9,14,18][block]);
+      played=JSON.parse(JSON.stringify(played));
+    }
+    return played;
+  };
+  const oldRandom=Math.random;
+  try{
+    Math.random=()=>.42;
+    const played=run([event(penalty(0,"for")),{id:"pilot_2"},event(penalty(2,"against"))]);
+    const result=finalizeMatchdaySession(played);
+    assert.ok(result);
+    const shots=played.minuteLog.filter(x=>x.penaltyShot);
+    assert.equal(shots.length,2);
+    assert.deepEqual(shots.map(x=>x.side),["for","against"]);
+    assert.deepEqual(shots.map(x=>x.quality),[.75,.75]);
+    assert.ok(shots[0].minute>=16&&shots[0].minute<=20);
+    assert.ok(shots[1].minute>=66&&shots[1].minute<=70);
+    assert.deepEqual(result.dedicatedShotXg,{for:.75,against:.75});
+    for(const side of ["for","against"]){
+      assert.ok(Math.abs(result.expectedGoals[side]-result.nonDedicatedBudgetXg[side]-.75)<.011);
+      for(const p of played.timeline)assert.ok(Math.abs(p.expectedGoals[side]-p.nonDedicatedBudgetXg[side]-p.dedicatedShotXg[side])<1e-9);
+    }
+    assert.deepEqual(played.timeline.filter(p=>p.tacticalPhase?.situation==="penalty_kick").map(p=>p.segment),[3,13]);
+    const retake=run([event(penalty(0,"for",{case:"accidental_double_touch",kickResult:"entered",advantageApplied:false})),
+      {id:"pilot_2"},{id:"pilot_3"}]);
+    assert.equal(retake.timeline[3].tacticalPhase?.status,"retake");
+    assert.equal(retake.minuteLog.filter(x=>x.penaltyShot).length,0);
+    assert.deepEqual(finalizeMatchdaySession(retake).dedicatedShotXg,{for:0,against:0});
+    const duel={basis:"authored_scenario",evidence:"supported",period:0,side:"for",openPlay:true,
+      ballControl:"controlled",angle:"central",distance:"near",defenderPressure:"none",keeperState:"set",
+      shotAccess:"open",lobAccess:"closed",roundAccess:"closed",passAccess:"closed",retentionAccess:"closed",
+      actorPlayerId:"st",supportPlayerId:null,defenderPlayerId:null};
+    const finish=run([{id:"finishing_duel_scenario",finishingScenario:duel},{id:"pilot_2"},{id:"pilot_3"}]);
+    const duelShots=finish.minuteLog.filter(x=>x.duelShot);
+    assert.equal(duelShots.length,1);
+    assert.equal(duelShots[0].quality,finish.timeline[3].tacticalPhase.evidence.duelShot.quality);
+    assert.equal(finalizeMatchdaySession(finish).dedicatedShotXg.for,duelShots[0].quality);
+    const wrong={...played, timeline:played.timeline.map((p,i)=>i===3?{...p,dedicatedShotXg:{for:1,against:0}}:p)};
+    assert.equal(finalizeMatchdaySession(wrong),null);
+  }finally{Math.random=oldRandom;}
+  console.log("OK: fine clock penalty/duel integration, once-only dedicated shots, retake, full-time ledger, save and corruption checks");
+}
