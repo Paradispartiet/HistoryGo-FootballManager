@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { calculateTeamFit } from "../dist/index.js";
 import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
 import { resolveClubSquadAccess, listPlayableClubPoolPlayers } from "../src/football-club-squad.js";
-import { createMatchdaySession, advanceMatchClock } from "../src/football-matchday-engine.js";
+import { createMatchdaySession, advanceMatchClock, advanceMatchClockBlock, createLeaguePressEscapePolicy, resolveMatchdayDecision, applyOpponentAdaptation, logMatchMoment, finalizeMatchdaySession, currentMatchMinute } from "../src/football-matchday-engine.js";
 import { resolveHighPressBuildUp } from "../src/football-matchday-high-press-v6.js";
 
 const read = name => JSON.parse(readFileSync(new URL("../data/"+name+".json", import.meta.url), "utf8"));
@@ -58,6 +58,108 @@ function assign(formation, roster, plan, pinnedForwardId = null) {
 }
 assert.equal(formations.length,2);
 assert.equal(plans.length,2);
+// Bounded full-match fine-clock league matrix. Reuse the legal XI builder.
+// This is a gameplay regression, not evidence of historical match outcomes.
+const clockRows=[];
+const clockCoverage={brann:0,rosenborg:0};
+const clockExcluded={};
+const clockLimitPerOpponent=12;
+const seededRandom=seed=>{
+  let x=seed>>>0;
+  return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
+};
+function playClockTrial(kickoff,version,seed,restore){
+  const original=JSON.stringify(kickoff);
+  let session={...JSON.parse(original),phase:"event_1",liveMinute:0,
+    ...(version===2?{matchClockVersion:2}:{})};
+  const oldRandom=Math.random;
+  try{
+    Math.random=seededRandom(seed);
+    for(let block=0;block<4;block++){
+      const before=session.timeline.length;
+      session=advanceMatchClockBlock(session);
+      assert.equal(session.timeline.length,version===2?[4,9,14,18][block]:block+1);
+      assert.ok(session.timeline.slice(before).every(p=>["for","against"].every(side=>
+        Number.isFinite(p.expectedGoals?.[side])&&p.expectedGoals[side]>=0)));
+      const end=currentMatchMinute(session);
+      if(version===2)assert.equal(end,[20,45,70,90][block]);
+      session={...session,liveMinute:end};
+      if(version===2)assert.equal(advanceMatchClockBlock(session),session);
+      if(restore)session=JSON.parse(JSON.stringify(session));
+      if(block===3)break;
+      const event=session.events[block],option=event.options[seed%event.options.length];
+      assert.ok(option);
+      const resolution=resolveMatchdayDecision({event,option,
+        tacticalProfile:session.teamFitSnapshot?.tacticalProfile,
+        matchEngineEffects:session.matchEngineEffects,coachSnapshot:session.coachSnapshot,
+        trainingFocus:session.trainingFocus});
+      assert.ok(resolution);
+      session=logMatchMoment(session,{type:"decision",side:"for",detail:option.label});
+      session={...session,decisions:[...session.decisions,{eventId:event.id,eventTitle:event.title,
+        optionId:option.id,optionLabel:option.label,tone:resolution.tone,effects:resolution.effects,
+        feedback:resolution.feedback}],phase:`event_${Math.min(block+2,3)}`};
+      session=applyOpponentAdaptation(session);
+    }
+    const result=finalizeMatchdaySession(session);
+    assert.ok(result);
+    assert.equal(session.decisions.length,3);
+    assert.equal(currentMatchMinute(session),90);
+    let lastMinute=0;
+    const running={for:0,against:0},sampled={for:0,against:0};
+    for(const entry of session.minuteLog){
+      assert.ok(entry.minute>=lastMinute&&entry.minute<=90);
+      lastMinute=entry.minute;
+      if(entry.type==="goal")running[entry.side]++;
+      if(["goal","chance"].includes(entry.type))sampled[entry.side]+=entry.quality;
+      assert.deepEqual(entry.scoreAfter,running);
+    }
+    assert.deepEqual(result.score,running);
+    for(const side of ["for","against"]){
+      const sum=session.timeline.reduce((n,p)=>n+p.expectedGoals[side],0);
+      assert.ok(Math.abs(result.expectedGoals[side]-sum)<.006);
+      if(version===2)assert.ok(Math.abs(result.sampledShotXg[side]-sampled[side])<.006);
+    }
+    assert.equal(JSON.stringify(kickoff),original);
+    return {score:result.score,xg:result.expectedGoals,
+      shots:session.minuteLog.filter(e=>["goal","chance"].includes(e.type)).length,
+      sampledShotXg:sampled,decisions:session.decisions.map(d=>d.optionId),
+      planChanges:session.planChanges,opponentAdjustments:session.opponentAdjustments,
+      timeline:session.timeline,minuteLog:session.minuteLog};
+  }finally{Math.random=oldRandom;}
+}
+function testClockLeaguePair({club,opponent,scope,formation,tactic,lineup,fit,roster}){
+  if(scope!=="pool"||formation.id!=="4-3-3"||!Object.hasOwn(clockCoverage,opponent.id)||
+    clockCoverage[opponent.id]>=clockLimitPerOpponent)return;
+  const nextPlan=plans.find(p=>p.id==="direct_second_balls");
+  const home={...opponent,isClubProfile:true,isPlayoff:false,homeAway:"home",
+    matchId:`clock-pilot-${club.id}-${opponent.id}-${tactic.id}`};
+  const policy=createLeaguePressEscapePolicy(home,tactic,nextPlan);
+  if(!policy){clockExcluded.policy=(clockExcluded.policy||0)+1;return;}
+  const kickoff=createMatchdaySession({teamFit:fit,formation,tactic,opponent:home,roles,
+    activeClassifications:[],autonomousPlanScenario:policy});
+  if(kickoff.events.length!==3||kickoff.events.some(e=>/scenario|opp_set_piece/.test(e.id))){
+    clockExcluded.specialistOrEventCount=(clockExcluded.specialistOrEventCount||0)+1;return;
+  }
+  const actual=new Set(roster.map(p=>p.id));
+  assert.equal(kickoff.lineupSnapshot.length,11);
+  assert.ok(kickoff.lineupSnapshot.every(p=>actual.has(p.playerId)));
+  const seed=104729+clockRows.length*7919;
+  kickoff.id=home.matchId;
+  const old=playClockTrial(kickoff,1,seed,false);
+  const fine=playClockTrial(kickoff,2,seed,false);
+  const replay=playClockTrial(kickoff,2,seed,true);
+  // Compare the persisted representation: JSON canonicalizes signed zero.
+  // All scores, chances, decisions, evidence and timeline fields must match.
+  assert.deepEqual(JSON.parse(JSON.stringify(replay)),JSON.parse(JSON.stringify(fine)),
+    "JSON resume must preserve the full seeded match");
+  clockCoverage[opponent.id]++;
+  clockRows.push({club:club.id,opponent:opponent.id,plan:tactic.id,seed,
+    legacy:{score:old.score,xg:old.xg,shots:old.shots},
+    fine:{score:fine.score,xg:fine.xg,shots:fine.shots,
+      autoSwitches:fine.planChanges.filter(c=>c.trigger?.basis==="repeated_league_build_up_losses").length,
+      directResponses:fine.timeline.filter(p=>p.tacticalPhase?.evidence?.secondBallSupport?.opponentAdaptation).length},
+    restoredIdentically:true});
+}
 const outcomes = {}, selections = {}, liveSelections = {}, samples = {};
 const add = (map,key) => {map[key]=(map[key]||0)+1;};
 const actionFor = phase => phase?.evidence?.meetingForward?.choice ||
@@ -111,10 +213,16 @@ for (const club of clubs) {
         add(liveSelections,actionFor(livePhase));
       } else add(liveSelections,"other_or_no_phase");
       liveTrials++;
+      testClockLeaguePair({club,opponent,scope,formation,tactic,lineup,fit,roster});
     }
   }
 }
 assert.ok(setups>0 && trials>0,"actual catalogue must yield testable setups");
+assert.ok(clockRows.length>=2,"fine clock league pilot requires real legal XIs");
+assert.ok(clockCoverage.brann>0&&clockCoverage.rosenborg>0,"both pilot opponents must be exercised");
+console.log("FINE_CLOCK_LEAGUE_MATRIX "+JSON.stringify({coverage:clockCoverage,excluded:clockExcluded,
+  pairedMatches:clockRows.length,fullMatchExecutions:clockRows.length*3,rows:clockRows,
+  basis:"seeded_gameplay_regression_not_empirical_calibration"}));
 assert.equal(trials,2*liveTrials);
 console.log("MEETING_FORWARD_REAL_LINEUPS "+JSON.stringify({clubs:clubs.length,opponents:opponents.map(p=>p.id),setups,missingXI,trials,liveTrials,selections,outcomes,liveSelections,samples,gaps}));
 
