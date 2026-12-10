@@ -1,0 +1,116 @@
+// Read-only Brann rehearsal. Never writes canonical players, clubs, unlocks or saves.
+// The 75 classHeight below is a shared TEST input, NOT an assessed player rating.
+// Evidence remains in the research register. This does not approve publication.
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
+import { listClubPoolPlayers, isSimulationReadyPlayer } from "../src/football-club-squad.js";
+import { normalizeWeaknessCatalogue, identifyPlayerWeaknesses } from "../src/football-player-weaknesses.js";
+const read = p => JSON.parse(fs.readFileSync(new URL("../"+p,import.meta.url),"utf8"));
+assert.ok(!process.argv.includes("--write"),"This preview cannot write canonical data");
+const research=read("docs/research/brann-a-team-2026-12-10.json");
+const original=read("data/football_players.json").players;
+const clubs=read("data/football_clubs.json").clubs;
+const club=clubs.find(c=>c.id==="brann");
+const rawAttributes=read("data/football_attributes.json");
+const catalogue=normalizeAttributeCatalogue(rawAttributes);
+const roles=read("data/football_roles.json").roles;
+const valid=new Set(rawAttributes.attributes.map(a=>a.id));
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ø/g,"o").replace(/æ/g,"ae").replace(/ð/g,"d").replace(/[^a-z]/g,"");
+const pos=new Set(["GK","CB","LB","RB","WB","DM","CM","AM","LW","RW","ST"]);
+// Natural and usable positions are hypotheses for the rehearsal where the
+// source only supports a broad role. Review these before any actual import.
+// Ononogbo: flank not established; neither flank is asserted to be preferred.
+// Hellesøy: academy/reserve only, never a fabricated A-team appearance.
+const candidates=[
+[12,"simen_vidtun_nilsen","Norge",["GK"],[]],
+[null,"tom_bramel","Nederland",["GK"],[]],
+[36,"hakon_melas_hellesoy","Norge",["GK"],[],"academy"],
+[4,"nana_kwame_boakye","Ghana",["CB"],[]],
+[15,"jonas_torsvik","Norge",["LB"],[]],
+[21,"neraysho_kasanwirjo","Nederland",["CB"],["DM"]],
+[7,"kjartan_mar_kjartansson","Island",["CM"],["DM"]],
+[18,"jacob_lungi_sorensen","Danmark",["DM"],["CM","CB"]],
+[19,"eggert_aron_gudmundsson","Island",["AM"],[]],
+[25,"niklas_jensen_wassberg","Norge",["CM"],[]],
+[10,"kristall_mani_ingason","Island",["CM"],[]],
+[22,"saevar_atli_magnusson","Island",["RW"],["ST"]],
+[30,"chinedu_cyprain_ononogbo","Nigeria",["LW","RW"],[],"academy"]
+];
+const aliases={36:"Håkon Melås Hellesøy",4:"Nana Kwame Boakye",25:"Niklas Jensen Wassberg",10:"Kristall Máni Ingason"};
+assert.equal(research.players.length,27);
+assert.equal(candidates.length,13);
+assert.equal(new Set(research.players.map(r=>r.number)).size,27);
+assert.equal(new Set(original.map(p=>p.id)).size,original.length);
+assert.equal(catalogue.attributes.length,58);
+const baseline=structuredClone(original);
+const before=derivePlayerAttributeIndex(baseline,{catalogue,roles});
+const baselineById=new Map(baseline.map(p=>[p.id,p]));
+const trial=structuredClone(baseline);
+const byId=new Map(trial.map(p=>[p.id,p]));
+const rawById=new Map(original.map(p=>[p.id,p]));
+const pool=()=>listClubPoolPlayers({clubId:club.id,players:trial});
+assert.equal(pool().length,club.playerPoolSize);
+assert.equal(pool().filter(isSimulationReadyPlayer).length,club.playablePlayerPoolSize);
+const plan=[];
+for(const row of research.players){
+  const e=[...research.evidence,...research.existingPlayerEvidence].filter(e=>e.number===row.number);
+  assert.equal(e.length,1,"one evidence row: "+row.name);
+  const claim=e[0];
+  assert.match(claim.source,/^https:\/\//);
+  assert.ok(claim.candidateStrengths.every(s=>valid.has(s)));
+  assert.equal(new Set(claim.candidateStrengths).size,claim.candidateStrengths.length);
+  let p;
+  if(row.catalogueId){
+    p=byId.get(row.catalogueId);
+    assert.ok(p,"missing identity "+row.catalogueId);
+    assert.deepEqual(rawById.get(p.id).strengths,row.rawStrengths,"raw strength drift: "+p.id);
+    assert.deepEqual(rawById.get(p.id).naturalPositions,row.rawPositions,"position drift: "+p.id);
+    assert.equal(p.clubAffiliations.some(a=>a.clubId==="brann"),row.review==="existing_brann_affiliation");
+  }else{
+    const c=candidates.find(c=>c[0]===row.number);
+    assert.ok(c,"missing candidate "+row.name);
+    const [,id,nationality,naturalPositions,usablePositions,relation="played_for"]=c;
+    assert.ok(!byId.has(id),"duplicate candidate "+id);
+    const name=aliases[row.number]||row.name;
+    assert.ok(!original.some(p=>[norm(name),norm(row.name)].includes(norm(p.name))),"possible duplicate "+name);
+    assert.ok([...naturalPositions,...usablePositions].every(p=>pos.has(p)));
+    p={id,name,nationality,era:"modern",eraSource:"belagt",classHeight:75,classSource:"utledet",naturalPositions,usablePositions,poorFits:[],strengths:[],archetypeIds:[],archetypes:[],preferredRoles:[],needs:[],likesTactics:[],dislikesTactics:[],sourcePlaceIds:["brann_stadion"],clubStatus:{brann_stadion:"squad_profile"},clubStatusSource:{brann_stadion:"belagt"},clubAffiliations:[{clubId:"brann",relation,status:"squad_profile",source:"belagt"}],warningWhenMisused:"Prøveprofil; ikke vurdert tallnivå."};
+    trial.push(p); byId.set(id,p);
+  }
+  const old=baselineById.get(p.id);
+  const priorStrengths=[...p.strengths];
+  const needsAffiliation=!!old&&!p.clubAffiliations.some(a=>a.clubId==="brann");
+  if(needsAffiliation)p.clubAffiliations.push({clubId:"brann",relation:"played_for",status:"squad_profile",source:"belagt"});
+  // Trial union ONLY. Existing overlay claims must not disappear during a real import.
+  p.strengths=[...new Set([...priorStrengths,...claim.candidateStrengths])];
+  plan.push({id:p.id,name:p.name,action:!old?"new":needsAffiliation?"add_affiliation":"retain_affiliation",priorStrengths,proposedStrengths:claim.candidateStrengths,trialStrengths:p.strengths,source:claim.strengthSource||claim.source,requiresReview:true});
+}
+assert.equal(new Set(plan.map(p=>p.id)).size,27);
+assert.equal(trial.length,original.length+13);
+assert.equal(pool().length,club.playerPoolSize+24);
+const result=derivePlayerAttributeIndex(trial,{catalogue,roles});
+const wc=normalizeWeaknessCatalogue({...read("data/football_player_weaknesses.json"),attributes:rawAttributes.attributes,positionDemands:rawAttributes.positionDemands});
+const changedOther=[];
+const touched=new Set(plan.map(r=>r.id));
+for(const old of baseline){
+  const now=byId.get(old.id);
+  assert.ok(now);
+  assert.deepEqual(now.naturalPositions,old.naturalPositions,"existing position changed "+old.id);
+  assert.deepEqual(now.sourcePlaceIds,old.sourcePlaceIds,"existing discovery places changed "+old.id);
+  assert.ok(old.clubAffiliations.every(a=>now.clubAffiliations.some(b=>JSON.stringify(a)===JSON.stringify(b))),"historical affiliation removed "+old.id);
+  assert.ok(old.strengths.every(s=>now.strengths.includes(s)),"prior effective strength lost "+old.id);
+  if(!touched.has(old.id)&&JSON.stringify(before.profiles[old.id].values)!==JSON.stringify(result.profiles[old.id].values))changedOther.push(old.id);
+}
+for(const row of plan){
+  const p=byId.get(row.id);
+  const values=result.profiles[row.id].values;
+  assert.ok(catalogue.attributes.every(a=>Number.isFinite(values[a.id])&&values[a.id]>=1&&values[a.id]<=20),"bad profile "+row.id);
+  assert.ok(row.trialStrengths.every(s=>p.strengths.includes(s)),"source precedence lost trial strengths "+row.id);
+  row.derivedWeaknessCount=identifyPlayerWeaknesses(p,{roles,catalogue:wc}).length;
+}
+assert.equal(plan.filter(p=>p.proposedStrengths.length).length,26);
+assert.equal(plan.reduce((n,p)=>n+p.proposedStrengths.length,0),47);
+assert.deepEqual(original,read("data/football_players.json").players,"raw catalogue changed");
+console.log(JSON.stringify({mode:"read-only preview",canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChanges:changedOther,publicationBlocked:true,plan},null,2));
+assert.equal(changedOther.length,0,"import affects unrelated player attributes; investigate before materialization");
