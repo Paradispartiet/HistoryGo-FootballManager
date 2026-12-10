@@ -12,9 +12,9 @@
     "missingAffiliation": 5,
     "newIdentityCandidates": 5,
     "positionGroupDisagreements": 3,
-    "individualEvidenceRows": 20,
-    "proposedStrengthProfiles": 13,
-    "proposedStrengths": 22,
+    "individualEvidenceRows": 24,
+    "proposedStrengthProfiles": 14,
+    "proposedStrengths": 26,
     "canonicalPool": 89,
     "newIdentityEvidence": 5,
     "preciseNewPositions": 4
@@ -210,7 +210,21 @@
       ],
       "rawStrengths": [],
       "candidateStrengths": [],
-      "evidence": null
+      "evidence": {
+        "source": "https://www.aftenposten.no/sport/i/j0boLb/glimt-knutsen-svarer-berg-ingenting-tyder-paa-det",
+        "kind": "role_only",
+        "claim": "August 2026: Aleesami omtales uttrykkelig som midtstopper. Bevar tidligere venstrebackkompetanse; vurder CB som moderne rolle.",
+        "strengths": []
+      },
+      "roleReview": {
+        "natural": [
+          "LB"
+        ],
+        "usable": [
+          "CB"
+        ],
+        "source": "https://www.aftenposten.no/sport/i/j0boLb/glimt-knutsen-svarer-berg-ingenting-tyder-paa-det"
+      }
     },
     {
       "number": 6,
@@ -227,7 +241,12 @@
       ],
       "rawStrengths": [],
       "candidateStrengths": [],
-      "evidence": null
+      "evidence": {
+        "source": "https://pctile.com/player/4245?view=report",
+        "kind": "statistics_only",
+        "claim": "9. desember 2026: 94,9 prosent pasningspresisjon, men 424 minutters utvalg og ikke justert for lagets ballbesittelse. Ingen automatisk pasnings- eller duellstyrke.",
+        "strengths": []
+      }
     },
     {
       "number": 15,
@@ -503,7 +522,21 @@
       ],
       "rawStrengths": [],
       "candidateStrengths": [],
-      "evidence": null
+      "evidence": {
+        "source": "https://www.aftenposten.no/sport/fotball/i/3ErE0X/ny-skadesmell-skaper-troebbel-for-bodoe-glimt-ekstremt-spesiell-situasjon",
+        "kind": "role_only",
+        "claim": "Ved retur i 2024 sa Evjen eksplisitt at han kom for å spille indreløper. Bevar eksisterende RW; vurder CM som dokumentert rolle.",
+        "strengths": []
+      },
+      "roleReview": {
+        "natural": [
+          "RW"
+        ],
+        "usable": [
+          "CM"
+        ],
+        "source": "https://www.aftenposten.no/sport/fotball/i/3ErE0X/ny-skadesmell-skaper-troebbel-for-bodoe-glimt-ekstremt-spesiell-situasjon"
+      }
     },
     {
       "number": 22,
@@ -732,8 +765,29 @@
         "AM"
       ],
       "rawStrengths": [],
-      "candidateStrengths": [],
-      "evidence": null
+      "candidateStrengths": [
+        "work_rate",
+        "dribbling",
+        "final_pass",
+        "one_vs_one"
+      ],
+      "evidence": {
+        "source": "https://www.glimt.no/nyheter/august-er-gul--glimt-fotballen-vil-passe-meg",
+        "kind": "self_report",
+        "claim": "Mikkelsen beskriver intensitet, arbeid for laget, dribling og gjennomspill. Hammarbys sportslige leder beskrev ham i 2023 også som kvikk og god én mot én. Behold AM; ingen antatt eksakt kantposisjon.",
+        "strengths": [
+          "work_rate",
+          "dribbling",
+          "final_pass",
+          "one_vs_one"
+        ]
+      },
+      "secondaryEvidence": [
+        {
+          "source": "https://www.gamlahammarbyfotboll.se/aktuellt/nyheter/august-mikkelsen-klar-for-hammarby/",
+          "claim": "Sportslig leder fremhever kvikkhet, én mot én og vending mellom ledd; karrierekontekst 2023."
+        }
+      ]
     }
   ]
 }
