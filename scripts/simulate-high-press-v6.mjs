@@ -1,3 +1,5 @@
+import { allocateOpenPlayXg, reportClockXg } from "../src/football-match-clock-xg.js";
+import { buildMatchClockSchedule, nextMatchClockBlock } from "../src/football-match-clock-schedule.js";
 // Focused deterministic regression for matchday v6's first playable situation.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -1376,6 +1378,91 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.match(finalizeMatchdaySession(roseResult).planChanges[0].feedback, /mot Rosenborg under samordnet press/);
   const legacyPilot = {...second, autonomousPlanScenario:{...policy, basis:"league_brann_home_press_escape"}};
   assert.equal(advanceMatchClock(legacyPilot).planChanges[0].trigger.basis, "repeated_league_build_up_losses");
+  assert.equal(third.planChanges[0].evaluation.status,"insufficient_evidence");
+  assert.equal(third.planChanges[0].evaluation.observations.length,1);
+  assert.match(finalizeMatchdaySession(third).pressEscapeReview,/For få sammenlignbare/);
+  assert.equal(roseResult.planChanges[0].evaluation.status,"insufficient_evidence");
+  assert.match(finalizeMatchdaySession(roseResult).pressEscapeReview,/simulerte utfall/);
+  const leagueLong = {...ordinary,events:[{},{},{}]};
+  const leaguePending = advanceMatchClock(advanceMatchClock(advanceMatchClock(leagueLong)));
+  assert.equal(leaguePending.planChanges[0].evaluation.status,"pending");
+  const leagueFinal = advanceMatchClock(leaguePending);
+  const leagueEvaluation = leagueFinal.planChanges[0].evaluation;
+  assert.equal(leagueEvaluation.observations.length,2);
+  assert.notEqual(leagueEvaluation.status,"pending");
+  assert.deepEqual(leagueEvaluation,evaluateAutonomousPressEscapePlan(leagueFinal.planChanges[0],leagueFinal.timeline,true));
+  assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(leaguePending))).planChanges,leagueFinal.planChanges);
+  assert.deepEqual(advanceMatchClock(leagueFinal),leagueFinal);
+  assert.equal(leagueFinal.planChanges.length,1);
+  assert.match(finalizeMatchdaySession(leagueFinal).pressEscapeReview,/ikke en måling av vunne andreballer/);
+  const leagueInterrupted = applyMatchPlanChange(leaguePending,patient);
+  assert.equal(leagueInterrupted.planChanges[0].evaluation.status,"interrupted");
+  assert.deepEqual(advanceMatchClock(leagueInterrupted).planChanges[0],leagueInterrupted.planChanges[0]);
+  assert.match(finalizeMatchdaySession(advanceMatchClock(leagueInterrupted)).pressEscapeReview,/avbrutt/);
+  const leagueEval = (a,b) => evaluateAutonomousPressEscapePlan(leagueFinal.planChanges[0],[...second.timeline,a,b]);
+  assert.equal(leagueEval(direct(2,"breakthrough"),direct(3,"retained")).status,"improvement_observed");
+  assert.equal(leagueEval(direct(2,"turnover"),direct(3,"turnover")).status,"no_improvement_observed");
+  assert.equal(leagueEval(direct(2,"retained"),direct(3,"turnover")).status,"mixed_observed");
+  assert.equal(leagueEval(direct(2,"breakthrough"),direct(3,"breakthrough",{route:"third_man"})).status,"insufficient_evidence");
+  // V12 uses a controlled history of resolved direct phases; no authored geometry.
+  const directPilot={...third,events:[{},{},{},{},{}],timeline:second.timeline,
+    activePlanSnapshot:nextPlan,selectedTacticId:nextPlan.id};
+  const leagueSuccess=resolveHighPressBuildUp(directPilot,{rng:()=>.01});
+  assert.equal(leagueSuccess.route,"direct_outlet");
+  assert.equal(leagueSuccess.status,"breakthrough");
+  assert.equal(leagueSuccess.evidence.directFlick,undefined);
+  const leagueHistory=[...second.timeline,
+    {segment:2,tacticalPhase:leagueSuccess},{segment:3,tacticalPhase:leagueSuccess}];
+  const leagueChange={...third.planChanges[0],
+    evaluation:evaluateAutonomousPressEscapePlan(third.planChanges[0],leagueHistory)};
+  const v12Input={...directPilot,timeline:leagueHistory,planChanges:[leagueChange]};
+  const legacyInput={...v12Input,autonomousPlanScenario:{...policy,directResponseVersion:undefined}};
+  const legacyDirect=resolveHighPressBuildUp(legacyInput,{rng:()=>.01});
+  let v12Draws=0;
+  const v12Response=resolveHighPressBuildUp(v12Input,{rng:()=>{v12Draws++;return .01;}});
+  assert.equal(v12Draws,1);
+  assert.deepEqual(v12Response.evidence.leagueDirectResponse.observedSegments,[2,3]);
+  assert.deepEqual(v12Response.evidence.leagueDirectResponse.playerIds,leagueSuccess.evidence.support.map(p=>p.playerId));
+  assert.equal(v12Response.evidence.leagueDirectResponse.extraRandomDraws,0);
+  assert.ok(v12Response.probability<legacyDirect.probability);
+  assert.equal(v12Response.xgDeltaFor,legacyDirect.xgDeltaFor);
+  assert.equal(v12Response.xgDeltaAgainst,legacyDirect.xgDeltaAgainst);
+  assert.deepEqual(resolveHighPressBuildUp(JSON.parse(JSON.stringify(v12Input)),{rng:()=>.01}),v12Response);
+  const clockV12=advanceMatchClock(v12Input);
+  assert.deepEqual(clockV12.timeline.slice(0,4),leagueHistory);
+  assert.deepEqual(clockV12.timeline[4].tacticalPhase.evidence.leagueDirectResponse,v12Response.evidence.leagueDirectResponse);
+  assert.equal(clockV12.planChanges.length,1);
+  const boundary=(v12Response.probability+legacyDirect.probability)/2;
+  assert.equal(resolveHighPressBuildUp(v12Input,{rng:()=>boundary}).status,"turnover");
+  assert.equal(resolveHighPressBuildUp(legacyInput,{rng:()=>boundary}).status,"breakthrough");
+  const changeHistory=(phase)=>[...leagueHistory.slice(0,3),{segment:3,tacticalPhase:phase}];
+  for (const input of [
+    legacyInput,
+    {...v12Input,planChanges:[leagueChange,{toPlanId:"direct_second_balls"}]},
+    {...v12Input,timeline:changeHistory({...leagueSuccess,status:"turnover"})},
+    {...v12Input,timeline:changeHistory({...leagueSuccess,evidence:{...leagueSuccess.evidence,
+      support:leagueSuccess.evidence.support.map((p,i)=>i===1?{...p,playerId:"other"}:p)}})},
+    {...v12Input,opponent:{...homeBrann,homeAway:"away"}},
+    {...v12Input,opponent:{...homeBrann,tacticalBehaviour:{...homeBrann.tacticalBehaviour,ownSecondBallSupport:{}}}},
+    {...v12Input,planChanges:[{...leagueChange,evaluation:{...leagueChange.evaluation,status:"mixed_observed"}}]}
+  ]) assert.equal(resolveHighPressBuildUp(input,{rng:()=>.01}).evidence.leagueDirectResponse,undefined);
+  // Ordinary match clock has at most four periods. A direct plan chosen at
+  // kickoff can be anticipated within this clock; a V11 switch cannot yet.
+  const kickoffPolicy=createLeaguePressEscapePolicy(homeBrann,nextPlan,nextPlan);
+  assert.equal(kickoffPolicy.directResponseVersion,1);
+  const kickoff={...directPilot,tacticSnapshot:nextPlan,activePlanSnapshot:nextPlan,
+    autonomousPlanScenario:kickoffPolicy,events:[{},{},{}],planChanges:[],
+    timeline:[{segment:0,tacticalPhase:leagueSuccess},{segment:1,tacticalPhase:leagueSuccess}]};
+  const kickoffResponse=resolveHighPressBuildUp(kickoff,{rng:()=>.01});
+  assert.deepEqual(kickoffResponse.evidence.leagueDirectResponse.observedSegments,[0,1]);
+  const kickoffClock=advanceMatchClock(kickoff);
+  assert.deepEqual(kickoffClock.timeline[2].tacticalPhase.evidence.leagueDirectResponse.observedSegments,[0,1]);
+  assert.equal(kickoffClock.planChanges.length,0);
+  assert.equal(finalizeMatchdaySession(kickoffClock).pressEscapeReview,undefined);
+  assert.equal(resolveHighPressBuildUp({...kickoff,tacticSnapshot:patient},{rng:()=>.01}).evidence.leagueDirectResponse,undefined);
+  assert.equal(resolveHighPressBuildUp({...kickoff,planChanges:[{toPlanId:"direct_second_balls"}]},{rng:()=>.01}).evidence.leagueDirectResponse,undefined);
+  console.log("OK: V12 league route anticipation, same actors, single roll, causal boundary, replay and exclusions");
+  console.log("OK: V11 league evaluation, limited evidence, replay, reporting and manual interruption");
   console.log("OK: home league pilot with Brann profile, actual match periods, reporting and manual precedence");
 
 
@@ -1384,4 +1471,58 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
 
 
 
+}
+
+
+ // Clock V2 scheduling foundation. No live simulation path is activated here.
+{
+  const legacy=buildMatchClockSchedule(3);
+  assert.deepEqual(legacy.map(p=>p.range),[{from:1,to:23},{from:24,to:45},{from:46,to:68},{from:69,to:90}]);
+  const schedule=buildMatchClockSchedule(3,2);
+  assert.equal(schedule.length,18);
+  assert.deepEqual(schedule.filter(p=>p.endsBlock).map(p=>p.range.to),[20,45,70,90]);
+  assert.deepEqual(schedule.filter(p=>p.managerEventIndex!==null).map(p=>p.managerEventIndex),[0,1,2]);
+  assert.equal(schedule.filter(p=>p.fullTime).length,1);
+  assert.ok(schedule.every(p=>p.durationMinutes===5));
+  assert.equal(schedule.reduce((sum,p)=>sum+p.durationMinutes,0),90);
+  assert.ok(Math.abs(schedule.reduce((sum,p)=>sum+p.durationShare,0)-1)<1e-12);
+  assert.deepEqual(schedule.map(p=>p.range.from),Array.from({length:18},(_,i)=>5*i+1));
+  assert.deepEqual(schedule.map(p=>p.range.to),Array.from({length:18},(_,i)=>5*i+5));
+  assert.deepEqual([0,4,9,14].map(i=>nextMatchClockBlock(schedule,schedule.slice(0,i)).length),[4,5,5,4]);
+  assert.deepEqual(nextMatchClockBlock(schedule,schedule.slice(0,2)).map(p=>p.segment),[2,3]);
+  assert.equal(nextMatchClockBlock(schedule,schedule),null);
+  assert.equal(nextMatchClockBlock(schedule,[{segment:1,range:{from:1,to:5}}]),null);
+  assert.equal(nextMatchClockBlock(schedule,[{segment:0,range:{from:1,to:6}}]),null);
+  assert.deepEqual(nextMatchClockBlock(schedule,JSON.parse(JSON.stringify(schedule.slice(0,9)))),schedule.slice(9,14));
+  for(const n of [0,1,2,4,-1,NaN]) assert.equal(buildMatchClockSchedule(n,2),null);
+  assert.equal(buildMatchClockSchedule(3,99),null);
+  for(const n of [0,1,2,3]) assert.equal(buildMatchClockSchedule(n).length,n+1);
+  console.log("OK: clock V2 schedule, manager boundaries, exact 90 minutes, save cursor and legacy compatibility");
+}
+
+{
+  const baseline={for:1.62,against:1.08},delta={for:.12,against:-.03};
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+  const allocate=s=>s.map(p=>allocateOpenPlayXg(p.durationMinutes,baseline,delta));
+  const old=allocate(buildMatchClockSchedule(3)),next=allocate(buildMatchClockSchedule(3,2));
+  for(const side of ["for","against"]) {
+    close(old.reduce((n,p)=>n+p.baseline[side],0),baseline[side]);
+    close(next.reduce((n,p)=>n+p.baseline[side],0),baseline[side]);
+    close(next.reduce((n,p)=>n+p.requestedDelta[side],0),4*delta[side]);
+    close(old.reduce((n,p)=>n+p.expectedGoals[side],0),next.reduce((n,p)=>n+p.expectedGoals[side],0));
+  }
+  const report=reportClockXg(next);
+  assert.deepEqual(report.total,{for:2.10,against:.96});
+  for(const side of ["for","against"]) close(report.entries.reduce((n,p)=>n+p[side],0),report.total[side]);
+  const low=allocateOpenPlayXg(5,{for:0,against:.1},{for:-.12,against:-.2});
+  assert.deepEqual(low.expectedGoals,{for:0,against:0});
+  close(low.appliedDelta.against,-low.baseline.against);
+  const varied=next.map((p,i)=>i<4?p:allocateOpenPlayXg(5,{for:2,against:1},delta));
+  close(varied.reduce((n,p)=>n+p.baseline.for,0),1.62*20/90+2*70/90);
+  assert.deepEqual(reportClockXg(JSON.parse(JSON.stringify(next))),report);
+  for(const n of [0,-1,91,2.5,NaN]) assert.equal(allocateOpenPlayXg(n,baseline,delta),null);
+  assert.equal(allocateOpenPlayXg(5,{for:-1,against:1},delta),null);
+  assert.equal(allocateOpenPlayXg(5,baseline,{for:NaN,against:0}),null);
+  assert.equal(reportClockXg([{expectedGoals:{for:-1,against:0}}]),null);
+  console.log("OK: clock V2 open-play xG conservation, changing rates, signed clamp and additive rounding");
 }
