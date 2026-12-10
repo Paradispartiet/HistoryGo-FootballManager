@@ -1,3 +1,4 @@
+import { discardInvalidIndividualMarking } from "./football-individual-marking.js";
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { validateFineClockSave } from "./football-match-clock-save.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
@@ -4054,9 +4055,9 @@ function sanitizeStoredMatchdaySession(session) {
   if (session.matchClockVersion===2 && !validateFineClockSave(session)) return null;
   if (Object.hasOwn(session,"opponentIdentity") && !readOpponentFixtureIdentity(session)) {
     const {opponentIdentity:discarded,...rest}=session;
-    return rest;
+    return discardInvalidIndividualMarking(rest);
   }
-  return session;
+  return discardInvalidIndividualMarking(session);
 }
 
 // Les kampdag-state fra localStorage. Krasjer aldri: faller tilbake til tom
