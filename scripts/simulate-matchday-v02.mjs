@@ -1,3 +1,4 @@
+import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
 import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
 import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking } from "../src/football-individual-marking.js";
 import { applyMatchMarkingSystem } from "../src/football-matchday-engine.js";
@@ -1088,6 +1089,38 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("individuell markering V4: utløpt oppgave gir ingen effekt",
     JSON.stringify(phase({...low,opponent:{...fixture,matchId:"other"}}))===JSON.stringify(phase({...pilot,opponent:{...fixture,matchId:"other"}})));
   check("individuell markering V4: gjenopptak gir samme fase",JSON.stringify(phase(JSON.parse(JSON.stringify(low))))===JSON.stringify(l));
+  const pref=individualMarkingChoiceEvent(pilot,-1);
+  const id="pilot_cb_high",other="pilot_cb_low";
+  const staged=stageIndividualMarkingChoice(pilot,null,-1,"level",id);
+  check("individuell markering V5: to relevante alternativer",pref?.options.length===2&&pref.targetId===target?.playerId);
+  check("individuell markering V5: eksplisitt oppgave før avspark",activeIndividualMarking(staged)?.marker.playerId===id&&Boolean(staged.managerIndividualMarkingPreference));
+  const revised=stageIndividualMarkingChoice(staged,null,-1,"level",other);
+  const committed=commitIndividualMarkingChoice(JSON.parse(JSON.stringify(revised)),null,-1,"level");
+  check("individuell markering V5: siste eksplisitte valg registreres ved avspark",committed.register?.history.length===1&&committed.register.history[0].optionId===other);
+  check("individuell markering V5: avspark fjerner ventende registrering",!Object.hasOwn(committed.session,"managerIndividualMarkingPreference"));
+  check("individuell markering V5: ny avsparkregistrering dupliseres ikke",commitIndividualMarkingChoice(revised,committed.register,-1,"level").register.history.length===1);
+  check("individuell markering V5: avbrutt oppgave registreres ikke",!commitIndividualMarkingChoice(applyIndividualMarking(staged,{clear:true}),null,-1,"level").register);
+  check("individuell markering V5: feil kampfase registreres ikke",!commitIndividualMarkingChoice(staged,null,0,"level").register);
+  check("individuell markering V5: ny kampplan avviser ventende valg",!commitIndividualMarkingChoice({...staged,activePlanSnapshot:{...pilot.activePlanSnapshot,id:"changed"}},null,-1,"level").register);
+  let learned=recordChoice(null,{event:pref,standing:"level",optionId:id,matchId:"past-1",eventIndex:0,domain:"individual_marking:kickoff"});
+  learned=recordChoice(learned,{event:pref,standing:"level",optionId:id,matchId:"past-2",eventIndex:0,domain:"individual_marking:kickoff"});
+  const action=choiceDecision(learned,pref,"level");
+  check("individuell markering V5: innlært valg påfører ingen oppgave av seg selv",action.mode==="automatic"&&!activeIndividualMarking(pilot));
+  check("individuell markering V5: feil gjenbruksnøkkel avvises",stageIndividualMarkingChoice(pilot,learned,-1,"level",id,"wrong")===pilot);
+  check("individuell markering V5: avslått læring avviser gjenbruk",stageIndividualMarkingChoice(pilot,{...learned,enabled:false},-1,"level",id,action.key)===pilot);
+  const reused=stageIndividualMarkingChoice(pilot,learned,-1,"level",id,action.key);
+  const used=commitIndividualMarkingChoice(reused,learned,-1,"level");
+  check("individuell markering V5: bekreftet gjenbruk registreres én gang",used.register.history.length===3&&used.register.history.at(-1).source==="automatic");
+  const paused={...pilot,phase:"event_1"};
+  const pausePref=individualMarkingChoiceEvent(paused,0);
+  check("individuell markering V5: avspark og managerpause har separate nøkler",Boolean(pausePref&&pausePref.id!==pref?.id));
+  const pauseStage=stageIndividualMarkingChoice(paused,committed.register,0,"behind",id);
+  check("individuell markering V5: managerpause har separat historikk",commitIndividualMarkingChoice(pauseStage,committed.register,0,"behind").register.history.length===2);
+  check("individuell markering V5: feil stilling avviser registrering",commitIndividualMarkingChoice(pauseStage,committed.register,0,"level").register.history.length===1);
+  check("individuell markering V5: manglende ferdighetsbelegg skjuler tilbudet",!individualMarkingChoiceEvent(unverified,-1));
+  check("individuell markering V5: soneforsvar skjuler tilbudet",!individualMarkingChoiceEvent({...pilot,markingSystem:"zonal"},-1));
+  check("individuell markering V5: annen motstanderfase skjuler tilbudet",!individualMarkingChoiceEvent({...pilot,opponent:{...fixture,tacticalBehaviour:{}}},-1));
+
 
 }
 
