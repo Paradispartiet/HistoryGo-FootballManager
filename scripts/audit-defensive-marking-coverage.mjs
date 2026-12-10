@@ -1,5 +1,6 @@
 // Read-only scouting coverage, using the same effective source overlay as matchday.
 import assert from "node:assert/strict";
+import { buildSimulatedOpponentXI } from "../src/football-opponent-identity.js";
 import { readFileSync } from "node:fs";
 import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
 import { resolveClubSquadAccess, listPlayableClubPoolPlayers } from "../src/football-club-squad.js";
@@ -56,3 +57,56 @@ const summary=Object.fromEntries(["base","pool"].map(scope=>{
 const global=Object.fromEntries(Object.keys(demands).map(pos=>[pos,coverage(effective,pos)]));
 console.log("DEFENSIVE_MARKING_COVERAGE "+JSON.stringify({players:effective.length,summary,global:Object.fromEntries(Object.entries(global).map(([pos,{gaps,...v}])=>[pos,v]))}));
 if(process.argv.includes("--details")) console.log(JSON.stringify(rows,null,2));
+
+ // Individual opponent identity readiness. A catalogue XI is a simulation,
+ // never a claim about a historical/current starting lineup or causal marking.
+const {formations}=read("football_formations");
+const identityRows=[];
+for(const club of clubs)for(const formation of formations){
+  const xi=buildSimulatedOpponentXI({clubId:club.id,formation,players:effective});
+  const reversed=buildSimulatedOpponentXI({clubId:club.id,formation,players:[...effective].reverse()});
+  assert.deepEqual(xi,reversed,"Selection must not depend on catalogue order");
+  if(xi){
+    assert.equal(xi.basis,"simulated_catalogue_xi_not_historical_lineup");
+    assert.equal(xi.clubId,club.id);
+    assert.equal(xi.formationId,formation.id);
+    assert.equal(xi.lineup.length,11);
+    assert.equal(new Set(xi.lineup.map(p=>p.playerId)).size,11);
+    for(const [i,entry] of xi.lineup.entries()){
+      const slot=formation.slots[i],player=byId.get(entry.playerId);
+      assert.equal(entry.slotId,slot.slotId);
+      assert.equal(entry.position,slot.position);
+      assert.equal(entry.name,player.name);
+      assert.ok(player.clubAffiliations.some(a=>a.clubId===club.id&&a.relation==="played_for"&&a.source==="belagt"));
+      assert.notEqual(player.positionSource,"gruppe");
+      assert.ok(valid(player,entry.position));
+      assert.equal(entry.fit,arr(player.naturalPositions).includes(entry.position)?"natural":"usable");
+    }
+  }
+  identityRows.push({club:club.id,tier:club.tier,formation:formation.id,ready:Boolean(xi)});
+}
+assert.equal(identityRows.length,clubs.length*formations.length);
+assert.ok(identityRows.some(r=>r.ready),"At least one real catalogue XI is available");
+const sample=identityRows.find(r=>r.ready), sampleFormation=formations.find(f=>f.id===sample.formation);
+const sampleXI=buildSimulatedOpponentXI({clubId:sample.club,formation:sampleFormation,players:effective});
+const exact=sampleXI.lineup.map(e=>byId.get(e.playerId));
+const attempt=(players,formation=sampleFormation,clubId=sample.club)=>buildSimulatedOpponentXI({clubId,formation,players});
+assert.ok(attempt(exact));
+assert.equal(attempt(exact.slice(1)),null);
+assert.equal(attempt([...exact,exact[0]]),null);
+assert.equal(attempt(exact.map(p=>({...p,positionSource:"gruppe"}))),null);
+assert.equal(attempt(exact.map(p=>({...p,clubAffiliations:p.clubAffiliations.map(a=>({...a,source:"utledet"}))}))),null);
+assert.equal(attempt(exact.map(p=>({...p,clubAffiliations:p.clubAffiliations.map(a=>({...a,relation:"academy"}))}))),null);
+assert.equal(attempt(exact,{...sampleFormation,slots:sampleFormation.slots.slice(1)}),null);
+assert.equal(attempt(exact,{...sampleFormation,slots:sampleFormation.slots.map((s,i)=>i===1?{...s,slotId:sampleFormation.slots[0].slotId}:s)}),null);
+assert.equal(attempt(exact.map(p=>({...p,poorFits:[...arr(p.naturalPositions),...arr(p.usablePositions)]}))),null);
+assert.equal(attempt(exact,sampleFormation,"__unknown_club__"),null);
+assert.equal(JSON.stringify(players),raw,"Identity audit must not modify original catalogue");
+const identityByTier=Object.fromEntries([...new Set(clubs.map(c=>c.tier))].map(tier=>{
+  const rs=identityRows.filter(r=>r.tier===tier),ids=[...new Set(rs.map(r=>r.club))];
+  return [tier,{clubs:ids.length,clubsReady:ids.filter(id=>rs.some(r=>r.club===id&&r.ready)).length,
+    formationTrials:rs.length,ready:rs.filter(r=>r.ready).length,
+    missingClubs:ids.filter(id=>!rs.some(r=>r.club===id&&r.ready))}];
+}));
+console.log("OPPONENT_IDENTITY_READINESS "+JSON.stringify({basis:"simulated_catalogue_xi_not_historical_lineup",tiers:identityByTier}));
+if(process.argv.includes("--details"))console.log(JSON.stringify(identityRows,null,2));
