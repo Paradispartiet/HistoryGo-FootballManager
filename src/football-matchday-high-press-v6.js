@@ -1,3 +1,4 @@
+import { buildMatchClockSchedule } from "./football-match-clock-schedule.js";
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 import { resolveOpponentReactionWindows } from "./football-matchday-opponent-reaction.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
@@ -100,7 +101,8 @@ export function highPressPhaseRoll(session, periodIndex) {
 
 // Count only completed, identifiable press phases from this match. This is
 // collective simulated workload, not measured running distance or fitness.
-// A high press or immediate counterpress is one effort per played period.
+// Legacy sessions count qualifying periods. An explicitly opted-in V2 clock
+// instead weights the same evidence by elapsed minutes, not sample frequency.
 export function opponentPressWorkload(session) {
   if (session?.causalOpponentPressWorkloadVersion !== 1 ||
       session.opponent?.tacticalBehaviour?.counterpressAfterLoss !== "ball_near_collective" ||
@@ -108,6 +110,12 @@ export function opponentPressWorkload(session) {
   const timeline = Array.isArray(session.timeline) ? session.timeline : [];
   const seen = new Set();
   let highPress = 0, counterpress = 0;
+  let qualifyingMinutes=0;
+  const fineClock=session.matchClockVersion===2;
+  const schedule=fineClock?buildMatchClockSchedule(session.events?.length,2):null;
+  if (fineClock && (!schedule || timeline.length>schedule.length ||
+      !timeline.every((period,i)=>period?.segment===i &&
+        period.range?.from===schedule[i].range.from && period.range?.to===schedule[i].range.to))) return null;
   for (const period of timeline) {
     if (!Number.isInteger(period?.segment) || period.segment < 0 ||
         period.segment >= timeline.length || seen.has(period.segment) ||
@@ -125,8 +133,11 @@ export function opponentPressWorkload(session) {
       counterpress++;
     } else continue;
     seen.add(period.segment);
+    if(fineClock) qualifyingMinutes+=schedule[period.segment].durationMinutes;
   }
-  const adjustment = Math.min(0.08, (highPress + counterpress) * 0.02);
+  const adjustment = Math.min(0.08, fineClock ? 0.08*qualifyingMinutes/90 : (highPress + counterpress) * 0.02);
+  if(fineClock) return {highPress,counterpress,qualifyingMinutes,adjustment,
+    basis:"duration_weighted_simulated_collective_press_not_measured_fitness"};
   return { highPress, counterpress, adjustment,
     basis: "completed_simulated_collective_press_periods_not_measured_fitness" };
 }
