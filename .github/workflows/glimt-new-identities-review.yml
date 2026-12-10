@@ -1,0 +1,22 @@
+name: Glimt new identities review
+on:
+  push:
+    branches: ['research/bodo-glimt-new-identities']
+  pull_request:
+    paths:
+      - 'docs/research/bodo-glimt-new-identities-2026-12-10.json'
+      - 'scripts/preview-bodo-glimt-new-identities.mjs'
+      - '.github/workflows/glimt-new-identities-review.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/preview-bodo-glimt-new-identities.mjs
+      - run: git diff --exit-code
