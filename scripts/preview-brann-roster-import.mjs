@@ -105,6 +105,16 @@ const runtimeById=new Map(runtimeTrial.map(p=>[p.id,p]));
 const result=deriveEffectiveIndex(trial,{catalogue,roles});
 const wc=normalizeWeaknessCatalogue({...read("data/football_player_weaknesses.json"),attributes:rawAttributes.attributes,positionDemands:rawAttributes.positionDemands});
 const changedOther=[];
+const fixedScaleChangedOther=[];
+const bandOnlyChangedOther=[];
+const percentileOnlyChangedOther=[];
+const effectiveScalingChanged=before.scaling.low!==result.scaling.low||before.scaling.high!==result.scaling.high||JSON.stringify(before.scaling.classBand)!==JSON.stringify(result.scaling.classBand);
+const fixedOptions={catalogue,roles,scaling:before.scaling};
+const bandOptions={catalogue,roles,scaling:{...before.scaling,classBand:result.scaling.classBand}};
+const percentileOptions={catalogue,roles,scaling:{...before.scaling,low:result.scaling.low,high:result.scaling.high}};
+const differences=(a,b)=>catalogue.attributes.filter(k=>a.values[k.id]!==b.values[k.id]).length;
+const driftCounts={dynamic:0,fixed:0,classBandOnly:0,percentilesOnly:0};
+const driftExamples=[];
 const touched=new Set(plan.map(r=>r.id));
 for(const old of baseline){
   const now=byId.get(old.id);
@@ -113,7 +123,20 @@ for(const old of baseline){
   assert.deepEqual(now.sourcePlaceIds,old.sourcePlaceIds,"existing discovery places changed "+old.id);
   assert.ok(old.clubAffiliations.every(a=>now.clubAffiliations.some(b=>JSON.stringify(a)===JSON.stringify(b))),"historical affiliation removed "+old.id);
   assert.ok(old.strengths.every(s=>now.strengths.includes(s)),"prior effective strength lost "+old.id);
-  if(!touched.has(old.id)&&JSON.stringify(before.profiles[old.id].values)!==JSON.stringify(result.profiles[old.id].values))changedOther.push(old.id);
+  if(!touched.has(old.id)){
+    const prior=before.profiles[old.id];
+    const dynamic= result.profiles[old.id];
+    const fixed=deriveEffectiveAttributes(now,fixedOptions);
+    const band=deriveEffectiveAttributes(now,bandOptions);
+    const percentiles=deriveEffectiveAttributes(now,percentileOptions);
+    const d=differences(prior,dynamic), f=differences(prior,fixed), b=differences(prior,band), q=differences(prior,percentiles);
+    if(d)changedOther.push(old.id);
+    if(f)fixedScaleChangedOther.push(old.id);
+    if(b)bandOnlyChangedOther.push(old.id);
+    if(q)percentileOnlyChangedOther.push(old.id);
+    driftCounts.dynamic+=d;driftCounts.fixed+=f;driftCounts.classBandOnly+=b;driftCounts.percentilesOnly+=q;
+    if(d&&driftExamples.length<8)driftExamples.push({playerId:old.id,changedAttributes:d,examples:catalogue.attributes.filter(k=>prior.values[k.id]!==dynamic.values[k.id]).slice(0,4).map(k=>({attribute:k.id,original:prior.values[k.id],dynamic:dynamic.values[k.id],fixed:fixed.values[k.id]}))});
+  }
 }
 for(const row of plan){
   const p=byId.get(row.id);
@@ -160,8 +183,12 @@ assert.equal(plan.reduce((n,p)=>n+p.proposedStrengths.length,0),47);
 assert.deepEqual(original,read("data/football_players.json").players,"raw catalogue changed");
 const allEffects=plan.flatMap(p=>p.claimEffects);
 const productionConflicts=plan.filter(p=>p.requiresPostSourceAddition).map(p=>({id:p.id,missing:p.productionMissingStrengths,missingPrior:p.productionMissingPriorStrengths,missingProvenance:p.productionMissingClaimProvenance}));
-const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:JSON.stringify(before.scaling)!==JSON.stringify(result.scaling)};
-console.log(JSON.stringify({traitImpact:summary,mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChanges:changedOther,publicationBlocked:true,plan},null,2));
-assert.equal(changedOther.length,0,"import affects unrelated player attributes; investigate before materialization");
+const scaleDiagnostic={baseline:before.scaling,dynamic:result.scaling,unrelatedPlayerChanges:{dynamic:changedOther.length,fixed:fixedScaleChangedOther.length,classBandOnly:bandOnlyChangedOther.length,percentilesOnly:percentileOnlyChangedOther.length},unrelatedAttributeChanges:driftCounts,examples:driftExamples};
+const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:effectiveScalingChanged};
+console.log(JSON.stringify({traitImpact:summary,scaleDiagnostic,mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
+assert.equal(fixedScaleChangedOther.length,0,"even a fixed calibration changes unrelated player attributes");
+// The dynamic production path remains a mandatory failure until the import is
+// truly safe; the fixed-scale diagnostic is evidence, not production approval.
+assert.equal(changedOther.length,0,"dynamic production import affects unrelated player attributes; see scaleDiagnostic");
 // A diagnostic run may pass while listing conflicts; the readiness mode must not.
 if(process.argv.includes("--require-import-ready")) assert.fail("Research is provisional; review claims and implement production post-source addition first");
