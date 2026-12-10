@@ -1,0 +1,37 @@
+name: Glimt affiliation import
+on:
+  push:
+    branches: ['research/bodo-glimt-affiliation-import']
+  pull_request:
+    paths:
+      - 'scripts/import-bodo-glimt-affiliations.mjs'
+      - '.github/workflows/glimt-affiliation-import.yml'
+      - 'data/football_players.json'
+      - 'data/football_clubs.json'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate migration and profile invariants without writes
+        run: node scripts/import-bodo-glimt-affiliations.mjs
+      - run: git diff --exit-code
+      - name: Rehearse actual writes and repeated import
+        run: |
+          node scripts/import-bodo-glimt-affiliations.mjs --write
+          git diff --check
+          git diff --stat
+          git diff -- data/football_players.json data/football_clubs.json > /tmp/glimt-affiliations.patch
+          node scripts/import-bodo-glimt-affiliations.mjs
+          git restore data/football_players.json data/football_clubs.json
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glimt-affiliation-import-patch
+          path: /tmp/glimt-affiliations.patch
