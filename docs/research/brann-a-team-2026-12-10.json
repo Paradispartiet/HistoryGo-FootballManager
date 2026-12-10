@@ -10,7 +10,10 @@
     "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-kfum-2026",
     "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-kbk-2026h",
     "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
-    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-lillestrom-26"
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-lillestrom-26",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-agf",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-grorud-2026b"
   ],
   "counts": {
     "listed": 27,
@@ -19,7 +22,12 @@
     "missingAffiliation": 11,
     "unmatched": 13,
     "matchSquadSupplements": 4,
-    "historicalPool": 75
+    "historicalPool": 75,
+    "existingHistoricalWithEffectiveStrengths": 52,
+    "existingMatchedWithEffectiveStrengths": 5,
+    "profilesWithNewResearch": 10,
+    "projectedRosterStrengthCoverage": 13,
+    "positionResearch": 8
   },
   "roster": [
     {
@@ -37,28 +45,35 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Mathias Lønne Dyngeland",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": []
     },
     {
       "name": "Simen Vidtun Nilsen",
       "group": "GK",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Simen Vidtun Nilsen",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b"
     },
     {
       "name": "Tom Bramel",
       "group": "GK",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Tom Bramel"
     },
     {
       "name": "Håkon Hellesøy",
       "group": "GK",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Håkon Hellesøy"
     },
     {
       "name": "Leo Cornic",
@@ -75,7 +90,10 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Leo Cornic",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": []
     },
     {
       "name": "Fredrik Pallesen Knudsen",
@@ -92,21 +110,37 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Fredrik Pallesen Knudsen",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [
+        "duels"
+      ]
     },
     {
       "name": "Nana Boakye",
       "group": "DEF",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Nana Kwame Boakye",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "positionResearch": {
+        "natural": [
+          "CB"
+        ],
+        "usable": [],
+        "source": "https://www.brann.no/nyheter/na-er-overgangen-bekreftet"
+      }
     },
     {
       "name": "Jonas Torsvik",
       "group": "DEF",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Jonas Torsvik",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b"
     },
     {
       "name": "Joachim Soltvedt",
@@ -123,7 +157,24 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Joachim Soltvedt",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [],
+      "proposedStrengthClaims": {
+        "strengths": [
+          "work_rate",
+          "set_pieces"
+        ],
+        "source": "https://www.brann.no/nyheter/klar-for-brann--en-drom",
+        "period": "2023-08-22; 2024 and 2026 fixtures",
+        "evidence": "Self-description as hard-working; repeated documented corner deliveries resulting in goals in 2024 and 2026.",
+        "supportingSources": [
+          "https://www.brann.no/nyheter/ett-poeng-etter-a-ha-kommet-under-to-ganger",
+          "https://www.brann.no/nyheter/tap-i-siste-kamp-for-ferien"
+        ],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Vetle Dragsnes",
@@ -140,14 +191,52 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Vetle Dragsnes",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [],
+      "positionResearch": {
+        "natural": [
+          "LB"
+        ],
+        "usable": [
+          "CB"
+        ],
+        "source": "https://www.brann.no/nyheter/bekreftet-vetle-dragsnes-blir-brann-spiller"
+      }
     },
     {
       "name": "Neraysho Kasanwirjo",
       "group": "DEF",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Neraysho Kasanwirjo",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "positionResearch": {
+        "natural": [
+          "CB"
+        ],
+        "usable": [
+          "RB",
+          "LB",
+          "DM"
+        ],
+        "source": "https://www.brann.no/nyheter/nederlandsk-forsvarsspiller-klar-for-brann",
+        "secondary": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
+        "review": "Exact primary position provisional."
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "strength",
+          "work_rate"
+        ],
+        "source": "https://www.brann.no/nyheter/nederlandsk-forsvarsspiller-klar-for-brann",
+        "period": "2026-08-29",
+        "evidence": "Self-described powerful and hard-working; directness is a tactical preference, not automatically a skill.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Thore Pedersen",
@@ -164,14 +253,34 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Thore Pedersen",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [
+        "work_rate",
+        "stamina",
+        "combination_play"
+      ]
     },
     {
       "name": "Kjartan Már Kjartansson",
       "group": "MID",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Kjartan Már Kjartansson",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "proposedStrengthClaims": {
+        "strengths": [
+          "duels",
+          "simple_passing"
+        ],
+        "source": "https://www.brann.no/nyheter/islandsk-midtbanespiller-klar-for-brann",
+        "period": "2026-08-13",
+        "evidence": "Self-description of physical duel play and simple, quick football; provisional style indicators rather than measured proficiency.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Sondre Tronstad",
@@ -188,7 +297,24 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Sondre Tronstad",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [
+        "work_rate",
+        "simple_passing",
+        "game_reading"
+      ],
+      "proposedStrengthClaims": {
+        "strengths": [
+          "leadership"
+        ],
+        "source": "https://www.brann.no/nyheter/sondre-tronstad-er-klar-for-brann",
+        "period": "2026-08-12",
+        "evidence": "Sporting director identifies a leader and culture carrier. Supplement to existing effective strengths, not raw overwrite.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Sakarias Opsahl",
@@ -205,7 +331,29 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Sakarias Opsahl",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [],
+      "positionResearch": {
+        "natural": [
+          "CM"
+        ],
+        "usable": [
+          "DM"
+        ],
+        "source": "https://www.brann.no/nyheter/bekreftet-sakarias-opsahl-har-signert-for-brann"
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "chance_creation"
+        ],
+        "source": "https://www.brann.no/nyheter/bekreftet-sakarias-opsahl-har-signert-for-brann",
+        "period": "2024-07-16",
+        "evidence": "Self-description of setting up teammates in good situations; qualitative self-report.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Ulrik Mathisen",
@@ -222,28 +370,76 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Ulrik Mathisen",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [],
+      "positionResearch": {
+        "natural": [
+          "RW"
+        ],
+        "usable": [],
+        "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden"
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "pace",
+          "stamina"
+        ],
+        "source": "https://www.brann.no/nyheter/har-signert-trearsavtale",
+        "period": "2023-03-07",
+        "evidence": "Sporting director specifically describes speed and running capacity.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Jacob Lungi Sørensen",
       "group": "MID",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Jacob Lungi Sørensen",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b"
     },
     {
       "name": "Eggert Aron Gudmundsson",
       "group": "MID",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Eggert Aron Gudmundsson",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "positionResearch": {
+        "natural": [
+          "AM"
+        ],
+        "usable": [
+          "CM"
+        ],
+        "source": "https://www.brann.no/nyheter/bekreftet-islending-klar-for-brann",
+        "secondary": "https://www.brann.no/nyheter/klar-for-conference-league-etter-hoydramatisk-kamp-mot-paok"
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "aggression",
+          "work_rate"
+        ],
+        "source": "https://www.brann.no/nyheter/bekreftet-islending-klar-for-brann",
+        "period": "2025-02-15",
+        "evidence": "Self-described aggressive, high-intensity play and hard effort in duels; no claim about duel success.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Niklas Wassberg",
       "group": "MID",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Niklas Jensen Wassberg",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b"
     },
     {
       "name": "Kristian Eriksen",
@@ -266,7 +462,16 @@
           ]
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Kristian Eriksen",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [
+        "late_runs",
+        "finishing",
+        "box_finishing",
+        "work_rate",
+        "teamwork"
+      ]
     },
     {
       "name": "Niklas Castro",
@@ -283,7 +488,36 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Niklas Castro",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [],
+      "positionResearch": {
+        "natural": [
+          "LW",
+          "RW"
+        ],
+        "usable": [
+          "ST",
+          "AM"
+        ],
+        "source": "https://www.brann.no/nyheter/castro-klar-for-brann",
+        "review": "Both wings documented; exact primary needs review."
+      },
+      "proposedStrengthClaims": {
+        "strengths": [
+          "flair",
+          "composure"
+        ],
+        "source": "https://www.brann.no/nyheter/castro-klar-for-brann",
+        "period": "2022-03-28; 2024-12-01; 2026-08-27",
+        "evidence": "Player describes attempting difficult creative actions; repeated calm penalty execution described in club reports. No numerical finishing rating inferred.",
+        "supportingSources": [
+          "https://www.brann.no/nyheter/sikret-solv-for-andre-ar-pa-rad",
+          "https://www.brann.no/nyheter/klar-for-conference-league-etter-hoydramatisk-kamp-mot-paok"
+        ],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Bård Finne",
@@ -300,21 +534,50 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Bård Finne",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": []
     },
     {
       "name": "Kristall Ingason",
       "group": "ATT",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Kristall Máni Ingason",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "positionResearch": {
+        "natural": [
+          "CM"
+        ],
+        "usable": [
+          "RW"
+        ],
+        "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
+        "secondary": "https://www.brann.no/nyheter/klar-for-conference-league-etter-hoydramatisk-kamp-mot-paok",
+        "review": "Observed role not definitive natural position."
+      }
     },
     {
       "name": "Sævar Atli Magnússon",
       "group": "ATT",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Sævar Atli Magnússon",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "proposedStrengthClaims": {
+        "strengths": [
+          "work_rate",
+          "teamwork"
+        ],
+        "source": "https://www.brann.no/nyheter/ny-islending-klar-for-brann",
+        "period": "2025-05-27",
+        "evidence": "Player describes effort for team; sporting director corroborates energetic style. No fitness claim from historical availability.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Noah Holm",
@@ -331,7 +594,23 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Noah Holm",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": [
+        "strength",
+        "hold_up_play"
+      ],
+      "proposedStrengthClaims": {
+        "strengths": [
+          "pace"
+        ],
+        "source": "https://www.brann.no/nyheter/-alltid-dromt-a-spille-for-brann",
+        "period": "2025-09-02",
+        "evidence": "Sporting director explicitly describes speed alongside power; existing strength and hold-up claims retained.",
+        "supportingSources": [],
+        "reviewRequired": true
+      }
     },
     {
       "name": "Julian Lægreid",
@@ -348,14 +627,18 @@
           "rawStrengths": []
         }
       ],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Julian Lægreid",
+      "recentClubCorroboration": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+      "effectiveStrengths": []
     },
     {
       "name": "Chinedu Cyprain Ononogbo",
       "group": "ATT",
       "matchMethod": "no_match",
       "matches": [],
-      "reviewRequired": true
+      "reviewRequired": true,
+      "fullName": "Chinedu Cyprain Ononogbo"
     }
   ],
   "matchSquadSupplements": [
@@ -397,6 +680,7 @@
     "No match does not establish absence: verify aliases and NFF identities.",
     "Match-squad supplements are not automatically A-team contract players.",
     "Raw strengths may be supplemented by source overlays; calculate effective strength coverage separately.",
-    "Preserve original historic pool, stable IDs and calibrated attribute scale; no import yet."
+    "Preserve original historic pool, stable IDs and calibrated attribute scale; no import yet.",
+    "Proposed strength claims require final semantic review before canonical integration; qualitative preferences are not numeric proficiency. Existing 5 effective strength lists verified using P1/P2/source-depth/additions in repository JavaScript."
   ]
 }
