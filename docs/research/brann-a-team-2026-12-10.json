@@ -569,11 +569,134 @@
       ],
       "kind": "self_report_and_club_assessment",
       "note": "Player describes attempting difficult actions, club's 2024 article specifically praises inventive assists. Qualitative flair and final pass, not numerical precision."
+    },
+    {
+      "catalogueId": "mathias_lonne_dyngeland",
+      "number": 1,
+      "source": "https://www.brann.no/nyheter/dyngeland-har-signert--gleder-meg-veldig",
+      "period": "2022-01-12",
+      "candidateStrengths": [
+        "distribution",
+        "positioning"
+      ],
+      "kind": "self_report",
+      "note": "Keeper describes confidence with ball at feet and offensive positioning; qualitative playing style, not measured passing precision."
+    },
+    {
+      "catalogueId": "fredrik_pallesen_knudsen",
+      "number": 3,
+      "source": "https://www.brann.no/lag/fredrik-pallesen-knudsen",
+      "period": "club profile accessed 2026-12-10; career description includes 2016",
+      "candidateStrengths": [
+        "duels"
+      ],
+      "kind": "club_assessment",
+      "note": "Club explicitly identifies a duel-strong centre-back; no automatic heading or strength rating."
+    },
+    {
+      "catalogueId": "joachim_soltvedt",
+      "number": 17,
+      "source": "https://www.bt.no/sport/ballspark/i/5BmGlK/foerst-gjorde-han-seg-til-toppscorer-saa-maatte-joachim-soltvedt-si-unnskyld-for-hodemisten",
+      "secondarySource": "https://www.brann.no/nyheter/klar-for-cupfinalen",
+      "period": "2024 expert assessment; 2026 cup report",
+      "candidateStrengths": [
+        "set_pieces",
+        "combination_play"
+      ],
+      "kind": "expert_assessment_and_match_corroboration",
+      "note": "Expert Renate Blindheim describes accurate left foot and combination qualities; report documents precise corner assist, consistent with identified set-piece role."
+    },
+    {
+      "catalogueId": "thore_pedersen",
+      "number": 23,
+      "source": "https://www.brann.no/nyheter/har-forlenget-med-ett-ar-tp",
+      "period": "2026-01-18",
+      "candidateStrengths": [],
+      "candidatePositions": [
+        "RB",
+        "LB",
+        "CB",
+        "DM",
+        "CM"
+      ],
+      "kind": "club_role_assessment",
+      "note": "Sporting director confirms versatility; all defensive positions, holding midfielder and central midfielder explicitly described. Do not mistake versatility for a technical skill. Natural/usable hierarchy needs review."
+    },
+    {
+      "catalogueId": "sakarias_opsahl",
+      "number": 5,
+      "source": "https://www.brann.no/nyheter/bekreftet-sakarias-opsahl-har-signert-for-brann",
+      "period": "2024-07-16",
+      "candidateStrengths": [
+        "chance_creation"
+      ],
+      "candidatePositions": [
+        "CM",
+        "DM"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player describes setting teammates up in good situations; sporting director confirms deep and central midfield roles. Qualitative creative style, not a measured passing value."
+    },
+    {
+      "catalogueId": "kristian_eriksen",
+      "number": 16,
+      "source": "https://www.brann.no/nyheter/eriksen-er-rod",
+      "period": "2026-03-31 signing",
+      "candidateStrengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "kind": "sporting_director_assessment",
+      "note": "Sporting director directly describes hard work for the team; corroborates two already existing canonical strengths, not new tokens."
+    },
+    {
+      "catalogueId": "bard_finne",
+      "number": 11,
+      "source": "https://www.aftenposten.no/sport/i/8QE6RQ/gladiatoren-fikk-mye-juling-ga-bort-mye-juling-og-ledet-laget-til-seier",
+      "secondarySource": "https://www.fotball.no/fotballdata/person/profil/?fiksId=2541276&p=n",
+      "period": "2021 press assessment; NFF 2022–2026 goals",
+      "candidateStrengths": [
+        "finishing"
+      ],
+      "kind": "press_assessment",
+      "note": "Press explicitly describes past profile as a pure finisher; career goal counts corroborate scoring output, not an independently measured finishing rating."
+    },
+    {
+      "catalogueId": "noah_jean_holm",
+      "number": 29,
+      "source": "https://www.brann.no/nyheter/-alltid-dromt-a-spille-for-brann",
+      "period": "2025-09-02",
+      "candidateStrengths": [
+        "strength",
+        "pace",
+        "game_reading"
+      ],
+      "kind": "sporting_director_assessment",
+      "note": "Sporting director specifically describes power, speed and football intelligence; qualitative signing assessment, not numerical ratings."
+    },
+    {
+      "catalogueId": "julian_laegreid",
+      "number": 39,
+      "source": "https://kraakenytt.no/spiller/julian-laegreid/",
+      "secondarySource": "https://www.mossfk.no/nyheter/julian-laegreid-klar-for-moss",
+      "membershipSource": "https://www.brann.no/nyheter/har-signert-ut-2030",
+      "period": "2026 Moss loan and August Brann contract",
+      "candidateStrengths": [
+        "pace",
+        "one_vs_one"
+      ],
+      "kind": "football_editorial_and_club_assessment",
+      "note": "Kraakenytt directly describes speed and one-on-one ability; Moss sporting director confirms winger and ball skills. Brann confirms return and contract. Left-wing report conflicts with raw RW; do not silently overwrite."
     }
   ],
   "existingPlayerEvidenceCoverage": {
-    "researched": 5,
-    "withCandidateStrengths": 4,
-    "skillClaims": 7
+    "researched": 14,
+    "withCandidateStrengths": 12,
+    "skillClaims": 21
+  },
+  "totalEvidenceCoverage": {
+    "researched": 27,
+    "withCandidateStrengths": 21,
+    "skillClaims": 34
   }
 }
