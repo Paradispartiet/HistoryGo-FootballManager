@@ -1,0 +1,27 @@
+name: Eliteserien score policy validation
+on:
+  push:
+    branches: ['research/eliteserien-score-policy-validation']
+  pull_request:
+    paths:
+      - 'scripts/preview-eliteserien-score-policy.mjs'
+      - 'src/football-experimental-score-policy.js'
+      - '.github/workflows/eliteserien-score-policy-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: score-policy-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test independent seasons across all club pools
+        run: node scripts/preview-eliteserien-score-policy.mjs
+      - name: Verify read-only execution
+        run: git diff --exit-code
