@@ -4555,7 +4555,7 @@ function playMatchday() {
 function prepareFineClockPilot(session){
   if(session?.matchClockVersion!==undefined || !isLeagueModeActive() ||
     new URLSearchParams(window.location.search).get("clock")!=="2" ||
-    session?.phase!=="pre_match" || session.formationSnapshot?.id!=="4-3-3" ||
+    session?.phase!=="pre_match" || !["modern_433","4-3-3"].includes(session.formationSnapshot?.id) ||
     !["patient_build_up","direct_second_balls"].includes(session.activePlanSnapshot?.id||session.tacticSnapshot?.id) ||
     session.autonomousPlanScenario?.basis!=="league_home_press_escape" ||
     !["brann","rosenborg"].includes(session.opponent?.id) ||

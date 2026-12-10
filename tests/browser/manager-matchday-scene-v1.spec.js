@@ -116,7 +116,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       sessions: {
         league: {
           ...(isBrannPilot ? { selectedTacticId: "patient_build_up" } : {}),
-          ...(isFineClock ? { selectedFormationId: "4-3-3" } : {}),
+          ...(isFineClock ? { selectedFormationId: "modern_433" } : {}),
           opponentAnalysisPlan: {
             version: "opponent-analysis.v1",
             fixtureId: "matchday-r2-0",
@@ -1435,7 +1435,7 @@ test("avgrenset femminutters ligapilot spiller 90 minutter og gjenopptar siste b
   await prepareAndOpenPreMatch(page);
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.matchday);
   const pre=await read();
-  expect(pre.session.formationSnapshot.id).toBe("4-3-3");
+  expect(pre.session.formationSnapshot.id).toBe("modern_433");
   expect(pre.session.opponent.id).toBe("brann");
   await page.locator(".matchday-kickoff-button").click();
   const result=page.locator("#matchdayResult");
