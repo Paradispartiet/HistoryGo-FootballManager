@@ -1,3 +1,4 @@
+import { currentScheduledMatchEvent } from "./football-match-clock-events.js";
 // IFAB Law 14 (2026/27), deliberately bounded penalty cases.
 // No invented referee actions or historical player skills.
 const id=v=>typeof v==="string"&&v.trim().length>0;
@@ -63,8 +64,10 @@ export function validPenaltyScenario(c,lineup){
 }
 export function resolvePenaltyPhase(session,{rng=Math.random}={}){
   if(session?.causalPenaltyVersion!==1)return null;
-  const period=Array.isArray(session.timeline)?session.timeline.length:0;
-  const event=session.events?.[period],c=event?.penaltyScenario;
+  const scheduled=currentScheduledMatchEvent(session);
+  if(!scheduled)return null;
+  const period=scheduled.authoredPeriod;
+  const event=scheduled.event,c=event?.penaltyScenario;
   if(event?.id!=="penalty_scenario"||c?.period!==period||
     !Array.isArray(session.lineupSnapshot)||!validPenaltyScenario(c,session.lineupSnapshot))return null;
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;
