@@ -1,3 +1,4 @@
+import { advanceMatchClockBlock, currentMatchMinute, logMatchMoment } from "../src/football-matchday-engine.js";
 import { opponentPressWorkload } from "../src/football-matchday-high-press-v6.js";
 import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
 import { allocateOpenPlayXg, reportClockXg } from "../src/football-match-clock-xg.js";
@@ -1601,4 +1602,56 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(opponentPressWorkload({...make(1),opponent:{tacticalBehaviour:{pressCoordination:"individual"}}}),null);
   assert.equal(opponentPressWorkload({...make(1),timeline:[{...entry(schedule[0]),expectedGoals:null}]}).qualifyingMinutes,0);
   console.log("OK: fine clock workload by qualifying elapsed minutes, old saves, mixed phases and corrupt history");
+}
+
+{
+  // Actual engine, isolated open-play pilot. No app flag or migration.
+  const events=[{id:"pilot_1"},{id:"pilot_2"},{id:"pilot_3"}];
+  const initial=session({id:"fine-clock-test",phase:"event_1",matchClockVersion:2,events});
+  const before=JSON.stringify(initial);
+  const oldRandom=Math.random;
+  let played=initial;
+  try {
+    Math.random=()=>.42;
+    for(const [block,end,count] of [[0,20,4],[1,45,9],[2,70,14],[3,90,18]]) {
+      if(block>0)played={...played,phase:`event_${Math.min(block+1,3)}`,decisions:[...played.decisions,{effects:{}}]};
+      const start=played.timeline.length;
+      played=advanceMatchClockBlock(played);
+      assert.equal(played.timeline.length,count);
+      assert.equal(currentMatchMinute(played),end);
+      assert.equal(played.timeline.at(-1).endsManagerBlock,true);
+      assert.ok(played.timeline.slice(start).every(p=>p.clockBlock===block && p.range.to-p.range.from===4));
+      assert.equal(advanceMatchClock(played),played,"must stop at manager boundary");
+      assert.equal(advanceMatchClockBlock(played),played);
+      if(block<3)assert.equal(finalizeMatchdaySession(played),null);
+      played=JSON.parse(JSON.stringify(played));
+    }
+    const result=finalizeMatchdaySession(played);
+    assert.ok(result);
+    assert.equal(result.matchClockVersion,2);
+    assert.deepEqual(result.score,played.score);
+    assert.equal(result.timeline.length,18);
+    for(const side of ["for","against"]){
+      const budget=played.timeline.reduce((n,p)=>n+p.expectedGoals[side],0);
+      const sampled=played.minuteLog.filter(e=>e.side===side&&["goal","chance"].includes(e.type)).reduce((n,e)=>n+e.quality,0);
+      assert.ok(Math.abs(result.expectedGoals[side]-budget)<.006);
+      assert.ok(Math.abs(result.sampledShotXg[side]-sampled)<.006);
+      assert.equal(result.score[side],played.minuteLog.filter(e=>e.side===side&&e.type==="goal").length);
+    }
+    assert.equal(JSON.stringify(initial),before);
+    const first=advanceMatchClock(initial);
+    assert.equal(currentMatchMinute(first),5);
+    const logged=logMatchMoment(logMatchMoment(first,{detail:"a"}),{detail:"b"});
+    assert.equal(logged.minuteLog.at(-1).minute,5);
+    assert.equal(advanceMatchClockBlock(first).timeline.length,4);
+    const malformed={...first,timeline:[{...first.timeline[0],range:{from:1,to:6}}]};
+    assert.equal(advanceMatchClockBlock(malformed),malformed);
+    const specialist={...initial,events:[{id:"penalty_scenario"},...events.slice(1)]};
+    assert.equal(advanceMatchClockBlock(specialist),specialist);
+    const premature={...initial,decisions:[{}]};
+    assert.equal(advanceMatchClockBlock(premature),premature);
+    const legacy={...initial,matchClockVersion:undefined};
+    assert.equal(advanceMatchClockBlock(legacy).timeline.length,1);
+  }finally{Math.random=oldRandom;}
+  console.log("OK: fine clock actual engine open-play pilot, three decision boundaries, 90 minutes, saved resume and separate xG ledgers");
 }
