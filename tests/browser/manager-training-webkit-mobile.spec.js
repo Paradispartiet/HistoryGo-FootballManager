@@ -81,49 +81,90 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator("#managerTrainingDay")).toBeAttached();
 });
 
+// Shared real selection and reload flow; no injected or bypassed choice state.
+async function verifyTrainingChoicesAfterReload(page) {
+  const { programTitle, selectedFocus, stored } = await test.step("Velg og lagre treningsprogram og fokus", async () => {
+    await openTraining(page);
+    await expect(page.locator("#trainingDaySessions .training-day-session")).toHaveCount(4);
+    await noHorizontalOverflow(page);
+
+    await page.locator("#trainingDayChangeProgram").click();
+    await expect(page.locator("#managerTeamChoiceDrawerBody #trainingPrograms")).toBeVisible();
+    await page.locator("#managerTeamChoiceDrawerBody .training-program-select:enabled").first().click();
+    await expect.poll(async () => (await readSavedChoices(page)).programId).not.toBeNull();
+    // Storage can be updated before the derived training-day card re-renders.
+    // Assert the visible choice before capturing the reload baseline.
+    await expect(page.locator("#trainingDayProgramTitle")).not.toContainText(/ikke valgt/i);
+    const programTitle = (await page.locator("#trainingDayProgramTitle").textContent()).trim();
+
+    const done = page.locator("#managerTeamChoiceDrawer .manager-team-choice-done");
+    if (await done.isVisible()) await done.click();
+    await page.locator("#trainingDayChangeFocus").click();
+    await expect(page.locator("#managerTeamChoiceDrawerBody #weeklyTrainingOptions")).toBeVisible();
+    await page.locator("#managerTeamChoiceDrawerBody #weeklyTrainingOptions .weekly-training-card button:enabled").first().click();
+    await expect.poll(async () => (await readSavedChoices(page)).focusId).not.toBeNull();
+    // Wait for the canonical focus label AND its projection to update. Reading
+    // the card immediately after localStorage changes captured the stale
+    // "Velg ett fokus" prompt and gave a false negative after reload.
+    const focusLabel = page.locator("#teamSelectedTrainingFocus");
+    await expect(focusLabel).toContainText("· valgt");
+    const selectedFocus = (await focusLabel.textContent()).trim();
+    await expect(page.locator("#trainingDayFocus")).toHaveText(selectedFocus);
+    if (await done.isVisible()) await done.click();
+
+    const stored = await readSavedChoices(page);
+    return { programTitle, selectedFocus, stored };
+  }, { timeout: 30_000 });
+
+  await test.step("Last appen på nytt og kontroller lagrede valg", async () => {
+    await page.reload();
+    await expect(page.locator("#onboardingScreen")).toBeHidden();
+    await openTraining(page);
+    await expect(page.locator("#trainingDayProgramTitle")).toHaveText(programTitle);
+    await expect(page.locator("#trainingDayFocus")).toHaveText(selectedFocus);
+    const reloaded = await readSavedChoices(page);
+    expect(reloaded.programId).toBe(stored.programId);
+    expect(reloaded.focusId).toBe(stored.focusId);
+    expect(reloaded.week).toBe(stored.week);
+    expect(reloaded.phase).toBe(stored.phase);
+
+    await expect(page.locator("#trainingDayNextAction")).toHaveText("Til Kamp");
+  }, { timeout: 30_000 });
+  return selectedFocus;
+}
+
 test("iPhone WebKit: reelle treningsvalg overlever reload og Til Kamp flytter ikke fasen", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "webkit-training-iphone", "Bare iPhone-emulering");
-  await openTraining(page);
-  await expect(page.locator("#trainingDaySessions .training-day-session")).toHaveCount(4);
-  await noHorizontalOverflow(page);
+  // Two real app loads plus navigation share one Playwright test deadline.
+  // Keep each functional phase bounded rather than letting one consume the
+  // entire budget; a slow or broken phase still fails independently.
+  test.setTimeout(100_000);
+  const selectedFocus = await verifyTrainingChoicesAfterReload(page);
+  await test.step("Naviger til Kamp uten å endre uke, fase eller valg", async () => {
+    await expect(page.locator("#trainingDayFocus")).toHaveText(selectedFocus);
+    await page.locator("#trainingDayNextStep").scrollIntoViewIfNeeded();
+    await expect(page.locator("#trainingDayNextAction")).toBeVisible();
+    await expect(page.locator("#trainingDayNextTitle")).toHaveText("Treningsuka er klar");
+    await noHorizontalOverflow(page);
+    const beforeNavigation = await readSavedChoices(page);
+    await page.locator("#trainingDayNextAction").click();
+    await expect(page.locator('[data-tab-section="kamp"]')).toBeVisible();
+    const afterNavigation = await readSavedChoices(page);
+    expect(afterNavigation.week).toBe(beforeNavigation.week);
+    expect(afterNavigation.phase).toBe(beforeNavigation.phase);
+    expect(afterNavigation.programId).toBe(beforeNavigation.programId);
+    expect(afterNavigation.focusId).toBe(beforeNavigation.focusId);
+    // Kamp may lazily initialize its own state keys; only train/save and
+    // Club Week invariants belong to this navigation guard.
+  }, { timeout: 30_000 });
+});
 
-  await page.locator("#trainingDayChangeProgram").click();
-  await expect(page.locator("#managerTeamChoiceDrawerBody #trainingPrograms")).toBeVisible();
-  await page.locator("#managerTeamChoiceDrawerBody .training-program-select:enabled").first().click();
-  await expect.poll(async () => (await readSavedChoices(page)).programId).not.toBeNull();
-  // Storage can be updated before the derived training-day card re-renders.
-  // Assert the visible choice before capturing the reload baseline.
-  await expect(page.locator("#trainingDayProgramTitle")).not.toContainText(/ikke valgt/i);
-  const programTitle = (await page.locator("#trainingDayProgramTitle").textContent()).trim();
-
-  const done = page.locator("#managerTeamChoiceDrawer .manager-team-choice-done");
-  if (await done.isVisible()) await done.click();
-  await page.locator("#trainingDayChangeFocus").click();
-  await expect(page.locator("#managerTeamChoiceDrawerBody #weeklyTrainingOptions")).toBeVisible();
-  await page.locator("#managerTeamChoiceDrawerBody #weeklyTrainingOptions .weekly-training-card button:enabled").first().click();
-  await expect.poll(async () => (await readSavedChoices(page)).focusId).not.toBeNull();
-  // Wait for the canonical focus label AND its projection to update. Reading
-  // the card immediately after localStorage changes captured the stale
-  // "Velg ett fokus" prompt and gave a false negative after reload.
-  const focusLabel = page.locator("#teamSelectedTrainingFocus");
-  await expect(focusLabel).toContainText("· valgt");
-  const selectedFocus = (await focusLabel.textContent()).trim();
-  await expect(page.locator("#trainingDayFocus")).toHaveText(selectedFocus);
-  if (await done.isVisible()) await done.click();
-
-  const stored = await readSavedChoices(page);
-  await page.reload();
-  await expect(page.locator("#onboardingScreen")).toBeHidden();
-  await openTraining(page);
-  await expect(page.locator("#trainingDayProgramTitle")).toHaveText(programTitle);
-  await expect(page.locator("#trainingDayFocus")).toHaveText(selectedFocus);
-  const reloaded = await readSavedChoices(page);
-  expect(reloaded.programId).toBe(stored.programId);
-  expect(reloaded.focusId).toBe(stored.focusId);
-  expect(reloaded.week).toBe(stored.week);
-  expect(reloaded.phase).toBe(stored.phase);
-
-  await expect(page.locator("#trainingDayNextAction")).toHaveText("Til Kamp");
+test("iPhone WebKit: visuell dokumentasjon av lagret treningsvalg og Til Kamp", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "webkit-training-iphone", "Bare iPhone-emulering");
+  // The visual evidence repeats both bounded functional phases and has
+  // separate time for screenshot/font readiness.
+  test.setTimeout(120_000);
+  const selectedFocus = await verifyTrainingChoicesAfterReload(page);
   // In addition to the viewport image, capture the two off-screen cards.
   // This gives reviewers visible evidence of the saved focus and match CTA,
   // rather than only an assertion against content below the mobile fold.
@@ -139,16 +180,6 @@ test("iPhone WebKit: reelle treningsvalg overlever reload og Til Kamp flytter ik
   await expect(page.locator("#trainingDayNextTitle")).toHaveText("Treningsuka er klar");
   await nextStep.screenshot({ path: "test-results/training-day-webkit-iphone-next-kamp.png", animations: "disabled" });
   await noHorizontalOverflow(page);
-  const beforeNavigation = await readSavedChoices(page);
-  await page.locator("#trainingDayNextAction").click();
-  await expect(page.locator('[data-tab-section="kamp"]')).toBeVisible();
-  const afterNavigation = await readSavedChoices(page);
-  expect(afterNavigation.week).toBe(beforeNavigation.week);
-  expect(afterNavigation.phase).toBe(beforeNavigation.phase);
-  expect(afterNavigation.programId).toBe(beforeNavigation.programId);
-  expect(afterNavigation.focusId).toBe(beforeNavigation.focusId);
-  // Kamp may lazily initialize its own state keys; only train/save and
-  // Club Week invariants belong to this navigation guard.
 });
 
 test("iPad WebKit: lesbare fire økter, drawere og navngitt troppspanel", async ({ page }, testInfo) => {
