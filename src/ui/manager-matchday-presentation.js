@@ -16,6 +16,42 @@ export function visibleMatchScore(session) {
   return { for: 0, against: 0 };
 }
 
+// The fine clock precomputes several periods at once. A subsequent automatic
+// change is engine state, NOT necessarily a plan the manager has seen yet.
+export function visibleMatchPlanState(session) {
+  const activeId=session?.activePlanSnapshot?.id || session?.selectedTacticId || null;
+  const changes=Array.isArray(session?.planChanges)?session.planChanges:[];
+  if(session?.matchClockVersion!==2 || session.phase==="resolved" || session.outcome ||
+      session.phase==="pre_match")return {planId:activeId,latestChange:changes.at(-1)||null};
+  const timeline=Array.isArray(session.timeline)?session.timeline:[];
+  const live=Number.isFinite(session.liveMinute)?Math.max(0,Math.min(90,session.liveMinute)):0;
+  let planId=changes[0]?.fromPlanId || session.tacticSnapshot?.id || null;
+  let latestChange=null;
+  let lastMinute=0;
+  for(const change of changes) {
+    let minute;
+    if(change?.trigger) {
+      const observed=change.trigger.observedSegments;
+      const last=Array.isArray(observed)?observed.at(-1):null;
+      if(!Number.isInteger(last)||last<0||timeline[last]?.segment!==last)break;
+      minute=timeline[last]?.range?.to;
+    } else if(change?.atPhase==="pre_match")minute=0;
+    else {
+      const phase=/^event_([123])$/.exec(change?.atPhase||"");
+      if(!phase)break;
+      const boundary=[20,45,70][Number(phase[1])-1];
+      if(!timeline.some(p=>p?.range?.to===boundary&&p.endsManagerBlock===true))break;
+      minute=boundary;
+    }
+    if(!Number.isFinite(minute)||minute<lastMinute||minute>90||minute>live||
+       !change.toPlanId||change.fromPlanId!==planId)break;
+    planId=change.toPlanId;
+    latestChange=change;
+    lastMinute=minute;
+  }
+  return {planId,latestChange};
+}
+
 // ============================================================================
 // Manager Matchday Scene v1 + Post-match analysis v1
 // Visual hierarchy on top of existing state. The match engine, readiness,
