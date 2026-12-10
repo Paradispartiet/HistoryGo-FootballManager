@@ -1,3 +1,5 @@
+import { allocateOpenPlayXg, reportClockXg } from "../src/football-match-clock-xg.js";
+import { buildMatchClockSchedule, nextMatchClockBlock } from "../src/football-match-clock-schedule.js";
 // Focused deterministic regression for matchday v6's first playable situation.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -1469,4 +1471,58 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
 
 
 
+}
+
+
+ // Clock V2 scheduling foundation. No live simulation path is activated here.
+{
+  const legacy=buildMatchClockSchedule(3);
+  assert.deepEqual(legacy.map(p=>p.range),[{from:1,to:23},{from:24,to:45},{from:46,to:68},{from:69,to:90}]);
+  const schedule=buildMatchClockSchedule(3,2);
+  assert.equal(schedule.length,18);
+  assert.deepEqual(schedule.filter(p=>p.endsBlock).map(p=>p.range.to),[20,45,70,90]);
+  assert.deepEqual(schedule.filter(p=>p.managerEventIndex!==null).map(p=>p.managerEventIndex),[0,1,2]);
+  assert.equal(schedule.filter(p=>p.fullTime).length,1);
+  assert.ok(schedule.every(p=>p.durationMinutes===5));
+  assert.equal(schedule.reduce((sum,p)=>sum+p.durationMinutes,0),90);
+  assert.ok(Math.abs(schedule.reduce((sum,p)=>sum+p.durationShare,0)-1)<1e-12);
+  assert.deepEqual(schedule.map(p=>p.range.from),Array.from({length:18},(_,i)=>5*i+1));
+  assert.deepEqual(schedule.map(p=>p.range.to),Array.from({length:18},(_,i)=>5*i+5));
+  assert.deepEqual([0,4,9,14].map(i=>nextMatchClockBlock(schedule,schedule.slice(0,i)).length),[4,5,5,4]);
+  assert.deepEqual(nextMatchClockBlock(schedule,schedule.slice(0,2)).map(p=>p.segment),[2,3]);
+  assert.equal(nextMatchClockBlock(schedule,schedule),null);
+  assert.equal(nextMatchClockBlock(schedule,[{segment:1,range:{from:1,to:5}}]),null);
+  assert.equal(nextMatchClockBlock(schedule,[{segment:0,range:{from:1,to:6}}]),null);
+  assert.deepEqual(nextMatchClockBlock(schedule,JSON.parse(JSON.stringify(schedule.slice(0,9)))),schedule.slice(9,14));
+  for(const n of [0,1,2,4,-1,NaN]) assert.equal(buildMatchClockSchedule(n,2),null);
+  assert.equal(buildMatchClockSchedule(3,99),null);
+  for(const n of [0,1,2,3]) assert.equal(buildMatchClockSchedule(n).length,n+1);
+  console.log("OK: clock V2 schedule, manager boundaries, exact 90 minutes, save cursor and legacy compatibility");
+}
+
+{
+  const baseline={for:1.62,against:1.08},delta={for:.12,against:-.03};
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+  const allocate=s=>s.map(p=>allocateOpenPlayXg(p.durationMinutes,baseline,delta));
+  const old=allocate(buildMatchClockSchedule(3)),next=allocate(buildMatchClockSchedule(3,2));
+  for(const side of ["for","against"]) {
+    close(old.reduce((n,p)=>n+p.baseline[side],0),baseline[side]);
+    close(next.reduce((n,p)=>n+p.baseline[side],0),baseline[side]);
+    close(next.reduce((n,p)=>n+p.requestedDelta[side],0),4*delta[side]);
+    close(old.reduce((n,p)=>n+p.expectedGoals[side],0),next.reduce((n,p)=>n+p.expectedGoals[side],0));
+  }
+  const report=reportClockXg(next);
+  assert.deepEqual(report.total,{for:2.10,against:.96});
+  for(const side of ["for","against"]) close(report.entries.reduce((n,p)=>n+p[side],0),report.total[side]);
+  const low=allocateOpenPlayXg(5,{for:0,against:.1},{for:-.12,against:-.2});
+  assert.deepEqual(low.expectedGoals,{for:0,against:0});
+  close(low.appliedDelta.against,-low.baseline.against);
+  const varied=next.map((p,i)=>i<4?p:allocateOpenPlayXg(5,{for:2,against:1},delta));
+  close(varied.reduce((n,p)=>n+p.baseline.for,0),1.62*20/90+2*70/90);
+  assert.deepEqual(reportClockXg(JSON.parse(JSON.stringify(next))),report);
+  for(const n of [0,-1,91,2.5,NaN]) assert.equal(allocateOpenPlayXg(n,baseline,delta),null);
+  assert.equal(allocateOpenPlayXg(5,{for:-1,against:1},delta),null);
+  assert.equal(allocateOpenPlayXg(5,baseline,{for:NaN,against:0}),null);
+  assert.equal(reportClockXg([{expectedGoals:{for:-1,against:0}}]),null);
+  console.log("OK: clock V2 open-play xG conservation, changing rates, signed clamp and additive rounding");
 }
