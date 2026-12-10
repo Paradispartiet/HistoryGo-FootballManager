@@ -1,3 +1,4 @@
+import { opponentPressWorkload } from "../src/football-matchday-high-press-v6.js";
 import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
 import { allocateOpenPlayXg, reportClockXg } from "../src/football-match-clock-xg.js";
 import { buildMatchClockSchedule, nextMatchClockBlock } from "../src/football-match-clock-schedule.js";
@@ -1566,4 +1567,38 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(openPlayChanceBudget(.1,{from:1,to:5},1),null);
   assert.deepEqual(openPlayChanceBudget(.55,{from:6,to:10},.2),openPlayChanceBudget(.55,{from:6,to:10},.2));
   console.log("OK: clock V2 candidate shot frequency, expected xG and single-period dedicated shot mapping");
+}
+
+{
+  const schedule=buildMatchClockSchedule(3,2);
+  const legacySchedule=buildMatchClockSchedule(3);
+  const high={situation:"high_press_vs_build_up",status:"breakthrough",evidence:{coordination:"collective"}};
+  const counter={situation:"our_press_vs_opponent_build_up",status:"regain",evidence:{regainCounterpress:{mechanism:"ball_near_collective",status:"released"}}};
+  const entry=(p,phase=high)=>({segment:p.segment,range:p.range,expectedGoals:{for:.1,against:.1},tacticalPhase:phase});
+  const base={causalOpponentPressWorkloadVersion:1,events:[{},{},{}],opponent:{tacticalBehaviour:{counterpressAfterLoss:"ball_near_collective",pressCoordination:"collective"}}};
+  const make=(n)=>({...base,matchClockVersion:2,timeline:schedule.slice(0,n).map(p=>entry(p))});
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-12);
+  for(let i=0;i<=18;i++){
+    const result=opponentPressWorkload(make(i));
+    assert.equal(result.highPress,i);
+    assert.equal(result.qualifyingMinutes,i*5);
+    close(result.adjustment,.08*i*5/90);
+  }
+  close(opponentPressWorkload({...base,timeline:legacySchedule.map(p=>entry(p))}).adjustment,.08);
+  close(opponentPressWorkload(make(18)).adjustment,.08);
+  close(opponentPressWorkload(make(4)).adjustment,.08*20/90);
+  const mixed={...make(3),timeline:[entry(schedule[0]),entry(schedule[1],counter),entry(schedule[2],null)]};
+  const result=opponentPressWorkload(mixed);
+  assert.equal(result.highPress,1);
+  assert.equal(result.counterpress,1);
+  assert.equal(result.qualifyingMinutes,10);
+  close(result.adjustment,.08*10/90);
+  assert.deepEqual(opponentPressWorkload(JSON.parse(JSON.stringify(mixed))),result);
+  assert.equal(opponentPressWorkload({...make(1),events:[]}),null);
+  assert.equal(opponentPressWorkload({...make(1),timeline:[{...entry(schedule[0]),range:{from:1,to:90}}]}),null);
+  assert.equal(opponentPressWorkload({...make(2),timeline:[entry(schedule[0]),entry(schedule[0])]}),null);
+  assert.equal(opponentPressWorkload({...make(1),causalOpponentPressWorkloadVersion:undefined}),null);
+  assert.equal(opponentPressWorkload({...make(1),opponent:{tacticalBehaviour:{pressCoordination:"individual"}}}),null);
+  assert.equal(opponentPressWorkload({...make(1),timeline:[{...entry(schedule[0]),expectedGoals:null}]}).qualifyingMinutes,0);
+  console.log("OK: fine clock workload by qualifying elapsed minutes, old saves, mixed phases and corrupt history");
 }
