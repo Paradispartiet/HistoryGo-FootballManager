@@ -1,3 +1,4 @@
+import { validateFineClockSave } from "./football-match-clock-save.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
@@ -4047,6 +4048,8 @@ function sanitizeStoredMatchdaySession(session) {
   if (!Array.isArray(session.decisions)) {
     return null;
   }
+  // Fine-clock saves are explicit; never silently reinterpret as old clock.
+  if (session.matchClockVersion===2 && !validateFineClockSave(session)) return null;
   return session;
 }
 
