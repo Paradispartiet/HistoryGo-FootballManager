@@ -1,3 +1,4 @@
+import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "../src/football-opponent-identity.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "../src/football-manager-choice-register.js";
 // scripts/simulate-matchday-v02.mjs
 //
@@ -981,5 +982,47 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("treningsregister husker bekreftet fokus",choiceDecision(r,event,"level").optionId==="build_up");
   check("treningsregister teller ikke samme kamp to ganger",recordChoice(r,{event,standing:"level",optionId:"build_up",matchId:"m2",eventIndex:0,domain:"training_focus",automatic:true}).history.length===2);
 }
+{
+  const players=readJson("data/football_players.json").players;
+  const legacy=readJson("data/football_formations.json").formations;
+  const profiles=readJson("data/football_league_club_profiles.json").profiles;
+  const fixture={...profiles.find(p=>p.clubId==="rosenborg"),id:"rosenborg",name:"Rosenborg",
+    isClubProfile:true,matchId:"identity-test-fixture",homeAway:"home",round:1};
+  const context={formations:legacy,players};
+  const baseArgs={teamFit:strongFit,formation:getFormationById("classic_442"),tactic,opponent:fixture};
+  const withIdentity=createMatchdaySession({...baseArgs,opponentIdentityContext:context});
+  const withoutIdentity=createMatchdaySession(baseArgs);
+  const identity=readOpponentFixtureIdentity(withIdentity);
+  check("motstanderidentitet: komplett ellever ved avspark",identity?.lineup.length===11);
+  check("motstanderidentitet: eldre sesjoner forblir uten identitet",!readOpponentFixtureIdentity(withoutIdentity));
+  check("motstanderidentitet: overlever JSON/reload",JSON.stringify(readOpponentFixtureIdentity(JSON.parse(JSON.stringify(withIdentity))))===JSON.stringify(identity));
+  check("motstanderidentitet: kampstyrke uendret",JSON.stringify(withIdentity.strengthSnapshot)===JSON.stringify(withoutIdentity.strengthSnapshot));
+  check("motstanderidentitet: kampvalg uendret",JSON.stringify(withIdentity.events)===JSON.stringify(withoutIdentity.events));
+  check("motstanderidentitet: avviser feil fixture",!readOpponentFixtureIdentity({...withIdentity,opponent:{...fixture,matchId:"other"}}));
+  check("motstanderidentitet: avviser duplisert spiller",!readOpponentFixtureIdentity({...withIdentity,opponentIdentity:{...identity,lineup:identity?.lineup.map((p,i)=>i===1?{...p,playerId:identity.lineup[0].playerId}:p)}}));
+  check("motstanderidentitet: avviser spiller på egen benk",!readOpponentFixtureIdentity({...withIdentity,benchSnapshot:[{playerId:identity?.lineup[0].playerId}]}));
+  check("motstanderidentitet: kvalifisering utelatt",!createOpponentFixtureIdentity({...context,opponent:{...fixture,isPlayoff:true}}));
+  check("motstanderidentitet: ukjent formasjon utelatt",!createOpponentFixtureIdentity({...context,opponent:{...fixture,inPossessionShape:"3-5-2"}}));
+  check("motstanderidentitet: ukjent klubb utelatt",!createOpponentFixtureIdentity({...context,opponent:{...fixture,id:"unknown"}}));
+  check("motstanderidentitet: egne spillere ekskludert",!createOpponentFixtureIdentity({...context,opponent:fixture,ownPlayerIds:players.map(p=>p.id)}));
+  const run=session=>{
+    const original=Math.random;
+    let seed=42;
+    try{
+      Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+      // Stabilise session id as it participates in deterministic phase selection.
+      let next={...session,id:"identity-parity-session"};
+      for(let i=0;i<next.events.length+1;i++)next=advanceMatchClock(next);
+      return {session:next,result:finalizeMatchdaySession(next)};
+    }finally{Math.random=original;}
+  };
+  const a=run(withIdentity),b=run(withoutIdentity);
+  check("motstanderidentitet: tidslinjen er uendret",JSON.stringify(a.session.timeline)===JSON.stringify(b.session.timeline));
+  check("motstanderidentitet: sluttresultat uendret",JSON.stringify(a.result.score)===JSON.stringify(b.result.score));
+  check("motstanderidentitet: xG uendret",JSON.stringify(a.result.expectedGoals)===JSON.stringify(b.result.expectedGoals));
+  check("motstanderidentitet: sluttresultat bevarer identiteten",JSON.stringify(a.result.opponentIdentity)===JSON.stringify(identity));
+  check("motstanderidentitet: eldre resultat får ikke påfunnet identitet",!Object.hasOwn(b.result,"opponentIdentity"));
+}
+
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
 process.exit(failures === 0 ? 0 : 1);

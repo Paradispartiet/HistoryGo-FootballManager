@@ -1,3 +1,4 @@
+import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { validateFineClockSave } from "./football-match-clock-save.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
@@ -4051,6 +4052,10 @@ function sanitizeStoredMatchdaySession(session) {
   // Fine-clock saves are explicit; never silently reinterpret as old clock.
   if (session.phase==="final_playback" && session.matchClockVersion!==2) return null;
   if (session.matchClockVersion===2 && !validateFineClockSave(session)) return null;
+  if (Object.hasOwn(session,"opponentIdentity") && !readOpponentFixtureIdentity(session)) {
+    const {opponentIdentity:discarded,...rest}=session;
+    return rest;
+  }
   return session;
 }
 
@@ -4484,6 +4489,8 @@ function playMatchday() {
     // tilfeldig motstander som før (testkamp).
     opponent,
     trainingFocus,
+    opponentIdentityContext: isLeagueModeActive() && isLeagueSeasonActive()
+      ? {formations:state.legacyFormations,players:state.players}:null,
     opponentAnalysisPlan: activeAnalysisPlan,
     autonomousPlanScenario: isLeagueModeActive()
       ? createLeaguePressEscapePolicy(opponent, getTactic(),
