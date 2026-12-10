@@ -3,7 +3,7 @@
 // Evidence remains in the research register. This does not approve publication.
 import fs from "node:fs";
 import assert from "node:assert/strict";
-import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
+import { normalizeAttributeCatalogue, derivePlayerAttributeIndex, derivePlayerAttributes, calculateRoleAttributeFit, resolveAttributeToken } from "../src/football-player-attributes.js";
 import { listClubPoolPlayers, isSimulationReadyPlayer } from "../src/football-club-squad.js";
 import { normalizeWeaknessCatalogue, identifyPlayerWeaknesses } from "../src/football-player-weaknesses.js";
 const read = p => JSON.parse(fs.readFileSync(new URL("../"+p,import.meta.url),"utf8"));
@@ -53,6 +53,7 @@ const pool=()=>listClubPoolPlayers({clubId:club.id,players:trial});
 assert.equal(pool().length,club.playerPoolSize);
 assert.equal(pool().filter(isSimulationReadyPlayer).length,club.playablePlayerPoolSize);
 const plan=[];
+const controlById=new Map();
 for(const row of research.players){
   const e=[...research.evidence,...research.existingPlayerEvidence].filter(e=>e.number===row.number);
   assert.equal(e.length,1,"one evidence row: "+row.name);
@@ -82,6 +83,9 @@ for(const row of research.players){
   const priorStrengths=[...p.strengths];
   const needsAffiliation=!!old&&!p.clubAffiliations.some(a=>a.clubId==="brann");
   if(needsAffiliation)p.clubAffiliations.push({clubId:"brann",relation:"played_for",status:"squad_profile",source:"belagt"});
+  // Hold identity, position, class and affiliations fixed to isolate the
+  // marginal effect of candidate traits from the effect of adding players.
+  controlById.set(p.id,structuredClone(p));
   // Trial union ONLY. Existing overlay claims must not disappear during a real import.
   p.strengths=[...new Set([...priorStrengths,...claim.candidateStrengths])];
   plan.push({id:p.id,name:p.name,action:!old?"new":needsAffiliation?"add_affiliation":"retain_affiliation",priorStrengths,proposedStrengths:claim.candidateStrengths,trialStrengths:p.strengths,source:claim.strengthSource||claim.source,requiresReview:true});
@@ -108,9 +112,37 @@ for(const row of plan){
   assert.ok(catalogue.attributes.every(a=>Number.isFinite(values[a.id])&&values[a.id]>=1&&values[a.id]<=20),"bad profile "+row.id);
   assert.ok(row.trialStrengths.every(s=>p.strengths.includes(s)),"source precedence lost trial strengths "+row.id);
   row.derivedWeaknessCount=identifyPlayerWeaknesses(p,{roles,catalogue:wc}).length;
+  const fixed={catalogue,roles,scaling:before.scaling};
+  const control=derivePlayerAttributes(controlById.get(row.id),fixed);
+  const treatment=derivePlayerAttributes(p,fixed);
+  const directIds=[...new Set(row.proposedStrengths.map(s=>resolveAttributeToken(catalogue,s)))];
+  assert.ok(directIds.every(Boolean),"unmapped proposed strength "+row.id);
+  row.claimEffects=directIds.map(id=>({
+    attribute:id,
+    before:control.values[id],
+    after:treatment.values[id],
+    delta:treatment.values[id]-control.values[id],
+    alreadySourced:control.provenance[id]==="belagt",
+    trialProvenance:treatment.provenance[id],
+    independentlyVerifiedNumericRating:false
+  }));
+  assert.ok(row.claimEffects.every(e=>e.trialProvenance==="belagt"),"trait missing from engine provenance "+row.id);
+  assert.ok(row.claimEffects.every(e=>e.delta>=0),"candidate trait unexpectedly lowers direct attribute "+row.id);
+  row.changedAttributesAtFixedScale=catalogue.attributes.filter(a=>control.values[a.id]!==treatment.values[a.id]).length;
+  row.roleEffects=roles.filter(role=>role.validPositions?.some(pos=>[...p.naturalPositions,...p.usablePositions].includes(pos))).map(role=>{
+    const previous=calculateRoleAttributeFit(control,role,catalogue);
+    const next=calculateRoleAttributeFit(treatment,role,catalogue);
+    return {role:role.id,before:previous,after:next,delta:previous===null||next===null?null:next-previous};
+  }).filter(r=>r.delta!==null);
+  // Source claims are qualitative; these are engine-derived preview values.
+  // A zero delta is useful evidence of a duplicate claim, rounding or a cap,
+  // not a reason to increase the rating by hand.
+  row.fixedScaleOnly=true;
 }
 assert.equal(plan.filter(p=>p.proposedStrengths.length).length,26);
 assert.equal(plan.reduce((n,p)=>n+p.proposedStrengths.length,0),47);
 assert.deepEqual(original,read("data/football_players.json").players,"raw catalogue changed");
-console.log(JSON.stringify({mode:"read-only preview",canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChanges:changedOther,publicationBlocked:true,plan},null,2));
+const allEffects=plan.flatMap(p=>p.claimEffects);
+const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:JSON.stringify(before.scaling)!==JSON.stringify(result.scaling)};
+console.log(JSON.stringify({traitImpact:summary,mode:"read-only preview",canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChanges:changedOther,publicationBlocked:true,plan},null,2));
 assert.equal(changedOther.length,0,"import affects unrelated player attributes; investigate before materialization");
