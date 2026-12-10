@@ -1,3 +1,5 @@
+import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking } from "../src/football-individual-marking.js";
+import { applyMatchMarkingSystem } from "../src/football-matchday-engine.js";
 import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "../src/football-opponent-identity.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "../src/football-manager-choice-register.js";
 // scripts/simulate-matchday-v02.mjs
@@ -1022,6 +1024,31 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("motstanderidentitet: xG uendret",JSON.stringify(a.result.expectedGoals)===JSON.stringify(b.result.expectedGoals));
   check("motstanderidentitet: sluttresultat bevarer identiteten",JSON.stringify(a.result.opponentIdentity)===JSON.stringify(identity));
   check("motstanderidentitet: eldre resultat får ikke påfunnet identitet",!Object.hasOwn(b.result,"opponentIdentity"));
+  // Opponent XI is real catalogue data; own players below are explicit test fixtures only.
+  const ownMarker={playerId:"__test_marker__",name:"Test marker",slotId:"cb",roleId:"stopper",position:"CB"};
+  const ownOther={playerId:"__test_other__",name:"Test other",slotId:"st",roleId:"channel_runner",position:"ST"};
+  const marking={...withIdentity,markingSystem:"man_oriented",lineupSnapshot:[ownMarker,ownOther],benchSnapshot:[]};
+  const options=individualMarkingOptions(marking),target=options.targets.find(p=>p.position==="ST");
+  check("individuell markering: bare aktuelle egne markører",options.markers.length===1&&options.markers[0].playerId===ownMarker.playerId);
+  check("individuell markering: ti utespillere kan være mål",options.targets.length===10&&Boolean(target));
+  const request={markerId:ownMarker.playerId,targetId:target?.playerId};
+  const assigned=applyIndividualMarking(marking,request);
+  check("individuell markering: eksplisitt valg lagres",activeIndividualMarking(assigned)?.target.playerId===target?.playerId&&Boolean(target));
+  check("individuell markering: opprinnelig sesjon er uendret",!Object.hasOwn(marking,"individualMarking"));
+  check("individuell markering: samme valg er idempotent",applyIndividualMarking(assigned,request)===assigned);
+  check("individuell markering: reload bevarer oppgaven",Boolean(activeIndividualMarking(JSON.parse(JSON.stringify(assigned)))));
+  check("individuell markering: avviser ukjent motspiller",applyIndividualMarking(marking,{...request,targetId:"unknown"})===marking);
+  check("individuell markering: avviser spiss som markør",applyIndividualMarking(marking,{...request,markerId:ownOther.playerId})===marking);
+  check("individuell markering: avviser keeper som mål",applyIndividualMarking(marking,{...request,targetId:identity?.lineup.find(p=>p.position==="GK")?.playerId})===marking);
+  check("individuell markering: avviser soneforsvar",individualMarkingOptions({...marking,markingSystem:"zonal"}).markers.length===0);
+  check("individuell markering: systembytte fjerner oppgave",!Object.hasOwn(applyMatchMarkingSystem(assigned,"zonal"),"individualMarking"));
+  check("individuell markering: markør ut av banen fjerner oppgave",!Object.hasOwn(discardInvalidIndividualMarking({...assigned,lineupSnapshot:[ownOther]}),"individualMarking"));
+  check("individuell markering: ny rolle fjerner oppgave",!activeIndividualMarking({...assigned,lineupSnapshot:[{...ownMarker,roleId:"libero"},ownOther]}));
+  check("individuell markering: nytt planvalg fjerner oppgave",!activeIndividualMarking({...assigned,activePlanSnapshot:{id:"different"}}));
+  check("individuell markering: annen kamp avviser oppgave",!activeIndividualMarking({...assigned,opponent:{...fixture,matchId:"different"}}));
+  check("individuell markering: avsluttet kamp avviser oppgave",!activeIndividualMarking({...assigned,phase:"resolved"}));
+  check("individuell markering: eksplisitt nullstilling",!Object.hasOwn(applyIndividualMarking(assigned,{clear:true}),"individualMarking"));
+  check("individuell markering: uten identitet ingen alternativer",individualMarkingOptions(withoutIdentity).targets.length===0);
 }
 
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
