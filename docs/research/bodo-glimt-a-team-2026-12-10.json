@@ -13,8 +13,8 @@
     "newIdentityCandidates": 5,
     "positionGroupDisagreements": 3,
     "individualEvidenceRows": 24,
-    "proposedStrengthProfiles": 14,
-    "proposedStrengths": 26,
+    "proposedStrengthProfiles": 16,
+    "proposedStrengths": 29,
     "canonicalPool": 89,
     "newIdentityEvidence": 5,
     "preciseNewPositions": 4
@@ -67,7 +67,13 @@
           "GK"
         ],
         "source": "https://www.glimt.no/lag/julian-rekdahl-faye-lund"
-      }
+      },
+      "secondaryEvidence": [
+        {
+          "source": "https://www.fotmob.com/nb/players/635198/julian-faye-lund",
+          "claim": "Svært lite utvalg i tilgjengelig 2026-statistikk; verken en svak redningsprosent eller få kamper brukes til permanent profil. Ingen kunstig forskjell fra Sjong."
+        }
+      ]
     },
     {
       "number": 12,
@@ -426,13 +432,33 @@
         "CM"
       ],
       "rawStrengths": [],
-      "candidateStrengths": [],
+      "candidateStrengths": [
+        "stamina",
+        "work_rate"
+      ],
       "evidence": {
-        "strengths": [],
-        "source": "https://www.glimt.no/nyheter/joshua-kitolano-blir-glimt-spiller",
-        "kind": "identity_only",
-        "claim": "Overgang fra Sparta Rotterdam gjeldende 1. juli 2026; ingen spesifikk ferdighetsbeskrivelse."
-      }
+        "source": "https://www.sparta-rotterdam.nl/noors-tandem-verlaat-sparta-zonder-elkaar-was-dit-avontuur-een-minder-groot-succes-geweest/",
+        "kind": "teammate",
+        "claim": "Tobias Lauritsen beskriver Kitolanos energi, ballgjenvinning og ekstraordinære utholdenhet fra deres felles tid i Sparta. Dette belegger stamina og work_rate; ballgjenvinning alene skiller ikke takling fra pasningsbrudd.",
+        "strengths": [
+          "stamina",
+          "work_rate"
+        ]
+      },
+      "previousEvidence": [
+        {
+          "strengths": [],
+          "source": "https://www.glimt.no/nyheter/joshua-kitolano-blir-glimt-spiller",
+          "kind": "identity_only",
+          "claim": "Overgang fra Sparta Rotterdam gjeldende 1. juli 2026; ingen spesifikk ferdighetsbeskrivelse."
+        }
+      ],
+      "secondaryEvidence": [
+        {
+          "source": "https://www.vi.nl/pro/kitolano-is-weer-sleutelspeler-op-het-kasteel",
+          "claim": "20. august 2025: flest ballgjenvinninger, taklinger og vunne individuelle dueller blant Sparta-spillerne mot Utrecht. Enkeltkamp, ikke grunnlag for permanente taklings- eller duellverdier."
+        }
+      ]
     },
     {
       "number": 19,
@@ -448,13 +474,25 @@
         "CM"
       ],
       "rawStrengths": [],
-      "candidateStrengths": [],
+      "candidateStrengths": [
+        "stamina"
+      ],
       "evidence": {
-        "strengths": [],
-        "source": "https://www.uefa.com/uefachampionsleague/clubs/players/250141862--sondre-brunstad-fet/statistics/",
-        "kind": "statistics_only",
-        "claim": "UEFA oppgir 11,51 km per kamp og 90,6 prosent pasningstreff i utvalget. Ingen styrke tildeles uten posisjonsjustert sammenligning og kontroll av spilletid."
-      }
+        "source": "https://www.glimt.no/nyheter/sondre-brunstad-fet-klar-for-glimt",
+        "kind": "coach",
+        "claim": "29. mai 2020: Knutsen fremhever god kapasitet og indreløperrollen. Fet beskriver seg selv som offensiv og fremoverrettet. Bare stamina foreslås fra kapasitet; ikke bestemte tekniske ferdigheter fra generell teknisk omtale.",
+        "strengths": [
+          "stamina"
+        ]
+      },
+      "previousEvidence": [
+        {
+          "strengths": [],
+          "source": "https://www.uefa.com/uefachampionsleague/clubs/players/250141862--sondre-brunstad-fet/statistics/",
+          "kind": "statistics_only",
+          "claim": "UEFA oppgir 11,51 km per kamp og 90,6 prosent pasningstreff i utvalget. Ingen styrke tildeles uten posisjonsjustert sammenligning og kontroll av spilletid."
+        }
+      ]
     },
     {
       "number": 23,
