@@ -1,5 +1,10 @@
 // Read-only audit; no canonical mutations or fabricated ratings.
 import fs from "node:fs";
+import {normalizeIndividualTrainingCatalogue,calculateIndividualCapacity,sanitizeIndividualAssignments,resolveIndividualTrainingWeek} from "../src/football-individual-training.js";
+import {normalizeWeaknessCatalogue,identifyPlayerWeaknesses,applyWeaknessTraining,weeklyWeaknessGrowth,getWeaknessProgress} from "../src/football-player-weaknesses.js";
+import {createCondition,applyWeeklyRecovery,applyIndividualTrainingEffects} from "../src/football-player-condition.js";
+import {applyTrainingRoleGrowth,getRoleFamiliarity} from "../src/football-role-familiarity-engine.js";
+import {createLeagueSeason,getNextLeagueOpponent,completeLeagueRound,createLeagueTable} from "../src/football-league-season.js";
 import {calculateTeamFit} from "../src/football-team-fit-engine.js";
 import {simulateMatchday,OPPONENT_PROFILES} from "../src/football-matchday-engine.js";
 import assert from "node:assert/strict";
@@ -152,3 +157,103 @@ const scenarios=[
   scenario("Glimt pressing alternative","counter_press_recovery","ola_brynhildsen","channel_runner")
 ];
 console.log(JSON.stringify({tacticalRehearsal:scenarios,interpretation:"Candidate-role sensitivity only, not calibrated match prediction or approval"},null,2));
+
+// Individual training: model development needs, never assert undocumented
+// personal deficiencies. The conditions are synthetic test conditions.
+const rawAttributes=read("data/football_attributes.json");
+const weaknessCatalogue=normalizeWeaknessCatalogue({...read("data/football_player_weaknesses.json"),attributes:rawAttributes.attributes,positionDemands:rawAttributes.positionDemands});
+const individualCatalogue=normalizeIndividualTrainingCatalogue(read("data/football_individual_training.json"));
+const weaknessesByPlayerId=Object.fromEntries(matchPlayers.map(p=>[p.id,identifyPlayerWeaknesses(p,{roles,catalogue:weaknessCatalogue})]));
+assert.equal(weaknessesByPlayerId.assan_sanyang.length,0);
+const playersById=Object.fromEntries(matchPlayers.map(p=>[p.id,p]));
+const trainingTargets=Object.entries(slots).map(([slot,[playerId,roleId]])=>({slot,playerId,roleId}));
+const staffCategories=["fitness_coach","tactical_coach","technical_coach","physio"];
+const capacity=calculateIndividualCapacity(individualCatalogue,{staffCategories});
+assert.ok(capacity>=1);
+const beforeTraining=JSON.stringify(matchPlayers);
+let familiarity={},weaknessProgress={};
+let conditions=matchPlayers.map(p=>createCondition(p.id,p.name));
+const weekly=[];
+const targetIds=new Set();
+for(let week=0;week<12;week++){
+  const roleTarget=trainingTargets[(week*2)%trainingTargets.length];
+  const weaknessTarget=trainingTargets[(week*2+1)%trainingTargets.length];
+  const weakness=weaknessesByPlayerId[weaknessTarget.playerId][0];
+  const proposed=[{playerId:roleTarget.playerId,trackId:"role_drills",roleId:roleTarget.roleId}];
+  if(weakness)proposed.push({playerId:weaknessTarget.playerId,trackId:"weakness_work",attributeId:weakness.attributeId});
+  const recoveryPlayer=trainingTargets[(week*2+2)%trainingTargets.length].playerId;
+  proposed.push({playerId:recoveryPlayer,trackId:"recovery"});
+  const assignments=sanitizeIndividualAssignments(proposed,{catalogue:individualCatalogue,capacity,week:week+1}).assignments;
+  assert.ok(assignments.length<=capacity);
+  assert.equal(new Set(assignments.map(a=>a.playerId)).size,assignments.length);
+  const conditionsById=Object.fromEntries(conditions.map(c=>[c.playerId,c]));
+  const playsRoleThisWeek=Object.fromEntries(trainingTargets.map(t=>[t.playerId,t.roleId]));
+  const resolved=resolveIndividualTrainingWeek({catalogue:individualCatalogue,assignments,playersById,conditionsById,staffCategories,playsRoleThisWeek,weaknessesByPlayerId});
+  assert.equal(resolved.reports.length,assignments.length);
+  assert.ok(resolved.reports.every(r=>r.applied));
+  familiarity=applyTrainingRoleGrowth(familiarity,resolved.familiarityGains);
+  weaknessProgress=applyWeaknessTraining(weaknessProgress,resolved.weaknessTargets.map(t=>({...t,growth:weeklyWeaknessGrowth(weaknessCatalogue,t.attributeId,t.staffFactor)})));
+  conditions=applyIndividualTrainingEffects(applyWeeklyRecovery(conditions,{trainingIntensity:1}),resolved);
+  assert.ok(conditions.every(c=>c.load>=0&&c.load<=100&&Math.abs(c.form)<=3));
+  assignments.forEach(a=>targetIds.add(a.playerId));
+  weekly.push({week:week+1,assignments,reports:resolved.reports});
+}
+assert.equal(JSON.stringify(matchPlayers),beforeTraining,"training mutated base profiles");
+assert.ok(trainingTargets.some(t=>getRoleFamiliarity(familiarity,t.playerId,t.roleId)>0));
+assert.ok(Object.values(weaknessProgress).every(v=>v>0&&v<=100));
+assert.ok(Object.values(familiarity).every(v=>v>0&&v<=100));
+console.log(JSON.stringify({trainingRehearsal:{weeks:weekly.length,capacity,assignments:weekly.reduce((n,w)=>n+w.assignments.length,0),playersFollowed:targetIds.size,roleFamiliarity:familiarity,weaknessProgress,unresolvedPositionExcluded:true,baseAttributesUnchanged:true,warning:"Training gaps are model-derived, not verified personal weaknesses."}},null,2));
+
+// Historical benchmarks are independently validated and kept out of the
+// simulation inputs. No tuning to the observed points/goals, no venue bonus
+// is invented. Simulated points vary with the stochastic match engine.
+const benchmark=read("docs/research/bodo-glimt-season-calibration-2026-12-10.json");
+assert.equal(benchmark.clubId,club.id);
+assert.equal(benchmark.stadium.id,club.homePlaceId);
+for(const season of benchmark.seasons){
+  for(const row of [season.home,season.away,season.total]){
+    assert.equal(row.played,row.won+row.drawn+row.lost);
+    assert.equal(row.points,3*row.won+row.drawn);
+  }
+  for(const key of Object.keys(season.total))assert.equal(season.total[key],season.home[key]+season.away[key],season.year+" "+key);
+  assert.equal(season.complete,season.total.played===30);
+}
+const tier=read("data/football_clubs.json").tiers.find(t=>t.id==="eliteserien");
+const leagueOpponents=clubs.filter(c=>c.tier===tier.id);
+const seasonLineup=Object.fromEntries(Object.entries(slots).map(([slotId,[playerId,roleId]])=>[slotId,{playerId,roleId}]));
+const seasonTactic=tactics.find(t=>t.id==="wide_fast_433");
+const seasonFit=calculateTeamFit({lineup:seasonLineup,formation,tactic:seasonTactic,players:matchPlayers,roles});
+assert.equal(seasonFit.completeCount,11);
+let league=createLeagueSeason({managerClub:club,opponents:leagueOpponents,tier,seed:"glimt-calibration-preview"});
+const seasonMatches=[];
+for(let round=1;round<=30;round++){
+  const next=getNextLeagueOpponent(league);
+  assert.ok(next&&next.round===round);
+  // Same opponent profile for both venues except identity, venue and strength
+  // from the canonical league. This measures whether the simple engine itself
+  // differentiates venues, rather than presuming an advantage exists.
+  const result=simulateMatchday({teamFit:seasonFit,formation,opponent:{...opponent,...next},activeClassifications:[]});
+  assert.ok(Number.isFinite(result.expectedGoals.for)&&Number.isFinite(result.expectedGoals.against));
+  seasonMatches.push({round,opponentId:next.id,venue:next.homeAway,xg:result.expectedGoals,score:result.score});
+  league=completeLeagueRound(league,result);
+}
+assert.equal(league.status,"completed");
+assert.equal(league.completedMatchIds.length,240);
+assert.equal(new Set(seasonMatches.map(m=>m.opponentId)).size,15);
+const aggregate=venue=>{
+  const matches=seasonMatches.filter(m=>m.venue===venue);
+  assert.equal(matches.length,15);
+  const sum=f=>matches.reduce((n,m)=>n+f(m),0);
+  return {played:matches.length,points:sum(m=>m.score.for>m.score.against?3:m.score.for===m.score.against?1:0),gf:sum(m=>m.score.for),ga:sum(m=>m.score.against),xgf:sum(m=>m.xg.for),xga:sum(m=>m.xg.against)};
+};
+const home=aggregate("home"),away=aggregate("away");
+const tableRow=createLeagueTable(league).find(r=>r.clubId===club.id);
+assert.equal(tableRow.played,30);
+assert.equal(tableRow.points,home.points+away.points);
+assert.equal(tableRow.goalsFor,home.gf+away.gf);
+assert.equal(tableRow.goalsAgainst,home.ga+away.ga);
+const venueContrast=seasonMatches.filter(m=>m.venue==="home").map(h=>{
+  const a=seasonMatches.find(m=>m.venue==="away"&&m.opponentId===h.opponentId);
+  assert.ok(a);return {opponentId:h.opponentId,xgForDelta:h.xg.for-a.xg.for,xgAgainstDelta:h.xg.against-a.xg.against};
+});
+console.log(JSON.stringify({seasonRehearsal:{matches:30,home,away,tableRow,venueContrast,benchmark:benchmark.seasons,warning:"Diagnostic only: fixed lineup, generic opponent style, random scores, no physical venue effects added, no calibration acceptance."}},null,2));
