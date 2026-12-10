@@ -602,19 +602,33 @@ stage("16. Kampplan");
     matchdayEngine.includes("const playedByClock = timeline.length > 0")
       && /playedByClock \? num\(session\.score\?\.for\)/.test(matchdayEngine)
   );
-  // Kontroller avspark og begge veier videre fra et managergrep separat.
-  // Avspark kan bruke den oppdaterte sesjonen etter et eksplisitt markeringsvalg.
-  // Kallstedene alene er ikke nok: motor-API-ene må også være importert.
-  const kickoffBody = app.match(/^function startMatchdayKickoff\(\) \{[\s\S]*?^\}/m)?.[0] || "";
-  const decisionBody = app.match(/^function chooseMatchdayDecision\([^\n]*\) \{[\s\S]*?^\}/m)?.[0] || "";
-  const originalKickoff = /session\.phase\s*=\s*"event_1";[\s\S]*?state\.matchday\.session\s*=\s*advanceMatchClock\(session\)/.test(kickoffBody);
-  const committedKickoff = /const kickoffSession\s*=\s*state\.matchday\.session;[\s\S]*?kickoffSession\.phase\s*=\s*"event_1";[\s\S]*?state\.matchday\.session\s*=\s*advanceMatchClock\(kickoffSession\)/.test(kickoffBody);
+  // Kallstedene ALENE er ikke nok: `advanceMatchClock(session)` sto tre steder
+  // i app.js uten at funksjonen var importert. Modulen parset fint, men kallet
+  // kastet ReferenceError i nettleseren og kampen startet aldri. Krev derfor at
+  // hver motor-API app.js bruker faktisk er importert.
+  const clockApi = importedNames.has("advanceMatchClockBlock") ? "advanceMatchClockBlock" : "advanceMatchClock";
+  const kickoffBody = app.slice(app.indexOf("function startMatchdayKickoff()"),app.indexOf("function managerChoiceScope()"));
+  const choiceBody = app.slice(app.indexOf("function chooseMatchdayDecision("),app.indexOf("// Norske etiketter og kort tekst for kampkonsekvenser"));
+  const clockCall = new RegExp("\\b"+clockApi+"\\(");
   check(
     "klokka går ved avspark og etter hvert grep",
-    (originalKickoff || committedKickoff) &&
-      (decisionBody.match(/session\s*=\s*advanceMatchClock\(session\)/g) || []).length >= 2
+    clockCall.test(kickoffBody) &&
+      (choiceBody.match(new RegExp("\\b"+clockApi+"\\(","g")) || []).length >= 2 &&
+      (clockApi!=="advanceMatchClockBlock" || (
+        matchdayEngine.includes("export function advanceMatchClockBlock") &&
+        matchdayEngine.includes("return advanceMatchClock(session)") &&
+        choiceBody.includes('phase:"final_playback"') &&
+        choiceBody.includes("validateFineClockSave(final)") &&
+        choiceBody.includes("commitCompletedMatchday(session)")
+      ))
   );
-  ["advanceMatchClock", "applyMatchPlanChange", "applyOpponentAdaptation"].forEach((name) => {
+  check("individuell markering registreres først når avsparkblokken er gyldig",
+    kickoffBody.includes("commitIndividualMarkingChoice(session,currentChoiceRegister(),-1") &&
+    kickoffBody.indexOf("if(committed)saveChoiceRegister(committed.register)") > kickoffBody.indexOf("!validateFineClockSave(state.matchday.session)") &&
+    choiceBody.includes("commitIndividualMarkingChoice(session,updated,eventIndex,standing)") &&
+    choiceBody.includes("if(fineClock)stagedRegister=learned;else saveChoiceRegister(learned)") &&
+    choiceBody.includes("commitLearning()"));
+  [clockApi, "applyMatchPlanChange", "applyOpponentAdaptation"].forEach((name) => {
     check(`${name} er importert i app.js`, importedNames.has(name));
   });
   check(
