@@ -342,9 +342,15 @@
       "candidatePositions": [
         "LB"
       ],
-      "candidateStrengths": [],
+      "candidateStrengths": [
+        "work_rate",
+        "game_reading",
+        "composure"
+      ],
       "kind": "club_position",
-      "note": "Club explicitly identifies left-back. No skill inferred from injuries, debut goal or rehabilitation."
+      "note": "Hassan El Fakiri explicitly praises effort, intelligence and calm on the ball. Historical academy assessment, not current senior rating; 2026 contract confirms left-back identity.",
+      "strengthSource": "https://www.brann.no/nyheter/har-signert-proffkontrakt-med-brann-",
+      "strengthPeriod": "2021-12-07 (academy coach)"
     },
     {
       "number": 21,
@@ -457,9 +463,15 @@
       "candidatePositions": [
         "CB"
       ],
-      "candidateStrengths": [],
+      "candidateStrengths": [
+        "pace",
+        "strength",
+        "duels"
+      ],
       "kind": "club_position",
-      "note": "Official transfer confirmation names centre-back and verifies identity; no specific strength assessment found."
+      "note": "Named football editorial directly describes speed, strength and duel power. Qualitative independent opinion, not measured senior ratings.",
+      "strengthSource": "https://rabonapod.no/2026/03/11/klubbguiden-2026-brann/",
+      "strengthPeriod": "2026-03-11 editorial season preview"
     },
     {
       "number": 36,
@@ -470,7 +482,8 @@
       ],
       "candidateStrengths": [],
       "kind": "club_position",
-      "note": "NFF and club confirm goalkeeper and reserve-team participation; no comparative senior ability claim."
+      "note": "NFF and club confirm goalkeeper and reserve-team participation; no comparative senior ability claim.",
+      "secondPassNote": "Brann senior profile has 0 first-team minutes; reserve team 1620 minutes in 2026. No verified trait assessment."
     },
     {
       "number": 10,
@@ -481,7 +494,8 @@
       ],
       "candidateStrengths": [],
       "kind": "club_position",
-      "note": "Sporting director confirms offensive versatility; November Sint-Truiden lineup confirms right central midfield. Precise alternative positions and individual skill evidence needed; goals alone insufficient."
+      "note": "Sporting director confirms offensive versatility; November Sint-Truiden lineup confirms right central midfield. Precise alternative positions and individual skill evidence needed; goals alone insufficient.",
+      "secondPassNote": "ScoutingStats model labels finishing and creativity but its sample and algorithm cannot serve as direct source. Keep unverified; 10 league goals in 1669 minutes is outcome, not finishing precision."
     }
   ],
   "notes": [
@@ -495,9 +509,11 @@
   "evidenceCoverage": {
     "unresolvedIdentityCandidates": 13,
     "withPositionEvidence": 13,
-    "withProvisionalStrengths": 9,
-    "skillClaims": 13,
-    "note": "All 13 have source research; no trait fabricated where sources lack specificity."
+    "withProvisionalStrengths": 11,
+    "skillClaims": 19,
+    "note": "All 13 have source research; no trait fabricated where sources lack specificity.",
+    "researched": 13,
+    "withCandidateStrengths": 11
   },
   "existingPlayerEvidence": [
     {
@@ -544,12 +560,18 @@
       "number": 2,
       "source": "https://www.brann.no/nyheter/leo-cornic-klar-for-brann",
       "period": "2026-08-29",
-      "candidateStrengths": [],
+      "candidateStrengths": [
+        "pace",
+        "teamwork",
+        "game_reading"
+      ],
       "candidatePositions": [
         "RB"
       ],
       "kind": "club_affiliation_and_position",
-      "note": "Official signing through 2030 and right-back identity confirmed; broad offensive style alone not mapped to a specific trait."
+      "note": "NFF player interview directly names speed, team orientation and football understanding. Historical self-report; 2026 Brann signing verifies affiliation. Do not infer crossing ability from preference.",
+      "strengthSource": "https://www.fotball.no/landslag/norge-gutter-17/2018/presentasjon-av-g17-landslagets-em-tropp/",
+      "strengthPeriod": "2018 G17 self-report"
     },
     {
       "catalogueId": "niklas_castro",
@@ -620,7 +642,8 @@
         "CM"
       ],
       "kind": "club_role_assessment",
-      "note": "Sporting director confirms versatility; all defensive positions, holding midfielder and central midfielder explicitly described. Do not mistake versatility for a technical skill. Natural/usable hierarchy needs review."
+      "note": "Sporting director confirms versatility; all defensive positions, holding midfielder and central midfielder explicitly described. Do not mistake versatility for a technical skill. Natural/usable hierarchy needs review.",
+      "secondPassNote": "Eliteserienstat reports 89% passing and 78/128 duels across 2026 competitions; without comparable role baseline leave specific strength empty. Verified role versatility retained."
     },
     {
       "catalogueId": "sakarias_opsahl",
@@ -691,12 +714,12 @@
   ],
   "existingPlayerEvidenceCoverage": {
     "researched": 14,
-    "withCandidateStrengths": 12,
-    "skillClaims": 21
+    "withCandidateStrengths": 13,
+    "skillClaims": 24
   },
   "totalEvidenceCoverage": {
     "researched": 27,
-    "withCandidateStrengths": 21,
-    "skillClaims": 34
+    "withCandidateStrengths": 24,
+    "skillClaims": 43
   }
 }
