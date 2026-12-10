@@ -19,7 +19,7 @@ import { createMatchFlowSnapshot } from "./ui/manager-shell-view.js";
 import { createClubIdentityView, renderClubIdentity } from "./ui/manager-club-identity.js";
 import { getTrainingWorkspaceTarget, syncTrainingWorkspace } from "./ui/training-workspace-view.js";
 import { compactPlayerName, describeTacticalFit } from "./ui/manager-lineup-presentation.js";
-import { visibleMatchLog, visibleMatchScore, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
 import { createOfficeSceneModel, renderOfficeCommand } from "./ui/manager-office-presentation.js";
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
@@ -11755,7 +11755,7 @@ function renderMatchLive() {
   }
   const summary = document.querySelector(".match-plan-switcher > summary");
   if (summary) {
-    const planId = session.activePlanSnapshot?.id || session.selectedTacticId;
+    const planId = visibleMatchPlanState(session).planId;
     const plan = state.tactics.find((entry) => entry.id === planId);
     summary.textContent = `Kampplan: ${plan?.name || "ikke valgt"} · ${matchPlanStanding(session)}`;
   }
@@ -11815,13 +11815,14 @@ function appendMatchScoreboard(parent, session) {
   }
 
   parent.append(board);
-  const latestPlan = Array.isArray(session.planChanges) ? session.planChanges.at(-1) : null;
+  const visiblePlan = visibleMatchPlanState(session);
+  const latestPlan = visiblePlan.latestChange;
   const trigger = latestPlan?.trigger;
   const observedSegment = trigger?.observedSegments?.at(-1);
   const observedEnd = timeline[observedSegment]?.range?.to;
   if (trigger?.basis === "repeated_league_build_up_losses" &&
       Number.isFinite(observedEnd) && live >= observedEnd &&
-      latestPlan.toPlanId === session.activePlanSnapshot?.id) {
+      latestPlan.toPlanId === (session.matchClockVersion===2?visiblePlan.planId:session.activePlanSnapshot?.id)) {
     const notice = document.createElement("aside");
     notice.className = "matchday-latest-decision matchday-decision-entry is-neutral";
     notice.setAttribute("aria-label", "Automatisk kampplanbytte");
@@ -12153,7 +12154,7 @@ function appendMatchPlanSwitcher(card, session, periodSeen = false) {
   const plans = Array.isArray(state.tactics) ? state.tactics : [];
   if (!plans.length) return;
 
-  const currentId = session.activePlanSnapshot?.id || session.selectedTacticId || null;
+  const currentId = visibleMatchPlanState(session).planId;
   const currentPlan = plans.find((plan) => plan.id === currentId) || null;
 
   const wrap = document.createElement("details");
@@ -12164,6 +12165,17 @@ function appendMatchPlanSwitcher(card, session, periodSeen = false) {
   const standing = matchPlanStanding(session);
   summary.textContent = `Kampplan: ${currentPlan?.name || "ikke valgt"} · ${standing}`;
   wrap.append(summary);
+  // The fine clock's internal engine can be several minutes ahead.
+  // Do not expose its final matchup, plan options or tactical story until
+  // the next decision boundary is visible. Legacy mode is unchanged.
+  if(session.matchClockVersion===2 && session.phase!=="pre_match" && !periodSeen) {
+    const waiting=document.createElement("p");
+    waiting.className="muted-text";
+    waiting.textContent="Kampplanen oppdateres underveis. Full taktikkvurdering og valg er tilgjengelig ved neste managerpause.";
+    wrap.append(waiting);
+    card.append(wrap);
+    return;
+  }
 
   const lead = document.createElement("p");
   lead.className = "muted-text match-plan-lead";
