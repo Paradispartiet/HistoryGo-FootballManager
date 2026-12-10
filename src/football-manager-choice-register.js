@@ -1,3 +1,5 @@
+import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
+import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions } from "./football-individual-marking.js";
 // Preferences are manager choices, not player skill or extra match effects.
 const valid = v => typeof v === "string" && v.trim().length > 0;
 const standings = ["leading","level","behind"];
@@ -121,4 +123,63 @@ export function trainingFocusChoiceEvent(context,focuses) {
   return {id:"training_focus:"+JSON.stringify([formationId,planId,opponent.homeAway,
     [...new Set(styles)].sort(),programId||null,weakness||null,fatigueBand]),
     title:"Ukens treningsfokus",options};
+}
+
+/** First named-marking pilot: only the modelled 4-3-3 central striker,
+ * man-oriented defence and two source-backed eligible centre-backs.
+ * Before kickoff and at a visible manager pause, not during playback.
+ */
+export function individualMarkingChoiceEvent(session,index) {
+  const identity=readOpponentFixtureIdentity(session);
+  const plan=session?.activePlanSnapshot||session?.tacticSnapshot;
+  const formation=session?.selectedFormationId,styles=session?.opponent?.matchupStyles;
+  const phaseId=index===-1&&session?.phase==="pre_match"?"kickoff":
+    Number.isInteger(index)&&index>=0&&session?.phase==="event_"+(index+1)?session.events?.[index]?.id:null;
+  if(!identity||identity.formationId!=="4-3-3"||session.markingSystem!=="man_oriented"||
+    session.causalRunMarkingSystemVersion!==1||session.opponent?.tacticalBehaviour?.attackingRunPattern!=="coordinated_433_breakthrough"||
+    ["defensiveLineCue","runnerHandoffCue","sideShiftCue","markingSystemCue"].some(k=>session.opponent.tacticalBehaviour[k]!=null)||
+    !valid(phaseId)||!valid(plan?.id)||!["low","medium_low","medium","medium_high","high"].includes(plan.defensiveLine)||
+    !valid(formation)||!Array.isArray(styles)||!styles.length||!styles.every(valid))return null;
+  const target=identity.lineup.find(p=>p.position==="ST"&&p.slotId==="st");
+  const own=session.lineupSnapshot;
+  if(!target||!Array.isArray(own)||own.length<10||own.length>11||
+    own.some(p=>!valid(p?.playerId)||!valid(p.roleId)||p.matchFitKnown!==true||!Number.isFinite(p.matchScore)||p.matchScore<0||p.matchScore>100)||
+    new Set(own.map(p=>p.playerId)).size!==own.length)return null;
+  const best=(positions,n=1)=>own.filter(p=>positions.includes(p.position))
+    .sort((a,b)=>b.matchScore-a.matchScore||a.playerId.localeCompare(b.playerId)).slice(0,n);
+  const backs=best(["CB"],2),screen=best(["DM","CM"]),left=best(["LB","LWB"]),right=best(["RB","RWB"]);
+  if(backs.length!==2||!screen.length||!left.length||!right.length||
+    [...backs,...screen,...left,...right].some(p=>p.matchScore<55)||
+    !backs.every(p=>p.sourcedDefensiveReactionSkills?.includes("marking"))||
+    screen[0].position!=="DM"||screen[0].roleId!=="balancing_six"||
+    left[0].roleId!=="support_fullback"||right[0].roleId!=="support_fullback")return null;
+  const options=individualMarkingOptions(session).markers.filter(p=>backs.some(b=>b.playerId===p.playerId))
+    .map(p=>({id:p.playerId,label:p.name}));
+  if(options.length!==2)return null;
+  const unit=[...backs,...screen,...left,...right].map(p=>[p.playerId,p.slotId,p.roleId,p.position,Math.floor(p.matchScore/5)]).sort((a,b)=>a[0].localeCompare(b[0]));
+  return {id:"individual_marking:"+JSON.stringify([phaseId,identity.clubId,identity.homeAway,formation,plan.id,
+    session.markingSystem,target.playerId,target.slotId,[...new Set(styles)].sort(),unit]),
+    title:"Individuell markering · "+target.name,options,targetId:target.playerId,targetName:target.name};
+}
+export function stageIndividualMarkingChoice(session,register,index,standing,markerId,savedKey=null) {
+  const event=individualMarkingChoiceEvent(session,index);
+  if(!event||!event.options.some(o=>o.id===markerId))return session;
+  const action=choiceDecision(register,event,standing);
+  if(!action.key||(savedKey&&(action.mode!=="automatic"||action.key!==savedKey||action.optionId!==markerId)))return session;
+  const next=applyIndividualMarking(session,{markerId,targetId:event.targetId});
+  const assignment=activeIndividualMarking(next);
+  if(assignment?.marker.playerId!==markerId||assignment.target.playerId!==event.targetId)return session;
+  return {...next,managerIndividualMarkingPreference:{index,standing,key:action.key,markerId,targetId:event.targetId,automatic:Boolean(savedKey)}};
+}
+export function commitIndividualMarkingChoice(session,register,index,standing) {
+  const pending=session?.managerIndividualMarkingPreference;
+  if(!pending)return {session,register};
+  const {managerIndividualMarkingPreference:discarded,...clean}=session;
+  const event=individualMarkingChoiceEvent(clean,index),active=activeIndividualMarking(clean);
+  if(!event||pending.index!==index||pending.standing!==standing||choiceKey(event,standing)!==pending.key||
+    active?.marker.playerId!==pending.markerId||active?.target.playerId!==pending.targetId||event.targetId!==pending.targetId)
+    return {session:clean,register};
+  const updated=recordChoice(register,{event,standing,optionId:pending.markerId,matchId:clean.id,
+    eventIndex:index===-1?0:index,domain:index===-1?"individual_marking:kickoff":"individual_marking",automatic:pending.automatic===true});
+  return {session:clean,register:updated};
 }

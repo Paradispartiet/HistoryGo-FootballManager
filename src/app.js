@@ -1,4 +1,5 @@
-import { discardInvalidIndividualMarking } from "./football-individual-marking.js";
+import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
+import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "./football-manager-choice-register.js";
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { validateFineClockSave } from "./football-match-clock-save.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
@@ -4587,7 +4588,9 @@ function startMatchdayKickoff() {
     return;
   }
 
-  const pilot=prepareFineClockPilot(session);
+  const committed=isLeagueModeActive()
+    ?commitIndividualMarkingChoice(session,currentChoiceRegister(),-1,"level"):null;
+  const pilot=prepareFineClockPilot(committed?.session??session);
   const kickoff={...pilot,phase:"event_1"};
   const played=advanceMatchClockBlock(kickoff);
   // A rejected fine-clock block must not advance the saved phase.
@@ -4597,6 +4600,8 @@ function startMatchdayKickoff() {
     state.matchday.session=session;
     return;
   }
+  // Commit learning only after the kickoff block has been accepted.
+  if(committed)saveChoiceRegister(committed.register);
   saveMatchdayState();
   renderApp();
   startMatchLive();
@@ -4702,11 +4707,12 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   // Apply a learned optional plan only when advancing from the visible pause.
   // A manual or engine-triggered plan change in this phase always wins.
   const originalMarkingContext=register?markingPreferenceContext(session,eventIndex):null;
+  const pendingIndividual=Boolean(register&&session.managerIndividualMarkingPreference?.index===eventIndex&&activeIndividualMarking(session));
   let planPreference=null;
   if(register){
     const pending=pendingPlanPreference(session,eventIndex);
     if(pending)planPreference={...pending,automatic:false};
-    else if(!(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
+    else if(!pendingIndividual&&!(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
       const context=planPreferenceContext(session,eventIndex);
       const learned=context?choiceDecision(register,context,standing):null;
       if(learned?.mode==="automatic"){
@@ -4724,7 +4730,7 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
     const pending=pendingMarkingPreference(session,eventIndex);
     const context=markingPreferenceContext(session,eventIndex);
     if(pending)markingPreference={...pending,automatic:false};
-    else if(context&&context.id===originalMarkingContext?.id&&
+    else if(!pendingIndividual&&context&&context.id===originalMarkingContext?.id&&
       !(session.markingSystemChanges||[]).some(c=>c.afterSegments===session.timeline.length)&&
       !(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
       const learned=choiceDecision(register,context,standing);
@@ -4769,7 +4775,9 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
         if(fineClock)stagedMarking=session.markingSystem;else state.selectedMarkingSystem=session.markingSystem;
       }
     }
-    const learned=recordChoice(updated,{event,standing,optionId,matchId:session.id,eventIndex,automatic});
+    const committed=commitIndividualMarkingChoice(session,updated,eventIndex,standing);
+    session=committed.session;
+    const learned=recordChoice(committed.register,{event,standing,optionId,matchId:session.id,eventIndex,automatic});
     if(fineClock)stagedRegister=learned;else saveChoiceRegister(learned);
   }
   if(session.managerPlanPreference||session.managerMarkingPreference) {
@@ -12288,6 +12296,69 @@ function appendMatchMarkingControl(parent, session) {
     field.append(note,keep);
   }
   parent.append(field);
+  appendIndividualMarkingControl(parent,session);
+}
+function individualMarkingPreferenceContext(session) {
+  if(!isLeagueModeActive()||!session)return null;
+  const index=session.phase==="pre_match"?-1:getSessionEventIndex(session);
+  if(index===null||index!==-1&&(!Number.isFinite(session.liveMinute)||session.liveMinute<currentPeriodEndMinute(session)))return null;
+  const event=individualMarkingChoiceEvent(session,index);
+  return event?{event,index,standing:index===-1?"level":visibleMatchGameState(session).state}:null;
+}
+function appendIndividualMarkingControl(parent,session) {
+  const context=individualMarkingPreferenceContext(session);
+  if(!context)return;
+  const {event,index,standing}=context;
+  const selected=activeIndividualMarking(session);
+  const action=choiceDecision(currentChoiceRegister(),event,standing);
+  const panel=document.createElement("fieldset");panel.className="pitch-control-field";
+  panel.dataset.individualMarking="true";
+  const legend=document.createElement("legend");legend.textContent="Individuell markering";
+  const note=document.createElement("p");note.className="muted-text";
+  note.textContent="Simulert motstanderspiss: "+event.targetName+". Velg én stopper; de øvrige spillerne sikrer rom. Bare den avgrensede gjennombruddsfasen påvirkes. Oppgaven kan forsvinne ved plan- eller spillerbytte.";
+  panel.append(legend,note);
+  const submit=(markerId,savedKey=null)=>{
+    const live=state.matchday?.session;
+    const fresh=individualMarkingPreferenceContext(live);
+    if(!fresh||live.id!==session.id||live.phase!==session.phase||fresh.event.id!==event.id||
+      fresh.index!==index||fresh.standing!==standing)return;
+    const next=stageIndividualMarkingChoice(live,currentChoiceRegister(),index,standing,markerId,savedKey);
+    if(next===live)return;
+    state.matchday.session=next;saveMatchdayState();renderApp();
+  };
+  for(const option of event.options){
+    const button=document.createElement("button");button.type="button";button.className="matchday-decision-button";
+    button.dataset.individualMarker=option.id;
+    const active=selected?.marker.playerId===option.id&&selected?.target.playerId===event.targetId;
+    button.setAttribute("aria-pressed",String(active));
+    button.textContent=active?"Behold "+option.label+" · husk valget":option.label+" markerer "+event.targetName;
+    button.addEventListener("click",()=>submit(option.id));panel.append(button);
+  }
+  if(action.mode==="automatic"&&!session.managerIndividualMarkingPreference){
+    const option=event.options.find(o=>o.id===action.optionId);
+    if(option){
+      const button=document.createElement("button");button.type="button";button.className="matchday-decision-button";
+      button.dataset.savedIndividualMarking="true";
+      button.textContent="Bruk lagret markør · "+option.label;
+      button.addEventListener("click",()=>submit(option.id,action.key));panel.append(button);
+    }
+  }
+  if(selected){
+    const clear=document.createElement("button");clear.type="button";clear.className="matchday-decision-button";
+    clear.textContent="Fjern individuell oppgave";
+    clear.addEventListener("click",()=>{
+      const live=state.matchday?.session,fresh=individualMarkingPreferenceContext(live);
+      if(!fresh||live.id!==session.id||live.phase!==session.phase||fresh.event.id!==event.id)return;
+      const {managerIndividualMarkingPreference:removed,...next}=applyIndividualMarking(live,{clear:true});
+      state.matchday.session=next;saveMatchdayState();renderApp();
+    });panel.append(clear);
+  }
+  if(session.managerIndividualMarkingPreference){
+    const pending=document.createElement("small");pending.className="muted-text";
+    pending.textContent="Valget registreres når kampen går videre, dersom oppgaven fortsatt er gyldig.";
+    panel.append(pending);
+  }
+  parent.append(panel);
 }
 function appendMatchPlanSwitcher(card, session, periodSeen = false) {
   const plans = Array.isArray(state.tactics) ? state.tactics : [];
