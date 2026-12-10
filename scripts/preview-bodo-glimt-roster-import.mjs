@@ -1,5 +1,6 @@
 // Read-only audit; no canonical mutations or fabricated ratings.
 import fs from "node:fs";
+import {adjustVenueXg,scoreFromUniform,seededMatchUniforms,sampleExperimentalScore} from "../src/football-experimental-score-policy.js";
 import {normalizeIndividualTrainingCatalogue,calculateIndividualCapacity,sanitizeIndividualAssignments,resolveIndividualTrainingWeek} from "../src/football-individual-training.js";
 import {normalizeWeaknessCatalogue,identifyPlayerWeaknesses,applyWeaknessTraining,weeklyWeaknessGrowth,getWeaknessProgress} from "../src/football-player-weaknesses.js";
 import {createCondition,applyWeeklyRecovery,applyIndividualTrainingEffects} from "../src/football-player-condition.js";
@@ -327,3 +328,75 @@ if(venueContrast.every(v=>v.xgForDelta===0&&v.xgAgainstDelta===0))blockers.push(
 if(old.loss===0)blockers.push("legacy score distribution rules out plausible defeats");
 if(!isSimulationReadyPlayer(byId.get("assan_sanyang")))blockers.push("Sanyang precise position unresolved");
 console.log(JSON.stringify({qualityDiagnostics:{legacyExample:old,poissonExample:alternative,legacyMoments:moments(legacyDistribution(1.94)),poissonMoments:moments(poissonDistribution(1.94)),sensitivity,rawIdentical,identicalProfiles,globalScale:{before:before.scaling,after:after.scaling,unrelatedProfilesChanged:changedOther.length},publicationBlockers:blockers,publicationBlocked:blockers.length>0,warning:"Diagnostic hypotheses only; production simulation and canonical scaling unchanged."}},null,2));
+
+// Exercise the reference-scale API through the same public attribute wrapper
+// used by the rest of the application. All baseline data remain intact.
+const reference=JSON.parse(JSON.stringify(before.scaling));
+const stable=derivePlayerAttributeIndex(structuredClone(trial),{catalogue,roles,referenceScaling:reference});
+assert.deepEqual(stable.scaling,before.scaling);
+assert.ok(Object.isFrozen(stable.scaling)&&Object.isFrozen(stable.scaling.classBand));
+assert.throws(()=>derivePlayerAttributeIndex([], {catalogue,roles,referenceScaling:{}}),RangeError);
+assert.throws(()=>derivePlayerAttributeIndex([], {catalogue,roles,referenceScaling:{...reference,high:reference.low}}),RangeError);
+assert.throws(()=>derivePlayerAttributeIndex([], {catalogue,roles,referenceScaling:{...reference,classBand:{low:90,high:75}}}),RangeError);
+let stableUnrelated=0, stableChangedPlayers=0;
+for(const p of baseline){
+  const changed=JSON.stringify(stable.profiles[p.id].values)!==JSON.stringify(before.profiles[p.id].values);
+  if(changed&&!touched.has(p.id))stableUnrelated++;
+  if(changed&&touched.has(p.id))stableChangedPlayers++;
+}
+assert.equal(stableUnrelated,0);
+for(const p of trial)assert.deepEqual(stable.profiles[p.id].values,fixed.get(p.id).values);
+const reversed=derivePlayerAttributeIndex(structuredClone(trial).reverse(),{catalogue,roles,referenceScaling:reference});
+for(const p of trial)assert.deepEqual(reversed.profiles[p.id].values,stable.profiles[p.id].values);
+assert.deepEqual(reference,before.scaling);
+console.log(JSON.stringify({stableScale:{reference,untouchedProfiles:baseline.length-(touched.size-newIdentities),unrelatedDriftWithoutReference:changedOther.length,unrelatedDriftWithReference:stableUnrelated,changedExistingGlimtProfiles:stableChangedPlayers,orderInvariant:true,defaultUnchanged:true}},null,2));
+
+// Evaluate a reproducible policy using exactly the previously calculated xG
+// matrix. No adjustment to player level, expected goals or historical scores
+// to force Glimt to match the real table.
+const example={for:1.94,against:.53};
+assert.deepEqual(adjustVenueXg(example),example);
+assert.deepEqual(adjustVenueXg(example,{venue:"neutral",edge:.2}),example);
+assert.deepEqual(seededMatchUniforms("glimt-test"),seededMatchUniforms("glimt-test"));
+assert.equal(scoreFromUniform(0,.999),0);
+assert.equal(scoreFromUniform(1,.1),0);
+assert.throws(()=>scoreFromUniform(-1,.5),RangeError);
+assert.throws(()=>scoreFromUniform(1,1),RangeError);
+assert.throws(()=>adjustVenueXg(example,{venue:"home",edge:.31}),RangeError);
+assert.throws(()=>adjustVenueXg(example,{venue:"unknown",edge:0}),RangeError);
+assert.throws(()=>sampleExperimentalScore(example),TypeError);
+for(const xg of [example,{for:0,against:0},{for:6,against:6},{for:0,against:.1}]){
+  for(const venue of ["home","away","neutral"]){
+    const adjusted=adjustVenueXg(xg,{venue,edge:.3});
+    assert.ok(adjusted.for>=0&&adjusted.against>=0&&adjusted.for<=6&&adjusted.against<=6);
+    assert.ok(Math.abs(adjusted.for+adjusted.against-xg.for-xg.against)<1e-9);
+  }
+}
+const trials=500;
+const policies=[0,.1,.2,.3].map(edge=>{
+  const seasons=[];
+  for(let n=0;n<trials;n++){
+    const agg={points:0,won:0,drawn:0,lost:0,gf:0,ga:0,homePoints:0,awayPoints:0,expectedGf:0,expectedGa:0};
+    for(const m of seasonMatches){
+      const result=sampleExperimentalScore(m.xg,{venue:m.venue,edge,seed:"glimt-season:"+n+":"+m.round});
+      const points=result.outcome==="win"?3:result.outcome==="draw"?1:0;
+      agg.points+=points;agg[m.venue==="home"?"homePoints":"awayPoints"]+=points;
+      agg[result.outcome==="win"?"won":result.outcome==="draw"?"drawn":"lost"]++;
+      agg.gf+=result.score.for;agg.ga+=result.score.against;
+      agg.expectedGf+=result.expectedGoals.for;agg.expectedGa+=result.expectedGoals.against;
+    }
+    assert.equal(agg.won+agg.drawn+agg.lost,30);
+    assert.equal(agg.points,3*agg.won+agg.drawn);
+    seasons.push(agg);
+  }
+  const mean=k=>seasons.reduce((sum,s)=>sum+s[k],0)/trials;
+  const points=seasons.map(s=>s.points).sort((a,b)=>a-b);
+  assert.ok(Math.abs(mean("gf")-mean("expectedGf"))<1);
+  assert.ok(Math.abs(mean("ga")-mean("expectedGa"))<1);
+  return {edge,trials,matches:trials*30,meanPoints:mean("points"),meanWins:mean("won"),meanDraws:mean("drawn"),meanLosses:mean("lost"),meanGf:mean("gf"),meanGa:mean("ga"),meanExpectedGf:mean("expectedGf"),meanExpectedGa:mean("expectedGa"),meanHomePPG:mean("homePoints")/15,meanAwayPPG:mean("awayPoints")/15,pointsP10:points[Math.floor(trials*.1)],pointsMedian:points[Math.floor(trials*.5)],pointsP90:points[Math.floor(trials*.9)],perfectSeasons:seasons.filter(s=>s.points===90).length};
+});
+assert.ok(policies.every(p=>p.meanLosses>0&&p.meanDraws>0&&p.pointsP90>p.pointsP10));
+assert.ok(policies[3].meanHomePPG>policies[3].meanAwayPPG);
+assert.ok(policies[3].meanHomePPG>=policies[0].meanHomePPG);
+assert.ok(policies[3].meanAwayPPG<=policies[0].meanAwayPPG);
+console.log(JSON.stringify({experimentalScorePolicy:{trialsPerPolicy:trials,policies,totalSimulatedMatches:trials*30*policies.length,warning:"Research policy, not a production score or venue calibration. Fixed xG inputs and common seeds; no season development feedback."}},null,2));
