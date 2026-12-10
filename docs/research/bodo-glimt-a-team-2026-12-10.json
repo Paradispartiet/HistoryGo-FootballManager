@@ -12,16 +12,21 @@
     "missingAffiliation": 5,
     "newIdentityCandidates": 5,
     "positionGroupDisagreements": 3,
-    "individualEvidenceRows": 9,
-    "proposedStrengthProfiles": 4,
-    "proposedStrengths": 6,
-    "canonicalPool": 89
+    "individualEvidenceRows": 20,
+    "proposedStrengthProfiles": 13,
+    "proposedStrengths": 22,
+    "canonicalPool": 89,
+    "newIdentityEvidence": 5,
+    "preciseNewPositions": 4
   },
   "scopeNotes": [
     "All 24 club-listed players matched by name or shirt number to NFF; Joel Mvuka/Joel Mugisha is an alias candidate requiring explicit identity review before import.",
     "NFF and club list different broad positions for Riisnæs, Määttä and Sanyang. Existing catalogue also differs for Evjen, Blomberg and August Mikkelsen; preserve natural positions pending role review.",
     "Historical affiliation is not present-day squad membership. Do not remove historical players or change stadium unlocks.",
-    "Self-reported skills and statistical candidates require review; no rating is inferred from position, height, age or goals."
+    "Self-reported skills and statistical candidates require review; no rating is inferred from position, height, age or goals.",
+    "2026-12-10 recheck: older cached club roster replaces Sanyang/Mvuka with Daniel Bassi/Mikkel Bro Hansen; retain later 24-player snapshot, not a live definitive roster. Explicitly track discrepancy.",
+    "For preview only, missing identities can be modeled with a common test classHeight; Sanyang has no precise position and must not count as simulation-ready.",
+    "Existing profile positions are not overwritten; role alternatives stay separate."
   ],
   "loanListed": [
     "Gift Sunday",
@@ -49,7 +54,20 @@
       "rawPositions": [],
       "rawStrengths": [],
       "candidateStrengths": [],
-      "evidence": null
+      "evidence": {
+        "source": "https://www.glimt.no/nyheter/faye-lund-blir-glimt-spiller--skal-jobbe-hver-dag",
+        "kind": "identity_only",
+        "claim": "Keeper, overgang fra Rosenborg i 2022. Tidligere utlån til Levanger, Mjøndalen og HamKam. Ikke grunnlag for keeperferdigheter.",
+        "strengths": []
+      },
+      "identityEvidence": {
+        "nationality": "Norge",
+        "birthDate": "1999-05-20",
+        "natural": [
+          "GK"
+        ],
+        "source": "https://www.glimt.no/lag/julian-rekdahl-faye-lund"
+      }
     },
     {
       "number": 12,
@@ -69,13 +87,23 @@
         "shot_stopping"
       ],
       "evidence": {
+        "source": "https://www.glimt.no/nyheter/det-er-ingen-enkle-kamper-i-champions-league",
+        "kind": "match_report",
+        "claim": "Klubbens tilbakeblikk på Dortmund-kampen 10. desember 2025 beskriver Haikins sterke redningsprestasjon under stort press. Statistisk kandidat beholdes separat.",
         "strengths": [
           "shot_stopping"
-        ],
-        "source": "https://www.fotmob.com/nb/players/625360/nikita-haikin",
-        "kind": "statistical_candidate",
-        "claim": "Positivt antall mål forhindret relativt til forventede mål på skudd på mål i 2026-utdraget (4,20). Kun kandidat til skuddredning; må gjennom separat kilde-/metodekontroll før import."
-      }
+        ]
+      },
+      "previousEvidence": [
+        {
+          "strengths": [
+            "shot_stopping"
+          ],
+          "source": "https://www.fotmob.com/nb/players/625360/nikita-haikin",
+          "kind": "statistical_candidate",
+          "claim": "Positivt antall mål forhindret relativt til forventede mål på skudd på mål i 2026-utdraget (4,20). Kun kandidat til skuddredning; må gjennom separat kilde-/metodekontroll før import."
+        }
+      ]
     },
     {
       "number": 45,
@@ -89,8 +117,26 @@
       "review": "identity_research_required",
       "rawPositions": [],
       "rawStrengths": [],
-      "candidateStrengths": [],
-      "evidence": null
+      "candidateStrengths": [
+        "shot_stopping"
+      ],
+      "evidence": {
+        "source": "https://www.glimt.no/nyheter/sjong-blir-en-del-av-a-laget--sett-opp-til-gutta-i-mange-ar",
+        "kind": "coach",
+        "claim": "Keepertrener Jonas Kolstad beskriver en naturlig evne til å stoppe baller. Ung keeper; ingen tallrating eller dokumentert A-lagsdebut.",
+        "strengths": [
+          "shot_stopping"
+        ]
+      },
+      "identityEvidence": {
+        "nationality": "Norge",
+        "birthDate": "2007-01-08",
+        "natural": [
+          "GK"
+        ],
+        "source": "https://www.glimt.no/lag/isak-sjong",
+        "academy": true
+      }
     },
     {
       "number": 2,
@@ -116,6 +162,15 @@
         "source": "https://www.glimt.no/nyheter/vilads-nielsen-klar-for-glimt",
         "kind": "self_report",
         "claim": "Ved signeringen i 2024 fremhevet spilleren korte og lange pasninger. Midtstopperrollen var uttrykkelig angitt. Ikke grunnlag for hodespill fra høyde alene."
+      },
+      "identityEvidence": {
+        "nationality": "Danmark",
+        "birthDate": "2005-01-29",
+        "natural": [
+          "CB"
+        ],
+        "source": "https://www.glimt.no/lag",
+        "positionSource": "https://www.glimt.no/nyheter/vilads-nielsen-klar-for-glimt"
       }
     },
     {
@@ -133,7 +188,12 @@
       ],
       "rawStrengths": [],
       "candidateStrengths": [],
-      "evidence": null
+      "evidence": {
+        "source": "https://statistikk.odd.no/kamper/9a7223f7-a662-42d4-b2ad-2b7c4fbabedd/678aeb4a-9420-472b-a07b-efe1cf627098",
+        "kind": "existing_source_claim",
+        "claim": "Eksisterende depth-register dokumenterer duellstyrke i Odd-perioden. Bevar eksisterende claim; ikke ny Glimt-spesifikk vurdering.",
+        "strengths": []
+      }
     },
     {
       "number": 5,
@@ -183,8 +243,19 @@
         "LB"
       ],
       "rawStrengths": [],
-      "candidateStrengths": [],
-      "evidence": null
+      "candidateStrengths": [
+        "ball_carrying",
+        "dribbling"
+      ],
+      "evidence": {
+        "source": "https://learning.coachesvoice.com/cv/kjetil-knutsen-tactics-bodo-glimt/",
+        "kind": "technical_observer",
+        "claim": "Analyse av Bjørkans fremdrift med ball, tiltrekking av forsvarere og etterfølgende pasning. Ikke en tallfestet ferdighetsvurdering.",
+        "strengths": [
+          "ball_carrying",
+          "dribbling"
+        ]
+      }
     },
     {
       "number": 20,
@@ -232,6 +303,12 @@
         "source": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
         "kind": "identity_only",
         "claim": "Permanent overgang i september 2026 fra Tijan Jaiteh Football Academy. Ingen presis sentral rolle eller ferdighet belagt."
+      },
+      "identityEvidence": {
+        "nationality": "Gambia",
+        "natural": [],
+        "source": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+        "positionUnresolved": true
       }
     },
     {
@@ -254,8 +331,19 @@
         "game_reading",
         "positioning"
       ],
-      "candidateStrengths": [],
-      "evidence": null
+      "candidateStrengths": [
+        "decisions",
+        "tempo_control"
+      ],
+      "evidence": {
+        "source": "https://www.uefa.com/uefaeuropaleague/news/0298-1d7f1e769197-ff3c8d7f204a-1000--uefa-europa-league-tactical-analysis-how-berg-set-the-tone/",
+        "kind": "technical_observer",
+        "claim": "UEFA-observatør Jalland beskriver Bergs posisjonsvalg, bevissthet om medspillere og gjennomspill i oppbyggingen. Eksisterende game_reading, positioning og passing_range beholdes; foreslå decisions og tempo_control som kandidater.",
+        "strengths": [
+          "decisions",
+          "tempo_control"
+        ]
+      }
     },
     {
       "number": 8,
@@ -298,7 +386,12 @@
       ],
       "rawStrengths": [],
       "candidateStrengths": [],
-      "evidence": null
+      "evidence": {
+        "source": "https://www.uefa.com/uefaeuropaleague/news/0298-1d7f1e769197-ff3c8d7f204a-1000--uefa-europa-league-tactical-analysis-how-berg-set-the-tone/",
+        "kind": "match_report",
+        "claim": "Saltnes avsluttet det dokumenterte oppbyggingsangrepet mot Lazio i april 2025. Én scoring alene gir ikke finishing; undersøk boksløp videre.",
+        "strengths": []
+      }
     },
     {
       "number": 16,
@@ -356,12 +449,43 @@
       "review": "identity_research_required",
       "rawPositions": [],
       "rawStrengths": [],
-      "candidateStrengths": [],
+      "candidateStrengths": [
+        "ball_carrying",
+        "game_reading"
+      ],
       "evidence": {
-        "strengths": [],
-        "source": "https://www.vif-fotball.no/nyheter/magnus-riisnaes-solgt-til-bodo-glimt",
-        "kind": "identity_only",
-        "claim": "Overgang fra Vålerenga i juli 2025; NFF grupperer ham som forsvarer, klubben som midtbanespiller. Eksakt rolle må avklares."
+        "source": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass",
+        "kind": "coach",
+        "claim": "Knutsen beskriver ballføring i fart og god fotballforståelse; spilleren oppgir høyreback og indreløper som foretrukne roller.",
+        "strengths": [
+          "ball_carrying",
+          "game_reading"
+        ]
+      },
+      "previousEvidence": [
+        {
+          "strengths": [],
+          "source": "https://www.vif-fotball.no/nyheter/magnus-riisnaes-solgt-til-bodo-glimt",
+          "kind": "identity_only",
+          "claim": "Overgang fra Vålerenga i juli 2025; NFF grupperer ham som forsvarer, klubben som midtbanespiller. Eksakt rolle må avklares."
+        }
+      ],
+      "roleReview": {
+        "natural": [
+          "RB",
+          "CM"
+        ],
+        "usable": [],
+        "source": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass"
+      },
+      "identityEvidence": {
+        "nationality": "Norge",
+        "birthDate": "2004-11-04",
+        "natural": [
+          "RB",
+          "CM"
+        ],
+        "source": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass"
       }
     },
     {
@@ -399,8 +523,19 @@
         "first_touch",
         "teamwork"
       ],
-      "candidateStrengths": [],
-      "evidence": null
+      "candidateStrengths": [
+        "one_vs_one",
+        "ball_carrying"
+      ],
+      "evidence": {
+        "source": "https://learning.coachesvoice.com/cv/kjetil-knutsen-tactics-bodo-glimt/",
+        "kind": "technical_observer",
+        "claim": "Navngitt blant kantspillere som fører ball mot backer i én-mot-én-situasjoner og kombinerer med støtte. Tidligere Glimt-periode.",
+        "strengths": [
+          "one_vs_one",
+          "ball_carrying"
+        ]
+      }
     },
     {
       "number": 10,
@@ -420,8 +555,19 @@
         "first_touch",
         "finishing"
       ],
-      "candidateStrengths": [],
-      "evidence": null
+      "candidateStrengths": [
+        "one_vs_one",
+        "dribbling"
+      ],
+      "evidence": {
+        "source": "https://learning.coachesvoice.com/cv/kjetil-knutsen-tactics-bodo-glimt/",
+        "kind": "technical_observer",
+        "claim": "Navngitt blant kantspillere som utfordrer backer med ball og kombinerer med støtte. Ikke numerisk dribleverdi.",
+        "strengths": [
+          "one_vs_one",
+          "dribbling"
+        ]
+      }
     },
     {
       "number": 11,
@@ -440,8 +586,28 @@
         "teamwork",
         "overlapping_runs"
       ],
-      "candidateStrengths": [],
-      "evidence": null
+      "candidateStrengths": [
+        "pressing"
+      ],
+      "evidence": {
+        "source": "https://www.glimt.no/nyheter/ole-didrik-blomberg-klar-for-glimt--spent-og-glad",
+        "kind": "self_report",
+        "claim": "Ved overgangen fra Brann omtalt som kantspiller; beskriver egen styrke i press og gjenvinning. Behold tidligere backposisjon, vurder kantrolle separat.",
+        "strengths": [
+          "pressing"
+        ]
+      },
+      "roleReview": {
+        "natural": [
+          "RB"
+        ],
+        "usable": [
+          "RW",
+          "LW"
+        ],
+        "source": "https://www.glimt.no/nyheter/ole-didrik-blomberg-klar-for-glimt--spent-og-glad",
+        "review": "Flankene er ikke særskilt dokumentert; begge er prøveposisjoner."
+      }
     },
     {
       "number": 17,
@@ -457,12 +623,36 @@
         "RW"
       ],
       "rawStrengths": [],
-      "candidateStrengths": [],
+      "candidateStrengths": [
+        "runs_behind",
+        "combination_play"
+      ],
       "evidence": {
-        "strengths": [],
-        "source": "https://www.fcm.dk/nyheder/ola-brynhildsen-solgt-til-bodoe-glimt/",
-        "kind": "identity_only",
-        "claim": "Permanent overgang i mars 2026 bekreftet av avgivende klubb."
+        "source": "https://www.glimt.no/nyheter/notorisk-malscorer-blir-glimt-spiller--foler-meg-privilegert",
+        "kind": "self_report",
+        "claim": "Spilleren beskriver direkte spill, bakromsløp og kombinasjoner med medspillere. Ikke automatisk fart eller finishing.",
+        "strengths": [
+          "runs_behind",
+          "combination_play"
+        ]
+      },
+      "previousEvidence": [
+        {
+          "strengths": [],
+          "source": "https://www.fcm.dk/nyheder/ola-brynhildsen-solgt-til-bodoe-glimt/",
+          "kind": "identity_only",
+          "claim": "Permanent overgang i mars 2026 bekreftet av avgivende klubb."
+        }
+      ],
+      "roleReview": {
+        "natural": [
+          "RW"
+        ],
+        "usable": [
+          "ST",
+          "LW"
+        ],
+        "source": "https://www.glimt.no/nyheter/dagen-for-dagen-vet-hva-jeg-er-god-for"
       }
     },
     {
@@ -482,8 +672,19 @@
         "finishing",
         "box_finishing"
       ],
-      "candidateStrengths": [],
-      "evidence": null
+      "candidateStrengths": [
+        "duels",
+        "hold_up_play"
+      ],
+      "evidence": {
+        "source": "https://www.aftenposten.no/sport/i/43x5rg/glimt-helt-helmersen-en-gang-var-det-rart-aa-tenke-paa",
+        "kind": "match_report",
+        "claim": "Mot NEC i august 2026 omtales godt oppbyggingsspill, sju av ti vunne luftdueller og evne til å spille ballen videre under press. Enkeltkamp: foreløpige kandidater.",
+        "strengths": [
+          "duels",
+          "hold_up_play"
+        ]
+      }
     },
     {
       "number": 25,
@@ -500,7 +701,22 @@
       ],
       "rawStrengths": [],
       "candidateStrengths": [],
-      "evidence": null
+      "evidence": {
+        "source": "https://www.glimt.no/nyheter/isak-forlenger-kontrakten-med-glimt-glad-og-stolt",
+        "kind": "role_only",
+        "claim": "Klubbintervju september 2026: tidligere mest kant, de siste månedene mest drillet som venstreback. Ingen ferdighetsverdi utledet.",
+        "strengths": []
+      },
+      "roleReview": {
+        "natural": [
+          "LB"
+        ],
+        "usable": [
+          "LW"
+        ],
+        "source": "https://www.glimt.no/nyheter/isak-forlenger-kontrakten-med-glimt-glad-og-stolt",
+        "review": "Kantens side er prøveposisjon."
+      }
     },
     {
       "number": 94,
