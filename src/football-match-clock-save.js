@@ -13,12 +13,12 @@ export function validateFineClockSave(session) {
   const schedule=buildMatchClockSchedule(session.events.length,2);
   if(!schedule||session.events.some(e=>!e||typeof e.id!=="string"))return false;
   const phase=session.phase;
-  const index=phase==="pre_match"?-1:["event_1","event_2","event_3"].indexOf(phase);
+  const index=phase==="pre_match"?-1:["event_1","event_2","event_3","final_playback"].indexOf(phase);
   if(index===-1&&phase!=="pre_match")return false;
-  const expectedCount=[0,4,9,14][index+1];
+  const expectedCount=[0,4,9,14,18][index+1];
   if(session.timeline.length!==expectedCount||session.decisions.length!==Math.max(0,index))return false;
   const end=expectedCount?schedule[expectedCount-1].range.to:0;
-  const start=index>0?[20,45][index-1]:0;
+  const start=index>0?[20,45,70][index-1]:0;
   if(session.liveMinute<start||session.liveMinute>end)return false;
   const score={for:0,against:0};
   const specialist=session.fineClockSpecialistsVersion===1;
