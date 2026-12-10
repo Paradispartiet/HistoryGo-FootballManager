@@ -1,5 +1,7 @@
 // Read-only audit; no canonical mutations or fabricated ratings.
 import fs from "node:fs";
+import {calculateTeamFit} from "../src/football-team-fit-engine.js";
+import {simulateMatchday,OPPONENT_PROFILES} from "../src/football-matchday-engine.js";
 import assert from "node:assert/strict";
 import {normalizeAttributeCatalogue,derivePlayerAttributeIndex,derivePlayerAttributes} from "../src/football-player-attributes.js";
 import {listClubPoolPlayers,isSimulationReadyPlayer} from "../src/football-club-squad.js";
@@ -97,3 +99,56 @@ for(const p of current){
 }
 const identicalProfiles=[...signatures.values()].filter(ids=>ids.length>1);
 console.log(JSON.stringify({mode:"read-only full identity rehearsal",canonicalWrites:0,roster:24,existingIdentities:touched.size-newIdentities,newIdentities,unresolvedPositions:1,simulationReadyRoster:23,affiliationAdds:adds,poolBefore:club.playerPoolSize,poolAfter:pool().length,playablePoolAfter:pool().filter(isSimulationReadyPlayer).length,skillProfiles,skillTokens,identicalProfiles,unrelatedGlobalScaleChanges:changedOther.length,publicationBlocked:true},null,2));
+
+// Explicit tactical rehearsal, not a historical result reconstruction.
+// Only the test copies gain role alternatives. No new strengths or numeric
+// overrides are introduced here, and no game output is persisted.
+const formation=read("data/football_formations.json").formations.find(f=>f.id==="4-3-3");
+const tactics=read("data/football_tactics.json").tactics;
+const matchPlayers=current.map(p=>{
+  const row=research.players.find(r=>(r.catalogueId||r.candidateId)===p.id);
+  return {...structuredClone(p),usablePositions:[...new Set([...p.usablePositions,...(row.roleReview?.usable||[])])],attributes:fixed.get(p.id)};
+});
+const matchById=new Map(matchPlayers.map(p=>[p.id,p]));
+const slots={
+  gk:["nikita_haikin","line_keeper"],
+  lb:["fredrik_andre_bjorkan","overlapping_fullback"],
+  lcb:["haitam_aleesami","ball_playing_centre_back"],
+  rcb:["odin_bjortuft","duel_centre_back"],
+  rb:["fredrik_sjovold","inverted_fullback"],
+  dm:["patrick_berg","balancing_six"],
+  lcm:["sondre_fet","box_to_box"],
+  rcm:["sondre_auklend","pressing_midfielder"],
+  lw:["jens_petter_hauge","wide_dribbler"],
+  st:["ola_brynhildsen","channel_runner"],
+  rw:["ole_didrik_blomberg","wide_dribbler"]
+};
+const opponent=OPPONENT_PROFILES.find(p=>p.id==="high_press_opponent");
+assert.ok(formation?.slots?.length===11&&opponent);
+function scenario(label,tacticId,striker,roleId){
+  const pairs={...slots,st:[striker,roleId]};
+  const lineup=Object.fromEntries(Object.entries(pairs).map(([slotId,[playerId,roleId]])=>[slotId,{playerId,roleId}]));
+  assert.equal(new Set(Object.values(lineup).map(p=>p.playerId)).size,11);
+  for(const slot of formation.slots){
+    const assignment=lineup[slot.slotId];
+    const player=matchById.get(assignment.playerId);
+    const role=roles.find(r=>r.id===assignment.roleId);
+    assert.ok(player&&role?.validPositions.includes(slot.position),slot.slotId+" invalid role or identity");
+    assert.ok([...player.naturalPositions,...player.usablePositions].includes(slot.position),slot.slotId+" position not in trial review");
+  }
+  const tactic=tactics.find(t=>t.id===tacticId);
+  assert.ok(tactic);
+  const teamFit=calculateTeamFit({lineup,formation,tactic,players:matchPlayers,roles});
+  assert.equal(teamFit.completeCount,11);
+  const outcome=simulateMatchday({teamFit,formation,tactic,opponent,activeClassifications:[]});
+  assert.ok(Number.isFinite(outcome.expectedGoals.for)&&Number.isFinite(outcome.expectedGoals.against));
+  return {label,tacticId,striker,roleId,teamScore:teamFit.teamScore,metrics:teamFit.metrics,xg:outcome.expectedGoals};
+}
+const scenarios=[
+  scenario("Brynhildsen same role control","patient_build_up","ola_brynhildsen","channel_runner"),
+  scenario("Helmersen same role control","patient_build_up","andreas_helmersen","channel_runner"),
+  scenario("Helmersen alternative role","patient_build_up","andreas_helmersen","target_striker"),
+  scenario("Glimt wide alternative","wide_fast_433","andreas_helmersen","target_striker"),
+  scenario("Glimt pressing alternative","counter_press_recovery","ola_brynhildsen","channel_runner")
+];
+console.log(JSON.stringify({tacticalRehearsal:scenarios,interpretation:"Candidate-role sensitivity only, not calibrated match prediction or approval"},null,2));
