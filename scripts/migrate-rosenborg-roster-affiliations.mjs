@@ -4,6 +4,7 @@
 // Add only separately reviewed roster candidates; provisional class tiers are derived.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { getSourceDepthRecord } from "../src/football-player-source-claims-depth.js";
 import { listClubPoolPlayers, isSimulationReadyPlayer, resolveClubSquadAccess } from "../src/football-club-squad.js";
 import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
 import { calculatePlayerMatchFit } from "../src/football-fit-engine.js";
@@ -59,6 +60,15 @@ for (const claim of research.existingStrengthClaims || []) {
   const p=playerData.players.find(p=>p.id===claim.id);
   assert.ok(p?.clubAffiliations?.some(a=>a.clubId===club.id),"missing existing strength identity");
   assert.ok(claim.source.startsWith("https://") && claim.strengths.length && claim.strengths.every(s=>validSkills.has(s)));
+  // Existing P2 identities must preserve their original raw heritage profile.
+  // The separately documented career claim is applied by the runtime source layer.
+  if (claim.id === "rasmus_sandberg") {
+    const overlay = getSourceDepthRecord(p);
+    assert.deepEqual(p.strengths,claim.expectedStrengths,"P2 raw strengths must remain unchanged");
+    assert.deepEqual(overlay?.strengths,claim.strengths,"source-depth strength mismatch");
+    assert.equal(overlay?.source,claim.source,"source-depth URL mismatch");
+    continue;
+  }
   if (JSON.stringify(p.strengths)===JSON.stringify(claim.strengths)) continue;
   assert.deepEqual(p.strengths,claim.expectedStrengths,"unexpected existing strength state");
   p.strengths=[...claim.strengths]; strengthened.push(p.id);
@@ -153,6 +163,8 @@ for (const id of resolved) {
   if (p.strengths?.length) profilesWithStrengths++; else missingStrengths.push({id,name:p.name});
   if (identifyPlayerWeaknesses(p,{roles,catalogue:weaknessCatalogue}).length) profilesWithDerivedWeaknesses++;
 }
+assert.equal(numericProfiles,roster.length,"all roster profiles must be present");
+assert.equal(profilesWithStrengths,roster.length,"all roster profiles must have effective strengths");
 const access = resolveClubSquadAccess({club,players:playerData.players,unlockedPlaceIds:[],squadSize:15});
 assert.equal(access.baseSquad.length,20,"Rosenborg season squad depth");
 assert.ok(access.baseSquad.every(id=>pool().some(p=>p.id===id)), "foreign player in base squad");
