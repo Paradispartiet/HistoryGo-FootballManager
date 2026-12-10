@@ -1,0 +1,402 @@
+{
+  "status": "research_only",
+  "clubId": "brann",
+  "observedOn": "2026-12-10",
+  "baseCommit": "1428519c6f532754b7b429be7a46ef9a46f749d2",
+  "playerBlob": "1b4a08a9e4f0aff44022cc2ead62102e183f3c77",
+  "source": "https://www.brann.no/lag",
+  "sourceScope": "Search snapshot of official men's A-team page, crawled approximately two weeks earlier. Excludes loans. Not proof of exact 10 December NFF registration or contracts.",
+  "matchSources": [
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-kfum-2026",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-kbk-2026h",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-lillestrom-26"
+  ],
+  "counts": {
+    "listed": 27,
+    "matched": 14,
+    "affiliated": 3,
+    "missingAffiliation": 11,
+    "unmatched": 13,
+    "matchSquadSupplements": 4,
+    "historicalPool": 75
+  },
+  "roster": [
+    {
+      "name": "Mathias Dyngeland",
+      "group": "GK",
+      "matchMethod": "first_last_candidate",
+      "matches": [
+        {
+          "id": "mathias_lonne_dyngeland",
+          "name": "Mathias Lønne Dyngeland",
+          "naturalPositions": [
+            "GK"
+          ],
+          "brannAffiliation": true,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Simen Vidtun Nilsen",
+      "group": "GK",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Tom Bramel",
+      "group": "GK",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Håkon Hellesøy",
+      "group": "GK",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Leo Cornic",
+      "group": "DEF",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "leo_cornic",
+          "name": "Leo Cornic",
+          "naturalPositions": [
+            "RB"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Fredrik Pallesen Knudsen",
+      "group": "DEF",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "fredrik_pallesen_knudsen",
+          "name": "Fredrik Pallesen Knudsen",
+          "naturalPositions": [
+            "CB"
+          ],
+          "brannAffiliation": true,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Nana Boakye",
+      "group": "DEF",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Jonas Torsvik",
+      "group": "DEF",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Joachim Soltvedt",
+      "group": "DEF",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "joachim_soltvedt",
+          "name": "Joachim Soltvedt",
+          "naturalPositions": [
+            "LB"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Vetle Dragsnes",
+      "group": "DEF",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "vetle_dragsnes",
+          "name": "Vetle Dragsnes",
+          "naturalPositions": [
+            "LB"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Neraysho Kasanwirjo",
+      "group": "DEF",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Thore Pedersen",
+      "group": "DEF",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "thore_pedersen",
+          "name": "Thore Pedersen",
+          "naturalPositions": [
+            "RB"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Kjartan Már Kjartansson",
+      "group": "MID",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Sondre Tronstad",
+      "group": "MID",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "sondre_tronstad",
+          "name": "Sondre Tronstad",
+          "naturalPositions": [
+            "CM"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Sakarias Opsahl",
+      "group": "MID",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "sakarias_opsahl",
+          "name": "Sakarias Opsahl",
+          "naturalPositions": [
+            "CM"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Ulrik Mathisen",
+      "group": "MID",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "ulrik_mathisen",
+          "name": "Ulrik Mathisen",
+          "naturalPositions": [
+            "RW"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Jacob Lungi Sørensen",
+      "group": "MID",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Eggert Aron Gudmundsson",
+      "group": "MID",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Niklas Wassberg",
+      "group": "MID",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Kristian Eriksen",
+      "group": "ATT",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "kristian_eriksen",
+          "name": "Kristian Eriksen",
+          "naturalPositions": [
+            "CM"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": [
+            "late_runs",
+            "finishing",
+            "box_finishing",
+            "work_rate",
+            "teamwork"
+          ]
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Niklas Castro",
+      "group": "ATT",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "niklas_castro",
+          "name": "Niklas Castro",
+          "naturalPositions": [
+            "RW"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Bård Finne",
+      "group": "ATT",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "bard_finne",
+          "name": "Bård Finne",
+          "naturalPositions": [
+            "ST"
+          ],
+          "brannAffiliation": true,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Kristall Ingason",
+      "group": "ATT",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Sævar Atli Magnússon",
+      "group": "ATT",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Noah Holm",
+      "group": "ATT",
+      "matchMethod": "first_last_candidate",
+      "matches": [
+        {
+          "id": "noah_jean_holm",
+          "name": "Noah Jean Holm",
+          "naturalPositions": [
+            "ST"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Julian Lægreid",
+      "group": "ATT",
+      "matchMethod": "normalized_exact",
+      "matches": [
+        {
+          "id": "julian_laegreid",
+          "name": "Julian Lægreid",
+          "naturalPositions": [
+            "RW"
+          ],
+          "brannAffiliation": false,
+          "rawStrengths": []
+        }
+      ],
+      "reviewRequired": true
+    },
+    {
+      "name": "Chinedu Cyprain Ononogbo",
+      "group": "ATT",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    }
+  ],
+  "matchSquadSupplements": [
+    {
+      "name": "Sondre Vindenes",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Andreas Wilhelmsen",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Brage Haugen",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    },
+    {
+      "name": "Torjus Mellingen",
+      "matchMethod": "no_match",
+      "matches": [],
+      "reviewRequired": true
+    }
+  ],
+  "loanList": [
+    "Martin Hellan",
+    "Cheikh Mbacke Diop",
+    "Mathias Klausen",
+    "Markus Haaland",
+    "Jesper Eikrem",
+    "Lars Remmem"
+  ],
+  "review": [
+    "All matches are candidate identities; verify birth dates and club history before writing.",
+    "No match does not establish absence: verify aliases and NFF identities.",
+    "Match-squad supplements are not automatically A-team contract players.",
+    "Raw strengths may be supplemented by source overlays; calculate effective strength coverage separately.",
+    "Preserve original historic pool, stable IDs and calibrated attribute scale; no import yet."
+  ]
+}
