@@ -1,4 +1,5 @@
-import { discardInvalidIndividualMarking } from "./football-individual-marking.js";
+import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
+import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "./football-manager-choice-register.js";
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
@@ -4563,10 +4564,16 @@ function startMatchdayKickoff() {
     return;
   }
 
-  session.phase = "event_1";
+  if (isLeagueModeActive()) {
+    const committed=commitIndividualMarkingChoice(session,currentChoiceRegister(),-1,"level");
+    saveChoiceRegister(committed.register);
+    state.matchday.session=committed.session;
+  }
+  const kickoffSession=state.matchday.session;
+  kickoffSession.phase = "event_1";
   // Første periode: fra avspark til første hendelse. Kampen har en stilling
   // allerede før du tar ditt første grep — akkurat som en ekte kamp.
-  state.matchday.session = advanceMatchClock(session);
+  state.matchday.session = advanceMatchClock(kickoffSession);
   // Kampen starter fra 0 og spilles av minutt for minutt.
   state.matchday.session.liveMinute = 0;
   saveMatchdayState();
@@ -4719,7 +4726,9 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
         optionId:markingPreference.optionId,matchId:session.id,eventIndex,automatic:markingPreference.automatic,domain:"marking"});
       if(markingPreference.automatic)state.selectedMarkingSystem=session.markingSystem;
     }
-    saveChoiceRegister(recordChoice(updated,{event,standing,optionId,matchId:session.id,eventIndex,automatic}));
+    const committed=commitIndividualMarkingChoice(session,updated,eventIndex,standing);
+    session=committed.session;
+    saveChoiceRegister(recordChoice(committed.register,{event,standing,optionId,matchId:session.id,eventIndex,automatic}));
   }
   if(session.managerPlanPreference||session.managerMarkingPreference) {
     const {managerPlanPreference,managerMarkingPreference,...cleanSession}=session;
@@ -12179,6 +12188,69 @@ function appendMatchMarkingControl(parent, session) {
     field.append(note,keep);
   }
   parent.append(field);
+  appendIndividualMarkingControl(parent,session);
+}
+function individualMarkingPreferenceContext(session) {
+  if(!isLeagueModeActive()||!session)return null;
+  const index=session.phase==="pre_match"?-1:getSessionEventIndex(session);
+  if(index===null||index!==-1&&(!Number.isFinite(session.liveMinute)||session.liveMinute<currentPeriodEndMinute(session)))return null;
+  const event=individualMarkingChoiceEvent(session,index);
+  return event?{event,index,standing:index===-1?"level":visibleMatchGameState(session).state}:null;
+}
+function appendIndividualMarkingControl(parent,session) {
+  const context=individualMarkingPreferenceContext(session);
+  if(!context)return;
+  const {event,index,standing}=context;
+  const selected=activeIndividualMarking(session);
+  const action=choiceDecision(currentChoiceRegister(),event,standing);
+  const panel=document.createElement("fieldset");panel.className="pitch-control-field";
+  panel.dataset.individualMarking="true";
+  const legend=document.createElement("legend");legend.textContent="Individuell markering";
+  const note=document.createElement("p");note.className="muted-text";
+  note.textContent="Simulert motstanderspiss: "+event.targetName+". Velg én stopper; de øvrige spillerne sikrer rom. Bare den avgrensede gjennombruddsfasen påvirkes. Oppgaven kan forsvinne ved plan- eller spillerbytte.";
+  panel.append(legend,note);
+  const submit=(markerId,savedKey=null)=>{
+    const live=state.matchday?.session;
+    const fresh=individualMarkingPreferenceContext(live);
+    if(!fresh||live.id!==session.id||live.phase!==session.phase||fresh.event.id!==event.id||
+      fresh.index!==index||fresh.standing!==standing)return;
+    const next=stageIndividualMarkingChoice(live,currentChoiceRegister(),index,standing,markerId,savedKey);
+    if(next===live)return;
+    state.matchday.session=next;saveMatchdayState();renderApp();
+  };
+  for(const option of event.options){
+    const button=document.createElement("button");button.type="button";button.className="matchday-decision-button";
+    button.dataset.individualMarker=option.id;
+    const active=selected?.marker.playerId===option.id&&selected?.target.playerId===event.targetId;
+    button.setAttribute("aria-pressed",String(active));
+    button.textContent=active?"Behold "+option.label+" · husk valget":option.label+" markerer "+event.targetName;
+    button.addEventListener("click",()=>submit(option.id));panel.append(button);
+  }
+  if(action.mode==="automatic"&&!session.managerIndividualMarkingPreference){
+    const option=event.options.find(o=>o.id===action.optionId);
+    if(option){
+      const button=document.createElement("button");button.type="button";button.className="matchday-decision-button";
+      button.dataset.savedIndividualMarking="true";
+      button.textContent="Bruk lagret markør · "+option.label;
+      button.addEventListener("click",()=>submit(option.id,action.key));panel.append(button);
+    }
+  }
+  if(selected){
+    const clear=document.createElement("button");clear.type="button";clear.className="matchday-decision-button";
+    clear.textContent="Fjern individuell oppgave";
+    clear.addEventListener("click",()=>{
+      const live=state.matchday?.session,fresh=individualMarkingPreferenceContext(live);
+      if(!fresh||live.id!==session.id||live.phase!==session.phase||fresh.event.id!==event.id)return;
+      const {managerIndividualMarkingPreference:removed,...next}=applyIndividualMarking(live,{clear:true});
+      state.matchday.session=next;saveMatchdayState();renderApp();
+    });panel.append(clear);
+  }
+  if(session.managerIndividualMarkingPreference){
+    const pending=document.createElement("small");pending.className="muted-text";
+    pending.textContent="Valget registreres når kampen går videre, dersom oppgaven fortsatt er gyldig.";
+    panel.append(pending);
+  }
+  parent.append(panel);
 }
 function appendMatchPlanSwitcher(card, session, periodSeen = false) {
   const plans = Array.isArray(state.tactics) ? state.tactics : [];
