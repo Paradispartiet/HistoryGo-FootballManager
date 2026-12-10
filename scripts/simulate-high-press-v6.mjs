@@ -1,3 +1,4 @@
+import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
 import { allocateOpenPlayXg, reportClockXg } from "../src/football-match-clock-xg.js";
 import { buildMatchClockSchedule, nextMatchClockBlock } from "../src/football-match-clock-schedule.js";
 // Focused deterministic regression for matchday v6's first playable situation.
@@ -1525,4 +1526,44 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(allocateOpenPlayXg(5,baseline,{for:NaN,against:0}),null);
   assert.equal(reportClockXg([{expectedGoals:{for:-1,against:0}}]),null);
   console.log("OK: clock V2 open-play xG conservation, changing rates, signed clamp and additive rounding");
+}
+
+{
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+  const zero=openPlayChanceBudget(0,{from:1,to:5},0);
+  assert.equal(zero.count,0);
+  assert.equal(openPlayChanceBudget(.05,{from:1,to:5},.9).count,0);
+  assert.equal(openPlayChanceBudget(.05,{from:1,to:5},.1).count,1);
+  // Integrate over an evenly spaced grid of count draws; not random test noise.
+  for(const version of [1,2]) {
+    const schedule=buildMatchClockSchedule(3,version);
+    let expected=0, observed=0, expectedShotXg=0, sampledXg=0;
+    for(const period of schedule) {
+      const budget=2.1*period.durationShare;
+      const sample=openPlayChanceBudget(budget,period.range,.5);
+      expected+=sample.expectedCount;
+      expectedShotXg+=sample.budgetXg;
+      for(let k=0;k<3000;k++) {
+        const s=openPlayChanceBudget(budget,period.range,(k+.5)/3000);
+        observed+=s.count/3000;
+        sampledXg+=s.sampledXg/3000;
+        assert.ok(s.chances.every(c=>c.minute>=period.range.from && c.minute<=period.range.to && c.quality===1/3));
+      }
+    }
+    close(expected,6.3);
+    close(expectedShotXg,2.1);
+    assert.ok(Math.abs(observed-6.3)<.004);
+    assert.ok(Math.abs(sampledXg-2.1)<.002);
+  }
+  const schedule=buildMatchClockSchedule(3,2);
+  for(let minute=1;minute<=90;minute++) assert.equal(dedicatedShotPeriod(schedule,minute),Math.floor((minute-1)/5));
+  assert.equal(dedicatedShotPeriod(schedule,45),8);
+  assert.equal(dedicatedShotPeriod(schedule,46),9);
+  assert.equal(dedicatedShotPeriod([...schedule,schedule[0]],3),null);
+  assert.equal(dedicatedShotPeriod(schedule,0),null);
+  assert.equal(openPlayChanceBudget(-.1,{from:1,to:5},.5),null);
+  assert.equal(openPlayChanceBudget(.1,{from:5,to:1},.5),null);
+  assert.equal(openPlayChanceBudget(.1,{from:1,to:5},1),null);
+  assert.deepEqual(openPlayChanceBudget(.55,{from:6,to:10},.2),openPlayChanceBudget(.55,{from:6,to:10},.2));
+  console.log("OK: clock V2 candidate shot frequency, expected xG and single-period dedicated shot mapping");
 }
