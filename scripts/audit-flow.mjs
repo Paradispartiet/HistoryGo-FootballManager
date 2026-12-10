@@ -602,13 +602,17 @@ stage("16. Kampplan");
     matchdayEngine.includes("const playedByClock = timeline.length > 0")
       && /playedByClock \? num\(session\.score\?\.for\)/.test(matchdayEngine)
   );
-  // Kallstedene ALENE er ikke nok: `advanceMatchClock(session)` sto tre steder
-  // i app.js uten at funksjonen var importert. Modulen parset fint, men kallet
-  // kastet ReferenceError i nettleseren og kampen startet aldri. Krev derfor at
-  // hver motor-API app.js bruker faktisk er importert.
+  // Kontroller avspark og begge veier videre fra et managergrep separat.
+  // Avspark kan bruke den oppdaterte sesjonen etter et eksplisitt markeringsvalg.
+  // Kallstedene alene er ikke nok: motor-API-ene må også være importert.
+  const kickoffBody = app.match(/^function startMatchdayKickoff\(\) \{[\s\S]*?^\}/m)?.[0] || "";
+  const decisionBody = app.match(/^function chooseMatchdayDecision\([^\n]*\) \{[\s\S]*?^\}/m)?.[0] || "";
+  const originalKickoff = /session\.phase\s*=\s*"event_1";[\s\S]*?state\.matchday\.session\s*=\s*advanceMatchClock\(session\)/.test(kickoffBody);
+  const committedKickoff = /const kickoffSession\s*=\s*state\.matchday\.session;[\s\S]*?kickoffSession\.phase\s*=\s*"event_1";[\s\S]*?state\.matchday\.session\s*=\s*advanceMatchClock\(kickoffSession\)/.test(kickoffBody);
   check(
     "klokka går ved avspark og etter hvert grep",
-    (app.match(/advanceMatchClock\(session\)/g) || []).length >= 3
+    (originalKickoff || committedKickoff) &&
+      (decisionBody.match(/session\s*=\s*advanceMatchClock\(session\)/g) || []).length >= 2
   );
   ["advanceMatchClock", "applyMatchPlanChange", "applyOpponentAdaptation"].forEach((name) => {
     check(`${name} er importert i app.js`, importedNames.has(name));
