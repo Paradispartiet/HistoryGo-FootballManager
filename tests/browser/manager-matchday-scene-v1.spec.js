@@ -939,6 +939,9 @@ test("fase 2: etterkampforslag lagres først ved ny uke, vises kun den uka og ve
 });
 
 test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ page }) => {
+  // Full minute-by-minute replay plus three viewport checks on shared CI runners.
+  // Preserve every assertion and the normal per-assertion timeout.
+  test.setTimeout(60_000);
   await prepareAndOpenPreMatch(page);
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:00:01Z"));
@@ -1194,4 +1197,232 @@ test("Valgregister husker manuelle grep og gjenbruker innlært valg etter avspil
   },{scope,index:learned.index});
   expect(planRecord).toMatchObject({source:"manual",eventIndex:learned.index});
   await expect(result.getByRole("complementary",{name:"Siste managergrep"})).toBeVisible();
+});
+
+
+// Exercise V3 through the real manager pause, including persisted learning,
+// explicit override and actual application through the match marking engine.
+for (const manualOverride of [false, true]) {
+  test(`Valgregister V3: ${manualOverride ? "behold overstyrer innlært markeringsvalg" : "innlært markeringsvalg brukes først ved videreføring"}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await prepareAndOpenPreMatch(page);
+    const live=page.locator("#matchdayMarkingSystemSelect");
+    await live.selectOption("zonal");
+    await expect(live).toHaveValue("zonal");
+    await page.clock.install();
+    await page.locator(".matchday-kickoff-button").click();
+    const result=page.locator("#matchdayResult");
+    await result.getByRole("button",{name:"Hopp til pausen"}).click();
+
+    const scope="league:matchday_scene_v1";
+    const fixture=await page.evaluate(async scope=>{
+      const {markingChoiceEvent,choiceKey,normalizeChoiceRegister}=await import("/src/football-manager-choice-register.js");
+      const key="hgfm.modeSessions.v1", envelope=JSON.parse(localStorage.getItem(key));
+      const league=envelope.sessions.league, session=league.matchday.session;
+      const index=Number(session.phase.split("_")[1])-1;
+      // Make the opponent style explicit in this fixture, as in the V2 test.
+      if(!session.opponent.matchupStyles?.length)session.opponent.matchupStyles=["high_press"];
+      const systems=["zonal","man_oriented","hybrid"].map(id=>({id,label:id}));
+      const event=markingChoiceEvent(session,systems,index);
+      if(!event)throw new Error("Fixture must support marking learning");
+      const r=normalizeChoiceRegister(league.managerChoiceRegisters?.[scope]);
+      for(const standing of ["leading","level","behind"]){
+        const id=choiceKey(event,standing);
+        r.entries=r.entries.filter(e=>e.key!==id);
+        r.entries.push({key:id,eventId:event.id,title:event.title,standing,options:event.options,
+          optionId:"hybrid",manualCount:3,reviewAfter:0,manualOnly:false});
+      }
+      league.managerChoiceRegisters={...league.managerChoiceRegisters,[scope]:r};
+      const period=session.timeline.at(-1);
+      session.liveMinute=period.range.from-1;
+      localStorage.setItem(key,JSON.stringify(envelope));
+      localStorage.setItem("hgfm.matchday.v1",JSON.stringify(league.matchday));
+      return {index,id:session.id,count:session.decisions.length,
+        samePhasePlanChange:(session.planChanges||[]).some(c=>c.atPhase===session.phase),
+        samePeriodMarkingChange:(session.markingSystemChanges||[]).some(c=>c.afterSegments===session.timeline.length)};
+    },scope);
+    expect(fixture.samePhasePlanChange).toBe(false);
+    expect(fixture.samePeriodMarkingChange).toBe(false);
+
+    await page.reload();
+    await expect(page.locator("#onboardingScreen")).toBeHidden();
+    await openMatchday(page);
+    const eventButton=result.locator(".matchday-event-card .matchday-decision-button").first();
+    await expect(eventButton).toBeDisabled();
+    await result.getByRole("button",{name:"Hopp til pausen"}).click();
+    const plan=result.locator(".match-plan-switcher");
+    if(!await plan.evaluate(el=>el.open))await plan.locator(":scope > summary").click();
+    await expect(live).toHaveValue("zonal");
+    await expect(plan.getByText("Lagret markeringsvalg brukes ved videreføring hvis konteksten er uendret.",{exact:true})).toBeVisible();
+    const read=()=>page.evaluate(({scope,fixture})=>{
+      const league=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league;
+      const session=league.matchday.session,r=league.managerChoiceRegisters[scope];
+      return {system:session.markingSystem,selected:league.selectedMarkingSystem,count:session.decisions.length,
+        pending:session.managerMarkingPreference||null,
+        history:r.history.filter(h=>h.encounterId===JSON.stringify([fixture.id,fixture.index,"marking"]))};
+    },{scope,fixture});
+    expect(await read()).toMatchObject({system:"zonal",count:fixture.count,history:[]});
+    if(manualOverride){
+      await plan.getByRole("button",{name:"Behold markeringsforsvaret · husk valget"}).click();
+      expect(await read()).toMatchObject({system:"zonal",count:fixture.count,pending:{optionId:"zonal"},history:[]});
+    }
+    await expect(eventButton).toBeEnabled();
+    await eventButton.click();
+    const expected=manualOverride?"zonal":"hybrid";
+    await expect.poll(read).toMatchObject({system:expected,selected:expected,count:fixture.count+1,pending:null,
+      history:[{source:manualOverride?"manual":"automatic",optionId:expected,eventIndex:fixture.index}]});
+  });
+}
+
+
+// Seed a previously learned exact-player substitution using the live engine
+// and real match snapshot. A suggestion is never an instruction to auto-sub.
+test("Valgregister V4: lagret bytte krever eksplisitt klikk og bruker faktisk byttemotor", async ({page})=>{
+  test.setTimeout(90_000);
+  await prepareAndOpenPreMatch(page);
+  await page.clock.install();
+  await page.locator(".matchday-kickoff-button").click();
+  const result=page.locator("#matchdayResult");
+  await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  const scope="league:matchday_scene_v1";
+  const fixture=await page.evaluate(async scope=>{
+    const {availableSubstitutions,rankSubstitutionsForSlot}=await import("/src/football-substitutions.js");
+    const {conditionFor,freshnessFor,isInjured}=await import("/src/football-player-condition.js");
+    const {substitutionChoiceEvent,choiceKey,normalizeChoiceRegister}=await import("/src/football-manager-choice-register.js");
+    const key="hgfm.modeSessions.v1", envelope=JSON.parse(localStorage.getItem(key));
+    const league=envelope.sessions.league,session=league.matchday.session;
+    if(!session.opponent.matchupStyles?.length)session.opponent.matchupStyles=["high_press"];
+    const index=Number(session.phase.split("_")[1])-1, period=session.timeline.at(-1);
+    const minute=period.range.to;
+    const {onPitch,bench,remaining}=availableSubstitutions(session);
+    const conditions=league.playerCondition||JSON.parse(localStorage.getItem("hgfm.playerCondition.v1")||"[]");
+    const bands={};
+    for(const player of bench){
+      const c=conditionFor(conditions,player.playerId);
+      if(!isInjured(c))bands[player.playerId]=Math.floor(freshnessFor(c)/20);
+    }
+    const candidate=onPitch.map(out=>({out,event:substitutionChoiceEvent(session,out,
+      rankSubstitutionsForSlot({session,outPlayerId:out.playerId,minute,gameState:"level"}),
+      minute,remaining,index,bands)})).find(c=>c.event);
+    if(!candidate)throw new Error("Expected a real lineup and at least two eligible bench candidates");
+    const {out,event}=candidate, option=event.options[0],r=normalizeChoiceRegister(league.managerChoiceRegisters?.[scope]);
+    for(const standing of ["leading","level","behind"]){
+      const id=choiceKey(event,standing);
+      r.entries=r.entries.filter(e=>e.key!==id);
+      r.entries.push({key:id,eventId:event.id,title:event.title,standing,options:event.options,
+        optionId:option.id,manualCount:3,reviewAfter:0,manualOnly:false});
+    }
+    league.managerChoiceRegisters={...league.managerChoiceRegisters,[scope]:r};
+    session.liveMinute=period.range.from-1;
+    localStorage.setItem(key,JSON.stringify(envelope));
+    localStorage.setItem("hgfm.matchday.v1",JSON.stringify(league.matchday));
+    return {id:session.id,index,slot:out.slotId,out:out.playerId,in:option.id,
+      substitutions:(session.substitutions||[]).length,decisions:session.decisions.length};
+  },scope);
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  await openMatchday(page);
+  const read=()=>page.evaluate(({scope,fixture})=>{
+    const league=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league;
+    const s=league.matchday.session,r=league.managerChoiceRegisters[scope];
+    return {count:(s.substitutions||[]).length,decisions:s.decisions.length,
+      player:s.lineupSnapshot.find(p=>p.slotId===fixture.slot)?.playerId,
+      last:s.substitutions?.at(-1)||null,
+      history:r.history.filter(h=>h.encounterId===JSON.stringify([fixture.id,fixture.index,"substitution:"+fixture.slot]))};
+  },{scope,fixture});
+  expect(await read()).toMatchObject({count:fixture.substitutions,decisions:fixture.decisions,player:fixture.out,history:[]});
+  await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  const subs=result.locator(".match-subs");
+  if(!await subs.evaluate(el=>el.open))await subs.locator(":scope > summary").click();
+  const saved=subs.locator("[data-saved-substitution]");
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toBeVisible();
+  expect(await read()).toMatchObject({count:fixture.substitutions,decisions:fixture.decisions,player:fixture.out,history:[]});
+  await saved.click();
+  await expect.poll(read).toMatchObject({count:fixture.substitutions+1,decisions:fixture.decisions,
+    player:fixture.in,last:{outPlayerId:fixture.out,inPlayerId:fixture.in,slotId:fixture.slot},
+    history:[{source:"automatic",optionId:fixture.in,eventIndex:fixture.index}]});
+  await expect(saved).toHaveCount(0);
+});
+
+
+// Use an actual recorded focus context from the match reservation rather than
+// inventing a key in the fixture. Revisit the same context in a fresh training
+// phase and require an explicit click; recording belongs to reservation only.
+test("Valgregister V6: treningsfokus velges eksplisitt og registreres én gang ved kampreservasjon", async ({page})=>{
+  test.setTimeout(120_000);
+  const scope="league:matchday_scene_v1";
+  const snapshot=await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));
+  const read=()=>page.evaluate(scope=>{
+    const league=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league;
+    const r=league.managerChoiceRegisters?.[scope];
+    return {focus:league.weeklyTrainingFocus,matchId:league.matchday?.session?.id||null,
+      entries:r?.entries?.filter(e=>e.eventId.startsWith("training_focus:"))||[],
+      history:r?.history?.filter(h=>JSON.parse(h.encounterId)[2]==="training_focus")||[]};
+  },scope);
+  expect(await read()).toMatchObject({history:[],matchId:null});
+  await prepareAndOpenPreMatch(page);
+  await expect.poll(async()=>(await read()).history.length).toBe(1);
+  const first=await read();
+  expect(first.focus.appliedSessionId).toBe(first.matchId);
+  expect(first.history[0]).toMatchObject({source:"manual",optionId:first.focus.focusId,matchId:first.matchId});
+  expect(first.entries).toHaveLength(1);
+  expect(first.entries[0]).toMatchObject({manualCount:1,optionId:first.focus.focusId});
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  expect((await read()).history).toEqual(first.history);
+
+  // Return to the pre-reservation snapshot to simulate an already learned
+  // context. The phase transitions here are fixture setup, not the feature
+  // under test. Selection and reservation below use the real UI.
+  await page.evaluate(({snapshot,entry,scope})=>{
+    localStorage.clear();
+    for(const [k,v] of Object.entries(snapshot))localStorage.setItem(k,v);
+    const key="hgfm.modeSessions.v1",env=JSON.parse(localStorage.getItem(key));
+    const league=env.sessions.league;
+    league.clubWeekState={...league.clubWeekState,phase:"training"};
+    league.teamMerits={...league.teamMerits,clubWeekState:league.clubWeekState};
+    league.weeklyTrainingFocus=null;
+    league.managerChoiceRegisters={...league.managerChoiceRegisters,[scope]:{
+      version:1,enabled:true,completed:[],history:[],
+      entries:[{...entry,manualCount:3,reviewAfter:0,manualOnly:false}]
+    }};
+    localStorage.setItem(key,JSON.stringify(env));
+    localStorage.setItem("hgfm.teamMerits.v1",JSON.stringify(league.teamMerits));
+    localStorage.setItem("hgfm.clubWeekState.v1",JSON.stringify(league.clubWeekState));
+    localStorage.removeItem("hgfm.weeklyTrainingFocus.v1");
+  },{snapshot,entry:first.entries[0],scope});
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  await page.locator('.main-nav [role="tab"][data-tab-target="tactics"]').click();
+  await page.locator('.app-subtab[data-tab-target="trening"]').click();
+  await page.locator("#trainingDayChangeFocus").click();
+  const saved=page.locator("#managerTeamChoiceDrawerBody [data-saved-training-focus]");
+  await expect(saved).toBeVisible();
+  expect(await read()).toMatchObject({focus:null,history:[],matchId:null});
+  await saved.click();
+  await expect.poll(read).toMatchObject({focus:{focusId:first.focus.focusId,
+    choiceReuseKey:first.entries[0].key,appliedSessionId:null},history:[],matchId:null});
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  expect(await read()).toMatchObject({focus:{focusId:first.focus.focusId,
+    choiceReuseKey:first.entries[0].key,appliedSessionId:null},history:[],matchId:null});
+  await page.evaluate(()=>{
+    const key="hgfm.modeSessions.v1",env=JSON.parse(localStorage.getItem(key)),league=env.sessions.league;
+    league.clubWeekState={...league.clubWeekState,phase:"matchday"};
+    league.teamMerits={...league.teamMerits,clubWeekState:league.clubWeekState};
+    localStorage.setItem(key,JSON.stringify(env));
+    localStorage.setItem("hgfm.teamMerits.v1",JSON.stringify(league.teamMerits));
+    localStorage.setItem("hgfm.clubWeekState.v1",JSON.stringify(league.clubWeekState));
+  });
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  await prepareAndOpenPreMatch(page);
+  await expect.poll(async()=>(await read()).history.length).toBe(1);
+  const reused=await read();
+  expect(reused.focus.appliedSessionId).toBe(reused.matchId);
+  expect(reused.history[0]).toMatchObject({source:"automatic",optionId:first.focus.focusId,matchId:reused.matchId});
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  expect((await read()).history).toEqual(reused.history);
 });
