@@ -939,6 +939,9 @@ test("fase 2: etterkampforslag lagres først ved ny uke, vises kun den uka og ve
 });
 
 test("kampplan og tavle avdekker samme stilling minutt for minutt", async ({ page }) => {
+  // Full minute-by-minute replay plus three viewport checks on shared CI runners.
+  // Preserve every assertion and the normal per-assertion timeout.
+  test.setTimeout(60_000);
   await prepareAndOpenPreMatch(page);
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:00:01Z"));
