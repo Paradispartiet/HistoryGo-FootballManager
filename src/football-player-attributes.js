@@ -69,3 +69,36 @@ export function buildAttributeScaling(players, options = {}) {
 export function derivePlayerAttributeIndex(players, options = {}) {
   return base.derivePlayerAttributeIndex(synchronizeSourceClaims(players), options);
 }
+
+
+// Explicit, non-publishing import rehearsal. Keep the existing public runtime
+// derivation unchanged until a versioned calibration and evidence are approved.
+// Accept only raw identity/affiliation inputs; normal source precedence runs
+// first, and candidate additions may extend (never replace) the effective list.
+export function previewPlayerAttributeImport(players, {
+  catalogue, roles = [], referenceScaling, candidateAdditions = new Map()
+} = {}) {
+  if (!Array.isArray(players) || !catalogue) throw new TypeError("Missing preview inputs");
+  if (!(candidateAdditions instanceof Map)) throw new TypeError("Candidate additions must be a Map");
+  if (!Number.isFinite(referenceScaling?.low) || !Number.isFinite(referenceScaling?.high)
+    || referenceScaling.high <= referenceScaling.low
+    || !Number.isFinite(referenceScaling.classBand?.low)
+    || !Number.isFinite(referenceScaling.classBand?.high)
+    || referenceScaling.classBand.high < referenceScaling.classBand.low) {
+    throw new TypeError("A valid explicit reference calibration is required");
+  }
+  const effective = synchronizeSourceClaims(structuredClone(players));
+  const byId = new Map(effective.map(p => [p.id, p]));
+  if (byId.size !== effective.length) throw new Error("Duplicate preview identity");
+  for (const [id, strengths] of candidateAdditions) {
+    const player = byId.get(id);
+    if (!player || !Array.isArray(strengths) || strengths.some(s => !base.resolveAttributeToken(catalogue, s))) {
+      throw new Error("Invalid candidate addition: " + id);
+    }
+    player.strengths = [...new Set([...(player.strengths || []), ...strengths])];
+  }
+  const profiles = Object.fromEntries(effective.map(player => [
+    player.id, base.derivePlayerAttributes(player, { catalogue, roles, scaling: referenceScaling })
+  ]));
+  return { mode: "research-preview", publicationAllowed: false, players: effective, profiles };
+}
