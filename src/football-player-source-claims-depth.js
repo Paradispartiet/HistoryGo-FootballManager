@@ -13,6 +13,19 @@
 export const SOURCE_DEPTH_CLAIMS_VERSION = "historygo-football-manager.source-depth-claims.v1";
 
 const documented = [
+  // Keep P2's original Stjørdals-Blink catalogue record empty; career evidence lives in this overlay.
+  {
+    "playerId": "rasmus_sandberg",
+    "clubId": "stjordals_blink",
+    "careerContext": "Rosenborg academy, 2018; existing Stjørdals-Blink catalogue identity",
+    "strengths": [
+      "reflexes",
+      "shot_stopping"
+    ],
+    "claim": "Rosenborgs spillerintervju fra 2018: Sandberg beskriver selv reaksjonsevne og redninger på streken som styrker. Dette gjelder akademiperioden, ikke en målt rating eller vurdering av Stjørdals-Blink-perioden.",
+    "source": "https://www.rbk.no/nyheter/om-fem-ar-er-jeg-fast-i-rosenborg-malet",
+    "sourceKind": "club"
+  },
   {
     "playerId": "paul_fornes",
     "clubId": "rosenborg",
