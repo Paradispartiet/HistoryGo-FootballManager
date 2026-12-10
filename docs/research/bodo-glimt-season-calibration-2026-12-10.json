@@ -1,0 +1,101 @@
+{
+  "schema": "glimt-season-calibration-research.v1",
+  "observedOn": "2026-12-10",
+  "clubId": "bodo_glimt",
+  "stadium": {
+    "id": "aspmyra_stadion",
+    "name": "Aspmyra stadion",
+    "surface": "artificial",
+    "lengthM": 105,
+    "widthM": 68,
+    "capacity": 8200,
+    "opened": 1966,
+    "sources": [
+      "https://www.glimt.no/om-stadion",
+      "https://bodo.kommune.no/tjenester/kultur-idrett-og-fritid/idrett/idrettslokaler-og-anlegg/fotballbaner/alle-fotballbaner/aspmyra-stadion.3507.aspx"
+    ],
+    "note": "Facility facts are not evidence for a specific numerical home advantage."
+  },
+  "seasons": [
+    {
+      "year": 2025,
+      "complete": true,
+      "rank": 2,
+      "total": {
+        "played": 30,
+        "won": 22,
+        "drawn": 4,
+        "lost": 4,
+        "gf": 85,
+        "ga": 28,
+        "points": 70
+      },
+      "home": {
+        "played": 15,
+        "won": 12,
+        "drawn": 1,
+        "lost": 2,
+        "gf": 50,
+        "ga": 11,
+        "points": 37
+      },
+      "away": {
+        "played": 15,
+        "won": 10,
+        "drawn": 3,
+        "lost": 2,
+        "gf": 35,
+        "ga": 17,
+        "points": 33
+      },
+      "sources": [
+        "https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=199603",
+        "https://worldsoccerdata.com/stats/norway/eliteserien/teams.php?season=2025&team=bodo%2Fglimt"
+      ]
+    },
+    {
+      "year": 2026,
+      "complete": false,
+      "rank": 1,
+      "total": {
+        "played": 29,
+        "won": 23,
+        "drawn": 2,
+        "lost": 4,
+        "gf": 77,
+        "ga": 26,
+        "points": 71
+      },
+      "home": {
+        "played": 14,
+        "won": 12,
+        "drawn": 0,
+        "lost": 2,
+        "gf": 43,
+        "ga": 10,
+        "points": 36
+      },
+      "away": {
+        "played": 15,
+        "won": 11,
+        "drawn": 2,
+        "lost": 2,
+        "gf": 34,
+        "ga": 16,
+        "points": 35
+      },
+      "sources": [
+        "https://www.fotball.no/fotballdata/turnering/hjem/?fiksId=206092&underside=kontakt",
+        "https://www.glimt.no/resultater",
+        "https://www.foxesgoal.com/en/teams/bodo-glimt/",
+        "https://statz.ai/team/bodo-glimt"
+      ],
+      "remaining": {
+        "opponent": "sarpsborg08",
+        "venue": "home",
+        "date": "2026-12-13"
+      }
+    }
+  ],
+  "method": "Observed goals and points are reference distributions, not xG and not individual skill evidence. Do not tune a venue bonus from these unadjusted splits. Compare home/away diagnostics, keep 2026 incomplete, and separate roster eras."
+}
