@@ -22,7 +22,7 @@ const documented = [
       "reflexes",
       "shot_stopping"
     ],
-    "claim": "Rosenborgs spillerintervju fra 2018: Sandberg beskriver selv reaksjonsevne og redninger på streken som styrker. Dette gjelder akademiperioden, ikke en målt rating eller vurdering av Stjørdals-Blink-perioden.",
+    "claim": "I Rosenborgs spillerintervju 7. september 2018 sier Sandberg at han har «en styrke med mine redninger på strek med en god reaksjonsevne». Dette dokumenterer skuddredning og reflekser som egenvurderte akademiferdigheter, ikke en målt rating eller vurdering av Stjørdals-Blink-perioden.",
     "source": "https://www.rbk.no/nyheter/om-fem-ar-er-jeg-fast-i-rosenborg-malet",
     "sourceKind": "club"
   },
