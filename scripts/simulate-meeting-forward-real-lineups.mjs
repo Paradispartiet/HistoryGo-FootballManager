@@ -157,7 +157,8 @@ function testClockLeaguePair({club,opponent,scope,formation,tactic,lineup,fit,ro
     legacy:{score:old.score,xg:old.xg,shots:old.shots},
     fine:{score:fine.score,xg:fine.xg,shots:fine.shots,
       autoSwitches:fine.planChanges.filter(c=>c.trigger?.basis==="repeated_league_build_up_losses").length,
-      directResponses:fine.timeline.filter(p=>p.tacticalPhase?.evidence?.secondBallSupport?.opponentAdaptation).length},
+      directResponses:fine.timeline.filter(p=>p.tacticalPhase?.evidence?.leagueDirectResponse).length,
+      authoredSupportResponses:fine.timeline.filter(p=>p.tacticalPhase?.evidence?.secondBallSupport?.opponentAdaptation).length},
     restoredIdentically:true});
 }
 const outcomes = {}, selections = {}, liveSelections = {}, samples = {};
