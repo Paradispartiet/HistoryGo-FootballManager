@@ -2,6 +2,7 @@
 // The 75 classHeight below is a shared TEST input, NOT an assessed player rating.
 // Evidence remains in the research register. This does not approve publication.
 import fs from "node:fs";
+import { BRANN_POSITION_EVIDENCE, classifyBrannRolePosition, listBrannRoleHypotheses } from "../src/football-brann-position-evidence.js";
 import assert from "node:assert/strict";
 import { normalizeAttributeCatalogue, derivePlayerAttributeIndex, calculateRoleAttributeFit, resolveAttributeToken, previewPlayerAttributeImport } from "../src/football-player-attributes.js";
 import { derivePlayerAttributeIndex as deriveEffectiveIndex, derivePlayerAttributes as deriveEffectiveAttributes } from "../src/football-player-attributes-base.js";
@@ -92,6 +93,28 @@ for(const row of research.players){
   plan.push({id:p.id,name:p.name,action:!old?"new":needsAffiliation?"add_affiliation":"retain_affiliation",priorStrengths,proposedStrengths:claim.candidateStrengths,trialStrengths:p.strengths,source:claim.strengthSource||claim.source,requiresReview:true});
 }
 assert.equal(new Set(plan.map(p=>p.id)).size,27);
+assert.equal(BRANN_POSITION_EVIDENCE.length,plan.length);
+assert.equal(new Set(BRANN_POSITION_EVIDENCE.map(p=>p.id)).size,plan.length);
+assert.deepEqual(new Set(BRANN_POSITION_EVIDENCE.map(p=>p.id)),new Set(plan.map(p=>p.id)));
+const roleById=new Map(roles.map(r=>[r.id,r]));
+const evidenceById=new Map(BRANN_POSITION_EVIDENCE.map(p=>[p.id,p]));
+for(const evidence of BRANN_POSITION_EVIDENCE){
+  const positions=[...evidence.supported,...evidence.conditional];
+  assert.ok(positions.length>0&&positions.every(p=>pos.has(p)));
+  assert.equal(new Set(positions).size,positions.length);
+  assert.ok(evidence.sources.length>0&&evidence.sources.every(s=>s.startsWith("https://")));
+  assert.equal(evidence.researchStatus,"pending_independent_source_approval");
+}
+for(const [id,role,position,expected] of [
+  ["leo_cornic","free_creator","RW","excluded"],
+  ["vetle_dragsnes","inverted_winger","LW","excluded"],
+  ["ulrik_mathisen","pressing_forward","ST","excluded"],
+  ["sondre_tronstad","libero","CB","excluded"],
+  ["leo_cornic","inverted_fullback","RB","supported_research"],
+  ["kristian_eriksen","advanced_forward","ST","supported_research"],
+  ["julian_laegreid","wide_dribbler","LW","conditional_research"],
+  ["unknown","wide_dribbler","LW","excluded"]
+])assert.equal(classifyBrannRolePosition(id,roleById.get(role),position),expected,id+" "+role+" "+position);
 assert.equal(trial.length,original.length+13);
 assert.equal(pool().length,club.playerPoolSize+24);
 // Check the real production path independently. Some historical source layers
@@ -201,6 +224,22 @@ for(const row of plan){
   if(!row.trialStrengths.every(s=>safePlayer.strengths.includes(s))||
      directIds.some(id=>safeProfile.provenance[id]!=="belagt"))safeConflicts.push(row.id);
   assert.deepEqual(safeProfile,treatment,"preview API differs from isolated treatment "+row.id);
+  // Club-specific positional evidence filters hypotheses; it does not modify
+  // attributes, inherited positions, preferredRoles or the match engine.
+  const strict=listBrannRoleHypotheses(row.id,roles);
+  const all=listBrannRoleHypotheses(row.id,roles,{includeConditional:true});
+  const evidence=evidenceById.get(row.id);
+  assert.ok(strict.every(r=>r.evidence==="supported_research"));
+  assert.ok(all.every(r=>r.publicationAllowed===false));
+  assert.ok(all.length>=strict.length);
+  row.clubPositionEvidence={supported:evidence.supported,conditional:evidence.conditional,rosterStatus:evidence.rosterStatus};
+  row.clubRoleHypotheses=all.map(h=>{
+    const role=roleById.get(h.roleId);
+    const previous=calculateRoleAttributeFit(control,role,catalogue);
+    const next=calculateRoleAttributeFit(treatment,role,catalogue);
+    return {...h,before:previous,after:next,delta:previous===null||next===null?null:next-previous};
+  });
+  row.excludedInheritedRoles=row.roleEffects.filter(r=>!all.some(h=>h.roleId===r.role)).map(r=>r.role);
   row.fixedScaleOnly=true;
   row.previewOnly=true;
 }
@@ -210,8 +249,9 @@ assert.deepEqual(original,read("data/football_players.json").players,"raw catalo
 const allEffects=plan.flatMap(p=>p.claimEffects);
 const productionConflicts=plan.filter(p=>p.requiresPostSourceAddition).map(p=>({id:p.id,missing:p.productionMissingStrengths,missingPrior:p.productionMissingPriorStrengths,missingProvenance:p.productionMissingClaimProvenance}));
 const scaleDiagnostic={baseline:before.scaling,dynamic:result.scaling,unrelatedPlayerChanges:{dynamic:changedOther.length,fixed:fixedScaleChangedOther.length,classBandOnly:bandOnlyChangedOther.length,percentilesOnly:percentileOnlyChangedOther.length},unrelatedAttributeChanges:driftCounts,examples:driftExamples};
+const positionSummary={researchProfiles:BRANN_POSITION_EVIDENCE.length,withSupportedPositions:BRANN_POSITION_EVIDENCE.filter(r=>r.supported.length).length,conditionalOnly:BRANN_POSITION_EVIDENCE.filter(r=>!r.supported.length).map(r=>r.id),supportedRolePositionPairs:plan.flatMap(r=>r.clubRoleHypotheses).filter(r=>r.evidence==="supported_research").length,conditionalRolePositionPairs:plan.flatMap(r=>r.clubRoleHypotheses).filter(r=>r.evidence==="conditional_research").length,excludedInheritedRoles:plan.reduce((n,r)=>n+r.excludedInheritedRoles.length,0),canonicalChanges:0,publicationAllowed:false};
 const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:effectiveScalingChanged};
-console.log(JSON.stringify({traitImpact:summary,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
+console.log(JSON.stringify({traitImpact:summary,positionSummary,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
 assert.equal(fixedScaleChangedOther.length,0,"even a fixed calibration changes unrelated player attributes");
 assert.equal(safeChangedOther.length,0,"preview API changes unrelated profiles");
 assert.equal(safeConflicts.length,0,"preview API loses source claims");
