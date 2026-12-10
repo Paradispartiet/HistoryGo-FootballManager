@@ -5,6 +5,7 @@ on:
       - 'docs/research/brann-a-team-2026-12-10.json'
       - 'scripts/preview-brann-roster-import.mjs'
       - 'src/football-player-attributes*.js'
+      - 'src/football-brann-position-evidence.js'
       - '.github/workflows/brann-roster-preview.yml'
   workflow_dispatch:
 permissions:
