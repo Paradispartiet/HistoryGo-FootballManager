@@ -976,7 +976,7 @@ const KJENT_UDOKUMENTERT = {
   // Avdeling 2, samme kilde og samme grunn: NFFs lagside gir lagdel og
   // ingenting mer. Ingen av de sju har en redaksjonell kilde som beskriver en
   // enkelt spiller, så ingen profil bærer en ferdighetsclaim.
-  sandskogan_stadion: 1.01,     // Stjørdals-Blink
+  sandskogan_stadion: 1.00,     // Stjørdals-Blink: 53/54 uten styrker etter Sandberg-kilde
   sagbakken: 0.94,              // Rana: Frøysa pass 3 senket målt tomandel
   nordlandshallen: 0.90,    // Junkeren: Halsøy source-depth senket målt tomandel
   rolvsrud_stadion: 1.01,       // Lørenskog
@@ -1005,7 +1005,7 @@ const KJENT_UDOKUMENTERT = {
   // mest dokumentasjon av alle og lavest dekning av de fire, fordi mesteparten
   // handler om meritter og kampmengde. Haugesund har halvparten så mye tekst og
   // dobbelt så mange spillerbeskrivelser.
-  lerkendal_stadion: 0.12,   // Rosenborg: målt 10,84 % eksklusive uten dokumenterte styrker; tak 12 % etter CI 2026-12-09
+  lerkendal_stadion: 0.08,   // Rosenborg: 5/83 eksklusive uten styrker før materialisering; 0.06 etter import.
   aker_stadion: 0.11,       // Molde: 5/54 uten styrker etter Gudjohnsen (9,26 %; tak 11 %)
   marienlyst_stadion: 0.15,  // Strømsgodset: 11/84 eksklusive uten styrker (13,10 %); tak 15 % etter kildepass 2026-10-19
   haugesund_stadion: 0.38,   // Haugesund/Haugar/Djerv: 32/87 eksklusive uten styrker (36,78 %); tak 38 % etter kildepass 2026-10-17
