@@ -1273,3 +1273,74 @@ for (const manualOverride of [false, true]) {
       history:[{source:manualOverride?"manual":"automatic",optionId:expected,eventIndex:fixture.index}]});
   });
 }
+
+
+// Seed a previously learned exact-player substitution using the live engine
+// and real match snapshot. A suggestion is never an instruction to auto-sub.
+test("Valgregister V4: lagret bytte krever eksplisitt klikk og bruker faktisk byttemotor", async ({page})=>{
+  test.setTimeout(90_000);
+  await prepareAndOpenPreMatch(page);
+  await page.clock.install();
+  await page.locator(".matchday-kickoff-button").click();
+  const result=page.locator("#matchdayResult");
+  await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  const scope="league:matchday_scene_v1";
+  const fixture=await page.evaluate(async scope=>{
+    const {availableSubstitutions,rankSubstitutionsForSlot}=await import("/src/football-substitutions.js");
+    const {conditionFor,freshnessFor,isInjured}=await import("/src/football-player-condition.js");
+    const {substitutionChoiceEvent,choiceKey,normalizeChoiceRegister}=await import("/src/football-manager-choice-register.js");
+    const key="hgfm.modeSessions.v1", envelope=JSON.parse(localStorage.getItem(key));
+    const league=envelope.sessions.league,session=league.matchday.session;
+    if(!session.opponent.matchupStyles?.length)session.opponent.matchupStyles=["high_press"];
+    const index=Number(session.phase.split("_")[1])-1, period=session.timeline.at(-1);
+    const minute=period.range.to;
+    const {onPitch,bench,remaining}=availableSubstitutions(session);
+    const conditions=league.playerCondition||JSON.parse(localStorage.getItem("hgfm.playerCondition.v1")||"[]");
+    const bands={};
+    for(const player of bench){
+      const c=conditionFor(conditions,player.playerId);
+      if(!isInjured(c))bands[player.playerId]=Math.floor(freshnessFor(c)/20);
+    }
+    const candidate=onPitch.map(out=>({out,event:substitutionChoiceEvent(session,out,
+      rankSubstitutionsForSlot({session,outPlayerId:out.playerId,minute,gameState:"level"}),
+      minute,remaining,index,bands)})).find(c=>c.event);
+    if(!candidate)throw new Error("Expected a real lineup and at least two eligible bench candidates");
+    const {out,event}=candidate, option=event.options[0],r=normalizeChoiceRegister(league.managerChoiceRegisters?.[scope]);
+    for(const standing of ["leading","level","behind"]){
+      const id=choiceKey(event,standing);
+      r.entries=r.entries.filter(e=>e.key!==id);
+      r.entries.push({key:id,eventId:event.id,title:event.title,standing,options:event.options,
+        optionId:option.id,manualCount:3,reviewAfter:0,manualOnly:false});
+    }
+    league.managerChoiceRegisters={...league.managerChoiceRegisters,[scope]:r};
+    session.liveMinute=period.range.from-1;
+    localStorage.setItem(key,JSON.stringify(envelope));
+    localStorage.setItem("hgfm.matchday.v1",JSON.stringify(league.matchday));
+    return {id:session.id,index,slot:out.slotId,out:out.playerId,in:option.id,
+      substitutions:(session.substitutions||[]).length,decisions:session.decisions.length};
+  },scope);
+  await page.reload();
+  await expect(page.locator("#onboardingScreen")).toBeHidden();
+  await openMatchday(page);
+  const read=()=>page.evaluate(({scope,fixture})=>{
+    const league=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league;
+    const s=league.matchday.session,r=league.managerChoiceRegisters[scope];
+    return {count:(s.substitutions||[]).length,decisions:s.decisions.length,
+      player:s.lineupSnapshot.find(p=>p.slotId===fixture.slot)?.playerId,
+      last:s.substitutions?.at(-1)||null,
+      history:r.history.filter(h=>h.encounterId===JSON.stringify([fixture.id,fixture.index,"substitution:"+fixture.slot]))};
+  },{scope,fixture});
+  expect(await read()).toMatchObject({count:fixture.substitutions,decisions:fixture.decisions,player:fixture.out,history:[]});
+  await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  const subs=result.locator(".match-subs");
+  if(!await subs.evaluate(el=>el.open))await subs.locator(":scope > summary").click();
+  const saved=subs.locator("[data-saved-substitution]");
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toBeVisible();
+  expect(await read()).toMatchObject({count:fixture.substitutions,decisions:fixture.decisions,player:fixture.out,history:[]});
+  await saved.click();
+  await expect.poll(read).toMatchObject({count:fixture.substitutions+1,decisions:fixture.decisions,
+    player:fixture.in,last:{outPlayerId:fixture.out,inPlayerId:fixture.in,slotId:fixture.slot},
+    history:[{source:"automatic",optionId:fixture.in,eventIndex:fixture.index}]});
+  await expect(saved).toHaveCount(0);
+});

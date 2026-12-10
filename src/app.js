@@ -1,4 +1,4 @@
-import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent } from "./football-manager-choice-register.js";
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
 import { getRestDefenceReading } from "./football-book-rest-defence-reading.js";
@@ -4577,7 +4577,7 @@ function tryAutomaticMatchdayChoice() {
       !Number.isFinite(session.liveMinute) || session.liveMinute<currentPeriodEndMinute(session)) return;
   // A plan-capable pause must remain visible until the manager advances it.
   // Reuse the saved event with one Continue click, without re-answering it.
-  if (pendingPlanPreference(session,index)||planPreferenceContext(session,index)||markingPreferenceContext(session,index)) return;
+  if (pendingPlanPreference(session,index)||planPreferenceContext(session,index)||markingPreferenceContext(session,index)||savedSubstitutionSuggestions(session).length) return;
   const action=choiceDecision(currentChoiceRegister(),session.events[index],visibleMatchGameState(session).state);
   if(action.mode==="automatic") chooseMatchdayDecision(action.optionId,{automatic:true});
 }
@@ -11290,7 +11290,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   }
 
   const eventLearning=periodSeen&&isLeagueModeActive()?choiceDecision(currentChoiceRegister(),event,visibleMatchGameState(session).state):null;
-  const planPause=Boolean(periodSeen&&(pendingPlanPreference(session,getSessionEventIndex(session))||planPreferenceContext(session,getSessionEventIndex(session))||markingPreferenceContext(session,getSessionEventIndex(session))));
+  const planPause=Boolean(periodSeen&&(pendingPlanPreference(session,getSessionEventIndex(session))||planPreferenceContext(session,getSessionEventIndex(session))||markingPreferenceContext(session,getSessionEventIndex(session))||savedSubstitutionSuggestions(session).length));
   if (eventLearning) {
     const learning=eventLearning;
     const status=document.createElement("p");status.className="muted-text";
@@ -12377,6 +12377,35 @@ function appendMatchPlanSwitcher(card, session, periodSeen = false) {
 //
 // Flyten er to steg, som på ekte: velg hvem som skal AV, så ser du hvem på
 // benken som passer den plassen best. Rangeringen er råd, ikke automatikk.
+function substitutionPreferenceContext(session,outPlayerId) {
+  const index=getSessionEventIndex(session),minute=currentPeriodEndMinute(session);
+  if(!isLeagueModeActive()||index===null||!session.timeline?.length||
+     !Number.isFinite(session.liveMinute)||session.liveMinute<minute)return null;
+  const {onPitch,bench,remaining}=availableSubstitutions(session);
+  const out=onPitch.find(p=>p.playerId===outPlayerId);
+  if(!out||remaining<=0)return null;
+  const condition=getPlayerCondition(),bands={};
+  for(const player of bench){
+    const c=conditionFor(condition,player.playerId);
+    if(!isInjured(c))bands[player.playerId]=Math.floor(freshnessFor(c)/20);
+  }
+  const standing=visibleMatchGameState(session).state;
+  const ranked=rankSubstitutionsForSlot({session,outPlayerId,minute,gameState:standing});
+  const event=substitutionChoiceEvent(session,out,ranked,minute,remaining,index,bands);
+  return event?{event,standing,index,domain:"substitution:"+out.slotId,out}:null;
+}
+function savedSubstitutionSuggestions(session) {
+  if(!isLeagueModeActive()||getSessionEventIndex(session)===null||
+    !Number.isFinite(session.liveMinute)||session.liveMinute<currentPeriodEndMinute(session))return [];
+  const register=currentChoiceRegister();
+  if(!register.enabled||!register.entries.some(e=>e.eventId?.startsWith("substitution:")))return [];
+  return availableSubstitutions(session).onPitch.flatMap(out=>{
+    const context=substitutionPreferenceContext(session,out.playerId);
+    if(!context)return [];
+    const action=choiceDecision(register,context.event,context.standing);
+    return action.mode==="automatic"?[{...context,action}]:[];
+  });
+}
 function appendMatchSubstitutions(card, session) {
   const { bench, onPitch, remaining } = availableSubstitutions(session);
   if (!Array.isArray(onPitch) || onPitch.length === 0) return;
@@ -12433,6 +12462,15 @@ function appendMatchSubstitutions(card, session) {
     return;
   }
 
+  for(const saved of savedSubstitutionSuggestions(session)){
+    const option=saved.event.options.find(o=>o.id===saved.action.optionId);
+    const button=document.createElement("button");
+    button.type="button";button.className="match-subs-player";
+    button.dataset.savedSubstitution="true";
+    button.textContent="Bruk lagret bytte · "+saved.out.name+" ut, "+option.label+" inn";
+    button.addEventListener("click",()=>makeSubstitution(saved.out.playerId,option.id,{savedKey:saved.action.key,matchId:session.id,phase:session.phase}));
+    wrap.append(button);
+  }
   // Steg 1: hvem går av?
   const outRow = document.createElement("div");
   outRow.className = "match-subs-out";
@@ -12510,9 +12548,19 @@ function appendMatchSubstitutions(card, session) {
 }
 
 // Utfør byttet på den aktive kampsesjonen.
-function makeSubstitution(outPlayerId, inPlayerId) {
+function makeSubstitution(outPlayerId, inPlayerId, {savedKey=null,matchId=null,phase=null}={}) {
   const session = state.matchday?.session;
   if (!session || session.phase === "resolved") return;
+  if(savedKey&&(session.id!==matchId||session.phase!==phase))return;
+  const available=availableSubstitutions(session);
+  if(available.remaining<=0||!available.onPitch.some(p=>p.playerId===outPlayerId)||
+    !available.bench.some(p=>p.playerId===inPlayerId))return;
+  const context=substitutionPreferenceContext(session,outPlayerId);
+  if(savedKey){
+    if(!context)return;
+    const action=choiceDecision(currentChoiceRegister(),context.event,context.standing);
+    if(action.mode!=="automatic"||action.key!==savedKey||action.optionId!==inPlayerId)return;
+  }
   const gameState = readGameState(session);
   const next = applyMatchdaySubstitution(session, {
     outPlayerId,
@@ -12521,6 +12569,10 @@ function makeSubstitution(outPlayerId, inPlayerId) {
     gameState: gameState.state
   });
   if (next === session) return;
+  if(context&&context.event.options.some(o=>o.id===inPlayerId)){
+    saveChoiceRegister(recordChoice(currentChoiceRegister(),{event:context.event,standing:context.standing,
+      optionId:inPlayerId,matchId:session.id,eventIndex:context.index,domain:context.domain,automatic:Boolean(savedKey)}));
+  }
   state.matchday.session = next;
   state.matchSubOutId = null;
   saveMatchdayState();

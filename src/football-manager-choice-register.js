@@ -89,3 +89,22 @@ export function markingChoiceEvent(session,systems,index) {
   return {id:"marking:"+JSON.stringify([event.id,formation,plan,current,[...new Set(styles)].sort()]),
     title:"Markeringsforsvar · "+(event.title||event.id),options};
 }
+
+/** Exact-player substitution preference. Caller supplies live eligible, ranked candidates. */
+export function substitutionChoiceEvent(session,out,ranked,minute,remaining,index,conditionBands={}) {
+  const event=session?.events?.[index];
+  const plan=session?.activePlanSnapshot?.id||session?.tacticSnapshot?.id||session?.selectedTacticId;
+  const formation=session?.selectedFormationId,styles=session?.opponent?.matchupStyles;
+  if(session?.phase==="resolved"||!valid(event?.id)||!valid(plan)||!valid(formation)||
+    !valid(out?.playerId)||!valid(out?.slotId)||!valid(out?.roleId)||!valid(out?.position)||
+    !Number.isFinite(minute)||minute<=0||minute>=90||!Number.isInteger(remaining)||remaining<=0||
+    !Array.isArray(styles)||!styles.length||!styles.every(valid)||!Array.isArray(ranked))return null;
+  const choices=ranked.filter(o=>valid(o?.inPlayerId)&&valid(o?.inName)&&o.outPlayerId===out.playerId&&
+    o.slotId===out.slotId&&Number.isFinite(o.tiredness)&&Number.isFinite(conditionBands[o.inPlayerId]));
+  if(choices.length<2||new Set(choices.map(o=>o.inPlayerId)).size!==choices.length)return null;
+  const options=choices.map(o=>({id:o.inPlayerId,label:o.inName}));
+  const bands=choices.map(o=>[o.inPlayerId,conditionBands[o.inPlayerId]]).sort((a,b)=>a[0].localeCompare(b[0]));
+  return {id:"substitution:"+JSON.stringify([event.id,formation,plan,session.markingSystem||null,
+    out.playerId,out.slotId,out.roleId,out.position,minute,remaining,Math.floor(choices[0].tiredness*4),
+    [...new Set(styles)].sort(),bands]),title:"Innbytte · "+(out.name||out.playerId)+" · "+minute+" min",options};
+}
