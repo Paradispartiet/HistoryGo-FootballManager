@@ -1,4 +1,4 @@
-import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent } from "./football-manager-choice-register.js";
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
 import { getRestDefenceReading } from "./football-book-rest-defence-reading.js";
@@ -4577,7 +4577,7 @@ function tryAutomaticMatchdayChoice() {
       !Number.isFinite(session.liveMinute) || session.liveMinute<currentPeriodEndMinute(session)) return;
   // A plan-capable pause must remain visible until the manager advances it.
   // Reuse the saved event with one Continue click, without re-answering it.
-  if (pendingPlanPreference(session,index)||planPreferenceContext(session,index)) return;
+  if (pendingPlanPreference(session,index)||planPreferenceContext(session,index)||markingPreferenceContext(session,index)) return;
   const action=choiceDecision(currentChoiceRegister(),session.events[index],visibleMatchGameState(session).state);
   if(action.mode==="automatic") chooseMatchdayDecision(action.optionId,{automatic:true});
 }
@@ -4589,6 +4589,23 @@ function planPreferenceContext(session,index) {
   if(!isLeagueModeActive()||index===null||!session.timeline?.length||
     !Number.isFinite(session.liveMinute)||session.liveMinute<currentPeriodEndMinute(session))return null;
   return planChoiceEvent(session,state.tactics,index);
+}
+function markingPreferenceContext(session,index) {
+  if(!isLeagueModeActive()||index===null||!session.timeline?.length||
+     !Number.isFinite(session.liveMinute)||session.liveMinute<currentPeriodEndMinute(session))return null;
+  return markingChoiceEvent(session,MATCH_MARKING_SYSTEMS.map(id=>({id,label:MARKING_SYSTEM_LABELS[id]})),index);
+}
+function pendingMarkingPreference(session,index) {
+  const pending=session?.managerMarkingPreference;
+  return pending?.index===index?pending:null;
+}
+function rememberMarkingPreference(session,system) {
+  const index=getSessionEventIndex(session);
+  const pending=pendingMarkingPreference(session,index);
+  const event=pending?.event||markingPreferenceContext(session,index);
+  if(!event?.options.some(o=>o.id===system))return session;
+  return {...session,managerMarkingPreference:{index,event,optionId:system,
+    standing:pending?.standing||visibleMatchGameState(session).state}};
 }
 function rememberPlanPreference(session,planId) {
   const index=getSessionEventIndex(session);
@@ -4623,6 +4640,7 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
 
   // Apply a learned optional plan only when advancing from the visible pause.
   // A manual or engine-triggered plan change in this phase always wins.
+  const originalMarkingContext=register?markingPreferenceContext(session,eventIndex):null;
   let planPreference=null;
   if(register){
     const pending=pendingPlanPreference(session,eventIndex);
@@ -4636,6 +4654,24 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
         if(learned.optionId===active||next!==session){
           session=next;
           planPreference={event:context,optionId:learned.optionId,standing,automatic:true};
+        }
+      }
+    }
+  }
+  let markingPreference=null;
+  if(register){
+    const pending=pendingMarkingPreference(session,eventIndex);
+    const context=markingPreferenceContext(session,eventIndex);
+    if(pending)markingPreference={...pending,automatic:false};
+    else if(context&&context.id===originalMarkingContext?.id&&
+      !(session.markingSystemChanges||[]).some(c=>c.afterSegments===session.timeline.length)&&
+      !(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
+      const learned=choiceDecision(register,context,standing);
+      if(learned.mode==="automatic"){
+        const next=applyMatchMarkingSystem(session,learned.optionId);
+        if(learned.optionId===session.markingSystem||next!==session){
+          session=next;
+          markingPreference={event:context,optionId:learned.optionId,standing,automatic:true};
         }
       }
     }
@@ -4662,10 +4698,15 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
         optionId:planPreference.optionId,matchId:session.id,eventIndex,automatic:planPreference.automatic,domain:"plan"});
       if(planPreference.automatic)state.selectedTacticId=session.activePlanSnapshot?.id||state.selectedTacticId;
     }
+    if(markingPreference){
+      updated=recordChoice(updated,{event:markingPreference.event,standing:markingPreference.standing,
+        optionId:markingPreference.optionId,matchId:session.id,eventIndex,automatic:markingPreference.automatic,domain:"marking"});
+      if(markingPreference.automatic)state.selectedMarkingSystem=session.markingSystem;
+    }
     saveChoiceRegister(recordChoice(updated,{event,standing,optionId,matchId:session.id,eventIndex,automatic}));
   }
-  if(session.managerPlanPreference) {
-    const {managerPlanPreference,...cleanSession}=session;
+  if(session.managerPlanPreference||session.managerMarkingPreference) {
+    const {managerPlanPreference,managerMarkingPreference,...cleanSession}=session;
     session=cleanSession;
   }
 
@@ -11249,7 +11290,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   }
 
   const eventLearning=periodSeen&&isLeagueModeActive()?choiceDecision(currentChoiceRegister(),event,visibleMatchGameState(session).state):null;
-  const planPause=Boolean(periodSeen&&(pendingPlanPreference(session,getSessionEventIndex(session))||planPreferenceContext(session,getSessionEventIndex(session))));
+  const planPause=Boolean(periodSeen&&(pendingPlanPreference(session,getSessionEventIndex(session))||planPreferenceContext(session,getSessionEventIndex(session))||markingPreferenceContext(session,getSessionEventIndex(session))));
   if (eventLearning) {
     const learning=eventLearning;
     const status=document.createElement("p");status.className="muted-text";
@@ -12080,12 +12121,32 @@ function appendMatchMarkingControl(parent, session) {
     const system = validMarkingSystem(select.value);
     const next = applyMatchMarkingSystem(live, system);
     if (next === live) return;
-    state.matchday.session = next;
+    const remembered=rememberMarkingPreference(live,system);
+    state.matchday.session = remembered.managerMarkingPreference?{...next,managerMarkingPreference:remembered.managerMarkingPreference}:next;
     state.selectedMarkingSystem = system;
     saveMatchdayState();
     renderApp();
   });
   field.append(label, select, hint);
+  const index=getSessionEventIndex(session);
+  const pending=pendingMarkingPreference(session,index);
+  const context=pending?.event||markingPreferenceContext(session,index);
+  if(context){
+    const learning=choiceDecision(currentChoiceRegister(),context,pending?.standing||visibleMatchGameState(session).state);
+    const note=document.createElement("small");note.className="muted-text";
+    note.textContent=pending?"Markeringsvalg registrert for denne pausen.":learning.mode==="automatic"?
+      "Lagret markeringsvalg brukes ved videreføring hvis konteksten er uendret.":
+      learning.stage==="review"?"Senere repetisjon: bekreft eller endre markeringsforsvaret.":"Velg eller behold markeringsforsvaret for å lære valget.";
+    const keep=document.createElement("button");keep.type="button";
+    keep.className="matchday-decision-button";keep.textContent="Behold markeringsforsvaret · husk valget";
+    keep.addEventListener("click",()=>{
+      const live=state.matchday?.session;
+      if(!live||live.id!==session.id||getSessionEventIndex(live)!==index||!markingPreferenceContext(live,index))return;
+      state.matchday.session=rememberMarkingPreference(live,live.markingSystem);
+      saveMatchdayState();renderApp();
+    });
+    field.append(note,keep);
+  }
   parent.append(field);
 }
 function appendMatchPlanSwitcher(card, session, periodSeen = false) {

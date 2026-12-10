@@ -73,3 +73,19 @@ export function planChoiceEvent(session,plans,index) {
   return {id:"plan:"+JSON.stringify([event.id,formation,planId,[...new Set(styles)].sort()]),
     title:"Kampplan · "+(event.title||event.id),options};
 }
+
+/** Marking choices use a distinct key tied to the actual defensive context. */
+export function markingChoiceEvent(session,systems,index) {
+  const event=session?.events?.[index];
+  const plan=session?.activePlanSnapshot?.id||session?.tacticSnapshot?.id||session?.selectedTacticId;
+  const formation=session?.selectedFormationId, current=session?.markingSystem;
+  const styles=session?.opponent?.matchupStyles;
+  if(session?.causalDefensiveMarkingSystemVersion!==1||session.phase==="resolved"||
+     !valid(event?.id)||!valid(plan)||!valid(formation)||!valid(current)||
+     !Array.isArray(styles)||!styles.length||!styles.every(valid)||!Array.isArray(systems))return null;
+  const options=systems.filter(o=>valid(o?.id)&&valid(o?.label));
+  if(options.length<2||new Set(options.map(o=>o.id)).size!==options.length||
+     !options.some(o=>o.id===current))return null;
+  return {id:"marking:"+JSON.stringify([event.id,formation,plan,current,[...new Set(styles)].sort()]),
+    title:"Markeringsforsvar · "+(event.title||event.id),options};
+}

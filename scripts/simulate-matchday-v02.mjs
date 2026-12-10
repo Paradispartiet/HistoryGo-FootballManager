@@ -1,4 +1,4 @@
-import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent } from "../src/football-manager-choice-register.js";
+import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent } from "../src/football-manager-choice-register.js";
 // scripts/simulate-matchday-v02.mjs
 //
 // Read-only simulering av Kampdag v0.2 (src/football-matchday-engine.js).
@@ -924,6 +924,26 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   r=recordChoice(r,{event:plan,standing:"level",optionId:"b",matchId:"m2",eventIndex:0,domain:"plan"});
   check("planregister lærer sist bekreftede plan",choiceDecision(r,plan,"level").optionId==="b");
   check("planregister påvirker ikke hendelsespreferanse",choiceDecision(r,session.events[0],"level").stage==="confirm");
+}
+{
+  const systems=[{id:"zonal",label:"Soneforsvar"},{id:"hybrid",label:"Kombinert"},{id:"man_oriented",label:"Mannsorientert"}];
+  const session={causalDefensiveMarkingSystemVersion:1,phase:"event_1",events:[{id:"press",title:"Press",options:[{id:"a",label:"A"},{id:"b",label:"B"}]}],
+    activePlanSnapshot:{id:"a"},selectedFormationId:"433",markingSystem:"zonal",opponent:{matchupStyles:["high_press"]}};
+  const event=markingChoiceEvent(session,systems,0);
+  check("markeringsregister har tre gyldige systemer",event.options.length===3);
+  check("markeringsregister skiller kampplan",event.id!==markingChoiceEvent({...session,activePlanSnapshot:{id:"b"}},systems,0).id);
+  check("markeringsregister skiller formasjon",event.id!==markingChoiceEvent({...session,selectedFormationId:"442"},systems,0).id);
+  check("markeringsregister skiller opprinnelig system",event.id!==markingChoiceEvent({...session,markingSystem:"hybrid"},systems,0).id);
+  check("markeringsregister avviser ukjent motstanderstil",markingChoiceEvent({...session,opponent:{}},systems,0)===null);
+  check("markeringsregister avviser deaktivert motor",markingChoiceEvent({...session,causalDefensiveMarkingSystemVersion:0},systems,0)===null);
+  check("markeringsregister avviser ferdig kamp",markingChoiceEvent({...session,phase:"resolved"},systems,0)===null);
+  let r=recordChoice(null,{event,standing:"level",optionId:"hybrid",matchId:"m1",eventIndex:0,domain:"marking"});
+  r=recordChoice(r,{event:session.events[0],standing:"level",optionId:"a",matchId:"m1",eventIndex:0});
+  check("markeringsvalg og hendelsesvalg er separate",r.entries.length===2&&r.history.length===2);
+  r=completeChoiceMatch(r,"m1");
+  r=recordChoice(r,{event,standing:"level",optionId:"hybrid",matchId:"m2",eventIndex:0,domain:"marking"});
+  check("markeringsvalg læres etter to valg",choiceDecision(r,event,"level").optionId==="hybrid");
+  check("markeringsvalg kan fortsatt overstyres",choiceDecision(editChoice(r,choiceDecision(r,event,"level").key,{manualOnly:true}),event,"level").mode==="manual");
 }
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
 process.exit(failures === 0 ? 0 : 1);
