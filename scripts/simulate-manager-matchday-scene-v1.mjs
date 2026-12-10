@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { visibleMatchLog, visibleMatchScore } from "../src/ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState } from "../src/ui/manager-matchday-presentation.js";
 import { createMatchdaySceneModel } from "../src/ui/manager-matchday-presentation.js";
 
 let failures = 0;
@@ -30,6 +30,31 @@ assert.deepEqual(visibleMatchScore({ phase: "resolved", score: replay.score }), 
 assert.deepEqual(visibleMatchScore({ outcome: "win", score: replay.score }), replay.score);
 assert.equal(JSON.stringify(replay), originalReplay, "Replayvisningen endrer ikke motorens fasit");
 
+// Fine-clock precomputed state must not reveal future tactical decisions.
+{
+  const timeline=Array.from({length:9},(_,i)=>({segment:i,range:{from:i*5+1,to:(i+1)*5},endsManagerBlock:[3,8].includes(i)}));
+  const change1={fromPlanId:"patient_build_up",toPlanId:"direct_second_balls",atPhase:"event_1",
+    trigger:{basis:"repeated_league_build_up_losses",observedSegments:[0,1]}};
+  const change2={fromPlanId:"direct_second_balls",toPlanId:"balanced",atPhase:"event_1"};
+  const s={matchClockVersion:2,phase:"event_2",timeline,tacticSnapshot:{id:"patient_build_up"},
+    activePlanSnapshot:{id:"balanced"},planChanges:[change1,change2],liveMinute:0};
+  const before=JSON.stringify(s);
+  for(let minute=0;minute<=45;minute++){
+    const expected=minute<10?"patient_build_up":minute<20?"direct_second_balls":"balanced";
+    const projected=visibleMatchPlanState({...s,liveMinute:minute});
+    assert.equal(projected.planId,expected);
+    assert.equal(projected.latestChange?.toPlanId??null,minute<10?null:expected);
+  }
+  assert.deepEqual(visibleMatchPlanState(JSON.parse(JSON.stringify({...s,liveMinute:15}))),
+    {planId:"direct_second_balls",latestChange:change1});
+  assert.equal(visibleMatchPlanState({...s,matchClockVersion:undefined}).planId,"balanced");
+  assert.equal(visibleMatchPlanState({...s,phase:"resolved"}).planId,"balanced");
+  assert.equal(visibleMatchPlanState({...s,phase:"pre_match"}).planId,"balanced");
+  assert.equal(visibleMatchPlanState({...s,liveMinute:45,planChanges:[{...change1,trigger:{observedSegments:[18]}},change2]}).planId,"patient_build_up");
+  assert.equal(visibleMatchPlanState({...s,liveMinute:45,planChanges:[change1,{...change2,atPhase:"event_3"}]}).planId,"direct_second_balls");
+  assert.equal(JSON.stringify(s),before);
+  console.log("OK: 46 fine-clock minutes, no future plan disclosure, save replay, legacy and invalid history");
+}
 const common = {
   teamName: "Bislett FK",
   opponentBrief: "Viking · Eliteserien · Runde 4",
