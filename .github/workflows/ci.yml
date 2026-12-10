@@ -305,8 +305,20 @@ jobs:
           set -euo pipefail
           node scripts/migrate-rosenborg-roster-affiliations.mjs
           node scripts/migrate-rosenborg-roster-affiliations.mjs --write
+          # Finalize the explicitly measured post-import cap in the exported patch.
+          # The ordinary audit still tests the original cap before materialization.
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          import assert from "node:assert/strict";
+          const path = "scripts/simulate-player-attributes.mjs";
+          const original = fs.readFileSync(path, "utf8");
+          const before = "lerkendal_stadion: 0.08,   // Rosenborg: 5/83 eksklusive uten styrker før materialisering; 0.06 etter import.";
+          const after = "lerkendal_stadion: 0.06,   // Rosenborg: 5/101 eksklusive uten styrker etter materialisering.";
+          assert.equal(original.split(before).length, 2);
+          fs.writeFileSync(path, original.replace(before, after));
+          JS
           git diff --check
-          printf '%s\n' data/football_clubs.json data/football_players.json data/football_unlocks.json docs/klubbvalg.md | sort > "$RUNNER_TEMP/expected-files.txt"
+          printf '%s\n' data/football_clubs.json data/football_players.json data/football_unlocks.json docs/klubbvalg.md scripts/simulate-player-attributes.mjs | sort > "$RUNNER_TEMP/expected-files.txt"
           git diff --name-only | sort > "$RUNNER_TEMP/actual-files.txt"
           diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/actual-files.txt"
           git diff --binary > "$RUNNER_TEMP/rosenborg-import.patch"
