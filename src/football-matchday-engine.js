@@ -2635,10 +2635,18 @@ function applyControlledBuildUpReturn(session,played) {
 
 // Opt-in open-play engine pilot. No app activation.
 function fineClockSchedule(session) {
-  if(session?.matchClockVersion!==2 || !Array.isArray(session.events) ||
-      session.events.some(e=>!e || typeof e.id!=="string" ||
-        /scenario|opp_set_piece/.test(e.id) ||
-        ["penaltyScenario","finishingScenario","restartScenario","cornerScenario","freeKickScenario"].some(k=>e[k]!=null))) return null;
+  if(session?.matchClockVersion!==2 || !Array.isArray(session.events))return null;
+  const specialists=session.fineClockSpecialistsVersion===1;
+  const keys={penalty_scenario:"penaltyScenario",finishing_duel_scenario:"finishingScenario",
+    restart_rule_scenario:"restartScenario",own_corner_scenario:"cornerScenario",own_free_kick_scenario:"freeKickScenario"};
+  if(session.events.some((e,i)=>{
+    if(!e || typeof e.id!=="string")return true;
+    const key=Object.hasOwn(keys,e.id)?keys[e.id]:null;
+    const present=Object.values(keys).filter(k=>e[k]!=null);
+    if(key)return !specialists||present.length!==1||present[0]!==key||e[key]?.period!==i;
+    if(["opp_set_piece_threat","opp_set_piece_second_ball"].includes(e.id))return !specialists||present.length!==0;
+    return /scenario|opp_set_piece/.test(e.id)||present.length!==0;
+  }))return null;
   return buildMatchClockSchedule(session.events.length,2);
 }
 function fineClockNextBlock(session) {
@@ -2754,10 +2762,15 @@ export function advanceMatchClock(session) {
   const staticEdge = periodPlanMatchupEdge(session);
   const neutralRateFor = phase ? rate.for - staticEdge * 0.09 : rate.for;
   const neutralRateAgainst = phase ? rate.against + staticEdge * 0.06 : rate.against;
+  // Specialist deltas describe one event, not a recurring exposure rate.
+  // Preserve the dedicated shot quality, but never feed it into the
+  // ordinary open-play chance sampler a second time.
+  const specialist=Boolean(setPiecePhase||duelPhase);
+  if(fineClock&&specialist&&session.fineClockSpecialistsVersion!==1)return session;
   const fineBudget=fineClock?allocateOpenPlayXg(finePeriod.durationMinutes,
     {for:Math.max(0,neutralRateFor),against:Math.max(0,neutralRateAgainst)},
-    {for:phase?.xgDeltaFor||0,against:phase?.xgDeltaAgainst||0}):null;
-  if(fineClock&&(!fineBudget || setPiecePhase || duelPhase))return session;
+    {for:specialist?0:phase?.xgDeltaFor||0,against:specialist?0:phase?.xgDeltaAgainst||0}):null;
+  if(fineClock&&!fineBudget)return session;
   const baselineForPhase = fineBudget?.baseline.for ?? clampRange(round2(neutralRateFor * share), 0, 3);
   const baselineAgainstPhase = fineBudget?.baseline.against ?? clampRange(round2(neutralRateAgainst * share), 0, 3);
   // A valid penalty is its own shot. Keep the ordinary period cap on
@@ -2767,9 +2780,13 @@ export function advanceMatchClock(session) {
   const dedicatedShot=penaltyShot||duelShot;
   const dedicatedFor=dedicatedShot?.side==="for"?dedicatedShot.quality:0;
   const dedicatedAgainst=dedicatedShot?.side==="against"?dedicatedShot.quality:0;
-  const segmentXgFor = fineBudget?.expectedGoals.for ?? clampRange(round2(baselineForPhase + (phase?.xgDeltaFor || 0)), 0, 3+dedicatedFor);
-  const segmentXgAgainst = fineBudget?.expectedGoals.against ?? clampRange(round2(baselineAgainstPhase + (phase?.xgDeltaAgainst || 0)), 0, 3+dedicatedAgainst);
-  if(fineClock&&(segmentXgFor>4||segmentXgAgainst>4))return session;
+  const fineOpenFor=fineClock?Math.max(0,fineBudget.expectedGoals.for+
+    (specialist?(phase?.xgDeltaFor||0)-dedicatedFor:0)):null;
+  const fineOpenAgainst=fineClock?Math.max(0,fineBudget.expectedGoals.against+
+    (specialist?(phase?.xgDeltaAgainst||0)-dedicatedAgainst:0)):null;
+  const segmentXgFor = fineClock?fineOpenFor+dedicatedFor:clampRange(round2(baselineForPhase + (phase?.xgDeltaFor || 0)), 0, 3+dedicatedFor);
+  const segmentXgAgainst = fineClock?fineOpenAgainst+dedicatedAgainst:clampRange(round2(baselineAgainstPhase + (phase?.xgDeltaAgainst || 0)), 0, 3+dedicatedAgainst);
+  if(fineClock&&(fineOpenFor>4||fineOpenAgainst>4))return session;
   // Report actual post-clamp contributions; this is attribution, not new xG.
   const tacticalPhase = phase ? {
     ...phase,
@@ -2807,8 +2824,8 @@ export function advanceMatchClock(session) {
   const penaltyChance=createPenaltyChance(tacticalPhase,range);
   const duelChance=createDuelChance(tacticalPhase,range);
   const generatedChances = [
-    ...(fineClock?buildFineClockChances(segmentXgFor,range,"for"):buildChances(round2(segmentXgFor-dedicatedFor), { ...range, side: "for" })),
-    ...(fineClock?buildFineClockChances(segmentXgAgainst,range,"against"):buildChances(round2(segmentXgAgainst-dedicatedAgainst), { ...range, side: "against" })),
+    ...(fineClock?buildFineClockChances(fineOpenFor,range,"for"):buildChances(round2(segmentXgFor-dedicatedFor), { ...range, side: "for" })),
+    ...(fineClock?buildFineClockChances(fineOpenAgainst,range,"against"):buildChances(round2(segmentXgAgainst-dedicatedAgainst), { ...range, side: "against" })),
     ...(penaltyChance?[penaltyChance]:[]),
     ...(duelChance?[duelChance]:[])
   ].sort((a, b) => a.minute - b.minute || (a.side === "for" ? -1 : 1));
@@ -2926,7 +2943,10 @@ export function advanceMatchClock(session) {
         scoreAfter: { ...score },
         expectedGoals: { for: segmentXgFor, against: segmentXgAgainst },
         ...(fineClock?{clockBlock:finePeriod.block,endsManagerBlock:finePeriod.endsBlock,
-          xgBasis:"open_play_opportunity_budget_not_sampled_shot_xg",
+          xgBasis:session.fineClockSpecialistsVersion===1?"opportunity_budget_plus_dedicated_shot_xg":"open_play_opportunity_budget_not_sampled_shot_xg",
+          ...(session.fineClockSpecialistsVersion===1?{
+            nonDedicatedBudgetXg:{for:fineOpenFor,against:fineOpenAgainst},
+            dedicatedShotXg:{for:dedicatedFor,against:dedicatedAgainst}}:{}),
           sampledShotXg:{for:chances.filter(c=>c.side==="for").reduce((n,c)=>n+c.quality,0),
             against:chances.filter(c=>c.side==="against").reduce((n,c)=>n+c.quality,0)}}:{}),
         ...(tacticalXg ? { tacticalXg } : {}),
@@ -3382,7 +3402,12 @@ export function finalizeMatchdaySession(session) {
     const schedule=fineClockSchedule(session);
     if(!schedule || asArray(session.timeline).length!==18 || asArray(session.decisions).length!==3 ||
       !session.timeline.every((p,i)=>p.segment===i && p.range?.from===schedule[i].range.from &&
-        p.range?.to===schedule[i].range.to && p.xgBasis==="open_play_opportunity_budget_not_sampled_shot_xg" &&
+        p.range?.to===schedule[i].range.to &&
+        p.xgBasis===(session.fineClockSpecialistsVersion===1?"opportunity_budget_plus_dedicated_shot_xg":"open_play_opportunity_budget_not_sampled_shot_xg") &&
+        (session.fineClockSpecialistsVersion!==1||["for","against"].every(side=>
+          Number.isFinite(p.nonDedicatedBudgetXg?.[side])&&p.nonDedicatedBudgetXg[side]>=0&&
+          Number.isFinite(p.dedicatedShotXg?.[side])&&p.dedicatedShotXg[side]>=0&&
+          Math.abs(p.expectedGoals?.[side]-p.nonDedicatedBudgetXg[side]-p.dedicatedShotXg[side])<1e-9)) &&
         Number.isFinite(p.sampledShotXg?.for)&&Number.isFinite(p.sampledShotXg?.against)))return null;
   }
   const tp = session.teamFitSnapshot?.tacticalProfile || {};
@@ -3620,7 +3645,10 @@ export function finalizeMatchdaySession(session) {
     score: { for: goalsFor, against: goalsAgainst },
     expectedGoals: { for: expectedGoalsFor, against: expectedGoalsAgainst },
     ...(session.matchClockVersion===2?{matchClockVersion:2,
-      xgBasis:"open_play_opportunity_budget_not_sampled_shot_xg",
+      xgBasis:session.fineClockSpecialistsVersion===1?"opportunity_budget_plus_dedicated_shot_xg":"open_play_opportunity_budget_not_sampled_shot_xg",
+      ...(session.fineClockSpecialistsVersion===1?{fineClockSpecialistsVersion:1,
+        nonDedicatedBudgetXg:{for:round2(timeline.reduce((n,p)=>n+p.nonDedicatedBudgetXg.for,0)),against:round2(timeline.reduce((n,p)=>n+p.nonDedicatedBudgetXg.against,0))},
+        dedicatedShotXg:{for:round2(timeline.reduce((n,p)=>n+p.dedicatedShotXg.for,0)),against:round2(timeline.reduce((n,p)=>n+p.dedicatedShotXg.against,0))}}:{}),
       sampledShotXg:{for:round2(timeline.reduce((n,p)=>n+p.sampledShotXg.for,0)),
         against:round2(timeline.reduce((n,p)=>n+p.sampledShotXg.against,0))}}:{}),
     outcome,
