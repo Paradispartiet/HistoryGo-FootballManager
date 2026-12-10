@@ -1,0 +1,421 @@
+{
+  "purpose": "Brann research snapshot, not canonical or a definitive current registration list. Do not import automatically.",
+  "observedOn": "2026-12-10",
+  "clubId": "brann",
+  "canonicalBlob": "1b4a08a9e4f0aff44022cc2ead62102e183f3c77",
+  "source": "https://www.brann.no/lag",
+  "registrationSource": "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=298",
+  "matchSources": [
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-agf",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden"
+  ],
+  "scope": "27 listed by club; NFF registration and match selections differ. Matchday 6 December corroborates 17 club-listed names plus Sondre Vindenes and Brage Haugen outside club list. Do not conflate loans, reserves, registered players and contract players.",
+  "counts": {
+    "clubListed": 27,
+    "existingCatalogue": 14,
+    "existingBrannAffiliation": 3,
+    "missingAffiliation": 11,
+    "unresolvedIdentity": 13,
+    "canonicalBrannPool": 75
+  },
+  "players": [
+    {
+      "number": 1,
+      "name": "Mathias Dyngeland",
+      "listedGroup": "GK",
+      "catalogueId": "mathias_lonne_dyngeland",
+      "review": "existing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "GK"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 12,
+      "name": "Simen Vidtun Nilsen",
+      "listedGroup": "GK",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": null,
+      "name": "Tom Bramel",
+      "listedGroup": "GK",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 36,
+      "name": "Håkon Hellesøy",
+      "listedGroup": "GK",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 2,
+      "name": "Leo Cornic",
+      "listedGroup": "DEF",
+      "catalogueId": "leo_cornic",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RB"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 3,
+      "name": "Fredrik Pallesen Knudsen",
+      "listedGroup": "DEF",
+      "catalogueId": "fredrik_pallesen_knudsen",
+      "review": "existing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "CB"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 4,
+      "name": "Nana Boakye",
+      "listedGroup": "DEF",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 15,
+      "name": "Jonas Torsvik",
+      "listedGroup": "DEF",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 17,
+      "name": "Joachim Soltvedt",
+      "listedGroup": "DEF",
+      "catalogueId": "joachim_soltvedt",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "LB"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 20,
+      "name": "Vetle Dragsnes",
+      "listedGroup": "DEF",
+      "catalogueId": "vetle_dragsnes",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "LB"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 21,
+      "name": "Neraysho Kasanwirjo",
+      "listedGroup": "DEF",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 23,
+      "name": "Thore Pedersen",
+      "listedGroup": "DEF",
+      "catalogueId": "thore_pedersen",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RB"
+      ]
+    },
+    {
+      "number": 7,
+      "name": "Kjartan Már Kjartansson",
+      "listedGroup": "MID",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 8,
+      "name": "Sondre Tronstad",
+      "listedGroup": "MID",
+      "catalogueId": "sondre_tronstad",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "CM"
+      ]
+    },
+    {
+      "number": 5,
+      "name": "Sakarias Opsahl",
+      "listedGroup": "MID",
+      "catalogueId": "sakarias_opsahl",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "CM"
+      ]
+    },
+    {
+      "number": 14,
+      "name": "Ulrik Mathisen",
+      "listedGroup": "MID",
+      "catalogueId": "ulrik_mathisen",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RW"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 18,
+      "name": "Jacob Lungi Sørensen",
+      "listedGroup": "MID",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 19,
+      "name": "Eggert Aron Gudmundsson",
+      "listedGroup": "MID",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 25,
+      "name": "Niklas Wassberg",
+      "listedGroup": "MID",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 16,
+      "name": "Kristian Eriksen",
+      "listedGroup": "ATT",
+      "catalogueId": "kristian_eriksen",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [
+        "late_runs",
+        "finishing",
+        "box_finishing",
+        "work_rate",
+        "teamwork"
+      ],
+      "rawPositions": [
+        "CM"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 9,
+      "name": "Niklas Castro",
+      "listedGroup": "ATT",
+      "catalogueId": "niklas_castro",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RW"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 11,
+      "name": "Bård Finne",
+      "listedGroup": "ATT",
+      "catalogueId": "bard_finne",
+      "review": "existing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "ST"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 10,
+      "name": "Kristall Ingason",
+      "listedGroup": "ATT",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 22,
+      "name": "Sævar Atli Magnússon",
+      "listedGroup": "ATT",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 29,
+      "name": "Noah Holm",
+      "listedGroup": "ATT",
+      "catalogueId": "noah_jean_holm",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "ST"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 39,
+      "name": "Julian Lægreid",
+      "listedGroup": "ATT",
+      "catalogueId": "julian_laegreid",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RW"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 30,
+      "name": "Chinedu Cyprain Ononogbo",
+      "listedGroup": "ATT",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    }
+  ],
+  "nffOnly": [
+    "Matteus Hoan Nguyen",
+    "Oliver Persson-Sulen",
+    "Andreas Kilhus Wilhelmsen",
+    "Torjus Østervold Mellingen",
+    "Sondre Blumenfeldt Vindenes",
+    "William Tangen Haugland",
+    "Brage Haugen"
+  ],
+  "clubOnly": [
+    "Tom Bramel",
+    "Nana Boakye",
+    "Kjartan Már Kjartansson",
+    "Sondre Tronstad",
+    "Sakarias Opsahl",
+    "Chinedu Cyprain Ononogbo"
+  ],
+  "evidence": [
+    {
+      "number": 12,
+      "source": "https://www.brann.no/nyheter/ny-keeper-klar-for-brann-",
+      "period": "2026-02-04",
+      "candidatePositions": [
+        "GK"
+      ],
+      "candidateStrengths": [
+        "command_of_area",
+        "distribution"
+      ],
+      "kind": "self_report",
+      "note": "Player singles out area work and ability with ball at feet; distribution mapping provisional, not accuracy or measured rating."
+    },
+    {
+      "number": null,
+      "source": "https://www.brann.no/nyheter/nederlandsk-keeper-klar-for-brann",
+      "period": "2025-08-25",
+      "candidatePositions": [
+        "GK"
+      ],
+      "candidateStrengths": [
+        "shot_stopping",
+        "distribution"
+      ],
+      "kind": "self_report",
+      "note": "Player describes line saves and ball-at-feet ability. Separate loan status check required; not automatically current registered player."
+    },
+    {
+      "number": 15,
+      "source": "https://www.brann.no/nyheter/har-skrevet-ny-kontrakt-ut-2029",
+      "period": "2026-09-22",
+      "candidatePositions": [
+        "LB"
+      ],
+      "candidateStrengths": [],
+      "kind": "club_position",
+      "note": "Club explicitly identifies left-back. No skill inferred from injuries, debut goal or rehabilitation."
+    },
+    {
+      "number": 21,
+      "source": "https://www.brann.no/nyheter/nederlandsk-forsvarsspiller-klar-for-brann",
+      "period": "2026-08-29",
+      "candidatePositions": [
+        "CB",
+        "RB",
+        "LB",
+        "DM"
+      ],
+      "candidateStrengths": [
+        "strength",
+        "work_rate"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player describes power and hard work; sporting director defensive versatility. CB and DM corroborated in November/December lineups; primary and secondary position hierarchy requires review. No rating inferred."
+    },
+    {
+      "number": 7,
+      "source": "https://www.brann.no/nyheter/islandsk-midtbanespiller-klar-for-brann",
+      "period": "2026-08-13",
+      "candidatePositions": [
+        "CM",
+        "DM"
+      ],
+      "candidateStrengths": [
+        "duels"
+      ],
+      "kind": "self_report",
+      "note": "Player describes physical midfield profile and enjoyment of duels. Candidate role positions need confirmation; preference for simple quick football is not proof of passing accuracy."
+    },
+    {
+      "number": 22,
+      "source": "https://www.brann.no/nyheter/ny-islending-klar-for-brann",
+      "period": "2025-05-27",
+      "candidatePositions": [
+        "CM",
+        "LW",
+        "RW",
+        "LB",
+        "RB"
+      ],
+      "candidateStrengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Describes team-first effort and energy, supported by sporting director. Historical roles not a verified current primary position; no finishing rating from goals."
+    },
+    {
+      "number": 30,
+      "source": "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt",
+      "period": "2026-02-10/13",
+      "candidatePositions": [
+        "LW",
+        "RW"
+      ],
+      "candidateStrengths": [
+        "pace"
+      ],
+      "kind": "club_and_self_report",
+      "note": "Club identifies quick winger and confirms A contract by correction; preferred flank not established. Player describes speed and physicality; only pace carried provisionally."
+    }
+  ],
+  "notes": [
+    "Raw strength lists do not include runtime overlay claims; effective strengths must be audited using existing attribute engine.",
+    "Kristian Eriksen matched exact name and identity, not Lars Kristian Eriksen.",
+    "Tom Bramel was loaned in February 2026; current loan status unresolved.",
+    "Source listed broad group does not override historical natural positions.",
+    "Candidate skills are qualitative, no fabricated values or negative traits. Review each source and identity before materialization.",
+    "Keep Rosenborg PR independent until tests and actual import are complete."
+  ]
+}
