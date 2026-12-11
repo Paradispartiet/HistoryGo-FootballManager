@@ -1,3 +1,4 @@
+import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { buildMatchClockSchedule } from "./football-match-clock-schedule.js";
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 import { resolveOpponentReactionWindows } from "./football-matchday-opponent-reaction.js";
@@ -95,6 +96,14 @@ export function highPressPhaseRoll(session, periodIndex) {
   let hash = 2166136261;
   for (let index = 0; index < key.length; index += 1) {
     hash = Math.imul(hash ^ key.charCodeAt(index), 16777619);
+  }
+  // Naboperioder med ett siffer skiller seg bare i siste byte i FNV.
+  // Bland bitene før oppspillstrekket. Behold gamle lagringer og dødballer.
+  if (Number.isInteger(periodIndex) && session.matchClockVersion===2 &&
+      session.autonomousPlanScenario?.returnVersion===1) {
+    hash=Math.imul(hash^(hash>>>16),0x85ebca6b);
+    hash=Math.imul(hash^(hash>>>13),0xc2b2ae35);
+    hash^=hash>>>16;
   }
   return (hash >>> 0) / 4294967296;
 }
@@ -792,7 +801,12 @@ function resolveLeagueDirectResponse(session,players) {
       !Array.isArray(changes) || changes.length>1) return null;
   const directFromKickoff=changes.length===0 && session.tacticSnapshot?.id==="direct_second_balls";
   const change=changes[0], evaluation=change?.evaluation;
-  if (!directFromKickoff && (change?.trigger?.basis!=="repeated_league_build_up_losses" ||
+  // Manuelt planvalg er bindende for eget lag. Motstanderen kan likevel
+  // lese to fullførte oppspill etter det faktiske byttet.
+  const manual=session.matchClockVersion===2 && policy.returnVersion===1 && !change?.trigger &&
+    change?.toPlanId==="direct_second_balls" && Number.isInteger(change.atSegment) &&
+    change.atSegment>=0 && history.length>=change.atSegment+2;
+  if (!manual && !directFromKickoff && (change?.trigger?.basis!=="repeated_league_build_up_losses" ||
       change.fromPlanId!=="patient_build_up" || change.toPlanId!=="direct_second_balls" ||
       evaluation?.status!=="improvement_observed" ||
       !Array.isArray(evaluation.observations) || evaluation.observations.length!==2 ||
@@ -800,7 +814,7 @@ function resolveLeagueDirectResponse(session,players) {
   if (players.length!==3 || new Set(players.map(p=>p.playerId)).size!==3) return null;
   const segments=[history.length-2,history.length-1];
   const triggerSegments=change?.trigger?.observedSegments;
-  if (!directFromKickoff && (!Array.isArray(triggerSegments) || triggerSegments.length!==2 ||
+  if (!manual && !directFromKickoff && (!Array.isArray(triggerSegments) || triggerSegments.length!==2 ||
       !Number.isInteger(triggerSegments[0]) || triggerSegments[0]<0 ||
       triggerSegments[1]!==triggerSegments[0]+1 ||
       !evaluation.observations.every((item,i)=>item.segment===triggerSegments[1]+1+i) ||
@@ -819,6 +833,86 @@ function resolveLeagueDirectResponse(session,players) {
     playerIds,coverPenalty:0.08,extraRandomDraws:0};
 }
 
+// En kollektiv forskyvning binder pressleddet i to femminuttersperioder.
+// Bruk faktisk registrert ruteforsvar og samme aktører. Ingen sporingsdata.
+export function previewLeagueReturn(session) {
+  const history=session.timeline, period=history.length;
+  const last=history.at(-1), phase=last?.tacticalPhase;
+  const response=phase?.evidence?.leagueDirectResponse;
+  const lineup=session.lineupSnapshot;
+  if (session.matchClockVersion!==2 || session.autonomousPlanScenario?.returnVersion!==1 ||
+      period<5 || period>16 || last?.segment!==period-1 ||
+      phase?.status!=="turnover" || phase.route!=="direct_outlet" ||
+      phase.planId!=="direct_second_balls" || phase.situation!=="high_press_vs_build_up" ||
+      response?.basis!=="simulated_league_direct_route_anticipation" ||
+      !Array.isArray(lineup) || lineup.length!==11 || new Set(lineup.map(p=>p?.playerId)).size!==11 ||
+      lineup.some(p=>!p?.playerId || !p.roleId || !finite(p.matchScore) || p.matchScore<0 || p.matchScore>100) ||
+      session.opponent?.tacticalBehaviour?.ownSpaceChoice) return null;
+  const direct=supportedPlayers(lineup,ROUTES.direct_outlet.positions);
+  const verified=direct && resolveLeagueDirectResponse({...session,timeline:history.slice(0,-1)},direct);
+  if (!verified || !verified.observedSegments.every((v,i)=>response.observedSegments?.[i]===v) ||
+      !direct.every((p,i)=>response.playerIds?.[i]===p.playerId &&
+        phase.evidence.support?.[i]?.playerId===p.playerId)) return null;
+  const candidate={...session,activePlanSnapshot:session.tacticSnapshot};
+  const duties=resolveActivePhaseResponsibilities(candidate)?.phases.in_possession;
+  if (session.phaseResponsibilityPlan && !duties) return null;
+  const players=supportedPlayers(lineup,ROUTES.third_man.positions);
+  const profile=session.teamFitSnapshot?.tacticalProfile;
+  const metrics=ROUTES.third_man.metrics.map(k=>profile?.[k]);
+  const pressure=pressingOpponent(session.opponent);
+  if (!players || !finite(pressure) || ![...metrics,profile?.restDefenseScore].every(v=>finite(v)&&v>=0&&v<=100) ||
+      (duties && [duties.depth_cover,duties.screen].some(d=>d.playerId===players[3].playerId))) return null;
+  const workload=opponentPressWorkload(session);
+  const probability=buildUpProbability(players,metrics,pressure,workload,0);
+  const alternative=buildUpProbability(direct,[profile.depthScore,profile.balanceScore],pressure,workload,verified.coverPenalty);
+  if (!finite(alternative) || probability<=alternative) return null;
+  return {basis:"simulated_third_man_vs_committed_outlet_cover",period,
+    playerIds:players.map(p=>p.playerId),probability,alternative,extraRandomDraws:0};
+}
+
+function committedOutletCover(session,route,players) {
+  const change=session.planChanges?.at(-1), preview=change?.trigger?.preview;
+  const elapsed=session.timeline?.length-preview?.period;
+  if (change?.trigger?.basis!=="league_controlled_return" || ![0,1].includes(elapsed) ||
+      route.name!=="third_man" || session.activePlanSnapshot?.id!=="patient_build_up" ||
+      session.opponent?.tacticalBehaviour?.passingLaneCover!=="central" ||
+      session.opponent.tacticalBehaviour.pressCoordination!=="collective" ||
+      !players.every((p,i)=>p.playerId===preview.playerIds?.[i])) return false;
+  return true;
+}
+
+// To gjennombrudd på samme kant gir backen markeringsansvar og stopperen
+// sikring. Flytt eksisterende dekning i ti minutter, uten ekstra trekk.
+// Ett slikt grep per kamp. Avbryt hvis spillerne eller pressformen endres.
+function leagueFlankCover(session,route) {
+  const history=session.timeline, shape=session.opponent?.tacticalBehaviour;
+  if (session.matchClockVersion!==2 || session.autonomousPlanScenario?.returnVersion!==1 ||
+      !Array.isArray(history) || history.length<2 || !["third_man","switch_play"].includes(route.name) ||
+      shape?.pressCoordination!=="collective" || shape.passingLaneCover!=="central" ||
+      shape.ownSpaceChoice || shape.opponentReaction || session.opponent.isPlayoff) return null;
+  const previous=history.find(p=>p?.tacticalPhase?.evidence?.leagueFlankCover);
+  const start=previous?.segment??history.length;
+  if (history.length-start>1) return null;
+  const phases=history.slice(start-2,start).map(p=>p.tacticalPhase);
+  const target=phases[0]?.evidence?.support?.at(-1);
+  if (!["LW","RW","LB","RB"].includes(target?.position) ||
+      !session.lineupSnapshot?.some(p=>p.playerId===target.playerId && p.position===target.position &&
+        p.roleId===target.roleId && p.matchFitKnown===true) ||
+      !phases.every((p,i)=>history[start-2+i].segment===start-2+i &&
+        p?.situation==="high_press_vs_build_up" && p.status==="breakthrough" &&
+        p.route===route.name && p.planId===(session.activePlanSnapshot||session.tacticSnapshot)?.id &&
+        p.evidence?.coordination==="collective" && p.evidence.laneCover==="central" &&
+        (p.route==="switch_play" || p.evidence.meetingForward?.choice==="wide_layoff") &&
+        p.evidence.support?.at(-1)?.playerId===target.playerId)) return null;
+  const xi=readOpponentFixtureIdentity(session)?.lineup;
+  const marker=xi?.find(p=>p.position===(target.position.startsWith("L")?"RB":"LB"));
+  const cover=xi?.find(p=>p.position==="CB");
+  if (!marker || !cover) return null;
+  return {basis:"simulated_flank_marking",observedSegments:[start-2,start-1],
+    targetId:target.playerId,markerId:marker.playerId,coverId:cover.playerId,
+    direction:"inside_out",extraRandomDraws:0};
+}
+
 export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   if (!session || typeof session !== "object") return null;
   const route = selectedRoute(session);
@@ -827,6 +921,11 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   let players = supportedPlayers(
     Array.isArray(session.lineupSnapshot) ? session.lineupSnapshot : [], route.positions
   );
+  const flank=leagueFlankCover(session,route);
+  if (flank) {
+    const tacticalBehaviour={...session.opponent.tacticalBehaviour,passingLaneCover:"wide",pressDirection:flank.direction};
+    session={...session,opponent:{...session.opponent,tacticalBehaviour}};
+  }
   const profile = session.teamFitSnapshot?.tacticalProfile;
   const restDefense = profile?.restDefenseScore;
   let metricNames = route.metrics.slice();
@@ -836,11 +935,12 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   // Confirmed shape/cover is allowed to counter a route, but unknown cover
   // does NOT mean an open lane. It contributes a neutral adjustment.
   const shape = session.opponent?.tacticalBehaviour;
-  const coveredLane = shape?.pressCoordination === "collective" &&
+  const committed = committedOutletCover(session,route,players);
+  const coveredLane = !committed && shape?.pressCoordination === "collective" &&
     ((route.name === "third_man" && shape.passingLaneCover === "central") ||
      (route.name === "switch_play" && shape.passingLaneCover === "wide"));
   const workload = opponentPressWorkload(session);
-  const meeting = resolveMeetingForwardChoice(session, pressure, workload);
+  const meeting = committed ? null : resolveMeetingForwardChoice(session, pressure, workload);
   if (meeting) {
     players = meeting.players;
     metricNames = meeting.metricNames;
@@ -936,7 +1036,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     xgDeltaAgainst,
     evidence: {
       pressIntensity: pressure,
-      laneCover: shape?.passingLaneCover || "unknown",
+      laneCover: committed ? "direct_outlet" : shape?.passingLaneCover || "unknown",
       coordination: shape?.pressCoordination || "unknown",
       ...(workload ? { opponentPressWorkload: workload } : {}),
       support: players.map((player) => ({
@@ -952,6 +1052,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
         basis: "simulated_direct_plan_and_sourced_heading_not_observed"
       }} : {}),
       ...(secondBallSupport?{secondBallSupport:secondBallSupport.evidence}:{}),
+      ...(flank?{leagueFlankCover:flank}:{}),
       ...(leagueDirectResponse?{leagueDirectResponse}:{}),
       ...(meeting?.phaseResponsibility?{phaseResponsibility:meeting.phaseResponsibility}:{}),
       ...(meeting ? {meetingForward: {

@@ -2,7 +2,7 @@ import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividu
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "./football-manager-choice-register.js";
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { validateFineClockSave } from "./football-match-clock-save.js";
-import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
+import { reviewLeaguePlans, describePlanEvidence, normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
 import { getRestDefenceReading } from "./football-book-rest-defence-reading.js";
@@ -4559,11 +4559,10 @@ function playMatchday() {
   renderApp();
 }
 
-// Explicit, bounded pilot for newly kicked-off matches only. A saved match
-// keeps its own clock version even when the URL no longer opts in.
+// Bare nye, kvalifiserte ligakamper. Lagrede kamper beholder sin klokke.
 function prepareFineClockPilot(session){
   if(session?.matchClockVersion!==undefined || !isLeagueModeActive() ||
-    new URLSearchParams(window.location.search).get("clock")!=="2" ||
+    new URLSearchParams(window.location.search).get("clock")==="1" ||
     session?.phase!=="pre_match" || !["modern_433","4-3-3"].includes(session.formationSnapshot?.id) ||
     !["patient_build_up","direct_second_balls"].includes(session.activePlanSnapshot?.id||session.tacticSnapshot?.id) ||
     session.autonomousPlanScenario?.basis!=="league_home_press_escape" ||
@@ -4712,7 +4711,7 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   if(register){
     const pending=pendingPlanPreference(session,eventIndex);
     if(pending)planPreference={...pending,automatic:false};
-    else if(!pendingIndividual&&!(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
+    else if(!session.managerPlanLock&&!pendingIndividual&&!(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
       const context=planPreferenceContext(session,eventIndex);
       const learned=context?choiceDecision(register,context,standing):null;
       if(learned?.mode==="automatic"){
@@ -4782,7 +4781,7 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   }
   if(session.managerPlanPreference||session.managerMarkingPreference) {
     const {managerPlanPreference,managerMarkingPreference,...cleanSession}=session;
-    session=cleanSession;
+    session=planPreference && !planPreference.automatic ? {...cleanSession,managerPlanLock:true} : cleanSession;
   }
 
   // Grepet inn i minuttloggen, så kampen leses som én sammenhengende fortelling.
@@ -4891,7 +4890,7 @@ function commitCompletedMatchday(session) {
     const completedLeagueFixture = isLeagueModeActive() && state.leagueSeason?.status === "active"
       ? getNextLeagueOpponent(state.leagueSeason)
       : null;
-    if (isLeagueModeActive()) saveChoiceRegister(completeChoiceMatch(currentChoiceRegister(),session.id));
+    if (isLeagueModeActive()) saveChoiceRegister(completeChoiceMatch(reviewLeaguePlans(currentChoiceRegister(),session),session.id));
     state.matchday.lastMatch = result;
     if (completedLeagueFixture) {
       state.matchday.lastMatch.leagueContext = {
@@ -6098,6 +6097,12 @@ function appendManagerChoiceRegister(parent) {
   check.addEventListener("change",()=>{saveChoiceRegister({...currentChoiceRegister(),enabled:check.checked});renderApp();});
   enable.append(check,document.createTextNode(" Bruk lagrede valg automatisk"));
   panel.append(summary,info,enable);
+  const evidence=describePlanEvidence(r);
+  if(evidence){
+    const outcomes=document.createElement("p");
+    outcomes.textContent=evidence;
+    panel.append(outcomes);
+  }
   for(const entry of [...r.entries].reverse()){
     const row=document.createElement("div");
     row.className="manager-choice-register-entry";
@@ -6108,6 +6113,14 @@ function appendManagerChoiceRegister(parent) {
     status.className="muted-text";
     status.textContent=entry.manualOnly?"Manuelt":entry.manualCount===3?"Innlært · 3/3":
       entry.manualCount===2?"Bekreftet · repetisjon "+Math.max(0,entry.reviewAfter-r.completed.length)+" kamper igjen":"Læring · 1/3";
+    const observed=r.history.findLast(h=>h.key===entry.key && h.optionId===entry.optionId && h.planEvidence);
+    if(observed){
+      const labels={two_breakthroughs:"To gjennombrudd",two_turnovers:"To balltap",
+        mixed:"Ett gjennombrudd og ett balltap",insufficient_evidence:"Utilstrekkelig dokumentasjon"};
+      status.textContent=(labels[observed.planEvidence.status]||labels.insufficient_evidence)+
+        " mot "+observed.planEvidence.opponent+". Automatikk krever to sammenlignbare kamper med to gjennombrudd i hver.";
+      if(entry.manualOnly)status.textContent+=" Kun manuelt.";
+    }
     const select=document.createElement("select");
     select.setAttribute("aria-label","Lagret valg for "+title.textContent);
     for(const option of entry.options){
@@ -11967,7 +11980,7 @@ function appendMatchScoreboard(parent, session) {
   const trigger = latestPlan?.trigger;
   const observedSegment = trigger?.observedSegments?.at(-1);
   const observedEnd = timeline[observedSegment]?.range?.to;
-  if (trigger?.basis === "repeated_league_build_up_losses" &&
+  if (["repeated_league_build_up_losses","league_controlled_return"].includes(trigger?.basis) &&
       Number.isFinite(observedEnd) && live >= observedEnd &&
       latestPlan.toPlanId === (session.matchClockVersion===2?visiblePlan.planId:session.activePlanSnapshot?.id)) {
     const notice = document.createElement("aside");

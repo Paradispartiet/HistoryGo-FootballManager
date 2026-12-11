@@ -1,12 +1,14 @@
 // Controlled phase trials with actual catalogue players from legal club pools.
 // These are constructed XIs, not historical match lineups or empirical frequencies.
+import { planChoiceEvent, recordChoice, choiceDecision, reviewLeaguePlans, describePlanEvidence, completeChoiceMatch } from "../src/football-manager-choice-register.js";
+import { validateFineClockSave } from "../src/football-match-clock-save.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { calculateTeamFit } from "../dist/index.js";
 import { adaptHgFormations } from "../src/hg-football-formation-adapter.js";
 import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
 import { resolveClubSquadAccess, listPlayableClubPoolPlayers } from "../src/football-club-squad.js";
-import { createMatchdaySession, advanceMatchClock, advanceMatchClockBlock, createLeaguePressEscapePolicy, resolveMatchdayDecision, applyOpponentAdaptation, logMatchMoment, finalizeMatchdaySession, currentMatchMinute } from "../src/football-matchday-engine.js";
+import { applyMatchPlanChange, createMatchdaySession, advanceMatchClock, advanceMatchClockBlock, createLeaguePressEscapePolicy, resolveMatchdayDecision, applyOpponentAdaptation, logMatchMoment, finalizeMatchdaySession, currentMatchMinute } from "../src/football-matchday-engine.js";
 import { resolveHighPressBuildUp } from "../src/football-matchday-high-press-v6.js";
 
 const read = name => JSON.parse(readFileSync(new URL("../data/"+name+".json", import.meta.url), "utf8"));
@@ -62,6 +64,7 @@ assert.equal(plans.length,2);
 // Bounded full-match fine-clock league matrix. Reuse the legal XI builder.
 // This is a gameplay regression, not evidence of historical match outcomes.
 const clockRows=[];
+let returnTrials=0, flankTrials=0;
 const clockCoverage={brann:0,rosenborg:0};
 const clockExcluded={};
 const clockLimitPerOpponent=12;
@@ -78,7 +81,9 @@ function playClockTrial(kickoff,version,seed,restore){
     Math.random=seededRandom(seed);
     for(let block=0;block<4;block++){
       const before=session.timeline.length;
+      const prefix=JSON.stringify(session.timeline);
       session=advanceMatchClockBlock(session);
+      assert.equal(JSON.stringify(session.timeline.slice(0,before)),prefix);
       assert.equal(session.timeline.length,version===2?[4,9,14,18][block]:block+1);
       assert.ok(session.timeline.slice(before).every(p=>["for","against"].every(side=>
         Number.isFinite(p.expectedGoals?.[side])&&p.expectedGoals[side]>=0)));
@@ -86,8 +91,13 @@ function playClockTrial(kickoff,version,seed,restore){
       if(version===2)assert.equal(end,[20,45,70,90][block]);
       session={...session,liveMinute:end};
       if(version===2)assert.equal(advanceMatchClockBlock(session),session);
+      if(version===2 && kickoff.id.startsWith("press-test-"))
+        assert.ok(validateFineClockSave({...session,phase:block===3?"final_playback":session.phase}));
       if(restore)session=JSON.parse(JSON.stringify(session));
       if(block===3)break;
+      if(block===0 && kickoff.manualDirect){
+        session=applyMatchPlanChange(session,kickoff.autonomousPlanScenario.nextPlan);
+      }
       const event=session.events[block],option=event.options[seed%event.options.length];
       assert.ok(option);
       const resolution=resolveMatchdayDecision({event,option,
@@ -146,6 +156,82 @@ function testClockLeaguePair({club,opponent,scope,formation,tactic,lineup,fit,ro
   assert.ok(kickoff.lineupSnapshot.every(p=>actual.has(p.playerId)));
   const seed=104729+clockRows.length*7919;
   kickoff.id=home.matchId;
+  if(club.id==="bodo_glimt" && opponent.id==="rosenborg" && tactic.id==="patient_build_up"){
+    const named=createMatchdaySession({teamFit:fit,formation,tactic,opponent:{...home,round:1},roles,
+      activeClassifications:[],autonomousPlanScenario:policy,opponentIdentityContext:{players,formations}});
+    named.id="press-test-flank-2";
+    const test=playClockTrial(named,2,seed,false);
+    const baseline=playClockTrial({...named,opponentIdentity:null},2,seed,false);
+    const replay=playClockTrial(named,2,seed,true);
+    assert.deepEqual(JSON.parse(JSON.stringify(replay)),JSON.parse(JSON.stringify(test)));
+    assert.deepEqual(test.timeline.slice(0,3),baseline.timeline.slice(0,3));
+    const phase=test.timeline[3].tacticalPhase, response=phase.evidence.leagueFlankCover;
+    assert.deepEqual(response.observedSegments,[1,2]);
+    assert.ok(named.opponentIdentity.lineup.some(p=>p.playerId===response.markerId && ["RB","LB"].includes(p.position)));
+    assert.ok(named.opponentIdentity.lineup.some(p=>p.playerId===response.coverId && p.position==="CB"));
+    assert.equal(phase.evidence.meetingForward.choice,"central_layoff");
+    assert.equal(baseline.timeline[3].tacticalPhase.evidence.meetingForward.choice,"wide_layoff");
+    assert.notEqual(phase.probability,baseline.timeline[3].tacticalPhase.probability);
+    assert.ok(test.timeline.filter(p=>p.tacticalPhase?.evidence?.leagueFlankCover).length<=2);
+    flankTrials++;
+  }
+  if(club.id==="bodo_glimt" && opponent.id==="brann" && tactic.id==="patient_build_up"){
+    const regroup={...kickoff,id:"press-test-493"};
+    const medium=playClockTrial(regroup,2,582,false);
+    assert.deepEqual(JSON.parse(JSON.stringify(playClockTrial(regroup,2,582,true))),JSON.parse(JSON.stringify(medium)));
+    assert.equal(medium.opponentAdjustments.filter(a=>a.id==="regroup_midfield").length,1);
+    assert.equal(medium.timeline[8].tacticalPhase.evidence.pressIntensity,82);
+    assert.equal(medium.timeline[9].tacticalPhase.evidence.pressIntensity,74);
+    const manager={...kickoff,managerPlanLock:true,manualDirect:true,matchClockVersion:2};
+    const event=planChoiceEvent(manager,plans,0);
+    assert.ok(event);
+    let r=null;
+    for(const i of [0,1,2,3]){
+      const input={...manager,id:"press-test-manual-"+i};
+      const game=playClockTrial(input,2,seed,false);
+      assert.equal(game.planChanges.length,1);
+      assert.equal(game.planChanges[0].atSegment,4);
+      r=recordChoice(r,{event,standing:"level",optionId:nextPlan.id,matchId:input.id,eventIndex:0,domain:"plan"});
+      r=reviewLeaguePlans(r,{...input,...game});
+      r=completeChoiceMatch(r,input.id);
+      assert.equal(r.history.at(-1).planEvidence.status,["two_turnovers","two_breakthroughs","two_breakthroughs","mixed"][i]);
+      assert.equal(choiceDecision(r,event,"level").mode,i===2?"automatic":"manual");
+      if(i===2){
+        assert.deepEqual(game.timeline[6].tacticalPhase.evidence.leagueDirectResponse.observedSegments,[4,5]);
+        const corrupt=structuredClone(r);
+        corrupt.history.at(-1).planEvidence.observations.pop();
+        assert.equal(choiceDecision(corrupt,event,"level").mode,"manual");
+        assert.equal(choiceDecision(r,{...event,reviewOpponent:"rosenborg"},"level").mode,"manual");
+      }
+    }
+
+    for(const [id,status] of [[2,"mixed_observed"],[4,"improvement_observed"],
+        [14,"insufficient_evidence"],[40,"no_improvement_observed"]]){
+      const input={...kickoff,id:"press-test-"+id};
+      const game=playClockTrial(input,2,seed,false);
+      const replay=playClockTrial(input,2,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(replay)),JSON.parse(JSON.stringify(game)));
+      assert.equal(game.planChanges.length,2);
+      const change=game.planChanges[1], start=change.trigger.preview.period;
+      assert.equal(change.trigger.basis,"league_controlled_return");
+      assert.equal(change.evaluation.status,status);
+      assert.equal(game.timeline[start-1].tacticalPhase.status,"turnover");
+      assert.ok(game.timeline[start-1].tacticalPhase.evidence.leagueDirectResponse);
+      assert.equal(game.timeline[start].tacticalPhase.evidence.laneCover,"direct_outlet");
+      const saved={...input,...game,matchClockVersion:2};
+      const register=reviewLeaguePlans(null,saved);
+      assert.equal(register.planReports.at(-1).status,status);
+      assert.ok(describePlanEvidence(register).includes("Tålmodig"));
+      assert.equal(register.entries.length,0);
+      const completed=completeChoiceMatch(register,input.id);
+      assert.deepEqual(reviewLeaguePlans(completed,saved),completed);
+      assert.equal(reviewLeaguePlans(null,{...saved,timeline:game.timeline.slice(0,17)}).planReports,undefined);
+      const locked=playClockTrial({...input,managerPlanLock:true},2,seed,false);
+      assert.equal(locked.planChanges.length,0);
+      assert.deepEqual(game.timeline.slice(0,2),locked.timeline.slice(0,2));
+      returnTrials++;
+    }
+  }
   const old=playClockTrial(kickoff,1,seed,false);
   const fine=playClockTrial(kickoff,2,seed,false);
   const replay=playClockTrial(kickoff,2,seed,true);
@@ -220,6 +306,8 @@ for (const club of clubs) {
   }
 }
 assert.ok(setups>0 && trials>0,"actual catalogue must yield testable setups");
+assert.equal(returnTrials,4);
+assert.equal(flankTrials,1);
 assert.ok(clockRows.length>=2,"fine clock league pilot requires real legal XIs");
 assert.ok(clockCoverage.brann>0&&clockCoverage.rosenborg>0,"both pilot opponents must be exercised");
 console.log("FINE_CLOCK_LEAGUE_MATRIX "+JSON.stringify({coverage:clockCoverage,excluded:clockExcluded,

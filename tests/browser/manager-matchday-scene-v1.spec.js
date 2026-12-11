@@ -145,7 +145,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     }));
     localStorage.setItem("hgfm.matchdaySceneFixtureSeeded.v1", "1");
   }, { season: seededSeason(isBrannPilot), isBrannPilot, isFineClock });
-  await page.goto(isFineClock ? "/?clock=2" : "/");
+  await page.goto(isBrannPilot && !isFineClock ? "/?clock=1" : "/");
   await expect(page.locator("#formationSelect option").first()).toBeAttached();
   await expect(page.locator("#onboardingScreen")).toBeHidden();
 });
