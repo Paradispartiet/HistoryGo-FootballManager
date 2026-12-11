@@ -1,0 +1,320 @@
+// Read-only Brann rehearsal. Never writes canonical players, clubs, unlocks or saves.
+// The 75 classHeight below is a shared TEST input, NOT an assessed player rating.
+// Evidence remains in the research register. This does not approve publication.
+import fs from "node:fs";
+import { createPositionEvidenceFilter } from "../src/football-brann-position-evidence.js";
+import assert from "node:assert/strict";
+import { normalizeAttributeCatalogue, derivePlayerAttributeIndex, calculateRoleAttributeFit, resolveAttributeToken, previewPlayerAttributeImport } from "../src/football-player-attributes.js";
+import { derivePlayerAttributeIndex as deriveEffectiveIndex, derivePlayerAttributes as deriveEffectiveAttributes } from "../src/football-player-attributes-base.js";
+import { listClubPoolPlayers, isSimulationReadyPlayer } from "../src/football-club-squad.js";
+import { normalizeWeaknessCatalogue, identifyPlayerWeaknesses } from "../src/football-player-weaknesses.js";
+const read = p => JSON.parse(fs.readFileSync(new URL("../"+p,import.meta.url),"utf8"));
+assert.ok(!process.argv.includes("--write"),"This preview cannot write canonical data");
+const research=read("docs/research/brann-a-team-2026-12-10.json");
+const evidenceDocument=read("docs/research/brann-position-evidence-2026-12-10.json");
+assert.equal(evidenceDocument.publicationAllowed,false);
+const {records:BRANN_POSITION_EVIDENCE,classify:classifyBrannRolePosition,list:listBrannRoleHypotheses}=createPositionEvidenceFilter(evidenceDocument.records);
+assert.throws(()=>createPositionEvidenceFilter([evidenceDocument.records[0],evidenceDocument.records[0]]),/Duplicate/);
+const original=read("data/football_players.json").players;
+const clubs=read("data/football_clubs.json").clubs;
+const club=clubs.find(c=>c.id==="brann");
+const rawAttributes=read("data/football_attributes.json");
+const catalogue=normalizeAttributeCatalogue(rawAttributes);
+const roles=read("data/football_roles.json").roles;
+const valid=new Set(rawAttributes.attributes.map(a=>a.id));
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ø/g,"o").replace(/æ/g,"ae").replace(/ð/g,"d").replace(/[^a-z]/g,"");
+const pos=new Set(["GK","CB","LB","RB","WB","DM","CM","AM","LW","RW","ST"]);
+// Natural and usable positions are hypotheses for the rehearsal where the
+// source only supports a broad role. Review these before any actual import.
+// Ononogbo: flank not established; neither flank is asserted to be preferred.
+// Hellesøy: academy/reserve only, never a fabricated A-team appearance.
+const candidates=[
+[12,"simen_vidtun_nilsen","Norge",["GK"],[]],
+[null,"tom_bramel","Nederland",["GK"],[]],
+[36,"hakon_melas_hellesoy","Norge",["GK"],[],"academy"],
+[4,"nana_kwame_boakye","Ghana",["CB"],[]],
+[15,"jonas_torsvik","Norge",["LB"],[]],
+[21,"neraysho_kasanwirjo","Nederland",["CB"],["DM"]],
+[7,"kjartan_mar_kjartansson","Island",["CM"],["DM"]],
+[18,"jacob_lungi_sorensen","Danmark",["DM"],["CM","CB"]],
+[19,"eggert_aron_gudmundsson","Island",["AM"],[]],
+[25,"niklas_jensen_wassberg","Norge",["CM"],[]],
+[10,"kristall_mani_ingason","Island",["CM"],[]],
+[22,"saevar_atli_magnusson","Island",["RW"],["ST"]],
+[30,"chinedu_cyprain_ononogbo","Nigeria",["LW","RW"],[],"academy"]
+];
+const aliases={36:"Håkon Melås Hellesøy",4:"Nana Kwame Boakye",25:"Niklas Jensen Wassberg",10:"Kristall Máni Ingason"};
+assert.equal(research.players.length,27);
+assert.equal(candidates.length,13);
+assert.equal(new Set(research.players.map(r=>r.number)).size,27);
+assert.equal(new Set(original.map(p=>p.id)).size,original.length);
+assert.equal(catalogue.attributes.length,58);
+const baseline=structuredClone(original);
+const before=derivePlayerAttributeIndex(baseline,{catalogue,roles});
+const baselineById=new Map(baseline.map(p=>[p.id,p]));
+const trial=structuredClone(baseline);
+const byId=new Map(trial.map(p=>[p.id,p]));
+const rawById=new Map(original.map(p=>[p.id,p]));
+const pool=()=>listClubPoolPlayers({clubId:club.id,players:trial});
+assert.equal(pool().length,club.playerPoolSize);
+assert.equal(pool().filter(isSimulationReadyPlayer).length,club.playablePlayerPoolSize);
+const plan=[];
+const controlById=new Map();
+for(const row of research.players){
+  const e=[...research.evidence,...research.existingPlayerEvidence].filter(e=>e.number===row.number);
+  assert.equal(e.length,1,"one evidence row: "+row.name);
+  const claim=e[0];
+  assert.match(claim.source,/^https:\/\//);
+  assert.ok(claim.candidateStrengths.every(s=>valid.has(s)));
+  assert.equal(new Set(claim.candidateStrengths).size,claim.candidateStrengths.length);
+  let p;
+  if(row.catalogueId){
+    p=byId.get(row.catalogueId);
+    assert.ok(p,"missing identity "+row.catalogueId);
+    assert.deepEqual(rawById.get(p.id).strengths,row.rawStrengths,"raw strength drift: "+p.id);
+    assert.deepEqual(rawById.get(p.id).naturalPositions,row.rawPositions,"position drift: "+p.id);
+    assert.equal(p.clubAffiliations.some(a=>a.clubId==="brann"),row.review==="existing_brann_affiliation");
+  }else{
+    const c=candidates.find(c=>c[0]===row.number);
+    assert.ok(c,"missing candidate "+row.name);
+    const [,id,nationality,naturalPositions,usablePositions,relation="played_for"]=c;
+    assert.ok(!byId.has(id),"duplicate candidate "+id);
+    const name=aliases[row.number]||row.name;
+    assert.ok(!original.some(p=>[norm(name),norm(row.name)].includes(norm(p.name))),"possible duplicate "+name);
+    assert.ok([...naturalPositions,...usablePositions].every(p=>pos.has(p)));
+    p={id,name,nationality,era:"modern",eraSource:"belagt",classHeight:75,classSource:"utledet",naturalPositions,usablePositions,poorFits:[],strengths:[],archetypeIds:[],archetypes:[],preferredRoles:[],needs:[],likesTactics:[],dislikesTactics:[],sourcePlaceIds:["brann_stadion"],clubStatus:{brann_stadion:"squad_profile"},clubStatusSource:{brann_stadion:"belagt"},clubAffiliations:[{clubId:"brann",relation,status:"squad_profile",source:"belagt"}],warningWhenMisused:"Prøveprofil; ikke vurdert tallnivå."};
+    trial.push(p); byId.set(id,p);
+  }
+  const old=baselineById.get(p.id);
+  const priorStrengths=[...p.strengths];
+  const needsAffiliation=!!old&&!p.clubAffiliations.some(a=>a.clubId==="brann");
+  if(needsAffiliation)p.clubAffiliations.push({clubId:"brann",relation:"played_for",status:"squad_profile",source:"belagt"});
+  // Hold identity, position, class and affiliations fixed to isolate the
+  // marginal effect of candidate traits from the effect of adding players.
+  controlById.set(p.id,structuredClone(p));
+  // Trial union ONLY. Existing overlay claims must not disappear during a real import.
+  p.strengths=[...new Set([...priorStrengths,...claim.candidateStrengths])];
+  plan.push({id:p.id,name:p.name,action:!old?"new":needsAffiliation?"add_affiliation":"retain_affiliation",priorStrengths,proposedStrengths:claim.candidateStrengths,trialStrengths:p.strengths,source:claim.strengthSource||claim.source,requiresReview:true});
+}
+assert.equal(new Set(plan.map(p=>p.id)).size,27);
+assert.equal(BRANN_POSITION_EVIDENCE.length,plan.length);
+assert.equal(new Set(BRANN_POSITION_EVIDENCE.map(p=>p.id)).size,plan.length);
+assert.deepEqual(new Set(BRANN_POSITION_EVIDENCE.map(p=>p.id)),new Set(plan.map(p=>p.id)));
+const roleById=new Map(roles.map(r=>[r.id,r]));
+const evidenceById=new Map(BRANN_POSITION_EVIDENCE.map(p=>[p.id,p]));
+for(const evidence of BRANN_POSITION_EVIDENCE){
+  const positions=[...evidence.supported,...evidence.conditional];
+  assert.ok(positions.length>0&&positions.every(p=>pos.has(p)));
+  assert.equal(new Set(positions).size,positions.length);
+  assert.ok(evidence.sources.length>0&&evidence.sources.every(s=>s.startsWith("https://")));
+  assert.equal(evidence.researchStatus,"pending_independent_source_approval");
+}
+for(const [id,role,position,expected] of [
+  ["leo_cornic","free_creator","RW","excluded"],
+  ["vetle_dragsnes","inverted_winger","LW","excluded"],
+  ["ulrik_mathisen","pressing_forward","ST","excluded"],
+  ["sondre_tronstad","libero","CB","excluded"],
+  ["leo_cornic","inverted_fullback","RB","supported_research"],
+  ["kristian_eriksen","advanced_forward","ST","supported_research"],
+  ["julian_laegreid","wide_dribbler","LW","conditional_research"],
+  ["unknown","wide_dribbler","LW","excluded"]
+])assert.equal(classifyBrannRolePosition(id,roleById.get(role),position),expected,id+" "+role+" "+position);
+assert.equal(trial.length,original.length+13);
+assert.equal(pool().length,club.playerPoolSize+24);
+// Check the real production path independently. Some historical source layers
+// deliberately replace raw strengths; never change their precedence globally.
+// Candidate claims must be applied AFTER those layers in a future reviewed import.
+const runtimeTrial=structuredClone(trial);
+const runtimeResult=derivePlayerAttributeIndex(runtimeTrial,{catalogue,roles});
+const runtimeById=new Map(runtimeTrial.map(p=>[p.id,p]));
+// Evaluate the proposed post-source union only in this read-only experiment.
+// The baseline already contains all existing runtime source overlays.
+const result=deriveEffectiveIndex(trial,{catalogue,roles});
+// Rehearse the intended production-compatible sequence from raw identities,
+// not the already merged experimental objects. Explicit source additions
+// are still unapproved, and no catalogue file may be written.
+const rawInput=trial.map(p=>rawById.has(p.id)
+  ? {...structuredClone(rawById.get(p.id)),clubAffiliations:structuredClone(p.clubAffiliations)}
+  : structuredClone(controlById.get(p.id)));
+const rawSnapshot=structuredClone(rawInput);
+const candidateAdditions=new Map(plan.map(p=>[p.id,p.proposedStrengths]));
+const previewOptions={catalogue,roles,referenceScaling:before.scaling,candidateAdditions};
+const safe=previewPlayerAttributeImport(rawInput,previewOptions);
+const safeById=new Map(safe.players.map(p=>[p.id,p]));
+assert.deepEqual(rawInput,rawSnapshot,"preview mutated raw inputs");
+assert.equal(safe.publicationAllowed,false);
+assert.throws(()=>previewPlayerAttributeImport(rawInput,{catalogue,roles}),/reference calibration/);
+assert.throws(()=>previewPlayerAttributeImport(rawInput,{...previewOptions,candidateAdditions:new Map([["__missing__",["pace"]]])}),/Invalid candidate/);
+assert.throws(()=>previewPlayerAttributeImport(rawInput,{...previewOptions,candidateAdditions:new Map([[plan[0].id,["__invalid__"]]])}),/Invalid candidate/);
+const safeAgain=previewPlayerAttributeImport(rawInput,previewOptions);
+assert.deepEqual(safeAgain,safe,"repeat preview not deterministic");
+const safeChangedOther=[];
+const safeConflicts=[];
+const wc=normalizeWeaknessCatalogue({...read("data/football_player_weaknesses.json"),attributes:rawAttributes.attributes,positionDemands:rawAttributes.positionDemands});
+const changedOther=[];
+const fixedScaleChangedOther=[];
+const bandOnlyChangedOther=[];
+const percentileOnlyChangedOther=[];
+const effectiveScalingChanged=before.scaling.low!==result.scaling.low||before.scaling.high!==result.scaling.high||JSON.stringify(before.scaling.classBand)!==JSON.stringify(result.scaling.classBand);
+const fixedOptions={catalogue,roles,scaling:before.scaling};
+const bandOptions={catalogue,roles,scaling:{...before.scaling,classBand:result.scaling.classBand}};
+const percentileOptions={catalogue,roles,scaling:{...before.scaling,low:result.scaling.low,high:result.scaling.high}};
+const differences=(a,b)=>catalogue.attributes.filter(k=>a.values[k.id]!==b.values[k.id]).length;
+const driftCounts={dynamic:0,fixed:0,classBandOnly:0,percentilesOnly:0};
+const driftExamples=[];
+const touched=new Set(plan.map(r=>r.id));
+for(const old of baseline){
+  const now=byId.get(old.id);
+  assert.ok(now);
+  assert.deepEqual(now.naturalPositions,old.naturalPositions,"existing position changed "+old.id);
+  assert.deepEqual(now.sourcePlaceIds,old.sourcePlaceIds,"existing discovery places changed "+old.id);
+  assert.ok(old.clubAffiliations.every(a=>now.clubAffiliations.some(b=>JSON.stringify(a)===JSON.stringify(b))),"historical affiliation removed "+old.id);
+  assert.ok(old.strengths.every(s=>now.strengths.includes(s)),"prior effective strength lost "+old.id);
+  if(!touched.has(old.id)){
+    const prior=before.profiles[old.id];
+    if(JSON.stringify(prior)!==JSON.stringify(safe.profiles[old.id]))safeChangedOther.push(old.id);
+    const dynamic= result.profiles[old.id];
+    const fixed=deriveEffectiveAttributes(now,fixedOptions);
+    const band=deriveEffectiveAttributes(now,bandOptions);
+    const percentiles=deriveEffectiveAttributes(now,percentileOptions);
+    const d=differences(prior,dynamic), f=differences(prior,fixed), b=differences(prior,band), q=differences(prior,percentiles);
+    if(d)changedOther.push(old.id);
+    if(f)fixedScaleChangedOther.push(old.id);
+    if(b)bandOnlyChangedOther.push(old.id);
+    if(q)percentileOnlyChangedOther.push(old.id);
+    driftCounts.dynamic+=d;driftCounts.fixed+=f;driftCounts.classBandOnly+=b;driftCounts.percentilesOnly+=q;
+    if(d&&driftExamples.length<8)driftExamples.push({playerId:old.id,changedAttributes:d,examples:catalogue.attributes.filter(k=>prior.values[k.id]!==dynamic.values[k.id]).slice(0,4).map(k=>({attribute:k.id,original:prior.values[k.id],dynamic:dynamic.values[k.id],fixed:fixed.values[k.id]}))});
+  }
+}
+for(const row of plan){
+  const p=byId.get(row.id);
+  const values=result.profiles[row.id].values;
+  assert.ok(catalogue.attributes.every(a=>Number.isFinite(values[a.id])&&values[a.id]>=1&&values[a.id]<=20),"bad profile "+row.id);
+  assert.ok(row.trialStrengths.every(s=>p.strengths.includes(s)),"preview union lost trial strengths "+row.id);
+  const production=runtimeById.get(row.id);
+  row.productionMissingStrengths=row.trialStrengths.filter(s=>!production.strengths.includes(s));
+  row.productionMissingPriorStrengths=row.priorStrengths.filter(s=>!production.strengths.includes(s));
+  row.productionMissingClaimProvenance=row.proposedStrengths.filter(s=>runtimeResult.profiles[row.id].provenance[resolveAttributeToken(catalogue,s)]!=="belagt");
+  row.productionReady=false;
+  row.requiresPostSourceAddition=row.productionMissingStrengths.length>0||row.productionMissingClaimProvenance.length>0;
+  row.derivedWeaknessCount=identifyPlayerWeaknesses(p,{roles,catalogue:wc}).length;
+  const fixed={catalogue,roles,scaling:before.scaling};
+  const control=deriveEffectiveAttributes(controlById.get(row.id),fixed);
+  const treatment=deriveEffectiveAttributes(p,fixed);
+  const directIds=[...new Set(row.proposedStrengths.map(s=>resolveAttributeToken(catalogue,s)))];
+  assert.ok(directIds.every(Boolean),"unmapped proposed strength "+row.id);
+  row.claimEffects=directIds.map(id=>({
+    attribute:id,
+    before:control.values[id],
+    after:treatment.values[id],
+    delta:treatment.values[id]-control.values[id],
+    alreadySourced:control.provenance[id]==="belagt",
+    trialProvenance:treatment.provenance[id],
+    independentlyVerifiedNumericRating:false
+  }));
+  assert.ok(row.claimEffects.every(e=>e.trialProvenance==="belagt"),"trait missing from engine provenance "+row.id);
+  assert.ok(row.claimEffects.every(e=>e.delta>=0),"candidate trait unexpectedly lowers direct attribute "+row.id);
+  row.changedAttributesAtFixedScale=catalogue.attributes.filter(a=>control.values[a.id]!==treatment.values[a.id]).length;
+  row.roleEffects=roles.filter(role=>role.validPositions?.some(pos=>[...p.naturalPositions,...p.usablePositions].includes(pos))).map(role=>{
+    const previous=calculateRoleAttributeFit(control,role,catalogue);
+    const next=calculateRoleAttributeFit(treatment,role,catalogue);
+    return {role:role.id,before:previous,after:next,delta:previous===null||next===null?null:next-previous};
+  }).filter(r=>r.delta!==null);
+  // Source claims are qualitative; these are engine-derived preview values.
+  // A zero delta is useful evidence of a duplicate claim, rounding or a cap,
+  // not a reason to increase the rating by hand.
+  const safePlayer=safeById.get(row.id);
+  const safeProfile=safe.profiles[row.id];
+  if(!row.trialStrengths.every(s=>safePlayer.strengths.includes(s))||
+     directIds.some(id=>safeProfile.provenance[id]!=="belagt"))safeConflicts.push(row.id);
+  assert.deepEqual(safeProfile,treatment,"preview API differs from isolated treatment "+row.id);
+  // Club-specific positional evidence filters hypotheses; it does not modify
+  // attributes, inherited positions, preferredRoles or the match engine.
+  const strict=listBrannRoleHypotheses(row.id,roles);
+  const all=listBrannRoleHypotheses(row.id,roles,{includeConditional:true});
+  const evidence=evidenceById.get(row.id);
+  assert.ok(strict.every(r=>r.evidence==="supported_research"));
+  assert.ok(all.every(r=>r.publicationAllowed===false));
+  assert.ok(all.length>=strict.length);
+  row.clubPositionEvidence={supported:evidence.supported,conditional:evidence.conditional,rosterStatus:evidence.rosterStatus};
+  row.clubRoleHypotheses=all.map(h=>{
+    const role=roleById.get(h.roleId);
+    const previous=calculateRoleAttributeFit(control,role,catalogue);
+    const next=calculateRoleAttributeFit(treatment,role,catalogue);
+    return {...h,before:previous,after:next,delta:previous===null||next===null?null:next-previous};
+  });
+  row.excludedInheritedRoles=row.roleEffects.filter(r=>!all.some(h=>h.roleId===r.role)).map(r=>r.role);
+  // Sensitivity experiment, NOT individual class ratings. Use the same
+  // class hypotheses for all players; never write them to the catalogue.
+  const {low,high}=before.scaling.classBand;
+  const levels=[low,Math.round((low+high)/2),high];
+  const levelProfiles=levels.map(classHeight=>deriveEffectiveAttributes({...p,classHeight},fixed));
+  for(const a of catalogue.attributes) {
+    assert.ok(levelProfiles.every(x=>Number.isFinite(x.values[a.id])));
+    assert.ok(levelProfiles[0].values[a.id]<=levelProfiles[1].values[a.id]&&levelProfiles[1].values[a.id]<=levelProfiles[2].values[a.id],"nonmonotonic sensitivity "+row.id+" "+a.id);
+  }
+  row.levelSensitivity={hypothetical:true,levels,attributesWithLevelEffect:catalogue.attributes.filter(a=>levelProfiles[0].values[a.id]!==levelProfiles[2].values[a.id]).length,roleScenarios:strict.map(h=>({roleId:h.roleId,position:h.position,fits:levelProfiles.map(x=>calculateRoleAttributeFit(x,roleById.get(h.roleId),catalogue))}))};
+  row.fixedScaleOnly=true;
+  row.previewOnly=true;
+}
+assert.equal(plan.filter(p=>p.proposedStrengths.length).length,26);
+assert.equal(plan.reduce((n,p)=>n+p.proposedStrengths.length,0),47);
+assert.deepEqual(original,read("data/football_players.json").players,"raw catalogue changed");
+const allEffects=plan.flatMap(p=>p.claimEffects);
+const productionConflicts=plan.filter(p=>p.requiresPostSourceAddition).map(p=>({id:p.id,missing:p.productionMissingStrengths,missingPrior:p.productionMissingPriorStrengths,missingProvenance:p.productionMissingClaimProvenance}));
+const scaleDiagnostic={baseline:before.scaling,dynamic:result.scaling,unrelatedPlayerChanges:{dynamic:changedOther.length,fixed:fixedScaleChangedOther.length,classBandOnly:bandOnlyChangedOther.length,percentilesOnly:percentileOnlyChangedOther.length},unrelatedAttributeChanges:driftCounts,examples:driftExamples};
+const positionSummary={researchProfiles:BRANN_POSITION_EVIDENCE.length,withSupportedPositions:BRANN_POSITION_EVIDENCE.filter(r=>r.supported.length).length,conditionalOnly:BRANN_POSITION_EVIDENCE.filter(r=>!r.supported.length).map(r=>r.id),supportedRolePositionPairs:plan.flatMap(r=>r.clubRoleHypotheses).filter(r=>r.evidence==="supported_research").length,conditionalRolePositionPairs:plan.flatMap(r=>r.clubRoleHypotheses).filter(r=>r.evidence==="conditional_research").length,excludedInheritedRoles:plan.reduce((n,r)=>n+r.excludedInheritedRoles.length,0),canonicalChanges:0,publicationAllowed:false};
+// Formation rehearsal only: no current eligibility or lineup recommendation.
+// One player per slot; maximize coverage, then minimize conditional positions,
+// then maximize role fit. DP over the 11 slots avoids greedy duplicate picks.
+function previewFormation(slots,includeConditional){
+  const options=plan.filter(p=>p.clubPositionEvidence.rosterStatus==="club_listed").map(p=>({
+    id:p.id, roles:p.clubRoleHypotheses.filter(r=>r.after!==null&&(includeConditional||r.evidence==="supported_research"))
+  }));
+  const better=(a,b)=>!b||a.conditional<b.conditional||(a.conditional===b.conditional&&a.fit>b.fit);
+  let dp=new Map([[0,{conditional:0,fit:0,picks:[]}]]);
+  for(const p of options){
+    const next=new Map(dp);
+    for(const [mask,entry] of dp)for(let i=0;i<slots.length;i++){
+      if(mask&(1<<i))continue;
+      for(const role of p.roles.filter(r=>r.position===slots[i])){
+        const candidate={conditional:entry.conditional+(role.evidence==="conditional_research"?1:0),fit:entry.fit+role.after,picks:[...entry.picks,{slot:i,position:slots[i],playerId:p.id,roleId:role.roleId,evidence:role.evidence,fit:role.after}]};
+        const key=mask|(1<<i);
+        if(better(candidate,next.get(key)))next.set(key,candidate);
+      }
+    }
+    dp=next;
+  }
+  const filled=mask=>mask.toString(2).replace(/0/g,"").length;
+  const best=[...dp.entries()].sort((a,b)=>filled(b[0])-filled(a[0])||a[1].conditional-b[1].conditional||b[1].fit-a[1].fit)[0];
+  const picks=best[1].picks.sort((a,b)=>a.slot-b.slot);
+  assert.equal(new Set(picks.map(p=>p.playerId)).size,picks.length);
+  assert.equal(new Set(picks.map(p=>p.slot)).size,picks.length);
+  for(const p of picks){
+    assert.equal(classifyBrannRolePosition(p.playerId,roleById.get(p.roleId),p.position),p.evidence);
+    assert.ok(includeConditional||p.evidence==="supported_research");
+  }
+  return {filled:picks.length,conditional:best[1].conditional,unfilled:slots.map((position,slot)=>({position,slot})).filter(s=>!picks.some(p=>p.slot===s.slot)),picks,publicationAllowed:false};
+}
+const formationFixtures=[
+  ["4-3-3",["GK","LB","CB","CB","RB","DM","CM","CM","LW","ST","RW"]],
+  ["4-2-3-1",["GK","LB","CB","CB","RB","DM","DM","LW","AM","RW","ST"]],
+  ["4-4-2",["GK","LB","CB","CB","RB","LW","CM","CM","RW","ST","ST"]]
+].map(([formation,slots])=>{
+  const strict=previewFormation(slots,false),conditional=previewFormation(slots,true);
+  assert.ok(conditional.filled>=strict.filled);
+  assert.equal(strict.conditional,0);
+  assert.deepEqual(previewFormation(slots,true),conditional,"non-deterministic lineup");
+  return {formation,strict,conditional};
+});
+const levelSummary={hypothetical:true,players:plan.length,profiles:plan.length*3,attributeCalculations:plan.length*3*catalogue.attributes.length,roleScenarios:plan.reduce((n,r)=>n+r.levelSensitivity.roleScenarios.length*3,0),approvedIndividualRatings:0};
+const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:effectiveScalingChanged};
+console.log(JSON.stringify({traitImpact:summary,positionSummary,levelSummary,formationFixtures,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
+assert.equal(fixedScaleChangedOther.length,0,"even a fixed calibration changes unrelated player attributes");
+assert.equal(safeChangedOther.length,0,"preview API changes unrelated profiles");
+assert.equal(safeConflicts.length,0,"preview API loses source claims");
+// The dynamic production path remains a mandatory failure until the import is
+// truly safe; the fixed-scale diagnostic is evidence, not production approval.
+if(changedOther.length>0||productionConflicts.length>0)console.error("PRODUCTION BLOCKED: dynamic scaling and/or source precedence requires a reviewed migration.");
+// A diagnostic run may pass while listing conflicts; the readiness mode must not.
+if(process.argv.includes("--require-import-ready")) assert.fail("Research is provisional; review claims and implement production post-source addition first");
