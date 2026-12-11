@@ -44,8 +44,38 @@ for(const classHeight of [...review.referenceClassScenarios,"individual_proposal
     const fixed=new Map(trial.map(p=>[p.id,derivePlayerAttributes(p,{catalogue,roles,scaling:baseline.scaling})]));
     for(const p of original)assert.deepEqual(fixed.get(p.id).values,baseline.profiles[p.id].values,p.id+" changed");
     for(const p of additions)assert.ok(Object.values(fixed.get(p.id).values).every(v=>Number.isFinite(v)&&v>=1&&v<=20));
-    scenarios.push({classHeight,provisionalCM:provisional,registeredPool:pool.length,playablePool:pool.filter(isSimulationReadyPlayer).length,existingAttributeChanges:0,profiles:additions.map(p=>({id:p.id,positions:p.naturalPositions,strengths:p.strengths,classHeight:p.classHeight}))});
+    // Use exactly the same full-catalogue indexing path as the live game.
+    // A fixed-scale pass alone is NOT evidence that the actual import is safe.
+    const runtime=derivePlayerAttributeIndex(structuredClone(trial),{catalogue,roles});
+    let changedPlayers=0, changedValues=0, changedProvenance=0, maxAbsoluteDelta=0;
+    const changedExamples=[];
+    for(const p of original){
+      const old=baseline.profiles[p.id], next=runtime.profiles[p.id];
+      let changed=false;
+      for(const id of valid){
+        const delta=Math.abs(next.values[id]-old.values[id]);
+        if(delta){changed=true;changedValues++;maxAbsoluteDelta=Math.max(maxAbsoluteDelta,delta);}
+        if(next.provenance[id]!==old.provenance[id])changedProvenance++;
+      }
+      if(changed){changedPlayers++;if(changedExamples.length<10)changedExamples.push(p.id);}
+    }
+    const profiles=additions.map(p=>{
+      const profile=runtime.profiles[p.id];
+      assert.equal(Object.keys(profile.values).length,valid.size);
+      assert.ok(Object.values(profile.values).every(v=>Number.isInteger(v)&&v>=1&&v<=20));
+      const neutral=derivePlayerAttributes({...p,strengths:[]},{catalogue,roles,scaling:runtime.scaling});
+      const strengths=p.strengths.map(id=>({
+        id,value:profile.values[id],source:profile.provenance[id],
+        neutralValue:neutral.values[id],delta:profile.values[id]-neutral.values[id]
+      }));
+      for(const st of strengths){assert.equal(st.source,"belagt");assert.ok(st.delta>=0);}
+      return {id:p.id,positions:p.naturalPositions,classHeight:p.classHeight,strengths,sourcedCount:profile.sourcedCount,attributeCount:Object.keys(profile.values).length,top:profile.top.slice(0,3)};
+    });
+    scenarios.push({classHeight,provisionalCM:provisional,registeredPool:pool.length,playablePool:pool.filter(isSimulationReadyPlayer).length,existingAttributeChanges:0,runtime:{scalingBefore:baseline.scaling,scalingAfter:runtime.scaling,changedPlayers,changedValues,changedProvenance,maxAbsoluteDelta,changedExamples,releaseSafe:changedPlayers===0&&changedProvenance===0},profiles});
   }
 }
 assert.deepEqual(original,read("data/football_players.json").players);
-console.log(JSON.stringify({candidates:5,unrated:5,canonicalWrites:0,scenarios,releaseBlocked:true,reason:"Individual class calibration and precise Sanyang role require approval; no synthetic class scenario is a factual rating."},null,2));
+assert.equal(scenarios.length,8);
+const individual=scenarios.filter(s=>s.classHeight==="individual_proposals");
+assert.equal(individual.length,2);
+console.log(JSON.stringify({candidates:5,unrated:5,canonicalWrites:0,scenarios,releaseBlocked:true,runtimeScaleSafe:individual.every(s=>s.runtime.releaseSafe),reason:"Review individual class calibration, Sanyang role, and live-scale drift before materialization."},null,2));
