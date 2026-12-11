@@ -553,7 +553,8 @@ console.log("LEAGUE_PHASE_COMPATIBLE_FORMATIONS "+JSON.stringify(compatibleStats
 // players or roles. Legal constructed XIs are not historical lineups.
 // A zero count is a documented coverage gap, not a successful activation.
 const namedMarking={legalXI:0,missingXI:0,fixtures:0,identityMissing:0,notOffered:0,offered:0,
-  directPairs:0,clockPairs:0,clockBothActive:0,probabilityDifferences:0,examples:[],gaps:{}};
+  directPairs:0,clockPairs:0,clockBothActive:0,probabilityDifferences:0,examples:[],gaps:{},
+  fullClock:{seedsPerFixture:8,pairs:0,periodPairs:0,bothActive:0,oneActive:0,probabilityDifferences:0,outcomeDifferences:0,scoreDifferences:0,restoreChecks:0,routes:{}}};
 const namedPlans=read("football_tactics").tactics.filter(t=>["wide_fast_433","patient_build_up","direct_second_balls"].includes(t.id));
 const legacyFormations=read("football_formations").formations;
 for(const club of topClubs.filter(c=>c.id!=="rosenborg")){
@@ -621,6 +622,49 @@ for(const club of topClubs.filter(c=>c.id!=="rosenborg")){
         assert.equal(eb.markerId,event.options[1].id);
         if(ea.probability!==eb.probability)namedMarking.probabilityDifferences++;
       }
+      // Ordinary-clock motor reach only: no synthetic manager decisions.
+      const totals=namedMarking.fullClock;
+      const play=(s,seed,restore=false)=>{
+        const original=Math.random;
+        try{
+          Math.random=seededRandom(seed);
+          let current={...s,id:seed,phase:"event_1"};
+          assert.notEqual(current.matchClockVersion,2);
+          const count=current.events.length+1;
+          for(let i=0;i<count;i++){
+            if(restore&&i===Math.floor(count/2))current=JSON.parse(JSON.stringify(current));
+            current={...current,phase:"event_"+Math.min(i+1,current.events.length)};
+            current=advanceMatchClock(current);
+            assert.equal(current.timeline.length,i+1);
+          }
+          const report=finalizeMatchdaySession(current);
+          assert.ok(report);
+          assert.deepEqual(report.score,current.score);
+          return {timeline:current.timeline,score:report.score,expectedGoals:report.expectedGoals};
+        }finally{Math.random=original;}
+      };
+      for(let trial=0;trial<totals.seedsPerFixture;trial++){
+        const seed=key+":full:"+trial;
+        const [left,right]=pair.map(s=>play(s,seed));
+        assert.deepEqual(play(pair[0],seed,true),left);
+        assert.deepEqual(play(pair[1],seed,true),right);
+        totals.restoreChecks+=2;totals.pairs++;
+        assert.equal(left.timeline.length,right.timeline.length);
+        if(JSON.stringify(left.score)!==JSON.stringify(right.score))totals.scoreDifferences++;
+        for(let i=0;i<left.timeline.length;i++){
+          const x=left.timeline[i].tacticalPhase,y=right.timeline[i].tacticalPhase;
+          const ex=x?.evidence?.runMarking?.individualMarking,ey=y?.evidence?.runMarking?.individualMarking;
+          totals.periodPairs++;
+          add(totals.routes,(x?.situation||"none")+" | "+(y?.situation||"none"));
+          if(ex){assert.equal(ex.markerId,event.options[0].id);assert.equal(ex.targetId,event.targetId);assert.equal(ex.coverIds.length,4);}
+          if(ey){assert.equal(ey.markerId,event.options[1].id);assert.equal(ey.targetId,event.targetId);assert.equal(ey.coverIds.length,4);}
+          if(ex&&ey){
+            totals.bothActive++;
+            if(ex.probability!==ey.probability)totals.probabilityDifferences++;
+            if(x.status!==y.status)totals.outcomeDifferences++;
+          }else if(ex||ey)totals.oneActive++;
+        }
+      }
       if(namedMarking.examples.length<12)namedMarking.examples.push({club:club.id,scope,plan:tactic.id,
         homeAway:opp.homeAway,target:event.targetName,markers:event.options,clockActive:Boolean(ea&&eb),lineup});
     }
@@ -629,4 +673,6 @@ for(const club of topClubs.filter(c=>c.id!=="rosenborg")){
 assert.equal(namedMarking.fixtures,namedMarking.identityMissing+namedMarking.notOffered+namedMarking.offered);
 assert.equal(namedMarking.offered,namedMarking.directPairs);
 assert.equal(namedMarking.offered,namedMarking.clockPairs);
+assert.equal(namedMarking.fullClock.pairs,namedMarking.offered*namedMarking.fullClock.seedsPerFixture);
+assert.equal(namedMarking.fullClock.restoreChecks,2*namedMarking.fullClock.pairs);
 console.log("NAMED_MARKING_REAL_LINEUPS "+JSON.stringify(namedMarking));
