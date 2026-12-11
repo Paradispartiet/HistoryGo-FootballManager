@@ -33,3 +33,25 @@ jobs:
           git diff --check
           git restore data/football_players.json data/football_clubs.json docs/klubbvalg.md
           git diff --exit-code
+      - name: Glimt strength research queue
+        run: |
+          node scripts/audit-eliteserien-player-strength-coverage.mjs --json > /tmp/eliteserien-coverage.json
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import assert from "node:assert/strict";
+            const report=JSON.parse(fs.readFileSync("/tmp/eliteserien-coverage.json","utf8"));
+            const club=report.clubs.find(c=>c.clubId==="bodo_glimt");
+            const rows=report.players.filter(p=>p.clubId==="bodo_glimt");
+            assert.equal(rows.length,club.documentedPool);
+            const missing=rows.filter(p=>!p.effectiveStrengths.length);
+            assert.equal(missing.length,club.withoutStrengths);
+            const queue=missing.sort((a,b)=>Number(b.inNoVisitBaseSquad)-Number(a.inNoVisitBaseSquad)||Number(b.playable)-Number(a.playable)||a.playerName.localeCompare(b.playerName,"nb"));
+            const output={club,queue,policy:"Existing source overlays count; prioritize base squad; no invented strengths or source claims."};
+            fs.writeFileSync("/tmp/glimt-strength-research-queue.json",JSON.stringify(output,null,2)+"\n");
+            console.log(JSON.stringify({club,queue:queue.map(p=>({id:p.playerId,name:p.playerName,priority:p.priority,positions:p.positions,lane:p.researchLane}))},null,2));
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glimt-strength-research-queue
+          path: /tmp/glimt-strength-research-queue.json
+      - run: git diff --exit-code
