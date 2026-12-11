@@ -1,0 +1,46 @@
+name: Brann affiliation order correction
+on:
+  push:
+    branches: [data/brann-existing-affiliations-2026-12-11]
+    paths: ['.github/workflows/brann-affiliation-order.yml']
+permissions:
+  contents: write
+jobs:
+  normalize:
+    if: github.ref == 'refs/heads/data/brann-existing-affiliations-2026-12-11'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: data/brann-existing-affiliations-2026-12-11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Normalize canonical order without changing membership
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const path='data/football_players.json';
+          const d=JSON.parse(fs.readFileSync(path,'utf8'));
+          const ids=new Set(['leo_cornic','joachim_soltvedt','vetle_dragsnes','thore_pedersen','sondre_tronstad','sakarias_opsahl','ulrik_mathisen','kristian_eriksen','niklas_castro','noah_jean_holm','julian_laegreid']);
+          const before=structuredClone(d);
+          for(const p of d.players.filter(p=>ids.has(p.id))){
+            assert.equal(p.clubAffiliations.filter(a=>a.clubId==='brann').length,1);
+            p.clubAffiliations.sort((a,b)=>a.clubId.localeCompare(b.clubId));
+          }
+          const after=structuredClone(d);
+          for(const p of after.players.filter(p=>ids.has(p.id))){
+            const old=before.players.find(q=>q.id===p.id);
+            assert.deepEqual([...p.clubAffiliations].sort((a,b)=>a.clubId.localeCompare(b.clubId)),[...old.clubAffiliations].sort((a,b)=>a.clubId.localeCompare(b.clubId)));
+            p.clubAffiliations=old.clubAffiliations;
+          }
+          assert.deepEqual(after,before);
+          fs.writeFileSync(path,JSON.stringify(d,null,2)+'\n');
+          JS
+          node scripts/sync-club-affiliations.mjs
+          git diff --check
+          test "$(git diff --name-only)" = "data/football_players.json"
+          git add -- data/football_players.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Brann: normalize canonical affiliation order'
+          git push origin HEAD:refs/heads/data/brann-existing-affiliations-2026-12-11
