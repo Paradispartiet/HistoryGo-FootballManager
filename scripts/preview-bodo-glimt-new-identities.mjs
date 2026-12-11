@@ -5,7 +5,10 @@ import {normalizeAttributeCatalogue,derivePlayerAttributeIndex,derivePlayerAttri
 import {listClubPoolPlayers,isSimulationReadyPlayer} from "../src/football-club-squad.js";
 const read=p=>JSON.parse(fs.readFileSync(new URL("../"+p,import.meta.url),"utf8"));
 const review=read("docs/research/bodo-glimt-new-identities-2026-12-10.json");
-const original=read("data/football_players.json").players;
+const stored=read("data/football_players.json").players;
+const candidateIds=new Set(review.candidates.map(c=>c.id));
+const original=stored.filter(p=>!candidateIds.has(p.id));
+assert.ok([0,5].includes(stored.length-original.length));
 const club=read("data/football_clubs.json").clubs.find(c=>c.id===review.clubId);
 const roles=read("data/football_roles.json").roles;
 const catalogue=normalizeAttributeCatalogue(read("data/football_attributes.json"));
@@ -13,7 +16,7 @@ const valid=new Set(catalogue.attributes.map(a=>a.id));
 const normal=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ø/g,"o").replace(/[^a-z]/g,"");
 assert.equal(review.candidates.length,5);
 assert.equal(new Set(review.candidates.map(p=>p.id)).size,5);
-assert.equal(club.playerPoolSize,review.basePool);
+assert.equal(club.playerPoolSize,review.basePool+stored.length-original.length);
 assert.equal(listClubPoolPlayers({clubId:club.id,players:original}).length,review.basePool);
 for(const c of review.candidates){
   assert.equal(c.classHeight,null);
@@ -74,7 +77,7 @@ for(const classHeight of [...review.referenceClassScenarios,"individual_proposal
     scenarios.push({classHeight,provisionalCM:provisional,registeredPool:pool.length,playablePool:pool.filter(isSimulationReadyPlayer).length,existingAttributeChanges:0,runtime:{scalingBefore:baseline.scaling,scalingAfter:runtime.scaling,changedPlayers,changedValues,changedProvenance,maxAbsoluteDelta,changedExamples,releaseSafe:changedPlayers===0&&changedProvenance===0},profiles});
   }
 }
-assert.deepEqual(original,read("data/football_players.json").players);
+assert.deepEqual(stored,read("data/football_players.json").players);
 assert.equal(scenarios.length,8);
 const individual=scenarios.filter(s=>s.classHeight==="individual_proposals");
 assert.equal(individual.length,2);
