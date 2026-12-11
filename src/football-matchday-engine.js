@@ -1,4 +1,4 @@
-import { discardInvalidIndividualMarking } from "./football-individual-marking.js";
+import { discardInvalidIndividualMarking, summarizeIndividualMarkingReview } from "./football-individual-marking.js";
 export { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions } from "./football-individual-marking.js";
 import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { buildMatchClockSchedule, nextMatchClockBlock } from "./football-match-clock-schedule.js";
@@ -573,6 +573,7 @@ export function createMatchReport(matchResult) {
     keyFactors: asArray(matchResult.keyFactors),
     analysis: [...asArray(matchResult.analysis), ...phaseResponsibilityReview],
     phaseResponsibilityReview,
+    individualMarkingReview: summarizeIndividualMarkingReview(matchResult),
     // Kampdag v0.2-felter (tomme/null for v1-resultater — rent additivt).
     opponentStyle: opponent.style || "",
     // Historical Opponent Archetypes v1: historisk arketyp-kontekst (null for

@@ -1,6 +1,6 @@
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
 import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
-import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking } from "../src/football-individual-marking.js";
+import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking, summarizeIndividualMarkingReview } from "../src/football-individual-marking.js";
 import { applyMatchMarkingSystem } from "../src/football-matchday-engine.js";
 import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "../src/football-opponent-identity.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "../src/football-manager-choice-register.js";
@@ -1120,6 +1120,27 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("individuell markering V5: manglende ferdighetsbelegg skjuler tilbudet",!individualMarkingChoiceEvent(unverified,-1));
   check("individuell markering V5: soneforsvar skjuler tilbudet",!individualMarkingChoiceEvent({...pilot,markingSystem:"zonal"},-1));
   check("individuell markering V5: annen motstanderfase skjuler tilbudet",!individualMarkingChoiceEvent({...pilot,opponent:{...fixture,tacticalBehaviour:{}}},-1));
+  const reportFixture={timeline:[
+    {segment:0,range:{from:1,to:20},tacticalPhase:phase(high,.99).result},
+    {segment:1,range:{from:21,to:45},tacticalPhase:phase(low,.01).result},
+    {segment:2,range:{from:46,to:70},tacticalPhase:original.result},
+    {segment:3,range:{from:71,to:90},tacticalPhase:null}
+  ],playerStats:{appearances:pilot.lineupSnapshot},markingSystem:"zonal"};
+  const frozen=JSON.stringify(reportFixture);
+  const review=summarizeIndividualMarkingReview(reportFixture);
+  check("individuell markering V9: kun to faktisk gjennomførte faser",review?.periods.length===2);
+  check("individuell markering V9: ett avverget og ett gjennombrudd",review?.contained===1&&review?.breakthroughs===1);
+  check("individuell markering V9: historiske markører uavhengig av sluttvalg",review?.periods.map(p=>p.markerId).join(",")===id+","+other);
+  check("individuell markering V9: fire navngitte sikringsspillere fra kampens snapshot",review?.periods.every(p=>p.cover.length===4&&p.cover.every(c=>c.name===c.playerId)));
+  check("individuell markering V9: tidsintervaller bevares",review?.periods[0].from===1&&review?.periods[1].to===45);
+  check("individuell markering V9: rapport leser samme historikk",JSON.stringify(createMatchReport(reportFixture).individualMarkingReview)===JSON.stringify(review));
+  check("individuell markering V9: JSON-gjenopptak er identisk",JSON.stringify(summarizeIndividualMarkingReview(JSON.parse(frozen)))===JSON.stringify(review));
+  check("individuell markering V9: ingen mutasjon",JSON.stringify(reportFixture)===frozen);
+  check("individuell markering V9: eldre rapport uten spor",summarizeIndividualMarkingReview({})===null);
+  check("individuell markering V9: valgt men ikke spilt oppgave",summarizeIndividualMarkingReview(high)===null);
+  check("individuell markering V9: duplikate segmenter avvises",summarizeIndividualMarkingReview({timeline:[reportFixture.timeline[0],reportFixture.timeline[0]]})===null);
+  check("individuell markering V9: ugyldig tidsintervall avvises",summarizeIndividualMarkingReview({timeline:[{...reportFixture.timeline[0],range:{from:0,to:99}}]})===null);
+
 
 
 }

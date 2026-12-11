@@ -12987,6 +12987,29 @@ function renderMatchdayReport(container, lastMatch) {
         (MARKING_SYSTEM_LABELS[change.from] || "Ikke valgt") + " → " + (MARKING_SYSTEM_LABELS[change.to] || "Ikke valgt"))
     ]);
   }
+  const namedReview=report.individualMarkingReview;
+  if(namedReview){
+    const section=document.createElement("section");
+    section.dataset.individualMarkingReview="true";
+    appendMatchdaySubheading(section,"Individuell markering – gjennomførte faser");
+    appendMatchdayMeta(section,namedReview.periods.length+" modellerte faser · "+namedReview.contained+
+      " avverget · "+namedReview.breakthroughs+" gjennombrudd");
+    appendMatchdayMeta(section,"Dette er utfall for hele forsvarsenheten i simulerte faser, ikke individuelle taklinger eller observerte løp.");
+    const positionLabel={CB:"stopper",DM:"defensiv midtbane",CM:"sentral midtbane",LB:"venstreback",RB:"høyreback",LWB:"venstre vingback",RWB:"høyre vingback"};
+    namedReview.periods.forEach(p=>{
+      const entry=document.createElement("div");
+      entry.className="matchday-decision-entry";
+      entry.dataset.markingReviewSegment=String(p.segment);
+      appendMatchdayMeta(entry,p.from+"–"+p.to+" min · "+p.markerName+" → "+p.targetName+
+        " · "+(p.status==="contained"?"Avverget":"Gjennombrudd"));
+      appendMatchdayMeta(entry,"Sikring: "+p.cover.map(c=>(c.name||c.playerId)+
+        (positionLabel[c.position]?" ("+positionLabel[c.position]+")":"")).join(", "));
+      section.append(entry);
+    });
+    if(markingChanges.length||lastMatch?.substitutions?.length||lastMatch?.planChanges?.length)
+      appendMatchdayMeta(section,"Se kampplan, markeringssystem og spillerbytter i rapporten for endringer underveis. Perioder uten individuell fase er ikke bevis for at en oppgave mislyktes.");
+    body.append(section);
+  }
   appendSubstitutionLog(body, lastMatch);
   appendOpponentAdjustmentLog(body, lastMatch);
   if (Array.isArray(lastMatch?.minuteLog) && lastMatch.minuteLog.length) {

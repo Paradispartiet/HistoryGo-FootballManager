@@ -66,3 +66,37 @@ export function discardInvalidIndividualMarking(session){
   const {individualMarking:removed,...rest}=session;
   return rest;
 }
+
+
+// Report ONLY executed named phases, never current assignments or inferred
+// tackles/goals. Read the immutable timeline so old saves work without migration.
+export function summarizeIndividualMarkingReview(result){
+  const periods=arr(result?.timeline), counts=new Map();
+  for(const p of periods)if(Number.isInteger(p?.segment))counts.set(p.segment,(counts.get(p.segment)||0)+1);
+  const names=new Map(arr(result?.playerStats?.appearances).filter(p=>valid(p?.playerId)&&valid(p.name)).map(p=>[p.playerId,p.name]));
+  const rows=[];
+  for(const p of periods){
+    const phase=p?.tacticalPhase,e=phase?.evidence?.runMarking?.individualMarking;
+    const range=p?.range;
+    if(phase?.situation!=="opponent_coordinated_runs"||!["contained","breakthrough"].includes(phase.status)||
+      e?.basis!=="simulated_linking_striker_responsibility_partition_not_tracking"||
+      !Number.isInteger(p.segment)||p.segment<0||counts.get(p.segment)!==1||
+      !Number.isInteger(range?.from)||!Number.isInteger(range?.to)||range.from<1||range.to>90||range.to<range.from||
+      ![e.markerId,e.markerName,e.targetId,e.targetName].every(valid)||
+      !Array.isArray(e.coverIds)||e.coverIds.length!==4||!e.coverIds.every(valid)||
+      new Set([e.markerId,...e.coverIds,e.targetId]).size!==6)continue;
+    const support=arr(phase.evidence.supportingPlayers);
+    if(![e.markerId,...e.coverIds].every(id=>support.filter(x=>x?.playerId===id).length===1))continue;
+    const cover=e.coverIds.map(playerId=>{
+      const player=support.find(x=>x.playerId===playerId);
+      return {playerId,name:names.get(playerId)||null,position:player.position||null,roleId:player.roleId||null};
+    });
+    rows.push({segment:p.segment,from:range.from,to:range.to,markerId:e.markerId,markerName:e.markerName,
+      targetId:e.targetId,targetName:e.targetName,cover,status:phase.status,planId:phase.planId||null});
+  }
+  rows.sort((a,b)=>a.segment-b.segment);
+  if(!rows.length)return null;
+  return {basis:"executed_simulated_periods_not_player_tracking",periods:rows,
+    contained:rows.filter(p=>p.status==="contained").length,
+    breakthroughs:rows.filter(p=>p.status==="breakthrough").length};
+}

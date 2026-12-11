@@ -1580,5 +1580,27 @@ test("individuell markering: Molde mot Rosenborg, valg, gjenopptak og kampfase",
   await expect(panel).toHaveCount(0);
   expect((await readSaved()).session.individualMarking).toBeUndefined();
   expect((await readSaved()).session.timeline[0]).toEqual(started.session.timeline[0]);
+  // Finish the real match after removing the assignment. Earlier evidence must
+  // remain available in the report, but later zonal periods must not count.
+  const decision=result.locator(".matchday-event-card .matchday-decision-button").first();
+  for(let i=0;i<3;i++){
+    if(i>0)await result.getByRole("button",{name:"Hopp til pausen"}).click();
+    await decision.click();
+  }
+  await expect(page.locator("#matchdayCommand .matchday-scene")).toHaveAttribute("data-phase","report");
+  const drawer=result.locator(".matchday-detail-drawer");
+  if(await drawer.getAttribute("open")===null)await drawer.locator(":scope > summary").click();
+  const review=drawer.locator("[data-individual-marking-review]");
+  await expect(review).toBeVisible();
+  await expect(review.locator("[data-marking-review-segment]")).toHaveCount(1);
+  await expect(review).toContainText("Einar Sekkeseter");
+  await expect(review).toContainText("Alexander Søderlund");
+  await expect(review).toContainText("Åge Hareide");
+  await expect(review).toContainText("Sikring:");
+  const beforeReport=await review.textContent();
+  await page.reload();
+  await openMatchday(page);
+  if(await drawer.getAttribute("open")===null)await drawer.locator(":scope > summary").click();
+  await expect(review).toHaveText(beforeReport);
   await expectNoHorizontalOverflow(page);
 });
