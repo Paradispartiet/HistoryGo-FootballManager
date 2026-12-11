@@ -1,0 +1,65 @@
+// Read-only identity import sensitivity, no approved levels or canonical writes.
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import {normalizeAttributeCatalogue,derivePlayerAttributeIndex} from "../src/football-player-attributes.js";
+import {derivePlayerAttributes} from "../src/football-player-attributes-base.js";
+import {listClubPoolPlayers,isSimulationReadyPlayer} from "../src/football-club-squad.js";
+const read=p=>JSON.parse(fs.readFileSync(new URL("../"+p,import.meta.url),"utf8"));
+const raw=read("data/football_players.json").players;
+const research=read("docs/research/brann-new-identity-calibration-2026-12-11.json").records;
+const catalogue=normalizeAttributeCatalogue(read("data/football_attributes.json"));
+const roles=read("data/football_roles.json").roles;
+const snapshot=JSON.stringify(raw);
+const baseline=derivePlayerAttributeIndex(structuredClone(raw),{catalogue,roles});
+const ids=new Set(raw.map(p=>p.id));
+assert.equal(ids.size,raw.length);
+assert.equal(research.length,13);
+assert.equal(new Set(research.map(r=>r.id)).size,13);
+const pool=players=>listClubPoolPlayers({clubId:"brann",players});
+assert.equal(pool(raw).length,86);
+const nationalities={12:"Norge",null:"Nederland",36:"Norge",4:"Ghana",15:"Norge",21:"Nederland",7:"Island",18:"Danmark",19:"Island",25:"Norge",10:"Island",22:"Island",30:"Nigeria"};
+const normalize=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/ø/g,"o").replace(/æ/g,"ae").replace(/ð/g,"d").replace(/[^a-z]/g,"");
+for(const r of research){
+ assert.ok(!ids.has(r.id),"existing identity "+r.id);
+ assert.ok(!raw.some(p=>normalize(p.name)===normalize(r.name)),"duplicate name "+r.name);
+ assert.equal(r.classHeight,null);
+ assert.equal(r.publicationAllowed,false);
+ const [lo,hi]=r.provisionalClassInterval;
+ assert.ok(lo>=baseline.scaling.classBand.low&&hi<=baseline.scaling.classBand.high&&lo<=hi);
+}
+const scenarios=[];
+for(const scenario of ["low","mid","high"]){
+ const candidates=research.map(r=>{
+  const [lo,hi]=r.provisionalClassInterval;
+  const classHeight=scenario==="low"?lo:scenario==="high"?hi:Math.round((lo+hi)/2);
+  const {supported,conditional}=r.positions;
+  // Conditional-only positions are hypotheses, not a declared preferred flank.
+  const naturalPositions=supported.length?[...supported]:[...conditional];
+  const usablePositions=supported.length?[...conditional]:[];
+  return {id:r.id,name:r.name,nationality:nationalities[r.number],era:"modern",eraSource:"belagt",classHeight,classSource:"utledet",naturalPositions,usablePositions,poorFits:[],strengths:[...r.candidateStrengths],preferredRoles:[],needs:[],likesTactics:[],dislikesTactics:[],archetypes:[],archetypeIds:[],warningWhenMisused:"Forskningsprofil; nivå og posisjon må godkjennes.",sourcePlaceIds:[],clubStatus:{},clubStatusSource:{},clubAffiliations:[{clubId:"brann",relation:r.rosterStatus==="reserve_development"?"academy":"played_for",status:"squad_profile",source:"belagt"}]};
+ });
+ const trial=[...structuredClone(raw),...candidates];
+ assert.equal(new Set(trial.map(p=>p.id)).size,raw.length+13);
+ assert.equal(pool(trial).length,99);
+ assert.equal(pool(trial).filter(isSimulationReadyPlayer).length,99);
+ const dynamic=derivePlayerAttributeIndex(trial,{catalogue,roles});
+ let dynamicChanged=0,fixedChanged=0,changedValues=0;
+ for(const p of trial.slice(0,raw.length)){
+  const original=baseline.profiles[p.id];
+  const fixed=derivePlayerAttributes(p,{catalogue,roles,scaling:baseline.scaling});
+  if(JSON.stringify(original)!==JSON.stringify(fixed))fixedChanged++;
+  const next=dynamic.profiles[p.id];
+  if(JSON.stringify(original)!==JSON.stringify(next))dynamicChanged++;
+  changedValues+=catalogue.attributes.filter(a=>original.values[a.id]!==next.values[a.id]).length;
+ }
+ assert.equal(fixedChanged,0,"fixed calibration must preserve all original profiles");
+ const profiles=candidates.map(p=>{
+  const profile=dynamic.profiles[p.id];
+  assert.ok(catalogue.attributes.every(a=>Number.isFinite(profile.values[a.id])&&profile.values[a.id]>=1&&profile.values[a.id]<=20));
+  return {id:p.id,trialClassHeight:p.classHeight,attributes:Object.keys(profile.values).length};
+ });
+ scenarios.push({scenario,profiles,baselineScale:baseline.scaling,dynamicScale:dynamic.scaling,existingProfilesChanged:dynamicChanged,existingAttributeValuesChanged:changedValues,fixedCalibrationChanges:fixedChanged,pool:99,publicationAllowed:false});
+}
+assert.equal(JSON.stringify(raw),snapshot);
+assert.equal(JSON.stringify(read("data/football_players.json").players),snapshot);
+console.log(JSON.stringify({researchOnly:true,canonicalWrites:0,approvedNumericRatings:0,scenarios},null,2));
