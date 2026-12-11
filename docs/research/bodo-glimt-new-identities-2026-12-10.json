@@ -38,7 +38,26 @@
       ],
       "classHeight": null,
       "classStatus": "unrated",
-      "academy": false
+      "academy": false,
+      "calibration": {
+        "range": [
+          78,
+          81
+        ],
+        "proposal": 79,
+        "confidence": "medium",
+        "refs": [
+          {
+            "url": "https://www.rbk.no/nyheter/faye-lund-solgt-til-glimt",
+            "fact": "Rosenborg reports 20 club appearances at transfer in 2022."
+          },
+          {
+            "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=2762688",
+            "fact": "NFF statistics snapshot: 50 Eliteserien, 68 OBOS Ligaen and 22 NM matches; competition totals, not skill measures."
+          }
+        ],
+        "comparison": "Alexander Lund Hansen 79, Sander Tangvik 79; not a comparison of actual keeper skills."
+      }
     },
     {
       "id": "isak_aron_sjong",
@@ -66,7 +85,22 @@
       "secondaryEvidence": [],
       "classHeight": null,
       "classStatus": "unrated",
-      "academy": true
+      "academy": true,
+      "calibration": {
+        "range": [
+          77,
+          79
+        ],
+        "proposal": 78,
+        "confidence": "low",
+        "refs": [
+          {
+            "url": "https://www.glimt.no/lag/isak-sjong",
+            "fact": "Official profile records youth internationals, reserve and friendly appearances; no competitive senior first-team minutes in listed seasons."
+          }
+        ],
+        "comparison": "Lower sensitivity band than established senior keepers; youth promise is not a senior rating."
+      }
     },
     {
       "id": "villads_schmidt_nielsen",
@@ -96,7 +130,26 @@
       "secondaryEvidence": [],
       "classHeight": null,
       "classStatus": "unrated",
-      "academy": false
+      "academy": false,
+      "calibration": {
+        "range": [
+          79,
+          81
+        ],
+        "proposal": 80,
+        "confidence": "medium",
+        "refs": [
+          {
+            "url": "https://www.glimt.no/lag/villads-nielsen",
+            "fact": "Official league appearances 2024–2026: 9, 11, 6; European appearances documented."
+          },
+          {
+            "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=4066761&underside=statistikk",
+            "fact": "NFF snapshot: 26 Eliteserien and six NM appearances."
+          }
+        ],
+        "comparison": "Odin Bjørtuft 83 and Jostein Gundersen 82 as established-club reference points, not direct equivalence."
+      }
     },
     {
       "id": "assan_sanyang",
@@ -139,7 +192,26 @@
       "provisionalPosition": [
         "CM"
       ],
-      "positionStatus": "broad official midfield; precise role provisionally supported by secondary sources, not approved"
+      "positionStatus": "broad official midfield; precise role provisionally supported by secondary sources, not approved",
+      "calibration": {
+        "range": [
+          77,
+          79
+        ],
+        "proposal": 77,
+        "confidence": "very_low",
+        "refs": [
+          {
+            "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=4172980",
+            "fact": "NFF snapshot: two goals in two fourth-tier reserve matches; insufficient for first-team scoring strength or precise position."
+          },
+          {
+            "url": "https://www.uefa.com/uefachampionsleague/clubs/players/250225019--assan-sanyang/",
+            "fact": "UEFA lists broad midfield position only."
+          }
+        ],
+        "comparison": "Development scenario only, not a measured senior level; precise role remains provisional."
+      }
     },
     {
       "id": "magnus_bech_riisnaes",
@@ -170,7 +242,31 @@
       "secondaryEvidence": [],
       "classHeight": null,
       "classStatus": "unrated",
-      "academy": false
+      "academy": false,
+      "calibration": {
+        "range": [
+          79,
+          82
+        ],
+        "proposal": 81,
+        "confidence": "medium",
+        "refs": [
+          {
+            "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=3175453",
+            "fact": "NFF snapshot: 149 adult matches, including 36 in 2023 and 27 in 2024 for Vålerenga; six U21 appearances."
+          },
+          {
+            "url": "https://www.glimt.no/lag/magnus-riisnaes",
+            "fact": "Official club profile lists midfield and Champions League experience."
+          }
+        ],
+        "comparison": "Elias Hagen 81 and Fredrik Sjøvold 82 as role-near database reference points."
+      }
     }
-  ]
+  ],
+  "calibrationReview": {
+    "date": "2026-12-11",
+    "method": "Reference-based sensitivity proposals for game balancing, not factual ratings or approved classHeight. Competition experience supports broad bands, not individual skills. Sparse youth observations cannot establish a permanent level. Existing canonical classHeight stays null.",
+    "status": "research_only"
+  }
 }

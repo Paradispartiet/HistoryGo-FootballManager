@@ -26,9 +26,16 @@ for(const c of review.candidates){
 }
 const baseline=derivePlayerAttributeIndex(structuredClone(original),{catalogue,roles});
 const scenarios=[];
-for(const classHeight of review.referenceClassScenarios){
+for(const c of review.candidates){
+  const q=c.calibration;
+  assert.ok(q&&q.range.length===2&&q.proposal>=q.range[0]&&q.proposal<=q.range[1]);
+  assert.ok(q.refs.length&&q.refs.every(r=>/^https:\/\//.test(r.url)&&r.fact));
+  assert.ok(q.comparison&&q.confidence);
+}
+assert.equal(review.calibrationReview.status,"research_only");
+for(const classHeight of [...review.referenceClassScenarios,"individual_proposals"]){
   for(const provisional of [false,true]){
-    const additions=review.candidates.map(c=>({id:c.id,name:c.name,nationality:c.nationality,era:"modern",eraSource:"belagt",classHeight,classSource:"utledet",naturalPositions:provisional&&c.provisionalPosition?c.provisionalPosition:c.positionEvidence,usablePositions:[],poorFits:[],strengths:c.strengthCandidates,archetypeIds:[],archetypes:[],needs:[],preferredRoles:[],likesTactics:[],dislikesTactics:[],sourcePlaceIds:[],clubStatus:{},clubStatusSource:{},clubAffiliations:[{clubId:club.id,relation:c.academy?"academy":"played_for",status:"squad_profile",source:"belagt"}],warningWhenMisused:"Research fixture; individual class height not approved."}));
+    const additions=review.candidates.map(c=>({id:c.id,name:c.name,nationality:c.nationality,era:"modern",eraSource:"belagt",classHeight:classHeight==="individual_proposals"?c.calibration.proposal:classHeight,classSource:"utledet",naturalPositions:provisional&&c.provisionalPosition?c.provisionalPosition:c.positionEvidence,usablePositions:[],poorFits:[],strengths:c.strengthCandidates,archetypeIds:[],archetypes:[],needs:[],preferredRoles:[],likesTactics:[],dislikesTactics:[],sourcePlaceIds:[],clubStatus:{},clubStatusSource:{},clubAffiliations:[{clubId:club.id,relation:c.academy?"academy":"played_for",status:"squad_profile",source:"belagt"}],warningWhenMisused:"Research fixture; individual class height not approved."}));
     const trial=[...structuredClone(original),...additions];
     assert.equal(new Set(trial.map(p=>p.id)).size,original.length+5);
     const pool=listClubPoolPlayers({clubId:club.id,players:trial});
@@ -37,7 +44,7 @@ for(const classHeight of review.referenceClassScenarios){
     const fixed=new Map(trial.map(p=>[p.id,derivePlayerAttributes(p,{catalogue,roles,scaling:baseline.scaling})]));
     for(const p of original)assert.deepEqual(fixed.get(p.id).values,baseline.profiles[p.id].values,p.id+" changed");
     for(const p of additions)assert.ok(Object.values(fixed.get(p.id).values).every(v=>Number.isFinite(v)&&v>=1&&v<=20));
-    scenarios.push({classHeight,provisionalCM:provisional,registeredPool:pool.length,playablePool:pool.filter(isSimulationReadyPlayer).length,existingAttributeChanges:0,profiles:additions.map(p=>({id:p.id,positions:p.naturalPositions,strengths:p.strengths}))});
+    scenarios.push({classHeight,provisionalCM:provisional,registeredPool:pool.length,playablePool:pool.filter(isSimulationReadyPlayer).length,existingAttributeChanges:0,profiles:additions.map(p=>({id:p.id,positions:p.naturalPositions,strengths:p.strengths,classHeight:p.classHeight}))});
   }
 }
 assert.deepEqual(original,read("data/football_players.json").players);
