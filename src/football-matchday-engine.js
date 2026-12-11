@@ -2068,6 +2068,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     // Only new matches can resolve a sourced opponent off-ball run pattern.
     causalOpponentRunVersion: 1,
     causalRunMarkingSystemVersion: 1,
+    causalNamedMarkingHoldingMidfielderVersion: 1,
     causalDynamicDefensiveLineVersion: 1,
     // New matches can resolve a sourced switch-to-cross attack pattern.
     causalOpponentSwitchCrossVersion: 1,

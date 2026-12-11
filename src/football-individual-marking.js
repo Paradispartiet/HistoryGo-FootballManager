@@ -145,3 +145,13 @@ export function summarizeIndividualMarkingInstructions(result){
   return assigned?{basis:"recorded_instruction_not_outcome",assigned,executed,notExecuted,unassigned,
     intervals:groups.map(({key,...g})=>g)}:null;
 }
+
+
+// The runtime modern_433 adapter has three CM slots. Its documented single
+// pivot can be explicitly assigned the canonical holding_midfielder role.
+// Never assume any CM is a screen; older saves retain their original gate.
+export function namedMarkingScreenCompatible(session,screen){
+  return screen?.position==="DM"&&screen.roleId==="balancing_six"||
+    session?.causalNamedMarkingHoldingMidfielderVersion===1&&session.selectedFormationId==="modern_433"&&
+    screen?.position==="CM"&&screen.roleId==="holding_midfielder";
+}

@@ -736,3 +736,67 @@ for(const f of runtimeFormations)for(const club of topClubs.filter(c=>c.id!=="ro
 assert.equal(runtimeReach.attempted,runtimeReach.legalXI+runtimeReach.missingXI);
 assert.equal(runtimeReach.fixtures,runtimeReach.identityMissing+runtimeReach.offered+Object.values(runtimeReach.gaps).reduce((a,b)=>a+b,0));
 console.log("NAMED_MARKING_RUNTIME_FULL_MATCHES "+JSON.stringify(runtimeReach));
+
+// V11: real modern_433 with an explicit holding CM. Test every midfield
+// slot as a candidate role assignment, never alter player attributes or fit.
+// Keep the previous V7 coverage matrix intact.
+const holdingReach={attempts:0,legalXI:0,offered:0,notOffered:0,baselinePairs:0,fullMatches:0,
+  activeMatches:0,activePeriods:0,examples:[]};
+const holdingFormation=runtimeFormations.find(f=>f.id==="modern_433");
+const holdingSlots=holdingFormation.slots.filter(s=>s.position==="CM");
+for(const club of topClubs.filter(c=>c.id!=="rosenborg")){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const season=createLeagueSeason({managerClub:club,opponents:topClubs,tier:topTier,seed:"named-holding-v11"});
+  const fixtures=season.fixtures.flatMap(r=>r.matches).filter(m=>[m.homeClubId,m.awayClubId].includes(club.id)&&[m.homeClubId,m.awayClubId].includes("rosenborg"));
+  for(const tactic of runtimePlans){
+    holdingReach.attempts++;
+    const xi=assign(holdingFormation,roster,tactic,true);
+    if(!xi)continue;
+    holdingReach.legalXI++;
+    for(const slot of holdingSlots){
+      const lineup={...xi,[slot.slotId]:{...xi[slot.slotId],roleId:"holding_midfielder"}};
+      const fit=calculateTeamFit({lineup,formation:holdingFormation,tactic,players:roster,roles});
+      assert.equal(fit.completeCount,11);
+      for(const m of fixtures){
+        const opp=opponentForFixture({id:"rosenborg",name:clubById.get("rosenborg").name,
+          strength:clubById.get("rosenborg").strength,homeAway:m.homeClubId===club.id?"home":"away",round:m.round,matchId:m.id});
+        const session=createMatchdaySession({teamFit:fit,formation:holdingFormation,tactic:{...tactic,markingSystem:"man_oriented"},
+          opponent:opp,roles,activeClassifications:[],opponentIdentityContext:{formations:legacyFormations,players}});
+        const e=individualMarkingChoiceEvent(session,-1);
+        const old={...session,causalNamedMarkingHoldingMidfielderVersion:undefined};
+        assert.equal(individualMarkingChoiceEvent(old,-1),null);
+        const phase=s=>resolveOpponentRunSequence(s,{rng:()=>.01});
+        assert.deepEqual(phase(session),phase(old));
+        holdingReach.baselinePairs++;
+        if(!e){holdingReach.notOffered++;continue;}
+        holdingReach.offered++;
+        for(const option of e.options){
+          const chosen=commitIndividualMarkingChoice(stageIndividualMarkingChoice(session,null,-1,"level",option.id),null,-1,"level").session;
+          const direct=phase(chosen)?.evidence?.runMarking?.individualMarking;
+          assert.equal(direct?.markerId,option.id);
+          assert.equal(direct?.targetId,e.targetId);
+          assert.ok(direct.coverIds.includes(lineup[slot.slotId].playerId));
+          for(const clock of [1,2]){
+            const key="named-holding:"+club.id+":"+tactic.id+":"+m.id+":"+slot.slotId+":"+clock;
+            const played=namedFullMatch(chosen,clock,key,false),restored=namedFullMatch(chosen,clock,key,true);
+            assert.deepEqual(JSON.parse(JSON.stringify(played)),JSON.parse(JSON.stringify(restored)));
+            holdingReach.fullMatches++;
+            let active=0;
+            for(const p of played.timeline){
+              const named=p.tacticalPhase?.evidence?.runMarking?.individualMarking;
+              if(!named)continue;
+              assert.equal(named.markerId,option.id);
+              assert.equal(named.targetId,e.targetId);
+              assert.ok(named.coverIds.includes(lineup[slot.slotId].playerId));
+              active++;
+            }
+            if(active){holdingReach.activeMatches++;holdingReach.activePeriods+=active;}
+            if(holdingReach.examples.length<8)holdingReach.examples.push({club:club.id,plan:tactic.id,clock,active,slot:slot.slotId,marker:option.id});
+          }
+        }
+      }
+    }
+  }
+}
+assert.equal(holdingReach.baselinePairs,holdingReach.offered+holdingReach.notOffered);
+console.log("NAMED_MARKING_HOLDING_433 "+JSON.stringify(holdingReach));

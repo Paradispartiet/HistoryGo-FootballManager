@@ -1158,6 +1158,26 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   const consecutive={timeline:[{...recorded[2],segment:0,range:{from:1,to:5}},{...recorded[2],segment:1,range:{from:6,to:10}}]};
   check("individuell markering V10: sammenhengende intervaller grupperes",summarizeIndividualMarkingInstructions(consecutive)?.intervals[0]?.periods===2);
   check("individuell markering V10: hull grupperes ikke",summarizeIndividualMarkingInstructions({timeline:[consecutive.timeline[0],{...consecutive.timeline[1],segment:2,range:{from:11,to:15}}]})?.intervals.length===2);
+  const cm433={...pilot,selectedFormationId:"modern_433",causalNamedMarkingHoldingMidfielderVersion:1,
+    lineupSnapshot:pilot.lineupSnapshot.map(p=>p.playerId==="pilot_dm"?
+      {...p,position:"CM",roleId:"holding_midfielder",matchScore:78}:p)};
+  const cmLegacy={...cm433,causalNamedMarkingHoldingMidfielderVersion:undefined};
+  const cmUnassigned=phase(cm433);
+  check("individuell markering V11: moderne 4-3-3 tilbyr eksplisitt valg",individualMarkingChoiceEvent(cm433,-1)?.options.length===2);
+  check("individuell markering V11: gammel lagring får ikke nytt tilbud",!individualMarkingChoiceEvent(cmLegacy,-1));
+  check("individuell markering V11: uten oppgave er motorfasen uendret",JSON.stringify(cmUnassigned)===JSON.stringify(phase(cmLegacy)));
+  const cmChosen=applyIndividualMarking(cm433,{markerId:id,targetId:target?.playerId});
+  const cmPhase=phase(cmChosen);
+  const cmEvidence=cmPhase.result?.evidence?.runMarking?.individualMarking;
+  check("individuell markering V11: holdende CM sikrer navngitt markør",cmEvidence?.markerId===id&&cmEvidence.coverIds.includes("pilot_dm"));
+  check("individuell markering V11: eldre lagring med oppgave uendret",JSON.stringify(phase({...cmChosen,causalNamedMarkingHoldingMidfielderVersion:undefined}))===JSON.stringify(cmUnassigned));
+  check("individuell markering V11: fortsatt ett trekk og avgrenset ubalanse",cmPhase.draws===1&&cmEvidence?.penalty<=.06);
+  check("individuell markering V11: annen formasjon får ikke CM-unntak",!individualMarkingChoiceEvent({...cm433,selectedFormationId:"total_433"},-1));
+  const cmBox={...cm433,lineupSnapshot:cm433.lineupSnapshot.map(p=>p.playerId==="pilot_dm"?{...p,roleId:"box_to_box"}:p)};
+  check("individuell markering V11: boks-til-boks er ikke holdende sekser",!individualMarkingChoiceEvent(cmBox,-1));
+  check("individuell markering V11: uvalidert stopper avvises",!individualMarkingChoiceEvent({...cm433,lineupSnapshot:cm433.lineupSnapshot.map(p=>p.playerId===id?{...p,sourcedDefensiveReactionSkills:[]}:p)},-1));
+  check("individuell markering V11: JSON-gjenopptak er identisk",JSON.stringify(phase(JSON.parse(JSON.stringify(cmChosen))))===JSON.stringify(cmPhase));
+
 
 
 

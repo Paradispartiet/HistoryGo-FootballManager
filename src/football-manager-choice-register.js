@@ -1,5 +1,5 @@
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
-import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions } from "./football-individual-marking.js";
+import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, namedMarkingScreenCompatible } from "./football-individual-marking.js";
 // Preferences are manager choices, not player skill or extra match effects.
 const valid = v => typeof v === "string" && v.trim().length > 0;
 const standings = ["leading","level","behind"];
@@ -240,7 +240,7 @@ export function individualMarkingChoiceEvent(session,index) {
   if(backs.length!==2||!screen.length||!left.length||!right.length||
     [...backs,...screen,...left,...right].some(p=>p.matchScore<55)||
     !backs.every(p=>p.sourcedDefensiveReactionSkills?.includes("marking"))||
-    screen[0].position!=="DM"||screen[0].roleId!=="balancing_six"||
+    !namedMarkingScreenCompatible(session,screen[0])||
     left[0].roleId!=="support_fullback"||right[0].roleId!=="support_fullback")return null;
   const options=individualMarkingOptions(session).markers.filter(p=>backs.some(b=>b.playerId===p.playerId))
     .map(p=>({id:p.playerId,label:p.name}));
