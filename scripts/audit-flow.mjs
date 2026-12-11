@@ -622,6 +622,12 @@ stage("16. Kampplan");
         choiceBody.includes("commitCompletedMatchday(session)")
       ))
   );
+  check("individuell markering registreres først når avsparkblokken er gyldig",
+    kickoffBody.includes("commitIndividualMarkingChoice(session,currentChoiceRegister(),-1") &&
+    kickoffBody.indexOf("if(committed)saveChoiceRegister(committed.register)") > kickoffBody.indexOf("!validateFineClockSave(state.matchday.session)") &&
+    choiceBody.includes("commitIndividualMarkingChoice(session,updated,eventIndex,standing)") &&
+    choiceBody.includes("if(fineClock)stagedRegister=learned;else saveChoiceRegister(learned)") &&
+    choiceBody.includes("commitLearning()"));
   [clockApi, "applyMatchPlanChange", "applyOpponentAdaptation"].forEach((name) => {
     check(`${name} er importert i app.js`, importedNames.has(name));
   });

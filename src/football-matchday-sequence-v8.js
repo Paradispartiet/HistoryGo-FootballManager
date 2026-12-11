@@ -1,3 +1,4 @@
+import { activeIndividualMarking } from "./football-individual-marking.js";
 import { currentScheduledMatchEvent } from "./football-match-clock-events.js";
 import { resolveCornerDefence } from "./football-matchday-corner-defence.js";
 // v8.0 first step: when no specialised v6 phase owns the period, resolve
@@ -246,8 +247,25 @@ export function resolveRunMarkingSystem(session, centreBacks, screen, left, righ
   if(system==="man_oriented"&&!man)return null;
   const selected=system==="zonal"?zonal:system==="man_oriented"?man:
     man&&man.probability<zonal.probability?man:zonal;
-  return {system,choice:selected.choice,probability:selected.probability,baseline,
+  // Named responsibility pilot: the simulated central striker occupies the
+  // documented linking-striker role in this pattern. No observed player run
+  // or opponent skill is inferred. Repartition the SAME five defenders and
+  // replace the existing imbalance term, not the underlying phase budget.
+  const assignment=activeIndividualMarking(session);
+  const namedMarker=markers.find(p=>p.playerId===assignment?.marker.playerId);
+  const namedTarget=assignment?.target;
+  const named=(selected.choice==="track_runs"&&namedMarker&&
+    namedTarget?.position==="ST"&&namedTarget.slotId==="st"&&
+    session.opponentIdentity?.formationId==="4-3-3")
+    ?option("track_named_linking_striker",[namedMarker],unit.filter(p=>p.playerId!==namedMarker.playerId)):null;
+  const effective=named||selected;
+  return {system,choice:selected.choice,probability:effective.probability,baseline,
     alternatives:{zonal,man_oriented:man},sourceBackedMarkerIds:markers.map(p=>p.playerId),
+    ...(named?{individualMarking:{markerId:namedMarker.playerId,markerName:namedMarker.name,
+      targetId:namedTarget.playerId,targetName:namedTarget.name,targetSlotId:namedTarget.slotId,
+      coverIds:named.coverIds,collectiveProbability:selected.probability,
+      probability:named.probability,imbalance:named.imbalance,penalty:named.penalty,
+      basis:"simulated_linking_striker_responsibility_partition_not_tracking"}}:{}),
     targetFlank:null,basis:"documented_collective_pattern_authored_responsibility_model_not_tracking"};
 }
 
@@ -291,7 +309,9 @@ export function resolveOpponentRunSequence(session, { rng = Math.random, minute 
     side: breakthrough ? "against" : null,
     probability: Math.round(probability * 1000) / 1000,
     xgDeltaFor: 0, xgDeltaAgainst: breakthrough ? 0.06 : -0.03,
-    cause: (runMarking? (runMarking.choice==="track_runs"? "Stopperne har løperansvar, mens sekseren og backene sikrer rom. ": "Stopperne og sekseren holder sentrale soner; backene sikrer hver sin side. "):"") + (dynamicLine?.choice==="step_up"
+    cause: (runMarking?.individualMarking
+      ? runMarking.individualMarking.markerName+" har oppgave mot "+runMarking.individualMarking.targetName+" i simulert spissrolle; de øvrige fire sikrer rom. "
+      : runMarking? (runMarking.choice==="track_runs"? "Stopperne har løperansvar, mens sekseren og backene sikrer rom. ": "Stopperne og sekseren holder sentrale soner; backene sikrer hver sin side. "):"") + (dynamicLine?.choice==="step_up"
       ? "Ballfører er under press; forsvarslinjen støter samlet ett nivå for å komprimere mellomrommet. "
       : dynamicLine?.choice==="drop"
         ? "Ballfører kan spille fremover; forsvarslinjen faller av ett nivå for å beskytte bakrommet. "

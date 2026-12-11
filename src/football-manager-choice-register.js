@@ -1,3 +1,5 @@
+import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
+import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions } from "./football-individual-marking.js";
 // Preferences are manager choices, not player skill or extra match effects.
 const valid = v => typeof v === "string" && v.trim().length > 0;
 const standings = ["leading","level","behind"];
@@ -15,7 +17,11 @@ export function normalizeChoiceRegister(raw) {
     Number.isInteger(e.reviewAfter)&&e.reviewAfter>=0):[];
   const completed=Array.isArray(raw?.completed)?[...new Set(raw.completed.filter(valid))]:[];
   const history=Array.isArray(raw?.history)?raw.history.filter(h=>valid(h?.key)&&valid(h?.optionId)&&valid(h?.encounterId)):[];
-  return {version:1,enabled:raw?.enabled!==false,entries,completed,history};
+  const planReports=Array.isArray(raw?.planReports)?raw.planReports.filter(p=>valid(p?.matchId) &&
+    valid(p.opponent) && valid(p.formation) && Array.isArray(p.observed) &&
+    ["patient_build_up","direct_second_balls"].includes(p.action) &&
+    ["insufficient_evidence","mixed_observed","improvement_observed","no_improvement_observed"].includes(p.status)).slice(-80):[];
+  return {version:1,...(planReports.length?{planReports}:{}),enabled:raw?.enabled!==false,entries,completed,history};
 }
 export function choiceDecision(register,event,standing) {
   const r=normalizeChoiceRegister(register),key=choiceKey(event,standing);
@@ -23,6 +29,14 @@ export function choiceDecision(register,event,standing) {
   if(!entry||!optionsFor(event).some(o=>o.id===entry.optionId))return {mode:"manual",stage:"first",key};
   if(!r.enabled||entry.manualOnly)return {mode:"manual",stage:"paused",key,entry};
   if(entry.manualCount===1)return {mode:"manual",stage:"confirm",key,entry};
+  if(event.reviewOpponent && ["patient_build_up","direct_second_balls"].includes(entry.optionId)){
+    const prior=r.history.filter(h=>h.key===key && h.optionId===entry.optionId &&
+      h.planEvidence?.opponent===event.reviewOpponent && r.completed.includes(h.matchId)).slice(-2);
+    if(new Set(prior.map(h=>h.matchId)).size!==2 ||
+        !prior.every(h=>h.planEvidence.status==="two_breakthroughs" &&
+          Array.isArray(h.planEvidence.observations) && h.planEvidence.observations.length===2 && h.planEvidence.observations.every(o=>o==="breakthrough")))
+      return {mode:"manual",stage:"evidence_review",key,entry};
+  }
   if(entry.manualCount===2&&r.completed.length>=entry.reviewAfter)
     return {mode:"manual",stage:"review",key,entry};
   return {mode:"automatic",stage:entry.manualCount===3?"learned":"awaiting_review",key,entry,optionId:entry.optionId};
@@ -45,8 +59,84 @@ export function recordChoice(register,{event,standing,optionId,matchId,eventInde
     manualOnly:previous?.manualOnly===true};
   return {...r,entries:[...r.entries.filter(e=>e.key!==key),entry],
     history:[...r.history,{key,encounterId,matchId,eventIndex,optionId,optionLabel:option.label,
+      ...(domain==="plan" && event.reviewOpponent && ["direct_second_balls","patient_build_up"].includes(optionId)
+        ? {reviewOpponent:event.reviewOpponent}:{}),
       source:automatic?"automatic":"manual",stage:decision.stage}]};
 }
+// Samme oppspill, pressbilde og rollebesetning i begge perioder.
+// Endret dekning kan være et godt motgrep, men gjør paret uegnet for læring.
+function reviewPlanChoice(item,session) {
+  const start=[4,9,14][item.eventIndex];
+  const phases=session.timeline.slice(start,start+2).map(p=>p.tacticalPhase);
+  const route=item.optionId==="patient_build_up"?"third_man":"direct_outlet";
+  const signature=p=>JSON.stringify([p.evidence.pressIntensity,p.evidence.laneCover,
+    p.evidence.meetingForward?.choice,p.evidence.support.map(a=>[a.playerId,a.roleId])]);
+  const comparable=Number.isInteger(start) && phases.length===2 && phases.every(p=>
+    p?.situation==="high_press_vs_build_up" && p.planId===item.optionId && p.route===route &&
+    ["turnover","breakthrough"].includes(p.status) && p.evidence?.coordination==="collective" &&
+    ["central","wide"].includes(p.evidence.laneCover) && Number.isFinite(p.evidence.pressIntensity) &&
+    !p.evidence.leagueDirectResponse && !p.evidence.leagueFlankCover &&
+    Array.isArray(p.evidence.support) && p.evidence.support.length===(route==="third_man"?4:3) &&
+    p.evidence.support.every(a=>valid(a?.playerId)&&valid(a.roleId)) &&
+    signature(p)===signature(phases[0]));
+  const observations=phases.map(p=>p?.status||"unknown");
+  const status=!comparable?"insufficient_evidence":observations.every(o=>o==="breakthrough")?
+    "two_breakthroughs":observations.every(o=>o==="turnover")?"two_turnovers":"mixed";
+  return {...item,planEvidence:{status,start,observations,opponent:session.opponent?.id}};
+}
+
+// Resultater knyttes til ferdigspilte perioder. De teller aldri som klikk.
+export function reviewLeaguePlans(register,session) {
+  const r=normalizeChoiceRegister(register);
+  const {timeline,id,planChanges}=session;
+  if (!valid(id) || r.completed.includes(id) || session.matchClockVersion!==2 ||
+      !Array.isArray(timeline) || timeline.length!==18 || timeline.at(-1)?.range?.to!==90 ||
+      !timeline.every((p,i)=>p?.segment===i) || !Array.isArray(planChanges)) return r;
+  r.history=r.history.map(h=>h.matchId===id && valid(h.reviewOpponent) && h.reviewOpponent===session.opponent?.id
+    ?reviewPlanChoice(h,session):h);
+  const reports=[];
+  for (const change of planChanges) {
+    const trigger=change.trigger;
+    const returning=trigger?.basis==="league_controlled_return";
+    if (!returning && trigger?.basis!=="repeated_league_build_up_losses") continue;
+    const start=trigger.observedSegments?.at(-1)+1;
+    if (!Number.isInteger(start) || start<2 || start>=18) continue;
+    const pair=timeline.slice(start,start+2).map(p=>p.tacticalPhase);
+    const actorKey=p=>JSON.stringify(p?.evidence?.support?.map(a=>[a.playerId,a.roleId]));
+    const comparable=pair.length===2 && pair.every(p=>p?.situation==="high_press_vs_build_up" &&
+      p.planId===change.toPlanId && p.route===(returning?"third_man":"direct_outlet") &&
+      p.evidence?.coordination==="collective" && p.evidence.laneCover===(returning?"direct_outlet":"central") &&
+      p.evidence.pressIntensity===pair[0].evidence.pressIntensity &&
+      Array.isArray(p.evidence.support) && p.evidence.support.length===(returning?4:3) &&
+      actorKey(p)===actorKey(pair[0]) && ["breakthrough","turnover"].includes(p.status));
+    const wins=pair.filter(p=>p?.status==="breakthrough").length;
+    const outcome=wins===2?"improvement_observed":wins===0?"no_improvement_observed":"mixed_observed";
+    const status=comparable && change.evaluation?.status===outcome ? outcome : "insufficient_evidence";
+    const response=returning?start-1:timeline.findIndex((p,i)=>i>=start+2 &&
+      p.tacticalPhase?.evidence?.leagueDirectResponse?.basis==="simulated_league_direct_route_anticipation");
+    reports.push({matchId:id,opponent:session.opponent?.id,formation:session.formationSnapshot?.id,
+      action:change.toPlanId,reason:trigger.explanation,expected:trigger.expected||"Spille forbi sentralt press.",
+      start,status,observed:pair.map(p=>p?.status||"unknown"),response:response>=0?response:null});
+  }
+  return reports.length?{...r,planReports:[...(r.planReports||[]),...reports].slice(-80)}:r;
+}
+
+export function describePlanEvidence(register) {
+  const reports=normalizeChoiceRegister(register).planReports||[];
+  const last=reports.at(-1);
+  if (!last) return "";
+  const similar=reports.filter(p=>p.action===last.action && p.opponent===last.opponent &&
+    p.formation===last.formation && p.status!=="insufficient_evidence");
+  const count=status=>similar.filter(p=>p.status===status).length;
+  const action=last.action==="patient_build_up"?"Tålmodig oppbygging":"Direkte spill";
+  const observed=last.status==="insufficient_evidence"?"For få sammenlignbare perioder.":
+    "Gjennombrudd i "+last.observed.filter(v=>v==="breakthrough").length+" av to perioder.";
+  const response=last.response===null?"":" Motstanderen dekket direkte oppspill i periode "+(last.response+1)+".";
+  return action+" mot "+last.opponent+". "+last.reason+" Mål: "+last.expected+" "+observed+response+
+    " Samme motstander og formasjon: "+count("improvement_observed")+" med to gjennombrudd, "+
+    count("mixed_observed")+" med ett og "+count("no_improvement_observed")+" med to balltap. Utfallene viser ikke årsak.";
+}
+
 export function completeChoiceMatch(register,matchId) {
   const r=normalizeChoiceRegister(register);
   return valid(matchId)&&!r.completed.includes(matchId)?{...r,completed:[...r.completed,matchId]}:r;
@@ -70,7 +160,8 @@ export function planChoiceEvent(session,plans,index) {
     !styles.length||!styles.every(valid)||!Array.isArray(plans)||!plans.some(p=>p?.id===planId))return null;
   const options=plans.filter(p=>valid(p?.id)&&valid(p?.name)).map(p=>({id:p.id,label:p.id===planId?"Behold "+p.name:p.name}));
   if(!options.some(p=>p.id===planId)||options.length<2)return null;
-  return {id:"plan:"+JSON.stringify([event.id,formation,planId,[...new Set(styles)].sort()]),
+  const evidence=valid(session.opponent?.id) && session.matchClockVersion===2 && session.autonomousPlanScenario?.returnVersion===1;
+  return {...(evidence?{reviewOpponent:session.opponent.id}:{}),id:"plan:"+JSON.stringify([event.id,formation,planId,[...new Set(styles)].sort()]),
     title:"Kampplan · "+(event.title||event.id),options};
 }
 
@@ -121,4 +212,63 @@ export function trainingFocusChoiceEvent(context,focuses) {
   return {id:"training_focus:"+JSON.stringify([formationId,planId,opponent.homeAway,
     [...new Set(styles)].sort(),programId||null,weakness||null,fatigueBand]),
     title:"Ukens treningsfokus",options};
+}
+
+/** First named-marking pilot: only the modelled 4-3-3 central striker,
+ * man-oriented defence and two source-backed eligible centre-backs.
+ * Before kickoff and at a visible manager pause, not during playback.
+ */
+export function individualMarkingChoiceEvent(session,index) {
+  const identity=readOpponentFixtureIdentity(session);
+  const plan=session?.activePlanSnapshot||session?.tacticSnapshot;
+  const formation=session?.selectedFormationId,styles=session?.opponent?.matchupStyles;
+  const phaseId=index===-1&&session?.phase==="pre_match"?"kickoff":
+    Number.isInteger(index)&&index>=0&&session?.phase==="event_"+(index+1)?session.events?.[index]?.id:null;
+  if(!identity||identity.formationId!=="4-3-3"||session.markingSystem!=="man_oriented"||
+    session.causalRunMarkingSystemVersion!==1||session.opponent?.tacticalBehaviour?.attackingRunPattern!=="coordinated_433_breakthrough"||
+    ["defensiveLineCue","runnerHandoffCue","sideShiftCue","markingSystemCue"].some(k=>session.opponent.tacticalBehaviour[k]!=null)||
+    !valid(phaseId)||!valid(plan?.id)||!["low","medium_low","medium","medium_high","high"].includes(plan.defensiveLine)||
+    !valid(formation)||!Array.isArray(styles)||!styles.length||!styles.every(valid))return null;
+  const target=identity.lineup.find(p=>p.position==="ST"&&p.slotId==="st");
+  const own=session.lineupSnapshot;
+  if(!target||!Array.isArray(own)||own.length<10||own.length>11||
+    own.some(p=>!valid(p?.playerId)||!valid(p.roleId)||p.matchFitKnown!==true||!Number.isFinite(p.matchScore)||p.matchScore<0||p.matchScore>100)||
+    new Set(own.map(p=>p.playerId)).size!==own.length)return null;
+  const best=(positions,n=1)=>own.filter(p=>positions.includes(p.position))
+    .sort((a,b)=>b.matchScore-a.matchScore||a.playerId.localeCompare(b.playerId)).slice(0,n);
+  const backs=best(["CB"],2),screen=best(["DM","CM"]),left=best(["LB","LWB"]),right=best(["RB","RWB"]);
+  if(backs.length!==2||!screen.length||!left.length||!right.length||
+    [...backs,...screen,...left,...right].some(p=>p.matchScore<55)||
+    !backs.every(p=>p.sourcedDefensiveReactionSkills?.includes("marking"))||
+    screen[0].position!=="DM"||screen[0].roleId!=="balancing_six"||
+    left[0].roleId!=="support_fullback"||right[0].roleId!=="support_fullback")return null;
+  const options=individualMarkingOptions(session).markers.filter(p=>backs.some(b=>b.playerId===p.playerId))
+    .map(p=>({id:p.playerId,label:p.name}));
+  if(options.length!==2)return null;
+  const unit=[...backs,...screen,...left,...right].map(p=>[p.playerId,p.slotId,p.roleId,p.position,Math.floor(p.matchScore/5)]).sort((a,b)=>a[0].localeCompare(b[0]));
+  return {id:"individual_marking:"+JSON.stringify([phaseId,identity.clubId,identity.homeAway,formation,plan.id,
+    session.markingSystem,target.playerId,target.slotId,[...new Set(styles)].sort(),unit]),
+    title:"Individuell markering · "+target.name,options,targetId:target.playerId,targetName:target.name};
+}
+export function stageIndividualMarkingChoice(session,register,index,standing,markerId,savedKey=null) {
+  const event=individualMarkingChoiceEvent(session,index);
+  if(!event||!event.options.some(o=>o.id===markerId))return session;
+  const action=choiceDecision(register,event,standing);
+  if(!action.key||(savedKey&&(action.mode!=="automatic"||action.key!==savedKey||action.optionId!==markerId)))return session;
+  const next=applyIndividualMarking(session,{markerId,targetId:event.targetId});
+  const assignment=activeIndividualMarking(next);
+  if(assignment?.marker.playerId!==markerId||assignment.target.playerId!==event.targetId)return session;
+  return {...next,managerIndividualMarkingPreference:{index,standing,key:action.key,markerId,targetId:event.targetId,automatic:Boolean(savedKey)}};
+}
+export function commitIndividualMarkingChoice(session,register,index,standing) {
+  const pending=session?.managerIndividualMarkingPreference;
+  if(!pending)return {session,register};
+  const {managerIndividualMarkingPreference:discarded,...clean}=session;
+  const event=individualMarkingChoiceEvent(clean,index),active=activeIndividualMarking(clean);
+  if(!event||pending.index!==index||pending.standing!==standing||choiceKey(event,standing)!==pending.key||
+    active?.marker.playerId!==pending.markerId||active?.target.playerId!==pending.targetId||event.targetId!==pending.targetId)
+    return {session:clean,register};
+  const updated=recordChoice(register,{event,standing,optionId:pending.markerId,matchId:clean.id,
+    eventIndex:index===-1?0:index,domain:index===-1?"individual_marking:kickoff":"individual_marking",automatic:pending.automatic===true});
+  return {session:clean,register:updated};
 }
