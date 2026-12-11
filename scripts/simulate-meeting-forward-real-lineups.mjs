@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { calculateTeamFit } from "../dist/index.js";
+import { adaptHgFormations } from "../src/hg-football-formation-adapter.js";
 import { normalizeAttributeCatalogue, derivePlayerAttributeIndex } from "../src/football-player-attributes.js";
 import { resolveClubSquadAccess, listPlayableClubPoolPlayers } from "../src/football-club-squad.js";
 import { createMatchdaySession, advanceMatchClock, advanceMatchClockBlock, createLeaguePressEscapePolicy, resolveMatchdayDecision, applyOpponentAdaptation, logMatchMoment, finalizeMatchdaySession, currentMatchMinute } from "../src/football-matchday-engine.js";
@@ -224,6 +225,87 @@ assert.ok(clockCoverage.brann>0&&clockCoverage.rosenborg>0,"both pilot opponents
 console.log("FINE_CLOCK_LEAGUE_MATRIX "+JSON.stringify({coverage:clockCoverage,excluded:clockExcluded,
   pairedMatches:clockRows.length,fullMatchExecutions:clockRows.length*3,rows:clockRows,
   basis:"seeded_gameplay_regression_not_empirical_calibration"}));
+// V2.13: expand validation, not production eligibility. Use the actual
+// formation adapter consumed by app.js, rather than the legacy slot catalogue.
+const runtime433=adaptHgFormations(read("hgFootball/formations"),read("hgFootball/formationEras"))
+  .find(f=>f.id==="modern_433");
+assert.equal(runtime433?.baseShape,"4-3-3");
+assert.equal(runtime433.slots.length,11);
+const elite=clubs.filter(c=>c.tier==="eliteserien");
+assert.equal(elite.length,16);
+const runtimeSetups=[];
+const runtimeGaps=[];
+for(const club of elite){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  for(const tactic of plans){
+    const lineup=assign(runtime433,roster,tactic);
+    if(!lineup){runtimeGaps.push({club:club.id,plan:tactic.id,reason:"no_legal_XI"});continue;}
+    const fit=calculateTeamFit({lineup,formation:runtime433,tactic,players:roster,roles});
+    assert.equal(fit.completeCount,11);
+    runtimeSetups.push({club,tactic,fit,roster});
+  }
+}
+const expandedRows=[];
+const expandedExcluded=[];
+const expandedUnsupported=[];
+for(const [opponentIndex,clubOpponent] of elite.entries()){
+  const profile=profiles.find(p=>p.clubId===clubOpponent.id);
+  assert.ok(profile,"missing league club profile "+clubOpponent.id);
+  for(const [planIndex,tactic] of plans.entries()) for(const [venueIndex,homeAway] of ["home","away"].entries()){
+    const eligible=runtimeSetups.filter(s=>s.club.id!==clubOpponent.id&&s.tactic.id===tactic.id);
+    assert.ok(eligible.length,"no legal opposition XI for "+clubOpponent.id);
+    const shift=(opponentIndex+planIndex+venueIndex)%eligible.length;
+    const ordered=[...eligible.slice(shift),...eligible.slice(0,shift)];
+    let selected=null;
+    for(const setup of ordered){
+      const opponent={...profile,id:clubOpponent.id,name:clubOpponent.name,strength:clubOpponent.strength,
+        homeAway,isClubProfile:true,isPlayoff:false,matchId:"clock-expanded-"+setup.club.id+"-"+clubOpponent.id+"-"+tactic.id+"-"+homeAway};
+      const policy=createLeaguePressEscapePolicy(opponent,tactic,plans.find(p=>p.id==="direct_second_balls"));
+      const kickoff=createMatchdaySession({teamFit:setup.fit,formation:runtime433,tactic,opponent,roles,
+        activeClassifications:[],autonomousPlanScenario:policy});
+      if(kickoff.events.length!==3||kickoff.events.some(e=>/scenario|opp_set_piece/.test(e.id))){
+        expandedExcluded.push({club:setup.club.id,opponent:clubOpponent.id,plan:tactic.id,homeAway,reason:"specialist_or_event_count"});
+        continue;
+      }
+      selected={setup,kickoff,opponent,policy};break;
+    }
+    if(!selected){
+      expandedUnsupported.push({opponent:clubOpponent.id,plan:tactic.id,homeAway,reason:"no_ordinary_eligible_fixture",candidateCount:ordered.length});
+      continue;
+    }
+    const {setup,kickoff,opponent,policy}=selected;
+    assert.equal(kickoff.formationSnapshot.id,"modern_433");
+    const actual=new Set(setup.roster.map(p=>p.id));
+    assert.equal(kickoff.lineupSnapshot.length,11);
+    assert.equal(new Set(kickoff.lineupSnapshot.map(p=>p.playerId)).size,11);
+    assert.ok(kickoff.lineupSnapshot.every(p=>actual.has(p.playerId)));
+    const seed=250007+expandedRows.length*7927;
+    kickoff.id=opponent.matchId;
+    const old=playClockTrial(kickoff,1,seed,false);
+    const fine=playClockTrial(kickoff,2,seed,false);
+    const replay=playClockTrial(kickoff,2,seed,true);
+    assert.deepEqual(JSON.parse(JSON.stringify(replay)),JSON.parse(JSON.stringify(fine)));
+    expandedRows.push({club:setup.club.id,opponent:clubOpponent.id,plan:tactic.id,homeAway,seed,
+      policy:policy?.basis??null,legacy:{score:old.score,xg:old.xg,shots:old.shots},
+      fine:{score:fine.score,xg:fine.xg,shots:fine.shots,
+        autoSwitches:fine.planChanges.filter(c=>c.trigger?.basis==="repeated_league_build_up_losses").length,
+        directResponses:fine.timeline.filter(p=>p.tacticalPhase?.evidence?.leagueDirectResponse).length},
+      restoredIdentically:true});
+  }
+}
+assert.equal(expandedRows.length+expandedUnsupported.length,elite.length*plans.length*2);
+assert.equal(new Set([...expandedRows,...expandedUnsupported].map(r=>[r.opponent,r.plan,r.homeAway].join("/"))).size,64);
+assert.ok(expandedRows.length>=8,"expanded matrix must exercise actual ordinary fixtures");
+for(const opponent of ["brann","rosenborg"]) for(const tactic of plans) for(const homeAway of ["home","away"]){
+  assert.ok(expandedRows.some(r=>r.opponent===opponent&&r.plan===tactic.id&&r.homeAway===homeAway),"missing pilot control "+opponent+"/"+tactic.id+"/"+homeAway);
+}
+console.log("FINE_CLOCK_ELITESERIEN_RUNTIME_MATRIX "+JSON.stringify({
+  formation:runtime433.id,opponentCoverage:new Set(expandedRows.map(r=>r.opponent)).size,
+  managerClubCoverage:new Set(expandedRows.map(r=>r.club)).size,
+  home:expandedRows.filter(r=>r.homeAway==="home").length,away:expandedRows.filter(r=>r.homeAway==="away").length,
+  pairedMatches:expandedRows.length,fullMatchExecutions:expandedRows.length*3,
+  runtimeGaps,expandedExcluded,expandedUnsupported,requestedSetups:64,rows:expandedRows,basis:"seeded_gameplay_regression_not_empirical_calibration"
+}));
 assert.equal(trials,2*liveTrials);
 console.log("MEETING_FORWARD_REAL_LINEUPS "+JSON.stringify({clubs:clubs.length,opponents:opponents.map(p=>p.id),setups,missingXI,trials,liveTrials,selections,outcomes,liveSelections,samples,gaps}));
 
