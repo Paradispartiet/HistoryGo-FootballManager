@@ -12987,6 +12987,19 @@ function renderMatchdayReport(container, lastMatch) {
         (MARKING_SYSTEM_LABELS[change.from] || "Ikke valgt") + " → " + (MARKING_SYSTEM_LABELS[change.to] || "Ikke valgt"))
     ]);
   }
+  const instructionReview=report.individualMarkingInstructions;
+  if(instructionReview){
+    const section=document.createElement("section");
+    section.dataset.individualMarkingInstructions="true";
+    appendMatchdaySubheading(section,"Markeringsoppgaven underveis");
+    appendMatchdayMeta(section,instructionReview.assigned+" perioder med oppgave · "+instructionReview.executed+
+      " med gjennomført fase · "+instructionReview.notExecuted+" uten gjennomført fase");
+    appendMatchdayList(section,instructionReview.intervals.map(p=>p.from+"–"+p.to+" min: "+
+      (p.status==="unassigned"?"Ingen gyldig individuell oppgave":p.markerName+" → "+p.targetName+
+        (p.status==="executed"?" · Markering inngikk i fasen":" · Ingen individuell fase registrert"))));
+    appendMatchdayMeta(section,"Fravær av en gjennomført fase er ikke en feil hos markøren. Eldre perioder uten lagret oppgavehistorikk er utelatt.");
+    body.append(section);
+  }
   const namedReview=report.individualMarkingReview;
   if(namedReview){
     const section=document.createElement("section");

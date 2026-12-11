@@ -1,6 +1,6 @@
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
 import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
-import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking, summarizeIndividualMarkingReview } from "../src/football-individual-marking.js";
+import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking, summarizeIndividualMarkingReview, individualMarkingPeriodAudit, summarizeIndividualMarkingInstructions } from "../src/football-individual-marking.js";
 import { applyMatchMarkingSystem } from "../src/football-matchday-engine.js";
 import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "../src/football-opponent-identity.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "../src/football-manager-choice-register.js";
@@ -1140,6 +1140,25 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("individuell markering V9: valgt men ikke spilt oppgave",summarizeIndividualMarkingReview(high)===null);
   check("individuell markering V9: duplikate segmenter avvises",summarizeIndividualMarkingReview({timeline:[reportFixture.timeline[0],reportFixture.timeline[0]]})===null);
   check("individuell markering V9: ugyldig tidsintervall avvises",summarizeIndividualMarkingReview({timeline:[{...reportFixture.timeline[0],range:{from:0,to:99}}]})===null);
+  const a10=individualMarkingPeriodAudit(high),b10=individualMarkingPeriodAudit(low);
+  check("individuell markering V10: gyldig oppgave snapshot",a10.individualMarkingInstruction?.markerId===id);
+  check("individuell markering V10: ingen oppgave uten historikk",!Object.hasOwn(individualMarkingPeriodAudit(pilot),"individualMarkingInstruction"));
+  const recorded=[{...reportFixture.timeline[0],...a10},{...reportFixture.timeline[1],...b10},
+    {...reportFixture.timeline[2],...b10},{...reportFixture.timeline[3],individualMarkingInstruction:null}];
+  const cleared={...pilot,markingSystem:"zonal",timeline:recorded.slice(0,3)};
+  check("individuell markering V10: fjernet oppgave er eksplisitt null",individualMarkingPeriodAudit(cleared).individualMarkingInstruction===null);
+  const history={...reportFixture,timeline:recorded};
+  const instructions=summarizeIndividualMarkingInstructions(history);
+  check("individuell markering V10: oppgave skilt fra gjennomført fase",instructions?.assigned===3&&instructions.executed===2&&instructions.notExecuted===1&&instructions.unassigned===1);
+  check("individuell markering V10: historisk valgskifte",instructions?.intervals[0].markerName===id&&instructions.intervals[1].markerName===other);
+  check("individuell markering V10: fjernet oppgave ikke feil",instructions?.intervals.at(-1).status==="unassigned");
+  check("individuell markering V10: eldre perioder ikke rekonstruert",summarizeIndividualMarkingInstructions(reportFixture)===null);
+  check("individuell markering V10: rapport identisk etter lagring",JSON.stringify(createMatchReport(JSON.parse(JSON.stringify(history))).individualMarkingInstructions)===JSON.stringify(instructions));
+  check("individuell markering V10: motstridende snapshot utelates",summarizeIndividualMarkingInstructions({timeline:[{...recorded[0],...b10}]})===null);
+  const consecutive={timeline:[{...recorded[2],segment:0,range:{from:1,to:5}},{...recorded[2],segment:1,range:{from:6,to:10}}]};
+  check("individuell markering V10: sammenhengende intervaller grupperes",summarizeIndividualMarkingInstructions(consecutive)?.intervals[0]?.periods===2);
+  check("individuell markering V10: hull grupperes ikke",summarizeIndividualMarkingInstructions({timeline:[consecutive.timeline[0],{...consecutive.timeline[1],segment:2,range:{from:11,to:15}}]})?.intervals.length===2);
+
 
 
 

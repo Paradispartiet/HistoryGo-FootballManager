@@ -715,6 +715,9 @@ for(const f of runtimeFormations)for(const club of topClubs.filter(c=>c.id!=="ro
           for(const p of played.timeline){
             add(runtimeReach.phaseCounts,clock+"/"+(p.tacticalPhase?.situation||"none"));
             const named=p.tacticalPhase?.evidence?.runMarking?.individualMarking;
+            const instruction=p.individualMarkingInstruction;
+            assert.equal(instruction?.markerId,e.options[i].id);
+            assert.equal(instruction?.targetId,e.targetId);
             if(named){
               active++;
               assert.equal(named.markerId,e.options[i].id);

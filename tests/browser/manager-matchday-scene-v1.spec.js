@@ -1597,10 +1597,16 @@ test("individuell markering: Molde mot Rosenborg, valg, gjenopptak og kampfase",
   await expect(review).toContainText("Alexander Søderlund");
   await expect(review).toContainText("Åge Hareide");
   await expect(review).toContainText("Sikring:");
+  const instructionReview=drawer.locator("[data-individual-marking-instructions]");
+  await expect(instructionReview).toBeVisible();
+  await expect(instructionReview).toContainText("1 perioder med oppgave");
+  await expect(instructionReview).toContainText("Ingen gyldig individuell oppgave");
+  const beforeInstructions=await instructionReview.textContent();
   const beforeReport=await review.textContent();
   await page.reload();
   await openMatchday(page);
   if(await drawer.getAttribute("open")===null)await drawer.locator(":scope > summary").click();
   await expect(review).toHaveText(beforeReport);
+  await expect(instructionReview).toHaveText(beforeInstructions);
   await expectNoHorizontalOverflow(page);
 });

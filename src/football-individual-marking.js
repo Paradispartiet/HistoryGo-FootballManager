@@ -100,3 +100,48 @@ export function summarizeIndividualMarkingReview(result){
     contained:rows.filter(p=>p.status==="contained").length,
     breakthroughs:rows.filter(p=>p.status==="breakthrough").length};
 }
+
+// Snapshot the accepted instruction when a period is actually simulated.
+// Missing field = no history recorded; explicit null = tracked, no assignment.
+// This is reporting data only. Never feeds probability, random draws or xG.
+export function individualMarkingPeriodAudit(session){
+  const assignment=activeIndividualMarking(session);
+  if(!assignment&&!arr(session?.timeline).some(p=>p&&Object.hasOwn(p,"individualMarkingInstruction")))return {};
+  return {individualMarkingInstruction:assignment?{
+    markerId:assignment.marker.playerId,markerName:assignment.marker.name,
+    targetId:assignment.target.playerId,targetName:assignment.target.name,
+    planId:assignment.planId,system:assignment.system
+  }:null};
+}
+
+// Compact consecutive intervals. A missing, invalid or duplicate period
+// breaks continuity; never reconstruct assignments from the final lineup.
+export function summarizeIndividualMarkingInstructions(result){
+  const periods=arr(result?.timeline);
+  const reviewed=new Map((summarizeIndividualMarkingReview(result)?.periods||[]).map(p=>[p.segment,p]));
+  const counts=new Map();
+  for(const p of periods)if(Number.isInteger(p?.segment))counts.set(p.segment,(counts.get(p.segment)||0)+1);
+  const groups=[];
+  let assigned=0,executed=0,notExecuted=0,unassigned=0;
+  for(const p of [...periods].sort((a,b)=>(a?.segment??-1)-(b?.segment??-1))){
+    const range=p?.range;
+    if(!p||!Object.hasOwn(p,"individualMarkingInstruction")||!Number.isInteger(p.segment)||p.segment<0||
+      counts.get(p.segment)!==1||!Number.isInteger(range?.from)||!Number.isInteger(range?.to)||
+      range.from<1||range.to>90||range.to<range.from)continue;
+    const a=p.individualMarkingInstruction;
+    if(a!==null&&(!a||![a.markerId,a.markerName,a.targetId,a.targetName,a.planId].every(valid)||
+      a.markerId===a.targetId||!systems.has(a.system)))continue;
+    const phase=reviewed.get(p.segment);
+    if(phase&&(!a||phase.markerId!==a.markerId||phase.targetId!==a.targetId||phase.planId!==a.planId))continue;
+    const status=a===null?"unassigned":phase?"executed":"not_executed";
+    if(a===null)unassigned++;else {assigned++;if(phase)executed++;else notExecuted++;}
+    const key=JSON.stringify(a===null?[status]:[status,a.markerId,a.markerName,a.targetId,a.targetName,a.planId,a.system]);
+    const last=groups.at(-1);
+    if(last&&last.key===key&&last.lastSegment+1===p.segment&&last.to+1===range.from){
+      last.lastSegment=p.segment;last.to=range.to;last.periods++;
+    }else groups.push({key,firstSegment:p.segment,lastSegment:p.segment,from:range.from,to:range.to,
+      periods:1,status,...(a===null?{}:{markerName:a.markerName,targetName:a.targetName,planId:a.planId,system:a.system})});
+  }
+  return assigned?{basis:"recorded_instruction_not_outcome",assigned,executed,notExecuted,unassigned,
+    intervals:groups.map(({key,...g})=>g)}:null;
+}
