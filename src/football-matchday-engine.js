@@ -1,3 +1,6 @@
+import { discardInvalidIndividualMarking } from "./football-individual-marking.js";
+export { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions } from "./football-individual-marking.js";
+import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { buildMatchClockSchedule, nextMatchClockBlock } from "./football-match-clock-schedule.js";
 import { allocateOpenPlayXg } from "./football-match-clock-xg.js";
 import { openPlayChanceBudget } from "./football-match-clock-chances.js";
@@ -1851,8 +1854,8 @@ export const MATCH_MARKING_SYSTEMS=Object.freeze(["zonal","man_oriented","hybrid
 export function applyMatchMarkingSystem(session,system) {
   if(session?.causalDefensiveMarkingSystemVersion!==1||session.phase==="resolved"||
     !MATCH_MARKING_SYSTEMS.includes(system)||session.markingSystem===system)return session;
-  return {...session,markingSystem:system,markingSystemChanges:[...asArray(session.markingSystemChanges),
-    {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]};
+  return discardInvalidIndividualMarking({...session,markingSystem:system,markingSystemChanges:[...asArray(session.markingSystemChanges),
+    {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]});
 }
 
 const leaguePressEscapeOpponents = new Map([["brann", "Brann"], ["rosenborg", "Rosenborg"]]);
@@ -1874,7 +1877,7 @@ export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan) {
   return {basis:"league_home_press_escape", nextPlan, directResponseVersion:1};
 }
 
-export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario } = {}) {
+export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario, opponentIdentityContext } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
   // Formasjons-matchup mot motstanderens spillestil (Formation Knowledge Engine).
@@ -1958,6 +1961,12 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     ownFreeKickScenario:validOwnFreeKickScenario(ownFreeKickScenario,sourcedLineupSnapshot)?ownFreeKickScenario:null,
     penaltyScenario:validPenaltyScenario(penaltyScenario,sourcedLineupSnapshot)?penaltyScenario:null,
     finishingScenario:validFinishingDuel(finishingScenario,sourcedLineupSnapshot)?finishingScenario:null});
+  // The opponent XI is an identity snapshot only. No rating or match effects.
+  const opponentIdentity = opponentIdentityContext
+    ? createOpponentFixtureIdentity({opponent:matchOpponent,
+        formations:opponentIdentityContext.formations,players:opponentIdentityContext.players,
+        ownPlayerIds:[...sourcedLineupSnapshot.map(p=>p.playerId),...asArray(benchPlayers).map(p=>p?.id)]})
+    : null;
   const kickoffSourcedBonuses = aggregateSourcedMetricBonuses(sourcedLineupSnapshot);
   const sourcedSubstitutionBaseline = {
     tacticalProfile: Object.fromEntries(Object.keys(kickoffSourcedBonuses)
@@ -2105,6 +2114,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     createdAt: new Date().toISOString(),
     phase: "pre_match",
     opponent: { ...matchOpponent },
+    ...(opponentIdentity?{opponentIdentity}:{}),
     formationKnowledge: formationKnowledge ? { ...formationKnowledge } : null,
     formationMatchup,
     historicalMatchup,
@@ -2379,7 +2389,7 @@ export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamF
     buildUp: nextPlan?.buildUp || "",
     defensiveLine: nextPlan?.defensiveLine || ""
   };
-  return next;
+  return discardInvalidIndividualMarking(next);
 }
 
 // ----------------------------------------------------------------------------
@@ -3369,7 +3379,7 @@ export function applyMatchdaySubstitution(session, { outPlayerId, inPlayerId, mi
     : next;
   const done = asArray(rechecked.substitutions);
   const latest = done[done.length - 1];
-  return logMatchMoment(rechecked, {
+  return logMatchMoment(discardInvalidIndividualMarking(rechecked), {
     minute: at,
     type: "substitution",
     side: "for",
@@ -3631,6 +3641,7 @@ export function finalizeMatchdaySession(session) {
     version: 2,
     playedAt: new Date().toISOString(),
     opponent: { ...opponent },
+    ...(readOpponentFixtureIdentity(session)?{opponentIdentity:JSON.parse(JSON.stringify(session.opponentIdentity))}:{}),
     formationSnapshot: session.formationSnapshot || {},
     tacticSnapshot: session.tacticSnapshot || null,
     formationMatchup: session.formationMatchup || null,
