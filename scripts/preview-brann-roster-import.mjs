@@ -3,7 +3,8 @@
 // Evidence remains in the research register. This does not approve publication.
 import fs from "node:fs";
 import { calculateTeamFit } from "../src/football-team-fit-engine.js";
-import { calculateMatchStrength, createMatchdaySession, advanceMatchClock, finalizeMatchdaySession } from "../src/football-matchday-engine.js";
+import { calculateMatchStrength, createMatchdaySession, advanceMatchClock, finalizeMatchdaySession, OPPONENT_PROFILES } from "../src/football-matchday-engine.js";
+import { createLeagueSeason, getNextLeagueOpponent, completeLeagueRound, createLeagueTable, normalizeLeagueSeason, resolveLeagueOutcome } from "../src/football-league-season.js";
 import { HISTORICAL_OPPONENT_PROFILES } from "../src/football-historical-opponent-profiles.js";
 import { createPositionEvidenceFilter } from "../src/football-brann-position-evidence.js";
 import assert from "node:assert/strict";
@@ -321,6 +322,12 @@ const controlPlayers=new Map(controlPreview.players.map(p=>[p.id,p]));
 const matchMetrics=["pressScore","depthScore","widthScore","balanceScore","buildUpScore","restDefenseScore"];
 const matchFixtures=[];
 const fullMatchFixtures=[];
+const seasonFixtures=[];
+const leagueData=read("data/football_clubs.json");
+const topTier=leagueData.tiers.find(t=>t.level===1);
+const leagueClubs=leagueData.clubs.filter(c=>c.tier===topTier.id);
+assert.equal(leagueClubs.length,16);
+assert.equal(club.tier,topTier.id);
 // Re-seed each period independently so a variable number of random draws in
 // one period does not shift the random stream for subsequent periods.
 // Scoped synchronous override in this Node-only research process.
@@ -403,11 +410,66 @@ for(const fixture of formationFixtures){
 }
 const matchSummary={researchOnly:true,firstPeriodOnly:true,pairs:matchFixtures.length,engineRuns:matchFixtures.length*2,pairsWithMetricChange:matchFixtures.filter(m=>m.metricChanged).length,pairsWithXgChange:matchFixtures.filter(m=>m.xgChanged).length,publicationAllowed:false};
 assert.equal(matchFixtures.length,3*3*HISTORICAL_OPPONENT_PROFILES.length);
+// Real league state, catalogue participants and 30-round schedule.
+// Generic opponent styles are assigned deterministically as test fixtures,
+// NOT claims about the clubs' actual tactics. Keep same fixtures and style
+// mapping in each arm. No manager interventions, fatigue or transfer updates.
+for(const fixture of formationFixtures){
+  const formation=formationData.find(f=>f.id===fixture.formation);
+  const lineup=Object.fromEntries(fixture.conditional.picks.map(p=>[formation.slots[p.slot].slotId,{playerId:p.playerId,roleId:p.roleId}]));
+  const tacticId={"4-3-3":"wide_fast_433","4-2-3-1":"central_possession_4231","4-4-2":"midfield_press_trap"}[fixture.formation];
+  const tactic=tactics.find(t=>t.id===tacticId);
+  const arms=[[controlPlayers,controlPreview.profiles],[safeById,safe.profiles]].map(([players,profiles])=>calculateTeamFit({lineup,formation,tactic,roles,players:fixture.conditional.picks.map(p=>({...structuredClone(players.get(p.playerId)),attributes:structuredClone(profiles[p.playerId])}))}));
+  for(const fit of arms){assert.equal(fit.completeCount,11);assert.equal(fit.duplicatePlayers.length,0);}
+  for(const seed of [20261211,20261212]){
+    const fresh=()=>createLeagueSeason({managerClub:club,opponents:leagueClubs,tier:topTier,seed:"brann-season-"+seed});
+    let seasons=[fresh(),fresh()];
+    assert.deepEqual(seasons[0].fixtures,seasons[1].fixtures);
+    const matches=[];
+    for(let round=1;round<=30;round++){
+      const rivals=seasons.map(getNextLeagueOpponent);
+      assert.deepEqual(rivals[0],rivals[1]);
+      const rival=rivals[0];
+      const index=leagueClubs.findIndex(c=>c.id===rival.id);
+      assert.ok(index>=0);
+      const style=OPPONENT_PROFILES[index%OPPONENT_PROFILES.length];
+      const opponent={...style,...rival,baseStyleId:style.id};
+      const results=arms.map(fit=>fullMatch(fit,formation,tactic,opponent,seed+round*100));
+      seasons=seasons.map((season,i)=>completeLeagueRound(season,results[i]));
+      matches.push({round,opponent:rival.id,venue:rival.homeAway,fixtureId:rival.matchId,control:results[0],treatment:results[1]});
+    }
+    const tables=seasons.map(season=>{
+      assert.equal(season.status,"completed");
+      assert.equal(season.completedMatchIds.length,240);
+      assert.equal(new Set(season.completedMatchIds).size,240);
+      assert.equal(getNextLeagueOpponent(season),null);
+      assert.deepEqual(normalizeLeagueSeason(JSON.parse(JSON.stringify(season))),season);
+      const table=createLeagueTable(season);
+      assert.equal(table.length,16);
+      assert.ok(table.every(r=>r.played===30&&r.points===3*r.won+r.drawn&&r.goalDifference===r.goalsFor-r.goalsAgainst));
+      assert.equal(table.reduce((n,r)=>n+r.won,0),table.reduce((n,r)=>n+r.lost,0));
+      assert.equal(table.reduce((n,r)=>n+r.goalsFor,0),table.reduce((n,r)=>n+r.goalsAgainst,0));
+      return {manager:table.find(r=>r.isManager),outcome:resolveLeagueOutcome(season)};
+    });
+    assert.equal(matches.filter(m=>m.venue==="home").length,15);
+    assert.equal(matches.filter(m=>m.venue==="away").length,15);
+    assert.equal(new Set(matches.map(m=>m.opponent)).size,15);
+    for(const [i,key] of ["control","treatment"].entries()){
+      const row=tables[i].manager;
+      assert.equal(row.goalsFor,matches.reduce((n,m)=>n+m[key].score.for,0));
+      assert.equal(row.goalsAgainst,matches.reduce((n,m)=>n+m[key].score.against,0));
+      assert.equal(row.points,matches.reduce((n,m)=>n+(m[key].outcome==="win"?3:m[key].outcome==="draw"?1:0),0));
+    }
+    seasonFixtures.push({formation:fixture.formation,tactic:tacticId,seed,control:tables[0],treatment:tables[1],matches});
+  }
+}
+const seasonSummary={researchOnly:true,opponentStyles:"generic_test_mapping",pairedSeasons:seasonFixtures.length,seasons:seasonFixtures.length*2,managerMatches:seasonFixtures.length*60,leagueFixtures:seasonFixtures.length*480,publicationAllowed:false};
+assert.equal(seasonFixtures.length,6);
 const fullMatchSummary={researchOnly:true,clock:"legacy_periods",policy:"no_manager_intervention",pairs:fullMatchFixtures.length,completeMatches:fullMatchFixtures.length*2,periods:fullMatchFixtures.reduce((n,f)=>n+f.control.periods+f.treatment.periods,0),scoreChangedPairs:fullMatchFixtures.filter(f=>f.scoreChanged).length,xgChangedPairs:fullMatchFixtures.filter(f=>f.xgChanged).length,publicationAllowed:false};
 assert.equal(fullMatchFixtures.length,matchFixtures.length*2);
 const levelSummary={hypothetical:true,players:plan.length,profiles:plan.length*3,attributeCalculations:plan.length*3*catalogue.attributes.length,roleScenarios:plan.reduce((n,r)=>n+r.levelSensitivity.roleScenarios.length*3,0),approvedIndividualRatings:0};
 const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:effectiveScalingChanged};
-console.log(JSON.stringify({traitImpact:summary,positionSummary,levelSummary,formationFixtures,matchSummary,matchFixtures,fullMatchSummary,fullMatchFixtures,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
+console.log(JSON.stringify({traitImpact:summary,positionSummary,levelSummary,formationFixtures,matchSummary,matchFixtures,fullMatchSummary,fullMatchFixtures,seasonSummary,seasonFixtures,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
 assert.equal(fixedScaleChangedOther.length,0,"even a fixed calibration changes unrelated player attributes");
 assert.equal(safeChangedOther.length,0,"preview API changes unrelated profiles");
 assert.equal(safeConflicts.length,0,"preview API loses source claims");
