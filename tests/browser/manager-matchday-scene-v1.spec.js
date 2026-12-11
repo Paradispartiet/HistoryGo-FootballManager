@@ -1476,3 +1476,109 @@ test("avgrenset femminutters ligapilot spiller 90 minutter og gjenopptar siste b
   expect(done.lastMatch.timeline).toHaveLength(18);
   await expectNoHorizontalOverflow(page);
 });
+
+
+// Real catalogue XI from the V7 runtime coverage matrix. The browser starts
+// from an engine-created pre-match save, not from an invented skill snapshot.
+// This validates the actual UI/restore/clock path; squad recruitment is separate.
+test("individuell markering: Molde mot Rosenborg, valg, gjenopptak og kampfase", async ({page})=>{
+  test.setTimeout(120_000);
+  await page.setViewportSize({width:820,height:1180});
+  await page.clock.install();
+  const {readFileSync}=await import("node:fs");
+  const read=name=>JSON.parse(readFileSync(new URL("../../data/"+name+".json",import.meta.url),"utf8"));
+  const {calculateTeamFit}=await import("../../dist/index.js");
+  const {adaptHgFormations}=await import("../../src/hg-football-formation-adapter.js");
+  const {normalizeAttributeCatalogue,derivePlayerAttributeIndex}=await import("../../src/football-player-attributes.js");
+  const {listPlayableClubPoolPlayers}=await import("../../src/football-club-squad.js");
+  const {createMatchdaySession}=await import("../../src/football-matchday-engine.js");
+  const {individualMarkingChoiceEvent,choiceKey}=await import("../../src/football-manager-choice-register.js");
+  const players=read("football_players").players,roles=read("football_roles").roles;
+  const attrs=derivePlayerAttributeIndex(players,{catalogue:normalizeAttributeCatalogue(read("football_attributes")),roles}).profiles;
+  const roster=listPlayableClubPoolPlayers({clubId:"molde",players}).map(p=>({...p,attributes:attrs[p.id]}));
+  const formation=adaptHgFormations(read("hgFootball/formations"),null).find(f=>f.id==="modern_4231");
+  const tactic=read("football_tactics").tactics.find(t=>t.id==="positional_overloads");
+  const lineup=Object.fromEntries([
+    ["gk","eddie_gustafsson","line_keeper"],["lb1","arthur_albiston","support_fullback"],
+    ["cb1","einar_sekkeseter","ball_playing_centre_back"],["cb2","age_hareide","ball_playing_centre_back"],
+    ["rb1","martin_linnes","support_fullback"],["dm1","makhtar_thioune","balancing_six"],
+    ["dm2","harmeet_singh","balancing_six"],["am1","jan_berg","pressing_midfielder"],
+    ["am2","eirik_hestad","pressing_midfielder"],["am3","bjarki_gunnlaugsson","pressing_midfielder"],
+    ["st1","david_datro_fofana","linking_striker"]
+  ].map(([slot,playerId,roleId])=>[slot,{playerId,roleId}]));
+  expect(Object.values(lineup).every(p=>roster.some(r=>r.id===p.playerId))).toBe(true);
+  const fit=calculateTeamFit({lineup,formation,tactic,players:roster,roles});
+  expect(fit.completeCount).toBe(11);
+  const profile=read("football_league_club_profiles").profiles.find(p=>p.clubId==="rosenborg");
+  const club=read("football_clubs").clubs.find(c=>c.id==="rosenborg");
+  const opponent={...profile,id:club.id,name:club.name,strength:club.strength,isClubProfile:true,
+    isPlayoff:false,homeAway:"away",round:2,matchId:"matchday-r2-0"};
+  const session=createMatchdaySession({teamFit:fit,formation,tactic:{...tactic,markingSystem:"man_oriented"},
+    opponent,roles,activeClassifications:[],opponentIdentityContext:{formations:read("football_formations").formations,players}});
+  const event=individualMarkingChoiceEvent(session,-1);
+  expect(event?.targetName).toBe("Alexander Søderlund");
+  expect(event.options.map(o=>o.id).sort()).toEqual(["age_hareide","einar_sekkeseter"]);
+  const scope="league:matchday_scene_v1";
+  // Seed a legitimate saved preference to check that reuse still requires a click.
+  const learned={version:1,enabled:true,completed:[],history:[],entries:[{
+    key:choiceKey(event,"level"),eventId:event.id,title:event.title,standing:"level",options:event.options,
+    optionId:"age_hareide",manualCount:3,reviewAfter:0,manualOnly:false}]};
+  await page.evaluate(({session,learned,scope,lineup})=>{
+    const swap=id=>id==="molde"?"rosenborg":id==="rosenborg"?"molde":id;
+    const seasonKey="historygo-football-manager.league-season.v3";
+    const season=JSON.parse(localStorage.getItem(seasonKey));
+    season.managerClubId="molde";
+    for(const club of season.clubs)club.isManager=club.id==="molde";
+    for(const round of season.fixtures)for(const match of round.matches){
+      match.homeClubId=swap(match.homeClubId);match.awayClubId=swap(match.awayClubId);
+      if(match.id==="matchday-r2-0"){match.homeClubId="rosenborg";match.awayClubId="molde";}
+      if(match.id==="matchday-r2-1"){match.homeClubId="brann";match.awayClubId="viking";}
+    }
+    localStorage.setItem(seasonKey,JSON.stringify(season));
+    const gameKey="hgfm.gameStartState.v1",game=JSON.parse(localStorage.getItem(gameKey));
+    Object.assign(game,{takeoverClubId:"molde",clubName:"Molde"});
+    localStorage.setItem(gameKey,JSON.stringify(game));
+    const key="hgfm.modeSessions.v1",envelope=JSON.parse(localStorage.getItem(key));
+    const league=envelope.sessions.league,matchday={session,lastMatch:null,lastSeenMatchId:null};
+    Object.assign(league,{matchday,selectedFormationId:"modern_4231",selectedTacticId:"positional_overloads",
+      selectedMarkingSystem:"man_oriented",lineup,managerChoiceRegisters:{[scope]:learned}});
+    localStorage.setItem(key,JSON.stringify(envelope));
+    localStorage.setItem("hgfm.matchday.v1",JSON.stringify(matchday));
+  },{session,learned,scope,lineup});
+  await page.reload();
+  await openMatchday(page);
+  const result=page.locator("#matchdayResult"),panel=result.locator("[data-individual-marking]");
+  const readSaved=()=>page.evaluate(scope=>{
+    const l=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league;
+    return {session:l.matchday.session,history:l.managerChoiceRegisters[scope].history};
+  },scope);
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("Alexander Søderlund");
+  await expect(panel.locator("[data-individual-marker]")).toHaveCount(2);
+  expect((await readSaved()).session.individualMarking).toBeUndefined();
+  await panel.locator("[data-saved-individual-marking]").click();
+  await expect(panel.locator('[data-individual-marker="age_hareide"]')).toHaveAttribute("aria-pressed","true");
+  expect((await readSaved()).history).toHaveLength(0);
+  await page.reload();
+  await openMatchday(page);
+  await expect(panel.locator('[data-individual-marker="age_hareide"]')).toHaveAttribute("aria-pressed","true");
+  await panel.locator('[data-individual-marker="einar_sekkeseter"]').click();
+  await expect(panel.locator('[data-individual-marker="einar_sekkeseter"]')).toHaveAttribute("aria-pressed","true");
+  expect((await readSaved()).history).toHaveLength(0);
+  await page.locator(".matchday-kickoff-button").click();
+  const started=await readSaved();
+  expect(started.history.filter(h=>JSON.parse(h.encounterId)[2]==="individual_marking:kickoff")).toHaveLength(1);
+  expect(started.history.find(h=>JSON.parse(h.encounterId)[2]==="individual_marking:kickoff")).toMatchObject({optionId:"einar_sekkeseter",source:"manual"});
+  expect(started.session.timeline[0].tacticalPhase.evidence.runMarking.individualMarking).toMatchObject({
+    markerId:"einar_sekkeseter",targetId:event.targetId});
+  await expect(panel).toHaveCount(0);
+  await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  const summary=result.locator("details.match-plan-switcher > summary").first();
+  if(await summary.locator("..").getAttribute("open")===null)await summary.click();
+  await expect(panel).toBeVisible();
+  await result.locator("#matchdayMarkingSystemSelect").selectOption("zonal");
+  await expect(panel).toHaveCount(0);
+  expect((await readSaved()).session.individualMarking).toBeUndefined();
+  expect((await readSaved()).session.timeline[0]).toEqual(started.session.timeline[0]);
+  await expectNoHorizontalOverflow(page);
+});
