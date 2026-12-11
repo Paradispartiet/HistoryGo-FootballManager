@@ -1,3 +1,6 @@
+import { individualMarkingChoiceEvent,stageIndividualMarkingChoice,commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
+import { activeIndividualMarking } from "../src/football-individual-marking.js";
+import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
 import { createLeagueSeason, getNextLeagueOpponent, completeLeagueRound, createLeagueTable } from "../src/football-league-season.js";
 import { createLineupSnapshot } from "../src/football-player-stats.js";
 import { buildPhaseSelection,activePhaseSelection } from "../src/ui/manager-phase-responsibility-editor.js";
@@ -544,3 +547,86 @@ for(const spec of trialSpecs){
   assert.ok(stats.clockBothActive>0,"No clock activation: "+spec.id);
 }
 console.log("LEAGUE_PHASE_COMPATIBLE_FORMATIONS "+JSON.stringify(compatibleStats));
+
+ 
+// Named-marking reach in ordinary league contexts. No fabricated attributes,
+// players or roles. Legal constructed XIs are not historical lineups.
+// A zero count is a documented coverage gap, not a successful activation.
+const namedMarking={legalXI:0,missingXI:0,fixtures:0,identityMissing:0,notOffered:0,offered:0,
+  directPairs:0,clockPairs:0,clockBothActive:0,probabilityDifferences:0,examples:[],gaps:{}};
+const namedPlans=read("football_tactics").tactics.filter(t=>["wide_fast_433","patient_build_up","direct_second_balls"].includes(t.id));
+const legacyFormations=read("football_formations").formations;
+for(const club of topClubs.filter(c=>c.id!=="rosenborg")){
+  const access=resolveClubSquadAccess({club,players,candidateIds,unlockedPlaceIds:[],squadSize:15});
+  const scopes={base:arr(access?.baseSquad).map(id=>byId.get(id)).filter(Boolean),
+    pool:listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean)};
+  const season=createLeagueSeason({managerClub:club,opponents:topClubs,tier:topTier,seed:"named-marking-coverage"});
+  const fixtures=season.fixtures.flatMap(r=>r.matches).filter(m=>
+    [m.homeClubId,m.awayClubId].includes(club.id)&&[m.homeClubId,m.awayClubId].includes("rosenborg"));
+  assert.equal(fixtures.length,2);
+  for(const [scope,roster] of Object.entries(scopes))for(const tactic of namedPlans){
+    const lineup=assign(formation,roster,tactic,true);
+    if(!lineup){namedMarking.missingXI++;continue;}
+    const fit=calculateTeamFit({lineup,formation,tactic,players:roster,roles});
+    assert.equal(fit.completeCount,11);
+    namedMarking.legalXI++;
+    for(const match of fixtures){
+      const opp=opponentForFixture({id:"rosenborg",name:clubById.get("rosenborg").name,
+        strength:clubById.get("rosenborg").strength,homeAway:match.homeClubId===club.id?"home":"away",
+        round:match.round,matchId:match.id});
+      const session=createMatchdaySession({teamFit:fit,formation,tactic:{...tactic,markingSystem:"man_oriented"},
+        opponent:opp,roles,activeClassifications:[],opponentIdentityContext:{formations:legacyFormations,players}});
+      namedMarking.fixtures++;
+      assert.equal(session.lineupSnapshot.length,11);
+      assert.ok(session.lineupSnapshot.every(p=>roster.some(r=>r.id===p.playerId)));
+      if(!session.opponentIdentity){namedMarking.identityMissing++;continue;}
+      const event=individualMarkingChoiceEvent(session,-1);
+      if(!event){
+        namedMarking.notOffered++;
+        const screen=session.lineupSnapshot.filter(p=>["CM","DM"].includes(p.position)).sort((a,b)=>b.matchScore-a.matchScore||a.playerId.localeCompare(b.playerId))[0];
+        add(namedMarking.gaps,screen?.position==="DM"&&screen.roleId==="balancing_six"?"other_gate":"screen_gate");
+        continue;
+      }
+      namedMarking.offered++;
+      const pair=event.options.map(o=>{
+        const staged=stageIndividualMarkingChoice(session,null,-1,"level",o.id);
+        const committed=commitIndividualMarkingChoice(JSON.parse(JSON.stringify(staged)),null,-1,"level");
+        assert.equal(activeIndividualMarking(committed.session)?.marker.playerId,o.id);
+        assert.equal(committed.register.history.length,1);
+        assert.equal(committed.register.history[0].optionId,o.id);
+        assert.ok(!Object.hasOwn(committed.session,"managerIndividualMarkingPreference"));
+        return committed.session;
+      });
+      const phases=pair.map(s=>resolveOpponentRunSequence(s,{rng:()=>.01}));
+      for(let i=0;i<pair.length;i++){
+        const e=phases[i]?.evidence?.runMarking?.individualMarking;
+        assert.ok(e,"Offered choice must reach direct named-marking phase");
+        assert.equal(e.markerId,event.options[i].id);
+        assert.equal(e.targetId,event.targetId);
+        assert.equal(e.coverIds.length,4);
+      }
+      namedMarking.directPairs++;
+      const key="named-marking:"+club.id+":"+scope+":"+tactic.id+":"+match.id;
+      const step=s=>{const original=Math.random;try{
+        Math.random=seededRandom(key);
+        return advanceMatchClock({...s,id:key,phase:"event_1"}).timeline[0];
+      }finally{Math.random=original;}};
+      const [a,b]=pair.map(step);
+      namedMarking.clockPairs++;
+      const ea=a?.tacticalPhase?.evidence?.runMarking?.individualMarking;
+      const eb=b?.tacticalPhase?.evidence?.runMarking?.individualMarking;
+      if(ea&&eb){
+        namedMarking.clockBothActive++;
+        assert.equal(ea.markerId,event.options[0].id);
+        assert.equal(eb.markerId,event.options[1].id);
+        if(ea.probability!==eb.probability)namedMarking.probabilityDifferences++;
+      }
+      if(namedMarking.examples.length<12)namedMarking.examples.push({club:club.id,scope,plan:tactic.id,
+        homeAway:opp.homeAway,target:event.targetName,markers:event.options,clockActive:Boolean(ea&&eb),lineup});
+    }
+  }
+}
+assert.equal(namedMarking.fixtures,namedMarking.identityMissing+namedMarking.notOffered+namedMarking.offered);
+assert.equal(namedMarking.offered,namedMarking.directPairs);
+assert.equal(namedMarking.offered,namedMarking.clockPairs);
+console.log("NAMED_MARKING_REAL_LINEUPS "+JSON.stringify(namedMarking));
