@@ -2,6 +2,9 @@
 // The 75 classHeight below is a shared TEST input, NOT an assessed player rating.
 // Evidence remains in the research register. This does not approve publication.
 import fs from "node:fs";
+import { calculateTeamFit } from "../src/football-team-fit-engine.js";
+import { calculateMatchStrength, createMatchdaySession, advanceMatchClock } from "../src/football-matchday-engine.js";
+import { HISTORICAL_OPPONENT_PROFILES } from "../src/football-historical-opponent-profiles.js";
 import { createPositionEvidenceFilter } from "../src/football-brann-position-evidence.js";
 import assert from "node:assert/strict";
 import { normalizeAttributeCatalogue, derivePlayerAttributeIndex, calculateRoleAttributeFit, resolveAttributeToken, previewPlayerAttributeImport } from "../src/football-player-attributes.js";
@@ -307,9 +310,61 @@ const formationFixtures=[
   assert.deepEqual(previewFormation(slots,true),conditional,"non-deterministic lineup");
   return {formation,strict,conditional};
 });
+// Controlled first-period tests using actual team-fit and matchday engines.
+// Freeze the same XI, slots, role IDs, opponent, tactic, score and session ID
+// across control/treatment. Only candidate strengths and their derived profiles
+// change. Results are not predictions of real Brann matches.
+const formationData=read("data/football_formations.json").formations;
+const tactics=read("data/football_tactics.json").tactics;
+const controlPreview=previewPlayerAttributeImport(rawInput,{catalogue,roles,referenceScaling:before.scaling});
+const controlPlayers=new Map(controlPreview.players.map(p=>[p.id,p]));
+const matchMetrics=["pressScore","depthScore","widthScore","balanceScore","buildUpScore","restDefenseScore"];
+const matchFixtures=[];
+for(const fixture of formationFixtures){
+  const formation=formationData.find(f=>f.id===fixture.formation);
+  assert.ok(formation?.slots?.length===11);
+  assert.equal(fixture.conditional.filled,11,"incomplete research XI");
+  const lineup={};
+  for(const pick of fixture.conditional.picks){
+    const slot=formation.slots[pick.slot];
+    assert.equal(slot.position,pick.position,"fixture/formation mismatch");
+    lineup[slot.slotId]={playerId:pick.playerId,roleId:pick.roleId};
+  }
+  // Preserve all inherited position tags in both arms; the research filter
+  // supplies the same position permission to both, not a hidden attribute lift.
+  const makePlayers=(byId,profiles)=>fixture.conditional.picks.map(p=>({...structuredClone(byId.get(p.playerId)),attributes:structuredClone(profiles[p.playerId])}));
+  const arms=[makePlayers(controlPlayers,controlPreview.profiles),makePlayers(safeById,safe.profiles)];
+  assert.deepEqual(arms[0].map(p=>p.id),arms[1].map(p=>p.id));
+  for(const tacticId of ["wide_fast_433","central_possession_4231","midfield_press_trap"]){
+    const tactic=tactics.find(t=>t.id===tacticId);
+    assert.ok(tactic,"missing tactic "+tacticId);
+    const fits=arms.map(players=>calculateTeamFit({lineup,formation,tactic,players,roles}));
+    for(const fit of fits){assert.equal(fit.completeCount,11);assert.equal(fit.duplicatePlayers.length,0);}
+    for(const opponent of HISTORICAL_OPPONENT_PROFILES){
+      const paired=fits.map(fit=>{
+        const strength=calculateMatchStrength({teamFit:fit,formation});
+        for(const metric of matchMetrics){
+          assert.ok(Number.isFinite(fit.metrics[metric]));
+          assert.equal(strength.tacticalProfile[metric],fit.metrics[metric]);
+        }
+        const session=createMatchdaySession({teamFit:fit,formation,tactic,opponent,activeClassifications:[],roles});
+        session.id="brann-rehearsal:"+formation.id+":"+tacticId+":"+opponent.id;
+        session.score={for:0,against:0};
+        assert.equal(new Set(session.lineupSnapshot.map(p=>p.playerId)).size,11);
+        const first=advanceMatchClock(session);
+        const period=first.timeline[0];
+        assert.ok(period&&Number.isFinite(period.expectedGoals.for)&&Number.isFinite(period.expectedGoals.against));
+        return {metrics:Object.fromEntries(matchMetrics.map(m=>[m,fit.metrics[m]])),xg:period.expectedGoals,phase:period.tacticalPhase?.situation||null};
+      });
+      matchFixtures.push({formation:formation.id,tactic:tacticId,opponent:opponent.id,control:paired[0],treatment:paired[1],metricChanged:matchMetrics.some(m=>paired[0].metrics[m]!==paired[1].metrics[m]),xgChanged:JSON.stringify(paired[0].xg)!==JSON.stringify(paired[1].xg)});
+    }
+  }
+}
+const matchSummary={researchOnly:true,firstPeriodOnly:true,pairs:matchFixtures.length,engineRuns:matchFixtures.length*2,pairsWithMetricChange:matchFixtures.filter(m=>m.metricChanged).length,pairsWithXgChange:matchFixtures.filter(m=>m.xgChanged).length,publicationAllowed:false};
+assert.equal(matchFixtures.length,3*3*HISTORICAL_OPPONENT_PROFILES.length);
 const levelSummary={hypothetical:true,players:plan.length,profiles:plan.length*3,attributeCalculations:plan.length*3*catalogue.attributes.length,roleScenarios:plan.reduce((n,r)=>n+r.levelSensitivity.roleScenarios.length*3,0),approvedIndividualRatings:0};
 const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:effectiveScalingChanged};
-console.log(JSON.stringify({traitImpact:summary,positionSummary,levelSummary,formationFixtures,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
+console.log(JSON.stringify({traitImpact:summary,positionSummary,levelSummary,formationFixtures,matchSummary,matchFixtures,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
 assert.equal(fixedScaleChangedOther.length,0,"even a fixed calibration changes unrelated player attributes");
 assert.equal(safeChangedOther.length,0,"preview API changes unrelated profiles");
 assert.equal(safeConflicts.length,0,"preview API loses source claims");
