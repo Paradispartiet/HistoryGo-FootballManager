@@ -1,3 +1,5 @@
+import { validateFineClockSave } from "../src/football-match-clock-save.js";
+import { applyMatchdaySubstitution,applyMatchMarkingSystem } from "../src/football-matchday-engine.js";
 import { adaptHgFormations } from "../src/hg-football-formation-adapter.js";
 import { advanceMatchClockBlock,resolveMatchdayDecision,logMatchMoment,applyOpponentAdaptation } from "../src/football-matchday-engine.js";
 import { individualMarkingChoiceEvent,stageIndividualMarkingChoice,commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
@@ -640,6 +642,7 @@ const runtimeFormations=adaptHgFormations(read("hgFootball/formations"),null)
 assert.equal(runtimeFormations.length,2);
 const runtimePlans=read("football_tactics").tactics.filter(t=>
   !["see_out_the_game","chase_the_equaliser","all_out_attack"].includes(t.id));
+const combinedManagerFlow=[];
 const runtimeReach={formations:runtimeFormations.map(f=>({id:f.id,positions:f.slots.map(s=>s.position)})),
   plans:runtimePlans.length,attempted:0,legalXI:0,missingXI:0,fixtures:0,offered:0,identityMissing:0,
   gaps:{},phaseCounts:{},fullMatches:0,activeMatches:0,activePeriods:0,examples:[]};
@@ -701,6 +704,108 @@ for(const f of runtimeFormations)for(const club of topClubs.filter(c=>c.id!=="ro
         continue;
       }
       runtimeReach.offered++;
+
+      if(club.id==="molde"&&f.id==="modern_4231"&&tactic.id==="positional_overloads"&&
+        session.events.length===3&&!session.events.some(e=>/scenario|opp_set_piece/.test(e.id))){
+        const starters=new Set(Object.values(lineup).map(p=>p.playerId));
+        const bench=roster.filter(p=>!starters.has(p.id)&&
+          [...arr(p.naturalPositions),...arr(p.usablePositions)].includes("CB")&&
+          !arr(p.poorFits).includes("CB")).sort((a,b)=>a.id.localeCompare(b.id)).slice(0,4);
+        assert.ok(bench.length,"Real eligible replacement required");
+        const initial=createMatchdaySession({teamFit:fit,formation:f,tactic:{...tactic,markingSystem:"man_oriented"},
+          opponent:opp,roles,benchPlayers:bench,activeClassifications:[],opponentIdentityContext:{formations:legacyFormations,players}});
+        const key="combined-manager-flow:"+m.id;
+        const run=restore=>{
+          const original=Math.random;
+          try{
+            Math.random=seededRandom(key);
+            let s={...JSON.parse(JSON.stringify(initial)),id:key,matchClockVersion:2,liveMinute:0};
+            let register=null;
+            const standing=()=>s.score.for>s.score.against?"leading":s.score.for<s.score.against?"behind":"level";
+            const roundTrip=()=>{assert.ok(validateFineClockSave(s),"Valid save at "+s.phase+"/"+s.liveMinute);
+              if(restore){s=JSON.parse(JSON.stringify(s));register=JSON.parse(JSON.stringify(register));}
+              assert.ok(validateFineClockSave(s));};
+            const stage=(index,marker)=>{const next=stageIndividualMarkingChoice(s,register,index,standing(),marker);
+              assert.notEqual(next,s);s=next;assert.equal(activeIndividualMarking(s)?.marker.playerId,marker);};
+            const commit=index=>{const result=commitIndividualMarkingChoice(s,register,index,standing());
+              s=result.session;register=result.register;assert.ok(!Object.hasOwn(s,"managerIndividualMarkingPreference"));};
+            const kickoff=individualMarkingChoiceEvent(s,-1);
+            assert.ok(kickoff);
+            const [first,second]=kickoff.options.map(o=>o.id);
+            stage(-1,first);roundTrip();commit(-1);assert.equal(register.history.length,1);
+            s={...s,phase:"event_1"};
+            const counts=[4,9,14,18],minutes=[20,45,70,90];
+            const checkpoints=[];
+            for(let block=0;block<4;block++){
+              s=advanceMatchClockBlock(s);s={...s,liveMinute:minutes[block]};
+              assert.equal(s.timeline.length,counts[block]);roundTrip();
+              const prior=JSON.parse(JSON.stringify(s.timeline));
+              if(block===3)break;
+              if(block===0){
+                assert.ok(individualMarkingChoiceEvent(s,0),"Named marking at first pause");
+                stage(0,second);roundTrip();commit(0);assert.equal(register.history.length,2);
+              }
+              if(block===1){
+                const active=activeIndividualMarking(s);
+                assert.equal(active?.marker.playerId,second);
+                const candidate=s.benchSnapshot.find(p=>p.fitBySlot?.[active.marker.slotId]);
+                assert.ok(candidate);
+                const switched=applyMatchdaySubstitution(s,{outPlayerId:second,inPlayerId:candidate.playerId,minute:45,gameState:standing()});
+                assert.notEqual(switched,s);s=switched;
+                assert.equal(s.substitutions.length,1);
+                assert.ok(s.lineupSnapshot.some(p=>p.playerId===candidate.playerId));
+                assert.equal(activeIndividualMarking(s),null);
+                assert.ok(!Object.hasOwn(s,"individualMarking"));
+              }
+              if(block===2){
+                s=applyMatchMarkingSystem(s,"zonal");
+                assert.equal(s.markingSystem,"zonal");
+                assert.equal(individualMarkingChoiceEvent(s,2),null);
+              }
+              assert.deepEqual(s.timeline,prior,"Manager action must not rewrite completed periods");
+              roundTrip();
+              checkpoints.push({minute:s.liveMinute,history:register.history.length,marker:activeIndividualMarking(s)?.marker.playerId||null});
+              const ev=s.events[block],option=ev.options[0];
+              const resolution=resolveMatchdayDecision({event:ev,option,tacticalProfile:s.teamFitSnapshot?.tacticalProfile,
+                matchEngineEffects:s.matchEngineEffects,coachSnapshot:s.coachSnapshot,trainingFocus:s.trainingFocus});
+              assert.ok(resolution);
+              s=logMatchMoment(s,{type:"decision",side:"for",detail:option.label});
+              s={...s,decisions:[...s.decisions,{eventId:ev.id,eventTitle:ev.title,optionId:option.id,
+                optionLabel:option.label,tone:resolution.tone,effects:resolution.effects,feedback:resolution.feedback}],
+                phase:block===2?"event_3":"event_"+(block+2)};
+              s=applyOpponentAdaptation(s);
+              // Final block is simulated while event_3 is active; persist final_playback after advancement.
+              if(block===2){
+                s=advanceMatchClockBlock(s);
+                s={...s,phase:"final_playback",liveMinute:90};
+                assert.equal(s.timeline.length,18);roundTrip();
+                break;
+              }
+            }
+            const report=finalizeMatchdaySession(s);
+            assert.ok(report);assert.deepEqual(report.score,s.score);
+            assert.equal(s.timeline.length,18);
+            assert.equal(s.decisions.length,3);
+            assert.equal(register.history.length,2);
+            assert.equal(s.substitutions.length,1);
+            const named=s.timeline.flatMap(p=>{
+              const n=p.tacticalPhase?.evidence?.runMarking?.individualMarking;
+              if(!n)return [];
+              assert.ok(p.range.to<=45,"No named assignment after substitution");
+              assert.equal(n.markerId,p.range.to<=20?first:second);
+              assert.equal(n.targetId,kickoff.targetId);
+              assert.equal(n.coverIds.length,4);
+              return [n];
+            });
+            return {timeline:s.timeline,score:report.score,xg:report.expectedGoals,minuteLog:s.minuteLog,
+              register,checkpoints,namedPeriods:named.length,substitutions:s.substitutions};
+          }finally{Math.random=original;}
+        };
+        const uninterrupted=run(false),restored=run(true);
+        assert.deepEqual(JSON.parse(JSON.stringify(restored)),JSON.parse(JSON.stringify(uninterrupted)));
+        combinedManagerFlow.push({club:club.id,homeAway:opp.homeAway,periods:18,pauses:3,
+          registerEntries:2,substitutions:1,namedPeriods:uninterrupted.namedPeriods,restoreIdentical:true});
+      }
       const options=e.options.map(o=>commitIndividualMarkingChoice(
         stageIndividualMarkingChoice(session,null,-1,"level",o.id),null,-1,"level").session);
       for(const clock of [1,2]){
@@ -733,3 +838,7 @@ for(const f of runtimeFormations)for(const club of topClubs.filter(c=>c.id!=="ro
 assert.equal(runtimeReach.attempted,runtimeReach.legalXI+runtimeReach.missingXI);
 assert.equal(runtimeReach.fixtures,runtimeReach.identityMissing+runtimeReach.offered+Object.values(runtimeReach.gaps).reduce((a,b)=>a+b,0));
 console.log("NAMED_MARKING_RUNTIME_FULL_MATCHES "+JSON.stringify(runtimeReach));
+
+assert.equal(combinedManagerFlow.length,2,"Molde home and away combined flow");
+assert.ok(combinedManagerFlow.some(c=>c.namedPeriods>0),"Named marking must actually reach at least one period");
+console.log("COMBINED_MANAGER_FLOW "+JSON.stringify(combinedManagerFlow));
