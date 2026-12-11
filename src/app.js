@@ -4559,8 +4559,7 @@ function playMatchday() {
   renderApp();
 }
 
-// Explicit, bounded pilot for newly kicked-off matches only. A saved match
-// keeps its own clock version even when the URL no longer opts in.
+// Bare nye, kvalifiserte ligakamper. Lagrede kamper beholder sin klokke.
 function prepareFineClockPilot(session){
   if(session?.matchClockVersion!==undefined || !isLeagueModeActive() ||
     new URLSearchParams(window.location.search).get("clock")==="1" ||
@@ -4712,7 +4711,7 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   if(register){
     const pending=pendingPlanPreference(session,eventIndex);
     if(pending)planPreference={...pending,automatic:false};
-    else if(!pendingIndividual&&!(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
+    else if(!session.managerPlanLock&&!pendingIndividual&&!(session.planChanges||[]).some(c=>c.atPhase===session.phase)){
       const context=planPreferenceContext(session,eventIndex);
       const learned=context?choiceDecision(register,context,standing):null;
       if(learned?.mode==="automatic"){
@@ -6114,6 +6113,14 @@ function appendManagerChoiceRegister(parent) {
     status.className="muted-text";
     status.textContent=entry.manualOnly?"Manuelt":entry.manualCount===3?"Innlært · 3/3":
       entry.manualCount===2?"Bekreftet · repetisjon "+Math.max(0,entry.reviewAfter-r.completed.length)+" kamper igjen":"Læring · 1/3";
+    const observed=r.history.findLast(h=>h.key===entry.key && h.optionId===entry.optionId && h.planEvidence);
+    if(observed){
+      const labels={two_breakthroughs:"To gjennombrudd",two_turnovers:"To balltap",
+        mixed:"Ett gjennombrudd og ett balltap",insufficient_evidence:"Utilstrekkelig dokumentasjon"};
+      status.textContent=(labels[observed.planEvidence.status]||labels.insufficient_evidence)+
+        " mot "+observed.planEvidence.opponent+". Automatikk krever to sammenlignbare kamper med to gjennombrudd i hver.";
+      if(entry.manualOnly)status.textContent+=" Kun manuelt.";
+    }
     const select=document.createElement("select");
     select.setAttribute("aria-label","Lagret valg for "+title.textContent);
     for(const option of entry.options){

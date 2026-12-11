@@ -2356,7 +2356,8 @@ export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamF
       : previous);
   // Older or synthetic sessions may have no phase. Keep the log JSON-stable.
   next.planChanges = [...previousChanges, {
-    ...change, ...(session.phase !== undefined ? { atPhase: session.phase } : {})
+    ...change, ...(session.matchClockVersion===2?{atSegment:asArray(session.timeline).length}:{}),
+    ...(session.phase !== undefined ? { atPhase: session.phase } : {})
   }];
   next.selectedTacticId = nextPlan?.id || next.selectedTacticId;
   if (updatedBaseline !== session.sourcedSubstitutionBaseline) {
@@ -2989,6 +2990,11 @@ export function advanceMatchClock(session) {
       }
     ]
   };
+  const flank=buildUpPhase?.evidence?.leagueFlankCover;
+  if (flank && flank.observedSegments[1]===played-1) {
+    nextSession.minuteLog=logMatchMoment(nextSession,{type:"opponent",side:"against",
+      detail:"Etter to gjennombrudd går backen tettere på kanten. Stopperen sikrer, og det blir mer plass sentralt."}).minuteLog;
+  }
   const changes = asArray(nextSession.planChanges);
   const last = changes.at(-1);
   if (last?.trigger?.basis==="league_controlled_return" &&
@@ -3129,13 +3135,32 @@ function deriveFlexibleAttackAdjustment(session,done){
     observedPeriods:timeline.length,traitShift:{}};
 }
 
+// Ved lik stilling kan to gjennombrudd etter omleggingen utløse
+// mellompress. Bruk halve lagforskyvningen fra den eksisterende lave
+// blokken. Kampstillingen har prioritet, og forsøket gjøres bare én gang.
+function regroupAfterReturn(session,done) {
+  const history=asArray(session.timeline), change=asArray(session.planChanges).at(-1);
+  if(session.matchClockVersion!==2 || session.autonomousPlanScenario?.returnVersion!==1 ||
+      ![9,14].includes(history.length) || done.length || session.score?.for!==session.score?.against ||
+      change?.trigger?.basis!=="league_controlled_return" || change.evaluation?.status!=="improvement_observed" ||
+      history.length-change.atSegment>4 || session.opponent?.tacticalBehaviour?.pressCoordination!=="collective" ||
+      !history.slice(-2).every(p=>p?.tacticalPhase?.route==="third_man" &&
+        p.tacticalPhase.planId==="patient_build_up" && p.tacticalPhase.status==="breakthrough")) return null;
+  const low=deriveOpponentAdjustment("behind");
+  const traits=session.opponent.styleTraits;
+  if(!Object.keys(low.traitShift).every(k=>Number.isFinite(traits?.[k])))return null;
+  return {id:"regroup_midfield",label:"De samler presset på midtbanen",
+    note:"Tredjemann kom fri to ganger. De trekker pressleddet ned og reduserer bakrommet.",
+    traitShift:Object.fromEntries(Object.entries(low.traitShift).map(([key,value])=>[key,value/2]))};
+}
+
 export function applyOpponentAdaptation(session) {
   if (!session || typeof session !== "object") return session;
   if (session.phase === "resolved") return session;
 
   const done = asArray(session.opponentAdjustments).map((entry) => entry.id);
   const adjustment = deriveOpponentAdjustment(readGameState(session), { alreadyAdjusted: done }) ||
-    deriveFlexibleAttackAdjustment(session,done);
+    regroupAfterReturn(session,done) || deriveFlexibleAttackAdjustment(session,done);
   if (!adjustment) return session;
 
   // Route variation changes only priority. Existing numerical traits and
