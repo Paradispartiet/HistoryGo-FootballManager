@@ -98,6 +98,9 @@ function playClockTrial(kickoff,version,seed,restore){
       if(block===0 && kickoff.manualDirect){
         session=applyMatchPlanChange(session,kickoff.autonomousPlanScenario.nextPlan);
       }
+      if(kickoff.repeatPlan && block>0){
+        session=applyMatchPlanChange(session,block===1?kickoff.tacticSnapshot:kickoff.autonomousPlanScenario.nextPlan);
+      }
       const event=session.events[block],option=event.options[seed%event.options.length];
       assert.ok(option);
       const resolution=resolveMatchdayDecision({event,option,
@@ -201,8 +204,44 @@ function testClockLeaguePair({club,opponent,scope,formation,tactic,lineup,fit,ro
         const corrupt=structuredClone(r);
         corrupt.history.at(-1).planEvidence.observations.pop();
         assert.equal(choiceDecision(corrupt,event,"level").mode,"manual");
+        const changed=structuredClone(r);
+        changed.history.at(-1).planEvidence.context="changed";
+        assert.equal(choiceDecision(changed,event,"level").mode,"manual");
+        const legacy=structuredClone(r);
+        delete legacy.history.at(-1).planEvidence.followUp;
+        assert.equal(choiceDecision(legacy,event,"level").mode,"manual");
         assert.equal(choiceDecision(r,{...event,reviewOpponent:"rosenborg"},"level").mode,"manual");
       }
+    }
+
+    // Tre bevisste valg. Bare oppspill etter siste bytte teller.
+    for(const k of [3,16,386]){
+      const input={...manager,id:"press-test-manual-"+k,repeatPlan:true};
+      const game=playClockTrial(input,2,k,false);
+      const restored=playClockTrial(input,2,k,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(restored)),JSON.parse(JSON.stringify(game)));
+      assert.deepEqual(game.planChanges.map(c=>c.atSegment),[4,9,14]);
+      const phases=game.timeline.map(p=>p.tacticalPhase);
+      assert.ok(phases.slice(14,16).every(p=>!p.evidence.leagueDirectResponse));
+      assert.deepEqual(phases[16].evidence.leagueDirectResponse.observedSegments,[14,15]);
+      if(k===386){
+        const control=playClockTrial({...input,autonomousPlanScenario:{...input.autonomousPlanScenario,
+          directResponseVersion:0}},2,k,false);
+        assert.deepEqual(game.timeline.slice(0,16),control.timeline.slice(0,16));
+        assert.equal(phases[16].status,"turnover");
+        assert.equal(control.timeline[16].tacticalPhase.status,"breakthrough");
+      }
+      const late=planChoiceEvent(manager,plans,2);
+      let records=null;
+      for(const id of ["a","b"]){
+        records=recordChoice(records,{event:late,standing:"level",optionId:nextPlan.id,matchId:id,eventIndex:2,domain:"plan"});
+        records=completeChoiceMatch(reviewLeaguePlans(records,{...input,...game,id}),id);
+      }
+      const evidence=records.history.at(-1).planEvidence;
+      assert.equal(evidence.status,"two_breakthroughs");
+      assert.equal(evidence.followUp.response,"direct_cover");
+      assert.equal(evidence.followUp.outcome,phases[16].status);
+      assert.equal(choiceDecision(records,late,"level").mode,k===3?"automatic":"manual");
     }
 
     for(const [id,status] of [[2,"mixed_observed"],[4,"improvement_observed"],

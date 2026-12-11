@@ -6117,8 +6117,14 @@ function appendManagerChoiceRegister(parent) {
     if(observed){
       const labels={two_breakthroughs:"To gjennombrudd",two_turnovers:"To balltap",
         mixed:"Ett gjennombrudd og ett balltap",insufficient_evidence:"Utilstrekkelig dokumentasjon"};
-      status.textContent=(labels[observed.planEvidence.status]||labels.insufficient_evidence)+
-        " mot "+observed.planEvidence.opponent+". Automatikk krever to sammenlignbare kamper med to gjennombrudd i hver.";
+      const follow=observed.planEvidence.followUp;
+      const response={direct_cover:"Motstanderen dekket oppspillet.",flank_cover:"Backen fulgte kanten.",
+        same_route:"Samme oppspillsrute."}[follow?.response]||"";
+      const outcome={breakthrough:"Nytt gjennombrudd.",turnover:"Balltap i neste periode."}[follow?.outcome]||
+        "Oppfølgingen kan ikke sammenlignes.";
+      status.textContent=[labels[observed.planEvidence.status]||labels.insufficient_evidence,
+        "mot "+observed.planEvidence.opponent+".",response,outcome,
+        "Automatisk gjenbruk krever tre gjennombrudd på rad i to sammenlignbare kamper."].filter(Boolean).join(" ");
       if(entry.manualOnly)status.textContent+=" Kun manuelt.";
     }
     const select=document.createElement("select");

@@ -798,15 +798,25 @@ function resolveLeagueDirectResponse(session,players) {
       !opponent.matchupStyles?.includes("high_press") ||
       shape?.pressCoordination!=="collective" || shape.passingLaneCover!=="central" ||
       shape.ownSecondBallSupport != null || !Array.isArray(history) || history.length<2 ||
-      !Array.isArray(changes) || changes.length>1) return null;
+      !Array.isArray(changes)) return null;
+  const live=session.matchClockVersion===2 && policy.returnVersion===1;
+  if (!live && changes.length>1) return null;
   const directFromKickoff=changes.length===0 && session.tacticSnapshot?.id==="direct_second_balls";
-  const change=changes[0], evaluation=change?.evaluation;
+  const change=changes.at(-1), evaluation=change?.evaluation;
   // Manuelt planvalg er bindende for eget lag. Motstanderen kan likevel
   // lese to fullførte oppspill etter det faktiske byttet.
-  const manual=session.matchClockVersion===2 && policy.returnVersion===1 && !change?.trigger &&
-    change?.toPlanId==="direct_second_balls" && Number.isInteger(change.atSegment) &&
-    change.atSegment>=0 && history.length>=change.atSegment+2;
-  if (!manual && !directFromKickoff && (change?.trigger?.basis!=="repeated_league_build_up_losses" ||
+  // Den første evalueringen tilhører manageren. For nye kamper kan
+  // motstanderen lese også en senere serie etter en svak start.
+  const observedPlan=live && !directFromKickoff;
+  if (observedPlan) {
+    if (change?.toPlanId!=="direct_second_balls" ||
+        (change.trigger && change.trigger.basis!=="repeated_league_build_up_losses") ||
+        !Number.isInteger(change.atSegment) || change.atSegment<0 ||
+        change.atSegment+2>history.length ||
+        !changes.every((c,i)=>Number.isInteger(c?.atSegment) && c.atSegment>=0 &&
+          (i===0 || (changes[i-1].atSegment<=c.atSegment && changes[i-1].toPlanId===c.fromPlanId)))) return null;
+  }
+  if (!observedPlan && !directFromKickoff && (change?.trigger?.basis!=="repeated_league_build_up_losses" ||
       change.fromPlanId!=="patient_build_up" || change.toPlanId!=="direct_second_balls" ||
       evaluation?.status!=="improvement_observed" ||
       !Array.isArray(evaluation.observations) || evaluation.observations.length!==2 ||
@@ -814,7 +824,7 @@ function resolveLeagueDirectResponse(session,players) {
   if (players.length!==3 || new Set(players.map(p=>p.playerId)).size!==3) return null;
   const segments=[history.length-2,history.length-1];
   const triggerSegments=change?.trigger?.observedSegments;
-  if (!manual && !directFromKickoff && (!Array.isArray(triggerSegments) || triggerSegments.length!==2 ||
+  if (!observedPlan && !directFromKickoff && (!Array.isArray(triggerSegments) || triggerSegments.length!==2 ||
       !Number.isInteger(triggerSegments[0]) || triggerSegments[0]<0 ||
       triggerSegments[1]!==triggerSegments[0]+1 ||
       !evaluation.observations.every((item,i)=>item.segment===triggerSegments[1]+1+i) ||
@@ -827,7 +837,8 @@ function resolveLeagueDirectResponse(session,players) {
       phase.status==="breakthrough" && evidence?.coordination==="collective" &&
       evidence.laneCover==="central" && !evidence.directFlick && !evidence.secondBallSupport &&
       Array.isArray(evidence.support) && evidence.support.length===3 &&
-      evidence.support.every((player,i)=>player?.playerId===playerIds[i]);
+      evidence.support.every((player,i)=>player?.playerId===playerIds[i] &&
+        (!live || (player.roleId===players[i].roleId && player.position===players[i].position)));
   })) return null;
   return {basis:"simulated_league_direct_route_anticipation",observedSegments:segments,
     playerIds,coverPenalty:0.08,extraRandomDraws:0};
