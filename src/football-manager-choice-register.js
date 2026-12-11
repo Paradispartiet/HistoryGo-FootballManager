@@ -31,9 +31,14 @@ export function choiceDecision(register,event,standing) {
   if(entry.manualCount===1)return {mode:"manual",stage:"confirm",key,entry};
   if(event.reviewOpponent && ["patient_build_up","direct_second_balls"].includes(entry.optionId)){
     const prior=r.history.filter(h=>h.key===key && h.optionId===entry.optionId &&
-      h.planEvidence?.opponent===event.reviewOpponent && r.completed.includes(h.matchId)).slice(-2);
-    if(new Set(prior.map(h=>h.matchId)).size!==2 ||
-        !prior.every(h=>h.planEvidence.status==="two_breakthroughs" &&
+      h.reviewOpponent===event.reviewOpponent && r.completed.includes(h.matchId)).slice(-2);
+    if(new Set(prior.map(h=>h.matchId)).size!==2 || prior[0].eventIndex!==prior[1].eventIndex ||
+        !valid(prior[0].planEvidence?.context) || prior[0].planEvidence.context!==prior[1].planEvidence?.context ||
+        !prior.every(h=>h.planEvidence?.opponent===event.reviewOpponent &&
+          h.planEvidence.status==="two_breakthroughs" && h.planEvidence.start===[4,9,14][h.eventIndex] &&
+          h.planEvidence.followUp?.segment===h.planEvidence.start+2 &&
+          h.planEvidence.followUp.outcome==="breakthrough" &&
+          ["direct_cover","flank_cover","same_route"].includes(h.planEvidence.followUp.response) &&
           Array.isArray(h.planEvidence.observations) && h.planEvidence.observations.length===2 && h.planEvidence.observations.every(o=>o==="breakthrough")))
       return {mode:"manual",stage:"evidence_review",key,entry};
   }
@@ -82,7 +87,33 @@ function reviewPlanChoice(item,session) {
   const observations=phases.map(p=>p?.status||"unknown");
   const status=!comparable?"insufficient_evidence":observations.every(o=>o==="breakthrough")?
     "two_breakthroughs":observations.every(o=>o==="turnover")?"two_turnovers":"mixed";
-  return {...item,planEvidence:{status,start,observations,opponent:session.opponent?.id}};
+  // Se én periode forbi det første paret. Et stengt oppspill skal
+  // utløse ny vurdering selv om begge de første forsøkene lyktes.
+  const segment=start+2, next=session.timeline[segment]?.tacticalPhase;
+  const evidence=next?.evidence;
+  const direct=evidence?.leagueDirectResponse, flank=evidence?.leagueFlankCover;
+  const reaction=direct||flank;
+  const observed=reaction?.observedSegments;
+  const samePair=observed?.length===2 && observed[0]===start && observed[1]===start+1;
+  const actors=phases[0]?.evidence?.support;
+  const directCover=direct?.basis==="simulated_league_direct_route_anticipation" &&
+    route==="direct_outlet" && samePair && Array.isArray(actors) && actors.length===3 &&
+    actors.every((a,i)=>valid(a?.playerId) && a.playerId===direct.playerIds?.[i] &&
+      a?.playerId===evidence.support?.[i]?.playerId && a?.roleId===evidence.support?.[i]?.roleId);
+  const flankCover=flank?.basis==="simulated_flank_marking" && samePair &&
+    Array.isArray(actors) && actors.at(-1)?.playerId===flank.targetId &&
+    valid(flank.markerId) && valid(flank.coverId) && flank.markerId!==flank.coverId;
+  const stable=comparable && next?.situation==="high_press_vs_build_up" &&
+    next.planId===item.optionId && next.route===route && evidence?.coordination==="collective" &&
+    evidence.pressIntensity===phases[0].evidence.pressIntensity &&
+    Array.isArray(evidence.support) && evidence.support.length===actors.length && evidence.support.every(a=>valid(a?.playerId)&&valid(a.roleId));
+  const response=!stable?"unknown":directCover?"direct_cover":flankCover?"flank_cover":
+    !reaction && signature(next)===signature(phases[0])?"same_route":"unknown";
+  const outcome=response!=="unknown" && ["breakthrough","turnover"].includes(next.status)
+    ?next.status:"not_comparable";
+  const context=comparable?signature(phases[0]):null;
+  return {...item,planEvidence:{status,start,observations,context,opponent:session.opponent?.id,
+    followUp:{segment,response,outcome}}};
 }
 
 // Resultater knyttes til ferdigspilte perioder. De teller aldri som klikk.
