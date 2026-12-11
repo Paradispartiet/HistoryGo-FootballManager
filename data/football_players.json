@@ -26439,13 +26439,13 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
-          "clubId": "rosenborg",
+          "clubId": "brann",
           "relation": "played_for",
           "status": "squad_profile",
           "source": "belagt"
         },
         {
-          "clubId": "brann",
+          "clubId": "rosenborg",
           "relation": "played_for",
           "status": "squad_profile",
           "source": "belagt"
@@ -40756,6 +40756,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "tromso",
           "relation": "played_for",
           "status": "club_profile",
@@ -40765,12 +40771,6 @@
           "clubId": "ull_kisa",
           "relation": "played_for",
           "status": "elite_career",
-          "source": "belagt"
-        },
-        {
-          "clubId": "brann",
-          "relation": "played_for",
-          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -80471,6 +80471,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "haugesund",
           "relation": "played_for",
           "status": "elite_career",
@@ -80480,12 +80486,6 @@
           "clubId": "start",
           "relation": "played_for",
           "status": "elite_career",
-          "source": "belagt"
-        },
-        {
-          "clubId": "brann",
-          "relation": "played_for",
-          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -89815,15 +89815,15 @@
           "source": "belagt"
         },
         {
-          "clubId": "kongsvinger",
-          "relation": "played_for",
-          "status": "elite_career",
-          "source": "belagt"
-        },
-        {
           "clubId": "brann",
           "relation": "played_for",
           "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
+          "clubId": "kongsvinger",
+          "relation": "played_for",
+          "status": "elite_career",
           "source": "belagt"
         }
       ]
@@ -97126,15 +97126,15 @@
       },
       "clubAffiliations": [
         {
-          "clubId": "haugesund",
-          "relation": "played_for",
-          "status": "club_profile",
-          "source": "belagt"
-        },
-        {
           "clubId": "brann",
           "relation": "played_for",
           "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
+          "clubId": "haugesund",
+          "relation": "played_for",
+          "status": "club_profile",
           "source": "belagt"
         }
       ]
@@ -106756,16 +106756,16 @@
       },
       "clubAffiliations": [
         {
-          "clubId": "moss",
-          "relation": "played_for",
-          "status": "club_profile",
-          "source": "utledet"
-        },
-        {
           "clubId": "brann",
           "relation": "played_for",
           "status": "squad_profile",
           "source": "belagt"
+        },
+        {
+          "clubId": "moss",
+          "relation": "played_for",
+          "status": "club_profile",
+          "source": "utledet"
         }
       ]
     },
@@ -120139,6 +120139,12 @@
           "source": "utledet"
         },
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "hamkam",
           "relation": "played_for",
           "status": "club_profile",
@@ -120148,12 +120154,6 @@
           "clubId": "kjelsas",
           "relation": "played_for",
           "status": "club_profile",
-          "source": "belagt"
-        },
-        {
-          "clubId": "brann",
-          "relation": "played_for",
-          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -121823,15 +121823,15 @@
       },
       "clubAffiliations": [
         {
-          "clubId": "sarpsborg08",
-          "relation": "played_for",
-          "status": "club_icon",
-          "source": "belagt"
-        },
-        {
           "clubId": "brann",
           "relation": "played_for",
           "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
+          "clubId": "sarpsborg08",
+          "relation": "played_for",
+          "status": "club_icon",
           "source": "belagt"
         }
       ]
@@ -136565,6 +136565,12 @@
       },
       "clubAffiliations": [
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "strommen",
           "relation": "played_for",
           "status": "elite_career",
@@ -136574,12 +136580,6 @@
           "clubId": "ull_kisa",
           "relation": "played_for",
           "status": "elite_career",
-          "source": "belagt"
-        },
-        {
-          "clubId": "brann",
-          "relation": "played_for",
-          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -164203,15 +164203,15 @@
       },
       "clubAffiliations": [
         {
-          "clubId": "kjelsas",
-          "relation": "played_for",
-          "status": "elite_career",
-          "source": "belagt"
-        },
-        {
           "clubId": "brann",
           "relation": "played_for",
           "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
+          "clubId": "kjelsas",
+          "relation": "played_for",
+          "status": "elite_career",
           "source": "belagt"
         }
       ]
@@ -173313,15 +173313,15 @@
       },
       "clubAffiliations": [
         {
-          "clubId": "grorud",
-          "relation": "played_for",
-          "status": "elite_career",
-          "source": "belagt"
-        },
-        {
           "clubId": "brann",
           "relation": "played_for",
           "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
+          "clubId": "grorud",
+          "relation": "played_for",
+          "status": "elite_career",
           "source": "belagt"
         }
       ]
