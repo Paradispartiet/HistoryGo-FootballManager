@@ -43672,6 +43672,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "molde",
           "relation": "played_for",
           "status": "club_profile",
@@ -43681,12 +43687,6 @@
           "clubId": "stabak",
           "relation": "academy",
           "status": "academy_export",
-          "source": "belagt"
-        },
-        {
-          "clubId": "bodo_glimt",
-          "relation": "played_for",
-          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -86354,15 +86354,15 @@
       "eraSource": "belagt",
       "clubAffiliations": [
         {
-          "clubId": "odd",
-          "relation": "played_for",
-          "status": "elite_career",
-          "source": "belagt"
-        },
-        {
           "clubId": "bodo_glimt",
           "relation": "played_for",
           "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
+          "clubId": "odd",
+          "relation": "played_for",
+          "status": "elite_career",
           "source": "belagt"
         }
       ]
@@ -134721,6 +134721,12 @@
       },
       "clubAffiliations": [
         {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "egersund",
           "relation": "played_for",
           "status": "elite_career",
@@ -134737,12 +134743,6 @@
           "relation": "played_for",
           "status": "club_legend",
           "source": "utledet"
-        },
-        {
-          "clubId": "bodo_glimt",
-          "relation": "played_for",
-          "status": "squad_profile",
-          "source": "belagt"
         }
       ]
     },
@@ -151221,16 +151221,16 @@
       },
       "clubAffiliations": [
         {
-          "clubId": "jerv",
-          "relation": "played_for",
-          "status": "elite_career",
-          "source": "utledet"
-        },
-        {
           "clubId": "bodo_glimt",
           "relation": "played_for",
           "status": "squad_profile",
           "source": "belagt"
+        },
+        {
+          "clubId": "jerv",
+          "relation": "played_for",
+          "status": "elite_career",
+          "source": "utledet"
         }
       ]
     },

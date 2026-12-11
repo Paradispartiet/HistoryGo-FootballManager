@@ -29,6 +29,7 @@ jobs:
           git diff --stat
           git diff -- data/football_players.json data/football_clubs.json > /tmp/glimt-affiliations.patch
           node scripts/import-bodo-glimt-affiliations.mjs
+          node scripts/sync-club-affiliations.mjs
           git restore data/football_players.json data/football_clubs.json
           git diff --exit-code
       - uses: actions/upload-artifact@v4

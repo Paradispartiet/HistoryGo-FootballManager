@@ -32,6 +32,7 @@ function migrate(playersDoc,clubsDoc){
     const aff=p.clubAffiliations.filter(a=>a.clubId===clubId);
     assert.ok(aff.length<=1,id+" duplicate");
     if(!aff.length){p.clubAffiliations.push({clubId,relation:"played_for",status:"squad_profile",source:"belagt"});added++;}
+    p.clubAffiliations.sort((a,b)=>a.clubId.localeCompare(b.clubId));
   }
   const after=listClubPoolPlayers({clubId,players:data.players});
   assert.equal(after.length,before.length+added);
