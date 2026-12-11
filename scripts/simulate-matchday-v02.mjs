@@ -1,3 +1,8 @@
+import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
+import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
+import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking } from "../src/football-individual-marking.js";
+import { applyMatchMarkingSystem } from "../src/football-matchday-engine.js";
+import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "../src/football-opponent-identity.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "../src/football-manager-choice-register.js";
 // scripts/simulate-matchday-v02.mjs
 //
@@ -981,5 +986,143 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("treningsregister husker bekreftet fokus",choiceDecision(r,event,"level").optionId==="build_up");
   check("treningsregister teller ikke samme kamp to ganger",recordChoice(r,{event,standing:"level",optionId:"build_up",matchId:"m2",eventIndex:0,domain:"training_focus",automatic:true}).history.length===2);
 }
+{
+  const players=readJson("data/football_players.json").players;
+  const legacy=readJson("data/football_formations.json").formations;
+  const profiles=readJson("data/football_league_club_profiles.json").profiles;
+  const fixture={...profiles.find(p=>p.clubId==="rosenborg"),id:"rosenborg",name:"Rosenborg",
+    isClubProfile:true,matchId:"identity-test-fixture",homeAway:"home",round:1};
+  const context={formations:legacy,players};
+  const baseArgs={teamFit:strongFit,formation:getFormationById("classic_442"),tactic,opponent:fixture};
+  const withIdentity=createMatchdaySession({...baseArgs,opponentIdentityContext:context});
+  const withoutIdentity=createMatchdaySession(baseArgs);
+  const identity=readOpponentFixtureIdentity(withIdentity);
+  check("motstanderidentitet: komplett ellever ved avspark",identity?.lineup.length===11);
+  check("motstanderidentitet: eldre sesjoner forblir uten identitet",!readOpponentFixtureIdentity(withoutIdentity));
+  check("motstanderidentitet: overlever JSON/reload",JSON.stringify(readOpponentFixtureIdentity(JSON.parse(JSON.stringify(withIdentity))))===JSON.stringify(identity));
+  check("motstanderidentitet: kampstyrke uendret",JSON.stringify(withIdentity.strengthSnapshot)===JSON.stringify(withoutIdentity.strengthSnapshot));
+  check("motstanderidentitet: kampvalg uendret",JSON.stringify(withIdentity.events)===JSON.stringify(withoutIdentity.events));
+  check("motstanderidentitet: avviser feil fixture",!readOpponentFixtureIdentity({...withIdentity,opponent:{...fixture,matchId:"other"}}));
+  check("motstanderidentitet: avviser duplisert spiller",!readOpponentFixtureIdentity({...withIdentity,opponentIdentity:{...identity,lineup:identity?.lineup.map((p,i)=>i===1?{...p,playerId:identity.lineup[0].playerId}:p)}}));
+  check("motstanderidentitet: avviser spiller på egen benk",!readOpponentFixtureIdentity({...withIdentity,benchSnapshot:[{playerId:identity?.lineup[0].playerId}]}));
+  check("motstanderidentitet: kvalifisering utelatt",!createOpponentFixtureIdentity({...context,opponent:{...fixture,isPlayoff:true}}));
+  check("motstanderidentitet: ukjent formasjon utelatt",!createOpponentFixtureIdentity({...context,opponent:{...fixture,inPossessionShape:"3-5-2"}}));
+  check("motstanderidentitet: ukjent klubb utelatt",!createOpponentFixtureIdentity({...context,opponent:{...fixture,id:"unknown"}}));
+  check("motstanderidentitet: egne spillere ekskludert",!createOpponentFixtureIdentity({...context,opponent:fixture,ownPlayerIds:players.map(p=>p.id)}));
+  const run=session=>{
+    const original=Math.random;
+    let seed=42;
+    try{
+      Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+      // Stabilise session id as it participates in deterministic phase selection.
+      let next={...session,id:"identity-parity-session"};
+      for(let i=0;i<next.events.length+1;i++)next=advanceMatchClock(next);
+      return {session:next,result:finalizeMatchdaySession(next)};
+    }finally{Math.random=original;}
+  };
+  const a=run(withIdentity),b=run(withoutIdentity);
+  check("motstanderidentitet: tidslinjen er uendret",JSON.stringify(a.session.timeline)===JSON.stringify(b.session.timeline));
+  check("motstanderidentitet: sluttresultat uendret",JSON.stringify(a.result.score)===JSON.stringify(b.result.score));
+  check("motstanderidentitet: xG uendret",JSON.stringify(a.result.expectedGoals)===JSON.stringify(b.result.expectedGoals));
+  check("motstanderidentitet: sluttresultat bevarer identiteten",JSON.stringify(a.result.opponentIdentity)===JSON.stringify(identity));
+  check("motstanderidentitet: eldre resultat får ikke påfunnet identitet",!Object.hasOwn(b.result,"opponentIdentity"));
+  // Opponent XI is real catalogue data; own players below are explicit test fixtures only.
+  const ownMarker={playerId:"__test_marker__",name:"Test marker",slotId:"cb",roleId:"stopper",position:"CB"};
+  const ownOther={playerId:"__test_other__",name:"Test other",slotId:"st",roleId:"channel_runner",position:"ST"};
+  const marking={...withIdentity,markingSystem:"man_oriented",lineupSnapshot:[ownMarker,ownOther],benchSnapshot:[]};
+  const options=individualMarkingOptions(marking),target=options.targets.find(p=>p.position==="ST");
+  check("individuell markering: bare aktuelle egne markører",options.markers.length===1&&options.markers[0].playerId===ownMarker.playerId);
+  check("individuell markering: ti utespillere kan være mål",options.targets.length===10&&Boolean(target));
+  const request={markerId:ownMarker.playerId,targetId:target?.playerId};
+  const assigned=applyIndividualMarking(marking,request);
+  check("individuell markering: eksplisitt valg lagres",activeIndividualMarking(assigned)?.target.playerId===target?.playerId&&Boolean(target));
+  check("individuell markering: opprinnelig sesjon er uendret",!Object.hasOwn(marking,"individualMarking"));
+  check("individuell markering: samme valg er idempotent",applyIndividualMarking(assigned,request)===assigned);
+  check("individuell markering: reload bevarer oppgaven",Boolean(activeIndividualMarking(JSON.parse(JSON.stringify(assigned)))));
+  check("individuell markering: avviser ukjent motspiller",applyIndividualMarking(marking,{...request,targetId:"unknown"})===marking);
+  check("individuell markering: avviser spiss som markør",applyIndividualMarking(marking,{...request,markerId:ownOther.playerId})===marking);
+  check("individuell markering: avviser keeper som mål",applyIndividualMarking(marking,{...request,targetId:identity?.lineup.find(p=>p.position==="GK")?.playerId})===marking);
+  check("individuell markering: avviser soneforsvar",individualMarkingOptions({...marking,markingSystem:"zonal"}).markers.length===0);
+  check("individuell markering: systembytte fjerner oppgave",!Object.hasOwn(applyMatchMarkingSystem(assigned,"zonal"),"individualMarking"));
+  check("individuell markering: markør ut av banen fjerner oppgave",!Object.hasOwn(discardInvalidIndividualMarking({...assigned,lineupSnapshot:[ownOther]}),"individualMarking"));
+  check("individuell markering: ny rolle fjerner oppgave",!activeIndividualMarking({...assigned,lineupSnapshot:[{...ownMarker,roleId:"libero"},ownOther]}));
+  check("individuell markering: nytt planvalg fjerner oppgave",!activeIndividualMarking({...assigned,activePlanSnapshot:{id:"different"}}));
+  check("individuell markering: annen kamp avviser oppgave",!activeIndividualMarking({...assigned,opponent:{...fixture,matchId:"different"}}));
+  check("individuell markering: avsluttet kamp avviser oppgave",!activeIndividualMarking({...assigned,phase:"resolved"}));
+  check("individuell markering: eksplisitt nullstilling",!Object.hasOwn(applyIndividualMarking(assigned,{clear:true}),"individualMarking"));
+  check("individuell markering: uten identitet ingen alternativer",individualMarkingOptions(withoutIdentity).targets.length===0);
+  // Controlled own-role fixtures; names/positions of opponent XI come from the
+  // real catalogue. Model hypothesis, not observed individual performance.
+  const entry=(id,position,roleId,matchScore,skills=[])=>({playerId:id,name:id,slotId:id,
+    position,roleId,matchScore,matchFitKnown:true,sourcedDefensiveReactionSkills:skills});
+  const defenders=[
+    entry("pilot_cb_high","CB","stopper",80,["marking"]),
+    entry("pilot_cb_low","CB","stopper",60,["marking"]),
+    entry("pilot_dm","DM","balancing_six",70),
+    entry("pilot_lb","LB","support_fullback",70),
+    entry("pilot_rb","RB","support_fullback",70)
+  ];
+  const others=["GK","CM","CM","LW","RW","ST"].map((pos,i)=>entry("pilot_other_"+i,pos,"fixture_role",70));
+  const pilot={...withIdentity,markingSystem:"man_oriented",lineupSnapshot:[...defenders,...others],
+    benchSnapshot:[],activePlanSnapshot:{id:tactic.id,defensiveLine:"medium"},
+    teamFitSnapshot:{tacticalProfile:{balanceScore:70,restDefenseScore:70}}};
+  const choose=(markerId,targetId=target?.playerId)=>applyIndividualMarking(pilot,{markerId,targetId});
+  const high=choose("pilot_cb_high"),low=choose("pilot_cb_low");
+  const phase=(session,roll=.01)=>{let draws=0;const result=resolveOpponentRunSequence(session,{rng:()=>{draws++;return roll;}});
+    return {result,draws};};
+  const original=phase(pilot),h=phase(high),l=phase(low);
+  const eh=h.result?.evidence?.runMarking?.individualMarking,el=l.result?.evidence?.runMarking?.individualMarking;
+  check("individuell markering V4: navngitt spiss aktiverer eksisterende fase",Boolean(eh&&el&&eh.targetId===target?.playerId));
+  check("individuell markering V4: svakere markør gir større ubalanse",Boolean(eh&&el&&el.probability>eh.probability));
+  check("individuell markering V4: samme fem forsvarere fordeles",Boolean(eh&&eh.coverIds.length===4&&new Set([eh.markerId,...eh.coverIds]).size===5));
+  check("individuell markering V4: eksisterende risiko erstattes, ikke stables",Boolean(el&&Math.abs(el.probability-Math.min(.82,l.result.evidence.runMarking.baseline+el.penalty))<1e-9&&el.penalty<=.06));
+  check("individuell markering V4: ett tilfeldig trekk",original.draws===1&&h.draws===1&&l.draws===1);
+  check("individuell markering V4: kontrast kan endre faktisk gjennombrudd",Boolean(eh&&el&&phase(high,(eh.probability+el.probability)/2).result?.status==="contained"&&phase(low,(eh.probability+el.probability)/2).result?.status==="breakthrough"));
+  const wingTarget=identity?.lineup.find(p=>p.position==="LW");
+  check("individuell markering V4: annet mål endrer ikke denne fasen",JSON.stringify(phase(choose("pilot_cb_low",wingTarget?.playerId)))===JSON.stringify(original));
+  check("individuell markering V4: annen egen rolle endrer ikke denne fasen",JSON.stringify(phase(choose("pilot_dm")))===JSON.stringify(original));
+  const unverified={...pilot,lineupSnapshot:pilot.lineupSnapshot.map(p=>p.playerId==="pilot_cb_low"?{...p,sourcedDefensiveReactionSkills:[]}:p)};
+  check("individuell markering V4: ukjent markeringsferdighet gir ingen effekt",
+    JSON.stringify(phase(applyIndividualMarking(unverified,{markerId:"pilot_cb_low",targetId:target?.playerId})))===JSON.stringify(phase(unverified)));
+  check("individuell markering V4: soneforsvar får ingen individuell effekt",
+    JSON.stringify(phase({...low,markingSystem:"zonal"}))===JSON.stringify(phase({...pilot,markingSystem:"zonal"})));
+  check("individuell markering V4: utløpt oppgave gir ingen effekt",
+    JSON.stringify(phase({...low,opponent:{...fixture,matchId:"other"}}))===JSON.stringify(phase({...pilot,opponent:{...fixture,matchId:"other"}})));
+  check("individuell markering V4: gjenopptak gir samme fase",JSON.stringify(phase(JSON.parse(JSON.stringify(low))))===JSON.stringify(l));
+  const pref=individualMarkingChoiceEvent(pilot,-1);
+  const id="pilot_cb_high",other="pilot_cb_low";
+  const staged=stageIndividualMarkingChoice(pilot,null,-1,"level",id);
+  check("individuell markering V5: to relevante alternativer",pref?.options.length===2&&pref.targetId===target?.playerId);
+  check("individuell markering V5: eksplisitt oppgave før avspark",activeIndividualMarking(staged)?.marker.playerId===id&&Boolean(staged.managerIndividualMarkingPreference));
+  const revised=stageIndividualMarkingChoice(staged,null,-1,"level",other);
+  const committed=commitIndividualMarkingChoice(JSON.parse(JSON.stringify(revised)),null,-1,"level");
+  check("individuell markering V5: siste eksplisitte valg registreres ved avspark",committed.register?.history.length===1&&committed.register.history[0].optionId===other);
+  check("individuell markering V5: avspark fjerner ventende registrering",!Object.hasOwn(committed.session,"managerIndividualMarkingPreference"));
+  check("individuell markering V5: ny avsparkregistrering dupliseres ikke",commitIndividualMarkingChoice(revised,committed.register,-1,"level").register.history.length===1);
+  check("individuell markering V5: avbrutt oppgave registreres ikke",!commitIndividualMarkingChoice(applyIndividualMarking(staged,{clear:true}),null,-1,"level").register);
+  check("individuell markering V5: feil kampfase registreres ikke",!commitIndividualMarkingChoice(staged,null,0,"level").register);
+  check("individuell markering V5: ny kampplan avviser ventende valg",!commitIndividualMarkingChoice({...staged,activePlanSnapshot:{...pilot.activePlanSnapshot,id:"changed"}},null,-1,"level").register);
+  let learned=recordChoice(null,{event:pref,standing:"level",optionId:id,matchId:"past-1",eventIndex:0,domain:"individual_marking:kickoff"});
+  learned=recordChoice(learned,{event:pref,standing:"level",optionId:id,matchId:"past-2",eventIndex:0,domain:"individual_marking:kickoff"});
+  const action=choiceDecision(learned,pref,"level");
+  check("individuell markering V5: innlært valg påfører ingen oppgave av seg selv",action.mode==="automatic"&&!activeIndividualMarking(pilot));
+  check("individuell markering V5: feil gjenbruksnøkkel avvises",stageIndividualMarkingChoice(pilot,learned,-1,"level",id,"wrong")===pilot);
+  check("individuell markering V5: avslått læring avviser gjenbruk",stageIndividualMarkingChoice(pilot,{...learned,enabled:false},-1,"level",id,action.key)===pilot);
+  const reused=stageIndividualMarkingChoice(pilot,learned,-1,"level",id,action.key);
+  const used=commitIndividualMarkingChoice(reused,learned,-1,"level");
+  check("individuell markering V5: bekreftet gjenbruk registreres én gang",used.register.history.length===3&&used.register.history.at(-1).source==="automatic");
+  const paused={...pilot,phase:"event_1"};
+  const pausePref=individualMarkingChoiceEvent(paused,0);
+  check("individuell markering V5: avspark og managerpause har separate nøkler",Boolean(pausePref&&pausePref.id!==pref?.id));
+  const pauseStage=stageIndividualMarkingChoice(paused,committed.register,0,"behind",id);
+  check("individuell markering V5: managerpause har separat historikk",commitIndividualMarkingChoice(pauseStage,committed.register,0,"behind").register.history.length===2);
+  check("individuell markering V5: feil stilling avviser registrering",commitIndividualMarkingChoice(pauseStage,committed.register,0,"level").register.history.length===1);
+  check("individuell markering V5: manglende ferdighetsbelegg skjuler tilbudet",!individualMarkingChoiceEvent(unverified,-1));
+  check("individuell markering V5: soneforsvar skjuler tilbudet",!individualMarkingChoiceEvent({...pilot,markingSystem:"zonal"},-1));
+  check("individuell markering V5: annen motstanderfase skjuler tilbudet",!individualMarkingChoiceEvent({...pilot,opponent:{...fixture,tacticalBehaviour:{}}},-1));
+
+
+}
+
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
 process.exit(failures === 0 ? 0 : 1);
