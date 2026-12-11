@@ -264,9 +264,52 @@ const allEffects=plan.flatMap(p=>p.claimEffects);
 const productionConflicts=plan.filter(p=>p.requiresPostSourceAddition).map(p=>({id:p.id,missing:p.productionMissingStrengths,missingPrior:p.productionMissingPriorStrengths,missingProvenance:p.productionMissingClaimProvenance}));
 const scaleDiagnostic={baseline:before.scaling,dynamic:result.scaling,unrelatedPlayerChanges:{dynamic:changedOther.length,fixed:fixedScaleChangedOther.length,classBandOnly:bandOnlyChangedOther.length,percentilesOnly:percentileOnlyChangedOther.length},unrelatedAttributeChanges:driftCounts,examples:driftExamples};
 const positionSummary={researchProfiles:BRANN_POSITION_EVIDENCE.length,withSupportedPositions:BRANN_POSITION_EVIDENCE.filter(r=>r.supported.length).length,conditionalOnly:BRANN_POSITION_EVIDENCE.filter(r=>!r.supported.length).map(r=>r.id),supportedRolePositionPairs:plan.flatMap(r=>r.clubRoleHypotheses).filter(r=>r.evidence==="supported_research").length,conditionalRolePositionPairs:plan.flatMap(r=>r.clubRoleHypotheses).filter(r=>r.evidence==="conditional_research").length,excludedInheritedRoles:plan.reduce((n,r)=>n+r.excludedInheritedRoles.length,0),canonicalChanges:0,publicationAllowed:false};
+// Formation rehearsal only: no current eligibility or lineup recommendation.
+// One player per slot; maximize coverage, then minimize conditional positions,
+// then maximize role fit. DP over the 11 slots avoids greedy duplicate picks.
+function previewFormation(slots,includeConditional){
+  const options=plan.filter(p=>p.clubPositionEvidence.rosterStatus==="club_listed").map(p=>({
+    id:p.id, roles:p.clubRoleHypotheses.filter(r=>r.after!==null&&(includeConditional||r.evidence==="supported_research"))
+  }));
+  const better=(a,b)=>!b||a.conditional<b.conditional||(a.conditional===b.conditional&&a.fit>b.fit);
+  let dp=new Map([[0,{conditional:0,fit:0,picks:[]}]]);
+  for(const p of options){
+    const next=new Map(dp);
+    for(const [mask,entry] of dp)for(let i=0;i<slots.length;i++){
+      if(mask&(1<<i))continue;
+      for(const role of p.roles.filter(r=>r.position===slots[i])){
+        const candidate={conditional:entry.conditional+(role.evidence==="conditional_research"?1:0),fit:entry.fit+role.after,picks:[...entry.picks,{slot:i,position:slots[i],playerId:p.id,roleId:role.roleId,evidence:role.evidence,fit:role.after}]};
+        const key=mask|(1<<i);
+        if(better(candidate,next.get(key)))next.set(key,candidate);
+      }
+    }
+    dp=next;
+  }
+  const filled=mask=>mask.toString(2).replace(/0/g,"").length;
+  const best=[...dp.entries()].sort((a,b)=>filled(b[0])-filled(a[0])||a[1].conditional-b[1].conditional||b[1].fit-a[1].fit)[0];
+  const picks=best[1].picks.sort((a,b)=>a.slot-b.slot);
+  assert.equal(new Set(picks.map(p=>p.playerId)).size,picks.length);
+  assert.equal(new Set(picks.map(p=>p.slot)).size,picks.length);
+  for(const p of picks){
+    assert.equal(classifyBrannRolePosition(p.playerId,roleById.get(p.roleId),p.position),p.evidence);
+    assert.ok(includeConditional||p.evidence==="supported_research");
+  }
+  return {filled:picks.length,conditional:best[1].conditional,unfilled:slots.map((position,slot)=>({position,slot})).filter(s=>!picks.some(p=>p.slot===s.slot)),picks,publicationAllowed:false};
+}
+const formationFixtures=[
+  ["4-3-3",["GK","LB","CB","CB","RB","DM","CM","CM","LW","ST","RW"]],
+  ["4-2-3-1",["GK","LB","CB","CB","RB","DM","DM","LW","AM","RW","ST"]],
+  ["4-4-2",["GK","LB","CB","CB","RB","LW","CM","CM","RW","ST","ST"]]
+].map(([formation,slots])=>{
+  const strict=previewFormation(slots,false),conditional=previewFormation(slots,true);
+  assert.ok(conditional.filled>=strict.filled);
+  assert.equal(strict.conditional,0);
+  assert.deepEqual(previewFormation(slots,true),conditional,"non-deterministic lineup");
+  return {formation,strict,conditional};
+});
 const levelSummary={hypothetical:true,players:plan.length,profiles:plan.length*3,attributeCalculations:plan.length*3*catalogue.attributes.length,roleScenarios:plan.reduce((n,r)=>n+r.levelSensitivity.roleScenarios.length*3,0),approvedIndividualRatings:0};
 const summary={qualitativeClaims:allEffects.length,alreadySourced:allEffects.filter(e=>e.alreadySourced).length,positiveDirectDeltas:allEffects.filter(e=>e.delta>0).length,zeroDirectDeltas:allEffects.filter(e=>e.delta===0).length,profilesWithChangedAttributes:plan.filter(p=>p.changedAttributesAtFixedScale>0).length,profilesWithRoleFitChange:plan.filter(p=>p.roleEffects.some(r=>r.delta!==0)).length,independentlyVerifiedNumericRatings:0,globalScalingChanged:effectiveScalingChanged};
-console.log(JSON.stringify({traitImpact:summary,positionSummary,levelSummary,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
+console.log(JSON.stringify({traitImpact:summary,positionSummary,levelSummary,formationFixtures,scaleDiagnostic,safePreview:{unrelatedProfilesChanged:safeChangedOther.length,sourceConflicts:safeConflicts,repeatDeterministic:true,rawInputsUnchanged:true,profiles:plan.length,publicationAllowed:false},mode:"read-only post-source preview, NOT production import",productionConflicts,productionImportReady:false,canonicalWrites:0,roster:plan.length,newIdentities:plan.filter(p=>p.action==="new").length,affiliationAdds:plan.filter(p=>p.action==="add_affiliation").length,poolBefore:club.playerPoolSize,poolAfter:pool().length,numericProfiles:plan.length,withEffectiveStrengths:plan.filter(p=>p.trialStrengths.length).length,derivedWeaknessProfiles:plan.filter(p=>p.derivedWeaknessCount>0).length,unrelatedNumericChangeCount:changedOther.length,publicationBlocked:true,plan},null,2));
 assert.equal(fixedScaleChangedOther.length,0,"even a fixed calibration changes unrelated player attributes");
 assert.equal(safeChangedOther.length,0,"preview API changes unrelated profiles");
 assert.equal(safeConflicts.length,0,"preview API loses source claims");
