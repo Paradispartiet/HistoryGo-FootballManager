@@ -141,3 +141,10 @@ I aktiv liga sammenlignes den autoritative spillerpoolen og den valgte troppen m
 | Troppen oppfyller minimum igjen etter tidligere varsel | Oppfølging |
 
 Nye spillerfunn begrenses til én rapport per to spilluker. Funn som undertrykkes av sperren blir ikke ettersendt automatisk. Samme navn oppdages ikke på nytt når det returnerer til poolen. Gjentatte endringer i troppsdekningen har to ukers sperre; umiddelbar omgjøring gir ingen returmail. Vanlige troppsbytter er stille. Ingen av disse meldingene endrer troppen eller krever svar. Faktiske speideroppdrag eller kontraktsforhandlinger krever egne registrerte hendelser før mail kan opprettes.
+
+
+### Trenerstab og gjennomførte treningsmilepæler
+
+En faktisk ny stabsansettelse i aktiv liga gir én administrativ bekreftelse. Det sendes ikke mail bare fordi en trener blir tilgjengelig, og ingen kontraktsvilkår eller nye mekaniske effekter konstrueres.
+
+Ved oppgjør av en fullført individuell treningsuke sammenlignes de faktiske før- og etterverdiene i rollefortrolighets- og svakhetsmotoren. Rollefortrolighet kan gi rapport når den passerer 55 eller 80. Målrettet svakhetsarbeid kan gi rapport ved 50 eller 80. Flere slike milepæler samme uke samles i én mail. De samme milepælene per spiller og mål gjentas ikke ved senere tilbakegang og ny passering. En planlagt økt, liten fremgang, uendret tilstand eller manglende spiller-/måldata gir ingen mail. Mailene har lav prioritet, krever ikke svar og endrer ingen sportslige verdier. En separat treningsmotor er ikke innført.
