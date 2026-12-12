@@ -1,0 +1,35 @@
+name: Brann contract affiliation preview
+on:
+  push:
+    branches: [research/brann-final-class-review-2026-12-12]
+    paths: ['.github/workflows/brann-contract-affiliation-preview.yml']
+permissions:
+  contents: write
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/research/brann-final-class-review-2026-12-12'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/brann-final-class-review-2026-12-12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and stage contract affiliation
+        run: node scripts/stage-brann-contract-affiliation.mjs --write
+      - name: Validate complete catalog and compatibility
+        run: |
+          node scripts/stage-brann-contract-affiliation.mjs
+          node scripts/sync-club-affiliations.mjs
+          node scripts/simulate-player-attributes.mjs
+          node scripts/simulate-club-squad.mjs
+          git diff --check
+          test "$(git diff --name-only)" = "data/football_players.json"
+      - name: Commit verified preview data only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/football_players.json
+          git commit -m "Distinguish Tronstad contract affiliation from senior appearances in Brann preview"
+          git push origin HEAD:refs/heads/research/brann-final-class-review-2026-12-12
