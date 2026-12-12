@@ -265,6 +265,8 @@ import {
   normalizeInboxState,
   integrateInboxThreads,
   recordStaffTrainingMail,
+  buildMailboxIndex,
+  filterMailboxIndex,
   applyInboxChoice,
   archiveInboxThread,
   markInboxThreadRead,
@@ -16157,7 +16159,7 @@ function createMessageCard(message, isEmpty = false) {
 // Bygg svarvalg-blokk for én melding. Returnerer null hvis meldingen ikke har
 // valg. Hvis et svar allerede er valgt, vises en responsblokk; ellers vises
 // knapper. Bruker kun createElement/textContent – aldri innerHTML.
-function createInboxChoiceBlock(message) {
+function createInboxChoiceBlock(message, { readOnly = false } = {}) {
   const messageId = message?.id;
   if (typeof messageId !== "string") {
     return null;
@@ -16200,7 +16202,7 @@ function createInboxChoiceBlock(message) {
     }
 
     container.append(response);
-  } else {
+  } else if (!readOnly) {
     choices.forEach((choice) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -16699,7 +16701,7 @@ function createInboxEventThreadCard(thread, options = {}) {
   }
 
   // Resultat etter valg (resolved) eller valgknapper (unread/read).
-  if (thread.status === "resolved") {
+  if (thread.resolvedChoiceId) {
     const chosen = thread.choices.find((choice) => choice.id === thread.resolvedChoiceId);
     if (chosen) {
       const response = document.createElement("div");
@@ -16801,7 +16803,121 @@ function appendInboxCandidate(container, candidate, { open = false, showReadButt
   container.append(createInboxThreadCard(candidate.payload, { open, showReadButton }));
 }
 
+// Mailbox 5.0: list and reader share one read-only index; search never changes game state.
+let mailboxView = { scope: "", folder: "inbox", query: "", selected: null, mobileReader: false, limit: 50 };
+function renderLeagueMailbox() {
+  const list = elements.inboxQueueList, reader = elements.inboxThreadList;
+  const panel = document.querySelector("#inboxMailboxToolbar");
+  if (!list || !reader || !panel) return false;
+  const scope = [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason?.managerClubId || ""].join(":");
+  if (mailboxView.scope !== scope) mailboxView = { scope, folder:"inbox", query:"", selected:null, mobileReader:false, limit:50 };
+  const inbox = getInboxState();
+  const activeMessages = getActiveInboxMessages();
+  syncDeliveredInboxMessages(activeMessages);
+  const activeIds = new Set(activeMessages.map(m=>m.id));
+  const groups = groupInboxMessagesByThread(getAllRuntimeInboxMessages().filter(m=>state.deliveredInboxMessageIds.has(m.id)));
+  const staticById = new Map(groups.map(g=>[getThreadGroupId(g),g]));
+  const rows = buildMailboxIndex(inbox,groups.map(g=>{
+    const active = g.messages.filter(m=>activeIds.has(m.id));
+    return {id:getThreadGroupId(g),sender:g.sender?.name||g.latestMessage?.from||"Klubbkontoret",
+      subject:g.thread?.subject||g.latestMessage?.title||"Melding",preview:g.latestMessage?.title||"",
+      unread:g.unreadMessages.length,pending:active.filter(m=>getChoicesForMessage(m.id).length&&!getSelectedChoiceForMessage(m.id)).length,
+      archived:false,messageIds:g.messages.map(m=>m.id),searchText:g.messages.map(m=>[m.title,m.body].join(" ")).join(" ")};
+  }));
+  const messages = new Map(inbox.threads.map(t=>[t.id,t]));
+  const visible = filterMailboxIndex(rows,mailboxView.folder,mailboxView.query);
+  const selected = rows.find(r=>r.id===mailboxView.selected)||null;
+  const unread=rows.filter(r=>!r.archived&&r.unread).length;
+  const pending=rows.filter(r=>!r.archived&&r.pending).length;
+  const activeEvents=inbox.threads.filter(t=>t.status!=="archived"&&t.status!=="resolved"&&(t.status==="unread"||t.choices.length));
+  updateInboxSignalGate({visibleEventActive:activeEvents,visibleActiveThreads:getActiveInboxThreads()});
+  if(elements.inboxSignalUnread) elements.inboxSignalUnread.textContent=String(unread);
+  if(elements.inboxSignalReplies) elements.inboxSignalReplies.textContent=String(pending);
+  if(elements.inboxPulseCount) elements.inboxPulseCount.textContent=String(unread);
+  if(elements.inboxSignalStatus) elements.inboxSignalStatus.textContent=pending?"Det finnes saker som kan besvares.":"Ingen beslutning venter.";
+  panel.hidden=false;
+  const input=panel.querySelector("input");
+  if(input.value!==mailboxView.query) input.value=mailboxView.query;
+  input.oninput=()=>{mailboxView.query=input.value;mailboxView.limit=50;mailboxView.mobileReader=false;renderLeagueMailbox();};
+  panel.querySelectorAll("[data-mail-folder]").forEach(button=>{
+    const folder=button.dataset.mailFolder;
+    button.setAttribute("aria-pressed",String(folder===mailboxView.folder));
+    const count=folder==="unread"?unread:folder==="reply"?pending:rows.filter(r=>folder==="archive"?r.archived:folder==="inbox"?!r.archived:true).length;
+    button.textContent=button.dataset.label+" ("+count+")";
+    button.onclick=()=>{mailboxView.folder=folder;mailboxView.limit=50;mailboxView.mobileReader=false;mailboxView.selected=null;renderLeagueMailbox();};
+  });
+  const layout=list.closest(".inbox-command-layout");
+  if(layout) layout.dataset.mobileReader=String(mailboxView.mobileReader);
+  const back=document.querySelector("#inboxMailboxBack");
+  if(back) back.onclick=()=>{mailboxView.mobileReader=false;renderLeagueMailbox();list.querySelector("[aria-current=true]")?.focus();};
+  list.replaceChildren();
+  const selectRow=row=>{
+    mailboxView.selected=row.id;
+    mailboxView.mobileReader=true;
+    if(row.kind==="event"){
+      let next=getInboxState();
+      for(const id of row.messageIds) if(messages.get(id)?.status==="unread") next=markInboxThreadRead(next,id);
+      if(state.teamMerits){state.teamMerits.inbox=next;saveTeamMerits();}
+    } else {
+      const group=staticById.get(row.id.slice(7));
+      for(const message of group?.unreadMessages||[]) state.readInboxMessageIds.add(message.id);
+      saveReadInboxMessageIds();
+    }
+    renderLeagueMailbox();
+    reader.querySelector("h3")?.focus();
+  };
+  for(const row of visible.slice(0,mailboxView.limit)){
+    const button=document.createElement("button");
+    button.type="button";button.className="fm-mail-row";
+    button.dataset.unread=String(Boolean(row.unread));
+    button.setAttribute("aria-current",String(row.id===selected?.id));
+    const top=document.createElement("span");top.className="fm-mail-row-meta";
+    const sender=document.createElement("strong");sender.textContent=row.sender;
+    const date=document.createElement("span");date.textContent=row.week?"Uke "+row.week+(row.day?" · "+["","Man","Tir","Ons","Tor","Fre","Lør","Søn"][row.day]:""):"";
+    top.append(sender,date);
+    const subject=document.createElement("span");subject.className="fm-mail-subject";subject.textContent=row.subject;
+    const meta=document.createElement("span");meta.className="fm-mail-row-preview";
+    meta.textContent=[row.pending?"Krever svar":"",row.messageIds.length>1?row.messageIds.length+" meldinger":"",row.preview].filter(Boolean).join(" · ");
+    button.append(top,subject,meta);button.onclick=()=>selectRow(row);list.append(button);
+  }
+  if(!visible.length){const empty=document.createElement("p");empty.className="fm-mail-empty";empty.textContent=mailboxView.query?"Ingen meldinger matcher søket.":"Ingen meldinger i denne mappen.";list.append(empty);}
+  if(visible.length>mailboxView.limit){const more=document.createElement("button");more.type="button";more.textContent="Vis flere meldinger";more.onclick=()=>{mailboxView.limit+=50;renderLeagueMailbox();};list.append(more);}
+  if(elements.inboxQueuePanel) elements.inboxQueuePanel.hidden=false;
+  if(elements.inboxQueueCount) elements.inboxQueueCount.textContent=String(visible.length);
+  reader.replaceChildren();
+  if(elements.inboxFocusTitle) elements.inboxFocusTitle.textContent=selected?.subject||"Velg en melding";
+  if(elements.inboxFocusStatus) elements.inboxFocusStatus.textContent=selected?(selected.pending?"Krever svar":"Til informasjon"):"";
+  if(!selected){const empty=document.createElement("p");empty.className="fm-mail-empty";empty.textContent="Velg en melding i listen for å lese korrespondansen.";reader.append(empty);}
+  else if(selected.kind==="event"){
+    for(const id of selected.messageIds){
+      const message=messages.get(id);if(!message)continue;
+      const card=createInboxEventThreadCard(message,{open:true,archived:message.status==="archived"});
+      const toggle=card.querySelector(".inbox-thread-toggle");
+      if(toggle){const header=document.createElement("div");header.className="fm-mail-message-head";header.append(...toggle.childNodes);toggle.replaceWith(header);}
+      card.querySelector("h3")?.setAttribute("tabindex","-1");
+      reader.append(card);
+    }
+  } else {
+    const group=staticById.get(selected.id.slice(7));
+    for(const message of group?.messages||[]){
+      const card=createMessageCard(message);
+      const choices=createInboxChoiceBlock(message,{readOnly:!activeIds.has(message.id)});
+      if(choices?.childNodes.length)card.append(choices);
+      card.querySelector("h3")?.setAttribute("tabindex","-1");reader.append(card);
+    }
+  }
+  // The historical modal is kept for existing navigation, without duplicate active rows.
+  if(elements.inboxThreadArchive){
+    elements.inboxThreadArchive.replaceChildren();
+    const note=document.createElement("p");note.textContent="Alle leverte meldinger finnes i innboksen. Bruk mappen Arkiv for arkiverte samtaler.";elements.inboxThreadArchive.append(note);
+  }
+  return true;
+}
+
 function renderInboxThreads() {
+  if (isLeagueModeActive() && renderLeagueMailbox()) return;
+  const toolbar = document.querySelector("#inboxMailboxToolbar");
+  if (toolbar) toolbar.hidden = true;
   const focusContainer = elements.inboxThreadList;
   const queueContainer = elements.inboxQueueList;
   const archiveContainer = elements.inboxThreadArchive;
