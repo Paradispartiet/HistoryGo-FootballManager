@@ -24,8 +24,10 @@
       "playerId": "erik_hoftun",
       "name": "Erik Hoftun",
       "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "reason": "NFF dokumenterer 53 Glimt-kamper, 13 på øverste nivå. Rosenborg-meritter kvalifiserer ikke automatisk i Glimt.",
+      "sources": [
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3791018"
+      ]
     },
     {
       "playerId": "harald_brattbakk",
@@ -108,29 +110,45 @@
       "playerId": "stefan_johansen",
       "name": "Stefan Johansen",
       "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "reason": "SNL plasserer det store gjennombruddet i Strømsgodset. Glimt-spesifikk betydning må dokumenteres.",
+      "sources": [
+        "https://snl.no/Stefan_Johansen"
+      ]
     },
     {
       "playerId": "jan_derek_sorensen",
       "name": "Jan-Derek Sørensen",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "Fremhevet blant klubbens kjente spillere i SNL og scoret i begge europacupkampene mot Beitar Jerusalem 1996.",
+      "sources": [
+        "https://snl.no/Bod%C3%B8/Glimt",
+        "https://www.glimt.no/om-klubben/historie/bodo-glimt-i-europa/statistikk-i-europa"
+      ],
+      "category": "historical_key_player",
+      "period": "1996"
     },
     {
       "playerId": "bengt_saeternes",
       "name": "Bengt Sæternes",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "Ledet toppscorerlisten ved salget sommeren 2002 og endte på tredjeplass tross bare en halv sesong.",
+      "sources": [
+        "https://www.glimt.no/nyheter/fra-bodo-til-utlandet"
+      ],
+      "category": "elite_player",
+      "period": "2002"
     },
     {
       "playerId": "mini_jakobsen",
       "name": "Jahn Ivar «Mini» Jakobsen",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "SNL fremhever betydningen i Glimts opprykk 1986 og nedgangen etter avgangen; senere 65 landskamper.",
+      "sources": [
+        "https://snl.no/Bod%C3%B8/Glimt",
+        "https://snl.no/Jahn_Ivar_Jakobsen"
+      ],
+      "category": "elite_player",
+      "period": "1984–1987"
     },
     {
       "playerId": "arne_hanssen",
@@ -146,9 +164,14 @@
     {
       "playerId": "terje_morkved",
       "name": "Terje Mørkved",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "Fremhevet i klubbhistorien og SNL; startet cupfinalen 1975 og spilte finalen 1977.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://snl.no/Bod%C3%B8/Glimt"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977"
     },
     {
       "playerId": "orjan_berg",
@@ -176,11 +199,15 @@
     {
       "playerId": "trond_sollied",
       "name": "Trond Sollied",
-      "decision": "needs_review",
-      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "decision": "qualifies_in_review",
+      "reason": "Spillende trener og stopper ved cupgull og seriesølv; fem tidligere seriemesterskap som spiller.",
       "sources": [
-        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
-      ]
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://snl.no/Trond_Johan_Sollied",
+        "https://snl.no/Bod%C3%B8/Glimt"
+      ],
+      "category": "historical_key_player",
+      "period": "1993"
     },
     {
       "playerId": "tom_kare_staurvik",
@@ -458,18 +485,25 @@
     {
       "playerId": "sturla_solhaug",
       "name": "Sturla Solhaug",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "Scoret åpningsmålet i klubbens første nasjonale cupfinaleseier.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://www.glimt.no/om-klubben/historie/bodo-glimt-superlag"
+      ],
+      "category": "historical_key_player",
+      "period": "1975"
     },
     {
       "playerId": "jacob_klette",
       "name": "Jacob Klette",
-      "decision": "needs_review",
-      "reason": "Hedret av klubben, også for innsats etter spillerkarrieren; sportslig betydning må dokumenteres separat.",
+      "decision": "qualifies_in_review",
+      "reason": "Startet begge cupfinalene i klubbens gjennombruddsepoke.",
       "sources": [
-        "https://www.glimt.no/nyheter/sju-klubblegender-mottok-aeresmedlemsskap"
-      ]
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977"
     },
     {
       "playerId": "kasper_junker",
@@ -629,27 +663,38 @@
     {
       "playerId": "ruben_imingen",
       "name": "Ruben Imingen",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "Elleve år i klubben, kaptein ved tilbakekomsten til Eliteserien 2014 og uttak til U21-landslaget.",
+      "sources": [
+        "https://www.glimt.no/nyheter/ruben-takker-for-seg",
+        "https://www.glimt.no/nyheter/4-3-3-rubens-drom"
+      ],
+      "category": "historical_key_player",
+      "period": "2005–2016"
     },
     {
       "playerId": "rohnny_westad",
       "name": "Rohnny Westad",
-      "decision": "needs_review",
-      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "decision": "qualifies_in_review",
+      "reason": "Startet i cupfinaleseieren 1993 og har 145 registrerte Glimt-kamper på øverste nivå.",
       "sources": [
-        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
-      ]
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3729796"
+      ],
+      "category": "historical_key_player",
+      "period": "1993–2001"
     },
     {
       "playerId": "charles_berstad",
       "name": "Charles Berstad",
-      "decision": "needs_review",
-      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "decision": "qualifies_in_review",
+      "reason": "Startet som stopper i cupfinaleseieren og scoret i europacupseieren mot Olimpia Riga 1994.",
       "sources": [
-        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
-      ]
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://www.glimt.no/om-klubben/historie/bodo-glimt-i-europa/statistikk-i-europa"
+      ],
+      "category": "historical_key_player",
+      "period": "1993–1994"
     },
     {
       "playerId": "andreas_evjen",
@@ -708,9 +753,14 @@
     {
       "playerId": "jon_arne_abrahamsen",
       "name": "Jon Arne Abrahamsen",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "Førstekeeper i begge cupfinaler på 1970-tallet, tre A-landskamper og omtalt som legende i klubbintervju.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://www.glimt.no/nyheter/luke-22-jonas-kolstad"
+      ],
+      "category": "club_legend",
+      "period": "1975–1980"
     },
     {
       "playerId": "tor_eriksen",
@@ -740,23 +790,35 @@
     {
       "playerId": "trond_tidemann",
       "name": "Trond Tidemann",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "Startet på høyreback i cupgullet 1975 og deltok i finalen 1977.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977"
     },
     {
       "playerId": "arild_olsen",
       "name": "Arild Olsen",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "Startet på midtbanen i begge historiske cupfinaler.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977"
     },
     {
       "playerId": "ove_andreassen",
       "name": "Ove Andreassen",
-      "decision": "needs_review",
-      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
-      "sources": []
+      "decision": "qualifies_in_review",
+      "reason": "Startet i angrepet i begge historiske cupfinaler.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977"
     },
     {
       "playerId": "trygve_nygard",
