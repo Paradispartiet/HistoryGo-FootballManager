@@ -18,6 +18,8 @@ permissions:
   contents: read
 jobs:
   audit:
+    # This is an exact historical delta audit, not a global invariant for future club imports.
+    if: github.event_name == 'push' || github.head_ref == 'research/brann-season-evidence-2026-12-12' || github.head_ref == 'fix/brann-contract-affiliation-ui-2026-12-12'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
