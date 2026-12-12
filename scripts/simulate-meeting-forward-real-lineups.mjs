@@ -134,7 +134,7 @@ function playClockTrial(kickoff,version,seed,restore){
       if(version===2)assert.ok(Math.abs(result.sampledShotXg[side]-sampled[side])<.006);
     }
     assert.equal(JSON.stringify(kickoff),original);
-    return {score:result.score,xg:result.expectedGoals,
+    return {score:result.score,xg:result.expectedGoals,review:result.pressEscapeReview,
       shots:session.minuteLog.filter(e=>["goal","chance"].includes(e.type)).length,
       sampledShotXg:sampled,decisions:session.decisions.map(d=>d.optionId),
       planChanges:session.planChanges,opponentAdjustments:session.opponentAdjustments,
@@ -372,6 +372,61 @@ for(const club of elite){
     runtimeSetups.push({club,tactic,fit,roster});
   }
 }
+// Samme direkte plan gjennom hele kampen. Motstanderen må lese den nye
+// støttebevegelsen på nytt før den kan dekkes.
+{
+  const {fit,tactic}=runtimeSetups.find(s=>s.club.id==="bodo_glimt" && s.tactic.id==="direct_second_balls");
+  const opponent={...opponents.find(o=>o.id==="brann"),homeAway:"home",isClubProfile:true,matchId:"rotation"};
+  const policy=createLeaguePressEscapePolicy(opponent,tactic,tactic);
+  const base=createMatchdaySession({teamFit:fit,formation:runtime433,tactic,opponent,roles,
+    activeClassifications:[],autonomousPlanScenario:policy});
+  for(const i of [1,5,37]){
+    const input={...base,id:"press-test-rotation-"+i,managerPlanLock:true};
+    const game=playClockTrial(input,2,i,false);
+    const restored=playClockTrial(input,2,i,true);
+    assert.deepEqual(JSON.parse(JSON.stringify(restored)),JSON.parse(JSON.stringify(game)));
+    const legacy=playClockTrial({...input,autonomousPlanScenario:{...policy,rotationVersion:0}},2,i,false);
+    const rotated=game.timeline.filter(p=>p.tacticalPhase?.evidence?.supportRotation);
+    assert.equal(rotated.length,i===5?3:i===1?2:1);
+    const start=rotated[0].segment;
+    assert.deepEqual(game.timeline.slice(0,start),legacy.timeline.slice(0,start));
+    assert.equal(game.planChanges.length,0);
+    assert.match(game.review,/indreløper/);
+    assert.ok(!legacy.review);
+    const loss=game.timeline[start-1].tacticalPhase;
+    assert.equal(loss.status,"turnover");
+    assert.deepEqual(loss.evidence.leagueDirectResponse.observedSegments,[start-3,start-2]);
+    for(const [index,p] of rotated.entries()){
+      const {supportRotation:r,support,leagueDirectResponse:counter}=p.tacticalPhase.evidence;
+      assert.equal(p.segment,start+index);
+      assert.equal(r.extraRandomDraws,0);
+      assert.equal(r.previousId,loss.evidence.support[2].playerId);
+      assert.equal(r.supportId,support[2].playerId);
+      assert.notEqual(r.fromSlot,r.toSlot);
+      assert.ok(r.projected>r.covered);
+      assert.equal(p.tacticalPhase.planId,tactic.id);
+      if(index===2)assert.deepEqual(counter.observedSegments,[start,start+1]);
+      else assert.equal(counter,undefined);
+    }
+    if(i===37){
+      assert.equal(rotated[0].tacticalPhase.status,"turnover");
+      assert.equal(legacy.timeline[start].tacticalPhase.status,"breakthrough");
+    }
+    if(i===1){
+      const tired={...input,lineupSnapshot:input.lineupSnapshot.map(p=>p.slotId==="cm1"?{...p,startFreshness:0}:p)};
+      const protectedPlan={...input,phaseResponsibilityPlan:{planId:tactic.id,phases:{}}};
+      for(const blocked of [tired,protectedPlan]){
+        const trial=playClockTrial(blocked,2,i,false);
+        const blockedPhase=trial.timeline[start].tacticalPhase;
+        assert.equal(blockedPhase.evidence.supportRotation,undefined);
+        assert.equal(blockedPhase.evidence.leagueDirectResponse.basis,"simulated_league_direct_cover_held");
+        assert.equal(blockedPhase.probability,Math.round(rotated[0].tacticalPhase.evidence.supportRotation.covered*1000)/1000);
+        assert.notEqual(trial.timeline[start+1].tacticalPhase.evidence.leagueDirectResponse?.basis,"simulated_league_direct_cover_held");
+      }
+    }
+  }
+}
+
 const expandedRows=[];
 const expandedExcluded=[];
 const expandedUnsupported=[];
