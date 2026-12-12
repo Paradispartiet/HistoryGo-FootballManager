@@ -1,3 +1,4 @@
+import { classifyClubMessage } from "./football-club-communication.js";
 import { buildGlimtHistoricalPreview, renderGlimtHistoricalPreview } from "./football-glimt-historical-preview.js";
 import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "./football-manager-choice-register.js";
@@ -15877,6 +15878,7 @@ function mapInboxEventToCommunication(thread) {
     dayIndex: 2,
     senderName: thread.sender || INBOX_EVENT_SENDER_ROLES[thread.type] || "Klubbkontoret",
     senderRole: INBOX_EVENT_TYPE_LABELS[thread.type] || "Klubbsignal",
+    category: classifyInboxCandidate("event", thread),
     subject: thread.title,
     preview: thread.summary,
     body: thread.body,
@@ -15913,6 +15915,7 @@ function mapStaticInboxToCommunication(threadGroup) {
     dayIndex: 2,
     senderName: sender?.name || message.from || "Klubbkontoret",
     senderRole: message.tag || sender?.defaultTag || threadGroup.thread?.category || "Klubbmail",
+    category: classifyInboxCandidate("static", threadGroup),
     subject: message.title || threadGroup.thread?.subject || "Melding fra klubben",
     preview: message.body,
     body: [message.body],
@@ -16179,10 +16182,7 @@ function updateInboxSignalGate({ visibleEventActive, visibleActiveThreads }) {
         : `${requiresReplyCount} · ${formatSenderList(replySenders)}`;
   }
   if (elements.inboxSignalStatus) {
-    const visibleCount = visibleEventActive.length + visibleActiveThreads.length;
-    if (unreadCount <= 0) {
-      elements.inboxSignalStatus.textContent = "Ingen kritiske signaler nå";
-    } else if (requiresReplyCount > 0) {
+    if (requiresReplyCount > 0) {
       elements.inboxSignalStatus.textContent =
         `${formatSenderList(replySenders)} venter på en beslutning.`;
     } else {
@@ -16635,13 +16635,8 @@ function createInboxEventThreadCard(thread, options = {}) {
 // før; dette endrer bare prioritering og presentasjon.
 // Optional responses are not required decisions. Escalate only urgent unresolved medical/board signals.
 function classifyInboxCandidate(kind, payload) {
-  if (kind === "event") {
-    const pending = !["resolved", "archived"].includes(payload.status) && Boolean(payload.choices?.length);
-    if (pending && payload.priority === "urgent" && ["medical", "board"].includes(payload.type)) return "decision";
-    if (pending || ["assistant", "training", "medical", "scouting", "matchday"].includes(payload.type)) return "advice";
-    return "info";
-  }
-  return inboxThreadRequiresReply(payload) ? "advice" : "info";
+  if (kind === "event") return classifyClubMessage(payload);
+  return classifyClubMessage({ optionalReply: inboxThreadRequiresReply(payload) });
 }
 
 function createInboxCandidate(kind, payload) {
