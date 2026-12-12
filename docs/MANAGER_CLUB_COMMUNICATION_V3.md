@@ -98,8 +98,8 @@ Ved opprettelse av ligakamp fryses startelleveren, roller, benk og registrert sk
 
 | Utløser | Mail |
 | --- | --- |
-| Minst to starter på rad, deretter to tilgjengelige kamper uten spilletid | Assistentens råd om å avklare spillerens rolle |
-| Faktiske kampminutter etter en slik periode | Oppfølging av tilbakekomst |
+| Minst seks starter på rad, deretter seks tilgjengelige kamper uten spilletid; minst 20 kamper siden forrige slikt varsel | Sjeldent råd med lav prioritet om å avklare spillerens rolle |
+| Minst 30 spilte minutter etter en periode som faktisk utløste et varsel | Valgfri, lavprioritert oppfølging av tilbakekomst |
 | Ny spilt startrolle etter minst to starter, med kjent forrige rolle | Assistentens rolleoppfølging |
 | To registrerte mål | Prestasjonsrapport |
 | Tre eller flere registrerte mål | Egen prestasjonsrapport |
@@ -107,3 +107,5 @@ Ved opprettelse av ligakamp fryses startelleveren, roller, benk og registrert sk
 | Minst to målgivende (uten høyere prioritert målvariant) | Rapport om skapende bidrag |
 
 Dette er varslingsregler for korrespondanse, ikke sportslige krav om å starte en spiller. Skadefravær, ukjent kampgrunnlag og spillere som ikke finnes i kampens utvalg bryter observasjonsrekken. En navngitt spiller blir ikke tillagt misnøye, holdninger eller ønsker uten individuell evidens. Derfor er dette foreløpig assistentens faglige vurderinger, ikke fiktive klager fra spilleren. Meldings-ID er unik per spiller, kamp og hendelse. Benking og retur deler samtale-ID. Eksisterende save uten snapshot skal ikke retroaktivt produsere disse brevene. Ingen ny kamp-, moral- eller rollemodell er introdusert.
+
+Vanlig rotasjon skal ikke generere korrespondanse om spilletid. Varslet kommer maksimalt én gang per sammenhengende fraværsperiode, og gjentatte varsler for samme spiller har en sperre på 20 observerte kamper så lenge spillerens observasjonsrekke er bevart. Et kort innhopp utløser ingen oppfølgingsmail. Tersklene er valgte produktinnstillinger, ikke fotballfaglige fasitverdier.
