@@ -44,3 +44,60 @@ body[data-manager-area] .main-nav .nav-tab {
     padding-inline: clamp(10px, 1.35vw, 22px);
   }
 }
+
+/* Experience 5.8: live match and decision desk use the same engine-driven
+   controls at all sizes. The narrow layout retains the original reading order. */
+.matchday-live-workspace > .matchday-manager-desk {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+@media (min-width: 1100px) and (orientation: landscape) {
+  body[data-manager-area="match"] #matchdayResult > .matchday-live-workspace {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px 20px;
+    padding: 14px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .matchday-live-workspace > :is(.matchday-meta,.matchday-phase) {
+    grid-column: 1 / -1;
+    margin-block: 0;
+  }
+  .matchday-live-workspace > .matchday-live-view {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .matchday-live-workspace > .matchday-manager-desk {
+    grid-column: 2;
+    padding-inline-start: 16px;
+    border-inline-start: 1px solid rgba(195,213,231,.18);
+  }
+  .matchday-live-workspace .matchday-event-card {
+    min-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #142331;
+  }
+  .matchday-manager-desk :is(.match-plan-switcher,.match-subs,.matchday-book-group,.matchday-decision-history) {
+    margin-top: 0;
+    border-radius: 5px;
+  }
+  .matchday-manager-desk :is(.match-plan-switcher,.match-subs,.matchday-book-group,.matchday-decision-history) > summary {
+    min-height: 44px;
+    align-content: center;
+  }
+  .matchday-live-workspace :is(.matchday-live-button,.matchday-live-speed,.matchday-decision-button,.match-subs-player) {
+    min-height: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .matchday-live-workspace .matchday-minute-list {
+    max-height: clamp(180px, 32dvh, 360px);
+    overscroll-behavior-y: contain;
+  }
+}
