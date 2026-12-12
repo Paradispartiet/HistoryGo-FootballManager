@@ -19,7 +19,7 @@ export function normalizeChoiceRegister(raw) {
   const history=Array.isArray(raw?.history)?raw.history.filter(h=>valid(h?.key)&&valid(h?.optionId)&&valid(h?.encounterId)):[];
   const planReports=Array.isArray(raw?.planReports)?raw.planReports.filter(p=>valid(p?.matchId) &&
     valid(p.opponent) && valid(p.formation) && Array.isArray(p.observed) &&
-    ["patient_build_up","direct_second_balls"].includes(p.action) &&
+    ["patient_build_up","direct_second_balls","wide_fast_433"].includes(p.action) &&
     ["insufficient_evidence","mixed_observed","improvement_observed","no_improvement_observed"].includes(p.status)).slice(-80):[];
   return {version:1,...(planReports.length?{planReports}:{}),enabled:raw?.enabled!==false,entries,completed,history};
 }
@@ -129,22 +129,37 @@ export function reviewLeaguePlans(register,session) {
   for (const change of planChanges) {
     const trigger=change.trigger;
     const returning=trigger?.basis==="league_controlled_return";
-    if (!returning && trigger?.basis!=="repeated_league_build_up_losses") continue;
+    const choice=trigger?.basis==="league_route_choice";
+    if (!returning && !choice && trigger?.basis!=="repeated_league_build_up_losses") continue;
     const start=trigger.observedSegments?.at(-1)+1;
     if (!Number.isInteger(start) || start<2 || start>=18) continue;
     const pair=timeline.slice(start,start+2).map(p=>p.tacticalPhase);
-    const actorKey=p=>JSON.stringify(p?.evidence?.support?.map(a=>[a.playerId,a.roleId]));
-    const comparable=pair.length===2 && pair.every(p=>p?.situation==="high_press_vs_build_up" &&
-      p.planId===change.toPlanId && p.route===(returning?"third_man":"direct_outlet") &&
+    const route=returning?"third_man":choice?trigger.route:"direct_outlet";
+    const actorKey=p=>JSON.stringify(Array.isArray(p?.evidence?.support)?
+      p.evidence.support.map(a=>[a?.playerId,a?.roleId,a?.position]):[]);
+    const before=timeline.slice(start-2,start).map(p=>p.tacticalPhase);
+    const verified=(!choice && !trigger.route) || (start===change.atSegment && trigger.observedSegments.length===2 &&
+      trigger.observedSegments[0]===start-2 && route===({wide_fast_433:"switch_play",patient_build_up:"third_man",direct_second_balls:"direct_outlet"})[change.toPlanId] &&
+      before.every(p=>p?.planId===change.fromPlanId && p.status==="turnover" &&
+        p.situation==="high_press_vs_build_up" && p.route===before[0].route && p.evidence?.coordination==="collective" &&
+        p.evidence.laneCover===pair[0]?.evidence?.laneCover && p.evidence.pressIntensity===pair[0]?.evidence?.pressIntensity &&
+        Array.isArray(p.evidence.support) && p.evidence.support.length>=3 && p.evidence.support.every(a=>valid(a?.playerId)&&valid(a.roleId)) && actorKey(p)===actorKey(before[0])));
+    const comparable=verified && pair.length===2 && pair.every(p=>p?.situation==="high_press_vs_build_up" &&
+      p.planId===change.toPlanId && p.route===route &&
       p.evidence?.coordination==="collective" && p.evidence.laneCover===(returning?"direct_outlet":"central") &&
       p.evidence.pressIntensity===pair[0].evidence.pressIntensity &&
-      Array.isArray(p.evidence.support) && p.evidence.support.length===(returning?4:3) &&
+      Array.isArray(p.evidence.support) && p.evidence.support.length===(route==="third_man"?4:3) &&
+      p.evidence.support.every(a=>valid(a?.playerId)&&valid(a.roleId)) &&
+      !p.evidence.supportRotation && !p.evidence.leagueFlankCover &&
       actorKey(p)===actorKey(pair[0]) && ["breakthrough","turnover"].includes(p.status));
     const wins=pair.filter(p=>p?.status==="breakthrough").length;
     const outcome=wins===2?"improvement_observed":wins===0?"no_improvement_observed":"mixed_observed";
     const status=comparable && change.evaluation?.status===outcome ? outcome : "insufficient_evidence";
-    const response=returning?start-1:timeline.findIndex((p,i)=>i>=start+2 &&
-      p.tacticalPhase?.evidence?.leagueDirectResponse?.basis==="simulated_league_direct_route_anticipation");
+    const end=planChanges.find(c=>c.atSegment>start)?.atSegment??18;
+    const response=returning?start-1:timeline.findIndex((p,i)=>i>=start+2 && i<end &&
+      p.tacticalPhase?.planId===change.toPlanId && (choice?
+      p.tacticalPhase.evidence?.leagueFlankCover?.basis==="simulated_flank_marking":
+      p.tacticalPhase?.evidence?.leagueDirectResponse?.basis==="simulated_league_direct_route_anticipation"));
     reports.push({matchId:id,opponent:session.opponent?.id,formation:session.formationSnapshot?.id,
       action:change.toPlanId,reason:trigger.explanation,expected:trigger.expected||"Spille forbi sentralt press.",
       start,status,observed:pair.map(p=>p?.status||"unknown"),response:response>=0?response:null});
@@ -159,10 +174,10 @@ export function describePlanEvidence(register) {
   const similar=reports.filter(p=>p.action===last.action && p.opponent===last.opponent &&
     p.formation===last.formation && p.status!=="insufficient_evidence");
   const count=status=>similar.filter(p=>p.status===status).length;
-  const action=last.action==="patient_build_up"?"Tålmodig oppbygging":"Direkte spill";
+  const action=last.action==="wide_fast_433"?"Bredt og hurtig":last.action==="patient_build_up"?"Tålmodig oppbygging":"Direkte spill";
   const observed=last.status==="insufficient_evidence"?"For få sammenlignbare perioder.":
     "Gjennombrudd i "+last.observed.filter(v=>v==="breakthrough").length+" av to perioder.";
-  const response=last.response===null?"":" Motstanderen dekket direkte oppspill i periode "+(last.response+1)+".";
+  const response=last.response===null?"":last.action==="wide_fast_433"?" Motstanderen dekket kanten i periode "+(last.response+1)+".":" Motstanderen dekket direkte oppspill i periode "+(last.response+1)+".";
   return action+" mot "+last.opponent+". "+last.reason+" Mål: "+last.expected+" "+observed+response+
     " Samme motstander og formasjon: "+count("improvement_observed")+" med to gjennombrudd, "+
     count("mixed_observed")+" med ett og "+count("no_improvement_observed")+" med to balltap. Utfallene viser ikke årsak.";

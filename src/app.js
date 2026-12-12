@@ -4496,7 +4496,7 @@ function playMatchday() {
     opponentAnalysisPlan: activeAnalysisPlan,
     autonomousPlanScenario: isLeagueModeActive()
       ? createLeaguePressEscapePolicy(opponent, getTactic(),
-        state.tactics.find(plan => plan.id === "direct_second_balls"))
+        state.tactics.find(plan => plan.id === "direct_second_balls"),state.tactics)
       : null,
     phaseResponsibilityPlan: activePhaseSelection(state.phaseResponsibilitySelection, {
       formationId: formation?.id, planId: getTactic()?.id, lineup: createLineupSnapshot(teamFit)
@@ -11986,7 +11986,7 @@ function appendMatchScoreboard(parent, session) {
   const trigger = latestPlan?.trigger;
   const observedSegment = trigger?.observedSegments?.at(-1);
   const observedEnd = timeline[observedSegment]?.range?.to;
-  if (["repeated_league_build_up_losses","league_controlled_return"].includes(trigger?.basis) &&
+  if (["repeated_league_build_up_losses","league_controlled_return","league_route_choice"].includes(trigger?.basis) &&
       Number.isFinite(observedEnd) && live >= observedEnd &&
       latestPlan.toPlanId === (session.matchClockVersion===2?visiblePlan.planId:session.activePlanSnapshot?.id)) {
     const notice = document.createElement("aside");
@@ -11998,7 +11998,7 @@ function appendMatchScoreboard(parent, session) {
     title.textContent = latestPlan.toPlanName;
     const reason = document.createElement("p");
     reason.className = "matchday-decision-feedback";
-    reason.textContent = trigger.explanation;
+    reason.textContent = [trigger.explanation, trigger.expected].filter(Boolean).join(" ");
     notice.append(title, reason);
     const bookDetail = MATCH_MANAGEMENT_V2_CHAPTERS
       .find(chapter => chapter.id === "v2_match_countermeasures")?.sourceDetails

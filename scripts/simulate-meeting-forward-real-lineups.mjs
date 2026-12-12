@@ -427,6 +427,57 @@ for(const club of elite){
   }
 }
 
+// Tre reelle ligaoppsett. Identiske trekninger, med og uten managerlås.
+for(const [clubId,oppId,seed,expected] of [
+  ["bodo_glimt","rosenborg",1,["wide_fast_433"]],
+  ["bodo_glimt","rosenborg",5,["wide_fast_433"]],
+  ["sarpsborg08","brann",5,["direct_second_balls","patient_build_up","wide_fast_433"]]
+]){
+  const {fit,tactic}=runtimeSetups.find(s=>s.club.id===clubId && s.tactic.id==="patient_build_up");
+  const opponent={...opponents.find(o=>o.id===oppId),homeAway:"home",isClubProfile:true,round:1,matchId:"routes"};
+  const policy=createLeaguePressEscapePolicy(opponent,tactic,plans.find(p=>p.id==="direct_second_balls"),read("football_tactics").tactics);
+  const base=createMatchdaySession({teamFit:fit,formation:runtime433,tactic,opponent,roles,
+    activeClassifications:[],autonomousPlanScenario:policy,opponentIdentityContext:{players,formations}});
+  const input={...base,id:"press-test-v3-"+seed};
+  const game=playClockTrial(input,2,seed,false);
+  assert.equal(JSON.stringify(game),JSON.stringify(playClockTrial(input,2,seed,true)));
+  const locked=playClockTrial({...input,managerPlanLock:true},2,seed,false);
+  assert.equal(locked.planChanges.length,0);
+  assert.deepEqual(game.planChanges.map(c=>c.toPlanId),expected);
+  const start=game.planChanges[0].atSegment;
+  const phases=g=>g.timeline.slice(0,start).map(p=>p.tacticalPhase);
+  assert.deepEqual(phases(game),phases(locked));
+  assert.notEqual(game.timeline[start].tacticalPhase.route,locked.timeline[start].tacticalPhase.route);
+  assert.equal(game.timeline[start].buildUpAnalysis.options.length,3);
+  for(const [i,c] of game.planChanges.entries()){
+    if(i)assert.ok(c.atSegment-game.planChanges[i-1].atSegment>=3);
+    const {buildUpAnalysis:a,tacticalPhase:p}=game.timeline[c.atSegment];
+    assert.equal(a.selected,c.toPlanId);
+    if(a.reason==="validated_return")continue;
+    assert.equal(a.reason,"repeated_losses");
+    assert.ok(a.observations.every(o=>o.outcome==="turnover" && o.segment<a.period));
+    const selected=a.options.find(o=>o.planId===c.toPlanId);
+    assert.equal(selected.probability,p.probability);
+    assert.deepEqual(selected.playerIds,p.evidence.support.map(s=>s.playerId));
+  }
+  const saved={...input,...game,matchClockVersion:2};
+  const register=reviewLeaguePlans(null,saved);
+  assert.deepEqual(register.planReports.map(r=>r.action),expected);
+  if(oppId==="rosenborg"){
+    assert.match(describePlanEvidence(register),/Bredt og hurtig/);
+    assert.equal(register.planReports[0].status,seed===1?"improvement_observed":"no_improvement_observed");
+    if(seed===1){
+      const response=register.planReports[0].response;
+      assert.equal(response,6);
+      const control=playClockTrial({...input,opponentIdentity:null},2,seed,false);
+      assert.ok(game.timeline[response].tacticalPhase.probability<control.timeline[response].tacticalPhase.probability);
+    }
+    const changed=structuredClone(saved);
+    changed.timeline[start+1].tacticalPhase.evidence.support[0].roleId="different";
+    assert.equal(reviewLeaguePlans(null,changed).planReports[0].status,"insufficient_evidence");
+  }
+}
+
 const expandedRows=[];
 const expandedExcluded=[];
 const expandedUnsupported=[];
