@@ -7,12 +7,54 @@ function activePlayer(session,playerId,keeper=false){
   const matches=session.lineupSnapshot.filter(p=>p?.playerId===playerId);
   return matches.length===1&&(keeper?matches[0].position==="GK":true);
 }
+// V20: propagate only an explicit terminal open-play outcome. A chance
+// (even if missed), half-time, an ambiguous outcome or no executed
+// specialist ends the chain. Team control does not imply a named carrier.
+function terminalControl(phase,incoming){
+  if(incoming==="for"&&phase.situation==="high_press_vs_build_up"){
+    if(["breakthrough","retained"].includes(phase.status)&&!phase.transition)return "for";
+    if(phase.status==="turnover"){
+      if(phase.transition?.outcome==="regained")return "for";
+      if(!phase.transition||phase.transition.outcome==="counterattack")return "against";
+    }
+  }
+  if(incoming==="for"&&phase.situation==="compact_block_vs_attack"&&phase.status==="breakthrough")return "for";
+  if(incoming==="against"&&phase.situation==="our_press_vs_opponent_build_up"){
+    if(phase.status==="regain"&&phase.evidence?.regainCounterpress?.status!=="regain_lost")return "for";
+    if(["escaped","regain_lost","recycled"].includes(phase.status))return "against";
+    if(phase.status==="contained"&&["released","wide_reply"].includes(phase.evidence?.secondBallRelease?.status))return "for";
+  }
+  return null;
+}
+function resolveContinuousHandoff(session,previous,phase){
+  const incoming=phase?.evidence?.ballHandoff;
+  const segment=session.timeline.length;
+  if(session.causalContinuousBallVersion!==1||session.matchClockVersion!==2||
+    segment<2||segment>=18||previous.chances!==0||
+    previous.range?.to!==segment*5||previous.range?.from!==(segment-1)*5+1||
+    !incoming||incoming.segment!==previous.segment||incoming.sourceSegment!==previous.segment-1)return null;
+  // Re-derive the incoming state from the prior prefix rather than accepting
+  // arbitrary stored control. The recursion is bounded by the 18 periods.
+  const prefix=session.timeline.slice(0,-1);
+  const verified=resolveBallHandoff({...session,timeline:prefix,score:prefix.at(-1).scoreAfter});
+  if(!verified||Object.keys(verified).length!==Object.keys(incoming).length||
+    Object.keys(verified).some(k=>verified[k]!==incoming[k]))return null;
+  const control=terminalControl(phase,verified.control);
+  if(!control)return null;
+  return {basis:"simulated_terminal_control_not_tracking",source:verified.source,
+    sourceSegment:previous.segment,segment,localState:phase.transition?.outcome||phase.status,control,
+    controllerId:null,rootSegment:verified.rootSegment??verified.sourceSegment,
+    chainDepth:(verified.chainDepth??1)+1,extraRandomDraws:0,additionalShot:false};
+}
 export function resolveBallHandoff(session){
   if(session?.causalBallContinuationVersion!==1||!Array.isArray(session.timeline)||!session.timeline.length)return null;
   const segment=session.timeline.length,previous=session.timeline[segment-1],phase=previous?.tacticalPhase,e=phase?.evidence;
   if(previous?.segment!==segment-1||previous.goalsFor!==0||previous.goalsAgainst!==0||
     !previous.scoreAfter||!session.score||previous.scoreAfter.for!==session.score.for||
-    previous.scoreAfter.against!==session.score.against||!Number.isInteger(e?.period))return null;
+    previous.scoreAfter.against!==session.score.against)return null;
+  if(session.causalContinuousBallVersion===1&&session.matchClockVersion===2&&previous.range?.to===45)return null;
+  if(e?.ballHandoff)return resolveContinuousHandoff(session,previous,phase);
+  if(!Number.isInteger(e?.period))return null;
   const event=session.events?.[e.period];
   if(!event||event.id!==e.eventId)return null;
   if(session.matchClockVersion===2){
