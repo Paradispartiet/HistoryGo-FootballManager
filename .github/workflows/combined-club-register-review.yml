@@ -1,0 +1,24 @@
+name: Combined club register review
+on:
+  pull_request:
+    paths:
+      - scripts/audit-combined-club-register.mjs
+      - .github/workflows/combined-club-register-review.yml
+permissions:
+  contents: read
+jobs:
+  combined-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch exact reviewed club snapshots
+        run: git fetch origin f9014777a9838f59bf7627a5826be981326f055d 98f3369c603c5d748092ed8340c7d4cabb036cc0 3c339285e2f1348fee94304c2748da06d1c73b2d
+      - name: Read-only integration and attribute regression
+        run: node scripts/audit-combined-club-register.mjs rosenborg=f9014777a9838f59bf7627a5826be981326f055d brann=98f3369c603c5d748092ed8340c7d4cabb036cc0 bodo_glimt=3c339285e2f1348fee94304c2748da06d1c73b2d
+      - name: Check existing coverage for next club
+        run: node scripts/audit-eliteserien-player-strength-coverage.mjs --summary
