@@ -25,7 +25,7 @@ import { createMatchFlowSnapshot } from "./ui/manager-shell-view.js";
 import { createClubIdentityView, renderClubIdentity } from "./ui/manager-club-identity.js";
 import { getTrainingWorkspaceTarget, syncTrainingWorkspace } from "./ui/training-workspace-view.js";
 import { compactPlayerName, describeTacticalFit } from "./ui/manager-lineup-presentation.js";
-import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState, createMatchdaySceneModel, renderManagerMatchdayCommand, syncMatchdaySceneScoreboard } from "./ui/manager-matchday-presentation.js";
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
 import { createOfficeSceneModel, renderOfficeCommand } from "./ui/manager-office-presentation.js";
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
@@ -11898,6 +11898,7 @@ function setMatchLiveSpeed(speedId) {
 // bygget hele skjermen på nytt og gjort avspillingen hakkete.
 function renderMatchLive() {
   const session = state.matchday?.session;
+  syncMatchdaySceneScoreboard(elements.matchdayCommand, session);
   // Klasse, ikke id: beholderen lages av JS og finnes ikke i index.html.
   const host = document.querySelector(".matchday-live-view");
   if (!session || !host) return;
