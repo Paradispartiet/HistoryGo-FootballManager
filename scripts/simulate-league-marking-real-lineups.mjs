@@ -1045,3 +1045,354 @@ assert.ok(spatialMatrix.baselinePairs>0&&spatialMatrix.manualPlanSwitches>0);
 assert.ok(spatialMatrix.clocks["1"]>0&&spatialMatrix.clocks["2"]>0);
 assert.equal(spatialCoverage.combined.playerReplacements,2);
 console.log("LEAGUE_SPACE_FULL_MATCHES "+JSON.stringify({matrix:spatialMatrix,coverage:spatialCoverage}));
+
+// Explicit experimental flag only; never enable the pilot in existing saves.
+// No authored cue or generated timings are written to the opponent catalogue.
+const leagueReactionPilot={attempted:0,legalXI:0,fullMatches:0,restorePairs:0,
+  activeMatches:0,activePeriods:0,openWide:0,coveredCentral:0,changedChoices:0,
+  unsupported:0,byOpponent:{},byClock:{},byFormation:{},baselineActivePeriods:0};
+const leagueMemoryPilot={fullMatches:0,restorePairs:0,activePeriods:0,adaptedMatches:0,adaptedPeriods:0,
+  closedWide:0,unsupported:0,byClock:{},byOpponent:{},byFormation:{}};
+const leagueGeometryPilot={fullMatches:0,restorePairs:0,activeMatches:0,activePeriods:0,
+  adaptedMatches:0,adaptedPeriods:0,screenedWide:0,openWide:0,byClock:{},byOpponent:{},byFormation:{}};
+const leagueSupportPilot={fullMatches:0,restorePairs:0,activePeriods:0,
+  memoryPeriods:0,counterMatches:0,counterPeriods:0,selectedWide:0,
+  successful:0,failed:0,byClock:{},byOpponent:{},byFormation:{}};
+const decisionStats=()=>({fullMatches:0,restorePairs:0,activeMatches:0,activePeriods:0,
+  shortCounters:0,shortAnticipated:0,decoyMatches:0,decoys:0,decoySuccess:0,decoyLoss:0,
+  recycleMatches:0,dynamicRecycle:0,recycleSuccess:0,recycleLoss:0,ordinaryRetention:0,
+  unsupported:0,unsupportedBreakthrough:0,shortAnticipatedWithoutCounter:0,
+  byClock:{},byFormation:{},byOpponent:{},centralRoles:{},shieldingProfiles:{},examples:[]});
+const leagueDecisionPilot={6:decisionStats(),7:decisionStats(),8:{...decisionStats(),blockedExecutions:0}};
+function auditLeagueDecisions(match,stats,version,session,clock,formation,targetId,clubId){
+  let active=0,decoys=0,recycles=0;
+  const actors=new Map(session.lineupSnapshot.map(p=>[p.playerId,p]));
+  for(const p of match.timeline){
+    const phase=p.tacticalPhase,m=phase?.evidence?.meetingForward,s=m?.spatialChoice,r=s?.opponentReaction;
+    if(!r)continue;
+    const origin=r.scenarioOrigin,c=r.ownLeagueCounter,ret=s.dynamicLeagueRecycle;
+    assert.equal(origin?.version,version);
+    assert.equal(origin.profileId,targetId);
+    assert.equal(r.period,p.segment);
+    assert.equal(r.carrierId,m.forwardId);
+    assert.equal(r.extraRandomDraws,0);
+    assert.equal(s.extraRandomDraws,0);
+    assert.equal(p.tacticalXg,undefined);
+    assert.ok(actors.has(m.forwardId)&&actors.has(m.receiverId));
+    assert.ok(r.options.every(o=>actors.has(o.receiverId)));
+    active++;stats.activePeriods++;
+    const central=r.options.find(o=>o.choice==="central_layoff");
+    add(stats.centralRoles,actors.get(central.receiverId).roleId);
+    add(stats.shieldingProfiles,actors.get(m.forwardId).sourcedHoldUpSkills?.includes("hold_up_play")?"documented":"not_documented");
+    if(origin.shortAnticipated){
+      stats.shortAnticipated++;
+      assert.equal(origin.timing.reactionSeconds,.25);
+      assert.deepEqual(origin.memory.observations.map(x=>x.segment),[p.segment-2,p.segment-1]);
+      for(const observation of origin.memory.observations){
+        const past=match.timeline[observation.segment].tacticalPhase;
+        const previous=past.evidence.meetingForward;
+        assert.equal(past.status,"breakthrough");
+        assert.equal(past.planId,phase.planId);
+        assert.equal(previous.choice,"wide_layoff");
+        assert.equal(previous.receiverId,observation.receiverId);
+        assert.equal(previous.forwardId,m.forwardId);
+        assert.equal(previous.spatialChoice.selectedChoice,"wide_layoff");
+        assert.equal(previous.spatialChoice.opponentReaction.ownLeagueCounter.action,"short_wide_support_and_late_check");
+        assert.equal(observation.short,true);
+      }
+      assert.notEqual(c?.action,"short_wide_support_and_late_check","No repeated short counter after anticipation");
+      if(!c&&!ret)stats.shortAnticipatedWithoutCounter++;
+    }
+    if(s.status==="no_supported_option"){
+      assert.equal(s.selectedChoice,null);
+      assert.ok(s.considered.every(o=>!o.available));
+      stats.unsupported++;
+      // Legacy fallback still runs; never misreport this as a supported pass.
+      if(phase.status==="breakthrough")stats.unsupportedBreakthrough++;
+      if(version===8){
+        assert.equal(s.executionGate?.status,"blocked");
+        assert.equal(phase.probability,0);
+        assert.equal(phase.status,"turnover");
+        assert.equal(phase.xgDeltaFor,0);
+        stats.blockedExecutions++;
+      }
+    }else{
+      assert.equal(s.selectedChoice,m.choice);
+      assert.ok(s.considered.some(o=>o.choice===m.choice&&o.receiverId===m.receiverId&&o.available));
+    }
+    if(c){
+      assert.equal(c.extraRandomDraws,0);
+      assert.equal(c.scoring,"existing_execution_only");
+      assert.ok(c.baselineOptions.every(o=>o.laneState==="covered"||o.receptionSeconds>o.deadlineSeconds));
+      if(c.action==="short_wide_support_and_late_check"){
+        assert.equal(origin.shortAnticipated,false);
+        assert.equal(s.selectedChoice,"wide_layoff");
+        stats.shortCounters++;
+      }else{
+        assert.equal(c.action,"wide_decoy_and_central_release");
+        assert.equal(origin.shortAnticipated,true);
+        assert.equal(s.selectedChoice,"central_layoff");
+        assert.equal(central.receiverId,c.receiverId);
+        assert.equal(central.laneState,"open");
+        assert.equal(central.formationScreened,false);
+        assert.notEqual(c.decoyId,c.receiverId);
+        assert.ok(["CM","AM"].includes(actors.get(c.receiverId).position));
+        assert.equal(r.options.find(o=>o.choice==="wide_layoff").laneState,"covered");
+        assert.ok(["breakthrough","turnover"].includes(phase.status));
+        stats.decoys++;decoys++;
+        if(phase.status==="breakthrough")stats.decoySuccess++;else stats.decoyLoss++;
+      }
+    }
+    if(ret){
+      assert.ok([7,8].includes(version));
+      assert.equal(ret.extraRandomDraws,0);
+      assert.equal(ret.scoring,"existing_retention_only");
+      assert.ok(ret.baseline.every(o=>!o.available));
+      assert.equal(s.selectedChoice,"shield_and_recycle");
+      assert.equal(ret.receiverId,m.receiverId);
+      assert.ok(["DM","CM"].includes(actors.get(ret.receiverId).position));
+      assert.ok(actors.get(m.forwardId).sourcedHoldUpSkills?.includes("hold_up_play"));
+      assert.ok(["retained","turnover"].includes(phase.status));
+      assert.equal(phase.xgDeltaFor,0);
+      if(phase.status==="retained"){
+        assert.equal(phase.xgDeltaAgainst,0);
+        assert.equal(phase.side,null);
+        stats.recycleSuccess++;
+      }else stats.recycleLoss++;
+      stats.dynamicRecycle++;recycles++;
+    }else if(m.choice==="shield_and_recycle")stats.ordinaryRetention++;
+    if((c?.action==="wide_decoy_and_central_release"||ret)&&stats.examples.length<8)
+      stats.examples.push({clubId,targetId,formation,clock,segment:p.segment,action:c?.action??"dynamic_recycle",status:phase.status,
+        forwardId:m.forwardId,receiverId:m.receiverId});
+  }
+  if(active){stats.activeMatches++;add(stats.byClock,String(clock));add(stats.byFormation,formation);add(stats.byOpponent,targetId);}
+  if(decoys)stats.decoyMatches++;
+  if(recycles)stats.recycleMatches++;
+}
+const pilotPlan=runtimePlans.find(p=>p.id==="patient_build_up");
+assert.ok(pilotPlan);
+for(const f of runtimeFormations)for(const club of topClubs){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const xi=assign(f,roster,pilotPlan);
+  leagueReactionPilot.attempted++;
+  if(!xi)continue;
+  leagueReactionPilot.legalXI++;
+  const fit=calculateTeamFit({lineup:xi,formation:f,tactic:pilotPlan,players:roster,roles});
+  assert.equal(fit.completeCount,11);
+  const targetId=club.id==="brann"?"rosenborg":"brann",target=clubById.get(targetId);
+  for(const homeAway of ["home","away"]){
+    const key="league-reaction-pilot:"+club.id+":"+f.id+":"+homeAway;
+    const opponent=opponentForFixture({id:targetId,name:target.name,strength:target.strength,
+      homeAway,round:2,matchId:key});
+    const session=createMatchdaySession({teamFit:fit,formation:f,tactic:pilotPlan,opponent,roles,
+      activeClassifications:[],opponentIdentityContext:{formations:legacyFormations,players}});
+    assert.equal(session.opponent.tacticalBehaviour.ownOpponentReaction,undefined);
+    assert.equal(session.causalLeagueReactionPilotVersion,undefined);
+    const pilot={...session,causalLeagueReactionPilotVersion:1};
+    for(const clock of [1,2]){
+      if(clock===2&&(session.events.length!==3||session.events.some(e=>/scenario|opp_set_piece/.test(e.id))))continue;
+      const seed=key+":"+clock;
+      const ordinary=namedFullMatch(session,clock,seed,false);
+      const played=namedFullMatch(pilot,clock,seed,false);
+      const restored=namedFullMatch(pilot,clock,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(played)),JSON.parse(JSON.stringify(restored)));
+      leagueReactionPilot.fullMatches++;leagueReactionPilot.restorePairs++;
+      let active=0;
+      for(const p of ordinary.timeline){
+        if(p.tacticalPhase?.evidence?.meetingForward?.spatialChoice?.opponentReaction)leagueReactionPilot.baselineActivePeriods++;
+      }
+      for(const p of played.timeline){
+        const phase=p.tacticalPhase,m=phase?.evidence?.meetingForward,spatial=m?.spatialChoice;
+        const reaction=spatial?.opponentReaction;
+        if(!reaction)continue;
+        assert.equal(reaction.scenarioOrigin?.basis,"simulated_league_collective_cover_v1_not_tracking");
+        assert.equal(reaction.scenarioOrigin.profileId,targetId);
+        assert.equal(reaction.period,p.segment);
+        assert.equal(reaction.carrierId,m.forwardId);
+        assert.ok(Object.values(xi).some(x=>x.playerId===m.forwardId));
+        assert.ok(reaction.options.every(o=>Object.values(xi).some(x=>x.playerId===o.receiverId)));
+        assert.equal(reaction.extraRandomDraws,0);
+        assert.equal(p.tacticalXg,undefined);
+        if(reaction.options.some(o=>o.choice==="wide_layoff"&&o.laneState==="open"))leagueReactionPilot.openWide++;
+        if(reaction.options.some(o=>o.choice==="central_layoff"&&o.laneState==="covered"))leagueReactionPilot.coveredCentral++;
+        if(spatial.status==="changed")leagueReactionPilot.changedChoices++;
+        if(spatial.status==="no_supported_option")leagueReactionPilot.unsupported++;
+        active++;
+      }
+      if(active){leagueReactionPilot.activeMatches++;leagueReactionPilot.activePeriods+=active;
+        add(leagueReactionPilot.byOpponent,targetId);add(leagueReactionPilot.byClock,String(clock));add(leagueReactionPilot.byFormation,f.id);}
+      const v2={...session,causalLeagueReactionPilotVersion:2};
+      const adapted=namedFullMatch(v2,clock,seed,false),adaptedRestored=namedFullMatch(v2,clock,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(adapted)),JSON.parse(JSON.stringify(adaptedRestored)));
+      leagueMemoryPilot.fullMatches++;leagueMemoryPilot.restorePairs++;
+      let responses=0;
+      for(const p of adapted.timeline){
+        const m=p.tacticalPhase?.evidence?.meetingForward,s=m?.spatialChoice,r=s?.opponentReaction;
+        if(!r)continue;
+        const o=r.scenarioOrigin;
+        assert.equal(o?.version,2);assert.equal(o.profileId,targetId);
+        assert.equal(r.period,p.segment);assert.equal(r.extraRandomDraws,0);
+        leagueMemoryPilot.activePeriods++;
+        const memory=o.memory;
+        if(!memory)continue;
+        assert.deepEqual(memory.observations.map(x=>x.segment),[p.segment-2,p.segment-1]);
+        for(const observation of memory.observations){
+          const past=adapted.timeline[observation.segment].tacticalPhase;
+          assert.equal(past.status,"breakthrough");
+          assert.equal(past.planId,p.tacticalPhase.planId);
+          assert.equal(past.evidence.meetingForward.receiverId,observation.receiverId);
+          assert.equal(past.evidence.meetingForward.spatialChoice.opponentReaction.scenarioOrigin.wideLane,o.wideLane);
+        }
+        assert.equal(o.timing.reactionSeconds,1);
+        assert.equal(r.options.find(x=>x.choice==="wide_layoff").laneState,"covered");
+        assert.notEqual(s.selectedChoice,"wide_layoff");
+        if(s.status==="no_supported_option"){assert.equal(s.selectedChoice,null);leagueMemoryPilot.unsupported++;}
+        leagueMemoryPilot.closedWide++;responses++;
+      }
+      if(responses){leagueMemoryPilot.adaptedMatches++;leagueMemoryPilot.adaptedPeriods+=responses;
+        add(leagueMemoryPilot.byClock,String(clock));add(leagueMemoryPilot.byOpponent,targetId);add(leagueMemoryPilot.byFormation,f.id);}
+      const v3={...session,causalLeagueReactionPilotVersion:3};
+      const geometric=namedFullMatch(v3,clock,seed,false),geometricRestored=namedFullMatch(v3,clock,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(geometric)),JSON.parse(JSON.stringify(geometricRestored)));
+      leagueGeometryPilot.fullMatches++;leagueGeometryPilot.restorePairs++;
+      let geometryPeriods=0,geometryResponses=0;
+      for(const p of geometric.timeline){
+        const m=p.tacticalPhase?.evidence?.meetingForward,s=m?.spatialChoice,r=s?.opponentReaction;
+        if(!r)continue;
+        assert.equal(r.scenarioOrigin?.version,3);assert.equal(r.scenarioOrigin.profileId,targetId);
+        assert.equal(r.scenarioOrigin.geometryBasis,"nominal_lane_targets_and_aggregate_bands_not_tracking");
+        assert.equal(r.period,p.segment);assert.equal(r.extraRandomDraws,0);
+        const g=r.formationGeometry;
+        assert.equal(g?.basis,"simulated_aggregate_screening_bands_not_tracking");
+        assert.equal(g.extraRandomDraws,0);
+        assert.ok(g.start.lineGap>0&&g.end.lineGap>0);
+        assert.ok(g.start.midfieldWidth>0&&g.end.midfieldWidth===g.start.midfieldWidth);
+        for(const option of g.options){
+          const resolved=r.options.find(x=>x.choice===option.choice&&x.receiverId===option.receiverId);
+          assert.ok(resolved);
+          if(option.screened)assert.equal(resolved.laneState,"covered","Geometry cannot reopen cover");
+        }
+        const wide=r.options.find(o=>o.choice==="wide_layoff");
+        assert.ok(wide);
+        if(wide.laneState==="open")leagueGeometryPilot.openWide++;
+        if(wide.formationScreened)leagueGeometryPilot.screenedWide++;
+        geometryPeriods++;
+        if(r.scenarioOrigin.memory){
+          assert.equal(wide.formationScreened,true);
+          assert.equal(wide.laneState,"covered");
+          assert.notEqual(s.selectedChoice,"wide_layoff");
+          geometryResponses++;
+        }
+      }
+      if(geometryPeriods){leagueGeometryPilot.activeMatches++;leagueGeometryPilot.activePeriods+=geometryPeriods;
+        add(leagueGeometryPilot.byClock,String(clock));add(leagueGeometryPilot.byOpponent,targetId);add(leagueGeometryPilot.byFormation,f.id);}
+      if(geometryResponses){leagueGeometryPilot.adaptedMatches++;leagueGeometryPilot.adaptedPeriods+=geometryResponses;}
+      // V4 must be exercised in complete matches using the same fixture and
+      // seed, with a real save/restore pair. Count only actual motor choices.
+      const v4={...session,causalLeagueReactionPilotVersion:4};
+      const supported=namedFullMatch(v4,clock,seed,false),supportedRestored=namedFullMatch(v4,clock,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(supported)),JSON.parse(JSON.stringify(supportedRestored)));
+      leagueSupportPilot.fullMatches++;leagueSupportPilot.restorePairs++;
+      let counters=0;
+      for(const p of supported.timeline){
+        const phase=p.tacticalPhase,m=phase?.evidence?.meetingForward,s=m?.spatialChoice,r=s?.opponentReaction;
+        if(!r)continue;
+        const origin=r.scenarioOrigin;
+        assert.equal(origin?.version,4);
+        assert.equal(origin.profileId,targetId);
+        assert.equal(r.period,p.segment);
+        assert.equal(r.extraRandomDraws,0);
+        assert.equal(p.tacticalXg,undefined);
+        leagueSupportPilot.activePeriods++;
+        if(origin.memory)leagueSupportPilot.memoryPeriods++;
+        const c=r.ownLeagueCounter;
+        if(!c)continue;
+        assert.ok(origin.memory,"Counter requires prior qualified exits");
+        assert.deepEqual(origin.memory.observations.map(x=>x.segment),[p.segment-2,p.segment-1]);
+        assert.equal(c.action,"short_wide_support_and_late_check");
+        assert.equal(c.extraRandomDraws,0);
+        assert.equal(c.scoring,"existing_execution_only");
+        assert.ok(c.baselineOptions.every(o=>o.laneState==="covered"||o.receptionSeconds>o.deadlineSeconds));
+        const wide=r.options.find(o=>o.choice==="wide_layoff");
+        assert.equal(wide.receiverId,c.receiverId);
+        assert.equal(wide.laneState,"open");
+        assert.equal(wide.formationScreened,false);
+        assert.ok(wide.receptionSeconds<=wide.deadlineSeconds);
+        assert.equal(s.selectedChoice,"wide_layoff");
+        assert.equal(m.receiverId,c.receiverId);
+        assert.ok(Object.values(xi).some(x=>x.playerId===c.receiverId));
+        assert.ok(["breakthrough","turnover"].includes(phase.status));
+        if(phase.status==="breakthrough")leagueSupportPilot.successful++;
+        else leagueSupportPilot.failed++;
+        leagueSupportPilot.selectedWide++;counters++;
+      }
+      if(counters){leagueSupportPilot.counterMatches++;leagueSupportPilot.counterPeriods+=counters;
+        add(leagueSupportPilot.byClock,String(clock));add(leagueSupportPilot.byOpponent,targetId);
+        add(leagueSupportPilot.byFormation,f.id);}
+      // Both versions get the identical catalogue XI, fixture, clock and seed.
+      // Every result, including an unsupported legacy fallback, is counted.
+      for(const version of [6,7,8]){
+        const trial={...session,causalLeagueReactionPilotVersion:version};
+        const match=namedFullMatch(trial,clock,seed,false);
+        const restored=namedFullMatch(trial,clock,seed,true);
+        assert.deepEqual(JSON.parse(JSON.stringify(match)),JSON.parse(JSON.stringify(restored)));
+        const stats=leagueDecisionPilot[version];
+        stats.fullMatches++;stats.restorePairs++;
+        auditLeagueDecisions(match,stats,version,session,clock,f.id,targetId,club.id);
+      }
+
+    }
+  }
+}
+assert.equal(leagueReactionPilot.baselineActivePeriods,0);
+assert.equal(leagueReactionPilot.fullMatches,leagueReactionPilot.restorePairs);
+assert.ok(leagueReactionPilot.activeMatches>0&&leagueReactionPilot.activePeriods>0,"Pilot must actually reach league periods");
+assert.ok(leagueReactionPilot.byClock["1"]>0&&leagueReactionPilot.byClock["2"]>0);
+console.log("LEAGUE_REACTION_PILOT "+JSON.stringify(leagueReactionPilot));
+
+assert.equal(leagueMemoryPilot.fullMatches,leagueReactionPilot.fullMatches);
+assert.equal(leagueMemoryPilot.fullMatches,leagueMemoryPilot.restorePairs);
+assert.ok(leagueMemoryPilot.adaptedMatches>0&&leagueMemoryPilot.adaptedPeriods>0,"V2 must learn from actual league periods");
+assert.equal(leagueMemoryPilot.closedWide,leagueMemoryPilot.adaptedPeriods);
+console.log("LEAGUE_REACTION_MEMORY_PILOT "+JSON.stringify(leagueMemoryPilot));
+
+assert.equal(leagueGeometryPilot.fullMatches,leagueReactionPilot.fullMatches);
+assert.equal(leagueGeometryPilot.fullMatches,leagueGeometryPilot.restorePairs);
+assert.ok(leagueGeometryPilot.activePeriods>0&&leagueGeometryPilot.openWide>0&&leagueGeometryPilot.screenedWide>0);
+assert.ok(leagueGeometryPilot.adaptedMatches>0&&leagueGeometryPilot.adaptedPeriods>0);
+assert.ok(leagueGeometryPilot.byClock["1"]>0&&leagueGeometryPilot.byClock["2"]>0);
+console.log("LEAGUE_REACTION_GEOMETRY_PILOT "+JSON.stringify(leagueGeometryPilot));
+
+assert.equal(leagueSupportPilot.fullMatches,leagueReactionPilot.fullMatches);
+assert.equal(leagueSupportPilot.fullMatches,leagueSupportPilot.restorePairs);
+assert.ok(leagueSupportPilot.activePeriods>0&&leagueSupportPilot.memoryPeriods>0);
+assert.ok(leagueSupportPilot.counterMatches>0&&leagueSupportPilot.counterPeriods>0,
+  "V4 must create an actual supported choice in a full league match");
+assert.equal(leagueSupportPilot.counterPeriods,leagueSupportPilot.selectedWide);
+assert.equal(leagueSupportPilot.counterPeriods,leagueSupportPilot.successful+leagueSupportPilot.failed);
+console.log("LEAGUE_REACTION_SUPPORT_PILOT "+JSON.stringify(leagueSupportPilot));
+
+for(const version of [6,7,8]){
+  const stats=leagueDecisionPilot[version];
+  assert.equal(stats.fullMatches,leagueReactionPilot.fullMatches);
+  assert.equal(stats.fullMatches,stats.restorePairs);
+  assert.ok(stats.activePeriods>0&&stats.shortCounters>0&&stats.shortAnticipated>0,
+    "Both second-order pilots must actually reach anticipation in full matches");
+  assert.ok(stats.byClock["1"]>0&&stats.byClock["2"]>0);
+  assert.equal(stats.decoys,stats.decoySuccess+stats.decoyLoss);
+  assert.equal(stats.dynamicRecycle,stats.recycleSuccess+stats.recycleLoss);
+  assert.ok(stats.unsupportedBreakthrough<=stats.unsupported);
+  if(version===6)assert.equal(stats.dynamicRecycle,0);
+  if(version===8){assert.equal(stats.unsupportedBreakthrough,0);assert.equal(stats.blockedExecutions,stats.unsupported);}
+  // Report real coverage gaps instead of inventing a shielding attribute.
+  // Production activation requires positive coverage of both new actions.
+  console.log("LEAGUE_REACTION_DECISION_PILOT_V"+version+" "+JSON.stringify(stats));
+}
+console.log("LEAGUE_REACTION_DECISION_RELEASE_GATE "+JSON.stringify({
+  decoyCovered:leagueDecisionPilot[6].decoys>0&&leagueDecisionPilot[7].decoys>0,
+  dynamicRecycleCovered:leagueDecisionPilot[7].dynamicRecycle>0,
+  unsupportedBreakthroughs:leagueDecisionPilot[7].unsupportedBreakthrough,
+  strictUnsupportedBreakthroughs:leagueDecisionPilot[8].unsupportedBreakthrough,
+  strictBlockedExecutions:leagueDecisionPilot[8].blockedExecutions,
+  productionActivation:false
+}));
