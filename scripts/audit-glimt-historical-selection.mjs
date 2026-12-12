@@ -312,3 +312,82 @@ const historicalTeamRows=fixtureXIs.map(team=>{
 assert.equal(new Set(historicalTeamRows.flatMap(t=>t.players.map(p=>p.id))).size,33);
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_TEAM_LINEUPS "+JSON.stringify({teams:historicalTeamRows,identities:33,canonicalDataUnchanged:true,note:"Exact starters, preview-only slot mapping and role-fit diagnostics; no match results simulated yet. Historical squad mode must not silently bypass legend unlock rules."}));
+
+// First tournament pilot uses the existing quick-match engine, not a new
+// scoring formula. The engine models one manager XI against an opponent
+// summary, so both directions are tested and reported separately.
+const {calculateTeamFit}=await import("../src/football-team-fit-engine.js");
+const {calculateMatchStrength,simulateMatchday}=await import("../src/football-matchday-engine.js");
+const canonical433=read("data/football_formations.json").formations.find(f=>f.id==="4-3-3");
+const commonTactic=read("data/football_tactics.json").tactics.find(t=>t.id==="wide_fast_433");
+assert.ok(canonical433&&commonTactic);
+const matchRoles=roles.map(r=>({...r,requiredSkills:attributes.splitRoleRequirements(catalogue,r).skills}));
+const modes=["existingClass","neutralEra","equalClassNeutralEra"];
+const setups=Object.fromEntries(modes.map(mode=>[mode,historicalTeamRows.map(team=>{
+  // 1975/1993 source gives three midfielders, not an identified modern six.
+  // The position is neutral CM in those fixtures; 2020 keeps its known DM.
+  const formation={...canonical433,slots:canonical433.slots.map(s=>s.slotId==="dm"&&team.year!==2020?{...s,position:"CM",label:"Sentral midtbane"}:{...s})};
+  const pool=team.players.map(row=>{
+    const p=effectiveById.get(row.id);
+    const fixturePlayer={...p,naturalPositions:[row.slot],usablePositions:[],...(mode==="equalClassNeutralEra"?{classHeight:85}:{})};
+    const cat=mode==="existingClass"?catalogue:neutralCatalogue;
+    return {...fixturePlayer,attributes:baselineEngine.derivePlayerAttributes(fixturePlayer,{catalogue:cat,roles,scaling})};
+  });
+  const lineup={},used=new Set();
+  for(const slot of formation.slots){
+    const p=pool.find(p=>!used.has(p.id)&&p.naturalPositions.includes(slot.position));
+    assert.ok(p,team.year+":"+slot.slotId);
+    used.add(p.id);
+    const row=team.players.find(row=>row.id===p.id);
+    const roleId=row.fits[mode].id;
+    assert.ok(matchRoles.some(r=>r.id===roleId&&r.validPositions.includes(slot.position)));
+    lineup[slot.slotId]={playerId:p.id,roleId};
+  }
+  const fit=calculateTeamFit({lineup,formation,tactic:commonTactic,players:pool,roles:matchRoles});
+  assert.equal(fit.completeCount,11);
+  assert.equal(fit.duplicatePlayers.length,0);
+  const strength=calculateMatchStrength({teamFit:fit,formation,activeClassifications:[]});
+  assert.ok(Number.isFinite(strength.finalStrength));
+  // Symmetric adapter: rival qualities come from its real team-fit metrics.
+  // No invented historical opposition style or home advantage.
+  const m=strength.tacticalProfile;
+  const opponent={id:"glimt-"+team.year,name:"Glimt "+team.year,strength:strength.finalStrength,defensiveStructure:m.restDefenseScore,transitionThreat:m.depthScore,pressResistance:m.buildUpScore,chanceConversion:70,matchupStyles:[]};
+  assert.ok([opponent.defensiveStructure,opponent.transitionThreat,opponent.pressResistance].every(Number.isFinite));
+  return {year:team.year,formation,fit,strength,opponent};
+})]));
+function seededTrial(seed){
+  let state=seed>>>0;
+  return ()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
+}
+function simulatePair(a,b,seed){
+  const originalRandom=Math.random;
+  try{
+    Math.random=seededTrial(seed);
+    const result=simulateMatchday({teamFit:a.fit,formation:a.formation,activeClassifications:[],opponent:b.opponent});
+    assert.ok(Number.isInteger(result.score.for)&&Number.isInteger(result.score.against));
+    assert.ok(Object.values(result.expectedGoals).every(v=>Number.isFinite(v)&&v>=0));
+    return {score:result.score,xg:result.expectedGoals,outcome:result.outcome};
+  }finally{Math.random=originalRandom;}
+}
+const trialsPerDirection=100;
+const tournamentRows=[];
+for(const mode of modes){
+  const teams=setups[mode];
+  for(const a of teams)for(const b of teams){
+    if(a.year===b.year)continue;
+    const totals={win:0,draw:0,loss:0,gf:0,ga:0,xgf:0,xga:0};
+    const baseSeed=100000+a.year*31+b.year*17;
+    for(let i=0;i<trialsPerDirection;i++){
+      const trial=simulatePair(a,b,baseSeed+i*7919);
+      totals[trial.outcome]++;
+      totals.gf+=trial.score.for;totals.ga+=trial.score.against;
+      totals.xgf+=trial.xg.for;totals.xga+=trial.xg.against;
+      if(i===0)assert.deepEqual(trial,simulatePair(a,b,baseSeed),"repeat seed differs");
+    }
+    assert.equal(totals.win+totals.draw+totals.loss,trialsPerDirection);
+    tournamentRows.push({mode,manager:a.year,opponent:b.year,trials:trialsPerDirection,wins:totals.win,draws:totals.draw,losses:totals.loss,goalsFor:totals.gf,goalsAgainst:totals.ga,xgFor:Math.round(totals.xgf/trialsPerDirection*100)/100,xgAgainst:Math.round(totals.xga/trialsPerDirection*100)/100});
+  }
+}
+assert.equal(tournamentRows.length,18);
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_TEAM_TOURNAMENT "+JSON.stringify({engine:"simulateMatchday",mode:"manager_vs_derived_opponent_summary",neutralVenue:true,trials:tournamentRows.length*trialsPerDirection,rows:tournamentRows,teamStrengths:Object.fromEntries(modes.map(mode=>[mode,setups[mode].map(t=>({year:t.year,strength:t.strength.finalStrength,metrics:t.strength.tacticalProfile}))])),canonicalDataUnchanged:true,note:"Directed samples are independent; do not combine their scores into one league table. No historical predictive claim or live 90-minute engine validation."}));
