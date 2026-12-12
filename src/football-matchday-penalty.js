@@ -62,6 +62,26 @@ export function validPenaltyScenario(c,lineup){
   return Boolean(p&&id(p.roleId)&&p.matchFitKnown===true&&finite(p.matchScore)&&
     p.matchScore>=0&&p.matchScore<=100&&(c.side==="for"||p.position==="GK"));
 }
+// A bounded, legal strategy interaction. Coefficients are game priors,
+// never inferred historical penalty skills; one draw still owns the shot.
+function resolvePenaltyStrategy(c){
+  const s=c.strategy;
+  if(s?.version!==1||s.basis!=="authored_scenario"||s.evidence!=="supported"||
+    !["left","centre","right"].includes(s.target)||
+    !["left","centre","right"].includes(s.keeperChoice)||
+    !["placement","power"].includes(s.technique)||
+    !["early","late"].includes(s.keeperTiming)||
+    !["accurate","off_target_risk"].includes(s.execution))return null;
+  const matched=s.target===s.keeperChoice;
+  const quality=Math.round(Math.max(.45,Math.min(.90,.75+
+    (matched?(s.keeperTiming==="early"?-.13:-.07):.07)+
+    (s.technique==="power"?.02:0)-(s.execution==="off_target_risk"?.09:0)))*100)/100;
+  const saveShare=matched?(s.keeperTiming==="early"?.82:.68):.38;
+  const adjustedSaveShare=s.execution==="off_target_risk"?saveShare*.65:saveShare;
+  return {basis:"authored_penalty_strategy_game_prior_not_observed",target:s.target,keeperChoice:s.keeperChoice,
+    technique:s.technique,keeperTiming:s.keeperTiming,execution:s.execution,matched,quality,saveShare:adjustedSaveShare};
+}
+
 export function resolvePenaltyPhase(session,{rng=Math.random}={}){
   if(session?.causalPenaltyVersion!==1)return null;
   const scheduled=currentScheduledMatchEvent(session);
@@ -75,12 +95,14 @@ export function resolvePenaltyPhase(session,{rng=Math.random}={}){
   const rule=resolvePenaltyRule(c);
   // First version uses one constant documented game prior, not measured
   // penalty-taking or goalkeeping skill. No role-fit bonus.
-  const quality=rule.status==="shoot" ? .75 : 0;
+  const strategy=rule.status==="shoot"?resolvePenaltyStrategy(c):null;
+  const quality=rule.status==="shoot" ? (strategy?.quality??.75) : 0;
   let shot=null;
   if(quality){
     const draw=rng();if(!finite(draw))return null;
     const roll=Math.max(0,Math.min(.999999999,draw));
-    const outcome=roll<quality?"goal":roll<.92?"saved":"missed";
+    const saveBoundary=strategy?quality+(1-quality)*strategy.saveShare:.92;
+    const outcome=roll<quality?"goal":roll<saveBoundary?"saved":"missed";
     shot={side:c.side,quality,scored:outcome==="goal",outcome,
       actorPlayerId:c.actorPlayerId};
   }
@@ -91,6 +113,7 @@ export function resolvePenaltyPhase(session,{rng=Math.random}={}){
     xgDeltaAgainst:shot?.side==="against"?quality:0,cause,
     steps:[{action:"Kontroller regel 14",order:1,result:rule.status},{action:cause,order:2,result:shot?.outcome||rule.status}],
     evidence:{basis:"authored_penalty_game_prior_not_observed",eventId:event.id,period,rule,
+      ...(strategy?{strategy}:{}),
       penaltyShot:shot,actorPlayerId:c.actorPlayerId,eventCount:1,randomDraws:shot?1:0,
       nextRestartExecuted:false}};
 }
