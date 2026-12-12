@@ -38,11 +38,24 @@ assert.equal(pool(affiliated).length,pool(original).length+7);
 const baseline=derivePlayerAttributeIndex(structuredClone(original),{catalogue,roles});
 // Common class heights are experimental inputs anchored to existing club levels,
 // not evaluations of individual players. No young player receives an approved rating.
-const levels=[79,82,84];
+const individual=read("docs/research/valerenga-class-calibration-2026-12-12.json");
+const proposals=new Map(individual.calibration.map(c=>[c.id,c]));
+assert.equal(proposals.size,17);
+for(const c of review.records){
+ const q=proposals.get(c.id);assert.ok(q);
+ assert.equal(q.approval,"research_only");
+ assert.ok(q.range[0]<=q.proposal&&q.proposal<=q.range[1]);
+ for(const ref of q.referenceProfiles){
+  const p=original.find(p=>p.id===ref.id);
+  assert.ok(p,"missing calibration anchor "+ref.id);
+  assert.equal(p.classHeight,ref.classHeight,"reference changed; review calibration "+ref.id);
+ }
+}
+const levels=[79,82,84,"individual_proposals"];
 const scenarios=[];
 for(const classHeight of levels)for(const secondary of [false,true])for(const strengthsEnabled of [false,true]){
  const additions=review.records.map(c=>({
-  id:c.id,name:c.name,nationality:c.nationality,era:"modern",eraSource:"belagt",classHeight,classSource:"utledet",
+  id:c.id,name:c.name,nationality:c.nationality,era:"modern",eraSource:"belagt",classHeight:classHeight==="individual_proposals"?proposals.get(c.id).proposal:classHeight,classSource:"utledet",
   naturalPositions:c.positionStatus==="source_supported_candidate"?c.naturalPositions:secondary&&c.positionStatus==="secondary_position_candidate"?c.provisionalPositionGroup:[],
   usablePositions:c.id==="petter_dahle_strand"?["RB"]:[],poorFits:[],strengths:strengthsEnabled?c.strengthCandidates:[],
   archetypeIds:[],archetypes:[],needs:[],preferredRoles:[],likesTactics:[],dislikesTactics:[],sourcePlaceIds:[],clubStatus:{},clubStatusSource:{},
@@ -76,6 +89,7 @@ for(const classHeight of levels)for(const secondary of [false,true])for(const st
  });
  scenarios.push({classHeight,secondary,strengthsEnabled,registered:pool(players).length,playable:playable(players),changedPlayers,changedValues,changedProvenance,releaseSafe:!changedPlayers&&!changedProvenance,profiles});
 }
-assert.equal(scenarios.length,12);
+assert.equal(scenarios.length,16);
+for(const s of scenarios.filter(s=>s.classHeight==="individual_proposals"))assert.ok(s.releaseSafe,"individual calibration changes existing attributes");
 assert.deepEqual(original,read("data/football_players.json").players);
 console.log(JSON.stringify({mode:"read-only",canonicalWrites:0,originalPlayers:original.length,projectedPlayers:original.length+17,scenarios,publicationAllowed:false},null,2));
