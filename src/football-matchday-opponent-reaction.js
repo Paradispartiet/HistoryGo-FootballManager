@@ -1,4 +1,5 @@
 import { createLeagueOpponentReactionCue } from "./football-matchday-league-reaction-pilot.js";
+import { recentLinkMovements } from "./football-matchday-first-feed-geometry.js";
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 // One abstract opposing cover unit, not a named or tracked footballer.
 // The unit reacts to an explicitly timed movement, using authored response
@@ -284,6 +285,64 @@ function leagueDecoy(c,options,baseline,generated,alternatives,session){
     baselineOptions:baseline.resolved,extraRandomDraws:0,scoring:"existing_execution_only"}};
 }
 
+// V15: a locally timed conditional counter, not a guaranteed response.
+// Only an actual opposite-side CM and same-side wide player qualify.
+// The model assumes a central cover unit follows the early wide decoy;
+// the trial must still pass both collective and continuous geometric gates.
+function leagueLinkCounter(c,options,baseline,generated,alternatives,session,forward){
+  const q=session.leagueLinkCounterTrial,xi=session.lineupSnapshot;
+  if(session.causalLeagueLinkCounterVersion!==1||generated?.origin.version!==8||
+    q?.basis!=="link_counter_trial"||q.period!==session.timeline.length||
+    q.profileId!==session.opponent.id||q.linkId!==forward.playerId||!c.formationGeometry||
+    c.orientation==="backwards"||c.pressure==="hard"||!Array.isArray(xi))return null;
+  const original=xi.find(p=>p.playerId===q.originalPasserId),alternate=xi.find(p=>p.playerId===q.alternatePasserId);
+  if(original?.position!=="CB"||alternate?.position!=="CB"||
+    !["cb1","cb2"].includes(original.slotId)||alternate.slotId!==(original.slotId==="cb1"?"cb2":"cb1"))return null;
+  const reaction=recentLinkMovements(session,original,forward,generated.origin.wideLane);
+  if(!reaction)return null;
+  const sign=Math.sign(reaction.shiftMeters),side=sign<0?"left_wide":"right_wide";
+  const central=options.find(o=>o.choice==="central_layoff"),wide=options.find(o=>o.choice==="wide_layoff");
+  const cm=alternatives.find(a=>a.choice==="central_layoff")?.receiver;
+  const winger=alternatives.find(a=>a.choice==="wide_layoff")?.receiver;
+  const duties=resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  const reserved=new Set(duties?[duties.depth_cover.playerId,duties.screen.playerId]:[]);
+  if(!central||!wide||wide.lane!==side||cm?.position!=="CM"||
+    cm.slotId!==(sign<0?"cm3":"cm1")||!["box_to_box","pressing_midfielder","free_creator"].includes(cm.roleId)||
+    winger?.slotId!==(sign<0?"lw1":"rw1")||winger.roleId!=="wide_dribbler"||
+    reserved.has(cm.playerId)||reserved.has(winger.playerId)||
+    baseline.resolved.find(v=>v.choice===central.choice)?.laneState!=="covered")return null;
+  const g=c.formationGeometry,centreX=33-sign*12;
+  // A nominal 8m checking run beyond the far halfspace, not a measured run.
+  const origin={x:centreX,y:43},target={x:centreX,y:51};
+  const startSeconds=.4,readySeconds=2,flightSeconds=Math.max(.2,Math.hypot(target.x-g.carrier.x,target.y-g.carrier.y)/26);
+  const trialOptions=options.map(v=>v===central?{...v,startSeconds,readySeconds,flightSeconds,
+    receptionSeconds:Math.max(c.releaseSeconds,readySeconds)+flightSeconds}:
+    v===wide?{...v,startSeconds:.5,readySeconds:2,receptionSeconds:Math.max(c.releaseSeconds,2)+v.flightSeconds}:v);
+  const lines=g.lines.map(l=>{
+    const cx=(l.end.left+l.end.right)/2,w=l.end.right-l.end.left;
+    const desired=33+sign*(l.id==="midfield"?12:6);
+    const next=Math.max(w/2,Math.min(g.pitchWidth-w/2,cx+Math.max(-10,Math.min(10,desired-cx))));
+    return {...l,end:{...l.end,left:next-w/2,right:next+w/2}};
+  });
+  const trialCue={...c,formationGeometry:{...g,lines,targets:g.targets.map(t=>
+    t.choice===central.choice?{...t,...target}:t)},coverUnits:c.coverUnits.map(u=>
+    u.initialLane==="central"?{...u,policy:"follow",triggerChoice:wide.choice,reactionSeconds:.25}:u)};
+  const trial=collectiveCover(trialCue,trialOptions),geometry=trial&&resolveOpponentFormationGeometry(trialCue,trialOptions);
+  if(!geometry)return null;
+  trial.resolved=trial.resolved.map(v=>{
+    const p=geometry.options.find(x=>x.choice===v.choice);
+    return {...v,screeningLineIds:p.screeningLineIds,formationScreened:p.screened,laneState:p.screened?"covered":v.laneState};
+  });
+  const selected=trial.resolved.find(v=>v.choice===central.choice);
+  if(selected.laneState!=="open"||selected.receptionSeconds>selected.deadlineSeconds||
+    trial.resolved.some(v=>v.choice!==central.choice&&v.laneState==="open"&&v.receptionSeconds<=v.deadlineSeconds))return null;
+  return {result:trial,geometry,evidence:{basis:"conditional_local_wide_decoy_halfspace_not_tracking",
+    action:"wide_decoy_opposite_halfspace",originalPasserId:original.playerId,alternatePasserId:alternate.playerId,
+    receiverId:cm.playerId,decoyId:winger.playerId,origin,target,startSeconds,readySeconds,flightSeconds,
+    receptionSeconds:selected.receptionSeconds,assumedMovementMetersPerSecond:5,
+    decoyStartSeconds:.5,decoyReadySeconds:2,assumedOpponentFollow:true,
+    baselineOptions:baseline.resolved,extraRandomDraws:0,scoring:"existing_execution_only"}};
+}
 export function resolveOpponentReactionWindows(session,forward,alternatives){
   const shape=session?.opponent?.tacticalBehaviour;
   const generated=shape?.ownOpponentReaction==null&&shape?.ownSpaceChoice==null
@@ -331,7 +390,7 @@ export function resolveOpponentReactionWindows(session,forward,alternatives){
       return {...o,screeningLineIds:g.screeningLineIds,formationScreened:g.screened,
         laneState:g.screened?"covered":o.laneState};
     });
-    const counter=geometry&&!adaptation?(leagueDecoy(c,options,result,generated,alternatives,session)??
+    const counter=geometry&&!adaptation?(leagueLinkCounter(c,options,result,generated,alternatives,session,forward)??leagueDecoy(c,options,result,generated,alternatives,session)??
       leagueShortSupport(c,options,result,generated)):null;
     if(counter){result=counter.result;geometry=counter.geometry;}
     return {cue:{basis:"authored_scenario",evidence:"supported",period,planId,

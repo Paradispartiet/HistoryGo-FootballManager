@@ -2329,4 +2329,32 @@ assert.equal(reactionDraws,1);
 assert.deepEqual(run(JSON.parse(JSON.stringify(state)),0),next);
 assert.equal(previewHighPressBuildUp(state).probability,next.probability);
 console.log("OK: league V14 repeated completed link movement, adaptive first-pass screening, reset and save parity");
+// V15: conditional response must use actual actors and qualify both legs.
+// Vary lawful fixture fit values only; no invented catalogue player data.
+let positive=null;
+for(const wideFit of [10,20,30,40,50,60]){
+  const candidate={...base,lineupSnapshot:base.lineupSnapshot.map(p=>p.playerId==="cm"?{...p,slotId:"cm3",matchScore:100}:
+    p.playerId==="am"?{...p,slotId:"cm1"}:p.playerId==="lw"?{...p,matchScore:wideFit}:p)};
+  const a=record(candidate,0),b=record({...candidate,timeline:[a]},1);
+  if(![a,b].every(p=>p.tacticalPhase?.evidence?.meetingForward?.passSequence?.linkMovement))continue;
+  const st={...candidate,timeline:[a,b],causalLeagueLinkReactionVersion:1,causalLeagueLinkCounterVersion:1};
+  const result=run(st,0),counter=result.evidence.meetingForward.passSequence?.linkCounter;
+  if(counter){positive={st,result,counter};break;}
+}
+assert.ok(positive,"V15 needs a real resolver activation, not only a geometry fixture");
+const {st,result,counter}=positive,chain=result.evidence.meetingForward.passSequence;
+assert.equal(counter.receiverId,"cm");assert.equal(counter.decoyId,"lw");
+assert.equal(chain.fromId,"cb2");assert.equal(chain.linkId,"st");assert.equal(chain.toId,"cm");
+assert.equal(counter.selectedGeometry.screened,false);
+assert.equal(counter.selectedGeometry.counterReaction.appliedToAlternateFeed,true);
+assert.ok(counter.selectedProbability>counter.baselineProbability);
+assert.equal(result.status,"breakthrough");assert.equal(counter.additionalPasses,0);
+assert.equal(run({...st,causalLeagueLinkCounterVersion:undefined},0).evidence.meetingForward.passSequence.linkCounter,undefined);
+const failed=run(st,.99999);assert.equal(failed.status,"turnover");assert.equal(failed.xgDeltaFor,0);
+let counterDraws=0;assert.deepEqual(resolveHighPressBuildUp(st,{rng:()=>{counterDraws++;return 0}}),result);assert.equal(counterDraws,1);
+assert.deepEqual(run(JSON.parse(JSON.stringify(st)),0),result);
+assert.equal(previewHighPressBuildUp(st).probability,result.probability);
+const noRun={...st,lineupSnapshot:st.lineupSnapshot.map(p=>p.playerId==="cm"?{...p,roleId:"holding_midfielder"}:p)};
+assert.equal(run(noRun,0)?.evidence?.meetingForward?.passSequence?.linkCounter,undefined);
+console.log("OK: league V15 actual opposite halfspace receiver, decoy, both windows and no bonus");
 }

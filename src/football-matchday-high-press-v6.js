@@ -1168,9 +1168,36 @@ function highPressBuildUp(session,rng,preview) {
     return {meeting:revised,sequence:createLeaguePassSequence(trial,revised,revised.probability,
       buildUpProbability(feed,revised.metricValues,pressure,workload,revised.penalty))};
   });
+  // V15: the original movement was rejected after the learned reaction.
+  // Compare an explicit coordinated alternative using the actual opposite CB.
+  let linkCounter=null;
+  if(session.causalLeagueLinkCounterVersion===1&&firstFeed?.linkMovementReaction&&!movedLink&&alternateFeed){
+    const trial={...session,leagueLinkCounterTrial:{basis:"link_counter_trial",period:session.timeline.length,
+      profileId:session.opponent.id,linkId:sequence.linkId,originalPasserId:sequence.fromId,
+      alternatePasserId:alternateFeed.sequence.fromId}};
+    const revised=resolveMeetingForwardChoice(trial,pressure,workload);
+    const evidence=revised?.spatialChoice?.opponentReaction?.ownLeagueCounter;
+    const passer=alternateFeed.meeting.players.find(p=>p.playerId===alternateFeed.sequence.fromId);
+    if(revised?.choice==="central_layoff"&&evidence?.action==="wide_decoy_opposite_halfspace"&&passer&&
+      !revised.retainedRestart&&!revised.spatialChoice.executionGate){
+      const actors=revised.players.map(p=>p.position==="CB"?passer:p);
+      const p=buildUpProbability(actors,revised.metricValues,pressure,workload,revised.penalty);
+      const candidate={...revised,players:actors,probability:p};
+      const feed=actors.filter(a=>a.playerId!==revised.receiver.playerId);
+      const chain=createLeaguePassSequence(trial,candidate,p,buildUpProbability(feed,revised.metricValues,pressure,workload,revised.penalty));
+      const geometry=qualifyLeagueFirstFeed(trial,candidate,chain);
+      if(geometry?.counterReaction&&!geometry.screened&&chain.sequenceProbability>alternateFeed.sequence.sequenceProbability)
+        linkCounter={meeting:candidate,sequence:chain,geometry,evidence:{...evidence,
+          previousGeometry:firstFeed,selectedGeometry:geometry,baselineProbability:alternateFeed.sequence.sequenceProbability,
+          selectedProbability:chain.sequenceProbability,additionalPasses:0,secondPassRequalified:true}};
+    }
+  }
   const useMovement=!!movedLink&&(!alternateFeed||
     movedLink.sequence.sequenceProbability>alternateFeed.sequence.sequenceProbability);
-  if(useMovement){
+  if(linkCounter){
+    meeting=linkCounter.meeting;players=meeting.players;metricNames=meeting.metricNames;metricValues=meeting.metricValues;
+    sequence={...linkCounter.sequence,linkCounter:linkCounter.evidence};firstFeed=linkCounter.geometry;
+  }else if(useMovement){
     meeting=movedLink.meeting;players=meeting.players;metricNames=meeting.metricNames;metricValues=meeting.metricValues;
     sequence={...movedLink.sequence,linkMovement:movedLink.evidence};firstFeed=movedLink.geometry;
   }else if(alternateFeed){
@@ -1192,11 +1219,11 @@ function highPressBuildUp(session,rng,preview) {
     "Bakromsløperen forsøker å kontrollere ballen med midtbanestøtte"
   ] : meeting ? [
     meeting.retainedRestart?"Returstøtten starter et nytt oppspillsforsøk":"Keeper trekker til seg første pressledd",
-    meeting.retainedRestart?"Midtbanespilleren forsøker oppspill på møtende spiss":useMovement?"Spissen søker ut av presskyggen før stopperens oppspill":alternateFeed?"Motsatt stopper forsøker oppspill gjennom åpent første pasningsrom":"Stopper forsøker oppspill på møtende spiss",
+    meeting.retainedRestart?"Midtbanespilleren forsøker oppspill på møtende spiss":linkCounter?"Motsatt stopper forsøker oppspill mens kanten trekker presset":useMovement?"Spissen søker ut av presskyggen før stopperens oppspill":alternateFeed?"Motsatt stopper forsøker oppspill gjennom åpent første pasningsrom":"Stopper forsøker oppspill på møtende spiss",
     meeting.choice === "shield_and_recycle" ? "Spissen forsøker å skjerme ballen mens midtbanen tilbyr støtte" :
     meeting.choice === "turn_and_release" ? "Spissen forsøker å vende med ballen" :
       meeting.choice === "wide_layoff" ? "Spissen forsøker avlegg ut mot bred kant" :
-        reshaped ? "Vingen holder bredden, og spissen forsøker å finne indreløperen i halvkorridoren" :
+        linkCounter ? "Spissen forsøker avlegg til indreløperen i motsatt halvkorridor" : reshaped ? "Vingen holder bredden, og spissen forsøker å finne indreløperen i halvkorridoren" :
           "Spissen forsøker avlegg til sentral støtte",
     meeting.choice === "shield_and_recycle" ? "Spissen forsøker å spille tilbake til støtte og beholde ballen" :
     meeting.choice === "turn_and_release" ? "Spissen forsøker å frigjøre bakromsspissen" :

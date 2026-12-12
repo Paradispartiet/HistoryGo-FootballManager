@@ -1573,3 +1573,47 @@ assert.equal(stats.chains,stats.firstFailures+stats.secondFailures+stats.complet
 assert.equal(stats.chains,stats.firstScreened+stats.firstOpen+stats.unknownFeed);
 assert.equal(stats.alternateFeeds,stats.alternateBreakthroughs+stats.alternateRetentions+stats.alternateLosses);
 }
+
+ // V13–V15 positive coverage is reported independently from V12. No
+ // claim of production readiness on zero activation; do not synthesize history.
+{
+const form=runtimeFormations.find(f=>f.id==="modern_433");
+const coverage={fullMatches:0,restorePairs:0,chains:0,movements:0,reactionQualified:0,counters:0,counterCompleted:0};
+for(const club of topClubs){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const xi=assign(form,roster,pilotPlan);if(!xi)continue;
+  const fit=calculateTeamFit({lineup:xi,formation:form,tactic:pilotPlan,players:roster,roles});
+  const targetId=club.id==="brann"?"rosenborg":"brann",target=clubById.get(targetId);
+  for(const homeAway of ["home","away"]){
+    const key="league-link-v15:"+club.id+":"+homeAway;
+    const opponent=opponentForFixture({id:targetId,name:target.name,strength:target.strength,homeAway,round:2,matchId:key});
+    const initial=createMatchdaySession({teamFit:fit,formation:form,tactic:pilotPlan,opponent,roles,
+      activeClassifications:[],opponentIdentityContext:{formations:legacyFormations,players}});
+    if(initial.events.length!==3||initial.events.some(e=>/scenario|opp_set_piece/.test(e.id)))continue;
+    const trial={...initial,causalLeagueReactionPilotVersion:8,causalLeaguePassSequenceVersion:1,
+      causalLeagueFirstFeedGeometryVersion:1,causalLeagueAlternateFeedVersion:1,causalLeagueLinkMovementVersion:1,
+      causalLeagueLinkReactionVersion:1,causalLeagueLinkCounterVersion:1};
+    for(let i=0;i<4;i++){
+      const seed=key+":"+i,game=namedFullMatch(trial,2,seed,false),restored=namedFullMatch(trial,2,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(game)),JSON.parse(JSON.stringify(restored)));
+      coverage.fullMatches++;coverage.restorePairs++;
+      for(const p of game.timeline){
+        const phase=p.tacticalPhase,s=phase?.evidence?.meetingForward?.passSequence;
+        if(!s)continue;
+        coverage.chains++;
+        if(s.linkMovement){coverage.movements++;assert.equal(s.firstFeedGeometry.screened,false);}
+        if(s.firstFeedGeometry?.linkMovementReaction||s.firstFeedGeometry?.counterReaction||
+           s.alternateFeed?.previousGeometry?.linkMovementReaction)coverage.reactionQualified++;
+        if(s.linkCounter){coverage.counters++;assert.equal(s.firstFeedGeometry.screened,false);
+          assert.equal(s.legs[1].toId,s.linkCounter.receiverId);assert.equal(s.extraRandomDraws,0);
+          if(s.failedLeg===null)coverage.counterCompleted++;else assert.equal(phase.xgDeltaFor,0);}
+      }
+    }
+  }
+}
+assert.ok(coverage.fullMatches>0&&coverage.chains>0);
+assert.equal(coverage.fullMatches,coverage.restorePairs);
+console.log("LEAGUE_LINK_V13_V15_COVERAGE "+JSON.stringify(coverage));
+if(!coverage.movements||!coverage.reactionQualified||!coverage.counterCompleted)
+  console.log("LEAGUE_LINK_V13_V15_RELEASE_GATE_OPEN: positive catalogue activation not established for all three mechanisms");
+}
