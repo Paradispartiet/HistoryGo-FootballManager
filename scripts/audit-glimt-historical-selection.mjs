@@ -106,3 +106,53 @@ for(const p of corrected){
 }
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_CALIBRATION_PREVIEW "+JSON.stringify({reviewed:calibrationRows.length,distinctEqualClassRoleProfiles:new Set(calibrationRows.map(r=>JSON.stringify(r.equalClassRoleFit))).size,selectedCount:corrected.length,uniqueAttributeProfiles:groupMap.size,identicalProfileGroups:[...groupMap.values()].filter(g=>g.length>1),globalScaleSamples:scaling.sampled,rows:calibrationRows,canonicalDataUnchanged:true}));
+
+// Audit individual evidence, not merely different numbers. A unique vector
+// can still arise from class, era or position without a single source claim.
+const p1=await import("../src/football-player-source-claims-p1.js");
+const p2=await import("../src/football-player-source-claims-p2.js");
+const depth=await import("../src/football-player-source-claims-depth.js");
+const explicit=new Map();
+for(const record of [...p1.P1_NEW_DOCUMENTED,...p1.P1_EXISTING_SUPPLEMENTS,...p2.P2_DOCUMENTED,...depth.SOURCE_DEPTH_DOCUMENTED,...depth.SOURCE_DEPTH_ADDITIONS]){
+  const rows=explicit.get(record.playerId)||[];
+  rows.push(record);
+  explicit.set(record.playerId,rows);
+}
+const qualityRows=corrected.map(p=>{
+  const effective=effectiveById.get(p.id);
+  const candidate={...effective,naturalPositions:p.naturalPositions,usablePositions:p.usablePositions};
+  const profile=baselineEngine.derivePlayerAttributes(candidate,{catalogue,roles,scaling});
+  const neutral=baselineEngine.derivePlayerAttributes({...candidate,strengths:[],attributeValues:{},attributeSources:{}},{catalogue,roles,scaling});
+  const pos=new Set([...candidate.naturalPositions,...candidate.usablePositions]);
+  const roleScores=roles.filter(r=>r.validPositions.some(k=>pos.has(k))).map(r=>{
+    const fit=attributes.calculateRoleAttributeFit(profile,r,catalogue);
+    const baseline=attributes.calculateRoleAttributeFit(neutral,r,catalogue);
+    return {role:r.id,fit,baseline,delta:fit===null||baseline===null?null:fit-baseline};
+  }).filter(r=>r.fit!==null).sort((a,b)=>b.fit-a.fit||a.role.localeCompare(b.role));
+  const sources=explicit.get(p.id)||[];
+  const citedTokens=new Set(sources.flatMap(r=>r.strengths||[]));
+  const effectiveStrengths=effective.strengths||[];
+  const supported=effectiveStrengths.filter(k=>citedTokens.has(k));
+  return {id:p.id,name:p.name,positions:[...pos],classHeight:p.classHeight,registeredStrengths:effectiveStrengths.length,explicitClaimStrengths:supported.length,rawOrOtherSourceStrengths:effectiveStrengths.filter(k=>!citedTokens.has(k)),evidenceStatus:supported.length?"explicit_claim":effectiveStrengths.length?"registered_untraced_in_overlays":"no_individual_strengths",provenanceCounts:Object.values(profile.provenance).reduce((acc,k)=>(acc[k]=(acc[k]||0)+1,acc),{}),topRoles:roleScores.slice(0,3),largestRoleLift:Math.max(0,...roleScores.map(r=>r.delta||0))};
+});
+const qualityCounts=Object.fromEntries(["explicit_claim","registered_untraced_in_overlays","no_individual_strengths"].map(k=>[k,qualityRows.filter(r=>r.evidenceStatus===k).length]));
+assert.equal(Object.values(qualityCounts).reduce((a,b)=>a+b,0),selected.length);
+assert.ok(qualityRows.every(r=>Object.values(r.provenanceCounts).reduce((a,b)=>a+b,0)===catalogue.attributes.length));
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_EVIDENCE_DEPTH "+JSON.stringify({count:qualityRows.length,counts:qualityCounts,rows:qualityRows,note:"Overlay traceability is not a final historical verification; raw strength provenance may exist outside these registers.",canonicalDataUnchanged:true}));
+
+// Rehearse Moe's verified affiliation and explicit pace claim on a copy.
+// A large canonical file write failed externally; this does not materialize it.
+const moeReview=review.players.find(r=>r.playerId==="brede_moe");
+const moe=effectiveById.get("brede_moe");
+assert.ok(moe&&ids.has(moe.id)&&moeReview.strengthReview?.strengths.includes("pace"));
+const moeAffiliation=moe.clubAffiliations.find(a=>a.clubId===review.clubId);
+assert.ok(moeAffiliation&&moeAffiliation.relation==="played_for");
+const moeBefore=baselineEngine.derivePlayerAttributes(moe,{catalogue,roles,scaling});
+const moeCandidate={...moe,clubAffiliations:moe.clubAffiliations.map(a=>a.clubId===review.clubId?{...a,source:"belagt"}:a),clubStatusSource:{...moe.clubStatusSource,aspmyra_stadion:"belagt"},strengths:[...new Set([...moe.strengths,"pace"])]};
+const moeAfter=baselineEngine.derivePlayerAttributes(moeCandidate,{catalogue,roles,scaling});
+assert.equal(moeAfter.provenance.pace,"belagt");
+assert.ok(moeAfter.values.pace>=moeBefore.values.pace);
+assert.equal(moeCandidate.classHeight,moe.classHeight);
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_MOE_PREVIEW "+JSON.stringify({id:moe.id,paceBefore:moeBefore.values.pace,paceAfter:moeAfter.values.pace,provenanceBefore:moeBefore.provenance.pace,provenanceAfter:moeAfter.provenance.pace,classHeight:moe.classHeight,affiliationBefore:moeAffiliation.source,affiliationAfter:"belagt",canonicalDataUnchanged:true}));
