@@ -11353,7 +11353,7 @@ function renderFineClockFinalPlayback(container,session){
 // managerens valgknapper.
 function renderMatchdaySessionEvent(container, session, eventIndex) {
   const card = document.createElement("article");
-  card.className = "matchday-result-card";
+  card.className = "matchday-result-card matchday-live-workspace";
 
   appendMatchdayMeta(card, `Kamp mot ${session.opponent?.name || "Ukjent motstander"}`);
 
@@ -11663,6 +11663,15 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   appendMatchPlanSwitcher(card, session, periodSeen);
   appendMatchSubstitutions(card, session);
   appendMatchPressCounter(card, session, periodSeen);
+
+  // Reparent the existing controls once per event render, not per clock tick.
+  // renderMatchLive still owns only .matchday-live-view. All actions retain
+  // their original listeners and the session/period readiness guards.
+  const desk = document.createElement("section");
+  desk.className = "matchday-manager-desk";
+  desk.setAttribute("aria-label", "Managergrep og taktiske valg");
+  for (const child of [...card.children].slice(3)) desk.append(child);
+  card.append(desk);
   container.append(card);
 }
 
