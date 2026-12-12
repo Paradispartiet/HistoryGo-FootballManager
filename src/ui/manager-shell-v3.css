@@ -618,3 +618,32 @@ body[data-manager-area] manager-next-action #nextActionStrip .next-action-title 
     text-underline-offset: 3px;
   }
 }
+
+
+/* Wide screens use a single horizontal club toolbar instead of a masthead
+   followed by a separate menu strip. Narrow devices keep the same menu
+   inside the header, in two compact rows. */
+@media (min-width: 1100px) {
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader.site-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: center;
+    padding-inline: clamp(12px, 2vw, 28px) !important;
+    column-gap: 14px;
+  }
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader .header-inner {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0 !important;
+  }
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader .main-nav,
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader .main-nav-layout {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding-inline: 0 !important;
+  }
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader .main-nav .nav-tab {
+    gap: 6px;
+  }
+}
