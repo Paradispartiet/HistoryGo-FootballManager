@@ -31,6 +31,15 @@ for(const r of [...research.records,...research.insufficient]){
     p.strengths=[...r.strengthCandidates];proposed++;
   }
 }
+const positionReviews=research.positionIdentityReview??[];
+const positionIds=new Set();
+for(const r of positionReviews){
+  assert.ok(!positionIds.has(r.playerId),"duplicate position review");positionIds.add(r.playerId);
+  const p=byId.get(r.playerId);assert.ok(p&&seen.has(r.playerId));
+  assert.deepEqual(p.naturalPositions,r.currentPositions,"position review stale");
+  assert.equal(r.status,"review_required");
+  assert.ok(r.evidence.length&&r.evidence.every(x=>x.startsWith("https://")));
+}
 const oldIndex=derivePlayerAttributeIndex(structuredClone(original),{catalogue,roles});
 const newIndex=derivePlayerAttributeIndex(structuredClone(preview),{catalogue,roles});
 const affected=new Set(research.records.map(r=>r.playerId));
@@ -54,4 +63,5 @@ console.log(JSON.stringify({mode:"read-only trait preview",reviewed:seen.size,pr
  insufficient:research.insufficient.length,traitTokens:research.records.reduce((n,r)=>n+r.strengthCandidates.length,0),
  baseSquadProposals:research.records.filter(r=>pending.get(r.playerId).priority===1).length,
  positionReview:research.records.filter(r=>r.positionReview).map(r=>({id:r.playerId,current:byId.get(r.playerId).naturalPositions,proposed:r.positionReview})),
+ positionIdentityReview:positionReviews.map(r=>({id:r.playerId,current:r.currentPositions,proposed:r.suggestedPosition,status:r.status})),
  checkedOtherProfiles:otherProfiles,changedProfiles,changedValues,canonicalWrite:false,publicationAllowed:false},null,2));
