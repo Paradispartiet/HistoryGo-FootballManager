@@ -10403,3 +10403,17 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 .lineup-player-card:disabled .lineup-player-sourced-preview { display: none; }
+
+
+/* Manager experience: compact inbox, one row per message, details on demand. */
+.inbox-queue-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.inbox-queue-list .inbox-thread-card { border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: transparent; }
+.inbox-queue-list .inbox-thread-toggle { min-height: 0; padding: 10px 30px 10px 12px; gap: 4px; }
+.inbox-queue-list .inbox-thread-toggle h3 { font-size: .95rem; margin: 0; }
+.inbox-queue-list .inbox-thread-toggle .message-meta { margin: 0; font-size: .72rem; }
+.inbox-queue-list .inbox-thread-card:not(.is-open) .inbox-thread-latest-title,
+.inbox-queue-list .inbox-thread-card:not(.is-open) .inbox-event-impact { display: none; }
+.inbox-category-heading { margin: 14px 0 4px; font-size: .8rem; color: var(--muted); }
+.inbox-focus-list .message-card.is-empty { padding: 10px 12px; }
+.inbox-focus-list .message-card.is-empty p { margin: 4px 0; }
+.inbox-inline-stats div { padding: 6px 10px; }

@@ -1,3 +1,4 @@
+import { classifyClubMessage } from "./football-club-communication.js";
 import { buildGlimtHistoricalPreview, renderGlimtHistoricalPreview } from "./football-glimt-historical-preview.js";
 import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "./football-manager-choice-register.js";
@@ -2082,7 +2083,8 @@ function isStarterSquadActive() {
 // stabskatalogen, slik at «Velg stab» er mulig uten History Go-samling.
 // Manageren må fortsatt engasjere dem selv. Ingen stabsdata hardkodes her.
 function getStarterSquadStaffCandidates(staff) {
-  if (!isStarterSquadActive()) return [];
+  // Staff recruitment must be available before a player squad is assembled.
+  if (!isStarterSquadActive() && !(isLeagueModeActive() && getSavedClubName())) return [];
   const clubId = state.gameStartState?.takeoverClubId || null;
   return selectStarterStaffCandidates(staff, clubId);
 }
@@ -5685,8 +5687,8 @@ function getLeagueOnboardingSteps(teamFit) {
     : "";
   return [
     { id: "klubb", title: "Opprett klubben", done: hasClubIdentity, detail: hasClubIdentity ? `Klubben er opprettet: ${getTemporaryClubName().name}.` : "Gi klubben et navn i startskjermen før laget behandles som en aktiv ligaklubb.", tab: "dashboard" },
-    { id: "spillere", title: "Hent spillere", done: Number(roster.unlockedCount || 0) >= REQUIRED_SQUAD_SIZE, detail: `${Number(roster.unlockedCount || 0)}/${REQUIRED_SQUAD_SIZE} spillere tilgjengelig. Bruk samling, nærområde, klubblink eller auto-fyll.`, tab: "historygo" },
     { id: "stab", title: "Velg stab", done: staffReadiness.complete, detail: staffReadiness.complete ? `Starterstaben er engasjert: ${staffReadiness.hiredCount}/${staffReadiness.requiredCount}.` : `${staffReadiness.hiredCount}/${staffReadiness.requiredCount} i starterstaben engasjert.${staffMissingDetail}`, tab: "admin" },
+    { id: "spillere", title: "Hent spillere", done: Number(roster.unlockedCount || 0) >= REQUIRED_SQUAD_SIZE, detail: `${Number(roster.unlockedCount || 0)}/${REQUIRED_SQUAD_SIZE} spillere tilgjengelig. Bruk samling, nærområde, klubblink eller auto-fyll.`, tab: "historygo" },
     { id: "ellever", title: "Sett førsteellever og benk", done: filled >= REQUIRED_STARTERS && bench >= REQUIRED_BENCH, detail: `Startellever ${Math.min(filled, REQUIRED_STARTERS)}/${REQUIRED_STARTERS} · benk ${Math.min(bench, REQUIRED_BENCH)}/${REQUIRED_BENCH}.`, tab: "tactics" },
     { id: "formasjon", title: "Velg formasjon", done: hasFormation, detail: hasFormation ? "Formasjonen er valgt og forklares på taktikkbrettet." : "Velg en spillbar formasjon før treningsuka låses inn.", tab: "tactics" },
     { id: "trening", title: "Velg trening", done: hasTraining, detail: hasTraining ? "Ukas treningsprogram er valgt." : "Velg treningsfokus eller program slik at laget går inn i serieåpningen med en plan.", tab: "trening" },
@@ -9797,8 +9799,8 @@ function buildNextDecisions(teamFit) {
   if (unreadThreads > 0) {
     decisions.push({
       tag: "Innboks",
-      title: unreadThreads === 1 ? "1 ulest tråd venter" : `${unreadThreads} uleste tråder`,
-      detail: "Klubbens puls har meldinger som venter på et svar.",
+      title: unreadThreads === 1 ? "1 beslutning venter" : `${unreadThreads} beslutninger venter`,
+      detail: "Klubben trenger en beslutning fra manageren.",
       action: () => activateTab("inbox")
     });
   }
@@ -15854,8 +15856,7 @@ function getInboxWeeklyCap() {
 // Uleste tråder som faktisk krever oppmerksomhet nå, begrenset av ukas kvote.
 // Å lese én mail skjuler aldri de andre og flytter aldri Club Week-fasen.
 function getInboxAttentionCount() {
-  const total = getActiveInboxThreads().length + getUnreadInboxEventCount(getInboxState());
-  return Math.min(getInboxWeeklyCap(), total);
+  return getActiveInboxEventThreads(getInboxState()).filter((thread) => classifyInboxCandidate("event", thread) === "decision").length;
 }
 
 function clubCommunicationAction(kind) {
@@ -15878,6 +15879,7 @@ function mapInboxEventToCommunication(thread) {
     dayIndex: 2,
     senderName: thread.sender || INBOX_EVENT_SENDER_ROLES[thread.type] || "Klubbkontoret",
     senderRole: INBOX_EVENT_TYPE_LABELS[thread.type] || "Klubbsignal",
+    category: classifyInboxCandidate("event", thread),
     subject: thread.title,
     preview: thread.summary,
     body: thread.body,
@@ -15914,6 +15916,7 @@ function mapStaticInboxToCommunication(threadGroup) {
     dayIndex: 2,
     senderName: sender?.name || message.from || "Klubbkontoret",
     senderRole: message.tag || sender?.defaultTag || threadGroup.thread?.category || "Klubbmail",
+    category: classifyInboxCandidate("static", threadGroup),
     subject: message.title || threadGroup.thread?.subject || "Melding fra klubben",
     preview: message.body,
     body: [message.body],
@@ -16157,15 +16160,15 @@ function updateInboxSignalGate({ visibleEventActive, visibleActiveThreads }) {
   // og følger samme ukekvote som pulsen og «Neste handling». «Krever svar»
   // teller kun tråder som faktisk vises nå, så tallet aldri peker på tråder
   // spilleren ikke ser.
-  const unreadCount = getInboxAttentionCount();
+  const unreadCount = getActiveInboxThreads().length + getUnreadInboxEventCount(getInboxState());
   // Avsendere som venter på et svar akkurat nå — brukt både til «Krever svar»-
   // tallet og til å navngi hvem som venter i statuslinjen.
   const replySenders = [
     ...visibleEventActive
-      .filter((thread) => thread.status !== "resolved" && thread.choices?.length)
+      .filter((thread) => classifyInboxCandidate("event", thread) === "decision")
       .map((thread) => thread.sender || INBOX_EVENT_SENDER_ROLES[thread.type] || "Klubben"),
     ...visibleActiveThreads
-      .filter(inboxThreadRequiresReply)
+      .filter((threadGroup) => classifyInboxCandidate("static", threadGroup) === "decision")
       .map((threadGroup) => threadGroup.sender?.name || threadGroup.latestMessage?.from || "Klubbkontoret")
   ];
   const requiresReplyCount = replySenders.length;
@@ -16180,15 +16183,12 @@ function updateInboxSignalGate({ visibleEventActive, visibleActiveThreads }) {
         : `${requiresReplyCount} · ${formatSenderList(replySenders)}`;
   }
   if (elements.inboxSignalStatus) {
-    const visibleCount = visibleEventActive.length + visibleActiveThreads.length;
-    if (unreadCount <= 0) {
-      elements.inboxSignalStatus.textContent = "Ingen kritiske signaler nå";
-    } else if (requiresReplyCount > 0) {
+    if (requiresReplyCount > 0) {
       elements.inboxSignalStatus.textContent =
-        `${formatSenderList(replySenders)} venter på et svar før du går til trening.`;
+        `${formatSenderList(replySenders)} venter på en beslutning.`;
     } else {
       elements.inboxSignalStatus.textContent =
-        `${visibleCount === 1 ? "Ett tydelig signal" : `${visibleCount} viktige signaler`} er nok før du går til trening.`;
+        "Råd og informasjon krever ikke svar.";
     }
   }
 }
@@ -16634,6 +16634,12 @@ function createInboxEventThreadCard(thread, options = {}) {
 // Render Innboks som en beslutningsflate: én aktiv sak i fokus, resten i en
 // kort kø og levert/løst innhold i historikken. Samme tråd- og valgmodeller som
 // før; dette endrer bare prioritering og presentasjon.
+// Optional responses are not required decisions. Escalate only urgent unresolved medical/board signals.
+function classifyInboxCandidate(kind, payload) {
+  if (kind === "event") return classifyClubMessage(payload);
+  return classifyClubMessage({ optionalReply: inboxThreadRequiresReply(payload) });
+}
+
 function createInboxCandidate(kind, payload) {
   if (kind === "event") {
     return {
@@ -16642,7 +16648,8 @@ function createInboxCandidate(kind, payload) {
       id: payload.id,
       title: payload.title || "Ny sak",
       sender: payload.sender || INBOX_EVENT_SENDER_ROLES[payload.type] || "Klubbkontoret",
-      requiresReply: payload.status !== "resolved" && Array.isArray(payload.choices) && payload.choices.length > 0
+      category: classifyInboxCandidate(kind, payload),
+      requiresReply: classifyInboxCandidate(kind, payload) === "decision"
     };
   }
   return {
@@ -16651,7 +16658,8 @@ function createInboxCandidate(kind, payload) {
     id: getThreadGroupId(payload),
     title: payload.latestMessage?.title || payload.thread?.subject || "Ny tråd",
     sender: payload.sender?.name || payload.latestMessage?.from || "Klubbkontoret",
-    requiresReply: inboxThreadRequiresReply(payload)
+    category: classifyInboxCandidate(kind, payload),
+    requiresReply: false
   };
 }
 
@@ -16681,11 +16689,10 @@ function renderInboxThreads() {
     ...sortedActiveThreads.map((threadGroup) => createInboxCandidate("static", threadGroup))
   ].filter((candidate) => candidate.id);
 
-  const cap = getInboxWeeklyCap();
-  const attentionCandidates = allCandidates.slice(0, cap);
+  const attentionCandidates = allCandidates.filter((candidate) => candidate.requiresReply);
   const selectedCandidate = allCandidates.find((candidate) => candidate.id === state.openInboxThreadId) || null;
   const focusCandidate = selectedCandidate || attentionCandidates[0] || null;
-  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id).slice(0, 6);
+  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id);
 
   const visibleEventActive = attentionCandidates.filter((candidate) => candidate.kind === "event").map((candidate) => candidate.payload);
   const visibleActiveThreads = attentionCandidates.filter((candidate) => candidate.kind === "static").map((candidate) => candidate.payload);
@@ -16697,16 +16704,16 @@ function renderInboxThreads() {
       appendInboxCandidate(focusContainer, focusCandidate, { open: true, showReadButton: true });
       if (elements.inboxFocusTitle) elements.inboxFocusTitle.textContent = focusCandidate.title;
       if (elements.inboxFocusStatus) {
-        elements.inboxFocusStatus.textContent = focusCandidate.requiresReply ? `${focusCandidate.sender} venter på svar` : `${focusCandidate.sender} ber om oppmerksomhet`;
+        elements.inboxFocusStatus.textContent = focusCandidate.requiresReply ? `${focusCandidate.sender} venter på svar` : "Frivillig lesing · ingen beslutning nødvendig";
         elements.inboxFocusStatus.dataset.tone = focusCandidate.requiresReply ? "attention" : "neutral";
       }
     } else {
-      const title = "Innboksen er rolig";
+      const title = "Ingen beslutning venter";
       focusContainer.append(createMessageCard({
         from: "Klubbkontoret",
         tag: "Ingen aktiv sak",
         title,
-        body: "Det er ingen aktive uleste tråder akkurat nå."
+        body: "Trenerråd og informasjon ligger i meldingslisten. Du kan gå videre uten å svare på dem."
       }, true));
       if (elements.inboxFocusTitle) elements.inboxFocusTitle.textContent = title;
       if (elements.inboxFocusStatus) {
@@ -16718,7 +16725,15 @@ function renderInboxThreads() {
 
   if (queueContainer) {
     queueContainer.textContent = "";
-    queueCandidates.forEach((candidate) => appendInboxCandidate(queueContainer, candidate, { open: false, showReadButton: false }));
+    for (const [category, label] of [["decision", "Beslutninger"], ["advice", "Trener- og stabsråd"], ["info", "Informasjon"]]) {
+      const group = queueCandidates.filter((candidate) => candidate.category === category);
+      if (!group.length) continue;
+      const heading = document.createElement("h4");
+      heading.className = "inbox-category-heading";
+      heading.textContent = label + " · " + group.length;
+      queueContainer.append(heading);
+      group.forEach((candidate) => appendInboxCandidate(queueContainer, candidate, { open: false, showReadButton: false }));
+    }
   }
   if (elements.inboxQueuePanel) elements.inboxQueuePanel.hidden = queueCandidates.length === 0;
   if (elements.inboxQueueCount) elements.inboxQueueCount.textContent = String(queueCandidates.length);
@@ -17134,9 +17149,92 @@ function renderStaffUnlocks() {
       .sort((a, b) => Number(b.starterStaff === true) - Number(a.starterStaff === true)
         || String(a.name || a.id).localeCompare(String(b.name || b.id), "nb"));
     if (!available.length) {
-      renderUnlockEmpty(availableList, "Ingen ledige kandidater nå. Engasjerte medarbeidere vises nedenfor.");
+      renderUnlockEmpty(availableList, getStarterStaffReadiness().complete ? "Starterstaben er klar. Ingen flere ledige kandidater." : "Ingen kandidater tilgjengelige. Last inn klubben på nytt hvis starterstaben mangler.");
     } else {
-      available.forEach((member) => availableList.append(createStaffCard(member)));
+      const picker = document.createElement("div");
+      picker.className = "staff-candidate-picker";
+      const label = document.createElement("label");
+      label.htmlFor = "staffCandidateSelect";
+      label.textContent = "Velg medarbeider";
+      const select = document.createElement("select");
+      select.id = "staffCandidateSelect";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Velg fra " + available.length + " kandidater";
+      select.append(placeholder);
+      const groups = new Map();
+      for (const member of available) {
+        const role = staffTypeDisplay(member.staffType);
+        if (!groups.has(role)) {
+          const group = document.createElement("optgroup");
+          group.label = role;
+          groups.set(role, group);
+          select.append(group);
+        }
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = member.name || member.id;
+        groups.get(role).append(option);
+      }
+      const info = document.createElement("button");
+      info.type = "button";
+      info.className = "staff-picker-info";
+      info.textContent = "Info";
+      info.disabled = true;
+      const hire = document.createElement("button");
+      hire.type = "button";
+      hire.className = "staff-picker-hire";
+      hire.textContent = "Engasjer";
+      hire.disabled = true;
+      const profile = document.createElement("section");
+      profile.className = "staff-picker-profile";
+      profile.hidden = true;
+      const selected = () => available.find(member => String(member.id) === select.value);
+      select.addEventListener("change", () => {
+        const member = selected();
+        info.disabled = !member;
+        hire.disabled = !member || !canHireWithinStaffLimits(member);
+        profile.hidden = true;
+      });
+      info.addEventListener("click", () => {
+        const member = selected();
+        if (!member) return;
+        profile.replaceChildren();
+        const heading = document.createElement("h3");
+        heading.textContent = member.name || member.id;
+        profile.append(heading);
+        const rows = document.createElement("dl");
+        const add = (key, value) => {
+          const term = document.createElement("dt");
+          const detail = document.createElement("dd");
+          term.textContent = key;
+          detail.textContent = value;
+          rows.append(term, detail);
+        };
+        add("Rolle", staffTypeDisplay(member.staffType));
+        add("Kan dekke", (member.canBeHiredAs || []).map(staffTypeDisplay).join(", ") || "Ikke oppgitt");
+        add("Ekspertise", (member.expertiseIds || []).map(staffTypeDisplay).join(", ") || "Ingen dokumentert spesialisering");
+        add("Profil", member.isPlaceholder ? "Generisk spillprofil" : "Registrert medarbeider");
+        add("Personlige ferdighetstall", "Ikke registrert");
+        profile.append(rows);
+        if (member.warningWhenMisused) {
+          const note = document.createElement("p");
+          note.textContent = member.warningWhenMisused;
+          profile.append(note);
+        }
+        if (member.sourceUrl && /^https?:\/\//.test(member.sourceUrl)) {
+          const source = document.createElement("a");
+          source.href = member.sourceUrl;
+          source.target = "_blank";
+          source.rel = "noopener noreferrer";
+          source.textContent = "Kilde";
+          profile.append(source);
+        }
+        profile.hidden = false;
+      });
+      hire.addEventListener("click", () => { const member = selected(); if (member) hireStaff(member.id); });
+      picker.append(label, select, info, hire, profile);
+      availableList.append(picker);
     }
   }
 
