@@ -1,5 +1,5 @@
 import { validateFineClockSave } from "../src/football-match-clock-save.js";
-import { applyMatchdaySubstitution,applyMatchMarkingSystem } from "../src/football-matchday-engine.js";
+import { applyMatchdaySubstitution,applyMatchMarkingSystem,applyMatchPlanChange } from "../src/football-matchday-engine.js";
 import { adaptHgFormations } from "../src/hg-football-formation-adapter.js";
 import { advanceMatchClockBlock,resolveMatchdayDecision,logMatchMoment,applyOpponentAdaptation } from "../src/football-matchday-engine.js";
 import { individualMarkingChoiceEvent,stageIndividualMarkingChoice,commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
@@ -643,10 +643,61 @@ assert.equal(runtimeFormations.length,2);
 const runtimePlans=read("football_tactics").tactics.filter(t=>
   !["see_out_the_game","chase_the_equaliser","all_out_attack"].includes(t.id));
 const combinedManagerFlow=[];
+const spaceCounts=()=>({matches:0,periods:0,unknownOnly:0,localAdvice:0,specialistAssignments:0,
+  planChanges:0,playerReplacements:0,reactionPeriods:0,phases:{},reactionVersions:{}});
+const spatialCoverage={combined:spaceCounts(),ordinary:spaceCounts()};
+function validateSpaceTimeline(timeline,stats){
+  stats.matches++;
+  let previous=null;
+  for(const [index,p] of timeline.entries()){
+    const r=p.spaceRegister,e=p.spaceEvaluation;
+    assert.equal(r?.basis,"period_own_assignments_not_tracking","Romregister i hver avsluttet periode");
+    assert.equal(r.segment,index);
+    assert.equal(r.previousSegment,index===0?null:index-1);
+    assert.equal(r.planChanged,previous?previous.planId!==r.planId:null);
+    assert.equal(r.physicalSpaceKnown,false);
+    assert.equal(r.extraRandomDraws,0);
+    assert.equal(r.scoring,"none");
+    assert.equal(r.players.length,11);
+    assert.equal(new Set(r.players.map(x=>x.playerId)).size,11);
+    assert.equal(new Set(r.players.map(x=>x.slotId)).size,11);
+    assert.equal(r.corridors.length,5);
+    const assigned=r.corridors.flatMap(c=>c.ownPlayerIds);
+    assert.equal(new Set([...assigned,...r.unknownPlayerIds]).size,11);
+    assert.deepEqual([...assigned,...r.unknownPlayerIds].sort(),r.players.map(x=>x.playerId).sort());
+    for(const c of r.corridors){
+      assert.equal(c.ownAssignmentCount,c.ownPlayerIds.length);
+      assert.deepEqual(c.ownPlayerIds,r.players.filter(x=>x.corridor===c.id).map(x=>x.playerId));
+      assert.equal(c.specialistAssignmentCount,r.players.filter(x=>x.corridor===c.id&&x.basis==="resolved_specialist_assignment").length);
+      assert.equal(c.actualOwnCount,null);assert.equal(c.actualOpponentCount,null);
+      assert.equal(c.numericalBalance,null);assert.equal(c.availability,"unknown");
+      stats.specialistAssignments+=c.specialistAssignmentCount;
+    }
+    assert.equal(e?.basis,"validated_current_scenario_advice_not_tracking");
+    assert.equal(e.segment,index);assert.equal(e.planId,r.planId);
+    assert.equal(e.physicalSpaceKnown,false);assert.equal(e.automaticallyExecuted,false);
+    assert.equal(e.extraRandomDraws,0);assert.equal(e.scoring,"none");
+    assert.deepEqual(e.corridors.map(c=>c.id),r.corridors.map(c=>c.id));
+    if(e.recommendation){
+      assert.equal(e.recommendation.validForSegment,index);
+      assert.equal(e.recommendation.passExecuted,false);
+      stats.localAdvice++;
+    }
+    if(e.corridors.every(c=>c.state==="unknown"))stats.unknownOnly++;
+    if(r.planChanged)stats.planChanges++;
+    stats.playerReplacements+=r.changes.filter(c=>c.kind==="player_replaced").length;
+    const reaction=p.tacticalPhase?.evidence?.meetingForward?.spatialChoice?.opponentReaction;
+    if(reaction){stats.reactionPeriods++;add(stats.reactionVersions,String(reaction.version));}
+    add(stats.phases,p.tacticalPhase?.situation||"none");
+    stats.periods++;
+    previous=r;
+  }
+}
+
 const runtimeReach={formations:runtimeFormations.map(f=>({id:f.id,positions:f.slots.map(s=>s.position)})),
   plans:runtimePlans.length,attempted:0,legalXI:0,missingXI:0,fixtures:0,offered:0,identityMissing:0,
   gaps:{},phaseCounts:{},fullMatches:0,activeMatches:0,activePeriods:0,examples:[]};
-function namedFullMatch(initial,clock,key,restore){
+function namedFullMatch(initial,clock,key,restore,atFirstPause=null){
   const oldRandom=Math.random;
   try{
     Math.random=seededRandom(key);
@@ -661,6 +712,7 @@ function namedFullMatch(initial,clock,key,restore){
       s={...s,liveMinute:end};
       if(restore)s=JSON.parse(JSON.stringify(s));
       if(block===total-1)break;
+      if(block===0&&atFirstPause)s=atFirstPause(s);
       const event=s.events[block],option=event.options[0];
       const resolution=resolveMatchdayDecision({event,option,tacticalProfile:s.teamFitSnapshot?.tacticalProfile,
         matchEngineEffects:s.matchEngineEffects,coachSnapshot:s.coachSnapshot,trainingFocus:s.trainingFocus});
@@ -803,6 +855,11 @@ for(const f of runtimeFormations)for(const club of topClubs.filter(c=>c.id!=="ro
         };
         const uninterrupted=run(false),restored=run(true);
         assert.deepEqual(JSON.parse(JSON.stringify(restored)),JSON.parse(JSON.stringify(uninterrupted)));
+        validateSpaceTimeline(uninterrupted.timeline,spatialCoverage.combined);
+        const replaced=uninterrupted.timeline[9].spaceRegister.changes.filter(c=>c.kind==="player_replaced");
+        assert.equal(replaced.length,1,"Romregisteret skal registrere det faktiske innbyttet ved 45 min");
+        assert.ok(uninterrupted.timeline[8].spaceRegister.players.some(p=>p.playerId===replaced[0].previousPlayerId));
+        assert.ok(uninterrupted.timeline[9].spaceRegister.players.some(p=>p.playerId===replaced[0].playerId));
         combinedManagerFlow.push({club:club.id,homeAway:opp.homeAway,periods:18,pauses:3,
           registerEntries:2,substitutions:1,namedPeriods:uninterrupted.namedPeriods,restoreIdentical:true});
       }
@@ -917,3 +974,74 @@ assert.ok(holdingReach.activeMatches>0&&holdingReach.activePeriods>0,"Moderne 4-
 assert.equal(combinedManagerFlow.length,2,"Molde home and away combined flow");
 assert.ok(combinedManagerFlow.some(c=>c.namedPeriods>0),"Named marking must actually reach at least one period");
 console.log("COMBINED_MANAGER_FLOW "+JSON.stringify(combinedManagerFlow));
+
+// Full-match spatial accounting without a source-marking gate. Catalogue
+// players and ordinary league profiles, not artificial tracking coordinates.
+// Compare the same complete match with and without the reporting-only registers.
+const spatialMatrix={attempted:0,legalXI:0,missingXI:0,baselinePairs:0,restorePairs:0,
+  skippedFine:0,manualPlanSwitches:0,clubs:[],opponents:[],formations:{},clocks:{}};
+const spatialPlans=runtimePlans.filter(p=>["wide_fast_433","patient_build_up"].includes(p.id));
+assert.equal(spatialPlans.length,2);
+const stripSpace=match=>({...match,timeline:match.timeline.map(({spaceRegister,spaceEvaluation,...period})=>period)});
+for(const f of runtimeFormations)for(const club of topClubs){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const targetId=club.id==="brann"?"rosenborg":"brann";
+  const targetClub=clubById.get(targetId);
+  for(const tactic of spatialPlans){
+    spatialMatrix.attempted++;
+    const xi=assign(f,roster,tactic);
+    if(!xi){spatialMatrix.missingXI++;continue;}
+    spatialMatrix.legalXI++;
+    if(!spatialMatrix.clubs.includes(club.id))spatialMatrix.clubs.push(club.id);
+    const fit=calculateTeamFit({lineup:xi,formation:f,tactic,players:roster,roles});
+    assert.equal(fit.completeCount,11);
+    const nextPlan=spatialPlans.find(p=>p.id!==tactic.id);
+    const nextFit=calculateTeamFit({lineup:xi,formation:f,tactic:nextPlan,players:roster,roles});
+    for(const homeAway of ["home","away"]){
+      const key="spatial-full:"+club.id+":"+f.id+":"+tactic.id+":"+homeAway;
+      const opp=opponentForFixture({id:targetId,name:targetClub.name,strength:targetClub.strength,homeAway,round:2,matchId:key});
+      const session=createMatchdaySession({teamFit:fit,formation:f,tactic,opponent:opp,roles,
+        activeClassifications:[],opponentIdentityContext:{formations:legacyFormations,players}});
+      if(!spatialMatrix.opponents.includes(targetId))spatialMatrix.opponents.push(targetId);
+      for(const clock of [1,2]){
+        if(clock===2&&(session.events.length!==3||session.events.some(e=>/scenario|opp_set_piece/.test(e.id)))){
+          spatialMatrix.skippedFine++;continue;
+        }
+        const trialKey=key+":"+clock;
+        const switchPlan=current=>{
+          const prior=structuredClone(current.timeline);
+          const next=applyMatchPlanChange(current,nextPlan,{currentTeamFit:fit,nextTeamFit:nextFit,
+            currentPlanData:tactic,players:roster,roles});
+          assert.equal(next.activePlanSnapshot?.id,nextPlan.id);
+          assert.deepEqual(next.timeline,prior,"Planbytte skal ikke endre historiske romoppgaver");
+          return next;
+        };
+        // Explicit plan change only in selected representative fixtures. All
+        // three parallel executions use the same intervention and PRNG seed.
+        const doSwitch=homeAway==="home"&&tactic.id==="wide_fast_433";
+        const intervention=doSwitch?switchPlan:null;
+        const played=namedFullMatch(session,clock,trialKey,false,intervention);
+        const restored=namedFullMatch(session,clock,trialKey,true,intervention);
+        assert.deepEqual(JSON.parse(JSON.stringify(played)),JSON.parse(JSON.stringify(restored)));
+        spatialMatrix.restorePairs++;
+        const baseline=namedFullMatch({...session,causalPeriodSpaceRegisterVersion:undefined,
+          causalPeriodSpaceEvaluationVersion:undefined},clock,trialKey,false,intervention);
+        assert.ok(baseline.timeline.every(p=>!Object.hasOwn(p,"spaceRegister")&&!Object.hasOwn(p,"spaceEvaluation")));
+        assert.deepEqual(stripSpace(played),baseline,"Romrapportering må ikke påvirke kampresultat, xG, trekninger eller hendelser");
+        spatialMatrix.baselinePairs++;
+        validateSpaceTimeline(played.timeline,spatialCoverage.ordinary);
+        if(doSwitch){
+          assert.ok(played.timeline.some(p=>p.spaceRegister.planChanged===true&&p.spaceRegister.planId===nextPlan.id));
+          spatialMatrix.manualPlanSwitches++;
+        }
+        add(spatialMatrix.formations,f.id);add(spatialMatrix.clocks,String(clock));
+      }
+    }
+  }
+}
+assert.equal(spatialMatrix.attempted,spatialMatrix.legalXI+spatialMatrix.missingXI);
+assert.equal(spatialMatrix.baselinePairs,spatialMatrix.restorePairs);
+assert.ok(spatialMatrix.baselinePairs>0&&spatialMatrix.manualPlanSwitches>0);
+assert.ok(spatialMatrix.clocks["1"]>0&&spatialMatrix.clocks["2"]>0);
+assert.equal(spatialCoverage.combined.playerReplacements,2);
+console.log("LEAGUE_SPACE_FULL_MATCHES "+JSON.stringify({matrix:spatialMatrix,coverage:spatialCoverage}));
