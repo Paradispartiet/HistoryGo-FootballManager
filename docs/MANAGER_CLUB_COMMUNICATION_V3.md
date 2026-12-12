@@ -153,3 +153,19 @@ Ved oppgjør av en fullført individuell treningsuke sammenlignes de faktiske f�
 ### Taktiske rapporter etter faktisk kamp
 
 Kampanalysen kan gi sjeldne ekstramailer om betydelig positiv eller negativ planendring, tre positivt eller negativt vurderte managergrep, seier/tap som spriker med registrert skudd-xG, samt dokumentert støtte fra trening. Gjentakende profilråd krever tre sammenhengende kamper med samme formasjon og samme svakeste profilområde under 50; dette er en modellvurdering, ikke bevis på en konkret feilhandling. Skudd-xG må komme fra sampledShotXg, ikke kampmotorens opportunity budget. Hver taktisk variant sendes maksimalt én gang per sesong, med minst fem kamper mellom rapporter. Styre- og pressemail har forrang ved samtidig utløsning. Ingen av rapportene endrer kampresultat eller krever svar. Manglende eller eldre kampdata gir ingen ny rapport.
+
+
+### Meldingsøkonomi i aktiv liga
+
+Den aktive ligainnboksen bruker en separat leveringspolicy. Generelle programforslag og stabsråd forblir tilgjengelige i sine fagflater, uten en parallell e-post. Ordinære kampreaksjoner vises gjennom kampanalysen; valgbasert ekstra kampmail krever minst fire måls differanse eller tre strake tap, og minst seks runder siden forrige slike mail. Generelle bekymringer grupperes per avsenderfamilie, med to spillukers sperre for medisinsk belastning og fire for øvrige familier ved nye ordinære episoder. Ubesvart sak undertrykker parallell beslutning om samme tema. Kritisk eskalering kan likevel sendes; foreldet lavere beslutning arkiveres uten å miste teksten eller historikken. Individuelle skadebrev og øvrige eksplisitte hendelsesrapporter har egne regler og omfattes ikke av dette generelle filteret.
+
+Syntetisk før/etter-test: 30 uker, seks faser per uke, samme konstruerte tilstand og kampresultater. Hendelsestråder i motoren, ikke alle UI-/kalendermeldinger:
+
+| Scenario | Tidligere leveringsregler | Ny policy, ubesvart | Ny policy, alle valg besvart |
+| --- | ---: | ---: | ---: |
+| Rolig | 31 | 0 | 0 |
+| Sterk resultatrekke | 34 | 3 | 3 |
+| Svingende belastning og press | 510 | 5 | 47 |
+| Vedvarende krise | 633 | 13 | 13 |
+
+Dette er stresstester av varslingsregler, ikke en end-to-end simulering av en realistisk karriere; valgeffekter føres ikke tilbake til de konstruerte tilstandene. Kalenderens dynamiske mailer og faktisk brukeropplevelse må måles separat. 133 av 133 kontroller i scenariodel 12–19 besto i separat JavaScript-kjøring med grenens faktiske innboksmotor. Full CI og nettleserintegrasjon gjenstår.
