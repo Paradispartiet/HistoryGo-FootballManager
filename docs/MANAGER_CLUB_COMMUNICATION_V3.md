@@ -109,3 +109,19 @@ Ved opprettelse av ligakamp fryses startelleveren, roller, benk og registrert sk
 Dette er varslingsregler for korrespondanse, ikke sportslige krav om å starte en spiller. Skadefravær, ukjent kampgrunnlag og spillere som ikke finnes i kampens utvalg bryter observasjonsrekken. En navngitt spiller blir ikke tillagt misnøye, holdninger eller ønsker uten individuell evidens. Derfor er dette foreløpig assistentens faglige vurderinger, ikke fiktive klager fra spilleren. Meldings-ID er unik per spiller, kamp og hendelse. Benking og retur deler samtale-ID. Eksisterende save uten snapshot skal ikke retroaktivt produsere disse brevene. Ingen ny kamp-, moral- eller rollemodell er introdusert.
 
 Vanlig rotasjon skal ikke generere korrespondanse om spilletid. Varslet kommer maksimalt én gang per sammenhengende fraværsperiode, og gjentatte varsler for samme spiller har en sperre på 20 observerte kamper så lenge spillerens observasjonsrekke er bevart. Et kort innhopp utløser ingen oppfølgingsmail. Tersklene er valgte produktinnstillinger, ikke fotballfaglige fasitverdier.
+
+
+### Presse og supporterkommunikasjon
+
+Presseansvarlig kan gi råd om klubbens eksterne kommunikasjon etter følgende dokumenterte ligahendelser:
+
+| Utløser | Mail |
+| --- | --- |
+| Seier med minst fire måls margin | Nøktern omtale av storseier |
+| Tap med minst fire måls margin | Kommunikasjon etter klart tap |
+| Seks seire på rad | Positiv resultatrekke |
+| Åtte kamper uten tap | Ubeseiret rekke |
+| Seks kamper uten seier, minst tre tap, uten vesentlig avvik fra sesongmålet eller høyt mediepress | Rolig kommunikasjon i motbakke |
+| Seier etter minst seks kamper uten seier | Oppfølging av vendepunkt |
+
+Alle seks variantene er frivillige, lavprioriterte råd. Maksimalt én slik mail per seks spilte seriekamper, hver variant maksimalt én gang per sesong. Nye styrebrev har forrang i samme serierunde; eksisterende høytrykksrespons i mediemotoren har også forrang. Scorebaserte mailer krever at ferdigspilt kamp har samme sesong-ID og serierunde som tabellgrunnlaget. Ingen konstruert omtale i aviser, supporterklager, rivaloppgjør, tilskuertall eller presseforespørsler. Egne supporterreaksjoner og rivalbrev krever eksplisitte data fra en fremtidig eller eksisterende dokumentert motor.
