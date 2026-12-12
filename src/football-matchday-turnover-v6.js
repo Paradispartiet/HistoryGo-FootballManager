@@ -1,5 +1,6 @@
 import { resolveTransitionCoverPlan } from "./football-matchday-phase-responsibilities.js";
 import { resolveLinkRestDefence } from "./football-matchday-link-rest-defence.js";
+import { resolveLinkTransitionChoice } from "./football-matchday-link-transition-choice.js";
 // Kampmotor v6: connected defensive transition AFTER a simulated build-up loss.
 // The ball loss is the cause, not a second independently drawn tactical event.
 // Everything here is a game-model hypothesis, never observed player tracking.
@@ -257,7 +258,8 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     0.12, 0.88
   );
   const linkRestDefence=resolveLinkRestDefence(session,buildUpPhase,responsibilityPlan);
-  const decision=linkRestDefence?null:resolveDefensiveTransitionChoice(session,buildUpPhase,cover);
+  const localDecision=linkRestDefence?resolveLinkTransitionChoice(session,buildUpPhase,linkRestDefence,responsibilityPlan):null;
+  const decision=linkRestDefence?localDecision:resolveDefensiveTransitionChoice(session,buildUpPhase,cover);
   // A selected link-specific local plan owns this gate, not an additional
   // independent defensive scenario. Legacy contracts still work otherwise.
   const timedHandover=linkRestDefence?null:resolveTimedCoverHandover(session,buildUpPhase,responsibilityPlan);
