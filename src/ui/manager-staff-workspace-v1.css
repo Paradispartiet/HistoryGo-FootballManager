@@ -186,3 +186,28 @@
     padding-bottom: 10px;
   }
 }
+
+
+/* Staff recruitment as a focused selection workspace, not a card catalogue. */
+.staff-workspace-v2 { gap: 20px; padding: clamp(14px, 3vw, 30px); }
+.staff-workspace-v2 .manager-staff-roster-v1,
+.staff-workspace-v2 .staff-recruitment-available,
+.staff-workspace-v2 .staff-workspace-fold { border: 0; border-radius: 0; background: transparent; box-shadow: none; border-bottom: 1px solid var(--line-soft); padding: 14px 0 20px; }
+.staff-workspace-v2 .staff-role-slot { background: #15202c; border: 0; border-radius: 8px; padding: 14px; }
+.staff-workspace-v2 .staff-roster-status { font-size: .9rem; line-height: 1.5; }
+.staff-workspace-v2 #availableStaffList { display: block; }
+.staff-candidate-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
+.staff-candidate-picker label { grid-column: 1/-1; font-size: .88rem; color: #c6cfdb; }
+.staff-candidate-picker select, .staff-candidate-picker button { min-height: 46px; border-radius: 8px; border: 1px solid #526276; padding: 10px 13px; color: #f4f6fa; background: #172433; font: inherit; }
+.staff-candidate-picker select { width: 100%; min-width: 0; }
+.staff-candidate-picker .staff-picker-hire { background: #1c6948; border-color: #399268; }
+.staff-candidate-picker button:disabled { opacity: .5; }
+.staff-picker-profile { grid-column: 1/-1; padding: 18px; border-radius: 10px; background: #172433; }
+.staff-picker-profile dl { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr; gap: 10px; margin: 12px 0; }
+.staff-picker-profile dt { color: #bdc8d5; }
+.staff-picker-profile dd { margin: 0; overflow-wrap: anywhere; }
+.staff-picker-profile a { color: #9bcaff; }
+@media (max-width: 560px) {
+  .staff-candidate-picker { grid-template-columns: 1fr 1fr; }
+  .staff-candidate-picker select { grid-column: 1/-1; }
+}
