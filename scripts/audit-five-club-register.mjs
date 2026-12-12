@@ -119,6 +119,37 @@ for(const rec of vikingReview.records){
  touched.add(p.id);
 }
 const players=[...result.values()];
+// New identity candidates remain in a separate research register; no
+// simulation-ready player is created until class calibration is reviewed.
+const identityReview=JSON.parse(readFileSync("docs/research/viking-new-identity-evidence-2026-12-12.json","utf8"));
+assert.equal(identityReview.schema,"viking-new-identity-evidence-v1");
+assert.equal(identityReview.publicationAllowed,false);
+const knownNames=new Set(players.flatMap(p=>[norm(p.name),norm(p.id)]));
+const candidateNames=new Set(),candidateIds=new Set();
+const allowedPositions=new Set(["GK","CB","LB","RB","DM","CM","AM","LW","RW","ST"]);
+const attrs=new Set(JSON.parse(readFileSync("data/football_attributes.json","utf8")).attributes.map(a=>a.id));
+for(const r of identityReview.records){
+ assert.ok(!result.has(r.id)&&!candidateIds.has(r.id),"duplicate candidate identity "+r.id);
+ candidateIds.add(r.id);
+ const aliases=new Set([r.name,r.id,...r.aliases].map(norm));
+ for(const n of aliases){
+  assert.ok(n&&!knownNames.has(n)&&!candidateNames.has(n),"candidate alias collision "+r.name);
+  candidateNames.add(n);
+ }
+ assert.equal(r.classHeight,null);assert.equal(r.publicationAllowed,false);
+ assert.equal(r.approval,"research_only");
+ assert.ok(r.clubEvidence&&r.claim&&r.source.startsWith("https://www.vikingfotball.no/"));
+ assert.ok(r.supportingSources.every(s=>s.startsWith("https://www.vikingfotball.no/")));
+ assert.ok([...r.naturalPositions,...r.usablePositions].every(p=>allowedPositions.has(p)));
+ assert.ok(r.strengthCandidates.every(a=>attrs.has(a)));
+ assert.equal(r.positionStatus,r.naturalPositions.length?"source_supported_candidate":"broad_position_only");
+}
+const vikingIdentityReport={candidates:identityReview.records.length,
+ positionsSupported:identityReview.records.filter(r=>r.naturalPositions.length).length,
+ broadPositions:identityReview.records.filter(r=>!r.naturalPositions.length).length,
+ strengthCandidates:identityReview.records.filter(r=>r.strengthCandidates.length).length,
+ traitTokens:identityReview.records.reduce((n,r)=>n+r.strengthCandidates.length,0),
+ classCalibrated:0,materialized:0,publicationAllowed:false};
 const vikingAfter=listClubPoolPlayers({clubId:"viking",players});
 const expectedVikingPlayable=vikingBefore.filter(isSimulationReadyPlayer).length+
  vikingReview.records.filter(r=>isSimulationReadyPlayer(result.get(r.playerId))).length;
@@ -174,4 +205,4 @@ if(vifReport){
 let checked=0;
 for(const id of baseline.keys())if(!touched.has(id)){assert.deepEqual(combinedIndex.profiles[id],originalIndex.profiles[id],"unrelated profile drift "+id);checked++;}
 assert.equal(git("status","--porcelain"),"","audit must not modify checkout");
-console.log(JSON.stringify({mode:"read-only",base:head,baseline:baseline.size,total:players.length,newIdentities:added.size,updatedExisting:touched.size,unchangedProfilesChecked:checked,inputs:summaries,vifReport,vikingReport,clubs:counts.filter(c=>expected[c.clubId]||c.delta!==0||c.clubId==="valerenga"),provisional:true},null,2));
+console.log(JSON.stringify({mode:"read-only",base:head,baseline:baseline.size,total:players.length,newIdentities:added.size,updatedExisting:touched.size,unchangedProfilesChecked:checked,inputs:summaries,vifReport,vikingReport,vikingIdentityReport,clubs:counts.filter(c=>expected[c.clubId]||c.delta!==0||c.clubId==="valerenga"),provisional:true},null,2));

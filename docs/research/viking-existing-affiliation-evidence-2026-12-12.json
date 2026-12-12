@@ -197,6 +197,48 @@
       },
       "approval": "research_only",
       "publicationAllowed": false
+    },
+    {
+      "playerId": "hannes_sigurdsson",
+      "name": "Hannes Sigurðsson",
+      "source": "https://www.vikingfotball.no/former-players/sigurdsson-hannes",
+      "evidence": "Klubbarkivet dokumenterer seriekamper 2002–2007; eksisterende Egersund-identitet.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "ylldren_ibrahimaj",
+      "name": "Ylldren Ibrahimaj",
+      "source": "https://www.vikingfotball.no/nyheter/den-store-kvelden",
+      "evidence": "Startet og scoret i NM-semifinalen mot Ranheim 30.10.2019; eksisterende Arendal-identitet.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "adrian_pereira",
+      "name": "Adrian Pereira",
+      "source": "https://www.vikingfotball.no/nyheter/adrian-og-lasse-har-signert",
+      "evidence": "Adrian Nilsen Pereira debuterte for Vikings A-lag i 2017; samme identitet i Rosenborgs materialiserte snapshot.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
     }
   ],
   "publicationAllowed": false

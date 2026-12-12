@@ -1,0 +1,250 @@
+{
+  "schema": "viking-new-identity-evidence-v1",
+  "mode": "research_only",
+  "records": [
+    {
+      "id": "allan_gaarde",
+      "name": "Allan Gaarde",
+      "aliases": [],
+      "nationality": "Danmark",
+      "birthDate": "1975-01-25",
+      "source": "https://www.vikingfotball.no/former-players/gaarde-allan",
+      "clubEvidence": "81 seriekamper 2005–08; midtbane.",
+      "naturalPositions": [],
+      "usablePositions": [],
+      "strengthCandidates": [],
+      "claim": "Midtbane, eksakt rolle ikke spesifisert.",
+      "positionStatus": "broad_position_only",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": []
+    },
+    {
+      "id": "jorgen_tengesdal",
+      "name": "Jørgen Tengesdal",
+      "aliases": [],
+      "nationality": "Norge",
+      "birthDate": "1979-04-05",
+      "source": "https://www.vikingfotball.no/former-players/tengesdal-jorgen",
+      "clubEvidence": "94 seriekamper i perioder 1998–2007; angrep, ving og back.",
+      "naturalPositions": [],
+      "usablePositions": [],
+      "strengthCandidates": [],
+      "claim": "Flere posisjonsgrupper, side og primærrolle uavklart.",
+      "positionStatus": "broad_position_only",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": []
+    },
+    {
+      "id": "mathias_bringaker",
+      "name": "Mathias Bringaker",
+      "aliases": [
+        "Mathias Idsø Bringaker"
+      ],
+      "nationality": "Norge",
+      "birthDate": "1997-01-30",
+      "source": "https://www.vikingfotball.no/spillere/27.mathias-bringaker",
+      "clubEvidence": "42 seriekamper 2016–17, klubbprofil oppgir spiss.",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [],
+      "strengthCandidates": [
+        "finishing",
+        "work_rate"
+      ],
+      "claim": "Trener Thomas Pereira fremhever målferdighet og innsats i ungdoms-/tidlig A-lagsperioden.",
+      "positionStatus": "source_supported_candidate",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": []
+    },
+    {
+      "id": "kristian_thorstvedt",
+      "name": "Kristian Thorstvedt",
+      "aliases": [],
+      "nationality": null,
+      "birthDate": null,
+      "source": "https://www.vikingfotball.no/nyheter/den-store-kvelden",
+      "clubEvidence": "Startet og scoret i cupsemifinale 2019, oppstilt på midtbanen.",
+      "naturalPositions": [],
+      "usablePositions": [],
+      "strengthCandidates": [],
+      "claim": "Kontraktsomtale beskriver midtbanespiller, ikke eksakt posisjon.",
+      "positionStatus": "broad_position_only",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": [
+        "https://www.vikingfotball.no/nyheter/kristian-thorstvedt-klar-for-viking"
+      ]
+    },
+    {
+      "id": "shayne_pattynama",
+      "name": "Shayne Pattynama",
+      "aliases": [],
+      "nationality": null,
+      "birthDate": null,
+      "source": "https://www.vikingfotball.no/nyheter/pattynama-tar-farvel",
+      "clubEvidence": "Klubben beskriver venstrebacken og over 100 kamper 2021–23.",
+      "naturalPositions": [
+        "LB"
+      ],
+      "usablePositions": [],
+      "strengthCandidates": [],
+      "claim": "Ingen spesifikk ferdighet i denne kilden.",
+      "positionStatus": "source_supported_candidate",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": []
+    },
+    {
+      "id": "david_brekalo",
+      "name": "David Brekalo",
+      "aliases": [],
+      "nationality": "Slovenia",
+      "birthDate": null,
+      "source": "https://www.vikingfotball.no/nyheter/david-brekalo-klar-for-viking",
+      "clubEvidence": "Midtstopper; senere salgsartikkel dokumenterer 74 Viking-kamper.",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "strengthCandidates": [
+        "duels",
+        "heading",
+        "game_reading",
+        "pace"
+      ],
+      "claim": "Treneromtalen ved signering støtter duellspill, hodespill, spillelesning og fart; tidspunkt 2021.",
+      "positionStatus": "source_supported_candidate",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": [
+        "https://www.vikingfotball.no/nyheter/brekalo-solgt-for-rekordsum"
+      ]
+    },
+    {
+      "id": "gianni_stensness",
+      "name": "Gianni Stensness",
+      "aliases": [],
+      "nationality": null,
+      "birthDate": null,
+      "source": "https://www.vikingfotball.no/nyheter/gianni-stensness-klar-for-viking",
+      "clubEvidence": "Midtstopper og alternativ defensiv midtbane; bekreftet i Viking-kampreferat.",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [
+        "DM"
+      ],
+      "strengthCandidates": [
+        "strength",
+        "duels",
+        "vision",
+        "leadership"
+      ],
+      "claim": "Klubbomtalen ved signering 2021 fremhever fysisk styrke, duellspill, overblikk og lederskap.",
+      "positionStatus": "source_supported_candidate",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": [
+        "https://www.vikingfotball.no/nyheter/sorget-for-fotballfest"
+      ]
+    },
+    {
+      "id": "patrik_gunnarsson",
+      "name": "Patrik Gunnarsson",
+      "aliases": [
+        "Patrik Sigurður Gunnarsson"
+      ],
+      "nationality": "Island",
+      "birthDate": "2000-11-15",
+      "source": "https://www.vikingfotball.no/nyheter/henter-ny-keeper",
+      "clubEvidence": "Lånt keeper 2021, bekreftet i Viking-kampreferat.",
+      "naturalPositions": [
+        "GK"
+      ],
+      "usablePositions": [],
+      "strengthCandidates": [
+        "shot_stopping"
+      ],
+      "claim": "Klubbens speidervurdering ved signering fremhever strekspill; ikke overfør keeperens én-mot-én til utespillerferdighet.",
+      "positionStatus": "source_supported_candidate",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": [
+        "https://www.vikingfotball.no/nyheter/sorget-for-tre-poeng-pa-overtid"
+      ]
+    },
+    {
+      "id": "king_osei_gyan",
+      "name": "King Osei Gyan",
+      "aliases": [
+        "King Gyan"
+      ],
+      "nationality": "Ghana",
+      "birthDate": "1988-12-22",
+      "source": "https://www.vikingfotball.no/former-players/gyan-king",
+      "clubEvidence": "56 seriekamper 2011–13; midtbane.",
+      "naturalPositions": [],
+      "usablePositions": [],
+      "strengthCandidates": [],
+      "claim": "Pasningssterk generelt, men ikke konkret pasningstype; eksakt rolle uavklart.",
+      "positionStatus": "broad_position_only",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": []
+    },
+    {
+      "id": "patrik_ingelsten",
+      "name": "Patrik Ingelsten",
+      "aliases": [],
+      "nationality": "Sverige",
+      "birthDate": "1982-01-25",
+      "source": "https://www.vikingfotball.no/former-players/ingelsten-patrik",
+      "clubEvidence": "57 seriekamper 2010–13; høyre angriper i 4-3-3.",
+      "naturalPositions": [
+        "RW"
+      ],
+      "usablePositions": [],
+      "strengthCandidates": [],
+      "claim": "RW er konservativ oversettelse av høyre angriper; målstatistikk alene gir ikke ferdighet.",
+      "positionStatus": "source_supported_candidate",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": []
+    },
+    {
+      "id": "sebastian_sebulonsen",
+      "name": "Sebastian Sebulonsen",
+      "aliases": [],
+      "nationality": null,
+      "birthDate": null,
+      "source": "https://www.vikingfotball.no/nyheter/ny-snuoperasjon-sorget-for-seier-i-intens-kamp",
+      "clubEvidence": "Startet som høyreback mot Vålerenga 2021.",
+      "naturalPositions": [
+        "RB"
+      ],
+      "usablePositions": [],
+      "strengthCandidates": [],
+      "claim": "Én kamp dokumenterer rollen, ikke karrierens primærposisjon; én-mot-én omtalt kollektivt, avventer individuell kilde.",
+      "positionStatus": "source_supported_candidate",
+      "classHeight": null,
+      "approval": "research_only",
+      "publicationAllowed": false,
+      "supportingSources": []
+    }
+  ],
+  "publicationAllowed": false
+}
