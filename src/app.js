@@ -15875,7 +15875,8 @@ function mapInboxEventToCommunication(thread) {
   return {
     id: thread.id,
     threadId: thread.id,
-    dayIndex: 2,
+    dayIndex: thread.deliveredDay || 2,
+    deliveredWeek: thread.deliveredWeek,
     senderName: thread.sender || INBOX_EVENT_SENDER_ROLES[thread.type] || "Klubbkontoret",
     senderRole: INBOX_EVENT_TYPE_LABELS[thread.type] || "Klubbsignal",
     subject: thread.title,
@@ -15941,7 +15942,9 @@ function mapStaticInboxToCommunication(threadGroup) {
 
 function getClubCommunicationInboxSignals() {
   const priorityWeight = { urgent: 4, high: 3, medium: 2, low: 1 };
+  const currentWeek = Number(state.clubWeekState?.week) || 1;
   const eventSignals = getActiveInboxEventThreads(getInboxState())
+    .filter((thread) => !thread.deliveredWeek || thread.deliveredWeek === currentWeek)
     .sort((a, b) => (priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1))
     .map(mapInboxEventToCommunication);
   // Fase alene er ikke et signal. Bare introduksjon ved oppstart, faktiske
@@ -16436,6 +16439,8 @@ function refreshInboxEvents(teamFit) {
 
   const before = getInboxState();
   const after = integrateInboxThreads(before, {
+    week: Number(state.clubWeekState?.week) || 1,
+    phase: state.clubWeekState?.phase,
     offPitchState,
     trainingPrograms,
     matchdayResult,
