@@ -1,0 +1,32 @@
+name: Brann verified affiliation release
+on:
+  push:
+    branches: [release/brann-verified-affiliations-2026-12-12]
+    paths: ['.github/workflows/brann-verified-release.yml']
+permissions:
+  contents: write
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/release/brann-verified-affiliations-2026-12-12'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release/brann-verified-affiliations-2026-12-12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/stage-brann-verified-release.mjs
+      - run: node scripts/sync-club-affiliations.mjs
+      - run: node scripts/simulate-player-attributes.mjs
+      - run: node scripts/simulate-club-squad.mjs
+      - run: node --check src/app.js
+      - name: Confirm exact intended paths and commit
+        run: |
+          git diff --check
+          test "$(git diff --name-only | sort)" = "$(printf '%s\n' data/football_clubs.json data/football_players.json docs/klubbvalg.md scripts/sync-club-affiliations.mjs src/app.js src/football-club-squad.js | sort)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/football_clubs.json data/football_players.json docs/klubbvalg.md scripts/sync-club-affiliations.mjs src/app.js src/football-club-squad.js
+          git commit -m "Release 11 verified Brann affiliations without provisional ratings"
+          git push origin HEAD:refs/heads/release/brann-verified-affiliations-2026-12-12
