@@ -43,7 +43,9 @@ assert.throws(()=>mergeValue(1,2,3,"fixture"),/Conflicting/);
 assert.equal(mergeAffiliations([],[{clubId:"a"}],[{clubId:"b"}],"fixture").length,2);
 assert.throws(()=>mergeAffiliations([{clubId:"a"}],[{clubId:"a"}],[],"fixture"),/removes/);
 const expected={};
-for(const arg of process.argv.slice(2)){
+const args=process.argv.slice(2);
+const vifArg=args.find(a=>a.startsWith("valerenga-preview="));
+for(const arg of args.filter(a=>a!==vifArg)){
  const [clubId,ref]=arg.split("=");assert.ok(clubId&&/^[a-f0-9]{40}$/.test(ref));
  assert.ok(!expected[clubId],"duplicate club input");
  const baseRef=git("merge-base",head,ref);
@@ -71,6 +73,31 @@ for(const arg of process.argv.slice(2)){
  summaries.push({clubId,ref,baseRef,newCount,changed,expected:expected[clubId]});
 }
 assert.ok(summaries.length>=2,"supply at least two club snapshots");
+const threeClubPlayers=structuredClone([...result.values()]);
+let vifReport=null;
+if(vifArg){
+ const ref=vifArg.split("=")[1];assert.match(ref,/^[a-f0-9]{40}$/);
+ const load=name=>read(ref,"docs/research/"+name+"-2026-12-12.json");
+ const review=load("valerenga-new-identity-evidence"), calibration=load("valerenga-class-calibration"), aff=load("valerenga-existing-affiliation-evidence"), roster=load("valerenga-roster-review");
+ const levels=new Map(calibration.calibration.map(c=>[c.id,c]));
+ assert.equal(review.records.length,17);assert.equal(aff.records.length,7);
+ for(const rec of aff.records){
+  const p=result.get(rec.playerId);assert.ok(p,rec.playerId);
+  const existing=p.clubAffiliations.find(a=>a.clubId==="valerenga");
+  assert.ok(!existing||eq(existing,rec.affiliation),"conflicting VIF affiliation");
+  if(!existing){p.clubAffiliations.push(rec.affiliation);p.clubAffiliations.sort((a,b)=>a.clubId<b.clubId?-1:a.clubId>b.clubId?1:0);touched.add(p.id);}
+ }
+ for(const c of review.records){
+  assert.equal(c.publicationAllowed,false);assert.equal(c.classHeight,null);
+  const q=levels.get(c.id);assert.ok(q&&q.approval==="research_only");
+  const entry=roster.records.find(p=>p.name===c.name);assert.ok(entry);
+  assert.ok(!result.has(c.id)&&![c.name,...entry.aliases].some(n=>names.has(norm(n))),"VIF identity collision "+c.id);
+  const p={id:c.id,name:c.name,nationality:c.nationality,era:"modern",eraSource:"belagt",classHeight:q.proposal,classSource:"utledet",naturalPositions:c.positionStatus==="source_supported_candidate"?c.naturalPositions:[],usablePositions:c.id==="petter_dahle_strand"?["RB"]:[],poorFits:[],strengths:c.strengthCandidates,archetypeIds:[],archetypes:[],needs:[],preferredRoles:[],likesTactics:[],dislikesTactics:[],sourcePlaceIds:[],clubStatus:{},clubStatusSource:{},clubAffiliations:[{clubId:"valerenga",relation:c.affiliationStatus==="played_for"?"played_for":c.affiliationStatus==="academy_first_team_squad"?"academy":c.affiliationStatus==="loaned_to"?"loaned_to":"contracted_to",status:"squad_profile",source:"belagt"}]};
+  result.set(p.id,p);added.add(p.id);for(const n of [p.name,...entry.aliases])names.set(norm(n),new Set([p.id]));
+ }
+ expected.valerenga=[150,147];
+ vifReport={ref,mode:"strict research fixtures",newIdentities:17,affiliationEvidence:7,provisionalPositionsExcluded:2,publicationAllowed:false};
+}
 const players=[...result.values()];
 for(const [id,p] of baseline){
  const next=result.get(id);assert.ok(next,"missing old player "+id);
@@ -88,7 +115,20 @@ const catalogue=normalizeAttributeCatalogue(JSON.parse(readFileSync("data/footba
 const roles=JSON.parse(readFileSync("data/football_roles.json","utf8")).roles;
 const originalIndex=derivePlayerAttributeIndex(structuredClone(original.players),{catalogue,roles});
 const combinedIndex=derivePlayerAttributeIndex(structuredClone(players),{catalogue,roles});
+if(vifReport){
+ const three=derivePlayerAttributeIndex(structuredClone(threeClubPlayers),{catalogue,roles});
+ let changed=0,changedValues=0,changedProvenance=0;
+ for(const p of threeClubPlayers){
+  const a=three.profiles[p.id],b=combinedIndex.profiles[p.id];assert.ok(a&&b);
+  let drift=false;
+  for(const k of Object.keys(a.values)){if(a.values[k]!==b.values[k]){drift=true;changedValues++;}if(a.provenance[k]!==b.provenance[k])changedProvenance++;}
+  if(drift)changed++;
+ }
+ Object.assign(vifReport,{existingThreeClubProfilesChecked:threeClubPlayers.length,changedPlayers:changed,changedValues,changedProvenance});
+ assert.equal(changed,0,"VIF changes three-club values");assert.equal(changedProvenance,0,"VIF changes provenance");
+ for(const c of players.filter(p=>!threeClubPlayers.some(q=>q.id===p.id)))assert.ok(Object.values(combinedIndex.profiles[c.id].values).every(v=>Number.isInteger(v)&&v>=1&&v<=20));
+}
 let checked=0;
 for(const id of baseline.keys())if(!touched.has(id)){assert.deepEqual(combinedIndex.profiles[id],originalIndex.profiles[id],"unrelated profile drift "+id);checked++;}
 assert.equal(git("status","--porcelain"),"","audit must not modify checkout");
-console.log(JSON.stringify({mode:"read-only",base:head,baseline:baseline.size,total:players.length,newIdentities:added.size,updatedExisting:touched.size,unchangedProfilesChecked:checked,inputs:summaries,clubs:counts.filter(c=>expected[c.clubId]||c.delta!==0||c.clubId==="valerenga"),provisional:true},null,2));
+console.log(JSON.stringify({mode:"read-only",base:head,baseline:baseline.size,total:players.length,newIdentities:added.size,updatedExisting:touched.size,unchangedProfilesChecked:checked,inputs:summaries,vifReport,clubs:counts.filter(c=>expected[c.clubId]||c.delta!==0||c.clubId==="valerenga"),provisional:true},null,2));
