@@ -71,3 +71,22 @@ En e-post skal normalt være en følge av en registrert spillhendelse eller en f
 Meldinger klassifiseres som beslutning, råd eller informasjon. Svaret skal aldri kunne utløse samme spilleffekt to ganger. En vedvarende terskeltilstand skal ikke utløse ny melding ved hver rendering. Ny episode kan sendes etter at signalet har opphørt og deretter blitt aktivt igjen. Kamp-ID dedupliseres også etter arkivering. Hendelsestråder lagrer leveringsuke og leveringsdag i det eksisterende innboksskjemaet; eldre lagringer uten disse feltene er kompatible. Tidspunktet skal ikke flyttes når uka går videre.
 
 Dette er en avgrenset utvidelse av de eksisterende motorene, ikke en ny simulering. Fullt hendelsesarkiv for alle kuraterte kalendermailer og spillerindividuelle skadeforløp krever videre arbeid. Ingen konstruerte skader, presseoppslag, kontrakter eller overgangstilbud skal introduseres.
+
+
+### Individuell spillerkorrespondanse og historikk
+
+Innboksens eksisterende save-state har nå et passivt observasjonsregister per spiller-ID. Det sammenligner registrert skadefravær, belastningsnivå og form med forrige observerte tilstand. Det oppretter ingen skader, gir ingen bonus og endrer ikke spillerens form. Følgende scenarioer har egne, komplette meldingstekster:
+
+- registrert skade og fraværsestimat;
+- kortere skadefravær;
+- forlenget skadefravær;
+- avsluttet registrert skadefravær (ikke garanti for full kampklarhet);
+- forhøyet belastning;
+- kritisk belastning;
+- tilbake under belastningsgrensen;
+- storform etter ny kampdeltakelse;
+- svak form etter ny kampdeltakelse.
+
+En skadeepisode har felles samtale-ID og hver mail en egen stabil meldings-ID. En ny skade etter avsluttet skadefravær starter en ny samtale. Manglende spillere eller manglende skadefelt er ikke bevis på friskmelding. Tilstandsbrev under aktiv skade undertrykkes for å redusere støy. Ingen melding for uendret observasjon, og ingen formmail uten faktisk ny kampdeltakelse. Belastningstersklene 50 og 70 samt formgrensene ±2 samsvarer med eksisterende condition-motor.
+
+Den tidligere 40-trådersgrensen er fjernet for leverte hendelsesmailer. Arkivet viser også leste informasjonsmeldinger og besvarte tråder, med registrert leveringsuke og dag. Arkiverte beslutninger kan ikke utføres igjen. Valgloggen er fortsatt en separat, begrenset logg; dette begrenser ikke antall lagrede hendelsesmailer. Kuraterte kalendermailer har fremdeles dynamisk innhold og er ikke omfattet av full historikk ennå.
