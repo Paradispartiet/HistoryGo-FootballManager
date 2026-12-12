@@ -1,0 +1,648 @@
+{
+  "schema": "valerenga-roster-review.v1",
+  "clubId": "valerenga",
+  "observedOn": "2026-12-12",
+  "baseline": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+  "method": "Normalized exact name/alias and ID matching across all 3448 raw players. Unmatched records are candidates only; check alternate identities, registration and affiliation relation before import. Club list and NFF roster are different snapshots. Match squad inclusion is not evidence of minutes played. Broad positional group is not a precise role. Loaned and NFF-only entries are separate. No inferred ratings.",
+  "baselineCounts": {
+    "catalogue": 3448,
+    "pool": 126,
+    "rawStrengths": 24,
+    "withoutRawStrengths": 102
+  },
+  "records": [
+    {
+      "name": "Sander Lönning",
+      "aliases": [
+        "Sander Åke Andreas Lønning"
+      ],
+      "clubListedGroup": "GK",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Alexander Ordal",
+      "aliases": [
+        "Alexander Svensen Ordal"
+      ],
+      "clubListedGroup": "GK",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882"
+      ],
+      "nffListed": true,
+      "matchSquadListed": false,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Oscar Thore Hedvall",
+      "aliases": [
+        "Oscar Hedvall"
+      ],
+      "clubListedGroup": "GK",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Mario Gomes",
+      "aliases": [],
+      "clubListedGroup": "DEF",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere"
+      ],
+      "nffListed": false,
+      "matchSquadListed": false,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Kolbeinn Finnsson",
+      "aliases": [],
+      "clubListedGroup": "DEF",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere"
+      ],
+      "nffListed": false,
+      "matchSquadListed": false,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Ivan Näsberg",
+      "aliases": [
+        "Ivan Tarek Fjellstad Näsberg"
+      ],
+      "clubListedGroup": "DEF",
+      "existingPlayerId": "ivan_nasberg",
+      "existingValerengaAffiliation": true,
+      "identityStatus": "existing_affiliation",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Kevin Tshiembe",
+      "aliases": [
+        "Kevin Ngoyi Tshiembe"
+      ],
+      "clubListedGroup": "DEF",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Håkon Sjåtil",
+      "aliases": [],
+      "clubListedGroup": "DEF",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Sebastian Jarl",
+      "aliases": [],
+      "clubListedGroup": "DEF",
+      "existingPlayerId": "sebastian_jarl",
+      "existingValerengaAffiliation": false,
+      "identityStatus": "existing_identity_affiliation_review",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Vegar Eggen Hedenstad",
+      "aliases": [
+        "Vegar Hedenstad"
+      ],
+      "clubListedGroup": "DEF",
+      "existingPlayerId": "vegar_eggen_hedenstad",
+      "existingValerengaAffiliation": false,
+      "identityStatus": "existing_identity_affiliation_review",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere"
+      ],
+      "nffListed": false,
+      "matchSquadListed": false,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Aaron Kiil Olsen",
+      "aliases": [],
+      "clubListedGroup": "DEF",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Alie Ramadan Kabia",
+      "aliases": [],
+      "clubListedGroup": "MID",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere"
+      ],
+      "nffListed": false,
+      "matchSquadListed": false,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Dennis Gjengaar",
+      "aliases": [],
+      "clubListedGroup": "MID",
+      "existingPlayerId": "dennis_gjengaar",
+      "existingValerengaAffiliation": false,
+      "identityStatus": "existing_identity_affiliation_review",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Ghayas Zahid",
+      "aliases": [],
+      "clubListedGroup": "MID",
+      "existingPlayerId": "ghayas_zahid",
+      "existingValerengaAffiliation": true,
+      "identityStatus": "existing_affiliation",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Odin Thiago Holm",
+      "aliases": [],
+      "clubListedGroup": "MID",
+      "existingPlayerId": "odin_thiago_holm",
+      "existingValerengaAffiliation": true,
+      "identityStatus": "existing_affiliation",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Magnus Westergaard",
+      "aliases": [
+        "Magnus Hee Westergaard"
+      ],
+      "clubListedGroup": "MID",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Evenezer Awasum",
+      "aliases": [
+        "Evenezer Awasum Forcha"
+      ],
+      "clubListedGroup": "MID",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere"
+      ],
+      "nffListed": false,
+      "matchSquadListed": false,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Carl Lange",
+      "aliases": [],
+      "clubListedGroup": "MID",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Petter Strand",
+      "aliases": [
+        "Petter Dahle Strand"
+      ],
+      "clubListedGroup": "MID",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Brice Ambina",
+      "aliases": [
+        "Fidel Brice Ambina"
+      ],
+      "clubListedGroup": "MID",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Håvard Nielsen",
+      "aliases": [
+        "Håvard Kallevik Nielsen"
+      ],
+      "clubListedGroup": "ATT",
+      "existingPlayerId": "havard_nielsen",
+      "existingValerengaAffiliation": true,
+      "identityStatus": "existing_affiliation",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Elbasan Rashani",
+      "aliases": [],
+      "clubListedGroup": "ATT",
+      "existingPlayerId": "elbasan_rashani",
+      "existingValerengaAffiliation": false,
+      "identityStatus": "existing_identity_affiliation_review",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Abdoulie Jatta",
+      "aliases": [],
+      "clubListedGroup": "ATT",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882"
+      ],
+      "nffListed": true,
+      "matchSquadListed": false,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Gabriel Rajkovic",
+      "aliases": [
+        "Gabriel Larsen Rajkovic"
+      ],
+      "clubListedGroup": "ATT",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Lucas Haren",
+      "aliases": [
+        "Lucas Janus Ravn-Haren"
+      ],
+      "clubListedGroup": "ATT",
+      "existingPlayerId": null,
+      "existingValerengaAffiliation": false,
+      "identityStatus": "new_identity_candidate",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Ole Sæter",
+      "aliases": [
+        "Ole Christian Hammerfjell Sæter"
+      ],
+      "clubListedGroup": "ATT",
+      "existingPlayerId": "ole_saeter",
+      "existingValerengaAffiliation": false,
+      "identityStatus": "existing_identity_affiliation_review",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Mathias Grundetjern",
+      "aliases": [],
+      "clubListedGroup": "ATT",
+      "existingPlayerId": "mathias_grundetjern",
+      "existingValerengaAffiliation": false,
+      "identityStatus": "existing_identity_affiliation_review",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359"
+      ],
+      "nffListed": true,
+      "matchSquadListed": true,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    },
+    {
+      "name": "Omar Bully Drammeh",
+      "aliases": [
+        "Omar Bully"
+      ],
+      "clubListedGroup": "ATT",
+      "existingPlayerId": "omar_bully_drammeh",
+      "existingValerengaAffiliation": false,
+      "identityStatus": "existing_identity_affiliation_review",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere"
+      ],
+      "nffListed": false,
+      "matchSquadListed": false,
+      "playedInMatch": null,
+      "precisePositionApproved": false,
+      "classHeight": null,
+      "approvedStrengths": [],
+      "publicationAllowed": false
+    }
+  ],
+  "loanReview": [
+    {
+      "name": "William Silfver-Ramage",
+      "existingPlayerId": "william_silfver_ramage",
+      "status": "club_listed_on_loan",
+      "source": "https://www.vif-fotball.no/lag/a-laget/spillere",
+      "publicationAllowed": false
+    },
+    {
+      "name": "Magnus Sjøeng",
+      "existingPlayerId": null,
+      "status": "club_listed_on_loan",
+      "source": "https://www.vif-fotball.no/lag/a-laget/spillere",
+      "publicationAllowed": false
+    },
+    {
+      "name": "Noah Pallas",
+      "existingPlayerId": "noah_pallas",
+      "status": "club_listed_on_loan",
+      "source": "https://www.vif-fotball.no/lag/a-laget/spillere",
+      "publicationAllowed": false
+    },
+    {
+      "name": "Elias Hagen",
+      "existingPlayerId": "elias_hagen",
+      "status": "club_listed_on_loan",
+      "source": "https://www.vif-fotball.no/lag/a-laget/spillere",
+      "publicationAllowed": false
+    },
+    {
+      "name": "Stian Sjøvold",
+      "existingPlayerId": "stian_sjovold_thorstensen",
+      "status": "club_listed_on_loan",
+      "source": "https://www.vif-fotball.no/lag/a-laget/spillere",
+      "publicationAllowed": false
+    }
+  ],
+  "nffOnlyReview": [
+    {
+      "name": "Magnus Bjørnstad",
+      "status": "nff_listed_not_on_club_a_list",
+      "source": "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+      "publicationAllowed": false
+    },
+    {
+      "name": "Gabriel Oddvar Aasen Opsahl",
+      "status": "nff_listed_not_on_club_a_list",
+      "source": "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+      "publicationAllowed": false
+    },
+    {
+      "name": "Mohamed el Fezani",
+      "status": "nff_listed_not_on_club_a_list",
+      "source": "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=169882",
+      "publicationAllowed": false
+    }
+  ]
+}
