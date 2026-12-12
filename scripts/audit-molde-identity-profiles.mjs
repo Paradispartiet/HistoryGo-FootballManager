@@ -14,7 +14,7 @@ for(const p of packet.profiles){
  seen.add(p.candidateId);
  assert.equal(p.approval,"research_only");assert.equal(p.publicationAllowed,false);
  assert.match(p.source,/^https:\/\//);assert.ok(p.evidence&&p.scope);
- assert.ok(p.naturalPositionCandidate===null||["GK","CB","LB","LW","ST"].includes(p.naturalPositionCandidate));
+ assert.ok(p.naturalPositionCandidate===null||["GK","CB","LB","LW","ST","CM"].includes(p.naturalPositionCandidate));
  assert.ok(p.strengthCandidates.every(t=>tokens.has(t)));
  assert.equal(new Set(p.strengthCandidates).size,p.strengthCandidates.length);
  positionCandidates+=Number(p.naturalPositionCandidate!==null);

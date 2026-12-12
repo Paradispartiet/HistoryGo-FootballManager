@@ -183,6 +183,48 @@
       },
       "approval": "research_only",
       "publicationAllowed": false
+    },
+    {
+      "playerId": "stian_ohr",
+      "name": "Stian Ohr",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024-numerisk",
+      "evidence": "69 top-flight appearances, 1996–1998, 2005–2006",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "thomas_holm",
+      "name": "Thomas Holm",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024-numerisk",
+      "evidence": "68 top-flight appearances, 2008–2011",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "freddy_dos_santos",
+      "name": "Freddy dos Santos",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024-numerisk",
+      "evidence": "64 top-flight appearances, 1998–2000",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
     }
   ],
   "identities": [
@@ -238,7 +280,7 @@
       "candidateId": "morten_kristiansen",
       "name": "Morten Kristiansen",
       "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024-numerisk",
-      "evidence": "104 top-flight appearances",
+      "evidence": "Molde archive: 104 top-flight appearances, 1989–1993; NFF: 83 top-flight plus 21 first-division appearances (classification discrepancy).",
       "approval": "research_only",
       "publicationAllowed": false
     },

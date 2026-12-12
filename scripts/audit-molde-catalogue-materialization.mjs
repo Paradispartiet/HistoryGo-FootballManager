@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,writeFileSync} from "node:fs";
+import {derivePlayerAttributeIndex,normalizeAttributeCatalogue} from "../src/football-player-attributes.js";
 import {listClubPoolPlayers,isSimulationReadyPlayer,buildClubBaseSquad} from "../src/football-club-squad.js";
 const read=p=>JSON.parse(readFileSync(p,"utf8"));
 const players=read("data/football_players.json").players;
@@ -36,4 +37,18 @@ for(const p of players){const q=byId.get(p.id);assert.deepEqual({...q,clubAffili
 const squad=buildClubBaseSquad({players:pool,clubId:"molde",size:20});
 assert.equal(squad.length,20);assert.equal(new Set(squad).size,20);
 assert.ok(squad.every(id=>playable.some(p=>p.id===id)));
-console.log("MOLDE_CATALOGUE_MATERIALIZATION",JSON.stringify({original:before.length,affiliations:affIds.size,documented:pool.length,positionEligible:playable.length,archiveOnly:newIds.size-positioned.size,newIdentityPrototypes:newIds.size,newPositionEligible:positioned.size,baseSquad:squad.length,unchangedOriginalIdentities:players.length,canonicalWrite:false,fullRatingsApproved:false}));
+const catalogue=normalizeAttributeCatalogue(read("data/football_attributes.json"));
+const roles=read("data/football_roles.json").roles;
+const beforeIndex=derivePlayerAttributeIndex(structuredClone(players),{catalogue,roles});
+const afterIndex=derivePlayerAttributeIndex(structuredClone(preview),{catalogue,roles});
+for(const p of players)assert.deepEqual(afterIndex.profiles[p.id],beforeIndex.profiles[p.id],p.id);
+for(const id of positioned){
+ const p=afterIndex.profiles[id];assert.ok(p,id);
+ assert.equal(Object.keys(p.values).length,read("data/football_attributes.json").attributes.length,id);
+ assert.ok(Object.values(p.values).every(v=>Number.isInteger(v)&&v>=1&&v<=20),id);
+}
+if(process.argv[2]){
+ const candidateRows=preview.filter(p=>newIds.has(p.id));
+ writeFileSync(process.argv[2],JSON.stringify({schema:"molde-import-preview-v1",publicationAllowed:false,canonicalWrite:false,affiliations:[...first.affiliations,...next.affiliations],identityPrototypes:candidateRows,generatedAttributeProfiles:candidateRows.filter(p=>positioned.has(p.id)).map(p=>({id:p.id,profile:afterIndex.profiles[p.id],provisional:true}))},null,2)+"\n");
+}
+console.log("MOLDE_CATALOGUE_MATERIALIZATION",JSON.stringify({original:before.length,affiliations:affIds.size,documented:pool.length,positionEligible:playable.length,archiveOnly:newIds.size-positioned.size,newIdentityPrototypes:newIds.size,newPositionEligible:positioned.size,baseSquad:squad.length,attributeProfilesChecked:positioned.size,existingAttributeProfilesPreserved:players.length,unchangedOriginalIdentities:players.length,canonicalWrite:false,fullRatingsApproved:false}));

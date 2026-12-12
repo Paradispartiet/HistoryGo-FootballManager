@@ -90,14 +90,19 @@
     },
     {
       "candidateId": "morten_kristiansen",
-      "naturalPositionCandidate": null,
+      "naturalPositionCandidate": "CM",
       "strengthCandidates": [],
       "source": "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1993",
-      "evidence": "Documented midfield role and goal from 16 metres; precise role not established from one report.",
-      "supportingSources": [],
+      "evidence": "1989 cup final and 1991 cup match document midfield work; 1993 report confirms return to midfield. CM is a provisional broad mapping, not a documented exact tactical role. Club lists 104 top-flight matches; NFF lists 83 top-flight plus 21 first-division matches, so competition classification differs.",
+      "supportingSources": [
+        "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1989",
+        "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1991",
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3812628"
+      ],
       "scope": "molde",
       "approval": "research_only",
-      "publicationAllowed": false
+      "publicationAllowed": false,
+      "positionConfidence": "inferred_from_multiple_midfield_reports"
     },
     {
       "candidateId": "bertil_stranden",
@@ -105,10 +110,14 @@
       "strengthCandidates": [],
       "source": "https://www.moldefk.no/om-klubben/var-historie/1970-1979/1977",
       "evidence": "Named among defenders, substituted for Bjorkly; exact side and centre/fullback role unresolved.",
-      "supportingSources": [],
+      "supportingSources": [
+        "https://www.moldefk.no/om-klubben/var-historie/1970-1979/1977",
+        "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-totalt-1934-2024-numerisk"
+      ],
       "scope": "molde",
       "approval": "research_only",
-      "publicationAllowed": false
+      "publicationAllowed": false,
+      "positionEvidence": "1977 senior roster explicitly lists fullback; side unresolved. No CB assignment."
     },
     {
       "candidateId": "geir_sperre",
@@ -117,11 +126,13 @@
       "source": "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1986",
       "evidence": "Documented wide role in 1986, right-side attack in 1990; no precise natural position yet.",
       "supportingSources": [
+        "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1986",
         "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1990"
       ],
       "scope": "molde",
       "approval": "research_only",
-      "publicationAllowed": false
+      "publicationAllowed": false,
+      "positionEvidence": "1986 explicitly free flank player and assigned to neutralize Brandhaug in a specific match. No exact natural slot; one man-marking assignment is not a durable marking strength."
     },
     {
       "candidateId": "rune_ulvestad",
@@ -132,11 +143,13 @@
       "source": "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1985",
       "evidence": "Reports in two seasons describe exceptional technique and beating defenders; exact attacking position remains unresolved.",
       "supportingSources": [
+        "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1983",
         "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1986"
       ],
       "scope": "molde",
       "approval": "research_only",
-      "publicationAllowed": false
+      "publicationAllowed": false,
+      "positionEvidence": "1983 describes him as part of a three-man attack; precise central/wide assignment remains uncertain. Multiple contemporary descriptions support dribbling."
     },
     {
       "candidateId": "ronald_wenaas",
@@ -146,11 +159,12 @@
       "evidence": "One notably skilful dribbling goal; career source lists midfield broadly, but one event does not establish durable strength or precise position.",
       "supportingSources": [
         "https://www.transfermarkt.com/ronald-wenaas/profil/spieler/280043",
-        "https://www.fotball.no/fotballdata/person/profil/?fiksId=1959063"
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=1959063&underside=statistikk"
       ],
       "scope": "molde",
       "approval": "research_only",
-      "publicationAllowed": false
+      "publicationAllowed": false,
+      "positionEvidence": "Transfermarkt lists generic midfield; NFF confirms career. Exact central/wide slot unresolved."
     },
     {
       "candidateId": "odd_ivar_moen",
@@ -159,11 +173,13 @@
       "source": "https://www.moldefk.no/nyheter/odd-ivar-moen-stiller-ikke-til-gjenvalg-som-styreleder",
       "evidence": "Senior club career confirmed; later leadership outside playing career does not establish player leadership or exact position.",
       "supportingSources": [
-        "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1985"
+        "https://www.moldefk.no/om-klubben/var-historie/1970-1979/1977",
+        "https://www.moldefk.no/om-klubben/var-historie/aeresmedlemskap-klubbens-hoyeste-utmerkelse"
       ],
       "scope": "molde",
       "approval": "research_only",
-      "publicationAllowed": false
+      "publicationAllowed": false,
+      "positionEvidence": "1977 roster lists forwards; match reports also show replacement of fullback Bjorkly and midfielder Bjorna. Multi-line use documented, exact natural slot unresolved."
     }
   ]
 }

@@ -38,9 +38,11 @@ jobs:
       - name: Validate identity profile research
         run: node scripts/audit-molde-identity-profiles.mjs
       - name: Materialize minimal identity prototypes in memory
-        run: node scripts/audit-molde-catalogue-materialization.mjs
+        run: node scripts/audit-molde-catalogue-materialization.mjs "$RUNNER_TEMP/molde-import-preview.json"
       - uses: actions/upload-artifact@v4
         with:
           name: molde-evidence-queue
-          path: ${{ runner.temp }}/molde-evidence-queue.json
+          path: |
+            ${{ runner.temp }}/molde-evidence-queue.json
+            ${{ runner.temp }}/molde-import-preview.json
           if-no-files-found: error
