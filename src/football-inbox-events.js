@@ -158,6 +158,8 @@ export function createInboxState() {
     lastGeneratedContextHash: null,
     signalEpisodes: {},
     playerMailObservations: [],
+    selectionMailObservations: [],
+    selectionMailMatchIds: [],
     history: []
   };
 }
@@ -271,6 +273,8 @@ export function normalizeInboxState(state) {
       : null,
     signalEpisodes: Object.fromEntries(Object.entries(isObject(src.signalEpisodes) ? src.signalEpisodes : {}).filter(([id, count]) => id.startsWith("inbox:") && Number.isSafeInteger(count) && count > 0)),
     playerMailObservations: normalizePlayerMailObservations(src.playerMailObservations),
+    selectionMailObservations: normalizeSelectionMailObservations(src.selectionMailObservations),
+    selectionMailMatchIds: uniqueStrings(src.selectionMailMatchIds),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }
@@ -947,6 +951,118 @@ function observePlayerMail(state, context) {
   return { observations: [...observations.values()], fresh };
 }
 
+// Utvalgsbrev er avledet fra et ferdigspilt, identifiserbart oppgjør.
+// Ingen påstand om at en navngitt spiller er misfornøyd uten individuell evidens.
+function normalizeSelectionMailObservations(value) {
+  const seen = new Set();
+  return asArray(value).filter(row => isNonEmptyString(row?.playerId)).flatMap(row => {
+    if (seen.has(row.playerId)) return [];
+    seen.add(row.playerId);
+    return [{
+      playerId: row.playerId,
+      startStreak: Math.max(0, Math.floor(num(row.startStreak))),
+      unusedStreak: Math.max(0, Math.floor(num(row.unusedStreak))),
+      previouslyRegular: row.previouslyRegular === true,
+      lastRoleId: str(row.lastRoleId),
+      lastRoleName: str(row.lastRoleName)
+    }];
+  });
+}
+
+function observeSelectionMail(state, context) {
+  const match = context?.matchdayResult;
+  const matchId = str(match?.matchId);
+  const selection = match?.selectionSnapshot;
+  const appearances = match?.appearances;
+  const done = state.selectionMailMatchIds;
+  const old = state.selectionMailObservations;
+  if (!matchId || done.includes(matchId) || !Array.isArray(selection) || !Array.isArray(appearances) || appearances.length === 0)
+    return { observations: old, matchIds: done, fresh: [] };
+  const prior = new Map(old.map(row => [row.playerId, row]));
+  const byPlayer = new Map();
+  for (const entry of appearances) {
+    if (!isNonEmptyString(entry?.playerId) || typeof entry.minutes !== "number" || !Number.isFinite(entry.minutes) || entry.minutes < 0) continue;
+    byPlayer.set(entry.playerId, (byPlayer.get(entry.playerId) || 0) + entry.minutes);
+  }
+  // En mangelfull kamprapport skal ikke lage benkebrev.
+  if (!byPlayer.size || selection.some(row => row?.started === true && !byPlayer.has(row.playerId)))
+    return { observations: old, matchIds: done, fresh: [] };
+  const goals = Array.isArray(match.goals) ? match.goals : [];
+  const opponent = str(match.opponentName, "motstanderen");
+  const fresh = [], observations = [], seen = new Set();
+  for (const p of selection) {
+    const id = str(p?.playerId), name = str(p?.name);
+    if (!id || !name || seen.has(id) || typeof p.started !== "boolean") continue;
+    seen.add(id);
+    const prev = prior.get(id);
+    const eligible = p.available === true;
+    const minutes = byPlayer.get(id) || 0;
+    const row = { playerId: id, startStreak: 0, unusedStreak: 0, previouslyRegular: false, lastRoleId: "", lastRoleName: "" };
+    const role = str(p.roleId), roleName = str(p.roleName);
+    if (eligible && p.started && minutes > 0) {
+      row.startStreak = (prev?.startStreak || 0) + 1;
+      row.previouslyRegular = row.startStreak >= 2;
+      row.lastRoleId = role;
+      row.lastRoleName = roleName;
+    } else if (eligible && !p.started) {
+      row.previouslyRegular = prev?.previouslyRegular === true;
+      row.unusedStreak = minutes === 0 ? (prev?.unusedStreak || 0) + 1 : 0;
+    }
+    observations.push(row);
+    function send(kind, subject, summary, body, type = "assistant", priority = "medium") {
+      const key = "inbox:selection:" + encodeURIComponent(id);
+      fresh.push(makeThread({
+        id: key + ":" + encodeURIComponent(matchId) + ":" + kind,
+        playerId: id, conversationId: key + ":" + (["unused_regular", "playing_return"].includes(kind) ? "minutes" : kind === "role_changed" ? "roles" : "performance"),
+        eventKind: kind, type, priority, title: subject, summary, body,
+        sender: "Assistenttrener",
+        tags: ["Kampoppfølging"], sourceSignals: ["matchday", kind],
+        linkedAction: { kind: "match_plan", id: null, label: "Vurder oppstilling og kampanalyse" }
+      }));
+    }
+    if (eligible && row.previouslyRegular && row.unusedStreak === 2) {
+      send("unused_regular", name + " – spilletid bør avklares", "To kamper uten spilletid etter en periode med starter.",
+        ["Hei. " + name + " har tidligere startet flere kamper på rad, men har nå vært tilgjengelig uten å få spilletid i to registrerte kamper.",
+         "Det kan være en riktig sportslig prioritering. Vi vet ikke om spilleren er misfornøyd; jeg anbefaler at vi vurderer hvordan rollen i troppen skal forklares.",
+         "Se på alternativer i oppstillingen før neste kamp. Det er ikke nødvendig å endre laget bare på grunn av denne meldingen."]);
+    }
+    if (eligible && minutes > 0 && prev?.previouslyRegular && prev.unusedStreak >= 2) {
+      send("playing_return", name + " – tilbake på banen", "Spilte " + minutes + " minutter mot " + opponent + ".",
+        ["Hei. Etter " + prev.unusedStreak + " registrerte kamper uten spilletid fikk " + name + " " + minutes + " minutter mot " + opponent + ".",
+         "Det gir oss et nytt grunnlag for å vurdere spillerens rolle i laget, uten at én kamp avgjør alt.",
+         "Jeg anbefaler at vi vurderer videre bruk ut fra kampanalysen og spillerens tilstand."]);
+    }
+    if (eligible && p.started && minutes > 0 && prev?.startStreak >= 2 && role && roleName && prev.lastRoleId && prev.lastRoleName && role !== prev.lastRoleId) {
+      send("role_changed", name + " – ny rolle i kamp", "Registrert rolleendring fra " + prev.lastRoleName + " til " + roleName + ".",
+        ["Hei. Mot " + opponent + " startet " + name + " i rollen " + roleName + ", etter å ha startet i " + prev.lastRoleName + " i forrige registrerte kamp.",
+         "Det er en reell endring i arbeidsoppgavene. Vi bør vurdere hvordan den nye rollen fungerer sammen med spillerne rundt.",
+         "Se kampanalysen før vi velger om rollen skal beholdes. Vi har ikke grunnlag for å anta at spilleren er misfornøyd."]);
+    }
+    if (minutes <= 0) continue;
+    const scored = goals.filter(g => g?.scorerId === id).length;
+    const assisted = goals.filter(g => g?.assistId === id).length;
+    if (scored >= 2) {
+      const hat = scored >= 3;
+      send(hat ? "scoring_three" : "scoring_two", name + " – " + scored + " mål mot " + opponent,
+        "Registrert målbidrag: " + scored + " mål.",
+        ["Hei. " + name + " scoret " + scored + " mål mot " + opponent + " i løpet av " + minutes + " registrerte kampminutter.",
+         "Vi bør bruke de faktiske målsituasjonene til å forstå hvordan rollen og lagets samhandling skapte mulighetene.",
+         "Resultatet er positivt, men betyr ikke automatisk at vi bør endre spillerens langsiktige rolle."], "assistant", "low");
+    } else if (!p.started && scored === 1) {
+      send("substitute_goal", name + " – scoring etter innbytte", "Spilleren scoret etter å ha startet utenfor elleveren.",
+        ["Hei. " + name + " kom inn mot " + opponent + " og scoret i løpet av " + minutes + " kampminutter.",
+         "Det er verdt å vurdere hvilke muligheter som åpnet seg da spilleren kom inn.",
+         "Jeg anbefaler å se på innbyttet i kampanalysen før vi vurderer neste laguttak."], "assistant", "low");
+    } else if (assisted >= 2) {
+      send("multiple_assists", name + " – " + assisted + " målgivende", "Registrerte målgivende mot " + opponent + ": " + assisted + ".",
+        ["Hei. " + name + " sto for " + assisted + " registrerte målgivende pasninger mot " + opponent + ".",
+         "Se på hvilke bevegelser og relasjoner som gjorde det mulig å skape sjansene.",
+         "Det er en god anledning til å evaluere hvordan vi bruker spilleren, uten å trekke konklusjoner fra ett resultat."], "assistant", "low");
+    }
+  }
+  return { observations, matchIds: [...done, matchId], fresh };
+}
+
 // Kontekstgenerering — bygger alle relevante tråder for gjeldende kontekst.
 // Deterministisk: lik kontekst gir byte-identiske tråder i fast rekkefølge.
 // ----------------------------------------------------------------------------
@@ -1013,6 +1129,7 @@ export function integrateInboxThreads(inboxState, context) {
   const previous = new Set((state.lastGeneratedContextHash || "").split("|").filter(Boolean));
   const signalEpisodes = { ...state.signalEpisodes };
   const playerMail = observePlayerMail(state, context);
+  const selectionMail = observeSelectionMail(state, context);
   const fresh = [];
   const deliveredWeek = Number.isSafeInteger(context?.week) && context.week > 0 ? context.week : null;
   const deliveredDay = { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[context?.phase] || null;
@@ -1041,10 +1158,13 @@ export function integrateInboxThreads(inboxState, context) {
   }
 
   fresh.push(...playerMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
+  fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
   return {
     ...state,
     threads: [...state.threads, ...fresh],
     playerMailObservations: playerMail.observations,
+    selectionMailObservations: selectionMail.observations,
+    selectionMailMatchIds: selectionMail.matchIds,
     signalEpisodes,
     lastGeneratedContextHash: contextHash
   };
