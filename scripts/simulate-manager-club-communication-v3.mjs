@@ -56,6 +56,23 @@ check("manglende motstanderplan peker til analyseverkstedet", missingOpponent.li
 check("eldre signal får samme veiledningsstruktur", Object.values(legacy.guidance).every(Boolean));
 check("veiledning eller lenker flytter ingen fase", context.clubWeekState.phase === "review");
 
+// Hendelsesstyrt innboks: en stille klubb skal ikke motta konstruerte hendelser.
+const quiet = createClubCommunicationTimeline({ week: 8, clubWeekState: { phase: "review" } });
+const calm = createClubCommunicationTimeline({ ...context, playerConditions: [], clubWeekState: { phase: "review", mediaPressure: 20 } });
+const injury = createClubCommunicationTimeline({ ...context, playerConditions: [{ playerId: "p", name: "Testspiller", injury: { weeksOut: 3 } }] });
+const many = createClubCommunicationTimeline({ ...context, inboxSignals: Array.from({ length: 5 }, (_, i) => ({ id: "event-" + i, body: ["Registrert hendelse"], choices: [{ id: "confirm", label: "Bekreft" }] })) });
+const played = createClubCommunicationTimeline({ ...context, lastMatch: { ...context.lastMatch, playedInClubWeek: 8 } });
+if (quiet.messages.length ||
+    calm.messages.some(m => m.id.endsWith(":medical") || m.id.endsWith(":press-brief") || m.id.endsWith(":post-match")) ||
+    !injury.messages.some(m => m.trigger?.kind === "injury" && m.subject.includes("Testspiller") && m.category === "advice") ||
+    many.messages.filter(m => m.id.startsWith("event-") && m.category === "decision").length !== 5 ||
+    !played.messages.some(m => m.trigger?.kind === "completed_match" && m.category === "information") ||
+    played.messages.some(m => m.trigger?.kind === "previous_match") ||
+    !first.messages.every(m => m.trigger?.kind && ["advice", "decision", "information"].includes(m.category))) {
+  throw new Error("Hendelsesstyrt klubbkommunikasjon: scenariofeil");
+}
+console.log("✓ Hendelsesstyrte scenarioer: 7 kontroller bestått");
+
 checks.forEach(([label, ok]) => console.log(`${ok ? "✓" : "✗"} ${label}`));
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) {
