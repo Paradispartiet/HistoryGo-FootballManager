@@ -210,6 +210,7 @@ function normalizeThread(thread) {
     playerId: str(t.playerId, "") || null,
     conversationId: str(t.conversationId, "") || null,
     eventKind: str(t.eventKind, "") || null,
+    milestoneIds: uniqueStrings(t.milestoneIds),
     boardPlayed: Number.isSafeInteger(t.boardPlayed) && t.boardPlayed > 0 ? t.boardPlayed : null,
     deliveredWeek: Number.isSafeInteger(t.deliveredWeek) && t.deliveredWeek > 0 ? t.deliveredWeek : null,
     deliveredDay: Number.isSafeInteger(t.deliveredDay) && t.deliveredDay >= 1 && t.deliveredDay <= 7 ? t.deliveredDay : null,
@@ -1350,7 +1351,7 @@ export function recordStaffTrainingMail(inboxState, event) {
     if (known.has(id)) return;
     known.add(id);
     fresh.push(makeThread({ id, conversationId: prefix + kind, eventKind: kind, type, sender,
-      priority: "low", title, summary, body, tags, sourceSignals: [kind],
+      priority: "low", title, summary, body, tags: type === "training" ? ["Individuell trening"] : [], milestoneIds: tags, sourceSignals: [kind],
       linkedAction: { kind: "none", id: null, label: "" },
       deliveredWeek: event.week, deliveredDay: day,
       createdAtLabel: day ? "Uke " + event.week + ", dag " + day : "Uke " + event.week }));
@@ -1378,7 +1379,7 @@ export function recordStaffTrainingMail(inboxState, event) {
       if (!upper && !(m.before < threshold && m.after >= threshold)) continue;
       const kind = m.type === "role" ? (upper ? "role_mastered" : "role_established") : (upper ? "weakness_resolved" : "weakness_improved");
       const key = "milestone:" + encodeURIComponent(m.playerId) + ":" + m.type + ":" + encodeURIComponent(m.targetId) + ":" + kind;
-      if (seen.has(key) || state.threads.some(t => t.id.startsWith(prefix) && t.tags.includes(key))) continue;
+      if (seen.has(key) || state.threads.some(t => t.id.startsWith(prefix) && t.milestoneIds.includes(key))) continue;
       seen.add(key);
       achievements.push({ ...m, kind, key });
     }
@@ -1390,7 +1391,7 @@ export function recordStaffTrainingMail(inboxState, event) {
         ...achievements.map(m => m.playerName + ": " + m.targetName + " – " + labels[m.kind].toLowerCase() + "."),
         "Dette er fremgang i det konkrete treningsarbeidet, ikke en generell økning av spillerens ferdighetsnivå. Vurder hvordan arbeidet kan tas i bruk i kamp.",
         "Du trenger ikke svare på denne rapporten."];
-      send(prefix + "week:" + event.week, achievements.length === 1 ? first.kind : "training-milestones",
+      send(prefix + "week:" + encodeURIComponent(str(event.season, "legacy")) + ":" + event.week, achievements.length === 1 ? first.kind : "training-milestones",
         title, achievements.length + " registrerte treningsmilepæler.", body, "training", "Trenerteamet", achievements.map(m => m.key));
     }
   }
