@@ -945,6 +945,11 @@ function rotateSecondBallSupport(session,players,metrics,pressure,workload) {
   const verified=resolveLeagueDirectResponse({...session,timeline:history.slice(0,start-1)},players);
   if (!verified || !verified.observedSegments.every((v,i)=>reaction.observedSegments?.[i]===v)) return null;
 
+  // Etter et vellykket brudd holder motstanderen den samme ruten
+  // stengt én periode til dersom samme trio fortsetter. Et brudd fra
+  // denne ekstraperioden kan aldri forlenge dekningen på egen hånd.
+  const held=elapsed===0 ? {heldCover:{...verified,
+    basis:"simulated_league_direct_cover_held",confirmedAt:start-1}} : null;
   const slots=session.selectedFormationId==="modern_433"?["cm1","cm3"]:
     session.selectedFormationId==="4-3-3"?["lcm","rcm"]:[];
   const lineup=session.lineupSnapshot, original=players[2];
@@ -957,11 +962,11 @@ function rotateSecondBallSupport(session,players,metrics,pressure,workload) {
       !finite(other.matchScore) || other.matchScore<0 || other.matchScore>100 ||
       (session.phaseResponsibilityPlan?.planId===phase.planId && !duties) ||
       (duties && [duties.depth_cover,duties.screen].some(d=>d.playerId===other.playerId)) ||
-      tirednessOf(other,history.length*5)>tirednessOf(original,history.length*5)) return null;
+      tirednessOf(other,history.length*5)>tirednessOf(original,history.length*5)) return held;
   const alternative=[players[0],players[1],other];
   const covered=buildUpProbability(players,metrics,pressure,workload,verified.coverPenalty);
   const projected=buildUpProbability(alternative,metrics,pressure,workload,0);
-  if (projected<=covered) return null;
+  if (projected<=covered) return held;
   for(let i=start;i<history.length;i++){
     const p=history[i]?.tacticalPhase, prior=p?.evidence?.supportRotation;
     if (history[i]?.segment!==i || prior?.start!==start || prior.supportId!==other.playerId ||
@@ -1026,13 +1031,14 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   // covered-route penalty. One execution draw, no extra chance or xG bonus.
   const supportProbability=secondBallSupport?.player
     ? buildUpProbability(players,metricValues,pressure,workload,0) : baselineProbability;
-  const rotation=!flick && !meeting && !secondBallSupport && route.name==="direct_outlet" &&
+  const supportDecision=!flick && !meeting && !secondBallSupport && route.name==="direct_outlet" &&
     (session.activePlanSnapshot||session.tacticSnapshot)?.id==="direct_second_balls"
     ? rotateSecondBallSupport(session,players,metricValues,pressure,workload) : null;
+  const rotation=supportDecision?.players?supportDecision:null;
   if (rotation) players=rotation.players;
   const leagueDirectResponse = !flick && !meeting && !secondBallSupport && route.name==="direct_outlet" &&
     (session.activePlanSnapshot?.id || session.tacticSnapshot?.id || session.selectedTacticId)==="direct_second_balls"
-    ? resolveLeagueDirectResponse(session,players) : null;
+    ? supportDecision?.heldCover ?? resolveLeagueDirectResponse(session,players) : null;
   const probability = flick?.probability ?? (secondBallSupport?.closedByResponse
     ? Math.min(previousSupportProbability,buildUpProbability(players,metricValues,pressure,workload,0.2))
     : secondBallSupport?.previousPlayer ? Math.min(previousSupportProbability,supportProbability)

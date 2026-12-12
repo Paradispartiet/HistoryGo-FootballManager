@@ -417,7 +417,11 @@ for(const club of elite){
       const protectedPlan={...input,phaseResponsibilityPlan:{planId:tactic.id,phases:{}}};
       for(const blocked of [tired,protectedPlan]){
         const trial=playClockTrial(blocked,2,i,false);
-        assert.equal(trial.timeline[start].tacticalPhase.evidence.supportRotation,undefined);
+        const blockedPhase=trial.timeline[start].tacticalPhase;
+        assert.equal(blockedPhase.evidence.supportRotation,undefined);
+        assert.equal(blockedPhase.evidence.leagueDirectResponse.basis,"simulated_league_direct_cover_held");
+        assert.equal(blockedPhase.probability,Math.round(rotated[0].tacticalPhase.evidence.supportRotation.covered*1000)/1000);
+        assert.notEqual(trial.timeline[start+1].tacticalPhase.evidence.leagueDirectResponse?.basis,"simulated_league_direct_cover_held");
       }
     }
   }
