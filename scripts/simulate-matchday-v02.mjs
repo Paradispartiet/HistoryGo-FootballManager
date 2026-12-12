@@ -1337,6 +1337,70 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     }
   }finally{Math.random=random}
   console.log("OK: Fotballboka V19 five real producer-to-consumer clock scenarios, persisted boundary and no duplicated shot xG");
+  // V20: extend actual V19 output through successive successful open-play
+  // phases, with no invented named ball carrier. A deterministic search for
+  // the test fixture's draw sequence is not a historical match replay.
+  const v20={...kickoff(runs[0].event),causalContinuousBallVersion:1};
+  let chainId=null;
+  for(let i=0;i<20000;i++){
+    const id="ball-continuity-"+i;
+    if([4,5,6,7].every(n=>highPressPhaseRoll({id},n+":compact-block")<.35)){chainId=id;break;}
+  }
+  assert.ok(chainId);
+  const random20=Math.random;
+  try{
+    Math.random=()=>.99;
+    const first={...advanceMatchClockBlock({...v20,id:chainId}),liveMinute:20};
+    const resumed={...JSON.parse(JSON.stringify(first)),phase:"event_2",decisions:[{effects:{}}]};
+    const continued=advanceMatchClockBlock(resumed);
+    assert.equal(continued.timeline.length,9);
+    for(let n=4;n<=8;n++){
+      const p=continued.timeline[n],h=p.tacticalPhase?.evidence?.ballHandoff;
+      assert.equal(h?.control,"for");
+      assert.equal(h.segment,n);
+      assert.equal(h.sourceSegment,n-1);
+      assert.equal(h.rootSegment??h.sourceSegment,3);
+      assert.equal(h.chainDepth??1,n-3);
+      if(n>4){assert.equal(h.controllerId,null);assert.equal(h.basis,"simulated_terminal_control_not_tracking");}
+      assert.equal(p.chances,0);
+      assert.deepEqual(p.dedicatedShotXg,{for:0,against:0});
+    }
+    assert.equal(resolveBallHandoff(continued),null,"half-time ends continuity");
+    assert.deepEqual(advanceMatchClockBlock(JSON.parse(JSON.stringify(resumed))).timeline,continued.timeline);
+    const legacy=advanceMatchClockBlock({...resumed,causalContinuousBallVersion:undefined});
+    assert.ok(legacy.timeline[4].tacticalPhase.evidence.ballHandoff);
+    assert.equal(legacy.timeline[5].tacticalPhase.evidence.ballHandoff,undefined);
+    const prefix={...continued,timeline:continued.timeline.slice(0,5)};
+    const last=prefix.timeline.at(-1);
+    const withPhase=(phase,patch={})=>({...prefix,timeline:[...prefix.timeline.slice(0,-1),{...last,...patch,tacticalPhase:phase}]});
+    const high={...last.tacticalPhase,situation:"high_press_vs_build_up",status:"retained"};
+    assert.equal(resolveBallHandoff(withPhase(high)).control,"for");
+    const loss={...high,status:"turnover"};
+    assert.equal(resolveBallHandoff(withPhase(loss)).control,"against");
+    assert.equal(resolveBallHandoff(withPhase({...loss,transition:{outcome:"regained"}})).control,"for");
+    assert.equal(resolveBallHandoff(withPhase({...loss,transition:{outcome:"counterattack"}})).control,"against");
+    assert.equal(resolveBallHandoff(withPhase({...loss,transition:{outcome:"contained"}})),null);
+    assert.equal(resolveBallHandoff(withPhase({...last.tacticalPhase,status:"repelled"})),null);
+    assert.equal(resolveBallHandoff(withPhase({...last.tacticalPhase,situation:"ball_continuation"})),null);
+    assert.equal(resolveBallHandoff(withPhase(last.tacticalPhase,{chances:1})),null);
+    assert.equal(resolveBallHandoff(withPhase({...last.tacticalPhase,evidence:{...last.tacticalPhase.evidence,
+      ballHandoff:{...last.tacticalPhase.evidence.ballHandoff,control:"against"}}})),null);
+    // A prior opposing receipt allows pressing to own the next state.
+    const againstFirst={...advanceMatchClockBlock({...v20,id:chainId,events:[runs[1].event,...v20.events.slice(1)]}),liveMinute:20};
+    const againstIncoming=resolveBallHandoff(againstFirst);
+    assert.equal(againstIncoming.control,"against");
+    const afterPress=(status,evidence={})=>({...againstFirst,timeline:[...againstFirst.timeline,
+      {...last,tacticalPhase:{situation:"our_press_vs_opponent_build_up",status,
+        evidence:{...evidence,ballHandoff:againstIncoming}}}]});
+    assert.equal(resolveBallHandoff(afterPress("regain")).control,"for");
+    assert.equal(resolveBallHandoff(afterPress("regain_lost")).control,"against");
+    assert.equal(resolveBallHandoff(afterPress("escaped")).control,"against");
+    assert.equal(resolveBallHandoff(afterPress("recycled")).control,"against");
+    assert.equal(resolveBallHandoff(afterPress("contained")),null);
+    assert.equal(resolveBallHandoff(afterPress("regain",{regainCounterpress:{status:"regain_lost"}})),null);
+  }finally{Math.random=random20}
+  console.log("OK: Fotballboka V20 successive five-minute ball handoffs, terminal control, ambiguity, halftime and saved replay");
+
 
 }
 
