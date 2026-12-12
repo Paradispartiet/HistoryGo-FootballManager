@@ -209,6 +209,7 @@ function normalizeThread(thread) {
     playerId: str(t.playerId, "") || null,
     conversationId: str(t.conversationId, "") || null,
     eventKind: str(t.eventKind, "") || null,
+    boardPlayed: Number.isSafeInteger(t.boardPlayed) && t.boardPlayed > 0 ? t.boardPlayed : null,
     deliveredWeek: Number.isSafeInteger(t.deliveredWeek) && t.deliveredWeek > 0 ? t.deliveredWeek : null,
     deliveredDay: Number.isSafeInteger(t.deliveredDay) && t.deliveredDay >= 1 && t.deliveredDay <= 7 ? t.deliveredDay : null,
     status: STATUSES.has(t.status) ? t.status : "unread",
@@ -1129,7 +1130,7 @@ function buildBoardSeasonMail(state, context) {
   // Bare én løpende styremail per åtte spilte kamper, og bare én av hver type
   // per sesong. Sluttdommen omfattes ikke av denne sperren.
   const latest = state.threads.filter(t => t.id.startsWith(prefix) && !t.id.includes(":final-"))
-    .reduce((n,t) => Math.max(n, num(t.tags.find(tag => /^played:\d+$/.test(tag))?.split(":")[1])), 0);
+     .reduce((n,t) => Math.max(n, num(t.boardPlayed)), 0);
   if (latest && played - latest < 8) return fresh;
   const recent = season.results.slice(-6);
   const losses = recent.filter(r => r === "loss").length;
@@ -1153,7 +1154,7 @@ function buildBoardSeasonMail(state, context) {
       ["Til manageren.", tableLine, "Etter tidligere bekymring er laget nå tilbake innenfor målsettingen. Resultatene de siste kampene viser en bedring.",
        "Vi tar den endelige vurderingen når sesongen er ferdig. Det er ikke nødvendig å svare på denne oppdateringen.", "Med hilsen styret."], "low");
   }
-  return fresh.map(t => ({ ...t, tags: [...t.tags, "played:" + played] }));
+  return fresh.map(t => ({ ...t, boardPlayed: played }));
 }
 
 // Kontekstgenerering — bygger alle relevante tråder for gjeldende kontekst.
