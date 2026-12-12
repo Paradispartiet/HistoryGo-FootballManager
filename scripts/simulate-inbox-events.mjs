@@ -382,6 +382,40 @@ check("ukjent oppgjør bryter spilletidsrekken", selectEvents(integrateInboxThre
 const noSnapshot = integrateInboxThreads(createInboxState(), { matchdayResult: { matchId: "legacy-selection", outcome: "win", goals: [goal, goal, goal] } });
 check("gammel kamp uten utvalgssnapshot gir ingen prestasjonsmail", selectEvents(noSnapshot).length === 0);
 
+// === 14. Styrets faktiske sesongoppfølging ================================
+const boardContext = (played, position, results, extra = {}) => ({
+  week: played, phase: "review", boardSeason: { key: "test:season:1", status: "active",
+    row: { played, position, points: played }, target: { targetPosition: 3 },
+    clubCount: 16, totalMatches: 30, results, ...extra }
+});
+const boardEvents = inbox => inbox.threads.filter(t => t.id.startsWith("inbox:board:season:"));
+const losses = n => Array(n).fill("loss");
+const earlyBoard = integrateInboxThreads(createInboxState(), boardContext(7, 10, losses(7)));
+check("tidlig tabellplassering utløser ikke styremail", boardEvents(earlyBoard).length === 0);
+const concern = integrateInboxThreads(earlyBoard, boardContext(8, 10, losses(8)));
+check("vedvarende resultatkrise bak mål gir styrehenvendelse", boardEvents(concern).length === 1 && boardEvents(concern)[0].eventKind === "sustained-setback");
+check("styremail har ingen oppdiktet formell advarsel", boardEvents(concern)[0].choices.length === 0);
+const stillConcern = integrateInboxThreads(concern, boardContext(9, 10, losses(9)));
+check("samme krise gir ikke mail hver serierunde", boardEvents(stillConcern).length === 1);
+const earlyRecovery = integrateInboxThreads(concern, boardContext(13, 3, [...losses(8), ...Array(5).fill("win")]));
+check("åtte kampers sperre undertrykker ny styremail", boardEvents(earlyRecovery).length === 1);
+const restored = integrateInboxThreads(normalizeInboxState(JSON.parse(JSON.stringify(concern))), boardContext(16, 3, [...losses(10), "win","draw","win","draw","win","draw"]));
+check("reell bedring etter tidligere krise gir oppfølging", boardEvents(restored).at(-1).eventKind === "back-on-target");
+const strong = integrateInboxThreads(createInboxState(), boardContext(8, 2, Array(8).fill("win")));
+check("sterk resultatrekke innenfor mål gir positiv mail", boardEvents(strong)[0].eventKind === "strong-run");
+const gapBoard = integrateInboxThreads(createInboxState(), boardContext(15, 10, Array(15).fill("draw")));
+check("betydelig avvik halvveis gir statusbrev", boardEvents(gapBoard)[0].eventKind === "midseason-gap");
+check("mangelfull resultathistorikk gir ingen styremail", boardEvents(integrateInboxThreads(createInboxState(), boardContext(15, 10, losses(5)))).length === 0);
+for (const [kind, verdict, warning, sacked] of [
+  ["triumph","triumph",false,false], ["exceeded","exceeded",false,false], ["met","met",false,false],
+  ["below","below",false,false], ["warning","failed",true,false], ["dismissed","failed",false,true]
+]) {
+  const final = boardContext(30, 7, losses(30), { status: "completed", review: { verdict, warning, sacked, position: 7, points: 31, target: { targetPosition: 3 } } });
+  const result = integrateInboxThreads(concern, final);
+  check("sesongdom gir korrekt styrebrev: " + kind, boardEvents(result).at(-1).eventKind === "final-" + kind);
+  check("sesongdom dupliseres ikke: " + kind, boardEvents(integrateInboxThreads(result, final)).length === boardEvents(result).length);
+}
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
