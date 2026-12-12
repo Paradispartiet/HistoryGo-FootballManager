@@ -106,9 +106,13 @@ function play(kickoff,version,seed,restore){
     assert.ok(result);
     assert.equal(currentMatchMinute(session),90);
     assert.equal(session.decisions.length,3);
-    const expectedEvents=session.events.filter(e=>specialistIds.has(e.id));
+    const scheduledEvents=session.events.filter(e=>specialistIds.has(e.id));
+    // A generic set-piece decision is not evidence of a causal club routine.
+    // Only verified profile patterns can enter the specialist resolver.
+    const documentedPattern=["historical_delivery_box_duel","historical_set_piece_focus"].includes(session.opponent?.tacticalBehaviour?.setPiecePattern);
+    const expectedEvents=documentedPattern?scheduledEvents:[];
     const actual=session.timeline.filter(p=>p.tacticalPhase?.situation==="opponent_set_piece");
-    assert.equal(actual.length,expectedEvents.length,"opponent set piece must execute exactly once per scheduled event");
+    assert.equal(actual.length,expectedEvents.length,"specialist execution mismatch "+kickoff.id+" / clock "+version+" / pattern "+(session.opponent?.tacticalBehaviour?.setPiecePattern??"generic"));
     assert.deepEqual(actual.map(p=>p.tacticalPhase.evidence.eventId),expectedEvents.map(e=>e.id));
     for(const p of actual){
       assert.equal(p.tacticalPhase.evidence.eventCount,1);
@@ -132,6 +136,7 @@ function play(kickoff,version,seed,restore){
     }
     assert.equal(JSON.stringify(kickoff),original);
     return {timeline:session.timeline,minuteLog:session.minuteLog,decisions:session.decisions,score:result.score,xg:result.expectedGoals,
+      scheduledEvents:scheduledEvents.map(e=>e.id),documentedPattern,
       specialistEvents:actual.map(p=>({id:p.tacticalPhase.evidence.eventId,minute:p.range.to,status:p.tacticalPhase.status}))};
   }finally{Math.random=oldRandom;}
 }
@@ -161,10 +166,14 @@ for(const opponentId of ["lillestrom","hamkam","sandefjord"]){
     const replay=play(kickoff,2,seed,true);
     assert.deepEqual(canonical(fine),canonical(replay));
     rows.push({club:selected.club.id,opponent:opponentId,plan:tactic.id,homeAway,seed,
+      documentedPattern:fine.documentedPattern,scheduledEvents:fine.scheduledEvents,
       legacy:{score:legacy.score,xg:legacy.xg,events:legacy.specialistEvents},
       fine:{score:fine.score,xg:fine.xg,events:fine.specialistEvents},restoredIdentically:true});
+    console.log("FINE_CLOCK_SET_PIECE_CASE "+JSON.stringify(rows.at(-1)));
   }
 }
 assert.equal(rows.length,12);
+assert.ok(rows.some(r=>r.documentedPattern&&r.fine.events.length>0),"documented specialist control missing");
+assert.ok(rows.some(r=>!r.documentedPattern&&r.fine.events.length===0),"generic fallback control missing");
 console.log("FINE_CLOCK_ELITESERIEN_SET_PIECES "+JSON.stringify({pairedMatches:rows.length,fullMatchExecutions:rows.length*3,rows,
   basis:"seeded_gameplay_regression_not_empirical_calibration"}));
