@@ -447,7 +447,7 @@
         "strengths": [
           "pace"
         ],
-        "reason": "Kjetil Knutsen fremhever spesielt hurtigheten som hans viktigste individuelle egenskap i klubbens avskjedsintervju 1. januar 2026. Ikke grunnlag for automatisk styrke- eller duellrating.",
+        "reason": "Kjetil Knutsen fremhever hurtighet som spillerens store X-faktor i avskjedsintervjuet 1. januar 2026. Klubbkilden bekrefter også nesten 300 kamper. Styrken holdes i forskningsregisteret inntil canonical klubbtilknytning er kildevalidert.",
         "sources": [
           "https://www.glimt.no/nyheter/brede-moe-setter-punktum--vil-prege-meg-som-person-resten-av-livet"
         ]
@@ -501,7 +501,16 @@
       "reason": "Ni sesonger i Glimt og estisk landslagskeeper; langvarig klubbkarriere.",
       "sources": [
         "https://www.glimt.no/nyheter/fra-bodo-til-utlandet"
-      ]
+      ],
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "VG-lupen 2014 beskriver en solid og stabil førstekeeper over tid, men uten eksplisitte tekniske keeperferdigheter. Aftenbladets kampomtale i 2015 dokumenterer én redning, ikke en varig særstyrke.",
+        "sources": [
+          "https://www.vg.no/spesial/2014/vglupen/viewteam/?lag=Bod%C3%B8%2FGlimt&plassering=10",
+          "https://www.aftenbladet.no/sport/i/wP6GdM/rosenborg-gikk-paa-sjokktap-mot-bunnlaget-bodoe-glimt"
+        ]
+      }
     },
     {
       "playerId": "randall_brenes",
@@ -520,7 +529,15 @@
       "sources": [
         "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
         "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
-      ]
+      ],
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Klubbportrett dokumenterer karrierevalg og lang tilknytning. Kapteinsstatus og historiske meritter er ikke alene tilstrekkelig til å tildele leadership eller andre ferdigheter.",
+        "sources": [
+          "https://www.glimt.no/nyheter/4-3-3--det-var-en-sinnsykt-moro-tid"
+        ]
+      }
     },
     {
       "playerId": "bent_inge_johnsen",
@@ -547,6 +564,15 @@
           "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
           "https://www.dagbladet.no/sport/europa-jakter-pa-johnsen/65422486",
           "https://www.rbkweb.no/spiller/johnsen"
+        ]
+      },
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "RBKweb dokumenterer flere posisjoner og en god målperiode som spiss i 1999. Odds museum bekrefter karrieren. Allsidighet bevares gjennom posisjonsdata, ikke gjennom antatte styrketoken.",
+        "sources": [
+          "https://www.rbkweb.no/spiller/johnsen",
+          "https://statistikk.odd.no/spillere/3435ec52-3652-4c12-a6f1-6e93338b4213"
         ]
       }
     },
@@ -597,6 +623,15 @@
         "reason": "NFFs 4-3-3-oppstillinger plasserer Jakob Klette i midtbaneleddet 1975 og på venstresiden i angrep 1977. DM/AM utledes ikke automatisk fra disse oppstillingene.",
         "sources": [
           "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+        ]
+      },
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Glimts 2026-artikkel og Arkiv i Nordland bekrefter cupmesteridentiteten, men gir ikke konkrete individuelle kvaliteter som spiller i 1975.",
+        "sources": [
+          "https://www.glimt.no/nyheter-uten-push/bodo-glimt-etablerer-gafotball-tilbud",
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
         ]
       }
     },
@@ -776,6 +811,17 @@
         "sources": [
           "https://www.glimt.no/nyheter/ruben-takker-for-seg"
         ]
+      },
+      "strengthReview": {
+        "status": "candidate_only",
+        "strengths": [
+          "overlapping_runs"
+        ],
+        "reason": "En samtidige supporterredaksjons forhåndsvurdering fra 2010 beskriver ham som offensivt frisk back før skadeperiodene, men oppgir ikke eksplisitt overlappende løp. Kandidaten er derfor ikke godkjent; klubbens 2017-portrett dokumenterer lang karriere og venstrebackrollen.",
+        "sources": [
+          "https://ffksupporter.net/nyheter/1910-2-plass-bodoe-glimt/",
+          "https://www.glimt.no/nyheter/ruben-takker-for-seg"
+        ]
       }
     },
     {
@@ -788,7 +834,15 @@
         "https://www.fotball.no/fotballdata/person/profil/?fiksId=3729796"
       ],
       "category": "historical_key_player",
-      "period": "1993–2001"
+      "period": "1993–2001",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Branns offisielle historikk bekrefter keeperposisjon, førstelagsstatus og retur til Glimt, men inneholder ingen spesifikk ferdighetsvurdering.",
+        "sources": [
+          "https://historie.brann.no/spillere/rohnny-westad/"
+        ]
+      }
     },
     {
       "playerId": "charles_berstad",
@@ -889,7 +943,15 @@
         "https://www.glimt.no/nyheter/luke-22-jonas-kolstad"
       ],
       "category": "club_legend",
-      "period": "1975–1980"
+      "period": "1975–1980",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Arkiv i Nordland bekrefter spillerens deltagelse i Glimts første nasjonale cupfinaleseier. Lagoppstilling er karrierebelegg, men gir ikke individuell ferdighetsbeskrivelse.",
+        "sources": [
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
+        ]
+      }
     },
     {
       "playerId": "tor_eriksen",
@@ -925,7 +987,15 @@
         "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
       ],
       "category": "historical_key_player",
-      "period": "1975–1977"
+      "period": "1975–1977",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Arkiv i Nordland bekrefter spillerens deltagelse i Glimts første nasjonale cupfinaleseier. Lagoppstilling er karrierebelegg, men gir ikke individuell ferdighetsbeskrivelse.",
+        "sources": [
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
+        ]
+      }
     },
     {
       "playerId": "arild_olsen",
@@ -936,7 +1006,15 @@
         "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
       ],
       "category": "historical_key_player",
-      "period": "1975–1977"
+      "period": "1975–1977",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Arkiv i Nordland bekrefter spillerens deltagelse i Glimts første nasjonale cupfinaleseier. Lagoppstilling er karrierebelegg, men gir ikke individuell ferdighetsbeskrivelse.",
+        "sources": [
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
+        ]
+      }
     },
     {
       "playerId": "ove_andreassen",
@@ -947,7 +1025,16 @@
         "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
       ],
       "category": "historical_key_player",
-      "period": "1975–1977"
+      "period": "1975–1977",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "BTs intervju i 2003 identifiserer Andreassen som ving i 1970-årene. Anekdoten om pasningspresisjon beskriver Harald Berg, ikke Andreassens egne ferdigheter.",
+        "sources": [
+          "https://www.bt.no/sport/i/rAWRQR/paa-ball-med-broedrene-berg",
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
+        ]
+      }
     },
     {
       "playerId": "trygve_nygard",
