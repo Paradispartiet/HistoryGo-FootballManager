@@ -45,7 +45,7 @@ export function buildHistoricalExhibition({model,managerYear,opponentYear,player
   }
   const a=setup(managerYear),b=setup(opponentYear);
   if(!a||!b)return null;
-  const kickoff=createMatchdaySession({teamFit:a.fit,formation:a.formation,tactic,opponent:b.opponent,roles:roleData,activeClassifications:[]});
+  const kickoff=createMatchdaySession({teamFit:a.fit,formation:a.formation,tactic,opponent:{...b.opponent,historicalExhibitionDecision:true},roles:roleData,activeClassifications:[]});
   if(kickoff.events.length!==3||kickoff.lineupSnapshot.length!==11)return null;
   return {managerYear,opponentYear,tacticId,session:{...kickoff,phase:"event_1",liveMinute:0,matchClockVersion:2},result:null,awaitingDecision:false};
 }
