@@ -74,8 +74,11 @@ const seededRandom=seed=>{
 };
 function playClockTrial(kickoff,version,seed,restore){
   const original=JSON.stringify(kickoff);
+  const setPiecePilot=version===2&&kickoff.id.startsWith("clock-expanded-")&&
+    ["lillestrom","hamkam","sandefjord"].includes(kickoff.opponent?.id)&&
+    kickoff.events.some(e=>["opp_set_piece_threat","opp_set_piece_second_ball"].includes(e.id));
   let session={...JSON.parse(original),phase:"event_1",liveMinute:0,
-    ...(version===2?{matchClockVersion:2}:{})};
+    ...(version===2?{matchClockVersion:2,...(setPiecePilot?{fineClockSpecialistsVersion:1}:{})}:{})};
   const oldRandom=Math.random;
   try{
     Math.random=seededRandom(seed);
@@ -91,7 +94,7 @@ function playClockTrial(kickoff,version,seed,restore){
       if(version===2)assert.equal(end,[20,45,70,90][block]);
       session={...session,liveMinute:end};
       if(version===2)assert.equal(advanceMatchClockBlock(session),session);
-      if(version===2 && kickoff.id.startsWith("press-test-"))
+      if(version===2 && (kickoff.id.startsWith("press-test-")||kickoff.id.startsWith("clock-expanded-")))
         assert.ok(validateFineClockSave({...session,phase:block===3?"final_playback":session.phase}));
       if(restore)session=JSON.parse(JSON.stringify(session));
       if(block===3)break;
@@ -128,6 +131,19 @@ function playClockTrial(kickoff,version,seed,restore){
       assert.deepEqual(entry.scoreAfter,running);
     }
     assert.deepEqual(result.score,running);
+    if(setPiecePilot){
+      const supported=["opp_set_piece_threat","opp_set_piece_second_ball"];
+      const pattern=session.opponent?.tacticalBehaviour?.setPiecePattern;
+      const documented=["historical_delivery_box_duel","historical_set_piece_focus"].includes(pattern);
+      const scheduled=session.events.map((event,block)=>({event,block})).filter(x=>supported.includes(x.event.id));
+      const actual=session.timeline.filter(p=>p.tacticalPhase?.situation==="opponent_set_piece");
+      assert.deepEqual(actual.map(p=>p.clockBlock),documented?scheduled.map(x=>x.block):[]);
+      for(const p of actual){assert.equal(p.endsManagerBlock,true);assert.equal(p.tacticalPhase.evidence.eventCount,1);}
+      for(const p of session.timeline)for(const side of ["for","against"]){
+        assert.equal(p.dedicatedShotXg[side],0);
+        assert.ok(Math.abs(p.expectedGoals[side]-p.nonDedicatedBudgetXg[side])<1e-9);
+      }
+    }
     for(const side of ["for","against"]){
       const sum=session.timeline.reduce((n,p)=>n+p.expectedGoals[side],0);
       assert.ok(Math.abs(result.expectedGoals[side]-sum)<.006);
@@ -493,10 +509,13 @@ for(const [opponentIndex,clubOpponent] of elite.entries()){
     for(const setup of ordered){
       const opponent={...profile,id:clubOpponent.id,name:clubOpponent.name,strength:clubOpponent.strength,
         homeAway,isClubProfile:true,isPlayoff:false,matchId:"clock-expanded-"+setup.club.id+"-"+clubOpponent.id+"-"+tactic.id+"-"+homeAway};
-      const policy=createLeaguePressEscapePolicy(opponent,tactic,plans.find(p=>p.id==="direct_second_balls"));
+      const policy=createLeaguePressEscapePolicy(opponent,tactic,plans.find(p=>p.id==="direct_second_balls"),read("football_tactics").tactics);
       const kickoff=createMatchdaySession({teamFit:setup.fit,formation:runtime433,tactic,opponent,roles,
         activeClassifications:[],autonomousPlanScenario:policy});
-      if(kickoff.events.length!==3||kickoff.events.some(e=>/scenario|opp_set_piece/.test(e.id))){
+      const setPieceClub=["lillestrom","hamkam","sandefjord"].includes(clubOpponent.id);
+      const unsupportedEvent=e=>/scenario/.test(e.id)||(/opp_set_piece/.test(e.id)&&
+        !(setPieceClub&&["opp_set_piece_threat","opp_set_piece_second_ball"].includes(e.id)));
+      if(kickoff.events.length!==3||kickoff.events.some(unsupportedEvent)){
         expandedExcluded.push({club:setup.club.id,opponent:clubOpponent.id,plan:tactic.id,homeAway,reason:"specialist_or_event_count"});
         continue;
       }
@@ -519,6 +538,7 @@ for(const [opponentIndex,clubOpponent] of elite.entries()){
     const replay=playClockTrial(kickoff,2,seed,true);
     assert.deepEqual(JSON.parse(JSON.stringify(replay)),JSON.parse(JSON.stringify(fine)));
     expandedRows.push({club:setup.club.id,opponent:clubOpponent.id,plan:tactic.id,homeAway,seed,
+      eventIds:kickoff.events.map(e=>e.id),specialistPhases:fine.timeline.filter(p=>p.tacticalPhase?.situation==="opponent_set_piece").length,
       policy:policy?.basis??null,legacy:{score:old.score,xg:old.xg,shots:old.shots},
       fine:{score:fine.score,xg:fine.xg,shots:fine.shots,
         autoSwitches:fine.planChanges.filter(c=>c.trigger?.basis==="repeated_league_build_up_losses").length,
@@ -528,7 +548,9 @@ for(const [opponentIndex,clubOpponent] of elite.entries()){
 }
 assert.equal(expandedRows.length+expandedUnsupported.length,elite.length*plans.length*2);
 assert.equal(new Set([...expandedRows,...expandedUnsupported].map(r=>[r.opponent,r.plan,r.homeAway].join("/"))).size,64);
-assert.ok(expandedRows.length>=8,"expanded matrix must exercise actual ordinary fixtures");
+assert.equal(expandedUnsupported.length,0,"all 64 league combinations must have an eligible full match");
+assert.equal(expandedRows.length,64);
+assert.equal(new Set(expandedRows.map(r=>r.opponent)).size,16);
 for(const opponent of ["brann","rosenborg"]) for(const tactic of plans) for(const homeAway of ["home","away"]){
   assert.ok(expandedRows.some(r=>r.opponent===opponent&&r.plan===tactic.id&&r.homeAway===homeAway),"missing pilot control "+opponent+"/"+tactic.id+"/"+homeAway);
 }
