@@ -314,6 +314,53 @@ for (let i = 1; i <= 45; i++) longCareer = integrateInboxThreads(longCareer, { w
 check("historikken bevarer alle 45 kamper etter lagring", normalizeInboxState(JSON.parse(JSON.stringify(longCareer))).threads.length === 45);
 check("arkivering bevarer første mail i lang karriere", getArchivedInboxThreads(archiveInboxThread(longCareer, "inbox:matchday:career-1")).length === 1);
 
+// === 13. Kampbasert garderobe og prestasjonsoppfølging =====================
+const selection = (overrides = {}) => [
+  { playerId: "p1", name: "Spiller A", started: true, available: true, roleId: "old-role", roleName: "Gammel rolle", ...overrides },
+  { playerId: "p2", name: "Spiller B", started: true, available: true, roleId: "keeper", roleName: "Keeper" }
+];
+const selectionMatch = (id, overrides = {}, minutes = 90, goals = []) => ({
+  week: 4, phase: "review",
+  matchdayResult: {
+    matchId: id, opponentName: "Test FK", outcome: "win",
+    selectionSnapshot: selection(overrides),
+    appearances: [{ playerId: "p2", minutes: 90 }, ...(minutes > 0 ? [{ playerId: "p1", minutes }] : [])],
+    goals
+  }
+});
+const selectEvents = inbox => inbox.threads.filter(t => t.id.startsWith("inbox:selection:"));
+const firstStart = integrateInboxThreads(createInboxState(), selectionMatch("select-1"));
+check("første start lager ingen vilkårlig garderobemail", selectEvents(firstStart).length === 0);
+const secondStart = integrateInboxThreads(firstStart, selectionMatch("select-2"));
+const firstBench = integrateInboxThreads(secondStart, selectionMatch("select-3", { started: false }, 0));
+check("én kamp uten spilletid utløser ingen klage", selectEvents(firstBench).length === 0);
+const secondBench = integrateInboxThreads(firstBench, selectionMatch("select-4", { started: false }, 0));
+check("to benkekamper etter etablert startrekke gir konkret råd", selectEvents(secondBench).length === 1 && selectEvents(secondBench)[0].eventKind === "unused_regular");
+check("rådet finner ikke på spillerens misnøye", selectEvents(secondBench)[0].body.join(" ").includes("Vi vet ikke om spilleren er misfornøyd"));
+const sameGame = integrateInboxThreads(normalizeInboxState(JSON.parse(JSON.stringify(secondBench))), selectionMatch("select-4", { started: false }, 0));
+check("samme oppgjør etter reload gir ingen ny spillerhenvendelse", selectEvents(sameGame).length === 1);
+const thirdBench = integrateInboxThreads(sameGame, selectionMatch("select-5", { started: false }, 0));
+check("vedvarende benking gir ikke gjentatt klage hver kamp", selectEvents(thirdBench).length === 1);
+const back = integrateInboxThreads(thirdBench, selectionMatch("select-6", { started: false }, 25));
+check("reell retur til banen gir oppfølging med minutter", selectEvents(back).at(-1).eventKind === "playing_return" && selectEvents(back).at(-1).body.join(" ").includes("25 minutter"));
+check("spilletidskorrespondansen bruker felles samtale-ID", new Set(selectEvents(back).map(t => t.conversationId)).size === 1);
+const injuredBench = integrateInboxThreads(firstBench, selectionMatch("select-injury", { started: false, available: false }, 0));
+check("skadefravær utløser ikke benkemail", selectEvents(injuredBench).length === 0);
+const changedRole = integrateInboxThreads(secondStart, selectionMatch("select-role", { roleId: "new-role", roleName: "Ny rolle" }));
+check("faktisk spilt ny rolle gir navngitt råd", selectEvents(changedRole).at(-1).eventKind === "role_changed" && selectEvents(changedRole).at(-1).summary.includes("Gammel rolle"));
+const goal = { scorerId: "p1" };
+const brace = integrateInboxThreads(secondStart, selectionMatch("select-brace", {}, 90, [goal, goal]));
+check("to faktiske mål gir egen prestasjonsmail", selectEvents(brace).at(-1).eventKind === "scoring_two");
+const hatTrick = integrateInboxThreads(secondStart, selectionMatch("select-hat", {}, 90, [goal, goal, goal]));
+check("tre faktiske mål gir egen variant", selectEvents(hatTrick).at(-1).eventKind === "scoring_three");
+const subGoal = integrateInboxThreads(secondStart, selectionMatch("select-sub", { started: false }, 20, [goal]));
+check("innbyttermål identifiseres fra startstatus og mål", selectEvents(subGoal).at(-1).eventKind === "substitute_goal");
+const assist = { scorerId: "p2", assistId: "p1" };
+const assists = integrateInboxThreads(secondStart, selectionMatch("select-assist", {}, 90, [assist, assist]));
+check("to målgivende gir korrekt prestasjonsmail", selectEvents(assists).at(-1).eventKind === "multiple_assists");
+const incompleteSelection = selectionMatch("select-bad", {}, 0, [goal]);
+check("mangelfull rapport gir ikke fiktiv spillerhendelse", selectEvents(integrateInboxThreads(secondStart, incompleteSelection)).length === 0);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
