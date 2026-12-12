@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildDelta,replay,buildReceipt,digest} from "../scripts/five-club-import-receipt.mjs";
+const before=[{id:"b",name:"B",strengths:[]},{id:"a",name:"A",strengths:[]}];
+const after=[{...before[0],strengths:["pace"]},before[1],{id:"c",name:"C"}];
+test("exact forward and reverse replay, preserve existing order",()=>{const d=buildDelta(before,after);assert.deepEqual(replay(before,d),after);assert.deepEqual(replay(after,d,true),before);});
+test("stale and repeated apply rejected",()=>{const d=buildDelta(before,after);assert.throws(()=>replay(after,d),/stale input/);assert.throws(()=>replay([{...before[0],name:"x"},before[1]],d),/stale input/);});
+test("tampered target rejected",()=>{const d=buildDelta(before,after);d.changes[0].after.name="x";assert.throws(()=>replay(before,d),/target hash mismatch/);});
+test("duplicate or reordered existing IDs rejected",()=>{assert.throws(()=>buildDelta(before,[before[0],before[0]]));assert.throws(()=>buildDelta(before,[before[1],before[0]]));});
+test("canonical digest ignores object key order but not array order",()=>{assert.equal(digest({b:2,a:1}),digest({a:1,b:2}));assert.notEqual(digest(before),digest([...before].reverse()));});
+test("club change limited to pool counts",()=>{const c={id:"viking",name:"Viking",playerPoolSize:70,playablePlayerPoolSize:70};const args={baseRevision:"a".repeat(40),originalPlayers:before,finalPlayers:after,originalClubs:[c],finalClubs:[{...c,playerPoolSize:71,playablePlayerPoolSize:71}],inputs:[]};const r=buildReceipt(args);assert.equal(r.publicationAllowed,false);assert.equal(r.roundTripVerified,true);assert.throws(()=>buildReceipt({...args,finalClubs:[{...c,name:"X"}]}),/non-pool/);});
