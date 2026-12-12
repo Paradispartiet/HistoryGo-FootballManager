@@ -83,7 +83,7 @@ for (const player of players) {
     assert.ok(clubById.has(affiliation.clubId), `${player.id}: ukjent clubId ${affiliation.clubId}`);
     assert.ok(!seen.has(affiliation.clubId), `${player.id}: duplisert clubAffiliation ${affiliation.clubId}`);
     seen.add(affiliation.clubId);
-    assert.ok(["played_for", "academy", "origin_club", "predecessor_club"].includes(affiliation.relation),
+    assert.ok(["played_for", "contracted_to", "academy", "origin_club", "predecessor_club"].includes(affiliation.relation),
       `${player.id}: ukjent klubbrelasjon ${affiliation.relation}`);
     assert.ok(["belagt", "utledet"].includes(affiliation.source), `${player.id}: ugyldig kildegrad ${affiliation.source}`);
     documentedByClub.set(affiliation.clubId, (documentedByClub.get(affiliation.clubId) || 0) + 1);
