@@ -1,0 +1,98 @@
+{
+  "schema": "valerenga-existing-affiliation-evidence.v1",
+  "clubId": "valerenga",
+  "observedOn": "2026-12-12",
+  "records": [
+    {
+      "playerId": "sebastian_jarl",
+      "source": "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359",
+      "claim": "Started 5 December 2026",
+      "affiliation": {
+        "clubId": "valerenga",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "dennis_gjengaar",
+      "source": "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359",
+      "claim": "Started 5 December 2026",
+      "affiliation": {
+        "clubId": "valerenga",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "elbasan_rashani",
+      "source": "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359",
+      "claim": "Substituted on 5 December 2026",
+      "affiliation": {
+        "clubId": "valerenga",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "ole_saeter",
+      "source": "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359",
+      "claim": "Started 5 December 2026",
+      "affiliation": {
+        "clubId": "valerenga",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "mathias_grundetjern",
+      "source": "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359",
+      "claim": "Started 5 December 2026",
+      "affiliation": {
+        "clubId": "valerenga",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "vegar_eggen_hedenstad",
+      "source": "https://www.vif-fotball.no/nyheter/hedenstad-legger-opp",
+      "claim": "109 club appearances, retiring after season",
+      "affiliation": {
+        "clubId": "valerenga",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "omar_bully_drammeh",
+      "source": "https://www.vif-fotball.no/nyheter/bully-forlater-valerenga",
+      "claim": "Two senior appearances in 2023 and 2024; contract expires at year-end",
+      "affiliation": {
+        "clubId": "valerenga",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    }
+  ],
+  "strengthReview": [
+    {
+      "playerId": "dennis_gjengaar",
+      "source": "https://www.vif-fotball.no/nyheter/dennis-gjengaar-klar-for-valerenga",
+      "claim": "Coach describes pace; player describes running capacity.",
+      "candidateStrengths": [
+        "pace",
+        "work_rate"
+      ],
+      "status": "research_only",
+      "numericRatingsApproved": 0
+    }
+  ],
+  "policy": "Historical affiliation only. No positions, ratings, strengths, unlocks or other affiliations changed."
+}
