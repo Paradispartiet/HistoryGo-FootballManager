@@ -8,7 +8,7 @@
 // One classification rule for inbox and calendar. Reading and priority alone
 // do not create a required decision.
 export function classifyClubMessage({ type, priority, status, choices = [], optionalReply = false } = {}) {
-  const pending = !["resolved", "archived"].includes(status) && choices.length > 0;
+  const pending = !["resolved", "archived"].includes(status) && Array.isArray(choices) && choices.length > 0;
   if (pending && priority === "urgent" && ["medical", "board"].includes(type)) return "decision";
   if (pending || optionalReply || ["assistant", "training", "medical", "scouting", "matchday", "analysis"].includes(type)) return "advice";
   return "info";
@@ -292,6 +292,7 @@ function conditionMessage(context, readIds) {
     time: "08:05",
     sender: physio,
     subject: "Belastningsbildet før dagens trening",
+    category: "info",
     preview: "Ingen akutte belastningssignaler er registrert.",
     body: [
       `Dagens plan er ${training}. Ingen akutte belastningssignaler er registrert før økta.`
