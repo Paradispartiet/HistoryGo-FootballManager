@@ -455,8 +455,10 @@
   padding: 0 clamp(8px, 2vw, 24px) !important;
 }
 #clubIdentityHeader .main-nav-inner {
-  display: flex !important;
-  justify-content: space-between;
+  display: grid !important;
+  grid-template-columns: repeat(var(--manager-nav-count, 5), minmax(0, 1fr)) !important;
+  width: 100%;
+  min-width: 0;
   gap: 2px;
 }
 #clubIdentityHeader .main-nav .nav-tab {
@@ -492,4 +494,15 @@
 @media (max-width: 480px) {
   #clubIdentityHeader .header-inner { padding: 10px 12px !important; }
   #clubIdentityHeader .main-nav .nav-tab { min-height: 48px; padding: 8px 2px !important; }
+}
+
+/* Keep the combined header inside the viewport, including optional portal actions. */
+body > manager-club-header, #clubIdentityHeader, #clubIdentityHeader .main-nav-layout {
+  min-width: 0;
+  max-width: 100%;
+}
+#clubIdentityHeader .main-nav .nav-tab:not([hidden]) { min-width: 0; }
+#clubIdentityHeader .main-nav .nav-label { max-width: 100%; }
+@media (min-width: 761px) {
+  body:has(> manager-club-header .main-nav) { grid-template-rows: auto 0 auto auto minmax(0, 1fr) auto; }
 }
