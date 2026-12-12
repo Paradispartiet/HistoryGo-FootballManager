@@ -51,14 +51,20 @@ export function qualifyLeagueFirstFeed(session,meeting,sequence){
   const release=.35,reception=1.75;
   const rect=centre=>({left:centre-width/2,right:centre+width/2,y});
   const band={start:rect(33),end:rect(33+direction*5),halfDepth:1};
-  const start={x:a.x,y:a.y},end={x:b.x,y:b.y};
+  const link=origin.linkReception;
+  const moved=session.causalLeagueLinkMovementVersion===1&&link?.basis==="nominal_link_reception_trial"&&
+    link.playerId===to.playerId&&link.fromSlot===from.slotId&&link.period===session.timeline.length&&
+    link.profileId===session.opponent.id&&link.wideLane===origin.wideLane&&
+    link.target?.x===(from.slotId==="cb1"?23:from.slotId==="cb2"?43:0)&&link.target?.y===35&&
+    link.readySeconds===1.6&&link.readySeconds<=reception;
+  const start={x:a.x,y:a.y},end=moved?{...link.target}:{x:b.x,y:b.y};
   const screened=intersectsMovingFeedBand(start,end,band);
   if(screened===null)return null;
   return {basis:"nominal_moving_first_press_band_not_tracking",fromId:from.playerId,toId:to.playerId,
     fromSlot:from.slotId,toSlot:to.slotId,start,end,releaseSeconds:release,receptionSeconds:reception,
     band,laneState:screened?"covered":"open",screened,wideLane:origin.wideLane,
     inputs:{defensiveCompactness:traits.defensiveCompactness,highLine:traits.highLine},
-    firstPassWindowKnown:true,observedTracking:false,extraRandomDraws:0};
+    firstPassWindowKnown:true,observedTracking:false,...(moved?{linkReception:{...link,target:{...link.target}}}:{}),extraRandomDraws:0};
 }
 export function applyLeagueFirstFeedGeometry(sequence,geometry){
   if(!sequence||!geometry)return sequence;
@@ -101,4 +107,30 @@ export function chooseLeagueAlternateFeed(session,meeting,sequence,firstFeed,reb
     previousUngatedProbability:sequence.sequenceProbability,
     selectedUngatedProbability:rebuilt.sequence.sequenceProbability,
     initialDistributionAssumed:true,additionalPasses:0,extraRandomDraws:0}};
+}
+
+// Rebuild both legs from a relocated linking striker. No free transfer
+// from a retained restart; all movement parameters are model assumptions.
+export function chooseLeagueLinkMovement(session,meeting,sequence,firstFeed,rebuild){
+  if(session?.causalLeagueLinkMovementVersion!==1||!firstFeed?.screened||
+    firstFeed.basis!=="nominal_moving_first_press_band_not_tracking"||
+    firstFeed.fromId!==sequence?.fromId||meeting?.retainedRestart||
+    meeting?.forward?.roleId!=="linking_striker"||meeting.forward.slotId!=="st1"||
+    !["cb1","cb2"].includes(firstFeed.fromSlot)||typeof rebuild!=="function")return null;
+  const trial={basis:"nominal_link_reception_trial",playerId:meeting.forward.playerId,
+    fromSlot:firstFeed.fromSlot,period:session.timeline.length,profileId:session.opponent.id,
+    wideLane:firstFeed.wideLane,target:{x:firstFeed.fromSlot==="cb1"?23:43,y:35},readySeconds:1.6};
+  const next=rebuild({...session,leagueLinkReceptionTrial:trial});
+  if(!next?.meeting||!next.sequence||next.sequence.fromId!==sequence.fromId||
+    next.sequence.linkId!==sequence.linkId||next.meeting.spatialChoice?.executionGate||
+    next.meeting.spatialChoice?.opponentReaction?.scenarioOrigin?.linkReception?.playerId!==trial.playerId)return null;
+  const geometry=qualifyLeagueFirstFeed(session,next.meeting,next.sequence);
+  if(!geometry||geometry.screened||!geometry.linkReception)return null;
+  return {...next,geometry,evidence:{basis:"nominal_link_movement_requalified_both_passes_not_tracking",
+    playerId:trial.playerId,from:{x:33,y:35},to:{...trial.target},distanceMeters:10,
+    assumedSpeedMetersPerSecond:6.25,readySeconds:trial.readySeconds,
+    previousGeometry:firstFeed,selectedGeometry:geometry,
+    previousExit:sequence.choice,selectedExit:next.sequence.choice,
+    previousReceiverId:sequence.toId,selectedReceiverId:next.sequence.toId,
+    secondPassRequalified:true,extraRandomDraws:0,additionalPasses:0}};
 }

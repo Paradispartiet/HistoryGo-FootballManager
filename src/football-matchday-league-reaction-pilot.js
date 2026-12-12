@@ -108,8 +108,21 @@ export function createLeagueOpponentReactionCue(session,forward,alternatives){
   const version=session.causalLeagueReactionPilotVersion;
   const wideLane=wide.receiver.position==="LW"?"left_wide":"right_wide";
   const memory=version>=2?recentWideBreakthroughs(session,planId,wideLane,version):null;
-  const formationGeometry=version>=3?leagueScreeningBands(session,alternatives,wideLane,memory):null;
+  let formationGeometry=version>=3?leagueScreeningBands(session,alternatives,wideLane,memory):null;
   if(version>=3&&!formationGeometry)return null;
+  const link=session.leagueLinkReceptionTrial;
+  const linkValid=session.causalLeagueLinkMovementVersion===1&&version===8&&formationGeometry&&
+    link?.basis==="nominal_link_reception_trial"&&link.playerId===carrier.playerId&&
+    link.period===session.timeline.length&&link.profileId===opponent.id&&link.wideLane===wideLane&&
+    carrier.slotId==="st1"&&link.fromSlot===(link.target?.x===23?"cb1":link.target?.x===43?"cb2":null)&&
+    link.target?.y===35&&link.readySeconds===1.6&&link.readySeconds<=model.releaseSeconds;
+  if(linkValid){
+    formationGeometry={...formationGeometry,carrier:{...link.target}};
+    for(const m of movements){
+      const target=formationGeometry.targets.find(t=>t.choice===m.choice);
+      m.flightSeconds=Math.max(model.flightSeconds,Math.hypot(target.x-link.target.x,target.y-link.target.y)/26);
+    }
+  }
   const shortAnticipated=version>=6&&!!memory&&memory.observations.every(o=>
     o.short&&o.receiverId===wide.receiver.playerId&&o.carrierId===carrier.playerId);
   const reactionSeconds=shortAnticipated ? .25 : (memory?.adjustedReactionSeconds??model.reactionSeconds);
@@ -122,7 +135,8 @@ export function createLeagueOpponentReactionCue(session,forward,alternatives){
     ...(version>=6?{shortAnticipated}:{}),
     ...(formationGeometry?{geometryBasis:"nominal_lane_targets_and_aggregate_bands_not_tracking",
       geometryInputs:{defensiveCompactness:opponent.styleTraits.defensiveCompactness,highLine:opponent.styleTraits.highLine},
-      geometryConvention:{pitchWidth:66,pitchLength:105,carrier:{x:33,y:35},shiftEndSeconds:2}}:{}),
+      geometryConvention:{pitchWidth:66,pitchLength:105,carrier:{...formationGeometry.carrier},shiftEndSeconds:2}}:{}),
+    ...(linkValid?{linkReception:{...link,target:{...link.target}}}:{}),
     extraRandomDraws:0,scoring:"existing_execution_only"};
   // Adapter into the existing authored-scenario contract. Provenance is
   // separately returned by the resolver; never write this to club data.
