@@ -557,7 +557,8 @@ function renderMailMessage(body, message) {
   sender.append(identity, time);
 
   const heading = node("div", "manager-club-mail-heading");
-  heading.append(node("h4", "", message.subject), node("p", "", message.preview));
+  heading.append(node("h4", "", message.subject));
+  if (!message.body?.length) heading.append(node("p", "", message.preview));
   article.append(sender, heading);
 
   const copy = node("div", "manager-club-mail-copy");
@@ -575,8 +576,8 @@ function renderMailMessage(body, message) {
   }
 
   if (message.guidance && Object.values(message.guidance).some(Boolean)) {
-    const guidance = node("section", "manager-club-mail-guidance");
-    guidance.append(node("h5", "", "Fra informasjon til managerarbeid"));
+    const guidance = node("details", "manager-club-mail-guidance");
+    guidance.append(node("summary", "", "Faglig utdyping"));
     [
       ["Situasjonen", message.guidance.situation],
       ["Hva det betyr", message.guidance.meaning],
@@ -596,7 +597,7 @@ function renderMailMessage(body, message) {
     article.append(reply);
   } else if (message.choices?.length) {
     const choices = node("section", "manager-club-mail-choices");
-    choices.append(node("h5", "", "Hva svarer du?"));
+    choices.append(node("h5", "", ["urgent"].includes(message.priority) ? "Vurder beslutning" : "Valgfri oppfølging"));
     message.choices.forEach((choice) => {
       const button = node("button", "manager-club-mail-choice");
       button.type = "button";
