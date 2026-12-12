@@ -1,0 +1,853 @@
+{
+  "schema": "historygo-football-manager.historical-selection-review.v1",
+  "clubId": "bodo_glimt",
+  "baseline": "8d60ba9f3a46c1db5f2992c20c730627bf3e8ddc",
+  "policy": {
+    "purpose": "Historisk legendespill, ikke fullstendig spillerarkiv. Ingen klubbkvote.",
+    "eligible": [
+      "club_legend",
+      "elite_player",
+      "historical_key_player"
+    ],
+    "rules": [
+      "Kildebelagt individuell sportslig betydning, ikke bare klubbtilhørighet, antall kamper, akademi, klassehøyde eller deltagelse i en mesterskapstropp.",
+      "Historiske nøkkelspillere kan kvalifisere med dokumentert betydelig bidrag over flere sesonger eller til et historisk lag.",
+      "Aktive spillere kan kvalifisere ut fra allerede oppnådde prestasjoner.",
+      "Ved manglende belegg: avvent, ikke konkluder at spilleren er dårlig.",
+      "Utvalg er klubbspesifikt; behold identiteter, lagringer og opplåsinger uendret til migrering er testet.",
+      "Kildebelegg for historisk utvalg er separat fra kildebelegg for konkrete ferdigheter og numerisk rating."
+    ],
+    "runtime": "Research only. Do not apply automatic pool filtering until positional coverage, new saves, existing saves and stadium unlocks are tested."
+  },
+  "players": [
+    {
+      "playerId": "erik_hoftun",
+      "name": "Erik Hoftun",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "harald_brattbakk",
+      "name": "Harald Brattbakk",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Navngitt i klubbens historiske gullgenerasjon.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "marius_lode",
+      "name": "Marius Lode",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2021",
+      "reason": "142 klubbkamper ved utgangen av 2021 og 35 kamper i seriesesongen med gull, inkludert Europa og cup.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "patrick_berg",
+      "name": "Patrick Berg",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2021",
+      "reason": "Årets spiller i Eliteserien 2021.",
+      "sources": [
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "hugo_vetlesen",
+      "name": "Hugo Vetlesen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "amahl_pellegrino",
+      "name": "Amahl Pellegrino",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2023",
+      "reason": "Klubben dokumenterer at han overtok Zinckernagels poengrekord.",
+      "sources": [
+        "https://www.glimt.no/nyheter/poengkongen-er-tilbake--jeg-har-ikke-tenkt-pa-annet"
+      ]
+    },
+    {
+      "playerId": "ulrik_saltnes",
+      "name": "Ulrik Saltnes",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2011–2025",
+      "reason": "Lang klubbkarriere og 248 kamper allerede ved utgangen av 2021.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/lag/ulrik-saltnes"
+      ]
+    },
+    {
+      "playerId": "alfons_sampsted",
+      "name": "Alfons Sampsted",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2021",
+      "reason": "29 seriekamper og 14 europakamper i gullsesongen, totalt 78 klubbkamper ved utgangen av året.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "stefan_johansen",
+      "name": "Stefan Johansen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "jan_derek_sorensen",
+      "name": "Jan-Derek Sørensen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "bengt_saeternes",
+      "name": "Bengt Sæternes",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "mini_jakobsen",
+      "name": "Jahn Ivar «Mini» Jakobsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "arne_hanssen",
+      "name": "Arne Hanssen",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1975",
+      "reason": "Målscorer i klubbens første nasjonale cupfinaleseier.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale"
+      ]
+    },
+    {
+      "playerId": "terje_morkved",
+      "name": "Terje Mørkved",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "orjan_berg",
+      "name": "Ørjan Berg",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "1980–2000",
+      "reason": "Klubben fremhever hans mange sesonger og betydning; del av familien som mottok Kniksens hederspris.",
+      "sources": [
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "runar_berg",
+      "name": "Runar Berg",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "1993",
+      "reason": "Klubbens rekordholder i kamper ifølge klubbportrettet i 2021; cupmester.",
+      "sources": [
+        "https://www.glimt.no/nyheter/4-3-3-runar-berg",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "trond_sollied",
+      "name": "Trond Sollied",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "tom_kare_staurvik",
+      "name": "Tom Kåre Staurvik",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Scoret i cupfinalen og navngis i gullgenerasjonen.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "anders_konradsen",
+      "name": "Anders Konradsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "trond_olsen",
+      "name": "Trond Olsen",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "2001–2018",
+      "reason": "Klubben omtaler ham som legende og oppgir 293 kamper.",
+      "sources": [
+        "https://www.glimt.no/nyheter/glimtlegende-takker-av"
+      ]
+    },
+    {
+      "playerId": "erik_botheim",
+      "name": "Erik Botheim",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "birkir_bjarnason",
+      "name": "Birkir Bjarnason",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "runar_espejord",
+      "name": "Runar Espejord",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "jostein_gundersen",
+      "name": "Jostein Gundersen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "august_mikkelsen",
+      "name": "August Mikkelsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "ola_brynhildsen",
+      "name": "Ola Brynhildsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "alexander_sorloth",
+      "name": "Alexander Sørloth",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "harald_dutte_berg",
+      "name": "Harald «Dutte» Berg",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "1975",
+      "reason": "Klubben omtaler ham som sin største historiske spiller og har hedret ham med statue.",
+      "sources": [
+        "https://www.glimt.no/nyheter/statue-av-dutte-pa-aspmyra",
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale"
+      ]
+    },
+    {
+      "playerId": "victor_boniface",
+      "name": "Victor Boniface",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "jens_petter_hauge",
+      "name": "Jens Petter Hauge",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2020",
+      "reason": "Årets unge spiller i Eliteserien i klubbens første gullsesong.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsrapport-2020/arsberetninger-2020/a-laget/rekorder/"
+      ]
+    },
+    {
+      "playerId": "fredrik_andre_bjorkan",
+      "name": "Fredrik André Bjørkan",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2021",
+      "reason": "139 klubbkamper ved utgangen av 2021, 28 seriekamper og åtte europakamper i gullsesongen.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "nikita_haikin",
+      "name": "Nikita Haikin",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2021",
+      "reason": "29 seriekamper og 14 europakamper i gullsesongen, totalt 70 klubbkamper ved utgangen av året.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "hakon_evjen",
+      "name": "Håkon Evjen",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2019",
+      "reason": "Årets spiller i Eliteserien 2019.",
+      "sources": [
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "philip_zinckernagel",
+      "name": "Philip Zinckernagel",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2020",
+      "reason": "Årets spiller i Eliteserien og historisk poengrekord i klubbens første gullsesong.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsrapport-2020/arsberetninger-2020/a-laget/rekorder/",
+        "https://www.glimt.no/nyheter/poengkongen-er-tilbake--jeg-har-ikke-tenkt-pa-annet"
+      ]
+    },
+    {
+      "playerId": "stig_johansen",
+      "name": "Stig Johansen",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "1995–2000",
+      "reason": "Klubbportrett beskriver ham som legende og oppgir over 200 kamper og over 90 mål.",
+      "sources": [
+        "https://www.glimt.no/nyheter/luke-4-stig-johansen"
+      ]
+    },
+    {
+      "playerId": "papa_alioune_ndiaye",
+      "name": "Papa Alioune Ndiaye",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "mathias_normann",
+      "name": "Mathias Normann",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "ola_solbakken",
+      "name": "Ola Solbakken",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "albert_gronbaek",
+      "name": "Albert Grønbæk",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "brede_moe",
+      "name": "Brede Moe",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "2014–2025",
+      "reason": "Klubben omtaler ham som kaptein og legende etter tolv sammenhengende sesonger.",
+      "sources": [
+        "https://www.glimt.no/nyheter/brede-moe-setter-punktum--vil-prege-meg-som-person-resten-av-livet"
+      ]
+    },
+    {
+      "playerId": "haitam_aleesami",
+      "name": "Haitam Aleesami",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "marius_hoibraten",
+      "name": "Marius Høibråten",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "aasmund_bjorkan",
+      "name": "Aasmund Bjørkan",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Navngitt i klubbens historiske gullgenerasjon.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "pavel_londak",
+      "name": "Pavel Londak",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2007–2015",
+      "reason": "Ni sesonger i Glimt og estisk landslagskeeper; langvarig klubbkarriere.",
+      "sources": [
+        "https://www.glimt.no/nyheter/fra-bodo-til-utlandet"
+      ]
+    },
+    {
+      "playerId": "randall_brenes",
+      "name": "Randall Brenes",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "ola_haldorsen",
+      "name": "Ola Haldorsen",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Navngitt i klubbens historiske gullgenerasjon.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "bent_inge_johnsen",
+      "name": "Bent Inge Johnsen",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Scoret i cupfinalen i klubbens sølv- og gullsesong.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "sturla_solhaug",
+      "name": "Sturla Solhaug",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "jacob_klette",
+      "name": "Jacob Klette",
+      "decision": "needs_review",
+      "reason": "Hedret av klubben, også for innsats etter spillerkarrieren; sportslig betydning må dokumenteres separat.",
+      "sources": [
+        "https://www.glimt.no/nyheter/sju-klubblegender-mottok-aeresmedlemsskap"
+      ]
+    },
+    {
+      "playerId": "kasper_junker",
+      "name": "Kasper Junker",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2020",
+      "reason": "Toppscorer med 27 seriemål i klubbens første gullsesong.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsrapport-2020/arsberetninger-2020/a-laget/rekorder/"
+      ]
+    },
+    {
+      "playerId": "kasper_hogh",
+      "name": "Kasper Høgh",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "sondre_fet",
+      "name": "Sondre Fet",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "odin_bjortuft",
+      "name": "Odin Bjørtuft",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "brice_wembangomo",
+      "name": "Brice Wembangomo",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "morten_konradsen",
+      "name": "Morten Konradsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "kristian_fardal_opseth",
+      "name": "Kristian Fardal Opseth",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "faris_pemi_moumbagna",
+      "name": "Faris Pemi Moumbagna",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "nino_zugelj",
+      "name": "Nino Žugelj",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "fredrik_sjovold",
+      "name": "Fredrik Sjøvold",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "elias_hagen",
+      "name": "Elias Hagen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "isak_dybvik_maatta",
+      "name": "Isak Dybvik Määttä",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "joel_mvuka",
+      "name": "Joel Mvuka",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "tobias_gulliksen",
+      "name": "Tobias Gulliksen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "sondre_sorli",
+      "name": "Sondre Sørli",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "christian_berg",
+      "name": "Christian Berg",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "arild_berg",
+      "name": "Arild Berg",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1990–2000",
+      "reason": "Klubben fremhever hans bidrag gjennom flere sesonger; familieprisen er støttebelegg, ikke en ferdighetsrating.",
+      "sources": [
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "trond_fredrik_ludvigsen",
+      "name": "Trond Fredrik Ludvigsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "thiago_martins",
+      "name": "Thiago Martins",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "mounir_hamoud",
+      "name": "Mounir Hamoud",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "per_verner_ronning",
+      "name": "Per Verner Rønning",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "ruben_imingen",
+      "name": "Ruben Imingen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "rohnny_westad",
+      "name": "Rohnny Westad",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "charles_berstad",
+      "name": "Charles Berstad",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "andreas_evjen",
+      "name": "Andreas Evjen",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "tommy_hansen",
+      "name": "Tommy Hansen",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "tor_arne_aga",
+      "name": "Tor Arne Aga",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "petter_solli",
+      "name": "Petter Solli",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "thor_mikalsen",
+      "name": "Thor Mikalsen",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "ivar_morten_normark",
+      "name": "Ivar Morten Normark",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "jon_arne_abrahamsen",
+      "name": "Jon Arne Abrahamsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "tor_eriksen",
+      "name": "Tor Eriksen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "einar_kolstad",
+      "name": "Einar Kolstad",
+      "decision": "needs_review",
+      "reason": "Hedret av klubben, også for innsats etter spillerkarrieren; sportslig betydning må dokumenteres separat.",
+      "sources": [
+        "https://www.glimt.no/nyheter/sju-klubblegender-mottok-aeresmedlemsskap"
+      ]
+    },
+    {
+      "playerId": "odd_bjorn_kristoffersen",
+      "name": "Odd Bjørn Kristoffersen",
+      "decision": "needs_review",
+      "reason": "Hedret av klubben, også for innsats etter spillerkarrieren; sportslig betydning må dokumenteres separat.",
+      "sources": [
+        "https://www.glimt.no/nyheter/sju-klubblegender-mottok-aeresmedlemsskap"
+      ]
+    },
+    {
+      "playerId": "trond_tidemann",
+      "name": "Trond Tidemann",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "arild_olsen",
+      "name": "Arild Olsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "ove_andreassen",
+      "name": "Ove Andreassen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "trygve_nygard",
+      "name": "Trygve Nygård",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "per_kristian_storkersen",
+      "name": "Per Kristian Størkersen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "knut_helge_neras",
+      "name": "Knut Helge Nerås",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "knut_berg",
+      "name": "Knut Berg",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "joshua_kitolano",
+      "name": "Joshua Kitolano",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "andreas_helmersen",
+      "name": "Andreas Helmersen",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "ole_didrik_blomberg",
+      "name": "Ole Didrik Blomberg",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "sondre_auklend",
+      "name": "Sondre Auklend",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "julian_rekdahl_faye_lund",
+      "name": "Julian Rekdahl Faye Lund",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "isak_aron_sjong",
+      "name": "Isak Aron Sjong",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "villads_schmidt_nielsen",
+      "name": "Villads Schmidt Nielsen",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "assan_sanyang",
+      "name": "Assan Sanyang",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "magnus_bech_riisnaes",
+      "name": "Magnus Bech Riisnæs",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    }
+  ]
+}
