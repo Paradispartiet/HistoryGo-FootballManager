@@ -1,0 +1,23 @@
+name: Brann paired match impact preview
+on:
+  pull_request:
+    paths:
+      - 'scripts/preview-brann-strength-match-impact.mjs'
+      - 'docs/research/brann-remaining-strength-research-2026-12-12.json'
+      - 'docs/research/brann-strength-evidence-2026-12-12.json'
+      - 'data/football_players.json'
+      - '.github/workflows/brann-match-impact-preview.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/preview-brann-strength-match-impact.mjs
+      - run: git diff --exit-code

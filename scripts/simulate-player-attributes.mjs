@@ -1176,8 +1176,22 @@ check("ingen foreldede oppføringer i MODELLERTE_ARVER", foreldet.length === 0,
 
 // Og de tomme må være tomme AV EN GRUNN — bare der en kilde selv trakk grensen.
 const kjenteSteder = new Set(Object.keys(KJENT_UDOKUMENTERT));
+// New direct Brann affiliations have no inherited place. Require a named
+// review record, source and explicit decision for each provisional claim;
+// do not populate missing strengths with a positional template.
+const brannReview = read("docs/research/brann-strength-evidence-2026-12-12.json");
+const brannEmpty = new Set();
+check("Brann preview review has 13 unique identities", brannReview.records.length === 13 && new Set(brannReview.records.map(r => r.id)).size === 13);
+for (const record of brannReview.records) {
+  const player = rawPlayers.find(p => p.id === record.id);
+  check("Brann preview source " + record.id, Boolean(player && player.clubAffiliations?.some(a => a.clubId === "brann") && record.source.startsWith("https://www.brann.no/") && record.publicationAllowed === false && record.approvedNumericRatings === 0));
+  const expected = record.claims.filter(c => c.status === "source_supported_for_preview").map(c => c.token);
+  check("Brann preview claim provenance " + record.id, record.claims.every(c => ["source_supported_for_preview","historical_pending","insufficient_for_now"].includes(c.status)) && JSON.stringify(player.strengths || []) === JSON.stringify(expected));
+  if (!expected.length) brannEmpty.add(record.id);
+}
+check("Brann preview documented empty lists", brannEmpty.size === 5);
 const tommeAndreSteder = utenStyrker.filter((player) =>
-  !(player.sourcePlaceIds || []).some((placeId) => kjenteSteder.has(placeId)));
+  !brannEmpty.has(player.id) && !(player.sourcePlaceIds || []).some((placeId) => kjenteSteder.has(placeId)));
 check("tomme styrkelister finnes bare der kilden sa fra",
   tommeAndreSteder.length === 0, tommeAndreSteder.map((p) => p.name).join(", "));
 // Det korpusbrede tallet blir stående som en LØS bunnlinje, ikke som ratchet.
