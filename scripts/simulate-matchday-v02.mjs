@@ -1362,6 +1362,42 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.equal(sp.observe("bh5",{x:30,y:40},5.5),"covered");
     assert.equal(makeSpace(motion("d1","against",[[4,40,35],[4.1,30,35],[20,30,35]])),null);
     assert.equal(makeSpace(stationary("bh4","against",30,35)),null);
+    // V4: same initial positions, actual receipt changes the reference
+    // ball and movement duties. No authored pass windows or receiver IDs.
+    const {createReactiveLocalSpace,chooseReactivePassWindow}=await import("../src/football-matchday-local-space.js");
+    const reactiveGeometry={basis:"authored_local_initial_state",evidence:"supported",width:68,length:105,
+      contactRadius:.5,receiveRadius:.75,model:{ownSpeed:4,defenderSpeed:4,reactionSeconds:.3,ballSpeed:15},
+      players:[{id:"bh5",side:"for",duty:"hold",x:30,y:25},
+        {id:"bh4",side:"for",duty:"depth",x:30,y:35},
+        {id:"bh2",side:"for",duty:"support",x:20,y:20},
+        {id:"bh7",side:"for",duty:"width",x:60,y:30},
+        {id:"d1",side:"against",duty:"press",x:50,y:45},
+        {id:"d2",side:"against",duty:"press",x:55,y:55}]};
+    const rs=createReactiveLocalSpace(reactiveGeometry,xi,4,20,"bh5");
+    assert.ok(rs);assert.equal(rs.presser,"d1");
+    const cue=chooseReactivePassWindow(rs,reactiveGeometry,xi,{control:"for",playerId:"bh5",seconds:4},20);
+    assert.ok(cue.forward);
+    const reactive=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:4,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:reactiveGeometry}}})).timeline[3];
+    const actions=get(reactive).actions;
+    assert.ok(actions.length>=1);
+    assert.equal(actions[0].result,"received");
+    assert.equal(actions[0].after.playerId,cue.forward.receiverId);
+    assert.equal(actions[0].movement.presser,"d1");
+    assert.equal(reactive.dedicatedShotXg.for,0);
+    if(actions.length>1){
+      const received=actions[0].after;
+      assert.equal(actions[1].before.playerId,received.playerId);
+      for(const p of actions[1].movement.targets){
+        const old=rs.pos(p.id,received.seconds);
+        assert.ok(Math.hypot(old.x-p.from.x,old.y-p.from.y)<1e-8);
+      }
+    }
+    const received=actions[0].after;
+    const nextSpace=createReactiveLocalSpace(reactiveGeometry,xi,received.seconds,20,received.playerId,rs);
+    assert.ok(nextSpace);
+    assert.notDeepEqual(nextSpace.targets,rs.targets);
+    assert.equal(createReactiveLocalSpace({...reactiveGeometry,model:{...reactiveGeometry.model,ownSpeed:99}},xi,4,20,"bh5"),null);
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;

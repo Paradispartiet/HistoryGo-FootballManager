@@ -93,3 +93,102 @@ export function createLocalSpace(g,xi,start,end){
   }
   return {pos,observe,evaluatePass,pressure};
 }
+
+// V4: limited autonomous movement policy. The initial snapshot and common
+// model constants are authored, not historical tracking or player ratings.
+// Replan only when actual ball control changes; all participants react to
+// the same observed carrier, never to a candidate future pass.
+export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=null){
+  const m=config?.model,players=config?.players;
+  if(config?.basis!=="authored_local_initial_state"||config.evidence!=="supported"||
+    !m||!finite(m.ownSpeed)||m.ownSpeed<=0||m.ownSpeed>13||
+    !finite(m.defenderSpeed)||m.defenderSpeed<=0||m.defenderSpeed>13||
+    !finite(m.reactionSeconds)||m.reactionSeconds<0||m.reactionSeconds>3||
+    !finite(m.ballSpeed)||m.ballSpeed<5||m.ballSpeed>40||
+    !Array.isArray(players)||players.length<3||players.length>22||
+    players.some(p=>!p||!["support","depth","width","hold","screen","press"].includes(p.duty)||
+      (p.side==="for"?!["support","depth","width","hold"].includes(p.duty):!["screen","press"].includes(p.duty))))return null;
+  const inside=p=>finite(p?.x)&&finite(p?.y)&&p.x>=0&&p.x<=config.width&&p.y>=0&&p.y<=config.length;
+  if(players.some(p=>!inside(p)))return null;
+  const position=p=>previous?previous.pos(p.id,start):{x:p.x,y:p.y};
+  const current=players.map(p=>({...p,at:position(p)}));
+  if(current.some(p=>!p.at))return null;
+  const carrier=current.find(p=>p.id===carrierId&&p.side==="for");
+  if(!carrier)return null;
+  const ball=carrier.at;
+  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+  const bound=p=>({x:clamp(p.x,0,config.width),y:clamp(p.y,0,config.length)});
+  const sign=p=>p.x<config.width/2?-1:1;
+  const pressers=current.filter(p=>p.side==="against"&&p.duty==="press")
+    .sort((a,b)=>distance(a.at,ball)-distance(b.at,ball)||a.id.localeCompare(b.id));
+  const presser=pressers[0]?.id;
+  // One local presser, other defenders screen; supporting runners choose
+  // width/depth relative to the current ball and retain their side.
+  const targets=current.map(p=>{
+    let target=p.at;
+    if(p.id===carrierId)target=p.at;
+    else if(p.side==="for"){
+      if(p.duty==="support")target={x:ball.x+sign(p)*8,y:ball.y-6};
+      else if(p.duty==="depth")target={x:p.x,y:Math.max(p.at.y,ball.y+12)};
+      else if(p.duty==="width")target={x:sign(p)<0?5:config.width-5,y:ball.y+4};
+    }else if(p.id===presser)target=ball;
+    else target={x:p.x+clamp((ball.x-config.width/2)*.45,-9,9),
+      y:p.y+clamp((ball.y-p.y)*.18,-5,5)};
+    return {id:p.id,side:p.side,duty:p.duty,from:p.at,target:bound(target)};
+  });
+  const trajectories=targets.map(p=>{
+    const speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
+    const react=Math.min(end,start+m.reactionSeconds),d=distance(p.from,p.target);
+    const arrival=react+d/speed,stop=Math.min(end,arrival);
+    const path=[{seconds:start,...p.from}];
+    if(react>start)path.push({seconds:react,...p.from});
+    if(stop>react)path.push({seconds:stop,...mix(p.from,p.target,Math.min(1,(stop-react)*speed/d))});
+    if(path.at(-1).seconds<end)path.push({seconds:end,x:path.at(-1).x,y:path.at(-1).y});
+    return {id:p.id,side:p.side,path};
+  });
+  const space=createLocalSpace({...config,basis:"authored_local_trajectories",players:trajectories},xi,start,end);
+  if(!space)return null;
+  return {...space,targets,presser:presser??null,model:{...m},
+    basis:"simulated_reactive_local_movement_not_tracking"};
+}
+
+// Generate a choice from actual active teammates, not a scripted receiver.
+// Limit this pilot to passes where offside can be excluded from the local
+// geometry alone (own half or not beyond the ball at release). No claim
+// about the unseen second-last opponent in incomplete local snapshots.
+export function chooseReactivePassWindow(space,config,xi,state,end){
+  const at=state.seconds,decision=at+.25,release=at+.5;
+  if(release>=end)return null;
+  const carrier=space.pos(state.playerId,release);
+  if(!carrier)return null;
+  const candidates=[];
+  for(const p of config.players.filter(p=>p.side==="for"&&p.id!==state.playerId)){
+    const player=xi.find(x=>x.playerId===p.id);
+    if(!player||player.matchFitKnown!==true||!finite(player.matchScore))continue;
+    const r=space.pos(p.id,release);
+    if(!r||r.y>config.length/2&&r.y>carrier.y)continue;
+    // Lead the receiver along the already selected movement intention.
+    // Repeated fixed-point refinement is bounded; receipt is independently
+    // checked against the actual trajectory, never assumed.
+    let flight=distance(carrier,r)/space.model.ballSpeed,target=r;
+    for(let i=0;i<5;i++){
+      if(release+flight>=end)break;
+      target=space.pos(p.id,release+flight);
+      flight=distance(carrier,target)/space.model.ballSpeed;
+    }
+    if(!finite(flight)||flight<.1||release+flight>end)continue;
+    const observed=space.observe(state.playerId,target,at);
+    if(observed!=="open")continue;
+    candidates.push({receiverId:p.id,target,releaseSeconds:release,flightSeconds:flight,
+      offside:"clear",defenderContact:"unknown",progress:target.y-carrier.y,dist:distance(carrier,target)});
+  }
+  const forward=candidates.filter(p=>p.progress>1).sort((a,b)=>b.progress-a.progress||a.dist-b.dist||a.receiverId.localeCompare(b.receiverId))[0];
+  const support=candidates.filter(p=>p.receiverId!==forward?.receiverId&&p.progress<=1)
+    .sort((a,b)=>a.dist-b.dist||a.receiverId.localeCompare(b.receiverId))[0];
+  // A single known option is sufficient. No manufactured second receiver.
+  if(!forward&&!support)return null;
+  const events=[["forward",forward],["support",support]].filter(([,p])=>p).map(([lane,p])=>({
+    kind:"scan",actorId:state.playerId,recipientId:state.playerId,lane,state:"open",seconds:at}));
+  return {kind:"pass",control:"for",carrierId:state.playerId,atSeconds:at,decisionSeconds:decision,
+    orientation:"forward",forward:forward??null,support:support??null,information:{version:1,events}};
+}
