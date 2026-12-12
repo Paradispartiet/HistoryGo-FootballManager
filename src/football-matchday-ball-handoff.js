@@ -1,7 +1,7 @@
 import {currentScheduledMatchEvent} from "./football-match-clock-events.js";
 import {resolveFinishingActionPhase} from "./football-matchday-finishing-duel.js";
 import {resolveTimedLaneInformation} from "./football-matchday-tactical-possession.js";
-import {createLocalSpace} from "./football-matchday-local-space.js";
+import {createLocalSpace,createReactiveLocalSpace,chooseReactivePassWindow} from "./football-matchday-local-space.js";
 
 // A five-minute bucket is an accounting interval, never a ball trajectory.
 // All local times below are seconds from ONE explicitly authored source
@@ -58,13 +58,14 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
   const scheduled=currentScheduledMatchEvent(session);
   if(!scheduled||scheduled.authoredPeriod!==source.evidence?.period||scheduled.event?.id!==source.evidence.eventId)return null;
   const c=scheduled.event.restartScenario||scheduled.event.finishingScenario,q=c?.openPlayEpisode,xi=session.lineupSnapshot;
-  const spatial=q?.version===3,policy=q?.version===2||spatial,windows=policy?q.decisionWindows:q?.actions;
-  if(![1,2,3].includes(q?.version)||q.basis!=="authored_scenario"||q.evidence!=="supported"||
-    !time(q.endSeconds)||q.endSeconds===0||!Array.isArray(windows)||windows.length<1||windows.length>(policy?36:12)||
+  const reactive=q?.version===4,spatial=q?.version===3||reactive,policy=q?.version===2||spatial,windows=policy?q.decisionWindows:q?.actions;
+  if(![1,2,3,4].includes(q?.version)||q.basis!=="authored_scenario"||q.evidence!=="supported"||
+    !time(q.endSeconds)||q.endSeconds===0||(!reactive&&(!Array.isArray(windows)||windows.length<1||windows.length>(policy?36:12)))||
     !Array.isArray(xi)||xi.length!==11||new Set(xi.map(p=>p?.playerId)).size!==11)return null;
   let state=seed(source,c,xi);
   if(!state||state.seconds>=q.endSeconds)return null;
-  const space=spatial?createLocalSpace(q.geometry,xi,state.seconds,q.endSeconds):null;
+  let space=reactive?createReactiveLocalSpace(q.geometry,xi,state.seconds,q.endSeconds,state.playerId):
+    spatial?createLocalSpace(q.geometry,xi,state.seconds,q.endSeconds):null;
   if(spatial&&(!space||!space.pos(state.playerId,state.seconds)))return null;
   const initial={...state},actions=[];
   let finish=null,stop="actions_exhausted";
@@ -73,7 +74,10 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
     // Only a unique cue for the actual state at the actual instant may act.
     // Different receipt/defence outcomes can activate different windows.
     if(!policy&&i>=windows.length)break;
-    const matches=policy?windows.filter(w=>w?.atSeconds===state.seconds&&w.control===state.control&&
+    if(reactive&&state.control!=="for"){stop="unresolved_ball_contact";break;}
+    const generated=reactive?chooseReactivePassWindow(space,q.geometry,xi,state,q.endSeconds):null;
+    if(reactive&&!generated){stop="no_known_pass_window";break;}
+    const matches=reactive?[generated]:policy?windows.filter(w=>w?.atSeconds===state.seconds&&w.control===state.control&&
       (state.control!=="for"||w.carrierId===state.playerId)):[windows[i]];
     if(policy&&matches.length!==1){stop=matches.length?"ambiguous_decision":"no_current_decision";break;}
     const a=matches[0];
@@ -137,8 +141,9 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
       };
       const forward=prepare(a.forward,information?.lanes.forward.state),
         support=prepare(a.support,information?.lanes.support.state);
-      if(!forward||!support||forward.receiverId===support.receiverId){stop="invalid_options";break;}
-      const chosen=forward.available&&(!policy||a.orientation!=="backwards")?forward:support.available?support:null;
+      if((!reactive&&(!forward||!support))||
+        (forward&&support&&forward.receiverId===support.receiverId)){stop="invalid_options";break;}
+      const chosen=forward?.available&&(!policy||a.orientation!=="backwards")?forward:support?.available?support:null;
       if(!chosen){stop="no_known_pass_window";break;}
       // Once released, no retry of the support alternative. Receiver
       // must actually be ready at arrival and win the defensive race.
@@ -151,10 +156,18 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
         defensiveContact?states(chosen.defenderContact==="controlled"?"against":
           chosen.defenderContact==="deflected"?"loose":"unknown",null,contactAt):
         states(chosen.lane==="unknown"?"unknown":"loose",null,chosen.arrival);
-      actions.push({kind:"pass",route:chosen===forward?"forward":"support",before,options:[forward,support],
+      actions.push({kind:"pass",route:chosen===forward?"forward":"support",before,options:[forward,support].filter(Boolean),
+        ...(reactive?{movement:{basis:space.basis,presser:space.presser,targets:space.targets}}:{}),
         ...(information?{decisionSeconds:decision,orientation:a.orientation,information}:{}),
         ...(spatial?{pressureSeconds:pressure,ballPosition:received?chosen.geometry.target:chosen.geometry.contactPoint}:{}),
         after:{...state},result:received?"received":state.control==="against"?"intercepted":state.control==="loose"?"contested":"unresolved"});
+      if(reactive&&received&&state.seconds<q.endSeconds){
+        // Replan from the exact positions reached at this receipt, not
+        // from the initial formation or a hypothetical alternate branch.
+        const next=createReactiveLocalSpace(q.geometry,xi,state.seconds,q.endSeconds,state.playerId,space);
+        if(!next){stop="invalid_reactive_state";break;}
+        space=next;
+      }
       continue;
     }
     if(a.kind==="retain"){
