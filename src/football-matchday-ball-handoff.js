@@ -1,6 +1,7 @@
 import {currentScheduledMatchEvent} from "./football-match-clock-events.js";
 import {resolveFinishingActionPhase} from "./football-matchday-finishing-duel.js";
 import {resolveTimedLaneInformation} from "./football-matchday-tactical-possession.js";
+import {createLocalSpace} from "./football-matchday-local-space.js";
 
 // A five-minute bucket is an accounting interval, never a ball trajectory.
 // All local times below are seconds from ONE explicitly authored source
@@ -57,12 +58,14 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
   const scheduled=currentScheduledMatchEvent(session);
   if(!scheduled||scheduled.authoredPeriod!==source.evidence?.period||scheduled.event?.id!==source.evidence.eventId)return null;
   const c=scheduled.event.restartScenario||scheduled.event.finishingScenario,q=c?.openPlayEpisode,xi=session.lineupSnapshot;
-  const policy=q?.version===2,windows=policy?q.decisionWindows:q?.actions;
-  if(![1,2].includes(q?.version)||q.basis!=="authored_scenario"||q.evidence!=="supported"||
+  const spatial=q?.version===3,policy=q?.version===2||spatial,windows=policy?q.decisionWindows:q?.actions;
+  if(![1,2,3].includes(q?.version)||q.basis!=="authored_scenario"||q.evidence!=="supported"||
     !time(q.endSeconds)||q.endSeconds===0||!Array.isArray(windows)||windows.length<1||windows.length>(policy?36:12)||
     !Array.isArray(xi)||xi.length!==11||new Set(xi.map(p=>p?.playerId)).size!==11)return null;
   let state=seed(source,c,xi);
   if(!state||state.seconds>=q.endSeconds)return null;
+  const space=spatial?createLocalSpace(q.geometry,xi,state.seconds,q.endSeconds):null;
+  if(spatial&&(!space||!space.pos(state.playerId,state.seconds)))return null;
   const initial={...state},actions=[];
   let finish=null,stop="actions_exhausted";
   for(let i=0;i<12;i++){
@@ -91,27 +94,57 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
     }
     if(state.control!=="for"||a.carrierId!==state.playerId){stop="no_confirmed_carrier";break;}
     if(a.kind==="pass"){
-      if(!time(a.pressureSeconds)||a.pressureSeconds<state.seconds){stop="invalid_pressure";break;}
+      // V3: pressure follows the shared moving carrier and defenders;
+      // no authored "open lane" or arrival-time override.
+      const pressure=spatial?(space.pressure(state.playerId,state.seconds,q.endSeconds)??q.endSeconds):a.pressureSeconds;
+      if(!time(pressure)||pressure<state.seconds){stop="invalid_pressure";break;}
       let information=null,decision=state.seconds;
       if(policy){
         decision=a.decisionSeconds;
-        if(!time(decision)||decision<state.seconds||decision>=a.pressureSeconds||
+        if(!time(decision)||decision<state.seconds||decision>=pressure||
           !["forward","sideways","backwards"].includes(a.orientation)){
           stop="invalid_orientation_or_decision";break;
         }
-        information=resolveTimedLaneInformation(a.information,{carrierId:state.playerId,
+        let cues=a.information;
+        if(spatial){
+          if(!cues||!Array.isArray(cues.events)){stop="invalid_information";break;}
+          // A signal remains a message, not proof of reality. A scan is
+          // constrained to geometry actually present at its timestamp.
+          cues={...cues,events:cues.events.filter(e=>e?.seconds>=state.seconds).map(e=>{
+            if(e.kind!=="scan"||e.actorId!==state.playerId||e.recipientId!==state.playerId)return e;
+            const target=e.lane==="forward"?a.forward?.target:e.lane==="support"?a.support?.target:null;
+            return {...e,state:space.observe(state.playerId,target,e.seconds)??"unknown"};
+          })};
+        }
+        information=resolveTimedLaneInformation(cues,{carrierId:state.playerId,
           recipientByLane:{forward:a.forward?.receiverId,support:a.support?.receiverId},decisionSeconds:decision,maxSeconds:45});
         if(!information){stop="invalid_information";break;}
       }
-      const forward=passOption(a.forward,state,xi,a.pressureSeconds,q.endSeconds,information?.lanes.forward.state,decision),
-        support=passOption(a.support,state,xi,a.pressureSeconds,q.endSeconds,information?.lanes.support.state,decision);
+      const prepare=(p,knowledge)=>{
+        if(!spatial)return passOption(p,state,xi,pressure,q.endSeconds,knowledge,decision);
+        if(!p||!time(p.releaseSeconds)||!time(p.flightSeconds)||p.flightSeconds<=0||
+          p.releaseSeconds<decision||p.releaseSeconds+p.flightSeconds>q.endSeconds)return null;
+        const geometry=space.evaluatePass(state.playerId,p.receiverId,p.target,p.releaseSeconds,p.releaseSeconds+p.flightSeconds);
+        if(!geometry)return null;
+        // A contact at the exact arrival is contested, not automatic
+        // opponent possession. A controlled touch is explicit evidence.
+        const actualLane=geometry.firstContact&&geometry.firstContact.seconds<geometry.arrivalSeconds?"covered":"open";
+        const option=passOption({...p,lane:actualLane,knownLane:knowledge??"unknown",
+          receiverReadySeconds:geometry.receiverReady?geometry.arrivalSeconds:q.endSeconds,
+          defenderArrivalSeconds:geometry.firstContact?.seconds??q.endSeconds},
+          state,xi,pressure,q.endSeconds,knowledge,decision);
+        return option?{...option,geometry}:null;
+      };
+      const forward=prepare(a.forward,information?.lanes.forward.state),
+        support=prepare(a.support,information?.lanes.support.state);
       if(!forward||!support||forward.receiverId===support.receiverId){stop="invalid_options";break;}
       const chosen=forward.available&&(!policy||a.orientation!=="backwards")?forward:support.available?support:null;
       if(!chosen){stop="no_known_pass_window";break;}
       // Once released, no retry of the support alternative. Receiver
       // must actually be ready at arrival and win the defensive race.
       const opponent=chosen.defenderArrivalSeconds;
-      const received=chosen.lane==="open"&&chosen.receiverReadySeconds<=chosen.arrival&&opponent>chosen.arrival;
+      const received=chosen.lane==="open"&&(spatial?chosen.geometry.receiverReady&&chosen.geometry.firstContact===null:
+        chosen.receiverReadySeconds<=chosen.arrival&&opponent>chosen.arrival);
       const defensiveContact=chosen.lane==="covered"||opponent<chosen.arrival;
       const contactAt=Math.max(chosen.releaseSeconds,Math.min(opponent,chosen.arrival));
       state=received?states("for",chosen.receiverId,chosen.arrival):
@@ -120,6 +153,7 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
         states(chosen.lane==="unknown"?"unknown":"loose",null,chosen.arrival);
       actions.push({kind:"pass",route:chosen===forward?"forward":"support",before,options:[forward,support],
         ...(information?{decisionSeconds:decision,orientation:a.orientation,information}:{}),
+        ...(spatial?{pressureSeconds:pressure,ballPosition:received?chosen.geometry.target:chosen.geometry.contactPoint}:{}),
         after:{...state},result:received?"received":state.control==="against"?"intercepted":state.control==="loose"?"contested":"unresolved"});
       continue;
     }
@@ -144,7 +178,7 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
     }
     stop="unsupported_action";break;
   }
-  return {basis:"authored_local_episode_seconds_not_tracking",...(policy?{policyVersion:2}:{}),segment:session.timeline.length,
+  return {basis:"authored_local_episode_seconds_not_tracking",...(policy?{policyVersion:q.version}:{}),segment:session.timeline.length,
     sourceEventId:scheduled.event.id,initial,actions,terminal:state,stop,finish,
     durationSeconds:state.seconds,randomDraws:finish?.evidence.randomDraws||0,
     // Stored only as history. No outgoing state at the next clock bucket.
