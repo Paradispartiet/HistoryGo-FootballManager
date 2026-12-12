@@ -361,6 +361,11 @@ check("to målgivende gir korrekt prestasjonsmail", selectEvents(assists).at(-1)
 const incompleteSelection = selectionMatch("select-bad", {}, 0, [goal]);
 check("mangelfull rapport gir ikke fiktiv spillerhendelse", selectEvents(integrateInboxThreads(secondStart, incompleteSelection)).length === 0);
 
+const unknownGame = integrateInboxThreads(firstBench, { matchdayResult: { matchId: "unknown-selection", outcome: "draw" } });
+check("ukjent oppgjør bryter spilletidsrekken", selectEvents(integrateInboxThreads(unknownGame, selectionMatch("select-after-gap", { started: false }, 0))).length === 0);
+const noSnapshot = integrateInboxThreads(createInboxState(), { matchdayResult: { matchId: "legacy-selection", outcome: "win", goals: [goal, goal, goal] } });
+check("gammel kamp uten utvalgssnapshot gir ingen prestasjonsmail", selectEvents(noSnapshot).length === 0);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
