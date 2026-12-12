@@ -1,6 +1,7 @@
 import { createLeagueOpponentReactionCue } from "../src/football-matchday-league-reaction-pilot.js";
 import { confirmedLeagueWindowClosure, previewHighPressBuildUp } from "../src/football-matchday-high-press-v6.js";
 import { resolveLeagueRetainedRestart } from "../src/football-matchday-retained-restart.js";
+import { createLeaguePassSequence, resolveLeaguePassSequence } from "../src/football-matchday-pass-sequence.js";
 import { advanceMatchClockBlock, currentMatchMinute, logMatchMoment } from "../src/football-matchday-engine.js";
 import { opponentPressWorkload } from "../src/football-matchday-high-press-v6.js";
 import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
@@ -2065,4 +2066,43 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(run({...next,causalLeagueRetainedRestartVersion:undefined}).evidence.meetingForward.retainedRestart,undefined);
   assert.equal(resolveLeagueRetainedRestart({...next,planChanges:[{atSegment:5}]},next.lineupSnapshot.find(p=>p.playerId==="st")),null);
   console.log("OK: league V9 retained restart, actual passer, invalidation, parity and one draw");
+}
+
+{
+  const base={...meetingSession,causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:8,causalLeaguePassSequenceVersion:1,timeline:[],
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(state,roll)=>resolveHighPressBuildUp(state,{rng:()=>roll});
+  const pass=run(base,0),seq=pass.evidence.meetingForward.passSequence;
+  assert.ok(seq);
+  assert.equal(seq.legs[0].fromId,pass.evidence.support.find(p=>p.position==="CB").playerId);
+  assert.equal(seq.legs[0].toId,pass.evidence.meetingForward.forwardId);
+  assert.equal(seq.legs[1].fromId,seq.legs[0].toId);
+  assert.equal(seq.legs[1].toId,pass.evidence.meetingForward.receiverId);
+  assert.ok(seq.legs.every(l=>l.result==="completed"));
+  assert.equal(seq.failedLeg,null);
+  assert.ok(Math.abs(seq.feedProbability*seq.exitGivenFeed-seq.sequenceProbability)<1e-12);
+  assert.equal(previewHighPressBuildUp(base).passSequence.sequenceProbability,seq.sequenceProbability);
+  const fail=run(base,.99999);
+  assert.equal(fail.status,"turnover");
+  assert.equal(fail.evidence.meetingForward.passSequence.failedLeg,1);
+  assert.equal(fail.evidence.meetingForward.passSequence.legs[1].result,"not_attempted");
+  assert.equal(fail.xgDeltaFor,0);
+  const artificial={...seq,feedProbability:.8,sequenceProbability:.4,exitGivenFeed:.5};
+  const second=resolveLeaguePassSequence(artificial,.6);
+  assert.equal(second.failedLeg,2);
+  assert.deepEqual(second.legs.map(l=>l.result),["completed","failed"]);
+  for(const roll of [0,.1,.25,.4,.6,.8,.99999]){
+    let draws=0;
+    const a=resolveHighPressBuildUp(base,{rng:()=>{draws++;return roll}});
+    const b=run({...base,causalLeaguePassSequenceVersion:undefined},roll);
+    assert.equal(draws,1);
+    for(const k of ["status","side","probability","xgDeltaFor","xgDeltaAgainst"])assert.equal(a[k],b[k]);
+    assert.deepEqual(a,run(JSON.parse(JSON.stringify(base)),roll));
+    assert.equal(b.evidence.meetingForward.passSequence,undefined);
+  }
+  console.log("OK: league V10 conditional passing chain, no phantom second pass, parity and unchanged scoring");
 }
