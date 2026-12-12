@@ -34,7 +34,7 @@ import { buildTacticalKnowledgeFeedback } from "./football-tactical-knowledge.js
 import { resolveTacticalPossession, summarizeTacticalPossessions, resolveTacticalSpace } from "./football-matchday-tactical-possession.js";
 import { resolvePeriodSpaceRegister } from "./football-matchday-space-register.js";
 import { resolvePeriodSpaceEvaluation } from "./football-matchday-space-evaluation.js";
-import { resolveBallHandoff, attachBallHandoff } from "./football-matchday-ball-handoff.js";
+import { resolveBallHandoff, attachBallHandoff, resolveIndividualBallAction } from "./football-matchday-ball-handoff.js";
 
 // HG Football Manager — Matchday Engine (v1)
 //
@@ -2866,8 +2866,9 @@ export function advanceMatchClock(session) {
   const duelPhase=!setPiecePhase?resolveFinishingDuel(session,{rng:()=>highPressPhaseRoll(session,played+":finishing-duel")}):null;
   // New scheduled dead balls/duels take priority over a prior handoff.
   const ballHandoff=!setPiecePhase&&!duelPhase?resolveBallHandoff(session):null;
-  const ownControl=!ballHandoff||ballHandoff.control==="for";
-  const opponentControl=!ballHandoff||ballHandoff.control==="against";
+  const individualPhase=resolveIndividualBallAction(session,ballHandoff);
+  const ownControl=!individualPhase&&(!ballHandoff||ballHandoff.control==="for");
+  const opponentControl=!individualPhase&&(!ballHandoff||ballHandoff.control==="against");
   const buildUpPhase = !setPiecePhase && !duelPhase && ownControl ? resolveHighPressBuildUp(session, { rng: () => highPressPhaseRoll(session, played) }) : null;
   // Mutually exclusive phase per period: opponent press vs compact low block.
   // Existing saves never acquire the new low-block model on restore.
@@ -2927,7 +2928,7 @@ export function advanceMatchClock(session) {
       }) : null;
   const selectedPhase = transition ? {
     ...buildUpPhase, transition, xgDeltaAgainst: transition.xgDeltaAgainst
-  } : setPiecePhase || duelPhase || buildUpPhase || compactPhase || pressingPhase || controlPhase ||
+  } : setPiecePhase || duelPhase || individualPhase || buildUpPhase || compactPhase || pressingPhase || controlPhase ||
     authoredSequencePhase || opponentRunPhase;
   const phase=attachBallHandoff(selectedPhase,ballHandoff,
     session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId);
@@ -3011,7 +3012,7 @@ export function advanceMatchClock(session) {
         ? generatedChances
       : tacticalPhase?.situation === "own_free_kick"
         ? annotateOwnFreeKickChances(generatedChances,tacticalPhase)
-      : ["restart_rule","ball_continuation"].includes(tacticalPhase?.situation)
+      : ["restart_rule","ball_continuation","individual_ball_action"].includes(tacticalPhase?.situation)
         ? generatedChances
       : tacticalPhase?.situation === "own_corner"
         ? annotateOwnCornerChances(generatedChances,tacticalPhase)

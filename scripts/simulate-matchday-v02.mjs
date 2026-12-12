@@ -1400,6 +1400,61 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.equal(resolveBallHandoff(afterPress("regain",{regainCounterpress:{status:"regain_lost"}})),null);
   }finally{Math.random=random20}
   console.log("OK: Fotballboka V20 successive five-minute ball handoffs, terminal control, ambiguity, halftime and saved replay");
+  // V21: actual V15 receipt -> three successive named player actions.
+  const pass=(receiverId,patch={})=>({receiverId,lane:"open",offside:"clear",releaseSeconds:1,
+    ballArrivalSeconds:2,receiverArrivalSeconds:2,defenderArrivalSeconds:4,...patch});
+  const action=(segment,carrierId,primary,support,patch={})=>({version:1,basis:"authored_scenario",
+    evidence:"supported",segment,sourceSegment:segment-1,planId:s.selectedTacticId,carrierId,
+    windowSeconds:5,pressureSeconds:3,shieldUntilSeconds:5,challenge:"contested",primary,support,...patch});
+  const a4=action(4,"bh5",pass("bh4"),pass("bh2"));
+  const a5=action(5,"bh4",pass("bh6",{lane:"covered"}),pass("bh3"));
+  const a6=action(6,"bh3",pass("bh7",{defenderArrivalSeconds:1.5}),pass("bh2"));
+  const v21={...v20,id:chainId,causalIndividualBallVersion:1,individualBallScenarios:[a4,a5,a6]};
+  const rng21=Math.random;
+  try{
+    Math.random=()=>.99;
+    const first={...advanceMatchClockBlock(v21),liveMinute:20};
+    const resumed={...JSON.parse(JSON.stringify(first)),phase:"event_2",decisions:[{effects:{}}]};
+    const actual=advanceMatchClockBlock(resumed);
+    assert.equal(actual.timeline.length,9);
+    for(const [i,route,status,carrier,receiver] of [[4,"forward","received","bh5","bh4"],
+      [5,"support","received","bh4","bh3"],[6,"forward","intercepted","bh3",null]]){
+      const p=actual.timeline[i].tacticalPhase,ev=p.evidence.individualAction;
+      assert.equal(p.situation,"individual_ball_action");
+      assert.equal(p.route,route);assert.equal(p.status,status);
+      assert.equal(ev.carrierId,carrier);assert.equal(ev.controllerId,receiver);
+      assert.equal(p.evidence.randomDraws,0);
+      assert.equal(p.xgDeltaFor,0);assert.equal(p.xgDeltaAgainst,0);
+      assert.deepEqual(actual.timeline[i].dedicatedShotXg,{for:0,against:0});
+    }
+    assert.equal(actual.timeline[7].tacticalPhase.evidence.ballHandoff.control,"against");
+    assert.equal(actual.timeline[7].tacticalPhase.evidence.ballHandoff.controllerId,null);
+    assert.equal(actual.timeline[8].tacticalPhase?.evidence?.ballHandoff,undefined);
+    assert.deepEqual(advanceMatchClockBlock(JSON.parse(JSON.stringify(resumed))).timeline,actual.timeline);
+    const {resolveIndividualBallAction}=await import("../src/football-matchday-ball-handoff.js");
+    const h=resolveBallHandoff(first);
+    const evaluate=cue=>resolveIndividualBallAction({...resumed,individualBallScenarios:[cue]},h);
+    assert.equal(evaluate({...a4,primary:pass("bh4",{offside:"offside"})}).route,"support");
+    assert.equal(evaluate({...a4,primary:pass("bh4",{lane:"unknown"})}).route,"support");
+    assert.equal(evaluate({...a4,primary:pass("bh4",{defenderArrivalSeconds:2})}).status,"contested");
+    const closed={...a4,primary:pass("bh4",{lane:"covered"}),support:pass("bh2",{lane:"covered"})};
+    assert.equal(evaluate(closed).status,"retained");
+    assert.equal(evaluate({...closed,shieldUntilSeconds:1,challenge:"wins"}).status,"dispossessed");
+    assert.equal(evaluate({...closed,shieldUntilSeconds:1,challenge:"unknown"}).status,"unresolved");
+    assert.equal(evaluate({...a4,carrierId:"bh2"}),null);
+    assert.equal(evaluate({...a4,sourceSegment:2}),null);
+    assert.equal(evaluate({...a4,support:pass("missing")}),null);
+    assert.equal(evaluate({...a4,support:pass("bh4")}),null);
+    const old=advanceMatchClockBlock({...resumed,causalIndividualBallVersion:undefined});
+    assert.equal(old.timeline[4].tacticalPhase.situation,"compact_block_vs_attack");
+    const prefix={...actual,timeline:actual.timeline.slice(0,5)};
+    const last=prefix.timeline[4];
+    assert.equal(resolveBallHandoff(prefix).controllerId,"bh4");
+    const tampered={...prefix,timeline:[...prefix.timeline.slice(0,-1),{...last,tacticalPhase:{...last.tacticalPhase,
+      evidence:{...last.tacticalPhase.evidence,individualAction:{...last.tacticalPhase.evidence.individualAction,controllerId:"bh7"}}}}]};
+    assert.equal(resolveBallHandoff(tampered),null);
+  }finally{Math.random=rng21}
+  console.log("OK: Fotballboka V21 named carrier, forward/support choice, receiver, interception, no duplicate xG and saved replay");
 
 
 }
