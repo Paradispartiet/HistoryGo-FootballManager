@@ -203,6 +203,8 @@ function normalizeThread(thread) {
     summary: str(t.summary, ""),
     body: strArray(t.body),
     createdAtLabel: str(t.createdAtLabel, ""),
+    deliveredWeek: Number.isSafeInteger(t.deliveredWeek) && t.deliveredWeek > 0 ? t.deliveredWeek : null,
+    deliveredDay: Number.isSafeInteger(t.deliveredDay) && t.deliveredDay >= 1 && t.deliveredDay <= 7 ? t.deliveredDay : null,
     status: STATUSES.has(t.status) ? t.status : "unread",
     tags: uniqueStrings(t.tags),
     sourceSignals: uniqueStrings(t.sourceSignals),
@@ -907,13 +909,20 @@ export function integrateInboxThreads(inboxState, context) {
   const previous = new Set((state.lastGeneratedContextHash || "").split("|").filter(Boolean));
   const signalEpisodes = { ...state.signalEpisodes };
   const fresh = [];
+  const deliveredWeek = Number.isSafeInteger(context?.week) && context.week > 0 ? context.week : null;
+  const deliveredDay = { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[context?.phase] || null;
+  const stamp = (candidate) => ({ ...candidate, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
   for (const candidate of candidates) {
     const baseId = candidate.id;
     if (!baseId) continue;
     let count = signalEpisodes[baseId] || (known.has(baseId) ? 1 : 0);
     if (candidate.type === "matchday") {
-      if (known.has(baseId)) continue;
-      fresh.push(candidate);
+      if (count || known.has(baseId)) {
+        signalEpisodes[baseId] = 1;
+        continue;
+      }
+      signalEpisodes[baseId] = 1;
+      fresh.push(stamp(candidate));
       continue;
     }
     if (count && (previous.has(baseId) || state.lastGeneratedContextHash === null)) {
@@ -923,7 +932,7 @@ export function integrateInboxThreads(inboxState, context) {
     count += 1;
     signalEpisodes[baseId] = count;
     const id = count === 1 ? baseId : baseId + ":episode:" + count;
-    if (!known.has(id)) fresh.push({ ...candidate, id });
+    if (!known.has(id)) fresh.push(stamp({ ...candidate, id }));
   }
 
   return {
