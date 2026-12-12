@@ -33,3 +33,14 @@ body[data-manager-area] .main-nav .nav-tab {
     min-width: 0 !important;
   }
 }
+
+/* Experience 5.3: landscape manager workspace, retaining internal scrolling. */
+@media (min-width: 1100px) and (orientation: landscape) {
+  body:is([data-manager-area="office"], [data-manager-area="team"], [data-manager-area="scouting"], [data-manager-area="match"], [data-manager-area="stats"]):has(#onboardingScreen[hidden]) {
+    max-width: 1600px;
+    border-inline: 0;
+  }
+  body:is([data-manager-area="office"], [data-manager-area="team"], [data-manager-area="scouting"], [data-manager-area="match"], [data-manager-area="stats"]):has(#onboardingScreen[hidden]) #app > .tab-section {
+    padding-inline: clamp(10px, 1.35vw, 22px);
+  }
+}
