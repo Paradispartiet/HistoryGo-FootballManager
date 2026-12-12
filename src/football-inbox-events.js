@@ -1335,6 +1335,68 @@ function observeRecruitmentMail(state, context) {
   return { snapshot: next, fresh };
 }
 
+// Direkte kvittering fra fullført trening eller faktisk stabsansettelse.
+// Dette kalles fra handlingen som skriver den sportslige tilstanden, ikke
+// fra en render eller fra valg av en fremtidig økt.
+export function recordStaffTrainingMail(inboxState, event) {
+  const state = normalizeInboxState(inboxState);
+  if (!isObject(event) || !isNonEmptyString(event.scope) ||
+      !Number.isSafeInteger(event.week) || event.week < 1) return state;
+  const prefix = "inbox:staff-training:" + encodeURIComponent(event.scope) + ":";
+  const known = new Set(state.threads.map(t => t.id));
+  const fresh = [];
+  const day = event.day >= 1 && event.day <= 7 && Number.isSafeInteger(event.day) ? event.day : null;
+  function send(id, kind, title, summary, body, type = "training", sender = "Trenerteamet", tags = []) {
+    if (known.has(id)) return;
+    known.add(id);
+    fresh.push(makeThread({ id, conversationId: prefix + kind, eventKind: kind, type, sender,
+      priority: "low", title, summary, body, tags, sourceSignals: [kind],
+      linkedAction: { kind: "none", id: null, label: "" },
+      deliveredWeek: event.week, deliveredDay: day,
+      createdAtLabel: day ? "Uke " + event.week + ", dag " + day : "Uke " + event.week }));
+  }
+  if (event.kind === "staff_hired") {
+    if (!isNonEmptyString(event.staffId) || !isNonEmptyString(event.staffName)) return state;
+    send(prefix + "hire:" + encodeURIComponent(event.staffId), "staff-hired",
+      event.staffName + " er lagt til i trenerstaben", "Stabsendringen er registrert.",
+      ["Hei. " + event.staffName + " er nå registrert i klubbens ansatte stab.",
+       event.roleLabel ? "Registrert rolle: " + event.roleLabel + "." : "Den aktuelle rollefordelingen finner du i stabsoversikten.",
+       "Du kan se hvilken faglig kompetanse som er tilgjengelig i klubben. Eventuelle effekter på treningen følger den eksisterende treningsmotoren."],
+      "admin", "Klubbadministrasjonen");
+  } else if (event.kind === "training_completed") {
+    const labels = { role_established: "Etablert i rollen", role_mastered: "Svært godt kjent med rollen",
+      weakness_improved: "Merkbar fremgang i målrettet arbeid", weakness_resolved: "Arbeidet har nådd øvre milepæl" };
+    const achievements = [];
+    const seen = new Set();
+    for (const m of asArray(event.milestones)) {
+      if (!["role","weakness"].includes(m?.type) || !isNonEmptyString(m.playerId) ||
+          !isNonEmptyString(m.playerName) || !isNonEmptyString(m.targetId) ||
+          !isNonEmptyString(m.targetName) || !Number.isFinite(m.before) || !Number.isFinite(m.after) ||
+          m.before < 0 || m.after > 100 || m.after <= m.before) continue;
+      const threshold = m.type === "role" ? 55 : 50;
+      const upper = m.before < 80 && m.after >= 80;
+      if (!upper && !(m.before < threshold && m.after >= threshold)) continue;
+      const kind = m.type === "role" ? (upper ? "role_mastered" : "role_established") : (upper ? "weakness_resolved" : "weakness_improved");
+      const key = "milestone:" + encodeURIComponent(m.playerId) + ":" + m.type + ":" + encodeURIComponent(m.targetId) + ":" + kind;
+      if (seen.has(key) || state.threads.some(t => t.id.startsWith(prefix) && t.tags.includes(key))) continue;
+      seen.add(key);
+      achievements.push({ ...m, kind, key });
+    }
+    // Alle milepæler fra samme fullførte uke samles i én rapport.
+    if (achievements.length) {
+      const first = achievements[0];
+      const title = achievements.length === 1 ? first.playerName + " – " + labels[first.kind].toLowerCase() : "Individuell trening – nye milepæler";
+      const body = ["Hei. Den gjennomførte individuelle treningen har nå gitt følgende registrerte milepæler:",
+        ...achievements.map(m => m.playerName + ": " + m.targetName + " – " + labels[m.kind].toLowerCase() + "."),
+        "Dette er fremgang i det konkrete treningsarbeidet, ikke en generell økning av spillerens ferdighetsnivå. Vurder hvordan arbeidet kan tas i bruk i kamp.",
+        "Du trenger ikke svare på denne rapporten."];
+      send(prefix + "week:" + event.week, achievements.length === 1 ? first.kind : "training-milestones",
+        title, achievements.length + " registrerte treningsmilepæler.", body, "training", "Trenerteamet", achievements.map(m => m.key));
+    }
+  }
+  return fresh.length ? normalizeInboxState({ ...state, threads: [...state.threads, ...fresh] }) : state;
+}
+
 // Kontekstgenerering — bygger alle relevante tråder for gjeldende kontekst.
 // Deterministisk: lik kontekst gir byte-identiske tråder i fast rekkefølge.
 // ----------------------------------------------------------------------------
