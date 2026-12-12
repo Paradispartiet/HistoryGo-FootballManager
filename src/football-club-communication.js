@@ -5,6 +5,15 @@
 // stab og eksisterende innbokssignaler. Modulen skriver ingen state, flytter
 // ingen Club Week-fase og beregner ingen ny effekt eller score.
 
+// One classification rule for inbox and calendar. Reading and priority alone
+// do not create a required decision.
+export function classifyClubMessage({ type, priority, status, choices = [], optionalReply = false } = {}) {
+  const pending = !["resolved", "archived"].includes(status) && choices.length > 0;
+  if (pending && priority === "urgent" && ["medical", "board"].includes(type)) return "decision";
+  if (pending || optionalReply || ["assistant", "training", "medical", "scouting", "matchday", "analysis"].includes(type)) return "advice";
+  return "info";
+}
+
 export const CLUB_COMMUNICATION_VERSION = "historygo-football-manager.club-communication.v3";
 
 const PHASE_DAY = Object.freeze({
@@ -60,6 +69,7 @@ function stableMessage({
   reply = null,
   priority = "normal",
   source = null,
+  category = "advice",
   readIds = new Set()
 }) {
   const normalizedAction = action?.label
@@ -118,6 +128,7 @@ function stableMessage({
       : null,
     priority: ["urgent", "high", "normal", "low"].includes(priority) ? priority : "normal",
     source,
+    category,
     isRead: readIds.has(text(id))
   };
 }
@@ -151,14 +162,12 @@ function matchReviewMessage(context, readIds) {
       dayIndex: 1,
       time: "08:20",
       sender: analyst,
-      subject: `Det vi må ta med fra ${opponentName || "forrige kamp"}`,
-      preview: `${resultWord(lastMatch)} er registrert. Nå må hendelsene bli til ett konkret arbeidsproblem.`,
+      subject: `Kampanalyse: ${opponentName || "forrige kamp"}`,
+      preview: `Kampresultat og analyse er tilgjengelig.`,
       body: [
-        `${result ? `Resultatet ble ${result}` : "Kampen er ferdig"}${opponentName ? ` mot ${opponentName}` : ""}. Rapporten skiller mellom det som faktisk skjedde og det vi bare antar.`,
-        `Før vi velger nytt arbeid må vi finne situasjonen som gjentok seg, managergrepet som påvirket den og konsekvensen som faktisk ble registrert.`,
-        `Det funnet skal enten bli et treningsspørsmål eller legges bort. Det skal ikke bli en vag forklaring vi tar med oss fordi resultatet føltes godt eller dårlig.`
-      ],
-      facts: [
+      `${result ? `Resultatet ble ${result}` : "Kampen er ferdig"}${opponentName ? ` mot ${opponentName}` : ""}. Jeg anbefaler å bruke kampanalysen når vi planlegger neste treningsuke.`
+    ],
+    facts: [
         { label: "Resultat", value: result || "Registrert" },
         { label: "Neste motstander", value: nextOpponent }
       ],
@@ -182,12 +191,10 @@ function matchReviewMessage(context, readIds) {
     dayIndex: 1,
     time: "08:20",
     sender: analyst,
-    subject: `Første arbeidsbilde før ${nextOpponent}`,
-    preview: "Vi trenger ett dokumentert problem før treningsuka får retning.",
+    subject: `Forberedelser til ${nextOpponent}`,
+    preview: "Jeg anbefaler å se på laguttaket og motstanderen før treningsuka.",
     body: [
-      `Start med laget vi faktisk har valgt og motstanderen vi faktisk skal møte: ${nextOpponent}.`,
-      "Se deretter på oppstillingen og den terminfestede kampen. Et arbeidsproblem må beskrive en fotballsituasjon, ikke bare at laget bør bli bedre.",
-      "Resten av uka skal kunne spores tilbake til dette problemet: trening, kampplan og det vi ser etter under kampen."
+      `Neste kamp er mot ${nextOpponent}. Jeg anbefaler å gjennomgå laguttaket og velge et treningsfokus før kampen.`
     ],
     facts: [{ label: "Neste motstander", value: nextOpponent }],
     guidance: {
@@ -223,13 +230,11 @@ function conditionMessage(context, readIds) {
       time: "08:05",
       sender: physio,
       subject: `${text(player.name, "En spiller")} er ikke klar for full trening`,
-      preview: `Skaden krever kriterier for retur, ikke bare en dato i kalenderen.`,
+      preview: `Spilleren har et registrert skadefravær.`,
       body: [
-        `${text(player.name, "Spilleren")} er registrert ute i ${weeks} ${weeks === 1 ? "uke" : "uker"}.`,
-        `Dagens plan er ${training}. Før vi øker belastningen må bevegelse, smerterespons og fotballspesifikke handlinger vurderes i riktig rekkefølge.`,
-        "En returavgjørelse skal knyttes til hva spilleren må kunne gjøre i rollen, ikke bare til at fraværsperioden nærmer seg slutten."
-      ],
-      facts: [
+      `${text(player.name, "Spilleren")} er registrert ute i ${weeks} ${weeks === 1 ? "uke" : "uker"}. Jeg anbefaler individuell rehabilitering fremfor full trening inntil spilleren er vurdert.`
+    ],
+    facts: [
         { label: "Spiller", value: text(player.name, player.playerId) },
         { label: "Registrert fravær", value: `${weeks} ${weeks === 1 ? "uke" : "uker"}` },
         { label: "Dagens plan", value: training }
@@ -257,13 +262,11 @@ function conditionMessage(context, readIds) {
       time: "08:05",
       sender: physio,
       subject: `${text(player.name, "En spiller")} bør vurderes før økta`,
-      preview: "Belastningen kommer fra bruken i kamp og må sees opp mot dagens treningskrav.",
+      preview: "Jeg anbefaler å vurdere individuell belastning før trening.",
       body: [
-        `${text(player.name, "Spilleren")} har den tydeligste belastningen i gruppa${streak ? ` etter ${streak} fulle kamper på rad` : " etter de siste kampene"}.`,
-        `Det betyr ikke automatisk hvile. Det betyr at ${training.toLowerCase()} må vurderes opp mot rollen og minuttene vi planlegger på lørdag.`,
-        "Velger du full belastning, må du samtidig vite hvilken kampkapasitet du risikerer å svekke. Velger du avlastning, må du vite hvilket treningsmål spilleren mister."
-      ],
-      facts: [
+      `${text(player.name, "Spilleren")} har høyest registrert belastning i gruppa${streak ? ` etter ${streak} fulle kamper på rad` : ""}. Jeg anbefaler å vurdere en tilpasset økt før neste kamp.`
+    ],
+    facts: [
         { label: "Spiller", value: text(player.name, player.playerId) },
         { label: "Belastningsgrunnlag", value: streak ? `${streak} fulle kamper på rad` : "Registrert kampbelastning" },
         { label: "Dagens plan", value: training }
@@ -289,11 +292,9 @@ function conditionMessage(context, readIds) {
     time: "08:05",
     sender: physio,
     subject: "Belastningsbildet før dagens trening",
-    preview: "Ingen enkeltspiller skiller seg alvorlig ut, men øktkrav og kampminutter må fortsatt sees sammen.",
+    preview: "Ingen akutte belastningssignaler er registrert.",
     body: [
-      `Dagens plan er ${training}. Vi har ingen registrert spiller med et akutt belastningssignal akkurat nå.`,
-      "Det er ikke det samme som at belastningen er irrelevant. Øvelsesareal, sprintmengde og gjentatte vendinger kan flytte belastningen i løpet av økta.",
-      "Bruk den individuelle oppfølgingen hvis en spiller reagerer annerledes enn resten av gruppa."
+      `Dagens plan er ${training}. Ingen akutte belastningssignaler er registrert før økta.`
     ],
     facts: [{ label: "Dagens plan", value: training }],
     guidance: {
@@ -325,14 +326,12 @@ function trainingMessage(context, readIds) {
       dayIndex: 3,
       time: "14:30",
       sender: assistant,
-      subject: "Vi mangler en rød tråd etter trenermøtet",
+      subject: "Treningsplan mangler",
       preview: `Det er fortsatt ikke valgt program eller fokus før kampen mot ${opponent}.`,
       body: [
-        "Vi kan ikke evaluere en økt som ikke har en tydelig hensikt.",
-        `Velg ett program som setter belastningsrammen og ett fokus som beskriver fotballproblemet mot ${opponent}.`,
-        "Først når de to valgene henger sammen, kan trenerteamet forklare hva øvelsene skal endre og hva vi skal se etter i kamp."
-      ],
-      facts: [
+      `Treningsprogram og fokus er ikke valgt før kampen mot ${opponent}. Jeg anbefaler å avklare begge før neste økt.`
+    ],
+    facts: [
         { label: "Motstander", value: opponent },
         { label: "Treningsvalg", value: "Mangler" }
       ],
@@ -357,14 +356,11 @@ function trainingMessage(context, readIds) {
     dayIndex: 3,
     time: "14:30",
     sender: assistant,
-    subject: `Etter økta: dette må vi se igjen mot ${opponent}`,
-    preview: watch || `Treningsvalget ${label} må bli til observerbar kampatferd.`,
+    subject: `Treningsoppfølging før ${opponent}`,
+    preview: watch || `Ukas treningsvalg: ${label}.`,
     body: [
-      `Ukas valgte arbeid er ${label}. Det er først nyttig når spillerne kjenner igjen situasjonen uten at vi stopper spillet.`,
-      watch
-        ? `I kampforberedelsen skal vi derfor holde fast ved dette observasjonspunktet: ${watch}`
-        : `I kampforberedelsen må vi formulere én konkret atferd vi skal se etter mot ${opponent}.`,
-      "Ikke vurder økta etter energi eller innsats alene. Vurder om spillerne fant løsningen oftere, tidligere og med bedre avstander."
+      `Ukas treningsvalg er ${label}.`,
+      watch ? `I kampen følger vi dette: ${watch}` : `Jeg anbefaler å avtale et observasjonspunkt før kampen mot ${opponent}.`
     ],
     facts: [
       { label: "Program", value: program || "Ikke valgt" },
@@ -399,14 +395,13 @@ function opponentMessage(context, readIds) {
       time: "08:35",
       sender: analyst,
       subject: `Kampbrief: planen mot ${opponent}`,
-      preview: text(plan.watch, "Hypotesen og motgrepet er klare. Nå må vi vite hva vi ser etter."),
+      preview: text(plan.watch, "Kampplanen er lagret."),
       body: [
-        `Hypotesen vår er: ${text(plan.hypothesis)}`,
-        `Valgt motgrep er ${text(plan.countermeasureLabel)}. Risikoen vi aksepterer er ${text(plan.risk, "ikke tydelig formulert")}.`,
-        `Under kampen skal vi se etter: ${text(plan.watch, "om motgrepet faktisk endrer kampbildet")}`,
-        "Hvis observasjonen uteblir, vet vi ikke om hypotesen var feil, om motgrepet ikke ble utført, eller om motstanderen svarte på en ny måte. Det skillet skal kampanalysen gjøre etterpå."
-      ],
-      facts: [
+      `Hypotese: ${text(plan.hypothesis)}`, 
+        `Motgrep: ${text(plan.countermeasureLabel)}. Risiko: ${text(plan.risk, "ikke formulert")}.`,
+        `Observasjon: ${text(plan.watch, "om motgrepet endrer kampbildet")}.`
+    ],
+    facts: [
         { label: "Motstander", value: opponent },
         { label: "Motgrep", value: text(plan.countermeasureLabel) },
         { label: "Risiko", value: text(plan.risk, "Ikke formulert") }
@@ -434,9 +429,7 @@ function opponentMessage(context, readIds) {
     subject: `Motstanderplanen mot ${opponent} er ikke ferdig`,
     preview: "Vi har en terminfestet kamp, men mangler en lagret hypotese og et motgrep.",
     body: [
-      `Vi vet hvem vi møter: ${opponent}. Det vi fortsatt mangler er én presis hypotese om problemet de skaper.`,
-      "Beskriv først situasjonen: hvor ballen er, hvem som har fordelen og hvilket rom som er truet.",
-      "Velg deretter ett motgrep, én risiko og én atferd vi skal følge under kampen. Uten dette blir kampplanen bare en oppstilling."
+      `Kampen mot ${opponent} er terminfestet, men analyseplanen er ikke lagret. Jeg anbefaler å avklare hypotese og motgrep før kamp.`
     ],
     facts: [
       { label: "Motstander", value: opponent },
@@ -462,11 +455,11 @@ function pressMessage(context, readIds) {
   const opponent = text(context?.opponent?.name, "motstanderen");
   const pressure = number(context?.clubWeekState?.mediaPressure, 50);
   const subject = pressure >= 65
-    ? `Spørsmålene tiltar før ${opponent}`
-    : `Dette kommer pressen til å spørre om før ${opponent}`;
+    ? `Mediebilde før ${opponent}`
+    : `Pressebrief før ${opponent}`;
   const preview = pressure >= 65
-    ? "Mediebildet er krevende. Ett presist budskap er bedre enn flere forklaringer."
-    : "Pressebildet er håndterbart, men laget og klubben må bruke samme språk.";
+    ? "Det registrerte medietrykket er høyt."
+    : "Det registrerte medietrykket er håndterbart.";
 
   return stableMessage({
     id: `club-mail:w${week}:press-brief`,
@@ -476,11 +469,7 @@ function pressMessage(context, readIds) {
     subject,
     preview,
     body: [
-      `Hovedspørsmålet blir hvordan vi skal møte ${opponent} og hva treningsuka faktisk har forsøkt å endre.`,
-      pressure >= 65
-        ? "Ikke lov et resultat. Forklar problemet, arbeidet og hva publikum skal kunne kjenne igjen i laget."
-        : "Vi trenger ikke skape en sak. Hold deg til planen, arbeidet og den observerbare atferden.",
-      "Et godt svar binder sammen kampplanen og det laget faktisk har øvd på. Det skal være mulig å kontrollere svaret mot kampen etterpå."
+      `Pressebrief før ${opponent}: ${pressure >= 65 ? "Medietrykket er høyt." : "Medietrykket er håndterbart."} Jeg anbefaler å holde oss til klubbens faktiske forberedelser.`
     ],
     facts: [
       { label: "Kamp", value: opponent },
@@ -513,12 +502,10 @@ function postMatchMessage(context, readIds) {
     dayIndex: 7,
     time: "09:45",
     sender: assistant,
-    subject: `Før vi lukker uka etter ${opponent}`,
-    preview: `${result ? `${result} er resultatet.` : "Kampen er ferdig."} Nå må vi skille mellom intensjonen og det laget faktisk gjorde.`,
+    subject: `Etterkamp: ${opponent}`,
+    preview: `${result ? `Resultat: ${result}.` : "Kampen er ferdig."} Kamprapporten er tilgjengelig.`,
     body: [
-      `${result ? `Kampen endte ${result}` : "Kampen er registrert"} mot ${opponent}.`,
-      "Se etter om ukas treningsspørsmål og motstanderhypotese faktisk dukket opp i kampforklaringen.",
-      "Skill mellom intensjonen vår, handlingen spillerne utførte og konsekvensen kampen registrerte. Bare det systemet faktisk viser skal tas videre som læring."
+      `${result ? `Kampen endte ${result}` : "Kampen er registrert"} mot ${opponent}. Jeg anbefaler å gjennomgå kampanalysen før vi setter neste ukes treningsfokus.`
     ],
     facts: [
       { label: "Motstander", value: opponent },
@@ -571,6 +558,7 @@ function existingSignalMessage(signal, context, readIds, index) {
     reply: selectedChoice?.reply || signal?.reply,
     priority: signal?.priority,
     source: signal?.source || null,
+    category: signal?.category || classifyClubMessage({ type: signal?.type, priority: signal?.priority, status: selectedChoice ? "resolved" : signal?.status, choices: asArray(signal?.choices) }),
     readIds
   });
 }
