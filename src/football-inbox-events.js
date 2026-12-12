@@ -1426,7 +1426,7 @@ function observeTacticalMail(state, context) {
   const dimensions = { balanceScore: "balansen mellom lagdelene", restDefenseScore: "restforsvaret",
     pressScore: "presset", buildUpScore: "oppbyggingsspillet", widthScore: "breddespillet",
     depthScore: "bakromsspillet", relationshipScore: "rollerelasjonene", roleFitAverage: "rolleforståelsen" };
-  const metric = Object.hasOwn(dimensions, e.weakMetric) ? e.weakMetric : "";
+  const metric = Object.hasOwn(dimensions, e.weakMetric) && Number.isFinite(e.weakMetricValue) && e.weakMetricValue >= 0 && e.weakMetricValue < 50 ? e.weakMetric : "";
   const formation = str(e.formationId);
   const consecutive = previous?.lastRound === round - 1;
   const sameWeakness = consecutive && metric && formation && metric === previous.weakMetric && formation === previous.weakFormation;
@@ -1605,9 +1605,10 @@ export function integrateInboxThreads(inboxState, context) {
   const boardMail = buildBoardSeasonMail(state, context);
   fresh.push(...boardMail.map(stamp));
   // Ikke send en ekstra kommunikasjonsmail samtidig med styrets nye brev.
-  if (!boardMail.length) fresh.push(...buildPublicCommunicationMail(state, context).map(stamp));
-  // Høyt prioriterte styrebrev har forrang; en undertrykt analyse skal ikke ettersendes.
-  if (!boardMail.length) fresh.push(...tacticalMail.fresh.map(stamp));
+  const publicMail = boardMail.length ? [] : buildPublicCommunicationMail(state, context);
+  fresh.push(...publicMail.map(stamp));
+  // Velg én ekstra rapport per runde fra styre, presse og analyse.
+  if (!boardMail.length && !publicMail.length) fresh.push(...tacticalMail.fresh.map(stamp));
   return {
     ...state,
     threads: [...state.threads, ...fresh],
@@ -1615,7 +1616,7 @@ export function integrateInboxThreads(inboxState, context) {
     selectionMailObservations: selectionMail.observations,
     selectionMailMatchIds: selectionMail.matchIds,
     recruitmentMail: recruitmentMail.snapshot,
-    tacticalMail: boardMail.length && tacticalMail.fresh.length ? { ...tacticalMail.snapshot, lastMailRound: state.tacticalMail?.lastMailRound || 0, sentKinds: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.sentKinds : [] } : tacticalMail.snapshot,
+    tacticalMail: (boardMail.length || publicMail.length) && tacticalMail.fresh.length ? { ...tacticalMail.snapshot, lastMailRound: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.lastMailRound : 0, sentKinds: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.sentKinds : [] } : tacticalMail.snapshot,
     signalEpisodes,
     lastGeneratedContextHash: contextHash
   };
