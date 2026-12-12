@@ -223,7 +223,25 @@
         "https://www.brann.no/lag/neraysho-kasanwirjo",
         "https://www.brann.no/nyheter/nederlandsk-forsvarsspiller-klar-for-brann",
         "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden"
-      ]
+      ],
+      "sourceReview20261212": {
+        "reviewedOn": "2026-12-12",
+        "summary": "Club roster classifies him as defender. Starting lineup vs Braga places him between Cornic and Dragsnes in listed order, consistent with central defense but not a formation proof. DM-only supported code requires review; no automatic promotion of CB to confirmed code.",
+        "supportedPositionFamilies": [
+          "defense"
+        ],
+        "supportedExactPositionCodes": [],
+        "conditionalPositionCodes": [
+          "CB",
+          "DM"
+        ],
+        "sources": [
+          "https://www.brann.no/lag",
+          "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga"
+        ],
+        "approvedNumericRatings": 0,
+        "publicationAllowed": false
+      }
     },
     {
       "id": "kjartan_mar_kjartansson",
@@ -259,7 +277,27 @@
       "sources": [
         "https://www.brann.no/lag/kjartan-mar-kjartansson",
         "https://www.brann.no/nyheter/islandsk-midtbanespiller-klar-for-brann"
-      ]
+      ],
+      "sourceReview20261212": {
+        "reviewedOn": "2026-12-12",
+        "summary": "Club profile and U21 national-team report confirm midfield family; neither fixes DM versus CM. Club match report 2026-12-10 lists him unavailable through injury, not a departure.",
+        "supportedPositionFamilies": [
+          "midfield"
+        ],
+        "supportedExactPositionCodes": [],
+        "conditionalPositionCodes": [
+          "CM",
+          "DM"
+        ],
+        "sources": [
+          "https://www.brann.no/lag",
+          "https://www.brann.no/lag/kjartan-mar-kjartansson",
+          "https://www.brann.no/nyheter/landslagsoppsummering-slik-gikk-det-for-brann-spillerne-pa-landslag",
+          "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga"
+        ],
+        "approvedNumericRatings": 0,
+        "publicationAllowed": false
+      }
     },
     {
       "id": "jacob_lungi_sorensen",
@@ -455,7 +493,34 @@
         "https://www.brann.no/nyheter/ny-islending-klar-for-brann",
         "https://www.brann.no/nyheter/tap-mot-lillestrom",
         "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-kbk-2026h"
-      ]
+      ],
+      "sourceReview20261212": {
+        "reviewedOn": "2026-12-12",
+        "summary": "Club classifies him as attacker; at signing he described most Lyngby experience in midfield with wing and fullback experience, no specified side. Replaced Noah Holm in starting lineup vs KBK 2026-11-29, supporting striker-role hypothesis; listed on bench vs Braga 2026-12-10.",
+        "supportedPositionFamilies": [
+          "midfield",
+          "wing",
+          "fullback",
+          "attack"
+        ],
+        "supportedExactPositionCodes": [],
+        "conditionalPositionCodes": [
+          "CM",
+          "ST",
+          "RW",
+          "LW",
+          "LB",
+          "RB"
+        ],
+        "sources": [
+          "https://www.brann.no/lag",
+          "https://www.brann.no/nyheter/ny-islending-klar-for-brann",
+          "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-kbk-2026h",
+          "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga"
+        ],
+        "approvedNumericRatings": 0,
+        "publicationAllowed": false
+      }
     },
     {
       "id": "chinedu_cyprain_ononogbo",
@@ -494,7 +559,29 @@
         "https://www.fotball.no/fotballdata/kamp/?fiksId=8992013",
         "https://www.fotball.no/fotballdata/kamp/?fiksId=8992020",
         "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt"
-      ]
+      ],
+      "sourceReview20261212": {
+        "reviewedOn": "2026-12-12",
+        "summary": "Club confirms senior contract through 2029 and describes pace and wing role, without preferred flank. NFF reserve team statistics use Chiprain spelling; club uses Cyprain. Treat as alias candidate pending identity verification; no assumed zero senior minutes.",
+        "supportedPositionFamilies": [
+          "wing"
+        ],
+        "supportedExactPositionCodes": [],
+        "conditionalPositionCodes": [
+          "LW",
+          "RW"
+        ],
+        "aliasCandidates": [
+          "Chinedu Chiprain Ononogbo"
+        ],
+        "sources": [
+          "https://www.brann.no/lag",
+          "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt",
+          "https://www.fotball.no/fotballdata/lag/kamper/?fiksId=345"
+        ],
+        "approvedNumericRatings": 0,
+        "publicationAllowed": false
+      }
     }
   ]
 }
