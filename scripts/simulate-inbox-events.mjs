@@ -373,7 +373,7 @@ const subGoal = integrateInboxThreads(secondStart, selectionMatch("select-sub", 
 check("innbyttermål identifiseres fra startstatus og mål", selectEvents(subGoal).at(-1).eventKind === "substitute_goal");
 const assist = { scorerId: "p2", assistId: "p1" };
 const assists = integrateInboxThreads(secondStart, selectionMatch("select-assist", {}, 90, [assist, assist]));
-check("to målgivende gir korrekt prestasjonsmail", selectEvents(assists).at(-1).eventKind === "multiple_assists");
+check("to målgivende gir korrekt prestasjonsmail", selectEvents(assists).some(t => t.playerId === "p1" && t.eventKind === "multiple_assists") && selectEvents(assists).some(t => t.playerId === "p2" && t.eventKind === "scoring_two"));
 const incompleteSelection = selectionMatch("select-bad", {}, 0, [goal]);
 check("mangelfull rapport gir ikke fiktiv spillerhendelse", selectEvents(integrateInboxThreads(secondStart, incompleteSelection)).length === 0);
 
