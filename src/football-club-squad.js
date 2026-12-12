@@ -296,6 +296,14 @@ function poolSummary(player, clubId) {
   };
 }
 
+// Keep legacy names unchanged; explicitly distinguish contract affiliation in the
+// takeover summary. A contract does not establish senior match participation.
+export function describeClubHeritageNames(heritage = []) {
+  return heritage.map(entry => entry.clubRelation === "contracted_to"
+    ? `${entry.name} (kontraktstilknytning; seniorkamp ikke bekreftet)`
+    : entry.name).join(", ");
+}
+
 function asIdSet(value) {
   if (value instanceof Set) return value;
   return value ? new Set(asArray(value)) : null;
