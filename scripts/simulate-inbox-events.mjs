@@ -32,6 +32,8 @@ import {
   createInboxThreadFromMatchday,
   integrateInboxThreads,
   recordStaffTrainingMail,
+  buildMailboxIndex,
+  filterMailboxIndex,
   applyInboxChoice,
   archiveInboxThread,
   markInboxThreadRead,
@@ -596,6 +598,26 @@ check("kritisk medisinsk eskalering leveres samme uke",escalated.threads.some(t=
 check("foreldet lavere beslutning bevares, men arkiveres",escalated.threads.some(t=>t.id===watchMail.threads[0].id&&t.status==="archived"));
 check("arkivert beslutning kan ikke gi nye spilleffekter",applyInboxChoice(escalated,watchMail.threads[0].id,watchMail.threads[0].choices[0].id,{}).offPitchEvent===null);
 check("samme kritiske tilstand gir ikke flere varsler",integrateInboxThreads(escalated,economyCritical).threads.length===escalated.threads.length);
+
+// === 20. Mailbox index and correspondence ================================
+const mailboxFixture=normalizeInboxState({threads:[
+  {id:"mail1",conversationId:"injury1",sender:"Fysio",title:"Skade",body:["Ola er ute i tre uker."],status:"read",deliveredWeek:2,deliveredDay:6},
+  {id:"mail2",conversationId:"injury1",sender:"Fysio",title:"Rehabilitering",body:["To uker gjenstår."],status:"unread",deliveredWeek:3,deliveredDay:1},
+  {id:"mail3",sender:"Styret",title:"Status",status:"read",choices:[{id:"answer",label:"Svar"}],deliveredWeek:3,deliveredDay:2},
+  {id:"mail4",sender:"Trenerteamet",title:"Tidligere rapport",status:"archived",deliveredWeek:1,deliveredDay:7}
+],archivedThreadIds:["mail4"]});
+const mailRows=buildMailboxIndex(mailboxFixture,[{id:"welcome",sender:"Klubbkontoret",subject:"Velkommen",messageIds:["welcome"],unread:0,pending:0,archived:false}]);
+check("relaterte meldinger samles i samme samtale",mailRows.length===4&&mailRows.find(r=>r.id==="event:injury1").messageIds.join(",")==="mail1,mail2");
+check("nyeste melding bestemmer emne og dato",mailRows.find(r=>r.id==="event:injury1").subject==="Rehabilitering");
+check("søk finner tekst fra tidligere melding i samtalen",filterMailboxIndex(mailRows,"all","OLA tre").length===1);
+check("søk er uavhengig av store og små bokstaver",filterMailboxIndex(mailRows,"all","FYSIO").length===1);
+check("uleste er separat fra beslutninger",filterMailboxIndex(mailRows,"unread").map(r=>r.id).join(",")==="event:injury1"&&filterMailboxIndex(mailRows,"reply").map(r=>r.id).join(",")==="event:mail3");
+check("arkiv er eksplisitt, leste brev blir i innboksen",filterMailboxIndex(mailRows,"archive").length===1&&filterMailboxIndex(mailRows,"inbox").length===3);
+check("nyeste samtale sorteres først",mailRows[0].id==="event:mail3");
+check("arkivert del av samtalen bevares",buildMailboxIndex(archiveInboxThread(mailboxFixture,"mail1")).find(r=>r.id==="event:injury1").messageIds.length===2);
+check("hele samtalen flyttes til arkiv når alle brev arkiveres",filterMailboxIndex(buildMailboxIndex(archiveInboxThread(archiveInboxThread(mailboxFixture,"mail1"),"mail2")),"archive").length===2);
+check("indeksen endrer ikke spillstate",JSON.stringify(mailboxFixture)===JSON.stringify(normalizeInboxState(mailboxFixture)));
+check("indeks over lang karriere beholder alle meldinger",buildMailboxIndex(normalizeInboxState({threads:Array.from({length:120},(_,i)=>({id:"history"+i,title:"Rapport "+i,deliveredWeek:i+1}))})).length===120);
 
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
