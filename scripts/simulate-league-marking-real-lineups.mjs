@@ -739,7 +739,7 @@ for(const f of runtimeFormations)for(const club of topClubs.filter(c=>c.id!=="ro
             for(let block=0;block<4;block++){
               s=advanceMatchClockBlock(s);s={...s,liveMinute:minutes[block]};
               assert.equal(s.timeline.length,counts[block]);roundTrip();
-              const prior=JSON.parse(JSON.stringify(s.timeline));
+              const prior=structuredClone(s.timeline);
               if(block===3)break;
               if(block===0){
                 assert.ok(individualMarkingChoiceEvent(s,0),"Named marking at first pause");
