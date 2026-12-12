@@ -8622,6 +8622,8 @@ function fitPitchDensity(formation) {
 function renderLineup(teamFit) {
   const formation = getFormation();
 
+  const focusedSlotId = elements.lineupSlots.contains(document.activeElement)
+    ? document.activeElement?.dataset?.slotId : null;
   elements.lineupSlots.innerHTML = "";
   elements.formationTitle.textContent = formation?.name || "Formasjon";
 
@@ -8685,19 +8687,32 @@ function renderLineup(teamFit) {
     );
 
     attachChipDrag(chip, slot.slotId);
-    // Native keyboard/assistive activation has no pointer sequence.
-    chip.addEventListener("click", (event) => {
-      if (event.detail !== 0) return;
+    // Handle native keyboard activation explicitly before the browser's
+    // synthesized click. Pointer dragging retains its existing path.
+    const activateFromKeyboard = () => {
       state.selectedSlotId = slot.slotId;
       renderApp();
       [...elements.lineupSlots.querySelectorAll(".player-chip")]
-        .find((item) => item.dataset.slotId === slot.slotId)?.focus();
+        .find((item) => item.dataset.slotId === slot.slotId)?.focus({ preventScroll: true });
+    };
+    chip.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (!event.repeat) activateFromKeyboard();
+    });
+    chip.addEventListener("click", (event) => {
+      if (event.detail === 0) activateFromKeyboard();
     });
     elements.lineupSlots.append(chip);
   });
 
   // Brikkene er i DOM-en nå, så høyden kan måles og tetthetsnivået strammes inn.
   fitPitchDensity(formation);
+  // A background render must not drop keyboard focus from the pitch.
+  if (focusedSlotId) {
+    [...elements.lineupSlots.querySelectorAll(".player-chip")]
+      .find(item => item.dataset.slotId === focusedSlotId)?.focus({ preventScroll: true });
+  }
 }
 
 // Drag-and-drop med pointer events: fungerer med mus og touch (også iPad).
