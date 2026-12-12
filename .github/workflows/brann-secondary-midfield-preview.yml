@@ -1,0 +1,22 @@
+name: Brann documented secondary midfield positions
+on:
+  push:
+    branches: [research/brann-midfield-roles-2026-12-12]
+    paths:
+      - 'scripts/preview-brann-secondary-midfield-roles.mjs'
+      - 'docs/research/brann-secondary-midfield-roles-2026-12-12.json'
+      - '.github/workflows/brann-secondary-midfield-preview.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/preview-brann-secondary-midfield-roles.mjs
+      - run: git diff --exit-code
