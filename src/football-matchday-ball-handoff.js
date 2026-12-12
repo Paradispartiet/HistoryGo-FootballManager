@@ -1,71 +1,122 @@
-// Fotballboka V18: bounded handoff from an explicitly resolved previous
-// event. A period is not tracking. If intervening chances/goals make the
-// last control ambiguous, keep the existing phase selection unchanged.
-const id=v=>typeof v==="string"&&v.trim().length>0;
-function activePlayer(session,playerId,keeper=false){
-  if(!id(playerId)||!Array.isArray(session.lineupSnapshot))return false;
-  const matches=session.lineupSnapshot.filter(p=>p?.playerId===playerId);
-  return matches.length===1&&(keeper?matches[0].position==="GK":true);
+import {currentScheduledMatchEvent} from "./football-match-clock-events.js";
+import {resolveFinishingActionPhase} from "./football-matchday-finishing-duel.js";
+
+// A five-minute bucket is an accounting interval, never a ball trajectory.
+// All local times below are seconds from ONE explicitly authored source
+// event. The episode lives and ends within the same bucket.
+const time=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=45;
+const fit=(xi,id)=>typeof id==="string"&&id.length>0&&xi.filter(p=>p.playerId===id).length===1&&
+  xi.some(p=>p.playerId===id&&p.matchFitKnown===true&&Number.isFinite(p.matchScore)&&p.matchScore>=0&&p.matchScore<=100);
+const states=(control,playerId,seconds)=>({control,playerId,seconds});
+
+// Retired V18 API: old opt-in saves may still contain evidence, but must
+// never use it to assert a carrier or possession in another time bucket.
+export function resolveBallHandoff(){return null;}
+
+function seed(source,c,xi){
+  if(source.situation==="restart_rule"&&source.status==="play_on"){
+    const k=source.evidence.continuation,q=c.continuation;
+    if(k?.nextState==="own_control"&&k.nextAttempted===true&&fit(xi,k.controllingPlayerId)){
+      const at=Math.max(q.nextReleaseSeconds,q.nextReceiverArrivalSeconds);
+      if(time(at))return states("for",k.controllingPlayerId,at);
+    }
+    if(k?.firstControl==="own_control"&&k.nextAttempted===false&&fit(xi,k.receiverId)&&time(k.firstControlSeconds))
+      return states("for",k.receiverId,k.firstControlSeconds);
+  }
+  if(source.situation==="finishing_duel"&&source.status==="saved"&&source.evidence.side==="against"){
+    const k=source.evidence.keeperContinuation;
+    if(k?.nextState==="keeper_holds"&&fit(xi,k.keeperId)&&time(k.controlAt))return states("for",k.keeperId,k.controlAt);
+    if(k?.nextState==="own_defender_control"&&fit(xi,source.evidence.defenderPlayerId)&&time(k.controlAt))
+      return states("for",source.evidence.defenderPlayerId,k.controlAt);
+    // Existing keeper model does not contain flight/receipt time for an
+    // outlet. Do not infer that a receiver controls it at the release time.
+    if(k?.nextState==="own_outlet_control"&&fit(xi,k.outletId)&&time(c.openPlayEpisode?.outletReceiptSeconds)&&
+      c.openPlayEpisode.outletReceiptSeconds>k.releaseSeconds)
+      return states("for",k.outletId,c.openPlayEpisode.outletReceiptSeconds);
+  }
+  return null;
 }
-export function resolveBallHandoff(session){
-  if(session?.causalBallContinuationVersion!==1||!Array.isArray(session.timeline)||!session.timeline.length)return null;
-  const segment=session.timeline.length,previous=session.timeline[segment-1],phase=previous?.tacticalPhase,e=phase?.evidence;
-  if(previous?.segment!==segment-1||previous.goalsFor!==0||previous.goalsAgainst!==0||
-    !previous.scoreAfter||!session.score||previous.scoreAfter.for!==session.score.for||
-    previous.scoreAfter.against!==session.score.against||!Number.isInteger(e?.period))return null;
-  const event=session.events?.[e.period];
-  if(!event||event.id!==e.eventId)return null;
-  if(session.matchClockVersion===2){
-    if(previous.clockBlock!==e.period||previous.endsManagerBlock!==true)return null;
-  }else if(e.period!==previous.segment)return null;
-  let source,localState,control,controllerId=null;
-  if(phase.situation==="restart_rule"&&phase.status==="play_on"&&previous.chances===0&&
-    event.id==="restart_rule_scenario"&&event.restartScenario?.side==="for"&&
-    event.restartScenario?.period===e.period&&event.restartScenario?.continuation?.version===1&&
-    e.rule?.status==="play_on"){
-    const c=e.continuation;
-    if(c?.basis!=="authored_restart_continuation_not_tracking"||c.ballInPlay!==true||
-      c.additionalShot!==false||c.extraRandomDraws!==0||
-      !activePlayer(session,c.takerId)||!activePlayer(session,c.receiverId)||!activePlayer(session,c.nextReceiverId))return null;
-    source="restart";localState=c.nextState;
-    if(localState==="own_control"){
-      controllerId=c.controllingPlayerId;
-      if(controllerId!==(c.nextAttempted?c.nextReceiverId:c.receiverId))return null;
-      control="for";
-    }else if(localState==="opponent_control")control="against";
-    else if(localState==="contested")control="loose";
-    else return null; // offside or unresolved rule is not open play
-  }else if(phase.situation==="finishing_duel"&&phase.status==="saved"&&previous.chances===1&&
-    event.id==="finishing_duel_scenario"&&event.finishingScenario?.side==="against"&&
-    event.finishingScenario?.period===e.period&&event.finishingScenario?.keeperContinuation?.version===1&&
-    e.duelShot?.outcome==="saved"&&e.duelShot.side==="against"&&e.duelShot.scored===false){
-    const c=e.keeperContinuation;
-    if(c?.basis!=="authored_keeper_continuation_not_tracking"||c.additionalShot!==false||c.extraRandomDraws!==0||
-      c.keeperId!==e.actorPlayerId||!activePlayer(session,c.keeperId,true))return null;
-    source="keeper";localState=c.nextState;
-    if(localState==="own_outlet_control"&&c.distributed===true&&c.recovery==="keeper_control"){
-      controllerId=c.outletId;control="for";
-    }else if(localState==="keeper_holds"&&c.recovery==="keeper_control"&&c.distributed===false){
-      controllerId=c.keeperId;control="for";
-    }else if(localState==="own_defender_control"&&c.recovery==="defender_control"&&c.distributed===false){
-      controllerId=e.defenderPlayerId;control="for";
-    }else if(localState==="opponent_rebound_control"&&c.recovery==="opponent_control"&&c.distributed===false)control="against";
-    else if(localState==="loose_ball"&&c.recovery==="contested"&&c.distributed===false)control="loose";
-    else return null;
-  }else return null;
-  if(control==="for"&&!activePlayer(session,controllerId))return null;
-  return {basis:"bounded_previous_event_control_not_tracking",source,sourceSegment:previous.segment,
-    segment,localState,control,controllerId,extraRandomDraws:0,additionalShot:false};
+function passOption(p,state,xi,pressure,end){
+  if(!p||!fit(xi,p.receiverId)||p.receiverId===state.playerId||
+    !["open","covered","unknown"].includes(p.lane)||!["open","covered","unknown"].includes(p.knownLane)||
+    !["clear","offside","unknown"].includes(p.offside)||
+    ![p.releaseSeconds,p.flightSeconds,p.receiverReadySeconds,p.defenderArrivalSeconds].every(time)||
+    p.releaseSeconds<state.seconds||p.flightSeconds<=0)return null;
+  const arrival=p.releaseSeconds+p.flightSeconds;
+  if(arrival>end||p.defenderArrivalSeconds<state.seconds)return null;
+  return {...p,arrival,available:p.knownLane==="open"&&p.offside==="clear"&&p.releaseSeconds<pressure};
 }
-// A handoff selects which existing specialist may own the next period.
-// It does not duplicate its xG, and it cannot claim a second dedicated shot.
-export function attachBallHandoff(phase,handoff,planId){
-  if(!handoff)return phase;
-  if(phase)return {...phase,evidence:{...phase.evidence,ballHandoff:handoff}};
-  const cause=handoff.control==="loose"?"Returen er omstridt; ingen sikker oppbyggings- eller presskjede kan aktiveres.":
-    handoff.control==="for"?"Eget lag har kontroll fra forrige hendelse; ingen kompatibel spesialistkjede er etablert.":
-    "Motstanderen har kontroll fra forrige hendelse; ingen kompatibel spesialistkjede er etablert.";
-  return {version:6,situation:"ball_continuation",planId,route:"bounded_handoff",status:handoff.control,
-    side:null,xgDeltaFor:0,xgDeltaAgainst:0,cause,steps:[{order:1,action:cause,result:handoff.control}],
-    evidence:{basis:"bounded_previous_event_control_not_tracking",ballHandoff:handoff,eventCount:0,randomDraws:0}};
+export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
+  if(session?.matchClockVersion!==2||session.fineClockSpecialistsVersion!==1||!source)return null;
+  const scheduled=currentScheduledMatchEvent(session);
+  if(!scheduled||scheduled.authoredPeriod!==source.evidence?.period||scheduled.event?.id!==source.evidence.eventId)return null;
+  const c=scheduled.event.restartScenario||scheduled.event.finishingScenario,q=c?.openPlayEpisode,xi=session.lineupSnapshot;
+  if(q?.version!==1||q.basis!=="authored_scenario"||q.evidence!=="supported"||
+    !time(q.endSeconds)||q.endSeconds===0||!Array.isArray(q.actions)||q.actions.length<1||q.actions.length>12||
+    !Array.isArray(xi)||xi.length!==11||new Set(xi.map(p=>p?.playerId)).size!==11)return null;
+  let state=seed(source,c,xi);
+  if(!state||state.seconds>=q.endSeconds)return null;
+  const initial={...state},actions=[];
+  let finish=null,stop="actions_exhausted";
+  for(const a of q.actions){
+    // No jump across an unmodelled interval: the next decision must
+    // start when the preceding receipt/duel actually ends.
+    if(a?.atSeconds!==state.seconds||state.seconds>=q.endSeconds){stop="unresolved_time_gap";break;}
+    const before={...state};
+    if(a.kind==="regain"&&["against","loose"].includes(state.control)){
+      if(!fit(xi,a.recovererId)||![a.arrivalSeconds,a.opponentReleaseSeconds].every(time)||
+        Math.min(a.arrivalSeconds,a.opponentReleaseSeconds)<=state.seconds||
+        Math.max(a.arrivalSeconds,a.opponentReleaseSeconds)>q.endSeconds){stop="invalid_regain";break;}
+      const at=Math.min(a.arrivalSeconds,a.opponentReleaseSeconds);
+      state=a.arrivalSeconds<a.opponentReleaseSeconds?states("for",a.recovererId,at):
+        a.arrivalSeconds===a.opponentReleaseSeconds?states("loose",null,at):states("against",null,at);
+      actions.push({kind:"regain",before,after:{...state},arrivalSeconds:a.arrivalSeconds,opponentReleaseSeconds:a.opponentReleaseSeconds});
+      continue;
+    }
+    if(state.control!=="for"||a.carrierId!==state.playerId){stop="no_confirmed_carrier";break;}
+    if(a.kind==="pass"){
+      if(!time(a.pressureSeconds)||a.pressureSeconds<state.seconds){stop="invalid_pressure";break;}
+      const forward=passOption(a.forward,state,xi,a.pressureSeconds,q.endSeconds),
+        support=passOption(a.support,state,xi,a.pressureSeconds,q.endSeconds);
+      if(!forward||!support||forward.receiverId===support.receiverId){stop="invalid_options";break;}
+      const chosen=forward.available?forward:support.available?support:null;
+      if(!chosen){stop="no_known_pass_window";break;}
+      // Once released, no retry of the support alternative. Receiver
+      // must actually be ready at arrival and win the defensive race.
+      const opponent=chosen.defenderArrivalSeconds;
+      const received=chosen.lane==="open"&&chosen.receiverReadySeconds<=chosen.arrival&&opponent>chosen.arrival;
+      const intercepted=chosen.lane==="covered"||opponent<chosen.arrival;
+      state=received?states("for",chosen.receiverId,chosen.arrival):
+        intercepted?states("against",null,Math.max(chosen.releaseSeconds,Math.min(opponent,chosen.arrival))):
+        states("loose",null,chosen.arrival);
+      actions.push({kind:"pass",route:chosen===forward?"forward":"support",before,options:[forward,support],
+        after:{...state},result:received?"received":intercepted?"intercepted":"contested"});
+      continue;
+    }
+    if(a.kind==="retain"){
+      if(!time(a.untilSeconds)||a.untilSeconds<=state.seconds||a.untilSeconds>q.endSeconds||
+        !time(a.pressureSeconds)||a.pressureSeconds<state.seconds||
+        !time(a.shieldUntilSeconds)||!["won","contested","unknown"].includes(a.challenge)){stop="invalid_retention";break;}
+      if(a.pressureSeconds>a.untilSeconds||a.shieldUntilSeconds>=a.untilSeconds)state=states("for",state.playerId,a.untilSeconds);
+      else state=states(a.challenge==="won"?"against":a.challenge==="contested"?"loose":"unknown",null,a.pressureSeconds);
+      actions.push({kind:"retain",before,after:{...state},pressureSeconds:a.pressureSeconds,shieldUntilSeconds:a.shieldUntilSeconds});
+      continue;
+    }
+    if(a.kind==="finish"){
+      if(!time(a.contactSeconds)||a.contactSeconds<=state.seconds||a.contactSeconds>q.endSeconds||
+        !a.duel||a.duel.side!=="for"||a.duel.actorPlayerId!==state.playerId){stop="invalid_finish";break;}
+      finish=resolveFinishingActionPhase({...a.duel,period:scheduled.authoredPeriod,ballControl:"controlled"},xi,source.planId,
+        {rng,eventId:scheduled.event.id,period:scheduled.authoredPeriod});
+      if(!finish){stop="invalid_finish";break;}
+      state=states("unknown",null,a.contactSeconds);
+      actions.push({kind:"finish",before,after:{...state},result:finish.status});
+      stop=finish.evidence.duelShot?"shot":"unresolved_finish";break;
+    }
+    stop="unsupported_action";break;
+  }
+  return {basis:"authored_local_episode_seconds_not_tracking",segment:session.timeline.length,
+    sourceEventId:scheduled.event.id,initial,actions,terminal:state,stop,finish,
+    durationSeconds:state.seconds,randomDraws:finish?.evidence.randomDraws||0,
+    // Stored only as history. No outgoing state at the next clock bucket.
+    nextBucketControl:"unknown"};
 }
