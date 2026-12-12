@@ -15896,6 +15896,7 @@ function mapInboxEventToCommunication(thread) {
     reply: selected
       ? { title: `Valgt: ${selected.label}`, body: (selected.resultText || []).join(" ") }
       : null,
+    trigger: { kind: "inbox_event", threadId: thread.id, type: thread.type },
     source
   };
 }
@@ -15929,6 +15930,11 @@ function mapStaticInboxToCommunication(threadGroup) {
       source
     })),
     reply: selected ? { title: selected.responseTitle, body: selected.responseBody } : null,
+    trigger: message.isReply
+      ? { kind: "manager_reply", messageId: message.replyToMessageId || null }
+      : message.conditions?.metric
+        ? { kind: "game_state_threshold", metric: message.conditions.metric }
+        : { kind: "manager_appointment" },
     source
   };
 }
@@ -15938,11 +15944,19 @@ function getClubCommunicationInboxSignals() {
   const eventSignals = getActiveInboxEventThreads(getInboxState())
     .sort((a, b) => (priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1))
     .map(mapInboxEventToCommunication);
-  const staticSignals = groupInboxMessagesByThread(getActiveInboxMessages())
+  // Fase alene er ikke et signal. Bare introduksjon ved oppstart, faktiske
+  // terskler i spilltilstanden og svar på managerens egne valg går til mail.
+  const triggeredMessages = getActiveInboxMessages().filter((message) =>
+    message.isReply ||
+    (Number(state.clubWeekState?.week || 1) === 1 && message.id === "welcome_from_board") ||
+    (message.conditions?.metric && Number.isFinite(message.conditions?.value))
+  );
+  const staticSignals = groupInboxMessagesByThread(triggeredMessages)
     .sort((a, b) => getInboxThreadPriorityScore(b) - getInboxThreadPriorityScore(a))
     .map(mapStaticInboxToCommunication)
     .filter(Boolean);
-  return [...eventSignals, ...staticSignals].slice(0, getInboxWeeklyCap());
+  // Kvoten gjelder kuraterte råd, aldri faktiske hendelser eller åpne beslutninger.
+  return [...eventSignals, ...staticSignals.slice(0, getInboxWeeklyCap())];
 }
 
 function getClubCommunicationContext() {
