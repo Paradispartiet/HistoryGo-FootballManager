@@ -22,7 +22,7 @@
 const VERSION = "historygo-football-manager.inbox.v1";
 
 const HISTORY_LIMIT = 24; // hvor mange valg vi tar vare på i history.
-const THREAD_LIMIT = 40; // tak på antall tråder vi holder i state.
+// Levert korrespondanse beholdes gjennom karrieren; ingen rullerende 40-tråders grense.
 
 // Lovlige enum-verdier — brukes av normaliseringen så korrupt state ikke lekker.
 const THREAD_TYPES = new Set([
@@ -157,6 +157,7 @@ export function createInboxState() {
     resolvedThreadIds: [],
     lastGeneratedContextHash: null,
     signalEpisodes: {},
+    playerMailObservations: [],
     history: []
   };
 }
@@ -203,6 +204,9 @@ function normalizeThread(thread) {
     summary: str(t.summary, ""),
     body: strArray(t.body),
     createdAtLabel: str(t.createdAtLabel, ""),
+    playerId: str(t.playerId, "") || null,
+    conversationId: str(t.conversationId, "") || null,
+    eventKind: str(t.eventKind, "") || null,
     deliveredWeek: Number.isSafeInteger(t.deliveredWeek) && t.deliveredWeek > 0 ? t.deliveredWeek : null,
     deliveredDay: Number.isSafeInteger(t.deliveredDay) && t.deliveredDay >= 1 && t.deliveredDay <= 7 ? t.deliveredDay : null,
     status: STATUSES.has(t.status) ? t.status : "unread",
@@ -258,7 +262,7 @@ export function normalizeInboxState(state) {
 
   return {
     version: VERSION,
-    threads: threads.slice(-THREAD_LIMIT),
+    threads,
     archivedThreadIds,
     readThreadIds,
     resolvedThreadIds,
@@ -266,6 +270,7 @@ export function normalizeInboxState(state) {
       ? src.lastGeneratedContextHash
       : null,
     signalEpisodes: Object.fromEntries(Object.entries(isObject(src.signalEpisodes) ? src.signalEpisodes : {}).filter(([id, count]) => id.startsWith("inbox:") && Number.isSafeInteger(count) && count > 0)),
+    playerMailObservations: normalizePlayerMailObservations(src.playerMailObservations),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }
@@ -843,6 +848,105 @@ function buildScoutingThread(context) {
 }
 
 // ----------------------------------------------------------------------------
+// Individuelle hendelser er observasjoner av den eksisterende condition-motoren.
+// Ikke en ny skade-, form- eller spilletidsmotor. Manglende spillerdata betyr
+// aldri friskmelding. En lagret observasjon er bare et leveringsvaktpunkt.
+function normalizePlayerMailObservations(value) {
+  const seen = new Set();
+  return asArray(value).filter(entry => isNonEmptyString(entry?.playerId)).flatMap(entry => {
+    if (seen.has(entry.playerId)) return [];
+    seen.add(entry.playerId);
+    return [{
+      playerId: entry.playerId,
+      weeksOut: Math.max(0, Math.floor(num(entry.weeksOut))),
+      loadBand: ["normal", "high", "critical"].includes(entry.loadBand) ? entry.loadBand : "normal",
+      formBand: ["normal", "strong", "weak"].includes(entry.formBand) ? entry.formBand : "normal",
+      matchesPlayed: Math.max(0, Math.floor(num(entry.matchesPlayed))),
+      sequence: Math.max(0, Math.floor(num(entry.sequence))),
+      injurySequence: Math.max(0, Math.floor(num(entry.injurySequence)))
+    }];
+  });
+}
+
+function observePlayerMail(state, context) {
+  const prior = new Map(state.playerMailObservations.map(entry => [entry.playerId, entry]));
+  const observations = new Map(prior);
+  const fresh = [];
+  if (!Array.isArray(context?.playerConditions)) return { observations: [...observations.values()], fresh };
+  for (const player of context.playerConditions) {
+    const id = str(player?.playerId);
+    if (!id || !isNonEmptyString(player?.name)) continue;
+    const old = observations.get(id);
+    // En ufullstendig record kan ikke bevise at en skade er borte.
+    const injuryKnown = Object.prototype.hasOwnProperty.call(player, "injury") &&
+      (player.injury === null || (isObject(player.injury) && Number.isFinite(player.injury.weeksOut)));
+    const weeksOut = injuryKnown ? Math.max(0, Math.floor(num(player.injury?.weeksOut))) : old?.weeksOut || 0;
+    const loadKnown = typeof player.load === "number" && Number.isFinite(player.load);
+    const loadBand = loadKnown ? (player.load >= 70 ? "critical" : player.load >= 50 ? "high" : "normal") : old?.loadBand || "normal";
+    const formKnown = typeof player.form === "number" && Number.isFinite(player.form);
+    const formBand = formKnown ? (player.form >= 2 ? "strong" : player.form <= -2 ? "weak" : "normal") : old?.formBand || "normal";
+    const matchesPlayed = Math.max(0, Math.floor(num(player.matchesPlayed, old?.matchesPlayed || 0)));
+    const next = { playerId: id, weeksOut, loadBand, formBand, matchesPlayed, sequence: old?.sequence || 0, injurySequence: old?.injurySequence || 0 };
+    const name = player.name;
+    const duration = n => n + (n === 1 ? " uke" : " uker");
+    function send(eventKind, title, summary, body, { medical = true, priority = "medium", conversation = "condition" } = {}) {
+      next.sequence++;
+      const key = "inbox:player:" + encodeURIComponent(id);
+      fresh.push(makeThread({
+        id: key + ":" + next.sequence,
+        playerId: id,
+        conversationId: key + ":" + conversation,
+        eventKind,
+        type: medical ? "medical" : "assistant",
+        priority, title, summary, body,
+        sender: medical ? "Medisinsk apparat" : "Assistenttrener",
+        tags: [medical ? "Spillertilstand" : "Form"],
+        sourceSignals: [eventKind],
+        linkedAction: { kind: medical ? "training_focus" : "match_plan", id: null, label: medical ? "Se individuell oppfølging" : "Vurder laguttaket" }
+      }));
+    }
+    if (injuryKnown && weeksOut > 0 && (!old || old.weeksOut === 0)) {
+      next.injurySequence++;
+      send("injury_registered", name + " – registrert skade", "Spilleren har registrert skadefravær på " + duration(weeksOut) + ".", [
+        "Hei. " + name + " er registrert skadet i spillerstatusen. Nåværende fraværsestimat er " + duration(weeksOut) + ".",
+        player.injury?.reason ? "Registrert grunnlag: " + player.injury.reason + "." : "Det foreligger ingen nærmere registrert skadebeskrivelse.",
+        "Jeg anbefaler at du vurderer individuell oppfølging og finner et alternativ i oppstillingen. Ny beskjed kommer dersom fraværsstatusen endrer seg."
+      ], { priority: "urgent", conversation: "injury:" + next.injurySequence });
+    } else if (injuryKnown && old?.weeksOut > 0 && weeksOut === 0) {
+      send("injury_cleared", name + " – skadefraværet er avsluttet", "Spilleren er ikke lenger registrert skadet.", [
+        "Hei. Skadefraværet til " + name + " er nå avsluttet i spillerstatusen.",
+        "Det betyr at den registrerte skadesperren er borte, men ikke at full kampbelastning automatisk er riktig.",
+        "Vurder spillerens nåværende belastning og rollekrav før du bestemmer treningsmengde og kampminutter."
+      ], { conversation: "injury:" + next.injurySequence });
+    } else if (injuryKnown && old?.weeksOut > 0 && weeksOut > 0 && weeksOut !== old.weeksOut) {
+      send(weeksOut < old.weeksOut ? "rehab_progress" : "injury_extended", name + " – oppdatert skadefravær", "Fraværsestimatet er endret til " + duration(weeksOut) + ".", [
+        "Hei. Status for " + name + " er endret fra " + duration(old.weeksOut) + " til " + duration(weeksOut) + " registrert fravær.",
+        weeksOut < old.weeksOut ? "Fraværsperioden er blitt kortere. Spilleren er fortsatt registrert skadet." : "Fraværsperioden er blitt lengre. Vi må fortsatt planlegge uten spilleren.",
+        "Vurder den individuelle planen på nytt. Dette er et oppdatert estimat, ikke en garanti om retur på en bestemt dag."
+      ], { priority: weeksOut > old.weeksOut ? "high" : "medium", conversation: "injury:" + next.injurySequence });
+    }
+    // Belastningsråd og formbrev under aktiv skade undertrykkes.
+    if (weeksOut === 0 && !old?.weeksOut && loadKnown && loadBand !== (old?.loadBand || "normal")) {
+      const normal = loadBand === "normal";
+      if (!normal || old) send(normal ? "load_recovered" : loadBand === "critical" ? "load_critical" : "load_high", name + (normal ? " – belastningen har avtatt" : " – vurder kampminutter"), normal ? "Belastningen er tilbake under varselgrensen." : "Spillerens belastning har passert en varselgrense.", [
+        "Hei. Belastningsstatusen til " + name + " har endret seg.",
+        normal ? "Spilleren er tilbake under belastningsgrensen. Det gir et bedre utgangspunkt for trening." : "Spilleren har nå et " + (loadBand === "critical" ? "kritisk" : "forhøyet") + " belastningssignal. " + (num(player.consecutiveFullMatches) > 0 ? "Registrert rekke: " + player.consecutiveFullMatches + " fulle kamper." : "Ingen bestemt årsak kan fastslås fra denne statusen alene."),
+        "Vurder belastning og planlagte minutter før neste kamp. Dette er et råd, ikke en ny skadebeskjed."
+      ], { priority: loadBand === "critical" ? "high" : "medium", conversation: "load" });
+    }
+    if (weeksOut === 0 && !old?.weeksOut && formKnown && old && matchesPlayed > old.matchesPlayed && formBand !== old.formBand && formBand !== "normal") {
+      const strong = formBand === "strong";
+      send(strong ? "form_improved" : "form_declined", name + (strong ? " – i storform" : " – svak formutvikling"), "Den registrerte formen har endret seg etter kamp.", [
+        "Hei. " + name + " har " + (strong ? "nå kommet i storform" : "nå et tydelig svakt formsignal") + " etter registrert kampdeltakelse.",
+        "Formen er midlertidig. Den sier ikke at spillerens underliggende ferdigheter har endret seg.",
+        "Vurder rolle, samhandling og kampminutter før du tar stilling til laguttaket."
+      ], { medical: false, conversation: "form" });
+    }
+    observations.set(id, next);
+  }
+  return { observations: [...observations.values()], fresh };
+}
+
 // Kontekstgenerering — bygger alle relevante tråder for gjeldende kontekst.
 // Deterministisk: lik kontekst gir byte-identiske tråder i fast rekkefølge.
 // ----------------------------------------------------------------------------
@@ -908,6 +1012,7 @@ export function integrateInboxThreads(inboxState, context) {
   // ny terskelpassering gi ny mail; samme kamp-ID er derimot aldri en ny kamp.
   const previous = new Set((state.lastGeneratedContextHash || "").split("|").filter(Boolean));
   const signalEpisodes = { ...state.signalEpisodes };
+  const playerMail = observePlayerMail(state, context);
   const fresh = [];
   const deliveredWeek = Number.isSafeInteger(context?.week) && context.week > 0 ? context.week : null;
   const deliveredDay = { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[context?.phase] || null;
@@ -935,9 +1040,11 @@ export function integrateInboxThreads(inboxState, context) {
     if (!known.has(id)) fresh.push(stamp({ ...candidate, id }));
   }
 
+  fresh.push(...playerMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
   return {
     ...state,
-    threads: [...state.threads, ...fresh].slice(-THREAD_LIMIT),
+    threads: [...state.threads, ...fresh],
+    playerMailObservations: playerMail.observations,
     signalEpisodes,
     lastGeneratedContextHash: contextHash
   };
