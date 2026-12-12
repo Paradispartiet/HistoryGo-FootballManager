@@ -5,6 +5,26 @@ const lanes=["left","central","right"];
 const attackingRoles=["ST","LW","RW","AM"];
 const supportRoles=["DM","CM","AM","LB","RB","WB"];
 
+// Local time-to-arrival from an explicitly known effective acceleration and
+// speed cap, starting from rest. Not a historical measurement or a second
+// fatigue multiplier. Unknown task capacity cannot prove a timed opening.
+const finite=v=>typeof v==="number"&&Number.isFinite(v);
+export function resolveTaskArrival(input,deadline){
+  if(!finite(deadline)||deadline<=0||deadline>20||input?.basis!=="authored_task_capacity")return null;
+  if(input.evidence==="unknown")return {status:"unknown",arrivalSeconds:null,ready:null};
+  if(input.evidence!=="supported"||!finite(input.distanceMetres)||input.distanceMetres<0||input.distanceMetres>80||
+    !finite(input.reactionSeconds)||input.reactionSeconds<0||input.reactionSeconds>5||
+    !finite(input.acceleration)||input.acceleration<=0||input.acceleration>12||
+    !finite(input.speedCap)||input.speedCap<=0||input.speedCap>13)return null;
+  const toCap=input.speedCap/input.acceleration;
+  const accelDistance=.5*input.acceleration*toCap*toCap;
+  const travel=input.distanceMetres<=accelDistance?Math.sqrt(2*input.distanceMetres/input.acceleration):
+    toCap+(input.distanceMetres-accelDistance)/input.speedCap;
+  const arrival=input.reactionSeconds+travel;
+  return {status:"known",distanceMetres:input.distanceMetres,reactionSeconds:input.reactionSeconds,
+    acceleration:input.acceleration,speedCap:input.speedCap,
+    arrivalSeconds:Math.round(arrival*1000)/1000,ready:arrival<=deadline};
+}
 export function resolveLocalCounterOverload(lineup, cue, transition){
   const local=cue?.localCounter;
   if(transition?.decision!=="counterattack" || local?.basis!=="authored_scenario" ||
@@ -50,10 +70,25 @@ export function resolveLocalCounterOverload(lineup, cue, transition){
   // The retained-possession alternative must still be available: otherwise
   // this scenario does not justify changing the existing transition.
   if(marked.has(supports[0].playerId))return null;
+  const capacity=local.taskCapacity;
+  let arrivalById=null;
+  if(capacity!==undefined){
+    if(capacity?.version!==1||capacity.basis!=="authored_scenario"||capacity.evidence!=="supported"||
+      !Array.isArray(capacity.runners)||capacity.runners.length!==runners.length||
+      new Set(capacity.runners.map(r=>r?.playerId)).size!==runners.length||
+      capacity.runners.some(r=>!runners.some(a=>a.playerId===r?.playerId)))return null;
+    arrivalById=new Map();
+    for(const r of capacity.runners){
+      const arrival=resolveTaskArrival(r,capacity.deadlineSeconds);
+      if(!arrival)return null;
+      arrivalById.set(r.playerId,arrival);
+    }
+  }
   const candidates=runners.map(a=>({
     playerId:a.playerId,corridor:a.corridor,passLane:a.passLane,
     marked:marked.has(a.playerId),differentCorridor:a.corridor!==carrier.corridor,
-    available:a.passLane==="open"&&!marked.has(a.playerId)
+    ...(arrivalById?{taskArrival:arrivalById.get(a.playerId)}:{}),
+    available:a.passLane==="open"&&!marked.has(a.playerId)&&(!arrivalById||arrivalById.get(a.playerId).ready===true)
   }));
   const choices=candidates.filter(a=>a.available).sort((a,b)=>
     Number(b.differentCorridor)-Number(a.differentCorridor) ||
@@ -66,6 +101,7 @@ export function resolveLocalCounterOverload(lineup, cue, transition){
     recoveringDefenderSlots:defenders.filter(d=>d.arrival==="before_next_action").map(d=>d.slotId),
     carrierPlayerId:carrier.playerId,carrierMarked:marked.has(carrier.playerId),
     supportPlayerId:supports[0].playerId,candidates,
+    ...(arrivalById?{taskDeadlineSeconds:capacity.deadlineSeconds}:{}),
     selectedRunnerPlayerId:selected?.playerId||null,
     decision:selected?"counterattack":"retain",
     extraRandomDraws:0,eventCount:1
