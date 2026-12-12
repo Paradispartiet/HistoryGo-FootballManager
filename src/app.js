@@ -16513,6 +16513,7 @@ function refreshInboxEvents(teamFit) {
           tacticalEvidence: {
             formationId: lastMatch.formationSnapshot?.id,
             weakMetric: lastMatch.exposedWeaknessMetric,
+            weakMetricValue: lastMatch.exposedWeaknessValue,
             shotXg: lastMatch.matchClockVersion === 2 ? lastMatch.sampledShotXg : null,
             decisions: lastMatch.decisions,
             planChanges: lastMatch.planChanges,
