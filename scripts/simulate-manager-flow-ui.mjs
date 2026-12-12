@@ -232,6 +232,15 @@ check("lik input gir byte-identisk output", JSON.stringify(actions(READY)) === J
 
 check("tynn kontekst kaster ikke", Array.isArray(computeNextActions({})) && Array.isArray(computeNextActions(undefined)));
 
+// Before kickoff, the unfinished preseason step outranks a match blocker.
+for (const code of ["training_missing", "lineup_incomplete", "squad_too_small", "opponent_analysis_missing"]) {
+  const next = primary(ctx({
+    selectedMode: "league", leagueModeActive: true, leagueSeasonActive: false,
+    leaguePreseasonStep: {id:"stab", title:"Velg stab", tab:"admin", detail:"0/6"},
+    matchdayReadiness: { primaryBlocker: {code, message:"Mangler"} }
+  }));
+  check("Velg stab går foran " + code, next?.title === "Velg stab" && next?.action?.tab === "admin");
+}
 if (failures.length) {
   console.error("\n✗ Manager Flow UI-sim feilet:");
   failures.forEach((failure) => console.error(`  - ${failure}`));
