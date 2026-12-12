@@ -482,11 +482,12 @@
       "positionReview": {
         "status": "preview_only",
         "naturalPositions": [
-          "LW"
+          "RW"
         ],
         "usablePositions": [],
-        "reason": "NFFs 4-3-3-oppstilling i cupfinalen 1993 plasserer Bjørkan på venstre side av angrepstrioen. Forsvarsposisjonene har ikke tilsvarende belegg her; dette er en kampforankret konservativ forhåndsvisning.",
+        "reason": "Glimts klubbportrett fra 2021 beskriver Bjørkan uttrykkelig som høyrekant i 1990-tallets 4-3-3. NFFs cupfinaleoppstilling fra 1993 støtter høyresiden i angrepstrioen. Dette erstatter tidligere feilaktig venstrekanthypotese; øvrige posisjoner krever eget belegg.",
         "sources": [
+          "https://www.glimt.no/nyheter/4-3-3-en-ekte-bodogutt",
           "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
         ]
       }
@@ -541,10 +542,11 @@
           "CM",
           "RB"
         ],
-        "reason": "RBKweb dokumenterer fast midtstopper høsten 2000, spiss i 1999 og opptredener i midtbane og høyreback. Kilden gjelder Rosenborg-perioden; denne flerrolleprofilen er et karriereforslag, ikke dokumentasjon på alle roller i Glimt.",
+        "reason": "NFF dokumenterer spiss i Glimts cupfinale i 1993, mens Dagbladet i 1997 beskriver ham som midtstopper i Glimt. RBKweb dokumenterer dessuten spiss, midtstopper, midtbane og høyreback i Rosenborg-perioden. Karriereprofil med to belagte Glimt-roller; de øvrige to rollene er fra RBK.",
         "sources": [
-          "https://www.rbkweb.no/spiller/johnsen",
-          "https://statistikk.odd.no/spillere/3435ec52-3652-4c12-a6f1-6e93338b4213"
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+          "https://www.dagbladet.no/sport/europa-jakter-pa-johnsen/65422486",
+          "https://www.rbkweb.no/spiller/johnsen"
         ]
       }
     },
@@ -558,7 +560,21 @@
         "https://www.glimt.no/om-klubben/historie/bodo-glimt-superlag"
       ],
       "category": "historical_key_player",
-      "period": "1975"
+      "period": "1975",
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "ST"
+        ],
+        "usablePositions": [
+          "RW"
+        ],
+        "reason": "Tromsøs spillerarkiv oppgir spiss som posisjon, mens NFFs cupfinaleoppstilling 1975 dokumenterer at Solhaug erstattet høyrekant Ove Andreassen. Hovedposisjonen er dokumentert i TIL-perioden; høyrekant gjelder Glimt-kampen. Ingen belegg for de tidligere midtbaneposisjonene i disse kildene.",
+        "sources": [
+          "https://statistikk.til.no/spiller/sturla-solhaug?order=field_hjemmelag&sort=desc",
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+        ]
+      }
     },
     {
       "playerId": "jacob_klette",
