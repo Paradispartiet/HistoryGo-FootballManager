@@ -1064,6 +1064,7 @@ const decisionStats=()=>({fullMatches:0,restorePairs:0,activeMatches:0,activePer
   unsupported:0,unsupportedBreakthrough:0,shortAnticipatedWithoutCounter:0,
   byClock:{},byFormation:{},byOpponent:{},centralRoles:{},shieldingProfiles:{},examples:[]});
 const leagueDecisionPilot={6:decisionStats(),7:decisionStats(),8:{...decisionStats(),blockedExecutions:0}};
+const retainedRestartPilot={fullMatches:0,restorePairs:0,restarts:0,breakthroughs:0,retained:0,turnovers:0,byFormation:{},byClub:{}};
 function auditLeagueDecisions(match,stats,version,session,clock,formation,targetId,clubId){
   let active=0,decoys=0,recycles=0;
   const actors=new Map(session.lineupSnapshot.map(p=>[p.playerId,p]));
@@ -1339,6 +1340,32 @@ for(const f of runtimeFormations)for(const club of topClubs){
         const stats=leagueDecisionPilot[version];
         stats.fullMatches++;stats.restorePairs++;
         auditLeagueDecisions(match,stats,version,session,clock,f.id,targetId,club.id);
+        if(version===8&&clock===2){
+          const restartTrial={...trial,causalLeagueRetainedRestartVersion:1};
+          const restarted=namedFullMatch(restartTrial,clock,seed,false);
+          const restoredRestart=namedFullMatch(restartTrial,clock,seed,true);
+          assert.deepEqual(JSON.parse(JSON.stringify(restarted)),JSON.parse(JSON.stringify(restoredRestart)));
+          retainedRestartPilot.fullMatches++;retainedRestartPilot.restorePairs++;
+          for(const p of restarted.timeline){
+            const phase=p.tacticalPhase,e=phase?.evidence?.meetingForward?.retainedRestart;
+            if(!e)continue;
+            const prior=restarted.timeline[p.segment-1];
+            assert.equal(e.fromSegment,p.segment-1);assert.equal(e.toSegment,p.segment);
+            assert.equal(prior.endsManagerBlock,false);assert.equal(prior.chances,0);
+            assert.equal(prior.tacticalPhase.status,"retained");
+            assert.equal(prior.tacticalPhase.evidence.meetingForward.receiverId,e.returnReceiverId);
+            assert.equal(phase.evidence.support[0].playerId,e.returnReceiverId);
+            assert.equal(e.continuousPossessionKnown,false);
+            assert.equal(e.extraRandomDraws,0);
+            assert.equal(new Set(e.participantIds).size,e.participantIds.length);
+            assert.equal(phase.evidence.meetingForward.spatialChoice?.executionGate?phase.xgDeltaFor:0,0);
+            retainedRestartPilot.restarts++;
+            if(phase.status==="breakthrough")retainedRestartPilot.breakthroughs++;
+            else if(phase.status==="retained")retainedRestartPilot.retained++;
+            else {assert.equal(phase.status,"turnover");retainedRestartPilot.turnovers++;}
+            add(retainedRestartPilot.byFormation,f.id);add(retainedRestartPilot.byClub,club.id);
+          }
+        }
       }
 
     }
@@ -1396,3 +1423,9 @@ console.log("LEAGUE_REACTION_DECISION_RELEASE_GATE "+JSON.stringify({
   strictBlockedExecutions:leagueDecisionPilot[8].blockedExecutions,
   productionActivation:false
 }));
+
+assert.ok(retainedRestartPilot.fullMatches>0);
+assert.equal(retainedRestartPilot.fullMatches,retainedRestartPilot.restorePairs);
+assert.equal(retainedRestartPilot.restarts,retainedRestartPilot.breakthroughs+retainedRestartPilot.retained+retainedRestartPilot.turnovers);
+console.log("LEAGUE_RETAINED_RESTART_PILOT "+JSON.stringify(retainedRestartPilot));
+// Positive real-match reach remains a release gate, not an invented player skill.

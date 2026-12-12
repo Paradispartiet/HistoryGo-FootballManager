@@ -1,5 +1,6 @@
 import { createLeagueOpponentReactionCue } from "../src/football-matchday-league-reaction-pilot.js";
 import { confirmedLeagueWindowClosure, previewHighPressBuildUp } from "../src/football-matchday-high-press-v6.js";
+import { resolveLeagueRetainedRestart } from "../src/football-matchday-retained-restart.js";
 import { advanceMatchClockBlock, currentMatchMinute, logMatchMoment } from "../src/football-matchday-engine.js";
 import { opponentPressWorkload } from "../src/football-matchday-high-press-v6.js";
 import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
@@ -2024,4 +2025,44 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(spatial(retained).executionGate,undefined);
   assert.equal(retained.xgDeltaFor,0);
   console.log("OK: league V8 blocks unqualified execution, keeps one draw, valid recycle and unknown legacy fallback");
+}
+
+{
+  const base={...meetingSession,causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:8,causalLeagueRetainedRestartVersion:1,matchClockVersion:2,timeline:[],
+    lineupSnapshot:meetingXI.map(p=>p.playerId==="dm"?{...p,matchScore:100}:
+      p.playerId==="cm"?{...p,matchScore:70}:p),
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(s,roll=.01)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  const timeline=[];
+  for(let i=0;i<4;i++)timeline.push(entry(i,run({...base,timeline})));
+  const score={for:0,against:1},state={...base,timeline,score,lineupSnapshot:base.lineupSnapshot.map(p=>
+    p.playerId==="st"?{...p,sourcedHoldUpSkills:["hold_up_play"]}:p)};
+  const retained=run(state);
+  assert.equal(retained.status,"retained");
+  const last={...entry(4,retained),endsManagerBlock:false,chances:0,goalsFor:0,goalsAgainst:0,scoreAfter:score};
+  const next={...state,timeline:[...timeline,last]},snapshot=JSON.stringify(next);
+  const phase=run(next),e=phase.evidence.meetingForward.retainedRestart;
+  assert.equal(e.returnReceiverId,retained.evidence.meetingForward.receiverId);
+  assert.equal(e.fromSegment,4);assert.equal(e.toSegment,5);
+  assert.equal(e.continuousPossessionKnown,false);
+  assert.equal(phase.evidence.support[0].playerId,e.returnReceiverId);
+  assert.equal(new Set(e.participantIds).size,e.participantIds.length);
+  assert.equal(phase.evidence.support.some(p=>p.position==="GK"),false);
+  assert.equal(run(next,.99999).status,"turnover");
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(next,{rng:()=>{draws++;return .01}}),phase);assert.equal(draws,1);
+  assert.deepEqual(run(JSON.parse(snapshot)),phase);assert.equal(JSON.stringify(next),snapshot);
+  for(const invalid of [{chances:1},{endsManagerBlock:true},{goalsAgainst:1},{scoreAfter:{for:1,against:1}},
+    {tacticalPhase:{...retained,status:"turnover"}}]){
+    const changed={...next,timeline:[...timeline,{...last,...invalid}]};
+    assert.equal(run(changed).evidence.meetingForward.retainedRestart,undefined);
+  }
+  assert.equal(run({...next,causalLeagueRetainedRestartVersion:undefined}).evidence.meetingForward.retainedRestart,undefined);
+  assert.equal(resolveLeagueRetainedRestart({...next,planChanges:[{atSegment:5}]},next.lineupSnapshot.find(p=>p.playerId==="st")),null);
+  console.log("OK: league V9 retained restart, actual passer, invalidation, parity and one draw");
 }
