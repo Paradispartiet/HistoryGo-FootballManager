@@ -416,6 +416,38 @@ for (const [kind, verdict, warning, sacked] of [
   check("sesongdom dupliseres ikke: " + kind, boardEvents(integrateInboxThreads(result, final)).length === boardEvents(result).length);
 }
 
+// === 15. Presse og supporterkommunikasjon =================================
+const publicEvents = inbox => inbox.threads.filter(t => t.id.startsWith("inbox:public:"));
+const publicContext = (played, results, gf, ga, options = {}) => ({
+  ...boardContext(played, 3, results),
+  matchdayResult: { matchId: "public-" + played, leagueRound: played, leagueSeasonKey: "test:season:1",
+    opponentName: "Test FK", goalsFor: gf, goalsAgainst: ga, ...options }
+});
+const normalPublic = integrateInboxThreads(createInboxState(), publicContext(1, ["win"], 2, 1));
+check("ordinær seier gir ingen pressemail", publicEvents(normalPublic).length === 0);
+const bigWin = integrateInboxThreads(normalPublic, publicContext(2, ["win","win"], 5, 0));
+check("klar storseier gir nøktern supporterkommunikasjon", publicEvents(bigWin).length === 1 && publicEvents(bigWin)[0].eventKind === "big-win");
+const bigLoss = integrateInboxThreads(createInboxState(), publicContext(2, ["win","loss"], 0, 4));
+check("stort tap gir presseråd uten krav om svar", publicEvents(bigLoss)[0]?.eventKind === "big-loss" && publicEvents(bigLoss)[0].choices.length === 0);
+check("gammel kamp fra annen sesong gir ingen resultatmail", publicEvents(integrateInboxThreads(createInboxState(), publicContext(2, ["win","win"], 5, 0, { leagueSeasonKey: "old" }))).length === 0);
+check("kamp fra annen runde gir ingen resultatmail", publicEvents(integrateInboxThreads(createInboxState(), publicContext(2, ["win","win"], 5, 0, { leagueRound: 1 }))).length === 0);
+const sixWins = integrateInboxThreads(createInboxState(), publicContext(6, Array(6).fill("win"), 2, 0));
+check("seks seire på rad gir eget presseråd", publicEvents(sixWins)[0]?.eventKind === "six-wins");
+const unbeaten = integrateInboxThreads(createInboxState(), publicContext(8, ["draw","win","draw","win","draw","win","draw","win"], 1, 0));
+check("åtte ubeseirede gir egen mail", publicEvents(unbeaten)[0]?.eventKind === "eight-unbeaten");
+const winless = ["loss","draw","loss","draw","loss","draw"];
+const dry = integrateInboxThreads(createInboxState(), publicContext(6, winless, 0, 0));
+check("lang periode uten seier gir rolig kommunikasjonsråd", publicEvents(dry)[0]?.eventKind === "winless-run");
+const turn = integrateInboxThreads(createInboxState(), publicContext(7, [...winless,"win"], 1, 0));
+check("første seier etter lang motbakke gir oppfølging", publicEvents(turn)[0]?.eventKind === "winless-ended");
+const restoredPublic = normalizeInboxState(JSON.parse(JSON.stringify(bigWin)));
+check("gjenåpning av kamp gir ikke ny pressemail", publicEvents(integrateInboxThreads(restoredPublic, publicContext(2, ["win","win"], 5, 0))).length === 1);
+check("seks kampers sperre hindrer parallelle resultatbrev", publicEvents(integrateInboxThreads(bigWin, publicContext(6, Array(6).fill("win"), 2, 0))).length === 1);
+const boardAndPublic = publicContext(8, Array(8).fill("win"), 5, 0);
+const boardFirst = integrateInboxThreads(createInboxState(), boardAndPublic);
+check("styremail prioriteres og blokkerer ekstra pressemail også etter reload", boardEvents(boardFirst).length === 1 && publicEvents(integrateInboxThreads(boardFirst, boardAndPublic)).length === 0);
+check("høyt mediepress bruker eksisterende responsmotor fremfor ekstra mail", publicEvents(integrateInboxThreads(createInboxState(), { ...publicContext(2, ["win","win"], 5, 0), offPitchState: { team: { mediaPressure: 70 } } })).length === 0);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
