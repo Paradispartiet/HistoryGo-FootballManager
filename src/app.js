@@ -16428,6 +16428,29 @@ function getInboxEventImpactLabels(thread) {
 // Bygg/forny innboksens levende tråder fra gjeldende kontekst. Idempotent:
 // integrateInboxThreads dupliserer aldri tråder, og vi lagrer kun når noe faktisk
 // endret seg. Muterer ALDRI History Go-progresjon (kun teamMerits.inbox).
+function getBoardSeasonMailContext() {
+  const season = state.leagueSeason;
+  if (!isLeagueModeActive() || !season?.managerClubId || !Array.isArray(season.fixtures)) return null;
+  const row = createLeagueTable(season).find(entry => entry.isManager);
+  if (!row) return null;
+  const fixtures = season.fixtures.flatMap(round => round.matches || []).filter(match =>
+    match.homeClubId === season.managerClubId || match.awayClubId === season.managerClubId);
+  const results = fixtures.filter(match => match.status === "completed" && match.result &&
+    Number.isFinite(match.result.homeGoals) && Number.isFinite(match.result.awayGoals)).map(match => {
+      const home = match.homeClubId === season.managerClubId;
+      const gf = home ? match.result.homeGoals : match.result.awayGoals;
+      const ga = home ? match.result.awayGoals : match.result.homeGoals;
+      return gf > ga ? "win" : gf < ga ? "loss" : "draw";
+    });
+  return {
+    key: [state.gameStartState?.activeLeagueSaveId || "legacy", season.managerClubId,
+      season.tier?.id || season.competition?.tierId || "league", season.seasonNumber || 1].join(":"),
+    status: season.status, row, target: getSeasonTarget(),
+    totalMatches: fixtures.length, clubCount: season.clubs?.length || 0, results,
+    review: Number(state.seasonReview?.seasonNumber) === Number(season.seasonNumber) ? state.seasonReview : null
+  };
+}
+
 function refreshInboxEvents(teamFit) {
   if (!state.teamMerits) {
     return;
@@ -16470,6 +16493,7 @@ function refreshInboxEvents(teamFit) {
     week: Number(state.clubWeekState?.week) || 1,
     phase: state.clubWeekState?.phase,
     playerConditions: getPlayerCondition(),
+    boardSeason: getBoardSeasonMailContext(),
     offPitchState,
     trainingPrograms,
     matchdayResult,
