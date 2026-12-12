@@ -1079,6 +1079,83 @@ function observeSelectionMail(state, context) {
   return { observations, matchIds: [...done, matchId], fresh };
 }
 
+// Styrets resultatbrev er avledet fra terminlisten og den eksisterende
+// sesongdommen. Mailen innfører ingen ny tillits-, kontrakts- eller sparkemotor.
+function buildBoardSeasonMail(state, context) {
+  const season = context?.boardSeason;
+  const key = str(season?.key);
+  if (!key) return [];
+  const row = season.row;
+  const target = season.target;
+  const review = season.review;
+  const fresh = [];
+  const known = new Set(state.threads.map(t => t.id));
+  const prefix = "inbox:board:season:" + encodeURIComponent(key) + ":";
+  const conversationId = prefix + "correspondence";
+  function send(kind, title, summary, body, priority = "medium") {
+    const id = prefix + kind;
+    if (known.has(id)) return;
+    fresh.push(makeThread({ id, conversationId, eventKind: kind, type: "board", sender: "Styret",
+      priority, title, summary, body, tags: ["Sesongoppfølging"],
+      sourceSignals: ["league", kind], linkedAction: { kind: "board", id: null, label: "Se klubbens sportslige status" }
+    }));
+  }
+  if (review && ["triumph","exceeded","met","below","failed"].includes(review.verdict) &&
+      Number.isInteger(review.position) && Number.isInteger(review.target?.targetPosition) &&
+      typeof review.points === "number" && Number.isFinite(review.points)) {
+    const kind = review.sacked ? "dismissed" : review.warning ? "warning" : review.verdict;
+    const titles = { dismissed: "Styrets beslutning om managerstillingen", warning: "Sesongevaluering – formell advarsel",
+      triumph: "Gratulerer med seriegullet", exceeded: "Sesongen overgår forventningene",
+      met: "Sesongmålet er innfridd", below: "Sesongen endte under forventning", failed: "Sesongmålet er ikke nådd" };
+    const closing = { dismissed: "Den registrerte sesongdommen innebærer at samarbeidet avsluttes. Se sesongrapporten for status.",
+      warning: "Sesongdommen inneholder en advarsel. Vi forventer en bedring neste sesong.",
+      triumph: "Styret takker for arbeidet denne sesongen. Vi tar den videre sportslige planleggingen i forbindelse med neste sesong.",
+      exceeded: "Styret er tilfreds med resultatet. Bruk sesongrapporten som grunnlag for videre planlegging.",
+      met: "Styret er tilfreds med at det avtalte sportslige målet ble innfridd.",
+      below: "Styret ønsker at erfaringene fra sesongrapporten brukes i videre sportslig planlegging.",
+      failed: "Styret konstaterer at målet ikke er nådd. Se den registrerte sesongdommen for videre status." };
+    send("final-" + kind, titles[kind], review.position + ". plass, " + review.points + " poeng.",
+      ["Til manageren.", "Sesongen er avsluttet. Laget endte på " + review.position + ". plass med " + review.points +
+       " poeng. Det registrerte målet var topp " + review.target.targetPosition + ".",
+       closing[kind], "Med hilsen styret."], review.sacked || review.warning ? "urgent" : "medium");
+    return fresh;
+  }
+  if (season.status !== "active" || !Number.isInteger(row?.played) || row.played < 8 ||
+      !Number.isInteger(row.position) || !Number.isInteger(target?.targetPosition) ||
+      !Number.isInteger(season.totalMatches) || season.totalMatches < row.played ||
+      !Number.isInteger(season.clubCount) || season.clubCount < 2 ||
+      !Number.isFinite(row.points) || !Array.isArray(season.results) || season.results.length !== row.played) return fresh;
+  const played = row.played;
+  // Bare én løpende styremail per åtte spilte kamper, og bare én av hver type
+  // per sesong. Sluttdommen omfattes ikke av denne sperren.
+  const latest = state.threads.filter(t => t.id.startsWith(prefix) && !t.id.includes(":final-"))
+    .reduce((n,t) => Math.max(n, num(t.tags.find(tag => /^played:\d+$/.test(tag))?.split(":")[1])), 0);
+  if (latest && played - latest < 8) return fresh;
+  const recent = season.results.slice(-6);
+  const losses = recent.filter(r => r === "loss").length;
+  const wins = recent.filter(r => r === "win").length;
+  const gap = row.position - target.targetPosition;
+  const tableLine = "Etter " + played + " kamper står laget med " + row.points + " poeng på " + row.position + ". plass. Sesongmålet er topp " + target.targetPosition + ".";
+  if (gap >= 2 && losses >= 5) {
+    send("sustained-setback", "Styret ønsker en sportslig gjennomgang", "Fem eller flere tap i de siste seks kampene, og laget ligger bak målet.",
+      ["Til manageren.", tableLine, "Resultatene de siste seks kampene gir grunn til bekymring. Vi ønsker en gjennomgang av den sportslige planen og hvilke tiltak du vurderer.",
+       "Vi ber ikke om et løfte om neste kampresultat. Dette er en statusforespørsel, ikke en formell advarsel eller en beslutning om managerstillingen.", "Med hilsen styret."], "high");
+  } else if (played >= Math.ceil(season.totalMatches / 2) && gap >= Math.max(3, Math.ceil(season.clubCount / 4))) {
+    send("midseason-gap", "Sportslig status mot sesongmålet", "Tabellplasseringen er betydelig bak det registrerte målet.",
+      ["Til manageren.", tableLine, "En betydelig del av sesongen er spilt. Avstanden til målet gjør det naturlig å vurdere prioriteringene for resten av sesongen.",
+       "Vi ønsker at den videre planen tar utgangspunkt i faktiske kampresultater og troppens situasjon. Sesongen er ennå ikke avgjort.", "Med hilsen styret."], "high");
+  } else if (wins >= 5 && gap <= 0) {
+    send("strong-run", "Positiv sportslig utvikling", "Minst fem seire i de siste seks kampene, og laget er innenfor målet.",
+      ["Til manageren.", tableLine, "Resultatrekken den siste tiden er positiv, med " + wins + " seire i de siste seks kampene.",
+       "Styret vil anerkjenne arbeidet. Vi forventer ikke at hver kamp vinnes; fortsett å vurdere laget ut fra situasjonen.", "Med hilsen styret."], "low");
+  } else if (known.has(prefix + "sustained-setback") || known.has(prefix + "midseason-gap")) {
+    if (gap <= 0 && wins >= 3) send("back-on-target", "Laget er tilbake på målsettingen", "Tabellplasseringen er igjen innenfor sesongmålet.",
+      ["Til manageren.", tableLine, "Etter tidligere bekymring er laget nå tilbake innenfor målsettingen. Resultatene de siste kampene viser en bedring.",
+       "Vi tar den endelige vurderingen når sesongen er ferdig. Det er ikke nødvendig å svare på denne oppdateringen.", "Med hilsen styret."], "low");
+  }
+  return fresh.map(t => ({ ...t, tags: [...t.tags, "played:" + played] }));
+}
+
 // Kontekstgenerering — bygger alle relevante tråder for gjeldende kontekst.
 // Deterministisk: lik kontekst gir byte-identiske tråder i fast rekkefølge.
 // ----------------------------------------------------------------------------
@@ -1175,6 +1252,7 @@ export function integrateInboxThreads(inboxState, context) {
 
   fresh.push(...playerMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
   fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
+  fresh.push(...buildBoardSeasonMail(state, context).map(stamp));
   return {
     ...state,
     threads: [...state.threads, ...fresh],
