@@ -1324,6 +1324,147 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     const uncertain=policyRun([first,loss,alternate,{...regainWindow,recoveryContact:"unknown"},...windows.slice(4)]);
     assert.equal(get(uncertain).terminal.control,"unknown");assert.equal(uncertain.dedicatedShotXg.for,0);
     assert.equal(get(policyRun([...windows,first])).stop,"ambiguous_decision");
+    // V3: all players use ONE movement timeline; physical lanes are
+    // derived, not supplied in the pass option. Same scenario, only the
+    // defender movement changes. Observation at 4 s cannot know 5.5 s.
+    const motion=(id,side,path)=>({id,side,path:path.map(([seconds,x,y])=>({seconds,x,y}))});
+    const stationary=(id,side,x,y)=>motion(id,side,[[4,x,y],[20,x,y]]);
+    const basePlayers=[stationary("bh5","for",30,30),stationary("bh4","for",30,40),
+      stationary("bh2","for",20,30),stationary("bh7","for",30,50),stationary("bh3","for",20,40)];
+    const spatialPass=(cue,targets)=>({...cue,forward:{...cue.forward,target:targets[0]},support:{...cue.support,target:targets[1]}});
+    const gFirst=spatialPass(first,[{x:30,y:40},{x:20,y:30}]);
+    const gFollow=spatialPass(follow,[{x:30,y:50},{x:20,y:40}]);
+    const gAlternate=spatialPass(alternate,[{x:30,y:50},{x:20,y:40}]);
+    const geometryRun=(defender,players=basePlayers,w=[gFirst,gFollow,gAlternate,end])=>
+      advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:3,basis:"authored_scenario",evidence:"supported",endSeconds:20,
+          geometry:{basis:"authored_local_trajectories",evidence:"supported",width:68,length:105,
+            contactRadius:.5,receiveRadius:.75,players:[...players,defender]},decisionWindows:w}}})).timeline[3];
+    const clear=geometryRun(stationary("d1","against",40,35));
+    assert.equal(clear.dedicatedShotXg.for,.33);
+    assert.equal(get(clear).actions[0].options[0].geometry.firstContact,null);
+    const shift=geometryRun(motion("d1","against",[[4,40,35],[5.5,30,35],[20,30,35]]));
+    assert.equal(get(shift).actions[0].information.lanes.forward.state,"open");
+    assert.equal(get(shift).terminal.control,"against");
+    assert.equal(shift.dedicatedShotXg.for,0);
+    assert.ok(get(shift).actions[0].after.seconds>5&&get(shift).actions[0].after.seconds<5.5);
+    const blocked=geometryRun(stationary("d1","against",30,35));
+    assert.equal(get(blocked).actions[0].route,"support");
+    const lateReceiver=geometryRun(stationary("d1","against",40,35),basePlayers.map(p=>p.id==="bh4"?
+      motion("bh4","for",[[4,30,40],[6,33,40],[20,33,40]]):p));
+    assert.equal(get(lateReceiver).terminal.control,"loose");
+    assert.equal(lateReceiver.dedicatedShotXg.for,0);
+    const {createLocalSpace}=await import("../src/football-matchday-local-space.js");
+    const makeSpace=defender=>createLocalSpace({basis:"authored_local_trajectories",evidence:"supported",
+      width:68,length:105,contactRadius:.5,receiveRadius:.75,players:[...basePlayers,defender]},xi,4,20);
+    const sp=makeSpace(motion("d1","against",[[4,40,35],[5.5,30,35],[20,30,35]]));
+    assert.equal(sp.observe("bh5",{x:30,y:40},4),"open");
+    assert.equal(sp.observe("bh5",{x:30,y:40},5.5),"covered");
+    assert.equal(makeSpace(motion("d1","against",[[4,40,35],[4.1,30,35],[20,30,35]])),null);
+    assert.equal(makeSpace(stationary("bh4","against",30,35)),null);
+    // V4: same initial positions, actual receipt changes the reference
+    // ball and movement duties. No authored pass windows or receiver IDs.
+    const {createReactiveLocalSpace,chooseReactivePassWindow}=await import("../src/football-matchday-local-space.js");
+    const reactiveGeometry={basis:"authored_local_initial_state",evidence:"supported",width:68,length:105,
+      contactRadius:.5,receiveRadius:.75,model:{ownSpeed:4,defenderSpeed:4,reactionSeconds:.3,ballSpeed:15},
+      players:[{id:"bh5",side:"for",duty:"hold",x:30,y:25},
+        {id:"bh4",side:"for",duty:"depth",x:30,y:35},
+        {id:"bh2",side:"for",duty:"support",x:20,y:20},
+        {id:"bh7",side:"for",duty:"width",x:60,y:30},
+        {id:"d1",side:"against",duty:"press",x:50,y:45},
+        {id:"d2",side:"against",duty:"press",x:55,y:55}]};
+    const rs=createReactiveLocalSpace(reactiveGeometry,xi,4,20,"bh5");
+    assert.ok(rs);assert.equal(rs.presser,"d1");
+    const cue=chooseReactivePassWindow(rs,reactiveGeometry,xi,{control:"for",playerId:"bh5",seconds:4},20);
+    assert.ok(cue.forward);
+    const reactive=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:4,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:reactiveGeometry}}})).timeline[3];
+    const actions=get(reactive).actions;
+    assert.ok(actions.length>=1);
+    assert.equal(actions[0].result,"received");
+    assert.equal(actions[0].after.playerId,cue.forward.receiverId);
+    assert.equal(actions[0].movement.presser,"d1");
+    assert.equal(reactive.dedicatedShotXg.for,0);
+    if(actions.length>1){
+      const received=actions[0].after;
+      assert.equal(actions[1].before.playerId,received.playerId);
+      for(const p of actions[1].movement.targets){
+        const old=rs.pos(p.id,received.seconds);
+        assert.ok(Math.hypot(old.x-p.from.x,old.y-p.from.y)<1e-8);
+      }
+    }
+    const received=actions[0].after;
+    const nextSpace=createReactiveLocalSpace(reactiveGeometry,xi,received.seconds,20,received.playerId,rs);
+    assert.ok(nextSpace);
+    assert.notDeepEqual(nextSpace.targets,rs.targets);
+    assert.equal(createReactiveLocalSpace({...reactiveGeometry,model:{...reactiveGeometry.model,ownSpeed:99}},xi,4,20,"bh5"),null);
+    // V5: controlled interception switches the attacking direction and
+    // both sets of duties without a new scripted event or time bucket.
+    const {resolveReactiveExchange}=await import("../src/football-matchday-local-space.js");
+    const exchangeConfig={basis:"authored_local_initial_state",evidence:"supported",twoSided:true,width:68,length:105,
+      contactRadius:1,receiveRadius:.75,model:{ownSpeed:3,defenderSpeed:2,reactionSeconds:.1,ballSpeed:12,
+        controlBallSpeed:15,contestRadius:1.5},
+      players:[{id:"bh5",side:"for",attackDuty:"hold",defendDuty:"press",x:30,y:25},
+        {id:"bh4",side:"for",attackDuty:"depth",defendDuty:"screen",x:30,y:36},
+        {id:"bh2",side:"for",attackDuty:"support",defendDuty:"screen",x:20,y:20},
+        {id:"d1",side:"against",attackDuty:"hold",defendDuty:"press",x:31.2,y:34},
+        {id:"d2",side:"against",attackDuty:"depth",defendDuty:"screen",x:42,y:31}]};
+    // Deterministic small geometry sweep: require an actual engine-driven
+    // interception and subsequent opponent pass, not a mocked output.
+    let scenario,exchange;
+    for(const x of [31.2]){
+      for(const y of [29,30]){
+        const candidate={...exchangeConfig,players:exchangeConfig.players.map(p=>p.id==="d1"?{...p,x,y}:p)};
+        const run=resolveReactiveExchange(candidate,xi,{control:"for",playerId:"bh5",seconds:4},20);
+        if(run?.actions[0]?.result==="intercepted_controlled"&&run.actions[1]?.before.control==="against"){
+          scenario=candidate;exchange=run;break;
+        }
+      }
+      if(exchange)break;
+    }
+    assert.ok(exchange,"two-sided local model must execute an actual controlled turnover and opponent pass");
+    assert.equal(exchange.actions[0].after.playerId,"d1");
+    assert.equal(exchange.actions[1].before.playerId,"d1");
+    assert.equal(exchange.actions[1].before.seconds,exchange.actions[0].after.seconds);
+    assert.equal(exchange.actions[1].movement.side,"against");
+    assert.equal(exchange.actions[1].movement.targets.find(p=>p.id==="bh5").duty,"press");
+    const beforeSwap=createReactiveLocalSpace(scenario,xi,4,20,"bh5");
+    for(const p of exchange.actions[1].movement.targets){
+      const previous=beforeSwap.pos(p.id,exchange.actions[1].before.seconds);
+      assert.ok(Math.hypot(previous.x-p.from.x,previous.y-p.from.y)<1e-8);
+    }
+    const unconfirmed=resolveReactiveExchange({...scenario,model:{...scenario.model,controlBallSpeed:5}},xi,
+      {control:"for",playerId:"bh5",seconds:4},20);
+    assert.equal(unconfirmed.actions[0].after.control,"loose");
+    assert.equal(unconfirmed.actions.length,1);
+    assert.equal(unconfirmed.stop,"unresolved_ball_contact");
+    const twoSided=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:5,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:scenario}}})).timeline[3];
+    assert.deepEqual(get(twoSided).actions,exchange.actions);
+    assert.equal(get(twoSided).nextBucketControl,"unknown");
+    assert.deepEqual(twoSided.dedicatedShotXg,{for:0,against:0});
+    // V6: the same blocked ball now triggers a physical recovery race.
+    const {resolveLooseBallRace}=await import("../src/football-matchday-local-space.js");
+    const looseConfig={...scenario,looseBallPolicy:"bounded_ground_roll_v1",
+      model:{...scenario.model,controlBallSpeed:5,residualBallSpeed:3,rollSeconds:1,contestSeconds:.12}};
+    const localRace=resolveReactiveExchange(looseConfig,xi,{control:"for",playerId:"bh5",seconds:4},20);
+    assert.equal(localRace.actions[0].after.control,"loose");
+    assert.equal(localRace.actions[1].kind,"loose_ball");
+    assert.equal(localRace.actions[1].result,"controlled_recovery");
+    assert.ok(localRace.actions[1].after.seconds>localRace.actions[0].after.seconds);
+    assert.equal(localRace.actions[1].after.playerId,"d1");
+    const v6=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:6,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:looseConfig}}})).timeline[3];
+    assert.deepEqual(get(v6).actions,localRace.actions);
+    assert.deepEqual(v6.dedicatedShotXg,{for:0,against:0});
+    const raceStart=createReactiveLocalSpace(looseConfig,xi,4,20,"bh5");
+    const boundary=resolveLooseBallRace(looseConfig,xi,raceStart,{control:"loose",playerId:null,seconds:4},
+      {x:67.9,y:50},{x:1,y:0},20);
+    assert.equal(boundary.result,"out_of_play");
+    const tie=resolveLooseBallRace({...looseConfig,model:{...looseConfig.model,contestSeconds:1}},xi,raceStart,
+      {control:"loose",playerId:null,seconds:4},{x:30.6,y:27},{x:0,y:0},20);
+    assert.equal(tie.result,"contested_recovery");
+    assert.equal(tie.terminal.playerId,null);
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;
