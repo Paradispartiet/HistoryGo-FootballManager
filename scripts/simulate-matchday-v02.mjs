@@ -1177,6 +1177,19 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("individuell markering V11: boks-til-boks er ikke holdende sekser",!individualMarkingChoiceEvent(cmBox,-1));
   check("individuell markering V11: uvalidert stopper avvises",!individualMarkingChoiceEvent({...cm433,lineupSnapshot:cm433.lineupSnapshot.map(p=>p.playerId===id?{...p,sourcedDefensiveReactionSkills:[]}:p)},-1));
   check("individuell markering V11: JSON-gjenopptak er identisk",JSON.stringify(phase(JSON.parse(JSON.stringify(cmChosen))))===JSON.stringify(cmPhase));
+  const strongerCM={...cm433,lineupSnapshot:cm433.lineupSnapshot.map(p=>p.playerId==="pilot_other_1"?{...p,matchScore:95,roleId:"box_to_box"}:p)};
+  const strongerChosen=applyIndividualMarking(strongerCM,{markerId:id,targetId:target?.playerId});
+  const strongerPhase=phase(strongerChosen);
+  const strongerNamed=strongerPhase.result?.evidence?.runMarking?.individualMarking;
+  check("individuell markering V11.1: eksplisitt sekser velges foran høyere CM-fit",individualMarkingChoiceEvent(strongerCM,-1)?.options.length===2&&strongerNamed?.coverIds.includes("pilot_dm")&&!strongerNamed.coverIds.includes("pilot_other_1"));
+  check("individuell markering V11.1: rapportens sikringsenhet samsvarer",strongerPhase.result?.evidence?.supportingPlayers.some(p=>p.playerId==="pilot_dm")&&!strongerPhase.result?.evidence?.supportingPlayers.some(p=>p.playerId==="pilot_other_1"));
+  check("individuell markering V11.1: generisk fase uten oppgave er identisk",JSON.stringify(phase(strongerCM))===JSON.stringify(phase({...strongerCM,causalNamedMarkingHoldingMidfielderVersion:undefined})));
+  const ambiguous={...strongerCM,lineupSnapshot:strongerCM.lineupSnapshot.map(p=>p.playerId==="pilot_other_1"?{...p,roleId:"holding_midfielder"}:p)};
+  check("individuell markering V11.1: to holdende CM gir ikke entydig oppgave",!individualMarkingChoiceEvent(ambiguous,-1)&&JSON.stringify(phase(applyIndividualMarking(ambiguous,{markerId:id,targetId:target?.playerId})))===JSON.stringify(phase(ambiguous)));
+  const weakHolding={...strongerCM,lineupSnapshot:strongerCM.lineupSnapshot.map(p=>p.playerId==="pilot_dm"?{...p,matchScore:54}:p)};
+  check("individuell markering V11.1: krav til rollefit beholdes",!individualMarkingChoiceEvent(weakHolding,-1)&&JSON.stringify(phase(applyIndividualMarking(weakHolding,{markerId:id,targetId:target?.playerId})))===JSON.stringify(phase(weakHolding)));
+  check("individuell markering V11.1: ugyldig mål beholder generisk fase",JSON.stringify(phase(applyIndividualMarking(strongerCM,{markerId:id,targetId:wingTarget?.playerId})))===JSON.stringify(phase(strongerCM)));
+  check("individuell markering V11.1: ett trekk og identisk JSON-gjenopptak",strongerPhase.draws===1&&JSON.stringify(phase(JSON.parse(JSON.stringify(strongerChosen))))===JSON.stringify(strongerPhase));
 
 
 

@@ -741,7 +741,7 @@ console.log("NAMED_MARKING_RUNTIME_FULL_MATCHES "+JSON.stringify(runtimeReach));
 // slot as a candidate role assignment, never alter player attributes or fit.
 // Keep the previous V7 coverage matrix intact.
 const holdingReach={attempts:0,legalXI:0,offered:0,notOffered:0,baselinePairs:0,fullMatches:0,
-  activeMatches:0,activePeriods:0,examples:[]};
+  activeMatches:0,activePeriods:0,examples:[],gaps:{}};
 const holdingFormation=runtimeFormations.find(f=>f.id==="modern_433");
 const holdingSlots=holdingFormation.slots.filter(s=>s.position==="CM");
 for(const club of topClubs.filter(c=>c.id!=="rosenborg")){
@@ -768,7 +768,13 @@ for(const club of topClubs.filter(c=>c.id!=="rosenborg")){
         const phase=s=>resolveOpponentRunSequence(s,{rng:()=>.01});
         assert.deepEqual(phase(session),phase(old));
         holdingReach.baselinePairs++;
-        if(!e){holdingReach.notOffered++;continue;}
+        if(!e){
+          holdingReach.notOffered++;
+          const pivot=session.lineupSnapshot.find(p=>p.slotId===slot.slotId);
+          const reason=!session.opponentIdentity?"identity_missing":pivot?.roleId!=="holding_midfielder"?"role_missing":pivot?.matchFitKnown!==true?"fit_unknown":pivot.matchScore<55?"fit_below_gate":"other_gate";
+          add(holdingReach.gaps,reason);
+          continue;
+        }
         holdingReach.offered++;
         for(const option of e.options){
           const chosen=commitIndividualMarkingChoice(stageIndividualMarkingChoice(session,null,-1,"level",option.id),null,-1,"level").session;
@@ -800,3 +806,5 @@ for(const club of topClubs.filter(c=>c.id!=="rosenborg")){
 }
 assert.equal(holdingReach.baselinePairs,holdingReach.offered+holdingReach.notOffered);
 console.log("NAMED_MARKING_HOLDING_433 "+JSON.stringify(holdingReach));
+assert.ok(holdingReach.offered>0,"Moderne 4-3-3 må tilby navngitt markering i minst ett faktisk katalogoppsett");
+assert.ok(holdingReach.activeMatches>0&&holdingReach.activePeriods>0,"Moderne 4-3-3 må nå minst én faktisk kampfase med navngitt markering");

@@ -1,4 +1,4 @@
-import { activeIndividualMarking, namedMarkingScreenCompatible } from "./football-individual-marking.js";
+import { activeIndividualMarking, namedMarkingScreenCompatible, explicitNamedMarkingHoldingScreen } from "./football-individual-marking.js";
 import { currentScheduledMatchEvent } from "./football-match-clock-events.js";
 import { resolveCornerDefence } from "./football-matchday-corner-defence.js";
 // v8.0 first step: when no specialised v6 phase owns the period, resolve
@@ -290,8 +290,14 @@ export function resolveOpponentRunSequence(session, { rng = Math.random, minute 
   const lineup = session.lineupSnapshot;
   const best = (positions, count = 1) => lineup.filter(p => positions.includes(p.position))
     .sort((a, b) => b.matchScore - a.matchScore || a.playerId.localeCompare(b.playerId)).slice(0, count);
-  const centreBacks = best(["CB"], 2), screen = best(["DM", "CM"]);
+  const centreBacks = best(["CB"], 2), genericScreen = best(["DM", "CM"]);
   const left = best(["LB", "LWB"]), right = best(["RB", "RWB"]);
+  const holding=explicitNamedMarkingHoldingScreen(session);
+  // Bruk valgt rolle bare når hele den navngitte oppgaven kan gjennomføres.
+  // Gaten er deterministisk; .5 er kun en nøytral inngang til valideringen.
+  // Ingen ekstra trekning, og ordinær fase beholder sitt opprinnelige utvalg.
+  const namedHolding=holding&&resolveRunMarkingSystem(session,centreBacks,[holding],left,right,.5)?.individualMarking;
+  const screen=namedHolding?[holding]:genericScreen;
   // No target flank is documented: verify both sides or leave the phase unknown.
   if (centreBacks.length !== 2 || !screen.length || !left.length || !right.length) return null;
   const support = [...centreBacks, ...screen, ...left, ...right];

@@ -150,8 +150,18 @@ export function summarizeIndividualMarkingInstructions(result){
 // The runtime modern_433 adapter has three CM slots. Its documented single
 // pivot can be explicitly assigned the canonical holding_midfielder role.
 // Never assume any CM is a screen; older saves retain their original gate.
+// En eksplisitt, entydig sikringsrolle har prioritet over høyeste CM-fit.
+export function explicitNamedMarkingHoldingScreen(session){
+  if(session?.causalNamedMarkingHoldingMidfielderVersion!==1||
+    session.selectedFormationId!=="modern_433"||session.markingSystem!=="man_oriented")return null;
+  const candidates=arr(session.lineupSnapshot).filter(p=>p?.position==="CM"&&p.roleId==="holding_midfielder");
+  if(candidates.length!==1)return null;
+  const screen=candidates[0];
+  return screen.matchFitKnown===true&&Number.isFinite(screen.matchScore)&&screen.matchScore>=55&&screen.matchScore<=100?screen:null;
+}
 export function namedMarkingScreenCompatible(session,screen){
   return screen?.position==="DM"&&screen.roleId==="balancing_six"||
     session?.causalNamedMarkingHoldingMidfielderVersion===1&&session.selectedFormationId==="modern_433"&&
-    screen?.position==="CM"&&screen.roleId==="holding_midfielder";
+    screen?.position==="CM"&&screen.roleId==="holding_midfielder"&&
+    explicitNamedMarkingHoldingScreen(session)?.playerId===screen.playerId;
 }
