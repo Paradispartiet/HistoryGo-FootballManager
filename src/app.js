@@ -16492,16 +16492,24 @@ function refreshInboxEvents(teamFit) {
     trainingPrograms = [];
   }
 
+  const boardSeason = getBoardSeasonMailContext();
+  const availability = getAvailability();
+  // Bare den aktive, hydrererte ligatroppen. Spillerpoolen er ikke en
+  // overgangsliste, og oppstart/migrering etablerer kun observasjonsgrunnlag.
+  const recruitment = boardSeason?.status === "active" && state.teamMerits?.playerPoolSquadVersion === 1
+    ? { key: boardSeason.key, pool: availability.playerPoolPlayers, squad: availability.unlockedPlayers, minSquad: REQUIRED_SQUAD_SIZE }
+    : null;
   const before = getInboxState();
   const after = integrateInboxThreads(before, {
     week: Number(state.clubWeekState?.week) || 1,
     phase: state.clubWeekState?.phase,
     playerConditions: getPlayerCondition(),
-    boardSeason: getBoardSeasonMailContext(),
+    boardSeason,
+    recruitment,
     offPitchState,
     trainingPrograms,
     matchdayResult,
-    availability: getAvailability(),
+    availability,
     formation: getFormation(),
     tactic: getTactic(),
     teamFit,
