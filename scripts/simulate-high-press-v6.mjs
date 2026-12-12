@@ -1,4 +1,5 @@
 import { resolveFinishingDuel, createDuelChance } from "../src/football-matchday-finishing-duel.js";
+import { resolveLeagueLinkMarking } from "../src/football-matchday-link-marking.js";
 import { resolvePenaltyPhase, createPenaltyChance } from "../src/football-matchday-penalty.js";
 import { createLeagueOpponentReactionCue } from "../src/football-matchday-league-reaction-pilot.js";
 import { confirmedLeagueWindowClosure, previewHighPressBuildUp } from "../src/football-matchday-high-press-v6.js";
@@ -2357,4 +2358,46 @@ assert.equal(previewHighPressBuildUp(st).probability,result.probability);
 const noRun={...st,lineupSnapshot:st.lineupSnapshot.map(p=>p.playerId==="cm"?{...p,roleId:"holding_midfielder"}:p)};
 assert.equal(run(noRun,0)?.evidence?.meetingForward?.passSequence?.linkCounter,undefined);
 console.log("OK: league V15 actual opposite halfspace receiver, decoy, both windows and no bonus");
+// V16: named simulated fixture, explicit local timings; same prior
+// attacking action, contrasting defender duties and back availability.
+const opponent={...st.opponent,matchId:"local-v16-test",homeAway:"home",round:1};
+const opponentIdentity={version:1,basis:"simulated_catalogue_xi_not_historical_lineup",
+  formationBasis:"leading_token_in_club_style_description",clubId:opponent.id,
+  fixtureId:opponent.matchId,homeAway:"home",round:1,formationId:"4-3-3",
+  lineup:meetingXI.map((p,i)=>({playerId:"opp-"+p.playerId,name:"Fixture "+i,
+    slotId:slots[p.playerId],position:p.position,affiliationSource:"belagt",fit:"natural"}))};
+const markingScenario={basis:"authored_local_link_marking",evidence:"supported",fixtureId:opponent.matchId,
+  period:st.timeline.length,planId:"patient_build_up",side:"left_wide",linkId:"st",receiverId:"cm",decoyId:"lw",
+  markerId:"opp-cm",replacementId:"opp-lb",handoffSeconds:.9,recoverTravelSeconds:.5,
+  nextDuty:"recover_central",backId:"lb",backStartSeconds:.2,backReadySeconds:1.8,followTravelSeconds:.6};
+const marked={...st,opponent,opponentIdentity,causalLeagueLinkMarkingVersion:1,leagueLinkMarkingScenario:markingScenario};
+const args={linkId:"st",receiverId:"cm",decoyId:"lw",side:"left_wide",releaseSeconds:2,receptionSeconds:3};
+const inspect=(patch={})=>resolveLeagueLinkMarking({...marked,leagueLinkMarkingScenario:{...markingScenario,...patch}},args);
+assert.equal(inspect().centralCovered,true);
+assert.equal(inspect().centralRecoverySeconds,1.4);
+assert.equal(inspect({recoverTravelSeconds:3}).centralCovered,false);
+const overlap=inspect({nextDuty:"follow_back"});
+assert.equal(overlap.centralCovered,false);assert.equal(overlap.backMovement.playerId,"lb");
+assert.equal(overlap.backMovement.distanceMeters,8);assert.equal(overlap.extraRandomDraws,0);
+for(const patch of [{replacementId:"opp-cm"},{markerId:"opp-gk"},{period:0},{fixtureId:"wrong"},
+  {nextDuty:"follow_back",backId:"rb"},{nextDuty:"follow_back",backReadySeconds:.3},
+  {nextDuty:"follow_back",followTravelSeconds:4},{handoffSeconds:4}]){
+  assert.equal(inspect(patch),null);
+}
+const noBack={...marked,lineupSnapshot:marked.lineupSnapshot.map(p=>p.playerId==="lb"?{...p,roleId:"invalid"}:p),
+  leagueLinkMarkingScenario:{...markingScenario,nextDuty:"follow_back"}};
+assert.equal(resolveLeagueLinkMarking(noBack,args),null);
+assert.deepEqual(resolveLeagueLinkMarking(JSON.parse(JSON.stringify(marked)),args),inspect());
+assert.equal(run(marked,0).evidence.meetingForward.passSequence?.linkCounter,undefined);
+const freed={...marked,leagueLinkMarkingScenario:{...markingScenario,nextDuty:"follow_back"}};
+const v16=run(freed,0),v16counter=v16.evidence.meetingForward.passSequence?.linkCounter;
+assert.ok(v16counter?.markingHandoff?.backMovement);
+assert.equal(v16counter.markingHandoff.receiverId,"cm");
+assert.equal(v16.probability,result.probability);
+assert.equal(v16.xgDeltaFor,result.xgDeltaFor);
+assert.equal(run({...marked,leagueLinkMarkingScenario:undefined},0).evidence.meetingForward.passSequence?.linkCounter,undefined);
+assert.deepEqual(run(JSON.parse(JSON.stringify(freed)),0),v16);
+let v16draws=0;assert.deepEqual(resolveHighPressBuildUp(freed,{rng:()=>{v16draws++;return 0}}),v16);assert.equal(v16draws,1);
+assert.equal(previewHighPressBuildUp(freed).probability,v16.probability);
+console.log("OK: league V16 named local marking handoff, central recovery versus fullback follow, no extra draw");
 }

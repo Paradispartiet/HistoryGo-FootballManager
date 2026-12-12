@@ -1,5 +1,6 @@
 import { createLeagueOpponentReactionCue } from "./football-matchday-league-reaction-pilot.js";
 import { recentLinkMovements } from "./football-matchday-first-feed-geometry.js";
+import { resolveLeagueLinkMarking } from "./football-matchday-link-marking.js";
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 // One abstract opposing cover unit, not a named or tracked footballer.
 // The unit reacts to an explicitly timed movement, using authored response
@@ -336,7 +337,14 @@ function leagueLinkCounter(c,options,baseline,generated,alternatives,session,for
   const selected=trial.resolved.find(v=>v.choice===central.choice);
   if(selected.laneState!=="open"||selected.receptionSeconds>selected.deadlineSeconds||
     trial.resolved.some(v=>v.choice!==central.choice&&v.laneState==="open"&&v.receptionSeconds<=v.deadlineSeconds))return null;
+  // V16 must not assume the original V15 defender follows automatically.
+  // Require the explicit local marking contract and reject a closed window.
+  const marking=session.causalLeagueLinkMarkingVersion===1?resolveLeagueLinkMarking(session,{
+    linkId:forward.playerId,receiverId:cm.playerId,decoyId:winger.playerId,side,
+    releaseSeconds:c.releaseSeconds,receptionSeconds:selected.receptionSeconds}):null;
+  if(session.causalLeagueLinkMarkingVersion===1&&(!marking||marking.centralCovered))return null;
   return {result:trial,geometry,evidence:{basis:"conditional_local_wide_decoy_halfspace_not_tracking",
+    ...(marking?{markingHandoff:marking}:{}),
     action:"wide_decoy_opposite_halfspace",originalPasserId:original.playerId,alternatePasserId:alternate.playerId,
     receiverId:cm.playerId,decoyId:winger.playerId,origin,target,startSeconds,readySeconds,flightSeconds,
     receptionSeconds:selected.receptionSeconds,assumedMovementMetersPerSecond:5,
