@@ -251,6 +251,28 @@ const physicalSignal = signals.find((s) => s.category === "physical");
 check("synlig physical-signal kan bli en medisinsk tråd",
   createInboxThreadFromOffPitchSignal(physicalSignal, { offPitchState: normalizeOffPitchState({ team: { fatigue: 80, wear: 78 } }) })?.type === "medical");
 
+// === 11. Hendelser som opphører og kommer tilbake =============================
+console.log("\nHendelsesforløp:");
+const steady = integrateInboxThreads(st2, tiredCtx);
+check("vedvarende belastning gir ikke en ny mail", steady.threads.length === st2.threads.length);
+const recovered = integrateInboxThreads(steady, { offPitchState: createDefaultOffPitchState() });
+check("frisk kontekst oppretter ingen ny bekymring", recovered.threads.length === steady.threads.length);
+const savedRecovered = normalizeInboxState(JSON.parse(JSON.stringify(recovered)));
+const relapse = integrateInboxThreads(savedRecovered, tiredCtx);
+check("ny belastning etter restitusjon gir ny episode", relapse.threads.some(t => t.id === medicalId + ":episode:2"));
+check("ny episode bevarer opprinnelig melding", relapse.threads.some(t => t.id === medicalId));
+check("ny episode dupliseres ikke ved ny rendering", integrateInboxThreads(relapse, tiredCtx).threads.length === relapse.threads.length);
+const secondChoice = applyInboxChoice(choiceResult.inboxState, medicalId, "take_risk", tiredCtx);
+check("løst sak kan ikke gi dobbel spilleffekt", secondChoice.offPitchEvent === null && JSON.stringify(secondChoice.inboxState) === JSON.stringify(choiceResult.inboxState));
+check("arkivert sak kan ikke gi spilleffekt", applyInboxChoice(archived, medicalId, "ease_load", tiredCtx).offPitchEvent === null);
+const resultContext = { matchdayResult: { matchId: "test-kamp", opponentName: "Test FK", goalsFor: 1, goalsAgainst: 2 } };
+const oneMatch = integrateInboxThreads(createInboxState(), resultContext);
+const gap = integrateInboxThreads(oneMatch, {});
+check("samme kamp gir ikke ny mail etter avbrudd", integrateInboxThreads(gap, resultContext).threads.length === oneMatch.threads.length);
+check("ny kamp gir egen mail", integrateInboxThreads(oneMatch, { matchdayResult: { ...resultContext.matchdayResult, matchId: "test-kamp-2" } }).threads.length === oneMatch.threads.length + 1);
+check("kampmail nevner faktiske mål", oneMatch.threads[0].body.join(" ").includes("1–2"));
+check("medisinsk mail inneholder fullstendig forespørsel", seeded.threads.find(t => t.id === medicalId).body.length >= 3);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
