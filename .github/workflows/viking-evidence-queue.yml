@@ -1,0 +1,31 @@
+name: Viking evidence queue review
+on:
+  pull_request:
+    paths:
+      - scripts/audit-viking-evidence-queue.mjs
+      - tests/viking-evidence-queue.test.mjs
+      - .github/workflows/viking-evidence-queue.yml
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test research queue controls
+        run: node --test tests/viking-evidence-queue.test.mjs
+      - name: Produce named research queue from actual player coverage
+        run: |
+          node scripts/audit-viking-evidence-queue.mjs > "$RUNNER_TEMP/viking-evidence-queue.json"
+          cat "$RUNNER_TEMP/viking-evidence-queue.json"
+          test -z "$(git status --porcelain)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viking-evidence-queue
+          path: ${{ runner.temp }}/viking-evidence-queue.json
+          if-no-files-found: error
