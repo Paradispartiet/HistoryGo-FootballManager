@@ -1,0 +1,41 @@
+name: Glimt historical browser matrix
+on:
+  pull_request:
+    paths:
+      - 'tests/browser/glimt-historical-exhibition.spec.js'
+      - 'playwright.config.js'
+      - '.github/workflows/glimt-historical-browser.yml'
+      - 'src/football-glimt-historical-*.js'
+      - 'src/football-matchday-engine.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            project: chromium
+          - browser: webkit
+            project: webkit-glimt-ipad
+    env:
+      HGFM_GLIMT_WEBKIT: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test tests/browser/glimt-historical-exhibition.spec.js --project=${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: glimt-${{ matrix.browser }}-failure
+          path: test-results/
+          if-no-files-found: ignore
