@@ -1627,3 +1627,47 @@ test("individuell markering: Molde mot Rosenborg, valg, gjenopptak og kampfase",
   await expect(instructionReview).toHaveText(beforeInstructions);
   await expectNoHorizontalOverflow(page);
 });
+
+test("bredt kampsenter samler kampbildet og managergrep uten dupliserte kontroller", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await prepareAndOpenPreMatch(page);
+  await page.clock.install();
+  await page.locator("#matchdayCommand .matchday-scene-action").click();
+  const result = page.locator("#matchdayResult");
+  const workspace = result.locator(".matchday-live-workspace");
+  const live = workspace.locator(".matchday-live-view");
+  const desk = workspace.locator(".matchday-manager-desk");
+  await expect(live).toHaveCount(1);
+  await expect(desk).toHaveCount(1);
+  await expect(live.locator(".match-flow")).toBeVisible();
+  await expect(desk.locator(".matchday-event-card")).toBeVisible();
+  const positions = await workspace.evaluate(el => {
+    const a = el.querySelector(".matchday-live-view").getBoundingClientRect();
+    const b = el.querySelector(".matchday-manager-desk").getBoundingClientRect();
+    return { separate: a.right <= b.left, aligned: Math.abs(a.top-b.top) <= 2 };
+  });
+  expect(positions).toEqual({ separate: true, aligned: true });
+  const choice = desk.locator(".matchday-event-card .matchday-decision-button").first();
+  await expect(choice).toBeDisabled();
+  await live.getByRole("button", { name: "Hopp til pausen" }).click();
+  await expect(choice).toBeEnabled();
+  await expect(desk.locator(".match-plan-switcher").first()).toBeVisible();
+  await expect(desk.locator(".match-subs")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  const before = await page.evaluate(() => localStorage.getItem("hgfm.matchday.v1"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobile = await workspace.evaluate(el => {
+    const a = el.querySelector(".matchday-live-view").getBoundingClientRect();
+    const b = el.querySelector(".matchday-manager-desk").getBoundingClientRect();
+    return a.bottom <= b.top;
+  });
+  expect(mobile).toBe(true);
+  await expect(choice).toBeEnabled();
+  expect(await page.evaluate(() => localStorage.getItem("hgfm.matchday.v1"))).toBe(before);
+  await expectNoHorizontalOverflow(page);
+  const label = await choice.textContent();
+  await choice.click();
+  const recorded = await page.evaluate(() => JSON.parse(localStorage.getItem("hgfm.matchday.v1")).session.decisions.at(-1));
+  expect(recorded.optionLabel).toBe(label);
+  await expect(workspace.locator(".matchday-latest-decision .matchday-decision-title").first()).toHaveText(label);
+});

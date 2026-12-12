@@ -491,3 +491,52 @@ test("spillbar bane viser valgt spiller og åpner den eksisterende spillerprofil
   await expect(pitch.locator(".player-chip")).toHaveCount(11);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });
+
+test("bredt taktikkrom lar spilleren velge flere plasser uten modal over banen", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  const pitch = page.locator("#lineupSlots");
+  const inspector = page.locator("#managerLineupSlotInspector");
+  const chips = pitch.locator('.player-chip[data-player-id]:not([data-player-id=""])');
+  await expect(chips.first()).toBeVisible();
+  const ids = await chips.evaluateAll(nodes => nodes.slice(0, 2).map(node => node.dataset.slotId));
+  expect(ids).toHaveLength(2);
+  for (const id of ids) {
+    const chip = pitch.locator(`.player-chip[data-slot-id="${id}"]`);
+    await chip.click();
+    await expect(inspector).toBeVisible();
+    await expect(inspector).toHaveAttribute("data-presentation", "docked");
+    await expect(inspector).toHaveAttribute("role", "region");
+    await expect(inspector).not.toHaveAttribute("aria-modal", "true");
+    await expect(inspector).toHaveAttribute("data-slot-id", id);
+    await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveAttribute("data-slot-id", id);
+    await expect(page.locator(".fm-phase-panel")).toBeHidden();
+    await expect(inspector.locator(".lineup-slot-inspector-backdrop")).toBeHidden();
+    await expect(page.locator("#fmTacticsSquad")).toBeVisible();
+  }
+  await inspector.locator(".lineup-slot-inspector-close").click();
+  await expect(inspector).toBeHidden();
+  await expect(page.locator(".fm-phase-panel")).toBeVisible();
+  await expect(pitch.locator(".player-chip")).toHaveCount(11);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("rotasjon lukker bred inspektor og gjenbruker mobilens dialog", async ({ page }) => {
+  await page.setViewportSize({ width: 1194, height: 834 });
+  const pitch = page.locator("#lineupSlots");
+  const inspector = page.locator("#managerLineupSlotInspector");
+  const chip = pitch.locator('.player-chip[data-player-id]:not([data-player-id=""])').first();
+  const id = await chip.getAttribute("data-slot-id");
+  await chip.click();
+  await expect(inspector).toHaveAttribute("data-presentation", "docked");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(inspector).toBeHidden();
+  await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveAttribute("data-slot-id", id);
+  await pitch.locator(`.player-chip[data-slot-id="${id}"]`).click();
+  await expect(inspector).toBeVisible();
+  await expect(inspector).toHaveAttribute("role", "dialog");
+  await expect(inspector).toHaveAttribute("aria-modal", "true");
+  await expect(inspector).toHaveAttribute("data-presentation", "modal");
+  await inspector.locator(".lineup-slot-inspector-close").click();
+  await expect(inspector).toBeHidden();
+  await expect(pitch.locator(".player-chip")).toHaveCount(11);
+});

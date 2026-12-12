@@ -152,3 +152,133 @@ test("Pass 6 beholder alvorlig WCAG A/AA ren", async ({ page }) => {
   const serious = results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact));
   expect(serious, serious.map((violation) => `${violation.id}: ${violation.help}`).join("\n")).toEqual([]);
 });
+
+for (const viewport of [
+  { width: 1194, height: 834 },
+  { width: 1366, height: 1024 },
+  { width: 1920, height: 1080 }
+]) {
+  test(`landscape workspace uses available width at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    for (const [, target] of AREAS) {
+      await openArea(page, target);
+      await expect.poll(async () => page.locator("body").evaluate(el =>
+        Math.round(el.getBoundingClientRect().width)
+      )).toBe(Math.min(viewport.width, 1600));
+      await noOverflow(page);
+    }
+    await expectFiveColumnNav(page);
+  });
+}
+
+test("portrait workspace retains reachable navigation and content", async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 });
+  for (const [, target] of AREAS) {
+    await openArea(page, target);
+    await noOverflow(page);
+    await expect(page.locator("#app")).toBeVisible();
+  }
+  await expectFiveColumnNav(page);
+});
+
+test("calendar day-mail column uses only the messages on the selected day", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await openArea(page, "dashboard");
+  const sidebar = page.locator(".manager-calendar-day-mail");
+  const timeline = page.locator("#managerCalendarTimeline");
+  await expect(sidebar).toBeVisible();
+  const days = page.locator("#managerCalendarDays button");
+  await expect(days).toHaveCount(7);
+  let dayWithMail = null;
+  for (let i = 0; i < 7; i++) {
+    const day = days.nth(i);
+    await day.click();
+    await expect(days.nth(i)).toHaveAttribute("aria-selected", "true");
+    const sourceIds = await timeline.locator('[data-event-kind="message"]').evaluateAll(nodes => nodes.map(n => n.dataset.eventId));
+    const mailIds = await sidebar.locator("[data-mail-event-id]").evaluateAll(nodes => nodes.map(n => n.dataset.mailEventId));
+    expect(mailIds).toEqual(sourceIds);
+    if (mailIds.length) {
+      dayWithMail = i;
+      await expect(page.locator("#managerCalendarDayMailEmpty")).toBeHidden();
+    } else {
+      await expect(page.locator("#managerCalendarDayMailEmpty")).toBeVisible();
+    }
+    await noOverflow(page);
+  }
+  expect(dayWithMail).not.toBeNull();
+  await days.nth(dayWithMail).click();
+  const firstMail = sidebar.locator("[data-mail-event-id]").first();
+  const id = await firstMail.getAttribute("data-mail-event-id");
+  await firstMail.click();
+  const drawer = page.locator("#managerCalendarMessageDrawer");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator(".manager-club-mail")).toHaveAttribute("data-message-id", id);
+  await expect(firstMail).toHaveAttribute("data-read", "true");
+  await drawer.locator(".manager-calendar-drawer-close").click();
+  await expect(drawer).toBeHidden();
+  await page.locator("#managerCalendarOpenInbox").click();
+  await expect(page.locator('[data-tab-section="inbox"]')).toBeVisible();
+});
+
+test("portrait keeps the original timeline without duplicate day-mail controls", async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await openArea(page, "dashboard");
+  await expect(page.locator(".manager-calendar-day-mail")).toBeHidden();
+  await expect(page.locator("#managerCalendarTimeline")).toBeVisible();
+  await expect(page.locator('.app-subtab[data-tab-target="inbox"]')).toBeVisible();
+  await noOverflow(page);
+});
+
+test("landscape Stats shows season and player figures side by side without changing sort controls", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await openArea(page, "statistikk");
+  const summary = page.locator('.statistikk-view > [aria-label="Sesongsammendrag"]');
+  const players = page.locator('.statistikk-view > [aria-label="Spillerstatistikk"]');
+  await expect(summary).toBeVisible();
+  await expect(players).toBeVisible();
+  const boxes = async () => page.locator(".statistikk-view").evaluate(el => {
+    const a = el.querySelector('[aria-label="Sesongsammendrag"]').getBoundingClientRect();
+    const b = el.querySelector('[aria-label="Spillerstatistikk"]').getBoundingClientRect();
+    return { sideBySide: a.right <= b.left && Math.abs(a.top - b.top) <= 2, stacked: a.bottom <= b.top };
+  });
+  expect((await boxes()).sideBySide).toBe(true);
+  const sorts = players.locator(".stats-sort-button");
+  await expect(sorts).toHaveCount(3);
+  expect(await sorts.evaluateAll(nodes => nodes.every(n => n.getBoundingClientRect().height >= 44))).toBe(true);
+  await sorts.filter({hasText: "Målgivende"}).click();
+  await expect(sorts.filter({hasText: "Målgivende"})).toHaveClass(/is-active/);
+  await noOverflow(page);
+  await page.setViewportSize({ width: 834, height: 1194 });
+  expect((await boxes()).stacked).toBe(true);
+  await expect(sorts.filter({hasText: "Målgivende"})).toHaveClass(/is-active/);
+  await noOverflow(page);
+});
+
+test("wide manager shell keeps navigation and next action outside the active scrolling scene", async ({ page }) => {
+  await page.setViewportSize({ width: 1194, height: 834 });
+  for (const [, target] of AREAS) {
+    await openArea(page, target);
+    const metrics = await page.evaluate(() => {
+      const scene = document.querySelector("#app > [data-tab-section]:not([hidden])");
+      const header = document.querySelector("#clubIdentityHeader");
+      const footer = document.querySelector("manager-next-action");
+      const s = scene.getBoundingClientRect();
+      const h = header.getBoundingClientRect();
+      const f = footer.getBoundingClientRect();
+      const style = getComputedStyle(scene);
+      return {
+        sceneHeight: s.height, headerOutside: h.bottom <= s.top + 1,
+        footerOutside: f.height === 0 || s.bottom <= f.top + 1,
+        scrollOwner: style.overflowY, pageOverflow: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+        reachable: [...header.querySelectorAll(".nav-tab:not([hidden])")].every(n => n.getClientRects().length === 0 || n.getBoundingClientRect().height >= 44)
+      };
+    });
+    expect(metrics.sceneHeight).toBeGreaterThan(400);
+    expect(metrics.headerOutside).toBe(true);
+    expect(metrics.footerOutside).toBe(true);
+    expect(["auto","scroll"]).toContain(metrics.scrollOwner);
+    expect(metrics.pageOverflow).toBeLessThanOrEqual(1);
+    expect(metrics.reachable).toBe(true);
+    await noOverflow(page);
+  }
+});

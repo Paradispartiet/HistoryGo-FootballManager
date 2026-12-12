@@ -220,3 +220,71 @@ body[data-manager-area="scouting"] .scouting-recruit-button {
 }
 body[data-manager-area="scouting"] .scouting-recruit-button:hover { background: #2f5b4b; }
 body[data-manager-area="scouting"] .scouting-club-status { border: 0; color: #b5c1cf; }
+
+/* Experience 5.7: a read-only evaluation beside the canonical player pool.
+   The full player profile and squad actions remain separate. */
+.scouting-player-preview, .scouting-preview-button { display: none; }
+@media (min-width: 1100px) and (orientation: landscape) {
+  .scouting-pool-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2.35fr) minmax(270px, 1fr);
+    min-width: 0;
+    align-items: start;
+  }
+  .scouting-pool-layout .scouting-player-table { min-width: 650px; }
+  .scouting-pool-layout .scouting-player-table th:first-child { width: 23%; }
+  .scouting-pool-layout .scouting-player-table th:nth-child(2) { width: 8%; }
+  .scouting-pool-layout .scouting-player-table th:nth-child(3) { width: 17%; }
+  .scouting-pool-layout .scouting-player-table th:nth-child(4) { width: 25%; }
+  .scouting-pool-layout .scouting-player-table th:nth-child(5) { width: 12%; }
+  .scouting-pool-layout .scouting-player-table th:nth-child(6) { width: 15%; }
+  .scouting-preview-button, .scouting-preview-full {
+    display: inline-block;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid #648797;
+    border-radius: 5px;
+    color: #fff;
+    background: #253b4b;
+    cursor: pointer;
+    font: inherit;
+    font-size: .75rem;
+  }
+  .scouting-preview-button[aria-pressed="true"] { background: #285844; border-color: #9ac4ad; }
+  .scouting-player-table tr.is-preview-selected { background: rgba(154,196,173,.12); }
+  .scouting-player-preview {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border-left: 1px solid rgba(195,213,231,.18);
+    background: #101a25;
+    color: #f2f6fa;
+    overflow-wrap: anywhere;
+  }
+  .scouting-player-preview :is(h3,h4,p) { margin: 0; }
+  .scouting-preview-details { display: grid; gap: 8px; font-size: .82rem; }
+  .scouting-preview-details h4 { margin-top: 8px; font-size: .85rem; }
+  .scouting-preview-meta { color: #b5c1cf; font-size: .74rem; line-height: 1.45; }
+  .scouting-preview-attributes { margin: 0; }
+  .scouting-preview-attribute {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 44px;
+    gap: 8px;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(195,213,231,.12);
+  }
+  .scouting-preview-attribute dd {
+    margin: 0;
+    padding: 4px 0;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(to right,#285844 var(--scouting-attribute-fill),#253746 var(--scouting-attribute-fill));
+  }
+  .scouting-player-preview button:focus-visible, .scouting-preview-button:focus-visible {
+    outline: 2px solid #a7ddff;
+    outline-offset: 2px;
+  }
+}
