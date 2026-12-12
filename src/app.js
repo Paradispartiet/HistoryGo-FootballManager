@@ -2083,7 +2083,8 @@ function isStarterSquadActive() {
 // stabskatalogen, slik at «Velg stab» er mulig uten History Go-samling.
 // Manageren må fortsatt engasjere dem selv. Ingen stabsdata hardkodes her.
 function getStarterSquadStaffCandidates(staff) {
-  if (!isStarterSquadActive()) return [];
+  // Staff recruitment must be available before a player squad is assembled.
+  if (!isStarterSquadActive() && !(isLeagueModeActive() && getSavedClubName())) return [];
   const clubId = state.gameStartState?.takeoverClubId || null;
   return selectStarterStaffCandidates(staff, clubId);
 }
@@ -5686,8 +5687,8 @@ function getLeagueOnboardingSteps(teamFit) {
     : "";
   return [
     { id: "klubb", title: "Opprett klubben", done: hasClubIdentity, detail: hasClubIdentity ? `Klubben er opprettet: ${getTemporaryClubName().name}.` : "Gi klubben et navn i startskjermen før laget behandles som en aktiv ligaklubb.", tab: "dashboard" },
-    { id: "spillere", title: "Hent spillere", done: Number(roster.unlockedCount || 0) >= REQUIRED_SQUAD_SIZE, detail: `${Number(roster.unlockedCount || 0)}/${REQUIRED_SQUAD_SIZE} spillere tilgjengelig. Bruk samling, nærområde, klubblink eller auto-fyll.`, tab: "historygo" },
     { id: "stab", title: "Velg stab", done: staffReadiness.complete, detail: staffReadiness.complete ? `Starterstaben er engasjert: ${staffReadiness.hiredCount}/${staffReadiness.requiredCount}.` : `${staffReadiness.hiredCount}/${staffReadiness.requiredCount} i starterstaben engasjert.${staffMissingDetail}`, tab: "admin" },
+    { id: "spillere", title: "Hent spillere", done: Number(roster.unlockedCount || 0) >= REQUIRED_SQUAD_SIZE, detail: `${Number(roster.unlockedCount || 0)}/${REQUIRED_SQUAD_SIZE} spillere tilgjengelig. Bruk samling, nærområde, klubblink eller auto-fyll.`, tab: "historygo" },
     { id: "ellever", title: "Sett førsteellever og benk", done: filled >= REQUIRED_STARTERS && bench >= REQUIRED_BENCH, detail: `Startellever ${Math.min(filled, REQUIRED_STARTERS)}/${REQUIRED_STARTERS} · benk ${Math.min(bench, REQUIRED_BENCH)}/${REQUIRED_BENCH}.`, tab: "tactics" },
     { id: "formasjon", title: "Velg formasjon", done: hasFormation, detail: hasFormation ? "Formasjonen er valgt og forklares på taktikkbrettet." : "Velg en spillbar formasjon før treningsuka låses inn.", tab: "tactics" },
     { id: "trening", title: "Velg trening", done: hasTraining, detail: hasTraining ? "Ukas treningsprogram er valgt." : "Velg treningsfokus eller program slik at laget går inn i serieåpningen med en plan.", tab: "trening" },
@@ -17148,9 +17149,92 @@ function renderStaffUnlocks() {
       .sort((a, b) => Number(b.starterStaff === true) - Number(a.starterStaff === true)
         || String(a.name || a.id).localeCompare(String(b.name || b.id), "nb"));
     if (!available.length) {
-      renderUnlockEmpty(availableList, "Ingen ledige kandidater nå. Engasjerte medarbeidere vises nedenfor.");
+      renderUnlockEmpty(availableList, getStarterStaffReadiness().complete ? "Starterstaben er klar. Ingen flere ledige kandidater." : "Ingen kandidater tilgjengelige. Last inn klubben på nytt hvis starterstaben mangler.");
     } else {
-      available.forEach((member) => availableList.append(createStaffCard(member)));
+      const picker = document.createElement("div");
+      picker.className = "staff-candidate-picker";
+      const label = document.createElement("label");
+      label.htmlFor = "staffCandidateSelect";
+      label.textContent = "Velg medarbeider";
+      const select = document.createElement("select");
+      select.id = "staffCandidateSelect";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Velg fra " + available.length + " kandidater";
+      select.append(placeholder);
+      const groups = new Map();
+      for (const member of available) {
+        const role = staffTypeDisplay(member.staffType);
+        if (!groups.has(role)) {
+          const group = document.createElement("optgroup");
+          group.label = role;
+          groups.set(role, group);
+          select.append(group);
+        }
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = member.name || member.id;
+        groups.get(role).append(option);
+      }
+      const info = document.createElement("button");
+      info.type = "button";
+      info.className = "staff-picker-info";
+      info.textContent = "Info";
+      info.disabled = true;
+      const hire = document.createElement("button");
+      hire.type = "button";
+      hire.className = "staff-picker-hire";
+      hire.textContent = "Engasjer";
+      hire.disabled = true;
+      const profile = document.createElement("section");
+      profile.className = "staff-picker-profile";
+      profile.hidden = true;
+      const selected = () => available.find(member => String(member.id) === select.value);
+      select.addEventListener("change", () => {
+        const member = selected();
+        info.disabled = !member;
+        hire.disabled = !member || !canHireWithinStaffLimits(member);
+        profile.hidden = true;
+      });
+      info.addEventListener("click", () => {
+        const member = selected();
+        if (!member) return;
+        profile.replaceChildren();
+        const heading = document.createElement("h3");
+        heading.textContent = member.name || member.id;
+        profile.append(heading);
+        const rows = document.createElement("dl");
+        const add = (key, value) => {
+          const term = document.createElement("dt");
+          const detail = document.createElement("dd");
+          term.textContent = key;
+          detail.textContent = value;
+          rows.append(term, detail);
+        };
+        add("Rolle", staffTypeDisplay(member.staffType));
+        add("Kan dekke", (member.canBeHiredAs || []).map(staffTypeDisplay).join(", ") || "Ikke oppgitt");
+        add("Ekspertise", (member.expertiseIds || []).map(staffTypeDisplay).join(", ") || "Ingen dokumentert spesialisering");
+        add("Profil", member.isPlaceholder ? "Generisk spillprofil" : "Registrert medarbeider");
+        add("Personlige ferdighetstall", "Ikke registrert");
+        profile.append(rows);
+        if (member.warningWhenMisused) {
+          const note = document.createElement("p");
+          note.textContent = member.warningWhenMisused;
+          profile.append(note);
+        }
+        if (member.sourceUrl && /^https?:\/\//.test(member.sourceUrl)) {
+          const source = document.createElement("a");
+          source.href = member.sourceUrl;
+          source.target = "_blank";
+          source.rel = "noopener noreferrer";
+          source.textContent = "Kilde";
+          profile.append(source);
+        }
+        profile.hidden = false;
+      });
+      hire.addEventListener("click", () => { const member = selected(); if (member) hireStaff(member.id); });
+      picker.append(label, select, info, hire, profile);
+      availableList.append(picker);
     }
   }
 
