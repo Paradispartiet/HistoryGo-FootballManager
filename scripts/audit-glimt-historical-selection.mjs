@@ -620,3 +620,32 @@ for(const visits of [[],unlocked]){
 }
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_SELECTION_ACCESS "+JSON.stringify({cases:accessCases,existingSaveAccessUnchanged:true,staleReviewFallback:true,duplicateReviewFallback:true,canonicalDataUnchanged:true,note:"Opt-in pure policy module only; not connected to UI or persistent saves."}));
+
+// Verify the browser projection and the exact candidate filter used by the app.
+const previewData=await import("../src/football-glimt-historical-preview-data.js");
+const previewUI=await import("../src/football-glimt-historical-preview.js");
+assert.deepEqual(previewData.GLIMT_HISTORICAL_REVIEW,{clubId:review.clubId,players:review.players.map(r=>({playerId:r.playerId,decision:r.decision}))});
+assert.deepEqual(previewData.GLIMT_HISTORICAL_FIXTURES,fixtureXIs.map(t=>({year:t.year,players:t.players.map(r=>({id:r[1]}))})));
+const unlockCatalogue=read("data/football_unlocks.json");
+const previewCandidates=new Set(unlockCatalogue.placeUnlocks.filter(p=>!String(p.placeRole).includes("national")).flatMap(p=>(p.unlocks||[]).filter(u=>typeof u.targetId==="string").map(u=>u.targetId)));
+const previewResults=[];
+for(const visits of [[],[club.homePlaceId]]){
+  const args={club,players,unlockedPlaceIds:visits,candidateIds:previewCandidates,squadSize:15};
+  const ordinaryAccess=resolveClubSquadAccess(args);
+  const model=previewUI.buildGlimtHistoricalPreview({...args,ordinaryAccess});
+  assert.ok(model);
+  assert.equal(model.archive,pool.length);
+  assert.equal(model.fixtures.length,3);
+  if(visits.length)assert.ok(model.fixtures.every(f=>f.ready));
+  assert.equal(previewUI.buildGlimtHistoricalPreview({...args,ordinaryAccess:{...ordinaryAccess,baseSquad:[],clubPoolIds:[]}}),null);
+  assert.equal(previewUI.buildGlimtHistoricalPreview({...args,club:{...club,id:"another_club"},ordinaryAccess}),null);
+  const doc={createElement(tag){return {tag,dataset:{},children:[],textContent:"",append(...nodes){this.children.push(...nodes);}};}};
+  const root={ownerDocument:doc,children:[],append(node){this.children.push(node);}};
+  previewUI.renderGlimtHistoricalPreview(root,model);
+  assert.equal(root.children.length,1);
+  assert.equal(root.children[0].tag,"details");
+  assert.equal(root.children[0].children[2].children.length,3);
+  previewResults.push({visited:visits.length>0,archive:model.archive,eligible:model.eligible,fixtures:model.fixtures.map(f=>({year:f.year,ready:f.ready,missing:f.missingIds.length}))});
+}
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_BROWSER_PREVIEW "+JSON.stringify({cases:previewResults,projectionParity:true,canonicalAccessGuard:true,domSmoke:true,canonicalDataUnchanged:true,note:"Mock DOM smoke test; not an actual browser run."}));
