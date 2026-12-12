@@ -1055,6 +1055,9 @@ const leagueMemoryPilot={fullMatches:0,restorePairs:0,activePeriods:0,adaptedMat
   closedWide:0,unsupported:0,byClock:{},byOpponent:{},byFormation:{}};
 const leagueGeometryPilot={fullMatches:0,restorePairs:0,activeMatches:0,activePeriods:0,
   adaptedMatches:0,adaptedPeriods:0,screenedWide:0,openWide:0,byClock:{},byOpponent:{},byFormation:{}};
+const leagueSupportPilot={fullMatches:0,restorePairs:0,activePeriods:0,
+  memoryPeriods:0,counterMatches:0,counterPeriods:0,selectedWide:0,
+  successful:0,failed:0,byClock:{},byOpponent:{},byFormation:{}};
 const pilotPlan=runtimePlans.find(p=>p.id==="patient_build_up");
 assert.ok(pilotPlan);
 for(const f of runtimeFormations)for(const club of topClubs){
@@ -1173,6 +1176,49 @@ for(const f of runtimeFormations)for(const club of topClubs){
       if(geometryPeriods){leagueGeometryPilot.activeMatches++;leagueGeometryPilot.activePeriods+=geometryPeriods;
         add(leagueGeometryPilot.byClock,String(clock));add(leagueGeometryPilot.byOpponent,targetId);add(leagueGeometryPilot.byFormation,f.id);}
       if(geometryResponses){leagueGeometryPilot.adaptedMatches++;leagueGeometryPilot.adaptedPeriods+=geometryResponses;}
+      // V4 must be exercised in complete matches using the same fixture and
+      // seed, with a real save/restore pair. Count only actual motor choices.
+      const v4={...session,causalLeagueReactionPilotVersion:4};
+      const supported=namedFullMatch(v4,clock,seed,false),supportedRestored=namedFullMatch(v4,clock,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(supported)),JSON.parse(JSON.stringify(supportedRestored)));
+      leagueSupportPilot.fullMatches++;leagueSupportPilot.restorePairs++;
+      let counters=0;
+      for(const p of supported.timeline){
+        const phase=p.tacticalPhase,m=phase?.evidence?.meetingForward,s=m?.spatialChoice,r=s?.opponentReaction;
+        if(!r)continue;
+        const origin=r.scenarioOrigin;
+        assert.equal(origin?.version,4);
+        assert.equal(origin.profileId,targetId);
+        assert.equal(r.period,p.segment);
+        assert.equal(r.extraRandomDraws,0);
+        assert.equal(p.tacticalXg,undefined);
+        leagueSupportPilot.activePeriods++;
+        if(origin.memory)leagueSupportPilot.memoryPeriods++;
+        const c=r.ownLeagueCounter;
+        if(!c)continue;
+        assert.ok(origin.memory,"Counter requires prior qualified exits");
+        assert.deepEqual(origin.memory.observations.map(x=>x.segment),[p.segment-2,p.segment-1]);
+        assert.equal(c.action,"short_wide_support_and_late_check");
+        assert.equal(c.extraRandomDraws,0);
+        assert.equal(c.scoring,"existing_execution_only");
+        assert.ok(c.baselineOptions.every(o=>o.laneState==="covered"||o.receptionSeconds>o.deadlineSeconds));
+        const wide=r.options.find(o=>o.choice==="wide_layoff");
+        assert.equal(wide.receiverId,c.receiverId);
+        assert.equal(wide.laneState,"open");
+        assert.equal(wide.formationScreened,false);
+        assert.ok(wide.receptionSeconds<=wide.deadlineSeconds);
+        assert.equal(s.selectedChoice,"wide_layoff");
+        assert.equal(m.receiverId,c.receiverId);
+        assert.ok(Object.values(xi).some(x=>x.playerId===c.receiverId));
+        assert.ok(["breakthrough","turnover"].includes(phase.status));
+        if(phase.status==="breakthrough")leagueSupportPilot.successful++;
+        else leagueSupportPilot.failed++;
+        leagueSupportPilot.selectedWide++;counters++;
+      }
+      if(counters){leagueSupportPilot.counterMatches++;leagueSupportPilot.counterPeriods+=counters;
+        add(leagueSupportPilot.byClock,String(clock));add(leagueSupportPilot.byOpponent,targetId);
+        add(leagueSupportPilot.byFormation,f.id);}
+
     }
   }
 }
@@ -1194,3 +1240,12 @@ assert.ok(leagueGeometryPilot.activePeriods>0&&leagueGeometryPilot.openWide>0&&l
 assert.ok(leagueGeometryPilot.adaptedMatches>0&&leagueGeometryPilot.adaptedPeriods>0);
 assert.ok(leagueGeometryPilot.byClock["1"]>0&&leagueGeometryPilot.byClock["2"]>0);
 console.log("LEAGUE_REACTION_GEOMETRY_PILOT "+JSON.stringify(leagueGeometryPilot));
+
+assert.equal(leagueSupportPilot.fullMatches,leagueReactionPilot.fullMatches);
+assert.equal(leagueSupportPilot.fullMatches,leagueSupportPilot.restorePairs);
+assert.ok(leagueSupportPilot.activePeriods>0&&leagueSupportPilot.memoryPeriods>0);
+assert.ok(leagueSupportPilot.counterMatches>0&&leagueSupportPilot.counterPeriods>0,
+  "V4 must create an actual supported choice in a full league match");
+assert.equal(leagueSupportPilot.counterPeriods,leagueSupportPilot.selectedWide);
+assert.equal(leagueSupportPilot.counterPeriods,leagueSupportPilot.successful+leagueSupportPilot.failed);
+console.log("LEAGUE_REACTION_SUPPORT_PILOT "+JSON.stringify(leagueSupportPilot));

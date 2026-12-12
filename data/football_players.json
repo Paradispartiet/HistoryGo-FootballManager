@@ -43672,6 +43672,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "molde",
           "relation": "played_for",
           "status": "club_profile",
@@ -86347,6 +86353,12 @@
       },
       "eraSource": "belagt",
       "clubAffiliations": [
+        {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "odd",
           "relation": "played_for",
@@ -134709,6 +134721,12 @@
       },
       "clubAffiliations": [
         {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "egersund",
           "relation": "played_for",
           "status": "elite_career",
@@ -147271,6 +147289,12 @@
           "relation": "played_for",
           "status": "elite_career",
           "source": "utledet"
+        },
+        {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -151196,6 +151220,12 @@
         "levermyr_stadion": "utledet"
       },
       "clubAffiliations": [
+        {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "jerv",
           "relation": "played_for",
