@@ -33,3 +33,11 @@ Utvid de valgte avsnittene ved behov; kartlegg prinsippene mot nåværende motor
 ### Restliste
 
 177/409 ID-er i eksisterende taktisk dekningsregister gjennomgått på delprinsippnivå. 232 står igjen i dette registeret; 0 gjennomgåtte avsnitt utenfor det. Maskinlesbar restliste per kapittel. Dette er avsnittsdekning, ikke motordekning eller full bokdekning. Klubbkapitler genereres fra klubbprofiler og må vurderes separat sammen med grunntekst, rollebeskrivelser, diagramnotater, 16 grunnprinsipper og umergede utvidelser. Originalmanuset Fotballdokumentet v1.pdf er lokalisert i brukerens filbibliotek, ikke gjennomgått systematisk. Ingen runtime- eller spillerdataendring.
+
+## Bolk 6 – spillerutvikling, psykologi, fotballskoler og spillerportretter
+
+87 nye delprinsipper fra 62 fagavsnitt; totalt 527/239. 239/409 av eksisterende avsnittsregister gjennomgått, 170 gjenstår. 27 nye eksplisitte avhengigheter til eksisterende prinsipper; disse viser faglige sammenhenger, ikke ferdig deduplisering. Skiller oppgavekohesjon fra sosial tilhørighet, prosessmål fra resultatmål, utforskning fra målrettet presisjonstrening, dokumenterte spillerferdigheter fra navnebaserte bonuser. Ingen nye spillerverdier, psykologiske diagnoser, fysiologiske målinger eller runtimeendringer. Ingen nye prinsipper oppgradert til mapped uten kodenær kontroll.
+
+### Avgrenset originalmanuskontroll
+
+Fotballdokumentet v1.pdf, versjon 1, 645658 byte, tilgjengelig i brukerens filbibliotek. Tekstuttrekk kontrollert i linje 4055–4119 og 785–811 (uttrekkets linjenummer, ikke sidetall). Første område bekrefter at lek og målrettet trening, Constraints-Led Approach, guided discovery, spillnær periodisering og perseptuell-kognitiv teknikk er temaer i manus. Andre område bekrefter mental disposisjon, blant annet å utvikle menneske/spiller, motivasjon, fokus, lytting, oppgaveforståelse, relativ suksess og forskjell på hard og maksimal innsats. Disposisjonen er ikke en ferdig metodebeskrivelse. Manusets statistiske påstander og litteraturhenvisninger er ikke uavhengig kontrollert; ingen skanningsfrekvens eller restitusjonsterskel overført til motoren. Dette er avgrenset tematisk bekreftelse, ikke en komplett originalmanusrevisjon eller bevis for at fagstoff har falt ut. V5 CI 48968353560 grønn; V6 må kontrolleres separat.

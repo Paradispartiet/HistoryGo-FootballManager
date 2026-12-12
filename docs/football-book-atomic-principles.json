@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.atomic-football-principles.v1",
   "baselineCommit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
-  "scope": "Løpende utvinning fra publiserte fagavsnitt (177); supplement til avsnittsregisteret og det redaksjonelle kapittelregisteret (#669–#672). Ikke uttømmende.",
+  "scope": "Løpende utvinning fra publiserte fagavsnitt (239); supplement til avsnittsregisteret og det redaksjonelle kapittelregisteret (#669–#672). Ikke uttømmende.",
   "statusDefinitions": {
     "extracted": "Faglig utledet; motorstatus ikke vurdert.",
     "mapped": "Eksisterende kode og gap kontrollert; ingen påstand om aktivering.",
@@ -2219,6 +2219,713 @@
       "principleIds": [
         "striker_pin_for_eight_run",
         "striker_turn_if_no_cover"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_pressure_practice",
+      "title": "Øvelse – beslutning under gradvis økende press",
+      "text": "Redaksjonelt eksempel: spill et retningsbestemt 4 mot 4-spill der laget skal spille seg gjennom en målport. Første runde spilles med vanlige regler. Andre runde får spillerne kortere tid til å starte på nytt etter balltap, slik at omstillingen blir mer krevende. Avtal på forhånd ett handlingssignal, for eksempel neste pasning eller sikre. Etter runden spør treneren hva som endret seg i oppmerksomhet og beslutning, og om signalet hjalp. Juster presset gradvis; unngå ydmykelse, straff og kunstig høy risiko. Dette er en ny øvelse inspirert av forskning om prestasjon under press, ikke et validert testopplegg.",
+      "source": "Faglig tillegg – Performance Under Pressure in Sport: A Position Statement from Exercise and Sports Science Australia (2026), https://pmc.ncbi.nlm.nih.gov/articles/PMC13457279/ | The effectiveness of pre-performance routines in sports: a meta-analysis (2021), https://doi.org/10.1080/1750984X.2021.1944271",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "pressure_progression_safe",
+        "pressure_signal_evaluation"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_reset_practice",
+      "title": "Øvelse – neste handling etter feil",
+      "text": "Redaksjonell øvelse i smålagsspill: ved balltap skal spilleren først registrere om gjenvinning er realistisk. Hvis ja, etabler press sammen med nærmeste medspillere; hvis nei, gjenopprett balanse. Medspillere bruker korte informative beskjeder fremfor skyldkommentarer. Treneren observerer responsen etter feil, ikke bare hvor ofte ballen vinnes tilbake. Etter økten velger hver spiller én situasjon der han kom raskt videre og én situasjon han vil løse annerledes. Ingen ekstra fysisk straff for feil. Øvelsen kombinerer manusets rekalibrering med prosessmål og kort indre dialog, og er et nytt pedagogisk opplegg.",
+      "source": "Faglig tillegg – The performance and psychological effects of goal setting in sport: a systematic review and meta-analysis (2022), https://doi.org/10.1080/1750984X.2022.2116723 | Hatzigeorgiadis mfl. (2011), Self-Talk and Sports Performance: A Meta-Analysis, https://doi.org/10.1177/1745691611413136",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "reset_practice_realistic_regain",
+        "reset_practice_response_not_result"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "play_practice",
+      "title": "Deliberate play og deliberate practice",
+      "text": "Manuset setter lekbasert læring, deliberate play, opp mot strukturert og målrettet trening, deliberate practice. Lek skal gi rom for kreativitet og intuisjon, mens målrettet trening arbeider med presisjon og spesifikke ferdigheter. Poenget er balansen: for mye drill kan hemme kreativitet, mens for lite struktur kan hindre progresjon. Jean Côté er nevnt i manusets fremstilling. Den konkrete litteraturhenvisningen er ikke kontrollert her, og det innføres ingen universell prosentfordeling mellom lek og struktur.",
+      "source": "Fotballdokumentet v1.pdf – 3.4 Pedagogiske modeller / 2.7 Trenerens dilemma",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "play_preserve_exploration",
+        "practice_target_precision"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "guided_discovery",
+      "title": "Guided discovery – spilleren finner løsningen",
+      "text": "Trenerens rolle er i manuset å legge til rette for læring fremfor å gi alle svarene. Guidet oppdagelse skal hjelpe spilleren til selv å gjenkjenne rom, press og muligheter i kamp. Trenere står samtidig i et dilemma mellom kreativitet og kollektiv struktur: et overdrevent fokus på drill og riktige løsninger kan gjøre unge spillere redde for å ta sjanser, mens for mye frihet uten rammer kan svekke utvikling av presisjon. Bevar derfor begge hensynene når treneren velger øvelse og veiledning.",
+      "source": "Fotballdokumentet v1.pdf – 3.4 Pedagogiske modeller / 2.7 Trenerens dilemma",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "guided_question_not_answer",
+        "guided_freedom_structure"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_reset",
+      "title": "Mental omstilling – ikke dvele ved feil",
+      "text": "Manusets omstillingsdel knytter mental reaksjon til en konkret arbeidsoppgave. Når motstanderen vinner ballen, må laget rekalibrere tankegangen og undersøke om ballen kan gjenvinnes. Spillerne skal ikke dvele ved feil; særlig spilleren som mistet ballen skal arbeide for å vinne den tilbake eller komme på rett side. Dette henger sammen med den kollektive gjenvinningsavtalen. Ved kommunikasjon skal medspilleren ikke skjelles ut for en feilpasning han allerede kjenner til; skap heller alternativer og hjelp når han kan bruke beskjeden.",
+      "source": "Fotballdokumentet v1.pdf – 2. Defensivt – Omstilling / Gjenvinning, linje 1620–1657 / Kommunikasjon, linje 3675–3682",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "error_next_duty"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_match_climate",
+      "title": "Stress, ro og kampklima",
+      "text": "Kommunikasjonsdelen foreslår å trene på ro rett etter scoring imot, og mer engasjert kommunikasjon dersom laget leder 2–0 og blir selvtilfreds. Ikke stress spilleren som er i trøbbel; skap alternativer. Manusets 4-mot-2-kontring krever fart kombinert med ro til å slå riktig pasning. Dette er konkrete situasjonseksempler på å tilpasse intensitet og kommunikasjon, ikke en fast regel om hvordan alle spillere reagerer på stillingen. En egen stressmestrings- eller nerveøvelse er ennå ikke gjenfunnet.",
+      "source": "Fotballdokumentet v1.pdf – Kommunikasjon, linje 3661–3682 / Kontringsmønstre – 4-mot-2 / 7. Det mentale aspektet",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "climate_response_context",
+        "speed_with_composure"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_arousal",
+      "title": "Nerver, stress og spenningsregulering",
+      "text": "Nervøsitet før kamp kan merkes som kroppslig aktivering, uro eller tanker om konsekvenser. Litt aktivering kan oppleves som energi, mens sterk uro kan trekke oppmerksomheten bort fra oppgaven. Det finnes ikke ett optimalt spenningsnivå for alle. Forbered konkrete første arbeidsoppgaver og la spilleren finne en enkel rutine: registrer spenningen, pust rolig uten å tvinge pusten, rett oppmerksomheten mot neste oppgave. En spiller trenger kanskje ro, en annen trenger mer aktivering. Øv i trening før bruk i kamp. Ved vedvarende psykiske plager, sterk prestasjonsangst eller problemer utenfor idretten bør treneren støtte kontakt med kvalifisert fagperson, ikke forsøke å behandle spilleren selv.",
+      "source": "Faglig tillegg – Olympiatoppen – Idrettspsykologi, tjenester og fagområder, https://olympiatoppen.no/fagomrader/idrettspsykologi/tjenester/ | The effectiveness of pre-performance routines in sports: a meta-analysis (2021), https://doi.org/10.1080/1750984X.2021.1944271 | Performance Under Pressure in Sport: A Position Statement from Exercise and Sports Science Australia (2026), https://pmc.ncbi.nlm.nih.gov/articles/PMC13457279/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "arousal_individual_routine"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_preparation",
+      "title": "Kampforberedelse – rutine før første aksjon",
+      "text": "En førprestasjonsrutine er en gjenkjennelig rekkefølge av handlinger og oppmerksomhetssignaler før en oppgave. I fotball kan en rutine før avspark være å sjekke egen rolle, lokalisere støtte og avtale første pressignal. Før en dødball kan spilleren registrere plassering, velge målområde og bruke ett kjent oppgaveord. Rutinen må kunne tilpasses nye signaler og skal ikke bli en rigid overtro. Øv på rutinen under vanlige betingelser og deretter med gradvis økt, realistisk press. En meta-analyse støtter bruk av slike rutiner i idrett; det konkrete fotballeksemplet er en redaksjonell variant, ikke en dokumentert optimal rutine.",
+      "source": "Faglig tillegg – The effectiveness of pre-performance routines in sports: a meta-analysis (2021), https://doi.org/10.1080/1750984X.2021.1944271 | Performance Under Pressure in Sport: A Position Statement from Exercise and Sports Science Australia (2026), https://pmc.ncbi.nlm.nih.gov/articles/PMC13457279/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "pre_action_role_cue",
+        "practice_routine_realistic_pressure"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_effort",
+      "title": "Å prøve hardt og å prøve maksimalt – hensiktsmessig innsats",
+      "text": "Manusets skille mellom hard og maksimal innsats kan utdypes ved å skille fysisk intensitet fra kvaliteten på oppgaveløsningen. Å sprinte maksimalt uten sikring kan bryte lagets balanse; å holde posisjon eller vente med press kan være den riktige krevende handlingen. I hurtighetstrening kan maksimal fart være målet, mens teknisk læring og restitusjon krever andre belastninger. Avtal hvilken innsats oppgaven krever, og vurder den etter gjennomføring, ikke bare hvor sliten spilleren blir. Som trener: spør om tretthet, usikkerhet eller uklar oppgave før du konkluderer med lav vilje. Dette er en fotballfaglig konkretisering av disposisjonen, ikke et sitat eller en ny måling av mentalitet.",
+      "source": "Faglig tillegg – Mental Well-Being or Ill-Being through Coaching in Adult Grassroots Sport (2021), https://pubmed.ncbi.nlm.nih.gov/34204539/ | Autonomy support in sport and exercise settings: a systematic review and meta-analysis (2022), https://doi.org/10.1080/1750984X.2022.2031252",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "effort_task_not_intensity",
+        "effort_inquire_before_judgment"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_reflection",
+      "title": "Mentalt treningsarbeid – plan, gjennomføring og refleksjon",
+      "text": "Bruk en enkel samtale før og etter treningsøkten. Før: spilleren velger én konkret handling å arbeide med og ett signal som minner om den. Under: treneren observerer situasjoner der handlingen var mulig, også når utfallet ble mislykket. Etter: spilleren forklarer hva han registrerte, hva som fungerte og hvilken justering han vil prøve neste gang. Eksempel: en back ønsker å bli tryggere ved presset mottak. Vurder orientering, kroppsstilling og valg av støtte, ikke bare om laget beholdt ballen. Dette redaksjonelle verktøyet bygger på prosessmål og autonomistøtte; det er ikke en standardisert psykologisk test.",
+      "source": "Faglig tillegg – The what, why, and how of goal setting: a review of the goal-setting process in applied sport psychology practice (2023), https://doi.org/10.1080/10413200.2023.2185699 | The performance and psychological effects of goal setting in sport: a systematic review and meta-analysis (2022), https://doi.org/10.1080/1750984X.2022.2116723 | Autonomy support in sport and exercise settings: a systematic review and meta-analysis (2022), https://doi.org/10.1080/1750984X.2022.2031252",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "reflection_before_during_after",
+        "reflection_opportunity_denominator"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "onenote_ball_path",
+      "title": "Ballens bane og oppmerksomhet på treffpunkt",
+      "text": "Et kort trenernotat oppfordrer spilleren til å la ballen gjøre arbeidet og ikke alltid dempe den, men følge ballens bane. Et annet ber spilleren registrere treffpunktet på ballen ved mellomlange pasninger. Sammen gir de en konkret oppmerksomhetsoppgave ved trening av mottak og pasning. Her beholdes notatene som trenerens observasjonspunkter, ikke som krav om at ballen alltid skal få løpe videre. Valget mellom demping og å følge ballbanen må avhenge av neste handling.",
+      "source": "OneNote – Fotballnotater (Den 16.05.2026).one, råuttrekk 0x00004b2c og 0x0000573c",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "receive_follow_or_cushion",
+        "ball_contact_point_observation"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "onenote_free_play",
+      "title": "Fritt spill, arbeidsoppgaver og kreativ utfoldelse",
+      "text": "Trenernotatene kombinerer tydelige arbeidsoppgaver med fri utfoldelse. De fremhever kreativitet, skudd og kantspillernes én-mot-én-muligheter i siste tredel, og sier at fritt spill kan avgrenses når spillerne ikke lenger mestrer oppgaven. Dette er en treneridé om forholdet mellom frihet og veiledning. I gjennomføringen bør det avklares hva spillerne skal løse selv, og når treneren skal gripe inn for å gjøre oppgaven forståelig. Ingen fast terskel for å avbryte fritt spill er angitt i notatene.",
+      "source": "OneNote – Fotballnotater (Den 16.05.2026).one, råuttrekk 0x000f9a40, 0x000fa3a8 og 0x00102580",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "free_play_defined_problem",
+        "free_play_intervene_on_understanding"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "method_comparison",
+      "title": "Fem metodiske perspektiver – fra spillidé til samhandling",
+      "text": "Frade, Seirul·lo, Verheijen, Eggen og Dreier gir ulike innganger til treningsarbeidet. En pedagogisk sammenligning kan begynne med én situasjon: laget mister ballen når en indreløper har gått frem. Frades perspektiv gir et spørsmål om hvordan øvelsen uttrykker lagets spillidé; Seirul·los om hvordan rammene fremhever problemet i en representativ situasjon; Verheijens om spillerne kan gjenta handlingene med ønsket kvalitet; Eggens om hvem som gjør medspillernes oppgaver lettere; og Dreiers om individuelle valg og relasjonelle ferdigheter. Dette er bokas redaksjonelle sammenstilling, ikke et felles program utviklet av de fem. Modellene brukes som spørsmål for treneren, ikke som gjensidig utelukkende doktriner eller automatiske prestasjonsbonuser.",
+      "source": "Faglig tillegg – redaksjonell sammenstilling av de fem kildebelagte metodeavsnittene; OneNote-disposisjonen 0x000089ac og 0x001a3590",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "method_comparison_shared_problem"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "early_specialization",
+      "title": "Tidlig spesialisering og press på unge spillere",
+      "text": "Manusets kritiske perspektiv er at ensidig spesialisering i barneårene kan gi kortsiktig teknisk fremgang, men også risiko for skader, utbrenthet og tapt idrettsglede. Det advarer mot at forventninger fra foreldre, akademier og resultatkrav kan fortrenge allsidighet, lek, taktisk forståelse og psykososial trivsel. Dette gjengis som manusets faglige bekymring, ikke som en individuell diagnose eller et fast program for barneidrett. Kildens henvisninger til Côté og NFF er ikke særskilt verifisert her.",
+      "source": "Fotballdokumentet v1.pdf – 2.7 Tidlig spesialisering og press på unge spillere",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "youth_varied_development"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "learning_environment",
+      "title": "Habitus og læringsmiljø – teknikkens sosiale rammer",
+      "text": "Manuset bruker Bourdieus habitus som begrep for kroppsliggjort erfaring og fremhever hvordan miljø og oppvekst former teknikk. Det stiller uorganisert lek og futsal på små flater opp mot systematisk akademi- og klubbtrening, med ulike muligheter for improvisasjon, presisjon og kollektive mønstre. Samtidig fremheves ulik tilgang til baner, utstyr og trenerkompetanse, også for barn som ikke har råd til ekstra økter. Disse eksemplene beskriver manusets sosiologiske perspektiv; de skal ikke brukes som nasjonale stereotypier eller som automatiske spillerverdier.",
+      "source": "Fotballdokumentet v1.pdf – 2.7 Sosiale og økonomiske skjevheter / 3.4 Sosiologi – Kulturelle læringsmiljøer",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "environment_affordances_not_nationality",
+        "access_barriers_training"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "neuromuscular_control",
+      "title": "Nevromuskulær kontroll – muskler, sanser og kognisjon",
+      "text": "Manuset beskriver teknikk som mer enn bevegelse: den bygger på samordning av muskler, sanser og kognisjon. Presisjon knyttes til repetisjon i realistisk tempo og under press. Spilleren må både oppfatte situasjonen, tolke den og utføre handlingen. I mottak betyr dette at en teknisk god førsteberøring må knyttes til orientering og den neste mulige handlingen. Manuset gir ikke et separat nevromuskulært treningsprogram, konkrete doser eller fysiologiske målemetoder. De oppgitte forskningshenvisningene er ikke kontrollert uavhengig her.",
+      "source": "Fotballdokumentet v1.pdf – 3.4 Sportsvitenskapelige perspektiver / Nevromuskulær forskning",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "perceive_interpret_execute",
+        "realistic_repetition_speed"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "balance_proprioception",
+      "title": "Balanse, holdning og propriosepsjon",
+      "text": "I fysiologidisposisjonen er balanse knyttet til mage, holdning, proprioception, skadeforebygging og et planlagt George Best-eksempel. Propriosepsjon er også navngitt i sportsvitenskapens disposisjon. I de bevarte teknikkdelene beskrives balanse blant annet ved dribling, pasning og skudd, og lavt tyngdepunkt ved vending under press. Dette viser hvor balanse inngår i manusets praktiske fotballstoff. Den utførlige teorien om propriosepsjon og det nevnte spillereksemplet er ikke gjenfunnet i den tilgjengelige teksten. De er derfor registrert som uavklarte, ikke rekonstruert med antakelser.",
+      "source": "Fotballdokumentet v1.pdf – 6. Fysiologi – Balanse / Sportsvitenskap og fysiologi / 3.1 Individuelle angrepsferdigheter",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "balance_theory_gap"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "confidence_finishing",
+      "title": "Selvtillit og besluttsomhet ved avslutning",
+      "text": "Avslutningsdelen gir konkrete mentale råd: ha selvtillit, aksepter bom, stol på egne ferdigheter og ha mot til å prøve igjen. Vær besluttsom i avslutningen, men behold roen: se opp, velg plass og utfør skuddet rolig og riktig. Originalmanuset har to overlappende lister over mentale faktorer; den mest utfyllende er brukt her uten å miste poenget om besluttsomhet og ro. Dette er manusets fotballfaglige instrukser til avslutteren, ikke generelle psykologiske diagnoser eller målbare effekter.",
+      "source": "Fotballdokumentet v1.pdf – 3.1.2 Angrepsavslutning – Mentale faktorer, linje 2222–2228 og 2487–2495",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "finish_confidence_decision_calm"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_images",
+      "title": "Mentale bilder, fokus og spilleforståelse",
+      "text": "I orienteringsdelen beskriver manuset å danne et bilde av banen ved å veksle mellom blikk på ball og omgivelser. Lag deg bilder i hodet av hva som kommer til å skje, og forsøk å vite hvor ballen skal før mottak. Registrer hvor medspillerne er, hvor de kommer fra og hvor de er på vei. Aktiv registrering betyr å tenke over det man ser, ikke bare å se. Dette er manusets konkrete kobling mellom mentale bilder, fokus og handling i spillet; den separate disposisjonens øvrige mentale treningsmetoder er ikke beskrevet.",
+      "source": "Fotballdokumentet v1.pdf – 3.2 Persepsjon / Orientering, linje 2537–2570",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "mental_map_moving_teammates",
+        "active_registration_not_glance"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_motivation",
+      "title": "Motivasjon – autonomi, kompetanse og tilhørighet",
+      "text": "Skill mellom å spille fordi man selv ønsker å utvikle seg, og å spille hovedsakelig for å unngå kritikk eller oppnå belønning. Selvbestemmelsesteori fremhever autonomi, kompetanse og tilhørighet. En autonomistøttende trener kan forklare hvorfor en oppgave er viktig, gi reelle valg innenfor lagets rammer og invitere spilleren til å vurdere egen utvikling. En ving som strever med dribling kan velge mellom å trene mottak i fart og finte etter forsvarerens kroppsstilling, med et tydelig læringsmål. Det betyr ikke at alle taktiske beslutninger skal overlates til spilleren. Forskningen viser sammenhenger mellom autonomistøtte og motivasjon, ikke garanti for at en bestemt beskjed virker for alle.",
+      "source": "Faglig tillegg – Autonomy support in sport and exercise settings: a systematic review and meta-analysis (2022), https://doi.org/10.1080/1750984X.2022.2031252 | Mental Well-Being or Ill-Being through Coaching in Adult Grassroots Sport (2021), https://pubmed.ncbi.nlm.nih.gov/34204539/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "autonomy_with_team_constraints",
+        "motivation_task_feedback"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_relative_success",
+      "title": "Målsetting og relativ suksess – resultat, prestasjon og prosess",
+      "text": "Skille mellom resultatmål (vinne kampen), prestasjonsmål (forbedre en egen prestasjon) og prosessmål (gjennomføre en bestemt handling). Resultatet avhenger også av motstanderen. Et prosessmål for en sekser kan være å sjekke bakre skulder før mottak og velge en støttepasning når fremoverrommet er stengt. Relativ suksess forstås her redaksjonelt som fremgang vurdert mot eget utgangspunkt og oppgave, ikke bare andres resultater. Avtal ett observerbart mål, se på representative situasjoner, og juster etter samtale med spilleren. Forskning på målsetting gir støtte til prosessmål, men mål må tilpasses person og kontekst. Dette er ikke en rekonstruksjon av Lampards målsettingsmetode.",
+      "source": "Faglig tillegg – The performance and psychological effects of goal setting in sport: a systematic review and meta-analysis (2022), https://doi.org/10.1080/1750984X.2022.2116723 | The what, why, and how of goal setting: a review of the goal-setting process in applied sport psychology practice (2023), https://doi.org/10.1080/10413200.2023.2185699",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "goals_result_performance_process",
+        "relative_success_representative_cases"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_self_efficacy",
+      "title": "Selvtillit, mestringstro og formsvikt",
+      "text": "Selvtillit kan være generell, mens mestringstro er mer knyttet til forventningen om å kunne løse en bestemt oppgave. En stopper kan være trygg i luftdueller og samtidig usikker på oppspill under høyt press. Ved formsvikt: identifiser hva som faktisk er vanskelig. Gjør oppgaven avgrenset og realistisk, og bygg gradvis opp igjen kravene. For eksempel kan en stopper først trene åpnet kropp og støttepasning med oversikt, deretter med aktivt press og til sist med fremoveralternativ. Gi konkret tilbakemelding på handlingen, ikke en merkelapp på personen. Dette er en faglig utdyping av manusets tema om enkelhet og å finne sitt nivå, ikke en gjengivelse av Okwonga.",
+      "source": "Faglig tillegg – The performance and psychological effects of goal setting in sport: a systematic review and meta-analysis (2022), https://doi.org/10.1080/1750984X.2022.2116723 | Mental Well-Being or Ill-Being through Coaching in Adult Grassroots Sport (2021), https://pubmed.ncbi.nlm.nih.gov/34204539/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "efficacy_specific_task",
+        "form_reset_simple_then_pressure"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_imagery_practice",
+      "title": "Visualisering – øv på situasjonen, ikke bare suksessen",
+      "text": "Mental forestilling kan supplere fysisk trening. Ta utgangspunkt i en konkret fotballsituasjon: du står som sekser med en motspiller i ryggen, ser over skulderen, oppfatter en fri back og velger pasning. Forestill deg synsinntrykk, tempo, kroppsstilling og alternative utfall. Gjenta også en situasjon der første alternativ er stengt, slik at øvelsen omfatter tilpasning fremfor bare en perfekt sekvens. Bruk en kort forestillingsøvelse før en fysisk repetisjon og sammenlign hva du forventet med hva du faktisk registrerte. Forskningen på mental forestilling er lovende, men varierende; den erstatter ikke representativ kamptrening og gir ingen garantert prestasjonsøkning.",
+      "source": "Faglig tillegg – The Effects of Imagery Practice on Athletes' Performance: A Multilevel Meta-Analysis with Systematic Review (2025), https://pubmed.ncbi.nlm.nih.gov/40426460/ | Effects of Psychological Interventions to Enhance Athletic Performance: A Systematic Review and Meta-Analysis, https://pubmed.ncbi.nlm.nih.gov/37812334/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "imagery_include_failed_option",
+        "imagery_compare_real_action"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_attention",
+      "title": "Konsentrasjon og oppmerksomhet – skifte mellom oversikt og handling",
+      "text": "En fotballspiller må veksle mellom bred oppmerksomhet mot rom og medspillere og smalere oppmerksomhet ved utførelse. Under oppbygging trenger stopperen oversikt over press og mulige pasningslinjer; i pasningsøyeblikket må han også kontrollere selve balltreffet. Et kort oppgaveord kan hjelpe når tankene flyttes til resultat eller siste feil, eksempelvis se rom eller neste handling. I en spilløvelse kan treneren stoppe spillet etter et mottak og spørre hvilken informasjon spilleren hadde før ballen kom. Vurder faktisk registrering og valg, ikke bare hvor ofte hodet beveges. Oppgaveord og øvelsen er redaksjonelle anvendelser av oppmerksomhets- og rutineprinsipper.",
+      "source": "Faglig tillegg – The effectiveness of pre-performance routines in sports: a meta-analysis (2021), https://doi.org/10.1080/1750984X.2021.1944271 | Performance Under Pressure in Sport: A Position Statement from Exercise and Sports Science Australia (2026), https://pmc.ncbi.nlm.nih.gov/articles/PMC13457279/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "attention_broad_to_narrow",
+        "attention_check_information"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_self_talk",
+      "title": "Indre dialog – korte signaler som støtter neste handling",
+      "text": "Indre dialog kan være instruksjonsorientert, som åpen kropp eller se opp, eller motiverende, som neste aksjon. Treneren kan hjelpe spilleren med å finne ett ord som er forståelig og relevant for situasjonen. En spiss som nettopp har bommet kan velge neste løp fremfor å gjenta en vurdering av egen verdi. Et signal skal støtte handling, ikke kreve at spilleren undertrykker alle ubehagelige tanker. Tren det først i en vanlig øvelse, deretter under realistisk tidspress. Forskning på self-talk viser mulige prestasjonsfordeler, men effekten varierer med oppgave og gjennomføring.",
+      "source": "Faglig tillegg – Hatzigeorgiadis mfl. (2011), Self-Talk and Sports Performance: A Meta-Analysis, https://doi.org/10.1177/1745691611413136 | Effects of Psychological Interventions to Enhance Athletic Performance: A Systematic Review and Meta-Analysis, https://pubmed.ncbi.nlm.nih.gov/37812334/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "self_talk_task_word"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_team_cohesion",
+      "title": "Lagånd – oppgavekohesjon og sosial kohesjon",
+      "text": "Lagånd har både en oppgaveside og en sosial side. Oppgavekohesjon handler om at spillerne samler seg om felles mål og arbeidsoppgaver, mens sosial kohesjon gjelder tilhørighet og relasjoner i gruppen. Et lag kan ha godt vennskap uten samordnet press, eller løse taktiske oppgaver uten at alle opplever seg inkludert. Tren derfor konkrete felles handlinger og skap et miljø der spillere blir hørt. Etter et brutt press kan laget sammen forklare hvem som skulle støte, sikre og dekke neste pasning, uten å gjøre én spiller til syndebukk. Forskning på lagbygging støtter arbeid med kohesjon, men det kan ikke reduseres til én bonus eller ett tall.",
+      "source": "Faglig tillegg – Analyzing the impact of team-building interventions on team cohesion in sports teams: a meta-analysis study (2024), https://pubmed.ncbi.nlm.nih.gov/38558775/ | Mental Well-Being or Ill-Being through Coaching in Adult Grassroots Sport (2021), https://pubmed.ncbi.nlm.nih.gov/34204539/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "cohesion_social_vs_task",
+        "cohesion_joint_failure_review"
+      ]
+    },
+    {
+      "path": "src/football-book-training.js",
+      "id": "mental_winning",
+      "title": "Vinnermentalitet – konkurranse, ansvar og lagets verdier",
+      "text": "Vinnermentalitet kan i praksis bety å tåle motgang, ta ansvar for neste handling, arbeide for laget og respektere avtalte oppgaver. Det er ikke det samme som å kjefte høyest eller overse smerte, regler og medspillere. Etter baklengsmål kan kapteinen samle laget om én konkret oppgave, for eksempel å gjenopprette avstander og vente på et avtalt pressignal. Når laget leder, kan det fortsatt kreves konsentrasjon og presisjon fremfor risikofylt jakt på et nytt mål. Dette er en normativ fotballfaglig utdyping av manusets vinnermentalitet, lagånd og tilstedeværelse, ikke en rekonstruksjon av Herrera-sitatet eller en psykologisk karakteristikk av navngitte spillere.",
+      "source": "Faglig tillegg – Mental Well-Being or Ill-Being through Coaching in Adult Grassroots Sport (2021), https://pubmed.ncbi.nlm.nih.gov/34204539/ | Analyzing the impact of team-building interventions on team cohesion in sports teams: a meta-analysis study (2024), https://pubmed.ncbi.nlm.nih.gov/38558775/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "winning_next_responsibility"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "history_collective_cognition",
+      "title": "Fra individuell briljans til kollektiv intelligens",
+      "text": "Manuset fremhever at spillere må tolke medspillernes intensjoner, overvåke motstanderen og samordne rollebytter, pasninger og press. Teknikk, hukommelse, sansing og reaksjon knyttes til rytme, timing og rom. Taktiske systemer stiller krav til teknikk, men gjør også ferdighetene mer anvendelige når medspillerne skaper alternativer. Dette er manusets samlende tese, ikke en påstand om at tidligere spillere manglet spilleforståelse eller at historien har én entydig utviklingsretning.",
+      "source": "Fotballdokumentet v1.pdf – Sportsvitenskap og fysiologi – Kognitive ferdigheter og psykologiske krav",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "collective_read_intentions",
+        "structure_makes_skill_usable"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "portrait_cruyff_michels",
+      "title": "Cruyff og Michels – spiller og trener i samme taktiske tradisjon",
+      "text": "Originalmanuset beskriver Cruyff som symbol på rolleflyt, oversikt og rytme. UEFA dokumenterer Michels' trenerarbeid og Cruyffs sentrale rolle i Ajax' totalfotball. Den praktiske lærdommen er å se hvordan laget overtar et rom som en spiller forlater; en spiller kan bryte forventet posisjon uten at hele organiseringen bryter sammen. Det er forskjell på Michels' arbeid som trener og Cruyffs senere trenerarv. Manusets uverifiserte personanekdoter er ikke tatt inn som biografiske fakta.",
+      "source": "Fotballdokumentet v1.pdf – Del I – Cruyff og totalfotballen; UEFA, https://www.uefa.com/uefachampionsleague/news/0253-0d7ff54908f6-5927d0a16600-1000--the-greatest-teams-of-all-time-ajax-1971-73/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "total_role_break_with_replacement"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "history_catenaccio",
+      "title": "Catenaccio – kontroll og kontring",
+      "text": "Manuset bruker Herreras Inter som eksempel på stram organisering kombinert med raske kontringer. UEFA beskriver hvordan laget utnyttet tekniske midtbanespillere og hurtige angripere i overgang. Sikring kan forberede en presis offensiv overgang; forsvar er ikke nødvendigvis passivitet. Dette viderefører bokas skille mellom libero- og markeringsstrukturen i catenaccio og en moderne lav soneblokk. Kilden gir ikke grunnlag for bestemte oppspillsruter eller kvantitative kampverdier.",
+      "source": "Fotballdokumentet v1.pdf – Del I – Italiensk catenaccio og sweeper-logikken; UEFA, https://www.uefa.com/uefachampionsleague/news/0231-0e94dd0ff999-827e03392bff-1000--in-profile-helenio-herrera/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "catenaccio_cover_prepares_attack"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "portrait_herrera",
+      "title": "Helenio Herrera – organisering og overgang",
+      "text": "Originalmanuset fremhever Herreras Inter som eksempel på defensiv struktur og raske kontringer. Den faglige analysen bør undersøke hvordan markering og en fri sikringsspiller henger sammen med muligheten til å starte angrep etter ballvinning. Herrera er allerede plassert i bokas catenaccio-kapittel; dette portrettet presiserer trenerens funksjon som case, ikke en påstand om at han oppfant alle prinsippene. Manusets planlagte sitat om vinnermentalitet er ikke dokumentert i den bevarte teksten.",
+      "source": "Fotballdokumentet v1.pdf – Del I – Italiensk catenaccio / 7. Det mentale aspektet",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "libero_cover_and_outlet"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "portrait_mourinho",
+      "title": "José Mourinho – kampbilde, risiko og overgang",
+      "text": "Manuset navngir Mourinho ved kontroll og kontring. UEFA dokumenterer to forskjellige kampbilder fra Inters semifinale mot Barcelona i 2010: hjemmeseier 3–1 og et 0–1-tap på bortebane etter utvisning, som likevel ga avansement. Det første oppgjøret viser at organisering kan kombineres med offensiv overgang; det andre viser hvordan kampstilling, samlet resultat og numerisk undertall kan endre risikovalget. Undersøk hvilke rom laget beskytter, hvilken støtte det har ved ballvinning og når det er mulig å true bakrom. En moderne defensiv blokk er ikke automatisk historisk catenaccio. Caset begrunner ikke en fast defensiv spillestil for alle Mourinhos lag.",
+      "source": "Faglig tillegg – UEFA, https://www.uefa.com/uefachampionsleague/news/01e4-0e745dd6d8b8-559388d26824-1000--impressive-inter-leave-barca-on-the-ropes/ ; https://www.uefa.com/uefachampionsleague/news/01e4-0e746dee4629-e22f0b2f81cf-1000--barcelona-dethroned-by-resilient-inter/; navn og tema fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "aggregate_score_underload_risk"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "history_intensity",
+      "title": "Moderne fotball – teknikk under press",
+      "text": "Originalmanuset knytter Klopps lag til umiddelbar gjenvinning og intensitet. Mottak, pasninger, vendinger og orientering må fungere i fart og trange rom. FIFA Training Centre beskriver gjenvinningspress som en mulighet til å starte et nytt angrep før motstanderen organiserer seg. Støtteavstand og restforsvar før balltap påvirker om gjenvinning er realistisk. Dette innebærer ikke at Klopp oppfant gjenvinningspress eller at det alltid er riktig. Stormpress og selektivt press står som fordypningstemaer i manusets disposisjon.",
+      "source": "Fotballdokumentet v1.pdf – Del V – Moderne krav / Klopp og gegenpressing; FIFA Training Centre, https://www.fifatrainingcentre.com/en/practice/elite-sessions/transition-to-defending/counter-pressing.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "intensity_technical_quality",
+        "counterpress_pre_loss_support"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "portrait_klopp",
+      "title": "Jürgen Klopp – kollektiv gjenvinning og teknikk under press",
+      "text": "Originalmanuset knytter Klopp til Borussia Dortmund og Liverpool og beskriver koordinert press umiddelbart etter balltap. Det understreker at pasning, mottak og orientering må fungere i fart og under motstand. Trenercaset brukes til å undersøke nærmeste spilleres press og resten av lagets dekning, ikke til å gi én trener æren for å oppfinne gjenvinningspress. Ralf Rangnick og Thomas Tuchel er navngitt som planlagte fordypninger, men kilden gir ikke tilsvarende utførlige portretter av dem.",
+      "source": "Fotballdokumentet v1.pdf – Del V – Klopp og gegenpressing / Moderne mestre, linje 4557–4623",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "counterpress_near_far_coordination"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "portrait_rangnick",
+      "title": "Ralf Rangnick – kollektiv intensitet og høyt press",
+      "text": "Originaldisposisjonen plasserer Rangnick som en moderne trenerarkitekt knyttet til presskolen. UEFA omtaler hans betydning for gegenpressing og fremhever Østerrikes effektive høye press i gruppespillet i EM 2024. Høyt press mot etablert oppbygging må skilles fra umiddelbar gjenvinning etter eget balltap. Begge forutsetter at spillere nær ballen og spillere lenger unna samordner sine arbeidsoppgaver. Observer hvem som setter press, hvilke pasningsalternativer som dekkes og hvordan laget beskytter rom bak presset. Ved manglende sikring kan en lavere utgangsposisjon være mer hensiktsmessig. Det innføres ingen fast tidsgrense eller pressverdi knyttet til Rangnick.",
+      "source": "Faglig tillegg – UEFA, https://www.uefa.com/uefaeuro/history/news/028d-1b058a1a388d-5665645fc203-1000--uefa-euro-2024-meet-the-24-teams/ ; https://www.uefa.com/uefaeuro/history/news/028e-1b3f9d965e00-3ec1a6f8adb9-1000--euro-2024-group-stage-uefa-technical-observers-tactical-r/; navn og tema fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "high_press_vs_counterpress",
+        "press_lower_when_cover_missing"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "onenote_selective_press",
+      "title": "Stormpress og selektivt press – når presset selv åpner rom",
+      "text": "I den utvidede teoriteksten argumenteres det mot ukritisk stormpress: flere spillere som går samtidig kan både stenge og åpne rom. Den fremhever feiltouch, bakoverpasning og feilvendt ballfører som signaler for selektivt press. Den beskriver også hvordan en motstander kan utnytte rom som oppstår når flere forlater sine posisjoner. Dette er manusets kritiske perspektiv på systemfotball, ikke dokumentasjon av at alle navngitte historiske lag alltid presset selektivt. Bruk perspektivet sammen med bokas eksisterende regler for press, sikring og gjenvinning.",
+      "source": "OneNote – Fotballteori (Den 12.06.2026).one, råuttrekk 0x00067614, 0x00073bd4 og 0x000751cc",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "selective_press_vacated_space"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "history_cruyff_barca",
+      "title": "Fra Cruyff til Barcelona – kontinuitet og endring",
+      "text": "Manuset fører en linje fra nederlandsk totalfotball til Barcelonas posisjonsspill. Cruyffs trenerarbeid er viktig, men påstanden om at han etablerte La Masia er korrigert: Barcelonas egen historie dokumenterer at spillerboligen åpnet i 1979, før han ble trener. Taktisk kontinuitet handler om orientering, rom, pasningsvinkler og kollektiv bevegelse. Totalfotball, tiki-taka og juego de posición er ikke identiske, og klubbens institusjonelle historie må skilles fra trenernes bidrag.",
+      "source": "Fotballdokumentet v1.pdf – Del I – Cruyff og totalfotballen / Del II – Totalfotball og moderne kollektivitet; FC Barcelona, https://www.fcbarcelona.com/en/news/1457129/la-masia-is-40-years-old/amp",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "schools_distinct_shared_mechanisms"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "history_keeper",
+      "title": "Positional play 2.0 – keeper som aktivt oppspillsledd",
+      "text": "Manuset fremhever keeperens pasningsferdighet, orientering og evne til å åpne rom bak press, med Ederson som eksempel. FIFA Training Centre beskriver moderne keeperstøtte, mottak og pasninger gjennom press. Positional play 2.0 beholdes som manusets analytiske betegnelse. Påstanden om at Guardiola først integrerte keeperen i oppbyggingen tas ikke videre: FIFA beskriver eksempelvis Ungarns Gyula Grosics som en tidligere nyskapende ballspillende keeper.",
+      "source": "Fotballdokumentet v1.pdf – Del V – Guardiola og positional play 2.0; FIFA Training Centre, https://www.fifatrainingcentre.com/en/practice/elite-sessions/goalkeeper/goalkeepersbuildup.php ; FIFA, https://www.fifa.com/en/articles/gyula-grosics-hungary-goalkeeping-legacy",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "keeper_break_press_orientation"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "portrait_guardiola_ederson",
+      "title": "Guardiola og Ederson – romkontroll med elleve spillere",
+      "text": "Manuset bruker Guardiolas posisjonsspill og Ederson som eksempel på keeperens rolle i pasningsstrukturen. Manchester City beskriver keeperens evne til å starte angrep både kort og langt. Fotballfaglig kan keeperens involvering gi en ekstra pasningsmulighet og tvinge motstanderen til å velge hvilke rom den skal dekke. Det betyr ikke at oppbygging alltid må være kort. Manuset omtaler dette som positional play 2.0; uttrykket beholdes som manusets egen analytiske betegnelse. Ingen nye spillerverdier eller faste oppspill utledes av trenercaset.",
+      "source": "Fotballdokumentet v1.pdf – Del V – Guardiola og positional play 2.0, linje 4591–4617; Manchester City, https://www.mancity.com/news/mens/ederson-fulham-preview-premier-league-63863644",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "keeper_forces_press_choice"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "onenote_structure_break",
+      "title": "Systemkritikk – når den skapende spilleren bryter mønsteret",
+      "text": "Den utvidede OneNote-teksten utdyper spenningen mellom en kollektiv pasningsstruktur og den kreative midtbanespilleren. Den argumenterer for at spilleren må kunne se når et mønster bør brytes, og fremhever stopp i rytmen, vending inn i press og uventede handlinger. Manusets vurderinger av konkrete treneres begrensning av kreativiteten er fortolkninger, ikke selvstendig dokumenterte årsakspåstander. Faglig beholdes dilemmaet: en struktur skaper forutsigbare støttepunkter, samtidig som spilleren kan oppdage en bedre løsning enn den avtalte. Det er ingen ny instruks om å avvike fra lagets plan i alle situasjoner.",
+      "source": "OneNote – Fotballteori (Den 12.06.2026).one, råuttrekk 0x00067d24, 0x000683fc, 0x000754d4 og 0x00075c94",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "creative_break_when_better",
+        "structure_break_preserve_support"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "onenote_rhythm_space",
+      "title": "Rom og rytme – kontroll gjennom skiftende tempo",
+      "text": "En kort teoriblokk kontrasterer totalfotballens fleksible rom med moderne fotballs rytmiske rom, der tempo må varieres og ikke bare strukturen kontrolleres. Dette er manusets analytiske bilde, ikke en uttømmende historisk forskjell mellom epokene. Det gir et spørsmål til kampobservasjonen: når bør ballen sirkuleres for å flytte motstanderen, når bør laget akselerere mot en åpning, og når er det riktig å holde igjen? Perspektivet knyttes til bokas eksisterende ballbesittelses- og romkontrollprinsipper, uten å innføre faste tempovekter.",
+      "source": "OneNote – Fotballteori (Den 12.06.2026).one, råuttrekk 0x00032d94",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "rhythm_circulate_accelerate_hold"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_maldini",
+      "title": "Paolo Maldini – levetid, posisjonering og tilpasning",
+      "text": "AC Milan dokumenterer Maldinis lange spillerkarriere fra debuten i januar 1985, mens UEFA allerede i 2005 fremhevet hans vedvarende prestasjoner på høyt nivå. Originalmanuset nevner ham ved robusthet og levetid. En lang karriere kan brukes til å studere hvordan spillere løser defensive problemer gjennom plassering, timing og samhandling, og hvordan arbeidsoppgavene kan endres over tid. Den dokumenterer ikke at én bestemt treningsmetode eller posisjoneringsstil hindrer skade. I managerens analyse bør kampbelastning, tilgjengelighet og rollekrav vurderes individuelt fremfor å utlede robusthet fra alder eller karrierelengde alene.",
+      "source": "Faglig tillegg – AC Milan, https://www.acmilan.com/en/club/legends/player/paolo-maldini ; UEFA, https://www.uefa.com/uefachampionsleague/news/01a9-0e6cc45febef-9f10f83f46b9-1000--dutch-style-wins-maldini-over/; personnavn og tematikk fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "longevity_role_and_load"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_beckenbauer",
+      "title": "Franz Beckenbauer – liberoens offensive ansvar",
+      "text": "FIFA beskriver Beckenbauer som en sentral skikkelse i utviklingen av liberorollen, med teknikk og bevegelse som gjorde det mulig å gå fra forsvar til angrep. Han var kaptein da Vest-Tyskland vant VM i 1974. Caset viser at sikringsspilleren også kan bidra i oppbyggingen. Undersøk når en fremføring skaper overtall på midtbanen, og hvem som beskytter rommet bak. En offensiv libero forutsetter kollektiv omorganisering; rollen er ikke det samme som enhver moderne ballspillende stopper.",
+      "source": "Faglig tillegg – FIFA, https://inside.fifa.com/organisation/news/a-tribute-to-franz-beckenbauer-1945-2024 ; https://inside.fifa.com/en/news/der-kaiser-turns-75; personnavn fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "libero_carry_with_cover"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_lahm",
+      "title": "Philipp Lahm – rollefortrolighet på back og midtbane",
+      "text": "Bayern Münchens historiske portrett dokumenterer Lahms bruk som høyreback, venstreback og tidvis midtbanespiller. Det gir et eksempel på forskjellen mellom posisjonsnavn og arbeidsoppgaver. På back må spilleren ofte forholde seg til sidelinjen, kantspilleren og rom bak seg; sentralt må han registrere press fra flere retninger og tilby støttevinkler. Observer hvilke ferdigheter som kan overføres, som orientering og kroppsstilling, og hvilke relasjoner som må læres på nytt. Allsidighet betyr ikke at enhver spiller automatisk behersker alle roller. Denne fagteksten endrer ikke motorens eksisterende rollefortrolighet.",
+      "source": "Faglig tillegg – FC Bayern, https://fcbayern.com/en/club/hall-of-fame/philipp-lahm; personnavn og tematikk fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "role_transfer_shared_vs_new"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "onenote_directors",
+      "title": "Regissørene – Pirlo, Xavi og Modrić",
+      "text": "OneNote-manuset samler Andrea Pirlo, Xavi Hernández og Luka Modrić under Regissørene. Der beskrives fotball som styring av rytme, rom og tid, ikke bare tempo og kraft. Pirlo fremheves for langpasninger og ro, Xavi for rytme, og Modrić for kombinasjonen av rytme, teknikk og arbeidskapasitet. De tre skal ikke reduseres til samme posisjon: å organisere fra dypet og å skape forbindelser høyere i banen kan kreve forskjellige utgangsposisjoner. UEFA behandler Pirlo og Xavi som pasningsspesialister og viser også Modrić som eksempel på spillstyring. Manusets rangering og absolutte karakteristikker er ikke objektive målinger. Se regissøren i sammenheng med lagets støttepunkter og bevegelser uten ball.",
+      "source": "OneNote – Fotballteori (Den 12.06.2026).one, råuttrekk 0x00292e2c–0x00294fec, 0x007e71f4–0x007e7d5c; UEFA, https://www.uefa.com/news/025f-0fd804989c24-45d85162032d-1000--great-playmaker-displays/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "director_deep_vs_high"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "onenote_pirlo_architect",
+      "title": "Pirlo – arkitekten og den lange pasningens funksjon",
+      "text": "Manuset omtaler Pirlo som arkitekten og beskriver hvordan langpasninger kan skjære gjennom et forsvar. UEFA dokumenterer hans rolle som dyptliggende playmaker, ro under press og presisjon ved dødballer. Den faglige utfordringen er å registrere neste rom før ballmottak: kan en lang pasning frigjøre en spiller på motsatt side, eller må laget først bruke en støttepasning for å få riktig vinkel? Ved kampanalyse kan man sammenligne pasningen som bryter et pressledd, pasningen som flytter presset, og pasningen som gir laget tid. Dette er en redaksjonell observasjonsoppgave; manusets formulering om at han aldri trengte fysisk kapasitet gjengis ikke bokstavelig.",
+      "source": "OneNote – Fotballteori (Den 12.06.2026).one, råuttrekk 0x00292fa4–0x002937b4, 0x007e747c; UEFA, https://www.uefa.com/uefachampionsleague/news/024b-0e9939ae84c1-34d29b70c069-1000--champions-league-100-club-andrea-pirlo/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "long_pass_break_shift_rest"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "onenote_workers_protectors",
+      "title": "Arbeidsmaurene og beskytterne – skjult kollektiv verdi",
+      "text": "OneNote-manuset bruker Arbeidsmaurene og beskytterne som en egen kategori for spillere som rydder, dekker rom og gir de skapende spillerne tid. Makélélé, Deschamps, Gattuso, Keane, Vieira, Desailly, Redondo, Rijkaard og Edwards er navngitt; en utvidet versjon inkluderer Van Bommel og Cambiasso. Kategorien handler om funksjon, ikke om at alle spillerne har samme stil. Den kan forstås gjennom tre observasjonsspørsmål: hvilket rom beskytter spilleren, hvilken pasning blir mulig etter ballvinning, og hvilke medspillere får frihet når han holder posisjonen? Dette er en ny faglig anvendelse av manusets kategori. Ingen rollebonus eller rangering innføres.",
+      "source": "OneNote – Fotballteori (Den 12.06.2026).one, råuttrekk 0x0029537a–0x00299df4, 0x007e82cc–0x007e8c6c, 0x002c00da–0x002c0184",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "protector_enables_creator"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "onenote_gattuso_pirlo",
+      "title": "Gattuso og Pirlo – komplementære midtbaneoppgaver",
+      "text": "Manuset omtaler Gattuso som beskytter, mens Pirlo hører til regissørene. UEFA beskriver Gattuso som en defensiv midtbanespiller og setter hans egenskaper i kontrast til Pirlos pasningsvisjon. Milan er derfor et nyttig utgangspunkt for å undersøke komplementære roller: hvem støter mot ballfører, hvem beskytter neste pasning, og hvem er tilgjengelig når laget vinner ballen? De to funksjonene kan støtte hverandre uten at én spiller reduseres til bare løpskraft eller den andre til bare teknikk. Den konkrete rollefordelingen må undersøkes mot kampmateriale. Manusets aggressive karakteristikker brukes ikke som anbefalinger om ulovlig spill.",
+      "source": "OneNote – Fotballteori (Den 12.06.2026).one, råuttrekk 0x002969e4, 0x007e86cc, 0x00292fa4–0x002937b4; UEFA, https://www.uefa.com/uefaeuropaleague/news/023f-0e980c697c63-7e3fcc259953-1000--why-milan-chose-gattuso-as-their-new-coach/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "complementary_press_screen_outlet"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_leonhardsen",
+      "title": "Øyvind Leonhardsen – indreløperens løp og timing",
+      "text": "Store norske leksikon beskriver Leonhardsen som en løpssterk, anvendelig og målfarlig midtbanespiller, og dokumenterer rollen som venstre indreløper da Norge slo Brasil i 1998. Caset knytter fysisk kapasitet til taktisk timing: indreløperen må både kunne tilby støtte og true rom foran ballen, uten at midtbanens sikring nødvendigvis forsvinner. Studer når løpet starter i forhold til ballførerens handlingsrom, og hvem som overtar rommet spilleren forlater. Dette er bokas analytiske anvendelse, ikke en påstand om en bestemt historisk løpsrute.",
+      "source": "Faglig tillegg – Store norske leksikon, https://snl.no/%C3%98yvind_Leonhardsen; personnavn fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "runner_start_by_carrier_window"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_kante",
+      "title": "N'Golo Kanté – arbeidskapasitet, gjenvinning og ballbruk",
+      "text": "UEFAs tekniske analyse av Chelsea mot Lille i 2022 trekker frem Kantés gjenvinninger, teknikk og ballbruk i samme kamp. Caset viser hvorfor høy arbeidskapasitet ikke bør vurderes uavhengig av oppgaven. En midtbanespiller må lese når han kan støte, om han har sikring, og hva første pasning skal gjøre etter ballvinning. Løpsmengde uten kontroll over rom er ikke nødvendigvis produktiv. Observer både gjenvinningen og den påfølgende handlingen: om spilleren kan vende opp, spille en støttepasning eller starte et gjennombrudd. Én kampanalyse gir ikke et fullstendig mål på spillerens utholdenhet.",
+      "source": "Faglig tillegg – UEFA, https://www.uefa.com/uefachampionsleague/news/0272-1487ed26f300-a4989534e012-1000--in-the-zone-chelsea-2-0-losc/; personnavn og tematikk fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "regain_next_action_quality"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_modric",
+      "title": "Luka Modrić – rytmekontroll og langvarig prestasjon",
+      "text": "UEFAs analyse av Kroatia–Italia i EM 2024 fremhever Modrićs pasning til mottakerens bakre fot, slik at neste handling kan gå fremover. UEFA omtaler også hans betydning for Kroatia som 37-åring i VM 2022. Caset knytter teknisk presisjon til spilleforståelse: en god pasning er ikke bare en pasning som når frem, men en som gir medspilleren en gunstig kroppsstilling og tid. Vurder hvordan tempo og støtte endres når spilleren møter press. Lang karriere er et historisk holdepunkt, ikke grunnlag for å fastsette biologisk alder, treningsdose eller skadeprognose.",
+      "source": "Faglig tillegg – UEFA, https://www.uefa.com/uefaeuro/history/news/028e-1b37474f637b-9784d3f1e6e4-1000--croatia-1-1-italy-analysis-the-magic-of-modric/ ; https://www.uefa.com/news/027b-169a7169dd60-6148d39469f8-1000--croatia-at-the-2022-world-cup/; personnavn og tematikk fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "pass_rear_foot_next_action"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_de_bruyne",
+      "title": "Kevin De Bruyne – halvrom, ballbane og gjennombrudd",
+      "text": "Originalmanuset beskriver Guardiolas brede sidespisser som et middel til å åpne rom for De Bruyne og Silva som to tiere. Premier Leagues taktiske analyser av Manchester City viser hvordan De Bruyne finner rom utenfor sentrum, og kan levere gjennombruddspasninger og innlegg fra disse posisjonene. Faglig ligger utfordringen i forholdet mellom pasningsvinkel, ballbane og mottakerens fart: en tidlig pasning bak linjen har en annen funksjon enn et hardt innlegg gjennom målområdet. Observasjonsoppgave: når en kant binder backen bredt og De Bruyne får ball i halvrommet, vurder om stopperen må støte, om spissen kan angripe mellomrommet, og om det finnes sikring ved balltap. Dette er en analyseramme, ikke en fast rute for Guardiola-lag.",
+      "source": "Faglig tillegg – PDF linje 3899–3903; Premier League, https://www.premierleague.com/en/news/2915555 ; https://www.premierleague.com/en/news/4019681; personnavn og eventuelle mønstre fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "halfspace_delivery_path"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_messi",
+      "title": "Lionel Messi – kreativitet, ballnær støtte og brudd med strukturen",
+      "text": "Manuset plasserer Messi sammen med Maradona og Zidane i drøftingen av geniet innenfor en struktur. FIFA Training Centres analyser av Argentina i VM 2022 viser hvordan Messi og midtbanespillerne kunne søke mot ballen, samtidig som andre opprettholdt bredde og dybde; hans assist mot Nederland og Kroatia er eksempler på dribling og pasningsvalg. Faglig er det avgjørende å skille mellom lokal overtallsskaping og rommet som frigjøres lenger unna. En kreativ spiller kan møte, binde en forsvarer eller føre ballen fremover, men trenger samtidige tilbud for neste handling. Observer hvem som holder bredden, hvem som truer bakrom, og hvem som sikrer når en dribling mislykkes. Dette er ikke et krav om å kopiere Messis individuelle bevegelsesmønster.",
+      "source": "Faglig tillegg – PDF Del V, linje 4624–4645; FIFA Training Centre, https://www.fifatrainingcentre.com/en/game/game-analysis/world-class-tactics/argentina--ball-proximity-in-possession.php ; https://www.fifatrainingcentre.com/en/fwc2022/physical-analysis/using-case-studies-to-reveal-the-reasons-why-various-tactical-roles-exert-themselves-physically-during-world-cup-matches.php; personnavn og eventuelle mønstre fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "ball_near_overload_far_space"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_mbappe",
+      "title": "Kylian Mbappé – brems, akselerasjon og bueløp",
+      "text": "FIFA Training Centre analyserer hvordan Mbappé reduserer farten for å binde forsvareren før han øker den igjen, og hvordan han bruker buede løp og retningsendringer bak forsvarslinjen. Fotballhurtighet er dermed ikke bare en rettlinjet sprint. Når forsvareren nærmer seg, kan en kontrollert oppbremsing gjøre en ny akselerasjon vanskeligere å følge. Observer ballens avstand fra foten, forsvarerens tyngdeoverføring og rommet som åpnes. En treningsvariant er å møte en aktiv forsvarer og velge mellom å akselerere, endre retning og spille videre. Dette er et pedagogisk forslag, ikke en måling av spillerens kapasitet.",
+      "source": "Faglig tillegg – FIFA Training Centre, https://www.fifatrainingcentre.com/en/game/individual-qualities/world-class-skills/mbappe-deceleration-to-acceleration2.php ; https://www.fifatrainingcentre.com/en/fwc2022/physical-analysis/using-case-studies-to-reveal-the-reasons-why-various-tactical-roles-exert-themselves-physically-during-world-cup-matches.php; personnavn og tematikk fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "braking_disrupts_defender"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_son",
+      "title": "Son Heung-min – gjennombrudd og avslutning med begge føtter",
+      "text": "Premier League dokumenterer Sons solomål mot Burnley i 2019 og beskriver ham i en separat analyse som en avslutter med forholdsvis jevn fordeling mellom føttene. Caset knytter ballføring i fart til evnen til å avslutte fra ulike vinkler. Se etter om forsvarerens plassering gir en fordel ved å gå inn eller ut, og om neste berøring gir et godt skuddrom. En angriper som behersker flere avslutningsvalg kan gjøre forsvarerens styring vanskeligere. Dette er en taktisk tolkning, ikke en ny måling av Sons ferdigheter.",
+      "source": "Faglig tillegg – Premier League, https://www.premierleague.com/en/news/1750634 ; https://www.premierleague.com/en/news/4271919/opta-analyst-elanga; personnavn fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "two_footed_finish_changes_steering"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_hidegkuti",
+      "title": "Nándor Hidegkuti – den møtende spissens beslutningsproblem",
+      "text": "Originalmanuset presenterer Hidegkuti som en spiss som trekker seg ned og endrer forsvarernes oppgave. FIFA dokumenterer hans rolle i Ungarns 6–3-seier mot England i 1953. Faglig er poenget ikke bare at han møter, men hvordan stopperens reaksjon påvirker rommet rundt og bak ham. I bokas eksisterende modell kan en stopper holde linjen eller følge; den møtende spilleren og en medspiller må lese valget sammen. Betegnelsen falsk nier brukes som moderne analysebegrep, ikke som et bevis på at han oppfant rollen.",
+      "source": "Fotballdokumentet v1.pdf – Del I – Ungarn på 50-tallet; FIFA, https://www.fifa.com/en/news/articles/hungary-magical-magyars-puskas-hidegkuti-england-wembley-1953-six-three",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "false_nine_read_cb_response"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_drogba_lukaku",
+      "title": "Didier Drogba og Romelu Lukaku – fysisk kapasitet i spissens støtteoppgave",
+      "text": "Premier League fremhever Drogbas kombinasjon av kraft, fart og ferdigheter, og beskriver Lukakus evne til å holde forsvarere unna ballen i boksen. Casene brukes til å skille mellom å skjerme ballen, vinne en duell og gjøre neste handling tilgjengelig for en medspiller. En spiss kan ta imot under press, vende dersom rommet åpnes eller legge igjen ballen dersom støtte er tilgjengelig. Styrke er et fysisk grunnlag; valg av kroppsstilling, timing og lovlig kontakt avgjør hvordan den anvendes. I kampanalyse bør man skille mellom mottak med forsvarer i ryggen og mottak på løp. Dette er ikke identiske spillerprofiler eller en rangering av duellstyrke.",
+      "source": "Faglig tillegg – Premier League, https://www.premierleague.com/en/events/hall-of-fame/inductees/didier-drogba ; https://www.premierleague.com/en/news/2211857; personnavn og tematikk fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "hold_up_duel_and_outlet_distinct"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_van_basten",
+      "title": "Marco van Basten – avslutning før forsvar og keeper rekker å justere",
+      "text": "Originalmanuset nevner Van Basten som avslutter og som mottaker ved tredjemannsbevegelse i Sacchis Milan. Den konkrete historiske pasningssekvensen er ikke verifisert. UEFA dokumenterer derimot volleyavslutningen fra skrå vinkel etter Arnold Mührens innlegg i EM-finalen 1988. Van Basten beskriver selv avveiningen mellom å kontrollere ballen og avslutte direkte. Faglig er caset egnet til å undersøke om ballbanen, kroppsstillingen, keeperens posisjon og forsvarspresset gir grunnlag for direkte skudd eller om mottak først er bedre. En vanskelig vellykket avslutning er ikke ensbetydende med at det samme valget alltid har høyest forventet verdi.",
+      "source": "Faglig tillegg – PDF linje 3443–3447; UEFA, https://www.uefa.com/uefaeuro/history/news/0252-0ce2a8e3dd0f-2b753b1365a3-1000--marco-van-basten-on-euro-1988-and-that-volley/ ; https://www.uefa.com/uefaeuro/history/news/025d-0f859f66fcba-c8d3aa08dfa3-1000--classics-soviet-union-vs-netherlands-1988/; personnavn og eventuelle mønstre fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "volley_or_control_expected_quality"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_shearer",
+      "title": "Alan Shearer – gjentatte løp, duell og avslutningsberedskap",
+      "text": "Manuset fremhever løp uten ball, blindside og angrep av rom bak linjen ved å vise til Shearer. Det oppgir imidlertid 13 løp per sjanse ett sted og 13 løp per ballkontakt et annet sted. Tallet er derfor utelatt som empirisk påstand. Premier Leagues historiske kampklipp viser blant annet en scoring mot Portsmouth der Shearer vinner en luftduell, mottar retur fra en medspiller og kontrollerer ballen før avslutning. Caset kan brukes til å studere hvordan en spiss forbereder neste handling allerede i duellen. I analysen bør også løp som ikke får pasning registreres, dersom de binder forsvarere eller skaper rom for andre. Ingen fast norm for antall løp eller spissverdi innføres.",
+      "source": "Faglig tillegg – PDF linje 2199–2205 og 2446–2451; Premier League, https://www.premierleague.com/en/news/846527 ; https://www.premierleague.com/en/news/845999; personnavn og eventuelle mønstre fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "duel_prepares_followup",
+        "unreceived_runs_contribution"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_haaland",
+      "title": "Erling Braut Haaland – bakromstrussel og angrep av avslutningssoner",
+      "text": "Haaland er navngitt i originaldisposisjonen uten et utfylt portrett. Premier Leagues analyse fra 2022 beskriver hvordan Manchester City tilpasset oppbygging og leveringer etter at Haaland ble lagets spiss, blant annet gjennom De Bruynes innlegg. FIFA Training Centre beskriver løp bak siste forsvarsledd som et eget mottaksmønster. Faglig er trusselen todelt: spissen kan selv motta bak linjen, eller påvirke forsvarslinjens dybde slik at en medspiller får rom foran den. Ved innlegg må han vurdere leveringsbane, stopperens orientering og tidspunktet for å angripe rommet. Observer løp mot første eller bakre sone og om spilleren justerer seg etter ballførerens muligheter. Dette er en ny analyseoppgave, ikke dokumentasjon av alle Haalands individuelle løpsmønstre.",
+      "source": "Faglig tillegg – PDF Del II, linje 273–276; Premier League, https://www.premierleague.com/en/news/2915555 ; FIFA Training Centre, https://www.fifatrainingcentre.com/en/resources-tools/football-language/in-possession/movement-to-receive/index.php; personnavn og eventuelle mønstre fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "depth_threat_pins_line",
+        "box_arrival_adapts_to_delivery"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_henry",
+      "title": "Thierry Henry – fart, venstresidig utgangsposisjon og gjennombrudd",
+      "text": "Premier League beskriver hvordan Wenger gjorde Henry til spiss etter at han hadde spilt på kanten, og hvordan han fortsatte å true fra venstre. Originalmanusets Bergkamp–Henry-eksempel viser hvorfor fart må ses sammen med pasning og løp. En spiss som starter utenfor stopperen kan angripe diagonalt når ballføreren får tid, mens en møtende medspiller skaper et alternativ foran linjen. Observer om løpet gir separasjon før pasningen og om førsteberøringen bevarer farten. Ren toppfart forklarer ikke alene gjennombruddet; startposisjon, forsvarerens orientering og timing er også viktige.",
+      "source": "Faglig tillegg – PDF 3458–3467; Premier League, https://www.premierleague.com/en/events/hall-of-fame/inductees/thierry-henry; personnavn og tematikk fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "diagonal_run_preserve_speed"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "portrait_romario",
+      "title": "Romário – avslutning med begrenset tid og rom",
+      "text": "FIFA beskriver Romários tåavslutning mot Nederland i VM 1994 og Jorginhos innlegg til hans avgjørende scoring mot Sverige. De to eksemplene illustrerer at avslutningsteknikken må tilpasses situasjonen. En rask tåavslutning kan være aktuell når det er liten tid til tilløp, mens en mottaker ved innlegg må lese ballbanen og finne et egnet treffpunkt. Undersøk hvorfor en bestemt teknikk er hensiktsmessig i den aktuelle situasjonen. Ikke behandle Romários valg som en universell regel for avslutninger i boksen.",
+      "source": "Faglig tillegg – FIFA, https://www.fifa.com/en/tournaments/mens/worldcup/articles/netherlands-brazil-dallas-usa-1994 ; https://www.fifa.com/en/tournaments/mens/worldcup/articles/jorginho-brazil-usa-1994; personnavn fra Fotballdokumentet v1.pdf",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "quick_finish_contact_window"
       ]
     }
   ],
@@ -9368,13 +10075,1372 @@
       ],
       "dependencies": [],
       "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "pressure_progression_safe",
+      "title": "Gradvis økt beslutningspress",
+      "topic": "psykologi",
+      "sourceId": "mental_pressure_practice",
+      "kind": "training",
+      "condition": "Spilleren mestrer grunnoppgaven",
+      "action": "Endre én tids- eller pressbetingelse og observer valg",
+      "consequence": "Tilpasning kan undersøkes uten ydmykelse",
+      "acceptanceContrast": "Ingen automatisk mestring fra økt stress",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "pressure_signal_evaluation",
+      "title": "Evaluer handlingssignal under press",
+      "topic": "psykologi",
+      "sourceId": "mental_pressure_practice",
+      "kind": "training",
+      "condition": "Spilleren har avtalt ett signal",
+      "action": "Sammenlign oppmerksomhet og valg mellom øvelsesrunder",
+      "consequence": "Trener ser om signalet er nyttig",
+      "acceptanceContrast": "Ikke gi garantert effekt fra valgt ord",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "reset_practice_realistic_regain",
+      "title": "Tren valget mellom gjenvinning og balanse",
+      "topic": "psykologi",
+      "sourceId": "mental_reset_practice",
+      "kind": "training",
+      "condition": "Balltap oppstår i småspill",
+      "action": "Vurder realistisk gjenvinning før press eller fall",
+      "consequence": "Neste oppgave blir observerbar",
+      "acceptanceContrast": "Ingen ekstra fysisk straff ved feil",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "counterpress_or_fall_on_quality"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "reset_practice_response_not_result",
+      "title": "Evaluer responsen etter feil",
+      "topic": "psykologi",
+      "sourceId": "mental_reset_practice",
+      "kind": "training",
+      "condition": "Spiller har mistet ball",
+      "action": "Observer valg og samhandling også uten gjenvinning",
+      "consequence": "Læring skilles fra utfall",
+      "acceptanceContrast": "Ikke mål bare antall gjenvinninger",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "decision_not_outcome"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "play_preserve_exploration",
+      "title": "Lek gir rom for utforskning",
+      "topic": "treningsmetodikk",
+      "sourceId": "play_practice",
+      "kind": "training",
+      "condition": "Trener organiserer utviklingsøkt",
+      "action": "Tillat reelle valg og improvisasjon innenfor rammer",
+      "consequence": "Spilleren kan oppdage løsninger",
+      "acceptanceContrast": "Ingen fast prosentfordeling lek og drill",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "practice_target_precision",
+      "title": "Målrettet trening for konkret presisjon",
+      "topic": "treningsmetodikk",
+      "sourceId": "play_practice",
+      "kind": "training",
+      "condition": "En ferdighet trenger forbedring",
+      "action": "Velg avgrenset oppgave og meningsfull repetisjon",
+      "consequence": "Trener kan observere konkret progresjon",
+      "acceptanceContrast": "Repetisjon alene beviser ikke kampoverføring",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "test_transfer_new_context"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "guided_question_not_answer",
+      "title": "Guidet oppdagelse fremfor fasitsvar",
+      "topic": "treningsmetodikk",
+      "sourceId": "guided_discovery",
+      "kind": "training",
+      "condition": "Spiller møter gjenkjennelig spillproblem",
+      "action": "Bruk spørsmål og rammer som inviterer eget valg",
+      "consequence": "Spiller kan oppdage rom og press selv",
+      "acceptanceContrast": "Ikke krev samme løsning hver gang",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "constraints_create_problem"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "guided_freedom_structure",
+      "title": "Frihet med forståelige rammer",
+      "topic": "treningsmetodikk",
+      "sourceId": "guided_discovery",
+      "kind": "training",
+      "condition": "Spillere eksperimenterer i øvelsen",
+      "action": "Juster veiledning etter mestring og oppgavemål",
+      "consequence": "Presisjon og kreativitet kan utvikles sammen",
+      "acceptanceContrast": "Ikke likestill frihet med fravær av læringsmål",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "error_next_duty",
+      "title": "Feil følges av konkret arbeidsoppgave",
+      "topic": "psykologi",
+      "sourceId": "mental_reset",
+      "kind": "pedagogy",
+      "condition": "Spilleren har mistet ballen",
+      "action": "Velg gjenvinning eller rett side og gi nyttig støtte",
+      "consequence": "Oppmerksomheten rettes mot situasjonen",
+      "acceptanceContrast": "Ingen personkarakteristikk eller skyldbonus fra enkeltfeil",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "climate_response_context",
+      "title": "Kampklima og kommunikasjon tilpasses situasjon",
+      "topic": "psykologi",
+      "sourceId": "mental_match_climate",
+      "kind": "pedagogy",
+      "condition": "Laget er under press, leder eller har sluppet inn",
+      "action": "Tilpass ro, engasjement og konkrete støttealternativer",
+      "consequence": "Beskjeder kan støtte neste valg",
+      "acceptanceContrast": "Ingen fast humørreaksjon ved bestemt stilling",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "speed_with_composure",
+      "title": "Ro i rask kontring",
+      "topic": "psykologi",
+      "sourceId": "mental_match_climate",
+      "kind": "pedagogy",
+      "condition": "Flere pasningsalternativer finnes i høy fart",
+      "action": "Behold oppmerksomhet på fri mottaker",
+      "consequence": "Beslutning kan være rolig selv med høy intensitet",
+      "acceptanceContrast": "Raskeste valg er ikke automatisk best",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "arousal_individual_routine",
+      "title": "Individuelt spenningsnivå og førsterutine",
+      "topic": "psykologi",
+      "sourceId": "mental_arousal",
+      "kind": "pedagogy",
+      "condition": "Spiller beskriver uro eller aktivering",
+      "action": "Avklar første oppgave og selvvalgt enkel rutine",
+      "consequence": "Forberedelsen kan støtte oppmerksomhet",
+      "acceptanceContrast": "Ingen universell optimal aktivering eller diagnose",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "pre_action_role_cue",
+      "title": "Førprestasjonsrutine med rolle og signal",
+      "topic": "psykologi",
+      "sourceId": "mental_preparation",
+      "kind": "training",
+      "condition": "Kampstart eller dødball nærmer seg",
+      "action": "Sjekk støtte, målområde og kjent oppgaveord",
+      "consequence": "Neste handling har tydelig fokus",
+      "acceptanceContrast": "Rutinen skal kunne endres ved nye signaler",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "practice_routine_realistic_pressure",
+      "title": "Øv rutine under realistisk press",
+      "topic": "psykologi",
+      "sourceId": "mental_preparation",
+      "kind": "training",
+      "condition": "Spilleren kjenner grunnrutinen",
+      "action": "Varier press gradvis i relevant øvelse",
+      "consequence": "Rutinens anvendelse kan observeres",
+      "acceptanceContrast": "Ingen garantert effekt eller rigid ritual",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "effort_task_not_intensity",
+      "title": "Innsats er oppgaveløsning, ikke maksimal fart",
+      "topic": "psykologi",
+      "sourceId": "mental_effort",
+      "kind": "training",
+      "condition": "Oppgaven krever sprint, venting eller posisjon",
+      "action": "Vurder innsats ut fra oppgavens krav",
+      "consequence": "Riktig avventing kan være krevende og verdifull",
+      "acceptanceContrast": "Ikke gi høyest vurdering bare til mest løping",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "delay_as_success"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "effort_inquire_before_judgment",
+      "title": "Undersøk årsak før vurdering av vilje",
+      "topic": "psykologi",
+      "sourceId": "mental_effort",
+      "kind": "training",
+      "condition": "Spiller utfører oppgave svakt",
+      "action": "Avklar tretthet, usikkerhet og oppgaveforståelse",
+      "consequence": "Tilbakemelding kan rette faktisk problem",
+      "acceptanceContrast": "Ikke utled motivasjon fra én svak aksjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "reflection_before_during_after",
+      "title": "Prosessmål før, under og etter økt",
+      "topic": "psykologi",
+      "sourceId": "mental_reflection",
+      "kind": "training",
+      "condition": "Spiller velger utviklingsoppgave",
+      "action": "Avtal signal, observer muligheter, reflekter og juster",
+      "consequence": "Læringssløyfen har konkrete observasjoner",
+      "acceptanceContrast": "Ikke bruk øvelsen som psykologisk test",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "reflection_opportunity_denominator",
+      "title": "Vurder handling når muligheten faktisk fantes",
+      "topic": "psykologi",
+      "sourceId": "mental_reflection",
+      "kind": "training",
+      "condition": "Trener observerer presset mottak",
+      "action": "Registrer orientering, valg og utførelse ved reelle muligheter",
+      "consequence": "Fremgang kan vurderes uavhengig av lagresultat",
+      "acceptanceContrast": "Ikke straff fravær av handling når den ikke var mulig",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "empty_not_accessible"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "receive_follow_or_cushion",
+      "title": "Følg ballbane eller demp etter neste handling",
+      "topic": "teknikk",
+      "sourceId": "onenote_ball_path",
+      "kind": "training",
+      "condition": "Mottaker har kjent ballbane og press",
+      "action": "Velg om ballens fart skal bevares eller reduseres",
+      "consequence": "Mottak forbereder neste handling",
+      "acceptanceContrast": "Ikke krev demping ved alle mottak",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "far_foot_directed_touch"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "ball_contact_point_observation",
+      "title": "Observer treffpunkt ved mellomlang pasning",
+      "topic": "teknikk",
+      "sourceId": "onenote_ball_path",
+      "kind": "training",
+      "condition": "Spilleren trener ballbane",
+      "action": "Knytt faktisk treff til retning og fart",
+      "consequence": "Teknisk tilbakemelding blir konkret",
+      "acceptanceContrast": "Ikke konstruer presisjonsverdi fra trenernotat",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "free_play_defined_problem",
+      "title": "Fritt spill med definert arbeidsoppgave",
+      "topic": "treningsmetodikk",
+      "sourceId": "onenote_free_play",
+      "kind": "training",
+      "condition": "Laget trener siste tredjedel",
+      "action": "La spillerne velge kreativ løsning innenfor oppgavemål",
+      "consequence": "Trener kan observere selvstendig valg",
+      "acceptanceContrast": "Ingen fast stoppterskel eller obligatorisk finte",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "free_play_intervene_on_understanding",
+      "title": "Veiled når oppgaven ikke lenger forstås",
+      "topic": "treningsmetodikk",
+      "sourceId": "onenote_free_play",
+      "kind": "training",
+      "condition": "Spillere strever med å løse oppgaven",
+      "action": "Avklar eller juster rammen før nytt forsøk",
+      "consequence": "Spillet kan igjen skape meningsfull læring",
+      "acceptanceContrast": "Ikke avbryt alle feil automatisk",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "method_comparison_shared_problem",
+      "title": "Fem metodiske perspektiver på samme problem",
+      "topic": "treningsmetodikk",
+      "sourceId": "method_comparison",
+      "kind": "pedagogy",
+      "condition": "Indreløper går frem og laget mister ball",
+      "action": "Undersøk spillidé, representativitet, kvalitet, komplementaritet og relasjonelt valg",
+      "consequence": "Trener får flere evalueringsspørsmål",
+      "acceptanceContrast": "Ikke behandle metodene som fem uavhengige prestasjonsbonuser",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "youth_varied_development",
+      "title": "Allsidig utvikling og idrettsglede",
+      "topic": "spillerutvikling",
+      "sourceId": "early_specialization",
+      "kind": "pedagogy",
+      "condition": "Ung spiller møter ensidig resultatpress",
+      "action": "Bevar lek, variasjon, trivsel og forståelige krav",
+      "consequence": "Utvikling vurderes bredere enn kortsiktig teknikk",
+      "acceptanceContrast": "Ingen individuell diagnose eller fast treningsprogram fra manus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "environment_affordances_not_nationality",
+      "title": "Læringsmiljø former tilgjengelige erfaringer",
+      "topic": "spillerutvikling",
+      "sourceId": "learning_environment",
+      "kind": "pedagogy",
+      "condition": "Spiller har ulik tilgang til baner, lek og klubbtrening",
+      "action": "Vurder faktiske læringsmuligheter",
+      "consequence": "Utvikling forstås i kontekst",
+      "acceptanceContrast": "Ingen nasjonalitets-, klasse- eller kulturbonus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "access_barriers_training",
+      "title": "Tilgang til trening er en rammebetingelse",
+      "topic": "spillerutvikling",
+      "sourceId": "learning_environment",
+      "kind": "pedagogy",
+      "condition": "Utstyr, trener eller banetid er begrenset",
+      "action": "Tilpass oppgaver til reelle ressurser",
+      "consequence": "Læring kan gjøres mer tilgjengelig",
+      "acceptanceContrast": "Ikke tilskriv manglende tilgang svak vilje",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "perceive_interpret_execute",
+      "title": "Oppfatte, tolke og utføre som sammenheng",
+      "topic": "spillerutvikling",
+      "sourceId": "neuromuscular_control",
+      "kind": "training",
+      "condition": "Spiller mottar under press",
+      "action": "Knytt orientering og beslutning til kroppslig utførelse",
+      "consequence": "Teknikk får relevans i neste handling",
+      "acceptanceContrast": "Ingen fysiologisk måling fra teknisk resultat",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "scan_to_technical_choice"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "realistic_repetition_speed",
+      "title": "Repetisjon under relevant tempo",
+      "topic": "spillerutvikling",
+      "sourceId": "neuromuscular_control",
+      "kind": "training",
+      "condition": "Spiller trener presisjon",
+      "action": "Varier realistisk tempo og press",
+      "consequence": "Utførelse kan prøves under kampkrav",
+      "acceptanceContrast": "Ingen dosering eller læringsrate uten grunnlag",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "balance_theory_gap",
+      "title": "Balanse i teknisk utførelse, teori fortsatt uavklart",
+      "topic": "spillerutvikling",
+      "sourceId": "balance_proprioception",
+      "kind": "pedagogy",
+      "condition": "Manus nevner propriosepsjon og balanse",
+      "action": "Bruk dokumenterte praktiske kontrollpunkter og marker manglende teori",
+      "consequence": "Uavklart kildegrunnlag holdes synlig",
+      "acceptanceContrast": "Ikke rekonstruer teori eller spillereksempel uten belegg",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "finish_confidence_decision_calm",
+      "title": "Besluttsom avslutning med ro",
+      "topic": "psykologi",
+      "sourceId": "confidence_finishing",
+      "kind": "training",
+      "condition": "Avslutter har tilgjengelig skuddvalg",
+      "action": "Velg målområde og utfør med fokus på handling",
+      "consequence": "Spiller kan arbeide med neste forsøk",
+      "acceptanceContrast": "Ingen målbar selvtillitsverdi fra bom eller scoring",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "mental_map_moving_teammates",
+      "title": "Mentalt situasjonsbilde før mottak",
+      "topic": "persepsjon",
+      "sourceId": "mental_images",
+      "kind": "training",
+      "condition": "Medspillere og motstandere beveger seg",
+      "action": "Registrer hvor de er og hvor de er på vei",
+      "consequence": "Forbered relevante neste alternativer",
+      "acceptanceContrast": "Ikke anta fullstendig mentalt kart fra hodeturning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "active_registration_not_glance",
+      "title": "Aktiv registrering er mer enn å se",
+      "topic": "persepsjon",
+      "sourceId": "mental_images",
+      "kind": "training",
+      "condition": "Spilleren ser mot omgivelsene",
+      "action": "Knytt registrert informasjon til valgt handling",
+      "consequence": "Orienteringens kvalitet kan observeres",
+      "acceptanceContrast": "Antall blikk alene er ikke informasjonskvalitet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "scan_information_accuracy"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "autonomy_with_team_constraints",
+      "title": "Reelle valg innenfor lagets rammer",
+      "topic": "psykologi",
+      "sourceId": "mental_motivation",
+      "kind": "pedagogy",
+      "condition": "Spiller trenger konkret utviklingsoppgave",
+      "action": "Forklar formål og la spilleren velge relevant oppgave",
+      "consequence": "Autonomi kan støttes uten å oppløse taktisk ansvar",
+      "acceptanceContrast": "Ingen garantert motivasjonsbonus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "motivation_task_feedback",
+      "title": "Kompetanse og tilhørighet gjennom oppfølging",
+      "topic": "psykologi",
+      "sourceId": "mental_motivation",
+      "kind": "pedagogy",
+      "condition": "Trener gir individuell veiledning",
+      "action": "Inviter spilleren til å vurdere egen utvikling og bidrag",
+      "consequence": "Oppfølging retter seg mot handling",
+      "acceptanceContrast": "Ikke mål motivasjon fra lydighet alene",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "goals_result_performance_process",
+      "title": "Skill resultat-, prestasjons- og prosessmål",
+      "topic": "psykologi",
+      "sourceId": "mental_relative_success",
+      "kind": "training",
+      "condition": "Spiller skal evaluere kamp eller økt",
+      "action": "Velg observerbar handling og vurder mot eget utgangspunkt",
+      "consequence": "Læring kan skilles fra motstanderavhengig resultat",
+      "acceptanceContrast": "Ikke bruk seier som eneste utviklingsmål",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "relative_success_representative_cases",
+      "title": "Relativ suksess i representative situasjoner",
+      "topic": "psykologi",
+      "sourceId": "mental_relative_success",
+      "kind": "training",
+      "condition": "Spiller har valgt prosessmål",
+      "action": "Observer flere faktiske muligheter og juster i samtale",
+      "consequence": "Fremgang kan vurderes oppgavenært",
+      "acceptanceContrast": "Ikke konstruer Lampards metode",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "efficacy_specific_task",
+      "title": "Mestringstro gjelder konkret oppgave",
+      "topic": "psykologi",
+      "sourceId": "mental_self_efficacy",
+      "kind": "training",
+      "condition": "Spiller mestrer én rolleoppgave men strever i annen",
+      "action": "Avgrens problemet og bygg gradvis krav",
+      "consequence": "Oppgaven kan bli mer håndterbar",
+      "acceptanceContrast": "Ikke sett én generell mentalitetsverdi",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "form_reset_simple_then_pressure",
+      "title": "Formsvikt: enkel oppgave før aktivt press",
+      "topic": "psykologi",
+      "sourceId": "mental_self_efficacy",
+      "kind": "training",
+      "condition": "Spiller strever med oppspill",
+      "action": "Tren oversikt og støtte før mer krevende alternativer",
+      "consequence": "Fremgang kan observeres gradvis",
+      "acceptanceContrast": "Ingen automatisk formforbedring fra valgt øvelse",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "imagery_include_failed_option",
+      "title": "Visualiser også stengt førstealternativ",
+      "topic": "psykologi",
+      "sourceId": "mental_imagery_practice",
+      "kind": "training",
+      "condition": "Spilleren forestiller seg en relevant situasjon",
+      "action": "Gjennomgå alternative valg og reaksjoner",
+      "consequence": "Mental øvelse omfatter tilpasning",
+      "acceptanceContrast": "Ikke begrens visualisering til perfekt sekvens",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "imagery_compare_real_action",
+      "title": "Sammenlign forestilling med faktisk repetisjon",
+      "topic": "psykologi",
+      "sourceId": "mental_imagery_practice",
+      "kind": "training",
+      "condition": "Spiller har forberedt handlingsbilde",
+      "action": "Utfør relevant fysisk øvelse og sammenlign registrering",
+      "consequence": "Forskjell mellom forventning og observasjon blir synlig",
+      "acceptanceContrast": "Mental trening erstatter ikke kampnær trening",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "attention_broad_to_narrow",
+      "title": "Veksle mellom oversikt og utførelse",
+      "topic": "persepsjon",
+      "sourceId": "mental_attention",
+      "kind": "training",
+      "condition": "Spiller forbereder pasning",
+      "action": "Les press og alternativer før oppmerksomhet rettes mot treff",
+      "consequence": "Valg og utførelse samordnes",
+      "acceptanceContrast": "Ikke krev konstant bred oppmerksomhet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "attention_check_information",
+      "title": "Kontroller hvilken informasjon spilleren hadde",
+      "topic": "persepsjon",
+      "sourceId": "mental_attention",
+      "kind": "training",
+      "condition": "Trener analyserer mottak",
+      "action": "Spør hva som var registrert før ball kom",
+      "consequence": "Orienteringskvalitet kan skilles fra bevegelsesfrekvens",
+      "acceptanceContrast": "Hodeturning alene beviser ikke forståelse",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "active_registration_not_glance"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "self_talk_task_word",
+      "title": "Kort oppgaveord for neste handling",
+      "topic": "psykologi",
+      "sourceId": "mental_self_talk",
+      "kind": "training",
+      "condition": "Spiller mister fokus eller forbereder aksjon",
+      "action": "Velg forståelig instruksjons- eller motivasjonssignal",
+      "consequence": "Oppmerksomhet kan støttes",
+      "acceptanceContrast": "Ingen krav om å undertrykke tanker eller garantert effekt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "cohesion_social_vs_task",
+      "title": "Sosial kohesjon og oppgavekohesjon er forskjellige",
+      "topic": "psykologi",
+      "sourceId": "mental_team_cohesion",
+      "kind": "pedagogy",
+      "condition": "Laget evaluerer samhandling",
+      "action": "Skill tilhørighet fra koordinert oppgaveutførelse",
+      "consequence": "Trener kan rette relevant problem",
+      "acceptanceContrast": "Ikke reduser begge til én lagåndsbonus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "cohesion_joint_failure_review",
+      "title": "Felles gjennomgang av brutt press",
+      "topic": "psykologi",
+      "sourceId": "mental_team_cohesion",
+      "kind": "pedagogy",
+      "condition": "Kollektiv oppgave mislykkes",
+      "action": "Avklar støt, sikring og neste pasningsansvar sammen",
+      "consequence": "Laget lærer uten syndebukk",
+      "acceptanceContrast": "Ikke anta personlig skyld fra kollektivt utfall",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "winning_next_responsibility",
+      "title": "Vinnermentalitet som ansvar for neste oppgave",
+      "topic": "psykologi",
+      "sourceId": "mental_winning",
+      "kind": "pedagogy",
+      "condition": "Laget møter motgang eller leder",
+      "action": "Gjenopprett avstander, konsentrasjon og avtalt ansvar",
+      "consequence": "Konkurranse knyttes til handling og regler",
+      "acceptanceContrast": "Ingen bonus for kjefting, smerteignorering eller risikojakt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "collective_read_intentions",
+      "title": "Les medspilleres intensjon og motstanders svar",
+      "topic": "relasjonisme",
+      "sourceId": "history_collective_cognition",
+      "kind": "match",
+      "condition": "Flere spillere samordner rollebytte eller press",
+      "action": "Knytt egne valg til registrerte medspillerbevegelser",
+      "consequence": "Samhandling kan skape handlingsmulighet",
+      "acceptanceContrast": "Ikke anta perfekt delt kunnskap",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "structure_makes_skill_usable",
+      "title": "Struktur gjør individuell teknikk anvendelig",
+      "topic": "relasjonisme",
+      "sourceId": "history_collective_cognition",
+      "kind": "match",
+      "condition": "Spilleren har teknisk kapasitet og støttealternativer",
+      "action": "Vurder om relasjonen gjør ferdigheten gjennomførbar",
+      "consequence": "Teknikk får konkret handlingsverdi",
+      "acceptanceContrast": "Ingen løsrevet bonus for formasjon eller teknikk",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "total_role_break_with_replacement",
+      "title": "Rollebrudd med faktisk erstatning",
+      "topic": "fotballskoler",
+      "sourceId": "portrait_cruyff_michels",
+      "kind": "match",
+      "condition": "Spiller forlater forventet posisjon",
+      "action": "Avklar medspiller som dekker forlatt rom",
+      "consequence": "Frihet kan kombineres med struktur",
+      "acceptanceContrast": "Ingen rolleflytbonus uten dekning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "vacated_role_takeover"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "catenaccio_cover_prepares_attack",
+      "title": "Sikring kan forberede offensiv overgang",
+      "topic": "fotballskoler",
+      "sourceId": "history_catenaccio",
+      "kind": "match",
+      "condition": "Forsvar har kontrollert gjenvinning",
+      "action": "Bevar teknisk mottaker og hurtig utvei",
+      "consequence": "Organisering kan støtte kontring",
+      "acceptanceContrast": "Ikke likestill lav blokk med catenaccio",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "libero_cover_and_outlet",
+      "title": "Fri sikringsspiller og første overgang",
+      "topic": "fotballskoler",
+      "sourceId": "portrait_herrera",
+      "kind": "match",
+      "condition": "Individuell markering har separat dekning",
+      "action": "Avklar hvem beskytter neste rom og hvem starter angrep",
+      "consequence": "Forsvar kan bli overgangsgrunnlag",
+      "acceptanceContrast": "Ikke utled historisk rute uten kampbelegg",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "aggregate_score_underload_risk",
+      "title": "Samlet resultat og undertall påvirker risikovalg",
+      "topic": "fotballskoler",
+      "sourceId": "portrait_mourinho",
+      "kind": "match",
+      "condition": "Kampmål avhenger av flere oppgjør og antall spillere",
+      "action": "Prioriter rom og realistisk utvei etter faktisk kontekst",
+      "consequence": "Valg av risiko kan endres mellom kampbilder",
+      "acceptanceContrast": "Ingen fast trenerstil eller defensiv bonus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "intensity_technical_quality",
+      "title": "Teknikk må fungere i fart og trange rom",
+      "topic": "fotballskoler",
+      "sourceId": "history_intensity",
+      "kind": "match",
+      "condition": "Gjenvinningspress og rask overgang er mulig",
+      "action": "Knytt mottak, vending og pasning til pressvindu",
+      "consequence": "Rask overgang krever faktisk kontroll",
+      "acceptanceContrast": "Høy intensitet alene gir ikke presisjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "counterpress_pre_loss_support",
+      "title": "Støtte før tap påvirker gjenvinning",
+      "topic": "fotballskoler",
+      "sourceId": "history_intensity",
+      "kind": "match",
+      "condition": "Laget har ball og flere mulige tapsrom",
+      "action": "Avklar ballnær støtte og restforsvar før tap",
+      "consequence": "Gjenvinning kan bli realistisk",
+      "acceptanceContrast": "Ikke anta gjenvinning fra trenernavn",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "local_global_balance"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "counterpress_near_far_coordination",
+      "title": "Ballnært gjenvinningspress og fjern dekning",
+      "topic": "fotballskoler",
+      "sourceId": "portrait_klopp",
+      "kind": "match",
+      "condition": "Laget mister kontrollert ball",
+      "action": "Fordel nærmeste press og resterende utveidekning",
+      "consequence": "Nytt angrep kan forberedes hvis ball vinnes",
+      "acceptanceContrast": "Ikke likestill intensitet med gjenvinning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "counterpress_or_fall_on_quality"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "high_press_vs_counterpress",
+      "title": "Høyt press og gjenvinningspress er forskjellige faser",
+      "topic": "fotballskoler",
+      "sourceId": "portrait_rangnick",
+      "kind": "match",
+      "condition": "Motstander bygger opp eller eget lag mister ball",
+      "action": "Velg pressoppgaver etter faktisk ballhistorikk",
+      "consequence": "Pressform kan tilpasses fase",
+      "acceptanceContrast": "Ikke bruk samme trigger uavhengig av balltap",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "press_lower_when_cover_missing",
+      "title": "Lavere press når sikring mangler",
+      "topic": "fotballskoler",
+      "sourceId": "portrait_rangnick",
+      "kind": "match",
+      "condition": "Høyt press kan etterlate farlig rom",
+      "action": "Vurder lavere organisering og nytt signal",
+      "consequence": "Gjennombruddsrisiko kan begrenses",
+      "acceptanceContrast": "Ingen fast pressverdi fra trenerportrett",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "selective_press_vacated_space",
+      "title": "Selektivt press vurderer rommet som åpnes",
+      "topic": "fotballskoler",
+      "sourceId": "onenote_selective_press",
+      "kind": "match",
+      "condition": "Flere spillere kan støte samtidig",
+      "action": "Kontroller både stengte og forlatte pasningsrom",
+      "consequence": "Press kan velges etter netto risiko",
+      "acceptanceContrast": "Ikke belønn flere samtidige pressere automatisk",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "schools_distinct_shared_mechanisms",
+      "title": "Skille fotballskoler fra felles mekanismer",
+      "topic": "fotballskoler",
+      "sourceId": "history_cruyff_barca",
+      "kind": "pedagogy",
+      "condition": "Totalfotball, tiki-taka og posisjonsspill sammenlignes",
+      "action": "Identifiser faktisk orientering, vinkel og rollebevegelse",
+      "consequence": "Felles prinsipper kan brukes uten å blande historiske systemer",
+      "acceptanceContrast": "Ingen automatisk identitet mellom skoler",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "keeper_break_press_orientation",
+      "title": "Keeper som ekstra orientert oppspillsledd",
+      "topic": "fotballskoler",
+      "sourceId": "history_keeper",
+      "kind": "match",
+      "condition": "Første pressledd kan dekke utespillere",
+      "action": "Tilby keepervinkel og vurder rute bak press",
+      "consequence": "Laget kan skape ekstra tilgjengelig mottaker",
+      "acceptanceContrast": "Ingen kortspillsplikt eller historisk oppfinnerbonus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "keeper_forces_press_choice",
+      "title": "Keeperens deltakelse tvinger pressvalg",
+      "topic": "fotballskoler",
+      "sourceId": "portrait_guardiola_ederson",
+      "kind": "match",
+      "condition": "Keeper tilbyr ekstra kort eller lang pasningsrute",
+      "action": "Les hvilke rom motstanderen faktisk stenger",
+      "consequence": "Ny rute kan frigjøres",
+      "acceptanceContrast": "Ikke anta alle keepere har samme distribusjonsevne",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "extra_buildout_vs_two_pressers"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "creative_break_when_better",
+      "title": "Bryt mønster når en bedre løsning oppstår",
+      "topic": "relasjonisme",
+      "sourceId": "onenote_structure_break",
+      "kind": "match",
+      "condition": "Kollektiv struktur gir støtte men nytt rom åpnes",
+      "action": "Vurder uventet vending, rytmestopp eller alternativ pasning",
+      "consequence": "Kreativitet kan utnytte endret situasjon",
+      "acceptanceContrast": "Ikke gi vilkårlig avvik fra plan automatisk fordel",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "empty_not_accessible"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "structure_break_preserve_support",
+      "title": "Kreativt brudd trenger lesbare støttepunkter",
+      "topic": "relasjonisme",
+      "sourceId": "onenote_structure_break",
+      "kind": "match",
+      "condition": "Ballfører avviker fra forventet mønster",
+      "action": "Vurder medspillernes reaksjon og sikring",
+      "consequence": "Neste handling kan fortsatt samordnes",
+      "acceptanceContrast": "Ingen bonus hvis avvik isolerer ballfører",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "creative_break_when_better"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "rhythm_circulate_accelerate_hold",
+      "title": "Rytme som veksling mellom sirkulasjon, akselerasjon og ro",
+      "topic": "fotballskoler",
+      "sourceId": "onenote_rhythm_space",
+      "kind": "match",
+      "condition": "Motstanders blokk endrer romtilgang",
+      "action": "Velg tempo etter faktisk åpning og støtte",
+      "consequence": "Ballbesittelse kan flytte press før gjennombrudd",
+      "acceptanceContrast": "Ingen fast tempovekt fra historisk epoke",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "longevity_role_and_load",
+      "title": "Levetid vurderes med rollekrav og tilgjengelighet",
+      "topic": "spillerutvikling",
+      "sourceId": "portrait_maldini",
+      "kind": "pedagogy",
+      "condition": "Spillerens arbeidsoppgave endres over tid",
+      "action": "Undersøk kampbelastning, plassering og faktisk kapasitet",
+      "consequence": "Manager kan tilpasse rolle individuelt",
+      "acceptanceContrast": "Ikke utled skadeprognose fra alder eller karrierelengde",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "libero_carry_with_cover",
+      "title": "Libero fører frem med kollektiv omorganisering",
+      "topic": "spillerroller",
+      "sourceId": "portrait_beckenbauer",
+      "kind": "match",
+      "condition": "Sikringsspiller har åpent føringsrom",
+      "action": "Vurder overtall og konkret romovertakelse bak",
+      "consequence": "Oppbygging kan forbedres uten å miste sikring",
+      "acceptanceContrast": "Ikke likestill enhver ballspillende stopper med libero",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "carry_support_cover"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "role_transfer_shared_vs_new",
+      "title": "Rolleoverføring: felles ferdigheter og nye relasjoner",
+      "topic": "spillerutvikling",
+      "sourceId": "portrait_lahm",
+      "kind": "training",
+      "condition": "Back flyttes til sentral midtbane",
+      "action": "Skill overførbar orientering fra nye pressretninger og støtteoppgaver",
+      "consequence": "Rollelæring får konkrete mål",
+      "acceptanceContrast": "Allsidighet gir ikke automatisk mestring i alle roller",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "director_deep_vs_high",
+      "title": "Regissør fra dypet eller høyere forbindelser",
+      "topic": "spillerroller",
+      "sourceId": "onenote_directors",
+      "kind": "match",
+      "condition": "Playmaker har ulike utgangsposisjoner og støtte",
+      "action": "Velg rytme- og pasningsoppgave etter relasjon",
+      "consequence": "Spillstyring kan ha flere former",
+      "acceptanceContrast": "Ikke slå sammen spillerprofiler eller gi navnbonus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "long_pass_break_shift_rest",
+      "title": "Langpasning kan bryte, flytte press eller gi tid",
+      "topic": "spillerroller",
+      "sourceId": "onenote_pirlo_architect",
+      "kind": "match",
+      "condition": "Playmaker vurderer neste rom",
+      "action": "Skill gjennombrudd fra vending og kontrollpasning",
+      "consequence": "Pasningens funksjon blir tydelig",
+      "acceptanceContrast": "Ikke vurder bare lengde eller historisk spiller",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "protector_enables_creator",
+      "title": "Beskytterens posisjon frigjør skapende spiller",
+      "topic": "spillerroller",
+      "sourceId": "onenote_workers_protectors",
+      "kind": "match",
+      "condition": "Laget har en kreativ spiller med offensiv oppgave",
+      "action": "Avklar beskyttet rom og mottaker etter gjenvinning",
+      "consequence": "Skjult kollektiv verdi kan observeres",
+      "acceptanceContrast": "Ingen automatisk bonus fra arbeidsmaur-etikett",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "central_screen_stays_when_wide"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "complementary_press_screen_outlet",
+      "title": "Komplementære midtbaneoppgaver",
+      "topic": "spillerroller",
+      "sourceId": "onenote_gattuso_pirlo",
+      "kind": "match",
+      "condition": "To midtbanespillere har dokumenterte ulike styrker",
+      "action": "Fordel støt, skjerming og tilgjengelig mottaker",
+      "consequence": "Ballvinning kan etterfølges av kontrollert oppspill",
+      "acceptanceContrast": "Ikke reduser én spiller til kraft og den andre til teknikk",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "runner_start_by_carrier_window",
+      "title": "Indreløperens start følger ballførers vindu",
+      "topic": "spillerroller",
+      "sourceId": "portrait_leonhardsen",
+      "kind": "match",
+      "condition": "Indreløper kan støtte eller true dybde",
+      "action": "Avpass start og avklar hvem dekker forlatt rom",
+      "consequence": "Kapasitet brukes taktisk",
+      "acceptanceContrast": "Ingen løpsgevinst fra utholdenhet alene",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "regain_next_action_quality",
+      "title": "Gjenvinning og første pasning vurderes sammen",
+      "topic": "spillerroller",
+      "sourceId": "portrait_kante",
+      "kind": "match",
+      "condition": "Midtbanespiller kan vinne ball",
+      "action": "Vurder sikring, kontroll og neste gjennomførbare valg",
+      "consequence": "Løpsarbeid kan bli produktivt ballarbeid",
+      "acceptanceContrast": "Ingen generell utholdenhetsverdi fra én kamp",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "loose_vs_controlled"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "pass_rear_foot_next_action",
+      "title": "Pasning til mottakerens bakre fot",
+      "topic": "pasningsspill",
+      "sourceId": "portrait_modric",
+      "kind": "match",
+      "condition": "Mottaker har plass og mulig fremoverhandling",
+      "action": "Tilpass målpunkt til kroppsstilling og press",
+      "consequence": "Neste handling kan bli raskere og bedre orientert",
+      "acceptanceContrast": "Ikke tving bakre fot når presset stenger den",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "halfspace_delivery_path",
+      "title": "Halvromspasning etter ballbane og mottakerfart",
+      "topic": "pasningsspill",
+      "sourceId": "portrait_de_bruyne",
+      "kind": "match",
+      "condition": "Bred kant binder back og indre mottaker har ball",
+      "action": "Les stopperreaksjon, spissløp og sikring",
+      "consequence": "Tidlig gjennomspill eller innlegg kan velges",
+      "acceptanceContrast": "Ingen fast rute fra spiller- eller trenernavn",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "ball_near_overload_far_space",
+      "title": "Ballnært overtall kan åpne fjernt rom",
+      "topic": "relasjonisme",
+      "sourceId": "portrait_messi",
+      "kind": "match",
+      "condition": "Kreativ spiller søker ball og trekker press",
+      "action": "Bevar bredde, dybde og sikring hos andre",
+      "consequence": "Lokal kombinasjon kan frigjøre fjern mottaker",
+      "acceptanceContrast": "Ikke anta alle følger ball eller kopier individuelle løp",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "local_global_balance"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "braking_disrupts_defender",
+      "title": "Kontrollert brems kan binde forsvarer",
+      "topic": "teknikk",
+      "sourceId": "portrait_mbappe",
+      "kind": "match",
+      "condition": "Forsvarer følger hurtig angriper",
+      "action": "Tilpass brems og akselerasjon til tyngdeoverføring og ballavstand",
+      "consequence": "Ny separasjon kan oppstå",
+      "acceptanceContrast": "Toppfart alene forklarer ikke gjennombrudd",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "brake_before_duel"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "two_footed_finish_changes_steering",
+      "title": "Flere avslutningsføtter kan endre forsvarerens styring",
+      "topic": "avslutning",
+      "sourceId": "portrait_son",
+      "kind": "match",
+      "condition": "Angriper har dokumenterte alternative avslutninger",
+      "action": "Vurder inner- og yttervei etter forsvarer og skuddrom",
+      "consequence": "Forsvarer kan få flere trusler å dekke",
+      "acceptanceContrast": "Ingen antatt likeverdig fotferdighet uten kilde",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "false_nine_read_cb_response",
+      "title": "Møtende nier leser stopperens reaksjon sammen med løper",
+      "topic": "spillerroller",
+      "sourceId": "portrait_hidegkuti",
+      "kind": "match",
+      "condition": "Spiss møter og stopper kan følge eller holde",
+      "action": "Tilpass avlegg, vending og annen spillers løp",
+      "consequence": "Rom foran eller bak linjen kan utnyttes",
+      "acceptanceContrast": "Ikke anta stopper alltid følger falsk nier",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "meeting_draws_or_blocks"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "hold_up_duel_and_outlet_distinct",
+      "title": "Skjerming, duellseier og neste pasning er ulike",
+      "topic": "spillerroller",
+      "sourceId": "portrait_drogba_lukaku",
+      "kind": "match",
+      "condition": "Spiss mottar under kontakt",
+      "action": "Velg lovlig skjerming, vending eller avlegg etter støtte",
+      "consequence": "Medspiller kan få neste handling",
+      "acceptanceContrast": "Styrke alene gir ikke kontroll eller vellykket pasning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "shield_before_turn"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "volley_or_control_expected_quality",
+      "title": "Volley eller kontroll etter skuddvindu",
+      "topic": "avslutning",
+      "sourceId": "portrait_van_basten",
+      "kind": "match",
+      "condition": "Innlegg kommer i vanskelig vinkel",
+      "action": "Vurder ballbane, keeper, kropp og forsvarspress",
+      "consequence": "Direkte eller kontrollert avslutning kan velges",
+      "acceptanceContrast": "Historisk scoring beviser ikke universelt beste valg",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "finish_control_or_direct"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "duel_prepares_followup",
+      "title": "Forbered neste handling allerede i luftduellen",
+      "topic": "avslutning",
+      "sourceId": "portrait_shearer",
+      "kind": "match",
+      "condition": "Spiss angriper ball med støtte rundt",
+      "action": "Vurder kontroll, retur og neste avslutningsrom",
+      "consequence": "Duell kan danne grunnlag for kombinasjon",
+      "acceptanceContrast": "Ingen fast løpsnorm eller automatisk skudd fra duell",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "unreceived_runs_contribution",
+      "title": "Løp uten pasning kan ha kollektiv verdi",
+      "topic": "avslutning",
+      "sourceId": "portrait_shearer",
+      "kind": "match",
+      "condition": "Spiss truer bakrom uten å motta",
+      "action": "Observer faktisk markeringsreaksjon eller frigjort rom",
+      "consequence": "Bidrag uten ball kan registreres",
+      "acceptanceContrast": "Ikke bruk motstridende historiske løpstall som fasit",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "pin_without_touch"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "depth_threat_pins_line",
+      "title": "Dybdeløp kan påvirke forsvarslinjens høyde",
+      "topic": "avslutning",
+      "sourceId": "portrait_haaland",
+      "kind": "match",
+      "condition": "Spiss truer rom bak stopper",
+      "action": "Les om linjen faller og medspiller får rom foran",
+      "consequence": "Dybdeløp kan ha verdi uten mottak",
+      "acceptanceContrast": "Ingen automatisk linjefall fra spissnavn",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "pin_without_touch"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "box_arrival_adapts_to_delivery",
+      "title": "Spissens sonevalg etter leveringsmulighet",
+      "topic": "avslutning",
+      "sourceId": "portrait_haaland",
+      "kind": "match",
+      "condition": "Innlegg kan komme fra flere vinkler",
+      "action": "Tilpass første- eller bakre-sone-løp til stopper og ballbane",
+      "consequence": "Avslutningsrom kan nås rettidig",
+      "acceptanceContrast": "Ikke påstå alle spillerens historiske løpsmønstre",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "box_run_on_delivery_readiness"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "diagonal_run_preserve_speed",
+      "title": "Diagonalt løp og førsteberøring bevarer fart",
+      "topic": "avslutning",
+      "sourceId": "portrait_henry",
+      "kind": "match",
+      "condition": "Spiss starter utenfor stopper og ballfører har tid",
+      "action": "Samordne startposisjon, pasning og medtak",
+      "consequence": "Separasjon kan omsettes til gjennombrudd",
+      "acceptanceContrast": "Toppfart alene er ikke gjennombrudd",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
+    },
+    {
+      "id": "quick_finish_contact_window",
+      "title": "Kort skuddutførelse ved lite tilløp",
+      "topic": "avslutning",
+      "sourceId": "portrait_romario",
+      "kind": "match",
+      "condition": "Angriper har begrenset tid og ballkontroll",
+      "action": "Velg tåtreff eller annen egnet kontakt etter situasjon",
+      "consequence": "Skudd kan gjennomføres før rommet lukkes",
+      "acceptanceContrast": "Ingen universell bonus for tåavslutning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke fullstendig verifisert."
     }
   ],
   "inventory": {
     "basis": "existing_tactical_coverage_register_not_whole_book",
     "total": 409,
-    "reviewed": 177,
-    "remaining": 232,
+    "reviewed": 239,
+    "remaining": 170,
     "remainingByChapter": [
       {
         "chapterId": "rest_defence",
@@ -9428,42 +11494,18 @@
       {
         "chapterId": "total_football",
         "ids": [
-          "history_collective_cognition",
           "culture_art_results",
           "culture_adorno",
           "culture_eco",
           "culture_gadamer",
           "culture_aristotle",
-          "culture_synthesis",
-          "portrait_cruyff_michels"
+          "culture_synthesis"
         ]
       },
       {
         "chapterId": "catenaccio",
         "ids": [
-          "history_catenaccio",
-          "culture_pragmatism",
-          "portrait_herrera",
-          "portrait_mourinho"
-        ]
-      },
-      {
-        "chapterId": "gegenpress",
-        "ids": [
-          "history_intensity",
-          "portrait_klopp",
-          "portrait_rangnick",
-          "onenote_selective_press"
-        ]
-      },
-      {
-        "chapterId": "positional_play",
-        "ids": [
-          "history_cruyff_barca",
-          "history_keeper",
-          "portrait_guardiola_ederson",
-          "onenote_structure_break",
-          "onenote_rhythm_space"
+          "culture_pragmatism"
         ]
       },
       {
@@ -9475,35 +11517,25 @@
       {
         "chapterId": "centre_backs",
         "ids": [
-          "portrait_maldini",
-          "portrait_beckenbauer",
           "onenote_desailly_rijkaard_mascherano"
         ]
       },
       {
         "chapterId": "fullbacks",
         "ids": [
-          "portrait_lahm",
           "onenote_zambrotta_luis_enrique"
         ]
       },
       {
         "chapterId": "six_regista",
         "ids": [
-          "onenote_directors",
-          "onenote_pirlo_architect",
-          "onenote_workers_protectors",
-          "onenote_gattuso_pirlo",
           "onenote_van_bommel_jeremies"
         ]
       },
       {
         "chapterId": "eight_press",
         "ids": [
-          "portrait_leonhardsen",
-          "portrait_kante",
           "portrait_matthaus",
-          "portrait_modric",
           "portrait_yaya_toure",
           "portrait_nakata_park",
           "onenote_xavi_modric",
@@ -9516,8 +11548,6 @@
         "ids": [
           "portrait_creative",
           "portrait_tom_lund",
-          "portrait_de_bruyne",
-          "portrait_messi",
           "portrait_zico_baggio_zola",
           "onenote_savicevic_kaka"
         ]
@@ -9527,8 +11557,6 @@
         "ids": [
           "portrait_mathews_garrincha",
           "portrait_neymar",
-          "portrait_mbappe",
-          "portrait_son",
           "portrait_gamst_gronkjaer",
           "onenote_waddle_pop",
           "onenote_beckham_deep_cross",
@@ -9538,9 +11566,7 @@
       {
         "chapterId": "link_strikers",
         "ids": [
-          "portrait_hidegkuti",
           "portrait_pele",
-          "portrait_drogba_lukaku",
           "portrait_di_stefano"
         ]
       },
@@ -9550,12 +11576,7 @@
           "portrait_puskas",
           "portrait_strandli",
           "portrait_meazza_eusebio",
-          "portrait_van_basten",
-          "portrait_shearer",
-          "portrait_haaland",
-          "portrait_henry",
           "portrait_ronaldo_nazario",
-          "portrait_romario",
           "portrait_kanu_ravanelli",
           "onenote_owen_torres",
           "onenote_rossi_shevchenko_adriano"
@@ -9634,8 +11655,6 @@
           "phys_play_soldat",
           "phys_play_number",
           "phys_play_pair",
-          "mental_pressure_practice",
-          "mental_reset_practice",
           "culture_material_conditions",
           "onenote_cone_gate",
           "onenote_waiting_groups"
@@ -9647,40 +11666,17 @@
           "match_periodization",
           "match_balance_choices",
           "match_adjustments",
-          "play_practice",
-          "guided_discovery",
-          "mental_reset",
-          "mental_match_climate",
-          "style_psychology",
-          "mental_arousal",
-          "mental_preparation",
-          "mental_effort",
-          "mental_reflection",
-          "onenote_ball_path",
-          "onenote_free_play",
-          "method_comparison"
+          "style_psychology"
         ]
       },
       {
         "chapterId": "individual_development",
         "ids": [
-          "early_specialization",
-          "learning_environment",
-          "neuromuscular_control",
-          "balance_proprioception",
           "mental_development_outline",
-          "confidence_finishing",
-          "mental_images",
           "goals_effort_outline",
           "phys_energy",
           "phys_mobility",
           "phys_proprio",
-          "mental_motivation",
-          "mental_relative_success",
-          "mental_self_efficacy",
-          "mental_imagery_practice",
-          "mental_attention",
-          "mental_self_talk",
           "culture_habitus_field",
           "culture_symbolic_capital",
           "culture_access_class",
@@ -9698,8 +11694,6 @@
           "offensive_language",
           "possession_counter_practice",
           "team_spirit_outline",
-          "mental_team_cohesion",
-          "mental_winning",
           "culture_socrates",
           "portrait_keane_deschamps",
           "portrait_weah_romario_civic",
