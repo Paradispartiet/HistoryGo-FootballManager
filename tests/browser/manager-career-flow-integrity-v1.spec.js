@@ -22,6 +22,7 @@ test("preseason følger onboarding og kan ikke konsumere Club Week", async ({ pa
   await expect(page.locator("#managerStaffRosterV1")).toBeVisible();
   await expect(page.locator("#managerStaffRosterV1")).toHaveAttribute("data-complete", "false");
   await expect(page.locator("#availableStaffList")).toBeVisible();
+  await expect(page.locator("#nextActionPrimaryTitle")).toHaveText("Velg stab");
   await expect(page.locator("#availableStaffList")).toContainText("Jonathan Hartmann");
   await expect(page.locator("#availableStaffList")).toContainText("Alexander Tettey");
   await expect(page.locator("#availableStaffList")).toContainText("Alexander Lund Hansen");
@@ -97,9 +98,12 @@ test("Rosenborg kan engasjere hele kildekorrekte 1+3+1+1-staben", async ({ page 
     "Alexander Lund Hansen"
   ];
   for (const name of names) {
-    const card = page.locator("#availableStaffList .unlock-card").filter({ hasText: name });
-    await expect(card).toHaveCount(1);
-    await card.getByRole("button", { name: "Engasjer" }).click();
+    const picker = page.locator("#staffCandidateSelect");
+    const option = picker.locator("option").filter({ hasText: name });
+    await expect(option).toHaveCount(1);
+    await picker.selectOption({ label: name });
+    await page.locator("#availableStaffList .staff-picker-hire").click();
+    await expect(picker.locator("option").filter({ hasText: name })).toHaveCount(0);
   }
 
   await expect(page.locator("#managerStaffRosterV1")).toHaveAttribute("data-complete", "true");
@@ -144,9 +148,12 @@ test("Aalesund kan starte med dokumentert 5-personers starterstab", async ({ pag
 
   await expect(page.locator("#availableStaffList")).not.toContainText("Prototypeprofil");
   for (const name of names) {
-    const card = page.locator("#availableStaffList .unlock-card").filter({ hasText: name });
-    await expect(card).toHaveCount(1);
-    await card.getByRole("button", { name: "Engasjer" }).click();
+    const picker = page.locator("#staffCandidateSelect");
+    const option = picker.locator("option").filter({ hasText: name });
+    await expect(option).toHaveCount(1);
+    await picker.selectOption({ label: name });
+    await page.locator("#availableStaffList .staff-picker-hire").click();
+    await expect(picker.locator("option").filter({ hasText: name })).toHaveCount(0);
   }
 
   await expect(page.locator("#managerStaffRosterV1")).toHaveAttribute("data-complete", "true");

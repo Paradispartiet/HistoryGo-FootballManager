@@ -10,6 +10,7 @@ import {
   setPlayerSquadMembership
 } from "../football-recruitment.js";
 import { buildPlayerPoolSquadRows } from "./manager-player-pool-squad-v1.js";
+import { getManagerScoutingPreview } from "./manager-player-workspace-v1.js";
 
 const STYLE_ID = "managerScoutingWorkspaceV1Style";
 const RECRUITABLE_ID = "managerScoutingRecruitable";
@@ -39,6 +40,8 @@ const POSITION_ORDER = Object.freeze({
 let runtime = null;
 let renderFrame = 0;
 let activeClubId = null;
+let selectedPreviewId = null;
+let previewRequest = 0;
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
 function text(value, fallback = "") { const normalized = String(value ?? "").trim(); return normalized || fallback; }
@@ -279,7 +282,8 @@ function createRecruitableWorkspace() {
     </div>
     <form id="scoutingRecruitableTools" class="scouting-tools" role="search"><label><span>Søk spiller</span><input id="scoutingRecruitableSearch" type="search" autocomplete="off" placeholder="Navn, rolle eller sted"></label><label><span>Posisjon</span><select id="scoutingRecruitablePosition"><option value="all">Alle posisjoner</option></select></label></form>
     <p id="scoutingRecruitmentFeedback" class="scouting-recruitment-feedback" aria-live="polite"></p>
-    <div class="scouting-table-wrap"><table class="scouting-player-table"><thead><tr><th>Spiller</th><th>Posisjon</th><th>Roller</th><th>Samlet fra</th><th>Status</th><th>Handling</th></tr></thead><tbody id="scoutingRecruitableBody"></tbody></table><p id="scoutingRecruitableEmpty" class="scouting-empty" hidden>Ingen spillere i poolen matcher filtrene.</p></div>`;
+    <div class="scouting-pool-layout"><div class="scouting-table-wrap"><table class="scouting-player-table"><thead><tr><th>Spiller</th><th>Posisjon</th><th>Roller</th><th>Samlet fra</th><th>Status</th><th>Handling</th></tr></thead><tbody id="scoutingRecruitableBody"></tbody></table><p id="scoutingRecruitableEmpty" class="scouting-empty" hidden>Ingen spillere i poolen matcher filtrene.</p></div>
+    <aside id="scoutingPlayerPreview" class="scouting-player-preview" aria-label="Spillervurdering"><h3>Spillervurdering</h3><p class="muted-text">Velg Vurder ved en spiller for å se egenskapene her.</p></aside></div>`;
   section.prepend(workspace);
   const position = workspace.querySelector("#scoutingRecruitablePosition");
   Object.keys(POSITION_ORDER).sort((a, b) => POSITION_ORDER[a] - POSITION_ORDER[b]).forEach((id) => { const option = node("option", "", id); option.value = id; position?.append(option); });
@@ -397,6 +401,75 @@ function recruitmentAction(row) {
   return host;
 }
 
+function previewButton(row) {
+  const button = node("button", "scouting-preview-button", "Vurder");
+  button.type = "button";
+  button.dataset.previewPlayerId = row.id;
+  button.setAttribute("aria-label", `Vurder ${row.name}`);
+  button.setAttribute("aria-pressed", String(selectedPreviewId === row.id));
+  button.addEventListener("click", () => {
+    selectedPreviewId = row.id;
+    syncPreviewSelection();
+    renderScoutingPreview(row);
+  });
+  return button;
+}
+
+function syncPreviewSelection() {
+  document.querySelectorAll("#scoutingRecruitableBody tr").forEach(tr => {
+    const selected = tr.dataset.playerId === selectedPreviewId;
+    tr.classList.toggle("is-preview-selected", selected);
+    tr.querySelector(".scouting-preview-button")?.setAttribute("aria-pressed", String(selected));
+  });
+}
+
+async function renderScoutingPreview(row) {
+  const host = document.getElementById("scoutingPlayerPreview");
+  if (!host) return;
+  const request = ++previewRequest;
+  host.replaceChildren();
+  delete host.dataset.playerId;
+  if (!row) {
+    host.append(node("h3", "", "Spillervurdering"), node("p", "muted-text", "Velg Vurder ved en spiller for å se egenskapene her."));
+    return;
+  }
+  host.dataset.playerId = row.id;
+  host.append(node("h3", "", row.name), node("p", "scouting-preview-meta", [row.nationality, row.naturalPositions.join(" / "), row.sourceLabel].filter(Boolean).join(" · ")));
+  const status = node("p", "scouting-preview-meta", row.isInSquad ? "I troppen" : "I spillerpoolen");
+  host.append(status);
+  const details = node("div", "scouting-preview-details");
+  details.append(node("p", "muted-text", "Laster spillergrunnlaget …"));
+  host.append(details);
+  const full = node("button", "scouting-preview-full", "Åpne full spillerprofil");
+  full.type = "button";
+  full.addEventListener("click", () => openPlayerProfile(row.id, true));
+  host.append(full);
+  try {
+    const preview = await getManagerScoutingPreview(row.id);
+    if (request !== previewRequest) return;
+    details.replaceChildren();
+    if (!preview) {
+      details.append(node("p", "muted-text", "Spillergrunnlaget er ikke tilgjengelig."));
+      return;
+    }
+    details.append(node("h4", "", "Historisk spillestil"), node("p", "", preview.source || "Ingen individuell kildebeskrivelse registrert."));
+    details.append(node("h4", "", "Registrerte styrker"), node("p", "", preview.strengths.join(" · ") || "Ingen registrerte styrker."));
+    details.append(node("h4", "", "Modellverdier · høyeste fem"), node("p", "scouting-preview-meta", "1–20 · beregnede spillverdier, ikke faktiske målinger."));
+    const list = node("dl", "scouting-preview-attributes");
+    for (const attribute of preview.highlights) {
+      const line = node("div", "scouting-preview-attribute");
+      const value = node("dd", "", attribute.value);
+      value.style.setProperty("--scouting-attribute-fill", attribute.value * 5 + "%");
+      line.append(node("dt", "", attribute.name), value);
+      list.append(line);
+    }
+    details.append(list);
+    if (!preview.highlights.length) details.append(node("p", "muted-text", "Ingen gyldige modellverdier tilgjengelig."));
+  } catch {
+    if (request === previewRequest) details.replaceChildren(node("p", "muted-text", "Spillervurderingen kunne ikke lastes."));
+  }
+}
+
 function renderRecruitable() {
   const workspace = createRecruitableWorkspace();
   if (!workspace) return;
@@ -421,7 +494,7 @@ function renderRecruitable() {
     const tr = document.createElement("tr");
     tr.dataset.playerId = row.id;
     tr.dataset.squadStatus = row.isInSquad ? "squad" : "pool";
-    const playerCell = document.createElement("td"); playerCell.append(playerProfileButton(row, row.nationality));
+    const playerCell = document.createElement("td"); playerCell.append(playerProfileButton(row, row.nationality), previewButton(row));
     const actionCell = document.createElement("td"); actionCell.className = "scouting-action-cell"; actionCell.append(recruitmentAction(row));
     tr.append(
       playerCell,
@@ -434,6 +507,10 @@ function renderRecruitable() {
     fragment.append(tr);
   });
   body.replaceChildren(fragment);
+  const selected = rows.find(row => row.id === selectedPreviewId);
+  if (!selected) selectedPreviewId = null;
+  syncPreviewSelection();
+  renderScoutingPreview(selected || null);
 }
 
 function renderClubDetail(club) {
