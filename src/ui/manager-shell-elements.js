@@ -114,7 +114,7 @@ function syncManagerCompactDock() {
   const header = document.querySelector("#clubIdentityHeader");
   if (!nav || !header) return;
   if (nav.parentElement !== header) header.append(nav);
-  document.documentElement.dataset.managerCompactDock = "desktop";
+  document.documentElement.dataset.managerCompactDock = window.matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop";
 }
 
 function installManagerCompactDock() {
