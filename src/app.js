@@ -16918,6 +16918,7 @@ function renderInboxThreads() {
   if (isLeagueModeActive() && renderLeagueMailbox()) return;
   const toolbar = document.querySelector("#inboxMailboxToolbar");
   if (toolbar) toolbar.hidden = true;
+  elements.inboxQueueList?.closest(".inbox-command-layout")?.removeAttribute("data-mobile-reader");
   const focusContainer = elements.inboxThreadList;
   const queueContainer = elements.inboxQueueList;
   const archiveContainer = elements.inboxThreadArchive;
