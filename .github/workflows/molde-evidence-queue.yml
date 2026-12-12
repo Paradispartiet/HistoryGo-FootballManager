@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - scripts/audit-molde-evidence-queue.mjs
+      - scripts/audit-molde-research-preview.mjs
+      - docs/research/molde-player-evidence-2026-12-12.json
       - tests/molde-evidence-queue.test.mjs
       - .github/workflows/molde-evidence-queue.yml
 permissions:
@@ -24,6 +26,8 @@ jobs:
           node scripts/audit-molde-evidence-queue.mjs > "$RUNNER_TEMP/molde-evidence-queue.json"
           cat "$RUNNER_TEMP/molde-evidence-queue.json"
           test -z "$(git status --porcelain)"
+      - name: Preview sourced traits and missing affiliations
+        run: node scripts/audit-molde-research-preview.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: molde-evidence-queue
