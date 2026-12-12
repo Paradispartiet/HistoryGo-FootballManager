@@ -69,3 +69,40 @@ function match(players, slots) {
 const formationCoverage=Object.fromEntries(Object.entries(slotsByFormation).map(([id,slots])=>[id,{before:match(selected,slots),after:match(corrected,slots)}]));
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_ROLE_PREVIEW "+JSON.stringify({reviewed:roleReviews.length,selectedReviewed:corrected.filter(p=>proposals.has(p.id)).length,formationCoverage,canonicalDataUnchanged:true}));
+
+// Calibration preview: use the real attributes engine with one fixed global
+// scale, not invented ratings or a second parallel implementation.
+const attributes=await import("../src/football-player-attributes.js");
+const baselineEngine=await import("../src/football-player-attributes-base.js");
+const catalogue=attributes.normalizeAttributeCatalogue(read("data/football_attributes.json"));
+const roles=read("data/football_roles.json").roles;
+const roleById=new Map(roles.map(r=>[r.id,r]));
+const allCopy=structuredClone(players);
+const {scaling}=attributes.derivePlayerAttributeIndex(allCopy,{catalogue,roles});
+const effectiveById=new Map(allCopy.map(p=>[p.id,p]));
+const roleIds=["classic_ten","free_creator","deep_playmaker","balancing_six","holding_midfielder","box_to_box","pressing_midfielder"];
+const keys=["dribbling","vision","final_pass","first_touch","work_rate","positioning","passing_range","game_reading"];
+const calibrationRows=review.players.filter(r=>r.calibrationReview).map(r=>{
+  const c=r.calibrationReview,p=effectiveById.get(r.playerId);
+  assert.ok(ids.has(r.playerId)&&p);
+  assert.ok(c.sources.length&&c.sources.every(s=>s.startsWith("https://")));
+  assert.ok(c.confirmedStrengths.every(s=>p.strengths.includes(s)),r.playerId+": evidence not reflected in runtime strengths");
+  assert.ok(c.roleHypotheses.every(id=>roleById.has(id)));
+  const profile=baselineEngine.derivePlayerAttributes(p,{catalogue,roles,scaling});
+  const equalClass=baselineEngine.derivePlayerAttributes({...p,classHeight:85},{catalogue,roles,scaling});
+  const neutral=baselineEngine.derivePlayerAttributes({...p,classHeight:85,strengths:[],attributeValues:{},attributeSources:{}},{catalogue,roles,scaling});
+  const roleFit=q=>Object.fromEntries(roleIds.map(id=>[id,attributes.calculateRoleAttributeFit(q,roleById.get(id),catalogue)]));
+  return {id:p.id,name:p.name,existingClass:p.classHeight,confirmedStrengths:c.confirmedStrengths,values:Object.fromEntries(keys.map(k=>[k,{value:profile.values[k],provenance:profile.provenance[k]}])),roleFit:roleFit(profile),equalClassRoleFit:roleFit(equalClass),withoutIndividualStrengths:roleFit(neutral)};
+});
+assert.equal(new Set(calibrationRows.map(r=>JSON.stringify(r.equalClassRoleFit))).size,calibrationRows.length,"three midfielders must retain distinct tactical profiles at the same class");
+const groupMap=new Map();
+for(const p of corrected){
+  const effective=effectiveById.get(p.id);
+  const profile=baselineEngine.derivePlayerAttributes({...effective,naturalPositions:p.naturalPositions,usablePositions:p.usablePositions},{catalogue,roles,scaling});
+  const key=JSON.stringify(profile.values);
+  const group=groupMap.get(key)||[];
+  group.push(p.name);
+  groupMap.set(key,group);
+}
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_CALIBRATION_PREVIEW "+JSON.stringify({reviewed:calibrationRows.length,distinctEqualClassRoleProfiles:new Set(calibrationRows.map(r=>JSON.stringify(r.equalClassRoleFit))).size,selectedCount:corrected.length,uniqueAttributeProfiles:groupMap.size,identicalProfileGroups:[...groupMap.values()].filter(g=>g.length>1),globalScaleSamples:scaling.sampled,rows:calibrationRows,canonicalDataUnchanged:true}));
