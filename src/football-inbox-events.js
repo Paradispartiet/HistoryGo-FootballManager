@@ -953,6 +953,10 @@ function observePlayerMail(state, context) {
 
 // Utvalgsbrev er avledet fra et ferdigspilt, identifiserbart oppgjør.
 // Ingen påstand om at en navngitt spiller er misfornøyd uten individuell evidens.
+const REGULAR_STARTS_FOR_MINUTES_MAIL = 6;
+const UNUSED_MATCHES_FOR_MINUTES_MAIL = 6;
+const MINUTES_MAIL_COOLDOWN_MATCHES = 12;
+
 function normalizeSelectionMailObservations(value) {
   const seen = new Set();
   return asArray(value).filter(row => isNonEmptyString(row?.playerId)).flatMap(row => {
@@ -963,6 +967,8 @@ function normalizeSelectionMailObservations(value) {
       startStreak: Math.max(0, Math.floor(num(row.startStreak))),
       unusedStreak: Math.max(0, Math.floor(num(row.unusedStreak))),
       previouslyRegular: row.previouslyRegular === true,
+      minutesMailSent: row.minutesMailSent === true,
+      lastMinutesMailMatch: Number.isSafeInteger(row.lastMinutesMailMatch) && row.lastMinutesMailMatch > 0 ? row.lastMinutesMailMatch : 0,
       lastRoleId: str(row.lastRoleId),
       lastRoleName: str(row.lastRoleName)
     }];
@@ -1002,16 +1008,17 @@ function observeSelectionMail(state, context) {
     const prev = prior.get(id);
     const eligible = p.available === true;
     const minutes = byPlayer.get(id) || 0;
-    const row = { playerId: id, startStreak: 0, unusedStreak: 0, previouslyRegular: false, lastRoleId: "", lastRoleName: "" };
+    const row = { playerId: id, startStreak: 0, unusedStreak: 0, previouslyRegular: false, minutesMailSent: false, lastMinutesMailMatch: prev?.lastMinutesMailMatch || 0, lastRoleId: "", lastRoleName: "" };
     const role = str(p.roleId), roleName = str(p.roleName);
     if (eligible && p.started && minutes > 0) {
       row.startStreak = (prev?.startStreak || 0) + 1;
-      row.previouslyRegular = row.startStreak >= 2;
+      row.previouslyRegular = row.startStreak >= REGULAR_STARTS_FOR_MINUTES_MAIL;
       row.lastRoleId = role;
       row.lastRoleName = roleName;
     } else if (eligible && !p.started) {
       row.previouslyRegular = prev?.previouslyRegular === true;
       row.unusedStreak = minutes === 0 ? (prev?.unusedStreak || 0) + 1 : 0;
+      row.minutesMailSent = minutes === 0 && prev?.minutesMailSent === true;
     }
     observations.push(row);
     function send(kind, subject, summary, body, type = "assistant", priority = "medium") {
@@ -1025,17 +1032,21 @@ function observeSelectionMail(state, context) {
         linkedAction: { kind: "match_plan", id: null, label: "Vurder oppstilling og kampanalyse" }
       }));
     }
-    if (eligible && row.previouslyRegular && row.unusedStreak === 2) {
-      send("unused_regular", name + " – spilletid bør avklares", "To kamper uten spilletid etter en periode med starter.",
-        ["Hei. " + name + " har tidligere startet flere kamper på rad, men har nå vært tilgjengelig uten å få spilletid i to registrerte kamper.",
+    const currentMatchNumber = done.length + 1;
+    if (eligible && row.previouslyRegular && row.unusedStreak === UNUSED_MATCHES_FOR_MINUTES_MAIL &&
+        (!row.lastMinutesMailMatch || currentMatchNumber - row.lastMinutesMailMatch >= MINUTES_MAIL_COOLDOWN_MATCHES)) {
+      row.minutesMailSent = true;
+      row.lastMinutesMailMatch = currentMatchNumber;
+      send("unused_regular", name + " – spilletid bør avklares", row.unusedStreak + " kamper uten spilletid etter en etablert periode i startelleveren.",
+        ["Hei. " + name + " har tidligere vært fast i startelleveren, men har nå vært tilgjengelig uten å få spilletid i " + row.unusedStreak + " registrerte kamper.",
          "Det kan være en riktig sportslig prioritering. Vi vet ikke om spilleren er misfornøyd; jeg anbefaler at vi vurderer hvordan rollen i troppen skal forklares.",
-         "Se på alternativer i oppstillingen før neste kamp. Det er ikke nødvendig å endre laget bare på grunn av denne meldingen."]);
+         "Se på alternativer i oppstillingen når det passer. Det er ikke nødvendig å endre laget bare på grunn av denne meldingen."], "assistant", "low");
     }
-    if (eligible && minutes > 0 && prev?.previouslyRegular && prev.unusedStreak >= 2) {
+    if (eligible && minutes >= 30 && prev?.minutesMailSent && prev.unusedStreak >= UNUSED_MATCHES_FOR_MINUTES_MAIL) {
       send("playing_return", name + " – tilbake på banen", "Spilte " + minutes + " minutter mot " + opponent + ".",
         ["Hei. Etter " + prev.unusedStreak + " registrerte kamper uten spilletid fikk " + name + " " + minutes + " minutter mot " + opponent + ".",
          "Det gir oss et nytt grunnlag for å vurdere spillerens rolle i laget, uten at én kamp avgjør alt.",
-         "Jeg anbefaler at vi vurderer videre bruk ut fra kampanalysen og spillerens tilstand."]);
+         "Jeg anbefaler at vi vurderer videre bruk ut fra kampanalysen og spillerens tilstand."], "assistant", "low");
     }
     if (eligible && p.started && minutes > 0 && prev?.startStreak >= 2 && role && roleName && prev.lastRoleId && prev.lastRoleName && role !== prev.lastRoleId) {
       send("role_changed", name + " – ny rolle i kamp", "Registrert rolleendring fra " + prev.lastRoleName + " til " + roleName + ".",
