@@ -391,3 +391,96 @@ for(const mode of modes){
 assert.equal(tournamentRows.length,18);
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_TEAM_TOURNAMENT "+JSON.stringify({engine:"simulateMatchday",mode:"manager_vs_derived_opponent_summary",neutralVenue:true,trials:tournamentRows.length*trialsPerDirection,rows:tournamentRows,teamStrengths:Object.fromEntries(modes.map(mode=>[mode,setups[mode].map(t=>({year:t.year,strength:t.strength.finalStrength,metrics:t.strength.tacticalProfile}))])),canonicalDataUnchanged:true,note:"Directed samples are independent; do not combine their scores into one league table. No historical predictive claim or live 90-minute engine validation."}));
+
+// Neutral experimental tournament: reconcile the two directed engine xG
+// predictions, then sample ONE score per match. Never change manager runtime.
+// Use identical roles in a second control to separate shape from era/class.
+const commonRoleBySlot={gk:"line_keeper",lb:"support_fullback",lcb:"duel_centre_back",rcb:"duel_centre_back",rb:"support_fullback",dm:"balancing_six",lcm:"deep_playmaker",rcm:"box_to_box",lw:"wide_dribbler",st:"advanced_forward",rw:"wide_dribbler"};
+const controlledSetups=Object.fromEntries(modes.map(mode=>[mode,historicalTeamRows.map(team=>{
+  const formation=canonical433;
+  const rows=team.players.map(r=>({...r}));
+  // This is a formation counterfactual, NOT a historical position correction.
+  // Use the first documented CM as the six only when no DM is in the XI.
+  if(!rows.some(r=>r.slot==="DM"))rows.find(r=>r.slot==="CM").slot="DM";
+  const pool=rows.map(row=>{
+    const p=effectiveById.get(row.id);
+    const player={...p,naturalPositions:[row.slot],usablePositions:[],...(mode==="equalClassNeutralEra"?{classHeight:85}:{})};
+    return {...player,attributes:baselineEngine.derivePlayerAttributes(player,{catalogue:mode==="existingClass"?catalogue:neutralCatalogue,roles,scaling})};
+  });
+  const lineup={},used=new Set();
+  for(const slot of formation.slots){
+    const player=pool.find(p=>!used.has(p.id)&&p.naturalPositions.includes(slot.position));
+    assert.ok(player,team.year+":"+slot.slotId);
+    used.add(player.id);
+    const roleId=commonRoleBySlot[slot.slotId];
+    assert.ok(matchRoles.some(r=>r.id===roleId&&r.validPositions.includes(slot.position)));
+    lineup[slot.slotId]={playerId:player.id,roleId};
+  }
+  const fit=calculateTeamFit({lineup,formation,tactic:commonTactic,players:pool,roles:matchRoles});
+  assert.equal(fit.completeCount,11);
+  assert.equal(fit.duplicatePlayers.length,0);
+  const strength=calculateMatchStrength({teamFit:fit,formation,activeClassifications:[]});
+  const m=strength.tacticalProfile;
+  return {year:team.year,formation,fit,strength,opponent:{id:"glimt-"+team.year,name:"Glimt "+team.year,strength:strength.finalStrength,defensiveStructure:m.restDefenseScore,transitionThreat:m.depthScore,pressResistance:m.buildUpScore,chanceConversion:70,matchupStyles:[]}};
+})]));
+function reciprocalXg(a,b){
+  const ab=simulatePair(a,b,12345).xg,ba=simulatePair(b,a,12345).xg;
+  return {a:(ab.for+ba.against)/2,b:(ba.for+ab.against)/2,directedBiasA:ab.for-ba.against,directedBiasB:ba.for-ab.against};
+}
+// Seeded independent goal draws, distinct from the legacy narrow rounding
+// distribution. Poisson is an experimental comparator, not a fitted model.
+function poissonGoal(lambda,rng){
+  assert.ok(Number.isFinite(lambda)&&lambda>=0);
+  const limit=Math.exp(-lambda);
+  let product=1,k=0;
+  do {k++;product*=rng();}while(product>limit);
+  return k-1;
+}
+function neutralScore(a,b,seed){
+  const xg=reciprocalXg(a,b);
+  const first=a.year<=b.year;
+  const rng=seededTrial(seed);
+  const low=poissonGoal(first?xg.a:xg.b,rng);
+  const high=poissonGoal(first?xg.b:xg.a,rng);
+  return first?{a:low,b:high}:{a:high,b:low};
+}
+const neutralRows=[],neutralTrials=500;
+const neutralTables=[];
+for(const [policy,variants] of Object.entries({fixtureRoles:setups,commonRoles:controlledSetups})){
+  for(const mode of modes){
+    const teams=[...variants[mode]].sort((a,b)=>a.year-b.year);
+    const table=Object.fromEntries(teams.map(t=>[t.year,{year:t.year,played:0,wins:0,draws:0,losses:0,gf:0,ga:0,points:0}]));
+    for(let i=0;i<teams.length;i++)for(let j=i+1;j<teams.length;j++){
+      const a=teams[i],b=teams[j],xg=reciprocalXg(a,b),reverse=reciprocalXg(b,a);
+      assert.equal(xg.a,reverse.b);assert.equal(xg.b,reverse.a);
+      const baseSeed=123456+a.year*997+b.year*127;
+      const totals={aWins:0,draws:0,bWins:0,aGoals:0,bGoals:0};
+      for(let n=0;n<neutralTrials;n++){
+        const seed=(baseSeed+Math.imul(n+1,2654435761))>>>0;
+        const rng=seededTrial(seed);
+        const score={a:poissonGoal(xg.a,rng),b:poissonGoal(xg.b,rng)};
+        if(n===0){
+          assert.deepEqual(score,neutralScore(a,b,seed));
+          const swapped=neutralScore(b,a,seed);
+          assert.deepEqual(score,{a:swapped.b,b:swapped.a});
+        }
+        const ta=table[a.year],tb=table[b.year];
+        ta.played++;tb.played++;ta.gf+=score.a;ta.ga+=score.b;tb.gf+=score.b;tb.ga+=score.a;
+        totals.aGoals+=score.a;totals.bGoals+=score.b;
+        if(score.a>score.b){totals.aWins++;ta.wins++;tb.losses++;ta.points+=3;}
+        else if(score.a<score.b){totals.bWins++;tb.wins++;ta.losses++;tb.points+=3;}
+        else {totals.draws++;ta.draws++;tb.draws++;ta.points++;tb.points++;}
+      }
+      assert.equal(totals.aWins+totals.draws+totals.bWins,neutralTrials);
+      neutralRows.push({policy,mode,a:a.year,b:b.year,trials:neutralTrials,xg,...totals});
+    }
+    const rows=Object.values(table);
+    assert.ok(rows.every(r=>r.played===2*neutralTrials&&r.wins+r.draws+r.losses===r.played&&r.points===3*r.wins+r.draws));
+    assert.equal(rows.reduce((n,r)=>n+r.gf,0),rows.reduce((n,r)=>n+r.ga,0));
+    assert.equal(rows.reduce((n,r)=>n+r.wins,0),rows.reduce((n,r)=>n+r.losses,0));
+    neutralTables.push({policy,mode,rows:rows.sort((a,b)=>b.points-a.points||(b.gf-b.ga)-(a.gf-a.ga)),strengths:teams.map(t=>({year:t.year,strength:t.strength.finalStrength,balance:t.strength.tacticalProfile.balanceScore,restDefense:t.strength.tacticalProfile.restDefenseScore}))});
+  }
+}
+assert.equal(neutralRows.length,18);
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_NEUTRAL_TOURNAMENT "+JSON.stringify({trials:neutralRows.length*neutralTrials,neutralVenue:true,reciprocalExpectedGoals:true,seededSwapInvariant:true,rows:neutralRows,tables:neutralTables,canonicalDataUnchanged:true,note:"Experimental reciprocal projection and Poisson sampling, not the production match engine or validated historical probabilities. Common role policy is a counterfactual."}));
