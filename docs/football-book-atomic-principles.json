@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.atomic-football-principles.v1",
   "baselineCommit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
-  "scope": "Første utvinning fra publiserte avsnitt; supplement til avsnittsregisteret og det redaksjonelle kapittelregisteret (#669–#672). Ikke uttømmende.",
+  "scope": "Løpende utvinning fra publiserte fagavsnitt (41); supplement til avsnittsregisteret og det redaksjonelle kapittelregisteret (#669–#672). Ikke uttømmende.",
   "statusDefinitions": {
     "extracted": "Faglig utledet; motorstatus ikke vurdert.",
     "mapped": "Eksisterende kode og gap kontrollert; ingen påstand om aktivering.",
@@ -254,6 +254,291 @@
         "abort_is_active_choice",
         "rebuild_rest_defence"
       ]
+    },
+    {
+      "path": "src/football-book-theory.js",
+      "id": "passing_shadow",
+      "title": "Pasningsskygge, mellom porten og motsatte bevegelser",
+      "text": "Kom ut av pasningsskyggen når ballfører er klar, slik at forsvareren ikke står på linjen mellom ball og mottaker. Manuset kaller rommet mellom to motspillere en «port»: bevegelse mellom dem kan gi et leddgjennombrudd, mens løp rett mot en av dem kan gjøre pasningen vanskeligere. Når én møter, kan en annen stikke i bakrom; et eksempel er kant som møter mens indreløper og spiss truer dybde. Ikke bruk opp rommet ved å ankomme for tidlig. Bevegelse skaper pasningsmuligheten, pasningen følger.",
+      "source": "Fotballdokumentet v1.pdf – 3.2 Relasjonelle angrepsferdigheter / Bevegelser uten ball / Pasningsskygge / Mellom porten / Loven om motsatte bevegelser",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "escape_cover_shadow",
+        "split_defensive_gate",
+        "opposite_meet_depth"
+      ]
+    },
+    {
+      "path": "src/football-book-theory.js",
+      "id": "run_patterns",
+      "title": "Lureløp, bueløp, blindside og samordnede løp",
+      "text": "Et lureløp starter rolig i én retning før et rykk motsatt. Bueløpet kan gjøre det vanskeligere å se både ball og løper og la spilleren time passering av offsidegrensen i fart. Blindside-løp går bak forsvarerens synsfelt; skuldersniking tar utgangspunkt i stopperens skulder. Fiskekrokløp og Z-løp endrer retning for å trekke forsvareren ut. Ved avledningsløp kan to spisser dra diagonalt samme vei og åpne rom for en kant. Ved kryssløp må spilleren med best oversikt tilpasse retningen. Tredjemann starter mens ballen er på vei mellom to andre. Spurt brukes for å utnytte åpent rom i overgang; moderat fart kan være nok for å dra med en markør.",
+      "source": "Fotballdokumentet v1.pdf – 3.2 Relasjonelle angrepsferdigheter / Rom / Bevegelser uten ball / Samarbeid om romskaping",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "feint_run_change",
+        "curved_run_offside",
+        "shoulder_blindside",
+        "hook_run_displace",
+        "paired_decoy_wide",
+        "cross_run_visibility",
+        "third_runner_during_pass",
+        "sprint_vs_decoy_pace"
+      ]
+    },
+    {
+      "path": "src/football-book-theory.js",
+      "id": "support_runs",
+      "title": "Medløpspasning og samhandling bak ballfører",
+      "text": "Ved medløpspasning kommer en spiller opp på siden av ballfører og inviterer til en diagonal pasning fremover. Rettvendt mottak kan åpne for overlapping eller løp inn i kantrom bakfra. Manusets eksempel for indreløper er å gå bredere når stopperen har ball for å skape pasningsvinkel, og smalere når backen har ball for å åpne kantrom. Støtte bak en feilvendt og presset ballfører kan være viktigere enn enda et dybdeløp. Søk øyekontakt og avstem løpet med ballførerens faktiske mulighet til å spille.",
+      "source": "Fotballdokumentet v1.pdf – 3.2 Relasjonelle angrepsferdigheter / Bevegelser uten ball / Medløpspasning / Indreløperløp / Øyekontakt",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "running_support_diagonal",
+        "inside_eight_ball_at_cb",
+        "inside_eight_ball_at_fb",
+        "back_support_before_depth"
+      ]
+    },
+    {
+      "path": "src/football-book-theory.js",
+      "id": "space_timing",
+      "title": "Rom – ikke bruk opp rommet",
+      "text": "Identifiser mellomrom, korridor og bakrom, og kom gjerne inn i rommet idet pasningen kommer. Å stå der for tidlig tiltrekker oppmerksomhet og kan lukke rommet; det kan også brukes bevisst som avledning for å åpne et annet. Breddespillere kan trekke forsvarere bort fra sentrale rom og skape overtall på motsatt side. Manuset anbefaler å vri spillet når det klumper seg, «fra trangt til ledig». Spilleren som er fri på motsatt side må planlegge neste handling før ballen kommer. Etter gjenvinning kan det oppstå kantrom når motstanderen faller av og konsentrerer seg sentralt.",
+      "source": "Fotballdokumentet v1.pdf – 3.2 Relasjonelle angrepsferdigheter / Rom / Vending av spillet / Rom på kant etter gjenvinning",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "late_arrival_preserves_space",
+        "early_arrival_as_decoy",
+        "width_displaces_block",
+        "switch_from_congestion",
+        "far_side_prepares_next",
+        "transition_wide_space"
+      ]
+    },
+    {
+      "path": "src/football-book-theory.js",
+      "id": "history_combination",
+      "title": "Dribbling game og combination game",
+      "text": "Manuset setter engelsk dribletradisjon opp mot skotsk kombinasjonsspill. Queen’s Park i Glasgow er et sentralt eksempel. Scottish Football Museum dokumenterer klubbens bidrag til å utvikle og spre kortpasningsspillet og organisere den første offisielle landskampen i 1872. En dribler kan skape en fordel alene, mens pasning og bevegelse lar flere skape en fordel sammen. Begge ferdighetene har verdi; dette er ikke en absolutt motsetning mellom nasjoner.",
+      "source": "Fotballdokumentet v1.pdf – Del I – Skottland mot England; Scottish Football Museum, https://www.scottishfootballmuseum.org.uk/football-for-all/scotlands-football-origins/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "dribble_or_combine"
+      ]
+    },
+    {
+      "path": "src/football-book-schools.js",
+      "id": "history_total",
+      "title": "Totalfotball – kollektiv intelligens og rollebytter",
+      "text": "Manuset beskriver laget som en levende organisme: når en back går frem, overtar en medspiller rommet; når spissen møter, kan en kant angripe boksen. Cruyff er et eksempel på teknikk, orientering og rolleflyt. UEFA knytter Michels og Cruyff til Ajax og Nederlands totalfotball på 1970-tallet og nevner Ungarns magiske lag og Jack Reynolds' Ajax som forløpere. Rollebytter forutsetter fortsatt balanse, bredde og dybde. Friheten er organisert, ikke tilfeldig.",
+      "source": "Fotballdokumentet v1.pdf – Del I – Cruyff og totalfotballen; UEFA, https://www.uefa.com/uefachampionsleague/news/0230-0e94a8068d01-a93b114660e2-1000--in-profile-rinus-michels/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "vacated_role_takeover",
+        "meeting_forward_box_replacement",
+        "organized_role_freedom"
+      ]
+    },
+    {
+      "path": "src/football-book-space-v2.js",
+      "id": "v2_receiving_timing",
+      "title": "Timing – møt sent eller vent i riktig rom",
+      "text": "Et løp mot ballen kan frigjøre rom bak spilleren, men kan også føre forsvareren direkte inn i pasningsbanen. En mottaker som starter etter at forsvareren har orientert seg mot ballen kan få et bedre øyeblikk. Forsvaret kan overlevere eller falle av. Ballføreren må avpasse pasningsøyeblikket til både mottakerens fart og motstanderens mulighet til å gripe inn.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA Training Centre: Bevegelser for å motta – https://www.fifatrainingcentre.com/en/game/performance-analysis/football-language-analysis/movement-to-receive.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "meeting_draws_or_blocks",
+        "run_on_defender_attention"
+      ]
+    },
+    {
+      "path": "src/football-book-build-v2.js",
+      "id": "v2_build_asymmetry",
+      "title": "Asymmetrisk oppbygging – ulik høyde på backer og midtbane",
+      "text": "En back kan bli igjen sammen med stopperne mens den andre flytter frem eller inn i banen. En slik skjevhet kan gi tre spillere i første ledd og to foran, men bare dersom de fyller ulike pasningsvinkler. Bredden på den høye siden må bevares av en annen spiller. Motstanderen kan svare ved å låse den lave siden eller angripe rommet bak den høye backen ved balltap.",
+      "source": "Faglig tillegg – redaksjonell syntese med FIFA Training Centre: Gjennom banens tredjedeler – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/build-and-progress/progressing-through-the-thirds.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "asymmetric_angles",
+        "replace_high_back_width",
+        "high_back_loss_exposure"
+      ]
+    },
+    {
+      "path": "src/football-book-build-v2.js",
+      "id": "v2_build_pivot",
+      "title": "Sekserens valg – møte, holde høyden eller flytte sideveis",
+      "text": "Sekseren bør ikke automatisk falle ned mellom stopperne. Dersom stopperne allerede er fri, kan en høyere posisjon gi mottak bak pressleddet. Ved tett personorientering kan sekseren trekke markøren bort og frigjøre en annen mottaker. En sideveis bevegelse kan åpne en diagonal pasning, men det må fortsatt finnes støtte og dekning ved balltap.",
+      "source": "Faglig tillegg – redaksjonell syntese med FIFA Training Centre: Spille fremover mot press – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/build-and-progress/4v4-plus-2-possession-game-playing-forward-as-a-priority.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "pivot_stays_above_press",
+        "pivot_decoy_marker",
+        "pivot_lateral_angle"
+      ]
+    },
+    {
+      "path": "src/football-book-build-v2.js",
+      "id": "v2_press_personal",
+      "title": "Mot personorientert press og pressfeller",
+      "text": "Motsatte bevegelser kan gjøre det vanskelig å følge alle markeringer samtidig. En spiller kan møte og trekke sin markør bort, mens en annen bruker det frigjorte rommet. En direkte pasning kan også passere flere markører, men krever mottaks- og andreballstøtte. Dersom markørene overleverer spillere effektivt, må laget finne en annen vinkel eller beholde ballen.",
+      "source": "Faglig tillegg – redaksjonell syntese med FIFA Training Centre: Press og defensiv struktur – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/press-and-regain/4v4-plus-4-small-sided-game-pressing-and-defensive-shape.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "man_press_opposite_runs",
+        "direct_over_markers",
+        "retain_against_handoff"
+      ]
+    },
+    {
+      "path": "src/football-book-build-v2.js",
+      "id": "v2_route_through",
+      "title": "Spille gjennom – bryte linjen med kontroll",
+      "text": "En sentral pasning kan ta flere pressere ut av situasjonen dersom mottakeren står utenfor deres dekningsskygger og neste handling er tilgjengelig. Avlegg til en tredjemann kan være riktig ved press i ryggen. Forsvaret kan invitere pasningen for å stenge mottakeren fra flere sider; oppspilleren må derfor også lese støtte og neste ledd.",
+      "source": "Faglig tillegg – redaksjonell syntese med FIFA Training Centre: Gjennombruddshandling – https://www.fifatrainingcentre.com/en/resources-tools/football-language/in-possession/penetrative-action/index.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "central_progress_with_exit",
+        "invited_central_trap"
+      ]
+    },
+    {
+      "path": "src/football-book-build-v2.js",
+      "id": "v2_route_around",
+      "title": "Spille rundt – fra ytre korridor til neste ledd",
+      "text": "Når sentrum er stengt, kan laget flytte ballen utenfor presset. Back og kant må tilby ulike høyder og innvendig støtte, ellers kan sidelinjen bli en ekstra begrensning. Å komme rundt det første leddet er først verdifullt når laget også kan føre, kombinere inn eller spille videre i dybden. Motsatt side kan bli fri dersom blokken forskyver seg.",
+      "source": "Faglig tillegg – redaksjonell syntese med FIFA Training Centre: Gjennom banens tredjedeler – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/build-and-progress/progressing-through-the-thirds.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "wide_different_heights",
+        "touchline_constraint",
+        "around_then_continue"
+      ]
+    },
+    {
+      "path": "src/football-book-build-v2.js",
+      "id": "v2_route_over",
+      "title": "Spille over – mottak mellom ledd eller i bakrom",
+      "text": "Skill løftet pasning over første pressledd til en mellomromsspiller fra lang pasning bak siste forsvarslinje. Første type krever kontrollert mottak og støtte; andre krever presisjon, løpstiming og vurdering av keeperrommet. En målrettet lang pasning mot en duell kan fungere hvis laget er organisert for stuss eller nedfall. Ikke forveksle klarering med kontrollert direkte oppspill.",
+      "source": "Faglig tillegg – redaksjonell syntese med FIFA Training Centre: Keeperens lange igangsetting – https://www.fifatrainingcentre.com/en/game/individual-qualities/goalkeeping/distribution-opportunities-from-a-long-goal-kick.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "over_first_vs_last",
+        "long_depth_keeper_space",
+        "direct_duel_not_clearance"
+      ]
+    },
+    {
+      "path": "src/football-book-build-v2.js",
+      "id": "v2_progress_carry",
+      "title": "Føre frem for å binde neste forsvarer",
+      "text": "Når en stopper eller midtbanespiller har åpent rom foran seg, kan han føre frem til en forsvarer må forlate sin oppgave. Da kan en pasning til den frigjorte spilleren bli bedre enn den opprinnelige pasningen. Føringen må avsluttes før forsvareren kan vinne ballen eller stenge den nye linjen. Spillere bak og rundt ballfører må tilby støtte og sikring.",
+      "source": "Faglig tillegg – redaksjonell syntese med FIFA Training Centre: Føring forbi motstanderledd – https://www.fifatrainingcentre.com/en/resources-tools/football-language/in-possession/distributing-the-ball/ball-progression/step-in/index.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "carry_to_commit_defender",
+        "release_before_pressure_closes",
+        "carry_support_cover"
+      ]
+    },
+    {
+      "path": "src/football-book-build-v2.js",
+      "id": "v2_progress_next",
+      "title": "Passere ledd og gjøre neste handling mulig",
+      "text": "En pasning bak første pressledd gir ikke nødvendigvis et gjennombrudd gjennom hele blokken. Mottakeren må lese om neste forsvarer støter, faller eller holder sin skjerm. Ved tid kan han vende; ved tett press kan et avlegg eller bred utvei bevare fordelen. Dybdeløperen bør tilpasse starten til mottakerens mulighet til å spille videre.",
+      "source": "Faglig tillegg – redaksjonell syntese med FIFA Training Centre: Bryte ledd – https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/breaking-lines.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "read_next_defender",
+        "depth_run_on_receivers_control"
+      ]
+    },
+    {
+      "path": "src/football-book-build-v2.js",
+      "id": "v2_progress_reset",
+      "title": "Resirkulering – når fremdriften må avbrytes",
+      "text": "Spill tilbake eller på tvers når neste rom er stengt, støtten mangler eller risikoen ved tap er for høy. Bruk ny vinkel og nye bevegelser til å forsøke gjennombrudd på nytt. Resirkulering er ikke passivitet dersom den endrer motstanderens struktur; men gjentatte pasninger uten ny tilgang er ikke i seg selv fremgang.",
+      "source": "Faglig tillegg – redaksjonell syntese med FIFA Training Centre: Spille fremover mot press – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/build-and-progress/4v4-plus-2-possession-game-playing-forward-as-a-priority.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "reset_changes_angle",
+        "reset_risk_threshold"
+      ]
+    },
+    {
+      "path": "src/football-book-final-third-v2.js",
+      "id": "v2_low_block_tempo",
+      "title": "Rytmeskifte – fra sirkulasjon til akselerasjon",
+      "text": "Flytt ballen mens motstanderen er kompakt, og øk tempoet når en forsvarer er på vei ut av posisjon. En pasning i mellomrom bør gjerne følges av neste handling før blokken rekker å lukke rommet. Det betyr ikke alltid ett touch: en kontrollert førsteberøring eller skjerming kan bevare fordelen når støtten ikke er klar. Motgrepet er samordnet støt og sikring.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA Training Centre: Solutions in the final third – https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/nils-nielsen-solutions-in-the-final-third.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "accelerate_on_displacement",
+        "touch_count_by_window"
+      ]
+    },
+    {
+      "path": "src/football-book-final-third-v2.js",
+      "id": "v2_wing_isolation",
+      "title": "Isolering av kant – skape en ønsket én mot én",
+      "text": "Samle motspillere på motsatt side, eller bind nærmeste sikringsspiller med et innvendig løp før ballen kommer ut til kanten. Kantspilleren må ha plass til å utfordre, ikke bare motta ved sidelinjen. Hvis forsvareren får dobbel dekning, kan et avlegg eller en rask ny vending være bedre. En individuell fordel er betinget av rom, tempo og støtte.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA Training Centre: Attacking in wide areas – https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/gygax-attacking-in-wide-areas.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "isolate_winger_by_distraction",
+        "wing_double_cover_exit"
+      ]
+    },
+    {
+      "path": "src/football-book-final-third-v2.js",
+      "id": "v2_wing_choice",
+      "title": "Overlapp eller underlapp – velg etter forsvareren",
+      "text": "Et løp utenfor ballføreren kan åpne innvendig rom når backen følger. Et løp innenfor kan utnytte gapet mot stopperen når backen går bredt. Hvis begge løpene okkuperer samme rom som ballfører, forsvinner fordelen. Vurder også om løpet skal få ballen eller bare binde en forsvarer; motstanderen kan overlevere ansvaret.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA Training Centre: Attacking in wide areas – https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/gygax-attacking-in-wide-areas.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "overlap_inside_space",
+        "underlap_when_back_wide",
+        "avoid_same_corridor"
+      ]
+    },
+    {
+      "path": "src/football-book-final-third-v2.js",
+      "id": "v2_blindside_final",
+      "title": "Blindside og diagonale løp mellom forsvarere",
+      "text": "Start utenfor forsvarerens umiddelbare synsfelt og beveg deg idet han orienterer seg mot ballen. Et diagonalt løp kan krysse ansvarsgrensen mellom back og stopper. Pasningen må tilpasses løpets fart og offsidelinjen. Forsvaret kan svare med åpen kroppsstilling, kommunikasjon, dybde eller press på pasningsspilleren.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA Training Centre: Movement to attack the space in behind – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/sessions/movement-to-attack-the-space-in-behind.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "diagonal_crosses_responsibility",
+        "blindside_counter_visibility"
+      ]
+    },
+    {
+      "path": "src/football-book-final-third-v2.js",
+      "id": "v2_delivery_selection",
+      "title": "Levering etter faktisk mottaker og forsvarsrom",
+      "text": "Skill lav hard pasning, løftet ball, tidlig innlegg og tilbakespill. Velg etter mottakernes fart, styrker, forsvarerens blokkering og keeperens rekkevidde. En godt levert ball til en tom sone er ikke nødvendigvis en god taktisk handling. Forsvaret kan dekke nærstolpe og samtidig lokke frem en vanskelig levering mot en sterk stopper; angriperne må kunne avbryte og velge på nytt.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA Training Centre: Breaking down a low block – https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/boothroyd-breaking-down-a-low-block.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "delivery_to_actual_receiver",
+        "delivery_avoid_invited_zone"
+      ]
+    },
+    {
+      "path": "src/football-book-final-third-v2.js",
+      "id": "v2_finishing_decision",
+      "title": "Avslutning eller ekstra pasning",
+      "text": "Vurder mål- og skuddvinkel, press, ballens kvalitet og keeperens plassering. En rask avslutning kan være riktig før blokken rekker å justere; en ekstra pasning kan åpne målrommet dersom en medspiller faktisk er fri. Ved tett press kan førsteberøring bort fra blokkerende forsvarer være nødvendig. Skill en god beslutning fra et heldig eller uheldig utfall.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA Training Centre: Feinting and finishing – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/create-and-finish/11finishing-exercise-feinting-and-finishing.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shot_or_extra_pass",
+        "touch_away_before_shot",
+        "decision_not_outcome"
+      ]
     }
   ],
   "entries": [
@@ -329,7 +614,10 @@
       "acceptanceContrast": "Samme beskjed uten åpen bane skal ikke gjøre pasningen trygg",
       "status": "extracted",
       "implementationEvidence": [],
-      "dependencies": [],
+      "dependencies": [
+        "empty_not_accessible",
+        "signal_before_deadline"
+      ],
       "note": "Faglig utledning fra publisert avsnitt; ikke verifisert mot originalmanus eller motor."
     },
     {
@@ -537,10 +825,18 @@
       "action": "Velg berøring eller pasning i samsvar med informasjonen",
       "consequence": "Øvelsen trener overgang fra informasjon til handling",
       "acceptanceContrast": "Riktig signal uten riktig valg er ikke full oppgavesuksess",
-      "status": "extracted",
-      "implementationEvidence": [],
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Dokumentert first_touch sammen med vision/game_reading/anticipation gir avgrenset lettelse i sentral mottakskostnad. Ikke observert scanning eller verifisert øvelsesoverføring."
+        }
+      ],
       "dependencies": [],
-      "note": "Faglig utledning fra publisert avsnitt; ikke verifisert mot originalmanus eller motor."
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
     },
     {
       "id": "constraint_changes_options",
@@ -552,10 +848,18 @@
       "action": "Begrens lovlige handlinger i øvelsen",
       "consequence": "Spilleren må finne en løsning innenfor betingelsen",
       "acceptanceContrast": "Ikke gi progresjon kun fordi en restriksjon er valgt",
-      "status": "extracted",
-      "implementationEvidence": [],
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-training-exercise-design.js",
+          "symbol": "evaluateTrainingExerciseDesign",
+          "limitation": "Valgbare touch/areal/antall/retning med pedagogisk effekt. Eksplisitt ingen effekt på progresjon eller spillerverdier. Faktisk utførelse av restriksjon gjenstår."
+        }
+      ],
       "dependencies": [],
-      "note": "Faglig utledning fra publisert avsnitt; ikke verifisert mot originalmanus eller motor."
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
     },
     {
       "id": "constraint_preserves_goal",
@@ -852,10 +1156,18 @@
       "action": "Kontroller pasningsbane, press og vinkel",
       "consequence": "Bare gjennomførbar tilgang kvalifiserer som spillbar",
       "acceptanceContrast": "Åpent område med blokkert bane skal ikke velges som sikker pasning",
-      "status": "extracted",
-      "implementationEvidence": [],
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveSpaceChoiceBaseline",
+          "limitation": "Kjent authored/generated pasningsvindu krever åpen bane, rettidig mottaker, orientering og press. Gjelder oppspillsalternativer, ikke alle pasninger. Manglende vindu kan fortsatt falle tilbake på grunnvalget; generell tilgjengelighet/aktivering gjenstår."
+        }
+      ],
       "dependencies": [],
-      "note": "Faglig utledning fra publisert avsnitt; ikke verifisert mot originalmanus eller motor."
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
     },
     {
       "id": "arrival_race",
@@ -867,10 +1179,18 @@
       "action": "Sammenlign ball, mottaker og forsvarers ankomst",
       "consequence": "Tilgangen avhenger av hvem som rekker rommet",
       "acceptanceContrast": "For sen pasning skal ikke behandles som samme vindu",
-      "status": "extracted",
-      "implementationEvidence": [],
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-tactical-possession.js",
+          "symbol": "resolveLocalPassWindow",
+          "limitation": "Scenario sjekker løperens ankomst før frist, ballførers beredskap og bane; beregner ikke faktisk ballreisetid eller forsvarers avskjæringsløp. Full kausal timing gjenstår."
+        }
+      ],
       "dependencies": [],
-      "note": "Faglig utledning fra publisert avsnitt; ikke verifisert mot originalmanus eller motor."
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
     },
     {
       "id": "exit_after_entry",
@@ -912,10 +1232,18 @@
       "action": "Oppretthold støtte og beskyttelse ved tap",
       "consequence": "Lokal fordel kan avvises hvis resten av laget blir ubeskyttet",
       "acceptanceContrast": "Overtall ved ballen er ikke automatisk total taktisk gevinst",
-      "status": "extracted",
-      "implementationEvidence": [],
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-space-evaluation.js",
+          "symbol": "resolvePeriodSpaceEvaluation",
+          "limitation": "Reserverte sikringsoppgaver rapporteres sammen med lokal anbefaling; faktisk dekning er ukjent, anbefalingen utføres ikke automatisk. Full avveining gjenstår."
+        }
+      ],
       "dependencies": [],
-      "note": "Faglig utledning fra publisert avsnitt; ikke verifisert mot originalmanus eller motor."
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
     },
     {
       "id": "open_body_to_turn",
@@ -927,10 +1255,18 @@
       "action": "Forbered mottak slik at vending kan utføres",
       "consequence": "Flere gjennomførbare neste handlinger",
       "acceptanceContrast": "Tett press eller manglende kontroll skal kunne hindre vending",
-      "status": "extracted",
-      "implementationEvidence": [],
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Vending er et alternativ ved dokumenterte egenskaper og kjent høy linje; resolveSpaceChoiceBaseline kan avvise bakoverorientering/hardt press. Ingen generell kroppsstilling eller mottakssimulering."
+        }
+      ],
       "dependencies": [],
-      "note": "Faglig utledning fra publisert avsnitt; ikke verifisert mot originalmanus eller motor."
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
     },
     {
       "id": "touch_away_or_layoff",
@@ -942,10 +1278,18 @@
       "action": "Velg trygg berøring eller avlegg fremfor risikabel vending",
       "consequence": "Ball kan beholdes eller flyttes via støtte",
       "acceptanceContrast": "Vending skal ikke belønnes uavhengig av handlingskvalitet",
-      "status": "extracted",
-      "implementationEvidence": [],
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Sentralt/bredt avlegg og betinget skjerming finnes; konkret førsteberøring bort fra motstander er ikke vist."
+        }
+      ],
       "dependencies": [],
-      "note": "Faglig utledning fra publisert avsnitt; ikke verifisert mot originalmanus eller motor."
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
     },
     {
       "id": "loose_vs_controlled",
@@ -1066,6 +1410,1035 @@
       "implementationEvidence": [],
       "dependencies": [],
       "note": "Faglig utledning fra publisert avsnitt; ikke verifisert mot originalmanus eller motor."
+    },
+    {
+      "id": "escape_cover_shadow",
+      "title": "Ut av pasningsskyggen",
+      "topic": "pasningsspill",
+      "sourceId": "passing_shadow",
+      "kind": "match",
+      "condition": "Ballfører kan spille og forsvarer stenger direkte linje",
+      "action": "Flytt mottaker slik at linjen åpnes",
+      "consequence": "Pasningen blir mulig dersom forsvareren ikke rekker å følge",
+      "acceptanceContrast": "Samme mottaker uten åpen linje skal ikke være tilgjengelig",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveSpaceChoiceBaseline",
+          "limitation": "Stengt pasningsbane gjør et eksisterende alternativ utilgjengelig i kjent cue. Selve bevegelsen ut av skyggen og generell ordinær aktivering er ikke dokumentert."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "split_defensive_gate",
+      "title": "Mellom to forsvarere fremfor mot én",
+      "topic": "pasningsspill",
+      "sourceId": "passing_shadow",
+      "kind": "match",
+      "condition": "To motspillere danner en port",
+      "action": "Søk vinkel mellom dem og vurder avskjæringsrisiko",
+      "consequence": "Mulig linjebrudd",
+      "acceptanceContrast": "Løp rett mot markør skal ikke likestilles med åpen port",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "opposite_meet_depth",
+      "title": "Møte og stikke i motsatte retninger",
+      "topic": "pasningsspill",
+      "sourceId": "passing_shadow",
+      "kind": "match",
+      "condition": "Én spiller møter ballen",
+      "action": "En annen truer rommet som frigjøres",
+      "consequence": "Forsvareren må velge ansvar",
+      "acceptanceContrast": "Ingen frigjøring hvis forsvarer holder rom eller overleverer effektivt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "meeting_draws_or_blocks"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "feint_run_change",
+      "title": "Lureløpets retningsskifte",
+      "topic": "bevegelse",
+      "sourceId": "run_patterns",
+      "kind": "match",
+      "condition": "Forsvarer følger første bevegelse",
+      "action": "Skift retning etter lokking",
+      "consequence": "Ny vinkel eller separasjon",
+      "acceptanceContrast": "Ingen automatisk fordel hvis markøren ikke reagerer",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "curved_run_offside",
+      "title": "Bueløp og offsidetiming",
+      "topic": "bevegelse",
+      "sourceId": "run_patterns",
+      "kind": "match",
+      "condition": "Dybdeløper nær siste linje",
+      "action": "Tilpass kurve og fart til pasningsøyeblikk",
+      "consequence": "Lovlig mottak i fart kan bli mulig",
+      "acceptanceContrast": "Tidlig passering skal ikke godkjennes bare fordi løpsbanen er buet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shoulder_blindside",
+      "title": "Skuldersniking og blindside",
+      "topic": "bevegelse",
+      "sourceId": "run_patterns",
+      "kind": "match",
+      "condition": "Forsvarer orienterer seg mot ballen",
+      "action": "Start fra skulder eller bak synsfelt",
+      "consequence": "Forsvarer må oppdage eller overlevere løper",
+      "acceptanceContrast": "Forsvarer med åpen kropp og varsling kan avverge fordelen",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "hook_run_displace",
+      "title": "Fiskekrok og Z-løp som avledning",
+      "topic": "bevegelse",
+      "sourceId": "run_patterns",
+      "kind": "match",
+      "condition": "Markør er disponert til å følge",
+      "action": "Endre retning for å trekke ham bort",
+      "consequence": "Et annet rom kan frigjøres",
+      "acceptanceContrast": "Avledning uten faktisk markørreaksjon skaper ikke automatisk rom",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "paired_decoy_wide",
+      "title": "To avledningsløp frigjør kant",
+      "topic": "bevegelse",
+      "sourceId": "run_patterns",
+      "kind": "match",
+      "condition": "To angripere kan binde forskjellige forsvarere",
+      "action": "Samordne diagonale løp og la kant bruke frigjort rom",
+      "consequence": "Tredje spiller kan motta uten at avlederne får ball",
+      "acceptanceContrast": "Hvis dekningen overleverer eller holder, må kantens tilgang vurderes på nytt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "cross_run_visibility",
+      "title": "Kryssløp og oversikt",
+      "topic": "bevegelse",
+      "sourceId": "run_patterns",
+      "kind": "match",
+      "condition": "To medspillere nærmer seg kryssende baner",
+      "action": "Spiller med best situasjonsoversikt tilpasser bevegelsen",
+      "consequence": "Unngå å blokkere hverandres løp",
+      "acceptanceContrast": "Kryssløp uten avklart retning skal ikke gi koordinasjonsfordel",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "third_runner_during_pass",
+      "title": "Tredjemann starter under første pasning",
+      "topic": "bevegelse",
+      "sourceId": "run_patterns",
+      "kind": "match",
+      "condition": "A spiller mot B og C kan bli neste mottaker",
+      "action": "Start C-løp før B mottar, tilpass ankomst til avlegg",
+      "consequence": "Ny pasningslinje blir tilgjengelig i riktig øyeblikk",
+      "acceptanceContrast": "Løp som først starter etter B har mistet handlingsvinduet skal ikke telle",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "arrival_race",
+        "exit_after_entry"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "sprint_vs_decoy_pace",
+      "title": "Spurt eller moderat avledningsfart",
+      "topic": "bevegelse",
+      "sourceId": "run_patterns",
+      "kind": "match",
+      "condition": "Løper har enten tilgang til åpent rom eller markeringsoppgave",
+      "action": "Bruk fart etter formål",
+      "consequence": "Frigjøring eller binding uten unødvendig akselerasjon",
+      "acceptanceContrast": "Moderat avledning skal ikke regnes som mislykket spurt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "running_support_diagonal",
+      "title": "Medløpspasning i diagonal",
+      "topic": "bevegelse",
+      "sourceId": "support_runs",
+      "kind": "match",
+      "condition": "Medspiller kan komme opp på siden av ballfører",
+      "action": "Samordne løp og diagonal pasningsvinkel",
+      "consequence": "Mottakeren kan fortsette i fart",
+      "acceptanceContrast": "Sen ankomst eller stengt diagonal skal ikke gi fremdrift",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "arrival_race"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "inside_eight_ball_at_cb",
+      "title": "Indreløper bredere når stopper har ball",
+      "topic": "bevegelse",
+      "sourceId": "support_runs",
+      "kind": "match",
+      "condition": "Stopper bygger opp og trenger vinkel",
+      "action": "Indreløper flytter ut til spillbar vinkel hvis sikring består",
+      "consequence": "Ny fremoverpasning mulig",
+      "acceptanceContrast": "Ingen fast sideflytting når vinkelen allerede er stengt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "inside_eight_ball_at_fb",
+      "title": "Indreløper smalere når back har ball",
+      "topic": "bevegelse",
+      "sourceId": "support_runs",
+      "kind": "match",
+      "condition": "Back er ballfører og kantrommet trengs",
+      "action": "Indreløper trekker inn og frigjør ytre korridor",
+      "consequence": "Kantrom og indre støtte kan eksistere samtidig",
+      "acceptanceContrast": "Ikke okkuper samme rom som eksisterende støtte",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "back_support_before_depth",
+      "title": "Støtte bak feilvendt ballfører",
+      "topic": "bevegelse",
+      "sourceId": "support_runs",
+      "kind": "match",
+      "condition": "Ballfører er feilvendt og presset",
+      "action": "Prioriter tilgjengelig bakre støtte fremfor nytt dybdeløp",
+      "consequence": "Sikker utvei kan bevares",
+      "acceptanceContrast": "Dybdeløp uten pasningsmulighet skal ikke gi bonus",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-tactical-possession.js",
+          "symbol": "resolveLocalPassWindow",
+          "limitation": "Kjent bakoverorientering/hardt press avviser progressive vinduer mens rettidig åpen støtte kan velges. Avgrenset authored scenario, ikke universell kampfase."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "late_arrival_preserves_space",
+      "title": "Ankom rommet når pasningen kommer",
+      "topic": "rom",
+      "sourceId": "space_timing",
+      "kind": "match",
+      "condition": "Rom er åpent, men forsvar kan reagere",
+      "action": "Vent eller tim bevegelse fremfor å stå tidlig",
+      "consequence": "Rommet kan forbli tilgjengelig til mottaket",
+      "acceptanceContrast": "Tidlig okkupasjon kan lukke rommet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "early_arrival_as_decoy",
+      "title": "Tidlig romokkupasjon som avledning",
+      "topic": "rom",
+      "sourceId": "space_timing",
+      "kind": "match",
+      "condition": "Forsvarer reagerer på tidlig posisjonering",
+      "action": "Bruk tiltrekningen for å frigjøre annet rom",
+      "consequence": "Alternativ mottaker kan bli fri",
+      "acceptanceContrast": "Ingen gevinst hvis det andre rommet ikke åpnes",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "width_displaces_block",
+      "title": "Bredde flytter sentral dekning",
+      "topic": "rom",
+      "sourceId": "space_timing",
+      "kind": "match",
+      "condition": "Bred spiller truer utenfor blokken",
+      "action": "Bind eller trekk forsvarere utover",
+      "consequence": "Sentralt eller motsatt rom kan åpnes",
+      "acceptanceContrast": "Bredde uten motstanderreaksjon gir ikke antatt overtall",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "switch_from_congestion",
+      "title": "Vri fra trangt til spillbart",
+      "topic": "rom",
+      "sourceId": "space_timing",
+      "kind": "match",
+      "condition": "Ballside er tett og motsatt side kan nås",
+      "action": "Velg gjennomførbar vending av spillet",
+      "consequence": "Ny side kan gi tid og rom",
+      "acceptanceContrast": "Stengt vending eller mottaker under press skal ikke regnes som fri",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "far_side_prepares_next",
+      "title": "Motsatt spiller planlegger før mottak",
+      "topic": "rom",
+      "sourceId": "space_timing",
+      "kind": "match",
+      "condition": "Spillet er i ferd med å vendes",
+      "action": "Orienter og forbered neste handling før ballen ankommer",
+      "consequence": "Fordelen kan utnyttes før blokken flytter",
+      "acceptanceContrast": "Mottak uten videre utvei skal ikke regnes som gjennombrudd",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "transition_wide_space",
+      "title": "Kantrom når motstander faller sentralt",
+      "topic": "rom",
+      "sourceId": "space_timing",
+      "kind": "match",
+      "condition": "Ballvinning med motstander som trekker sentralt",
+      "action": "Vurder bred utvei før sentral kontring",
+      "consequence": "Angrip tilgjengelig siderom",
+      "acceptanceContrast": "Ikke anta kantrom bare fordi ball er vunnet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "dribble_or_combine",
+      "title": "Individuell eller kollektiv fordel",
+      "topic": "fotballskoler",
+      "sourceId": "history_combination",
+      "kind": "match",
+      "condition": "Ballfører kan utfordre eller kombinere",
+      "action": "Sammenlign duellrom med støttemulighet",
+      "consequence": "Velg situasjonsbestemt løsning",
+      "acceptanceContrast": "Ingen nasjonalitets- eller historisk stilbonus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "vacated_role_takeover",
+      "title": "Overta rom etter offensiv rollebevegelse",
+      "topic": "relasjonisme",
+      "sourceId": "history_total",
+      "kind": "match",
+      "condition": "Back forlater sikringsrom",
+      "action": "Medspiller overtar relevant oppgave",
+      "consequence": "Angrep kan få ekstra spiller uten å miste balanse",
+      "acceptanceContrast": "Tomt sikringsrom skal ikke regnes som vellykket rollebytte",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "local_global_balance"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "meeting_forward_box_replacement",
+      "title": "Kant erstatter møtende spiss i boksen",
+      "topic": "relasjonisme",
+      "sourceId": "history_total",
+      "kind": "match",
+      "condition": "Spiss møter utenfor boksen",
+      "action": "Kant truer ledig boksrom med støtte",
+      "consequence": "Angrep beholder dybde og boksbemanning",
+      "acceptanceContrast": "Kant må ikke løpe inn hvis rom eller pasning er stengt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "organized_role_freedom",
+      "title": "Rollefrihet med kollektiv balanse",
+      "topic": "relasjonisme",
+      "sourceId": "history_total",
+      "kind": "match",
+      "condition": "Flere spillere endrer posisjon",
+      "action": "Oppretthold bredde, dybde og sikring under rollebytte",
+      "consequence": "Dynamisk struktur fremfor fast posisjonslås",
+      "acceptanceContrast": "Tilfeldige posisjonsbytter skal ikke gi fordel",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "meeting_draws_or_blocks",
+      "title": "Møtende løp kan åpne eller stenge",
+      "topic": "bevegelse",
+      "sourceId": "v2_receiving_timing",
+      "kind": "match",
+      "condition": "Mottaker beveger seg mot ballen med markør nær",
+      "action": "Vurder markørens nye posisjon i pasningsbanen",
+      "consequence": "Løpet kan frigjøre rom eller blokkere egen tilgang",
+      "acceptanceContrast": "Møtende bevegelse alene skal ikke antas positiv",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "run_on_defender_attention",
+      "title": "Start når forsvareren ser ball",
+      "topic": "bevegelse",
+      "sourceId": "v2_receiving_timing",
+      "kind": "match",
+      "condition": "Forsvarer orienterer seg bort fra løper",
+      "action": "Tilpass start til oppmerksomhetsvindu",
+      "consequence": "Mottaker kan få tidsfordel",
+      "acceptanceContrast": "Ved oppdaget løp eller overlevering må fordelen revurderes",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "asymmetric_angles",
+      "title": "Asymmetrisk oppbygging med ulike vinkler",
+      "topic": "oppbygging",
+      "sourceId": "v2_build_asymmetry",
+      "kind": "match",
+      "condition": "Backer har ulik høyde og rolle",
+      "action": "Fordel første og andre ledd med forskjellige pasningsvinkler",
+      "consequence": "Flere reelle oppspillsveier",
+      "acceptanceContrast": "Tre pluss to uten ulike vinkler gir ikke automatisk overtall",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "replace_high_back_width",
+      "title": "Erstatt bredde ved høy eller invertert back",
+      "topic": "oppbygging",
+      "sourceId": "v2_build_asymmetry",
+      "kind": "match",
+      "condition": "Back går inn eller frem",
+      "action": "Annen spiller opprettholder nødvendig bredde",
+      "consequence": "Ytre rute kan fortsatt være tilgjengelig",
+      "acceptanceContrast": "Ingen breddefordel hvis korridoren blir tom",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "high_back_loss_exposure",
+      "title": "Rom bak høy back ved balltap",
+      "topic": "oppbygging",
+      "sourceId": "v2_build_asymmetry",
+      "kind": "match",
+      "condition": "Asymmetrisk oppbygging mister ball",
+      "action": "Vurder motstanders tilgang til forlatt korridor",
+      "consequence": "Restforsvar påvirker risiko",
+      "acceptanceContrast": "Høy back skal ikke gi ubetinget angrepsbonus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "pivot_stays_above_press",
+      "title": "Sekser holder høyde når stoppere er fri",
+      "topic": "oppbygging",
+      "sourceId": "v2_build_pivot",
+      "kind": "match",
+      "condition": "Første ledd kan allerede spille uten press",
+      "action": "Sekser tilbyr mottak bak pressledd",
+      "consequence": "Laget kan passere flere motspillere",
+      "acceptanceContrast": "Automatisk nedfall mellom stoppere skal ikke alltid foretrekkes",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "pivot_decoy_marker",
+      "title": "Sekser trekker markør bort",
+      "topic": "oppbygging",
+      "sourceId": "v2_build_pivot",
+      "kind": "match",
+      "condition": "Personorientert press følger sekser",
+      "action": "Flytt for å frigjøre annen mottaker",
+      "consequence": "Ny pasningsvinkel kan oppstå",
+      "acceptanceContrast": "Hvis markør holder eller overleverer må tilgang evalueres på nytt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "pivot_lateral_angle",
+      "title": "Sekser sideveis for diagonal",
+      "topic": "oppbygging",
+      "sourceId": "v2_build_pivot",
+      "kind": "match",
+      "condition": "Sentral pasningsbane er stengt",
+      "action": "Skap diagonal vinkel uten å miste dekning",
+      "consequence": "Oppspill kan få ny rute",
+      "acceptanceContrast": "Frigjort vinkel må ikke antas hvis støtte eller restforsvar mangler",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "man_press_opposite_runs",
+      "title": "Motsatte bevegelser mot personpress",
+      "topic": "oppbygging",
+      "sourceId": "v2_press_personal",
+      "kind": "match",
+      "condition": "Motstander følger individuelle markører",
+      "action": "Møt med én og bruk rommet med annen",
+      "consequence": "Markør kan trekkes bort fra ny mottaker",
+      "acceptanceContrast": "Effektiv overlevering kan nøytralisere grepet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "direct_over_markers",
+      "title": "Direkte pasning over personpress",
+      "topic": "oppbygging",
+      "sourceId": "v2_press_personal",
+      "kind": "match",
+      "condition": "Flere markører stenger korte ruter",
+      "action": "Vurder direkte mottak med andreballstøtte",
+      "consequence": "Flere pressere kan passeres",
+      "acceptanceContrast": "Direkte pasning uten mottak eller støtte er ikke trygg utvei",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "retain_against_handoff",
+      "title": "Ny vinkel ved god overlevering",
+      "topic": "oppbygging",
+      "sourceId": "v2_press_personal",
+      "kind": "match",
+      "condition": "Motstander overtar markering effektivt",
+      "action": "Behold ball eller finn alternativ linje",
+      "consequence": "Unngå gjennombrudd mot lukket rom",
+      "acceptanceContrast": "Ikke gjenta samme bevegelse som om motgrepet manglet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "central_progress_with_exit",
+      "title": "Sentral linjepasning med neste handling",
+      "topic": "oppbygging",
+      "sourceId": "v2_route_through",
+      "kind": "match",
+      "condition": "Sentral mottaker kan nås utenfor skygge",
+      "action": "Vurder videre pasning, vending eller avlegg",
+      "consequence": "Progresjon gjennom press med kontroll",
+      "acceptanceContrast": "Mottak uten støtte eller neste handling skal ikke likestilles med kontrollert linjebrudd",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Avlegg sentralt eller bredt, vending og skjerming kan konkurrere innen samme spesialistfase. Full individuell mottaks- og nesteleddsmodell mangler verifikasjon."
+        }
+      ],
+      "dependencies": [
+        "empty_not_accessible",
+        "exit_after_entry"
+      ],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "invited_central_trap",
+      "title": "Les invitert sentral pasning",
+      "topic": "oppbygging",
+      "sourceId": "v2_route_through",
+      "kind": "match",
+      "condition": "Forsvarer åpner tilsynelatende sentral bane",
+      "action": "Vurder press fra flere sider og sikring bak",
+      "consequence": "Unngå felle eller bruk sikker støtte",
+      "acceptanceContrast": "Åpen inngang alene skal ikke tolkes som trygg",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "wide_different_heights",
+      "title": "Back og kant i ulike høyder",
+      "topic": "oppbygging",
+      "sourceId": "v2_route_around",
+      "kind": "match",
+      "condition": "Sentrum er stengt",
+      "action": "Skap trinnvis bred rute og indre støtte",
+      "consequence": "Bred progresjon kan fortsette",
+      "acceptanceContrast": "To spillere i samme høyde uten støtte gir ikke automatisk utvei",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "touchline_constraint",
+      "title": "Sidelinjen som begrensning",
+      "topic": "oppbygging",
+      "sourceId": "v2_route_around",
+      "kind": "match",
+      "condition": "Bred mottaker er nær linjen",
+      "action": "Behold indre støtte eller dybderute",
+      "consequence": "Unngå isolasjon mot linjen",
+      "acceptanceContrast": "Bare å nå kantrommet teller ikke som gjennombrudd",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "around_then_continue",
+      "title": "Spill rundt og videre",
+      "topic": "oppbygging",
+      "sourceId": "v2_route_around",
+      "kind": "match",
+      "condition": "Første pressledd passeres bredt",
+      "action": "Vurder føring, innvendig kombinasjon eller dybde",
+      "consequence": "Laget kan passere neste ledd",
+      "acceptanceContrast": "Bred mottakelse uten neste alternativ er ikke full progresjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "over_first_vs_last",
+      "title": "Over første ledd eller siste linje",
+      "topic": "oppbygging",
+      "sourceId": "v2_route_over",
+      "kind": "match",
+      "condition": "Løftet pasning er mulig",
+      "action": "Skill mellomromsmottak fra bakromsløp",
+      "consequence": "Ulike mottaks- og tidskrav",
+      "acceptanceContrast": "Ikke registrer alle løftede pasninger som bakrom",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "long_depth_keeper_space",
+      "title": "Lang bakromspasning og keeperrom",
+      "topic": "oppbygging",
+      "sourceId": "v2_route_over",
+      "kind": "match",
+      "condition": "Siste linje er mulig å passere",
+      "action": "Vurder presisjon, løpstiming og keepers tilgang",
+      "consequence": "Reell dybdetrussel kan vurderes",
+      "acceptanceContrast": "Ikke regn åpning dersom keeper rekker først",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "direct_duel_not_clearance",
+      "title": "Direkte oppspill kontra klarering",
+      "topic": "oppbygging",
+      "sourceId": "v2_route_over",
+      "kind": "match",
+      "condition": "Laget velger lang ball mot duell",
+      "action": "Krev målrettet mottaker og stuss- eller nedfallsstøtte",
+      "consequence": "Direkte progresjon kan bli kontrollert",
+      "acceptanceContrast": "Klarering uten planlagt kontroll skal ikke telle som vellykket oppspill",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "carry_to_commit_defender",
+      "title": "Føring for å binde forsvarer",
+      "topic": "oppbygging",
+      "sourceId": "v2_progress_carry",
+      "kind": "match",
+      "condition": "Ballfører har åpent rom foran seg",
+      "action": "Før til motstander må forlate oppgave",
+      "consequence": "Ny mottaker kan bli fri",
+      "acceptanceContrast": "Ingen åpning hvis forsvarer holder og banen ikke endres",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "release_before_pressure_closes",
+      "title": "Slipp ball før ny bane stenges",
+      "topic": "oppbygging",
+      "sourceId": "v2_progress_carry",
+      "kind": "match",
+      "condition": "Forsvarer har begynt å støte mot ballfører",
+      "action": "Tilpass pasning før balltap eller avskjæring",
+      "consequence": "Utnytt kortvarig åpning",
+      "acceptanceContrast": "Sen pasning skal ikke behandles som samme vindu",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "carry_support_cover",
+      "title": "Støtte og sikring under føring",
+      "topic": "oppbygging",
+      "sourceId": "v2_progress_carry",
+      "kind": "match",
+      "condition": "Stopper eller midtbane fører ut av posisjon",
+      "action": "Medspillere tilbyr støtte og dekker tap",
+      "consequence": "Føring kan avsluttes eller avbrytes kontrollert",
+      "acceptanceContrast": "Ingen automatisk sikring fra utgangsformasjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "read_next_defender",
+      "title": "Les neste forsvarers reaksjon",
+      "topic": "oppbygging",
+      "sourceId": "v2_progress_next",
+      "kind": "match",
+      "condition": "Mottak bak første pressledd",
+      "action": "Vurder støt, fall eller skjerm",
+      "consequence": "Vending eller avlegg avhenger av ny situasjon",
+      "acceptanceContrast": "Ikke behandle første linjebrudd som hele blokkens sammenbrudd",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "depth_run_on_receivers_control",
+      "title": "Dybdeløp følger mottakerens mulighet",
+      "topic": "oppbygging",
+      "sourceId": "v2_progress_next",
+      "kind": "match",
+      "condition": "Tredjespiller kan angripe bakrom",
+      "action": "Tilpass start til mottakers kontroll og pasningsvinkel",
+      "consequence": "Dybde kan nås med timing",
+      "acceptanceContrast": "Løp uten mulig pasning skal ikke gi gjennombrudd",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "reset_changes_angle",
+      "title": "Resirkulering skal skape ny vinkel",
+      "topic": "oppbygging",
+      "sourceId": "v2_progress_reset",
+      "kind": "match",
+      "condition": "Neste rom er stengt eller støtte mangler",
+      "action": "Spill tilbake eller på tvers og reorganiser",
+      "consequence": "Ny gjennombruddsrute kan bli mulig",
+      "acceptanceContrast": "Gjentatte pasninger uten ny tilgang er ikke dokumentert fremgang",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "reset_risk_threshold",
+      "title": "Avbryt fremdrift ved ubalanse",
+      "topic": "oppbygging",
+      "sourceId": "v2_progress_reset",
+      "kind": "match",
+      "condition": "Risiko ved tap er høyere enn tilgjengelig gevinst",
+      "action": "Velg kontrollert støtte fremfor tvunget pasning",
+      "consequence": "Bevar ball og balanse",
+      "acceptanceContrast": "Ikke tving progresjon bare fordi laget har offensiv plan",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "I tålmodig oppbygging ved kjent ikke-tapende score kan skjerming/resirkulering velges ved dokumentert hold_up_play og beregnet tryggere alternativ. Ikke generell risikobeslutning."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "accelerate_on_displacement",
+      "title": "Akselerer når forsvarer forlater posisjon",
+      "topic": "angrep",
+      "sourceId": "v2_low_block_tempo",
+      "kind": "match",
+      "condition": "Kompakt blokk begynner å forskyve seg",
+      "action": "Øk tempo ved faktisk åpning",
+      "consequence": "Neste handling kan nå rom før sikring",
+      "acceptanceContrast": "Høyt tempo uten åpent vindu gir ikke automatisk gevinst",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "touch_count_by_window",
+      "title": "Ett touch eller kontrollert førsteberøring",
+      "topic": "angrep",
+      "sourceId": "v2_low_block_tempo",
+      "kind": "match",
+      "condition": "Mottaker har begrenset tidsvindu",
+      "action": "Velg etter støtte, press og kontroll",
+      "consequence": "Tempo tjener neste handling",
+      "acceptanceContrast": "Ett touch er ikke universelt bedre",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "isolate_winger_by_distraction",
+      "title": "Isoler kant gjennom binding",
+      "topic": "angrep",
+      "sourceId": "v2_wing_isolation",
+      "kind": "match",
+      "condition": "Nærmeste sikringsspiller kan trekkes inn eller bort",
+      "action": "Bind støtteforsvarer før vending til kant",
+      "consequence": "Reell én mot én kan oppstå",
+      "acceptanceContrast": "Dobbel dekning skal ikke rapporteres som isolasjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "wing_double_cover_exit",
+      "title": "Kantens utvei ved dobbel dekning",
+      "topic": "angrep",
+      "sourceId": "v2_wing_isolation",
+      "kind": "match",
+      "condition": "Kant møter ekstra forsvarer",
+      "action": "Vurder avlegg eller ny vending",
+      "consequence": "Bevar angrepsmulighet uten tvunget dribling",
+      "acceptanceContrast": "Dribling skal ikke velges bare fordi rollen er kant",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "overlap_inside_space",
+      "title": "Overlapp åpner innvendig rom",
+      "topic": "angrep",
+      "sourceId": "v2_wing_choice",
+      "kind": "match",
+      "condition": "Back følger ytre løper",
+      "action": "Utnytt ledig indre vinkel",
+      "consequence": "Løper kan skape verdi uten mottak",
+      "acceptanceContrast": "Overlapp uten faktisk reaksjon gir ikke antatt indre rom",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "underlap_when_back_wide",
+      "title": "Underlapp mot gap mellom back og stopper",
+      "topic": "angrep",
+      "sourceId": "v2_wing_choice",
+      "kind": "match",
+      "condition": "Forsvarer går bredt mot ballfører",
+      "action": "Løper angriper indre gap",
+      "consequence": "Diagonalt mottak kan åpnes",
+      "acceptanceContrast": "Gap må være tilgjengelig og ikke allerede okkupert",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "avoid_same_corridor",
+      "title": "Komplementære løp fremfor romkollisjon",
+      "topic": "angrep",
+      "sourceId": "v2_wing_choice",
+      "kind": "match",
+      "condition": "To angripere nær ballfører",
+      "action": "Fordel ulike rom og hensikter",
+      "consequence": "Unngå at egen bevegelse lukker pasningsvei",
+      "acceptanceContrast": "Samme korridor alene skal ikke gi overtallsbonus",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "diagonal_crosses_responsibility",
+      "title": "Diagonalt løp krysser forsvarsansvar",
+      "topic": "angrep",
+      "sourceId": "v2_blindside_final",
+      "kind": "match",
+      "condition": "Løper angriper mellom back og stopper",
+      "action": "Tilpass fart og pasning til ansvarsgrensen",
+      "consequence": "Forsvar må følge eller overlevere",
+      "acceptanceContrast": "Bekreftet overlevering kan nøytralisere løpet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "blindside_counter_visibility",
+      "title": "Motgrep mot blindside",
+      "topic": "angrep",
+      "sourceId": "v2_blindside_final",
+      "kind": "match",
+      "condition": "Forsvarer kan åpne kropp eller få varsel",
+      "action": "Behold oversikt, dybde eller press på pasningsfører",
+      "consequence": "Løpets tilgang kan reduseres",
+      "acceptanceContrast": "Ingen automatisk blindsidegevinst ved kjent dekning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "delivery_to_actual_receiver",
+      "title": "Levering etter mottaker og forsvarsrom",
+      "topic": "angrep",
+      "sourceId": "v2_delivery_selection",
+      "kind": "match",
+      "condition": "Innlegg eller pasning inn i boks er mulig",
+      "action": "Velg lav, løftet, tidlig eller tilbake etter kjent mottaker",
+      "consequence": "Levering passer reell avslutningsmulighet",
+      "acceptanceContrast": "God teknisk levering til tom sone skal ikke regnes som godt taktisk valg",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "delivery_avoid_invited_zone",
+      "title": "Avvis levering mot forsvarers sterke område",
+      "topic": "angrep",
+      "sourceId": "v2_delivery_selection",
+      "kind": "match",
+      "condition": "Forsvaret inviterer vanskelig innlegg",
+      "action": "Velg ny rute eller behold ball",
+      "consequence": "Unngå å gi motstander ønsket duell",
+      "acceptanceContrast": "Ikke anta alle innlegg like farlige",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shot_or_extra_pass",
+      "title": "Avslutt eller spill ekstra pasning",
+      "topic": "avslutning",
+      "sourceId": "v2_finishing_decision",
+      "kind": "match",
+      "condition": "Skuddvinkel, press og keeperposisjon er kjent",
+      "action": "Sammenlign tidlig skudd med faktisk fri medspiller",
+      "consequence": "Velg gjennomførbar avslutning eller pasning",
+      "acceptanceContrast": "Pasning skal ikke registreres som bekreftet neste skudd",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-finishing-duel.js",
+          "symbol": "chooseFinishingAction",
+          "limitation": "Kontrollert ball, keepertilstand og skudd-/pasningsadgang avgjør konkret authored valg. Square_pass er eksplisitt ikke ny skuddhendelse. Representativ ligaaktivering og mer generell sammenligning gjenstår."
+        }
+      ],
+      "dependencies": [
+        "decision_not_outcome"
+      ],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "touch_away_before_shot",
+      "title": "Berøring bort fra blokkering",
+      "topic": "avslutning",
+      "sourceId": "v2_finishing_decision",
+      "kind": "match",
+      "condition": "Forsvarer blokkerer umiddelbar skuddlinje",
+      "action": "Vurder kontrollert berøring til ny vinkel",
+      "consequence": "Ny skuddmulighet kan oppstå",
+      "acceptanceContrast": "Skudd skal ikke tvinges uten tilgang",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "decision_not_outcome",
+      "title": "Beslutningskvalitet er ikke sluttresultat",
+      "topic": "avslutning",
+      "sourceId": "v2_finishing_decision",
+      "kind": "match",
+      "condition": "En valgt handling er utført",
+      "action": "Vurder tilgjengelige alternativer adskilt fra tilfeldig utfall",
+      "consequence": "God beslutning kan ende uten mål",
+      "acceptanceContrast": "Mål alene skal ikke bevise beste valg",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
     }
   ]
 }

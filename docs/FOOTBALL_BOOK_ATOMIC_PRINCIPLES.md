@@ -13,3 +13,7 @@
 ## Neste pakke
 
 Utvid de valgte avsnittene ved behov; kartlegg prinsippene mot nåværende motor og #710–#717/#810 før kodeendring. Deretter fortsett systematisk gjennom resten av bokas avsnitt, basistekst, klubbkapitler, de 16 originale strukturerte prinsippene og originalmanuset. Ikke tell antall utledninger som ferdiggrad. Audit: `npm run audit:football-book-knowledge` kontrollerer kildeintegritet, unike ID-er, sporbarhet og statusfelt.
+
+## Bolk 2 – pasningsvalg, bevegelse og relasjonisme
+
+22 nye fagavsnitt, 65 nye delprinsipper. Samlet 119 fra 41 avsnitt. Blant annet åtte separate løpsprinsipper fra run_patterns; bevegelse, forsvarsreaksjon og pasningstidspunkt vurderes sammen. 12 prinsipper er foreløpig kartlagt mot konkret kode på main 3fc493d43abb77b4a454a9329554a9d49c3cb1f3. Status mapped angir delvis mekanismestøtte med eksplisitte begrensninger, ikke full testgodkjenning eller ordinær aktivering. Avhengigheter knytter sammen sju prinsipper. Ingen nye motorregler. Videre: originalens teknikk/keeper, dødballer, forsvarsrelasjoner og treningsmetodikk, og kildekontroll av utledninger.
