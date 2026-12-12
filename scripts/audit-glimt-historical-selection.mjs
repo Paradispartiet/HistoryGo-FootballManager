@@ -578,3 +578,45 @@ for(const [policy,variants] of Object.entries({fixtureRoles:setups,commonRoles:c
 assert.equal(liveRows.length,36);
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_LIVE_CLOCK "+JSON.stringify({matches:liveRows.length*liveTrials,periods:liveRows.reduce((n,r)=>n+r.periods,0),reloadChecks:liveRows.reduce((n,r)=>n+r.reloads,0),rows:liveRows,canonicalDataUnchanged:true,note:"Directed 90-minute simulation using real clock and decisions; first available option is a fixed control, not optimal strategy or human browser play. Do not treat directed results as a reciprocal league table."}));
+
+// 4.1: keep the optional legends selection separate from archive and saved
+// seasons. Verify canonical access both before and after a stadium visit.
+const selectionEngine=await import("../src/football-historical-selection.js");
+const accessEngine=await import("../src/football-club-squad.js");
+const unlocked=[club.homePlaceId];
+const accessCases=[];
+for(const visits of [[],unlocked]){
+  const ordinary=resolveClubSquadAccess({club,players,unlockedPlaceIds:visits});
+  const input={club,players,review,unlockedPlaceIds:visits};
+  const next=selectionEngine.resolveHistoricalSelection(input);
+  const legacy=selectionEngine.resolveHistoricalSelection({...input,existingSave:true});
+  assert.deepEqual(next.ordinaryAccess,ordinary);
+  assert.deepEqual(legacy.ordinaryAccess,ordinary);
+  assert.deepEqual(legacy.availableIds,legacy.ordinaryAvailableIds);
+  assert.equal(legacy.reason,"preserve_existing_save");
+  assert.equal(next.archiveIds.length,pool.length);
+  assert.ok(next.availableIds.every(id=>next.ordinaryAvailableIds.includes(id)));
+  if(visits.length){
+    assert.equal(next.mode,"historical");
+    assert.equal(next.availableIds.length,selected.filter(isSimulationReadyPlayer).length);
+    assert.ok(next.availableIds.every(id=>ids.has(id)));
+  }
+  const stale=selectionEngine.resolveHistoricalSelection({...input,review:{...review,players:review.players.slice(1)}});
+  assert.equal(stale.reason,"review_missing_or_stale");
+  assert.deepEqual(stale.availableIds,legacy.availableIds);
+  const duplicate=selectionEngine.resolveHistoricalSelection({...input,review:{...review,players:[...review.players.slice(1),review.players[1]]}});
+  assert.equal(duplicate.reason,"review_missing_or_stale");
+  const fixtureAccess=fixtureXIs.map(fixture=>{
+    const result=selectionEngine.resolveHistoricalFixtureAccess({selection:next,fixture});
+    assert.ok(result.missingIds.every(id=>!next.ordinaryAvailableIds.includes(id)));
+    if(visits.length)assert.equal(result.ready,true);
+    return {year:fixture.year,ready:result.ready,missing:result.missingIds.length};
+  });
+  const malformed=selectionEngine.resolveHistoricalFixtureAccess({selection:next,fixture:{players:Array(11).fill(fixtureXIs[0].players[0])}});
+  assert.equal(malformed.reason,"invalid_fixture");
+  const oldSave={enabled:true,source:"auto_squad",clubId:club.id,poolVersion:ordinary.version,generatedFrom:"club_pool",playerIds:[...ordinary.baseSquad],customNote:"preserve"};
+  assert.deepEqual(accessEngine.reconcileClubBaseSquadSave({localStart:oldSave,access:legacy.ordinaryAccess}),accessEngine.reconcileClubBaseSquadSave({localStart:oldSave,access:ordinary}));
+  accessCases.push({visited:visits.length>0,mode:next.mode,reason:next.reason,ordinary:legacy.availableIds.length,curated:next.availableIds.length,eligible:next.eligibleIds?.length||0,preview:next.previewAvailableIds?.length||0,archive:next.archiveIds.length,fixtureAccess});
+}
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_SELECTION_ACCESS "+JSON.stringify({cases:accessCases,existingSaveAccessUnchanged:true,staleReviewFallback:true,duplicateReviewFallback:true,canonicalDataUnchanged:true,note:"Opt-in pure policy module only; not connected to UI or persistent saves."}));
