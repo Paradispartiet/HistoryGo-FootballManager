@@ -43,6 +43,11 @@ export default defineConfig({
       testMatch: WEBKIT_TRAINING_SPEC,
       use: { ...devices["iPad (gen 7)"] }
     },
+    ...(process.env.HGFM_GLIMT_WEBKIT === "1" ? [{
+      name: "webkit-glimt-ipad",
+      testMatch: /glimt-historical-exhibition\.spec\.js$/,
+      use: { ...devices["iPad (gen 7)"] }
+    }] : []),
     ...(process.env.HGFM_TACTICS_WEBKIT === "1" ? [{
       // Opt-in Safari-engine check; physical iPad Safari sign-off is separate.
       name: "webkit-ipad-tactics",
