@@ -2,6 +2,7 @@ import { resolveTransitionCoverPlan } from "./football-matchday-phase-responsibi
 import { resolveLinkRestDefence } from "./football-matchday-link-rest-defence.js";
 import { resolveLinkTransitionChoice } from "./football-matchday-link-transition-choice.js";
 import { resolveLinkRegainAction } from "./football-matchday-link-regain.js";
+import { resolveLinkRegainExchange } from "./football-matchday-link-regain-exchange.js";
 // Kampmotor v6: connected defensive transition AFTER a simulated build-up loss.
 // The ball loss is the cause, not a second independently drawn tactical event.
 // Everything here is a game-model hypothesis, never observed player tracking.
@@ -280,6 +281,7 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     : contained ? "contained"
     : "counterattack";
   const regainAction=linkRestDefence&&localDecision?resolveLinkRegainAction(session,buildUpPhase,linkRestDefence,localDecision,outcome):null;
+  const regainExchange=regainAction?resolveLinkRegainExchange(session,regainAction):null;
   const steps = nonPress ? [
     {side:"against",action:"Motstanderen vinner ballen i vår oppbygging",result:"completed"},
     {side:"for",action:decision.choice==="delay"?"Førsteforsvareren forsinker mens sikringen rekker tilbake":"Laget avstår fra umiddelbar gjenvinning og faller mot eget mål",result:"selected"},
@@ -329,6 +331,7 @@ export function resolveTurnoverTransition(session, buildUpPhase, {
     steps,
     evidence: {
       ...(regainAction?{linkRegainAction:regainAction}:{}),
+      ...(regainExchange?{linkRegainExchange:regainExchange}:{}),
       ...(decision?{defensiveTransitionChoice:{...decision,randomDraws:Number(!nonPress)+Number(passCompleted&&canContestDepth)}}:{}),
       ...(responsibilityPlan?{phaseResponsibility:responsibilityPlan}:{}),
       ...(dynamicRestDefence?{dynamicRestDefence:{...dynamicRestDefence,gateReached:passCompleted,coverDraws:Number(passCompleted&&canContestDepth)}}:{}),
