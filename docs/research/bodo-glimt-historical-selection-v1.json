@@ -80,6 +80,18 @@
           "https://www.uefa.com/uefaeuropaleague/news/0298-1d7f1e769197-ff3c8d7f204a-1000--uefa-europa-league-tactical-analysis-how-berg-set-the-tone/",
           "https://kommunikasjon.ntb.no/pressemelding/18740611/patrick-berg-til-topps-pa-ntb-borsen-for-eliteserien?lang=no&publisherId=7"
         ]
+      },
+      "strengthReview": {
+        "status": "existing_strength_evidence",
+        "strengths": [
+          "game_reading",
+          "positioning"
+        ],
+        "reason": "Eliteseriens nominasjonsomtale i 2020, gjengitt av Glimt, beskriver Berg som orientert, klok og en fremragende pasningsspiller. Dette underbygger eksisterende game_reading; generell pasningskvalitet er ikke særskilt langpasningsbelegg. UEFA-analysen fra 2025 underbygger også eksisterende positioning.",
+        "sources": [
+          "https://www.glimt.no/nyheter/arets-nominasjoner-i-eliteserien",
+          "https://www.uefa.com/uefaeuropaleague/news/0298-1d7f1e769197-ff3c8d7f204a-1000--uefa-europa-league-tactical-analysis-how-berg-set-the-tone/"
+        ]
       }
     },
     {
@@ -383,7 +395,18 @@
       "reason": "Årets unge spiller i Eliteserien i klubbens første gullsesong.",
       "sources": [
         "https://arsrapport.glimt.no/arsrapport-2020/arsberetninger-2020/a-laget/rekorder/"
-      ]
+      ],
+      "strengthReview": {
+        "status": "existing_strength_evidence",
+        "strengths": [
+          "acceleration",
+          "finishing"
+        ],
+        "reason": "Nominasjonsomtalen fra 2020 fremhever rykk og avslutninger, som underbygger de eksisterende acceleration- og finishing-tokenene. Generell teknikk brukes ikke som særskilt first_touch-belegg.",
+        "sources": [
+          "https://www.glimt.no/nyheter/arets-nominasjoner-i-eliteserien"
+        ]
+      }
     },
     {
       "playerId": "fredrik_andre_bjorkan",
@@ -430,7 +453,18 @@
       "sources": [
         "https://arsrapport.glimt.no/arsrapport-2020/arsberetninger-2020/a-laget/rekorder/",
         "https://www.glimt.no/nyheter/poengkongen-er-tilbake--jeg-har-ikke-tenkt-pa-annet"
-      ]
+      ],
+      "strengthReview": {
+        "status": "existing_strength_evidence",
+        "strengths": [
+          "dribbling",
+          "chance_creation"
+        ],
+        "reason": "Nominasjonsomtalen fra 2020 fremhever driblinger og evnen til å skape muligheter for medspillere; underbygger eksisterende dribbling og chance_creation. Generell skuddevne brukes ikke som særskilt belegg for avslutningspresisjon.",
+        "sources": [
+          "https://www.glimt.no/nyheter/arets-nominasjoner-i-eliteserien"
+        ]
+      }
     },
     {
       "playerId": "stig_johansen",
@@ -620,12 +654,14 @@
         ]
       },
       "strengthReview": {
-        "status": "insufficient_skill_evidence",
-        "strengths": [],
-        "reason": "RBKweb dokumenterer flere posisjoner og en god målperiode som spiss i 1999. Odds museum bekrefter karrieren. Allsidighet bevares gjennom posisjonsdata, ikke gjennom antatte styrketoken.",
+        "status": "pending_affiliation_validation",
+        "strengths": [
+          "strength",
+          "game_reading"
+        ],
+        "reason": "Dagbladets samtidige spilleranalyse fra 1998 beskriver Johnsen i Rosenborg som sterk, klok og ballsikker. Fysisk styrke og spilleforståelse føres som avgrenset karrierebelegg fra RBK-perioden, ikke som måling av Glimt 1993. Ingen posisjons- eller klasseendring.",
         "sources": [
-          "https://www.rbkweb.no/spiller/johnsen",
-          "https://statistikk.odd.no/spillere/3435ec52-3652-4c12-a6f1-6e93338b4213"
+          "https://www.dagbladet.no/sport/11-grunner-til-seier/65493302"
         ]
       }
     },
