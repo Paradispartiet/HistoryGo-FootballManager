@@ -273,6 +273,12 @@ check("ny kamp gir egen mail", integrateInboxThreads(oneMatch, { matchdayResult:
 check("kampmail nevner faktiske mål", oneMatch.threads[0].body.join(" ").includes("1–2"));
 check("medisinsk mail inneholder fullstendig forespørsel", seeded.threads.find(t => t.id === medicalId).body.length >= 3);
 
+const delivered = integrateInboxThreads(createInboxState(), { ...tiredCtx, week: 9, phase: "matchday" });
+const reloaded = normalizeInboxState(JSON.parse(JSON.stringify(delivered)));
+const later = integrateInboxThreads(reloaded, { ...tiredCtx, week: 9, phase: "review" });
+check("mail får faktisk uke og dag ved levering", delivered.threads[0].deliveredWeek === 9 && delivered.threads[0].deliveredDay === 6);
+check("lesing og fasebytte flytter ikke leveringsdagen", later.threads[0].deliveredDay === 6 && later.threads.length === delivered.threads.length);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
