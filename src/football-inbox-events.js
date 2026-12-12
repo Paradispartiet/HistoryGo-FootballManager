@@ -976,8 +976,13 @@ function observeSelectionMail(state, context) {
   const appearances = match?.appearances;
   const done = state.selectionMailMatchIds;
   const old = state.selectionMailObservations;
-  if (!matchId || done.includes(matchId) || !Array.isArray(selection) || !Array.isArray(appearances) || appearances.length === 0)
-    return { observations: old, matchIds: done, fresh: [] };
+  if (!matchId || done.includes(matchId)) return { observations: old, matchIds: done, fresh: [] };
+  // Et registrert oppgjør uten fullstendig utvalgsdata bryter rekken. Det kan
+  // ikke telle som verken start eller benking, og kan heller ikke knytte
+  // sammen to perioder på hver side av et hull i kamphistorikken.
+  const unknownMatch = { observations: [], matchIds: [...done, matchId], fresh: [] };
+  if (!Array.isArray(selection) || !Array.isArray(appearances) || appearances.length === 0)
+    return unknownMatch;
   const prior = new Map(old.map(row => [row.playerId, row]));
   const byPlayer = new Map();
   for (const entry of appearances) {
@@ -986,7 +991,7 @@ function observeSelectionMail(state, context) {
   }
   // En mangelfull kamprapport skal ikke lage benkebrev.
   if (!byPlayer.size || selection.some(row => row?.started === true && !byPlayer.has(row.playerId)))
-    return { observations: old, matchIds: done, fresh: [] };
+    return unknownMatch;
   const goals = Array.isArray(match.goals) ? match.goals : [];
   const opponent = str(match.opponentName, "motstanderen");
   const fresh = [], observations = [], seen = new Set();
