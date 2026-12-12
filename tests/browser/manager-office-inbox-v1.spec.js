@@ -171,7 +171,7 @@ test("Kalender og meldingsdrawer har ingen alvorlige tilgjengelighetsbrudd", asy
   expect(serious, serious.map((violation) => `${violation.id}: ${violation.help}`).join("\n")).toEqual([]);
 });
 
-test("Innboks har tynne lyse kortkanter og hvit tekst", async ({ page }) => {
+test("Innboks har diskrete skillelinjer uten innrammede kort", async ({ page }) => {
   await openOffice(page);
   const card = page.locator("#inboxThreadList .inbox-thread-card, #inboxThreadList .message-card").first();
   await expect(card).toBeVisible();
@@ -179,14 +179,16 @@ test("Innboks har tynne lyse kortkanter og hvit tekst", async ({ page }) => {
     const border = getComputedStyle(node);
     const title = node.querySelector(".inbox-thread-latest-title, .inbox-event-title, h3") || node;
     return {
-      width: border.borderTopWidth,
-      borderColor: border.borderTopColor,
+      topWidth: border.borderTopWidth,
+      bottomWidth: border.borderBottomWidth,
+      borderColor: border.borderBottomColor,
       textColor: getComputedStyle(title).color
     };
   });
-  expect(styles.width).toBe("1px");
-  expect(styles.borderColor).toMatch(/^rgb/);
-  expect(styles.textColor).toBe("rgb(255, 255, 255)");
+  expect(styles.topWidth).toBe("0px");
+  expect(styles.bottomWidth).toBe("1px");
+  expect(styles.borderColor).toMatch(/^rgba?\\(/);
+  expect(styles.textColor).toMatch(/^rgb\\(/);
   await page.locator('.app-subtab[data-tab-target="calendar"]').click();
   await expect(page.locator('[data-tab-section="calendar"]')).toBeVisible();
   await page.locator('.app-subtab[data-tab-target="inbox"]').click();
