@@ -448,6 +448,41 @@ const boardFirst = integrateInboxThreads(createInboxState(), boardAndPublic);
 check("styremail prioriteres og blokkerer ekstra pressemail også etter reload", boardEvents(boardFirst).length === 1 && publicEvents(integrateInboxThreads(boardFirst, boardAndPublic)).length === 0);
 check("høyt mediepress bruker eksisterende responsmotor fremfor ekstra mail", publicEvents(integrateInboxThreads(createInboxState(), { ...publicContext(2, ["win","win"], 5, 0), offPitchState: { team: { mediaPressure: 70 } } })).length === 0);
 
+// === 16. Speiding og valgte troppsendringer =================================
+const recruitPlayer = (id, positions = ["CM"]) => ({ id, name: "Spiller " + id, naturalPositions: positions });
+const recruitRoster = [recruitPlayer("gk1", ["GK"]), recruitPlayer("gk2", ["GK"]), ...Array.from({length:13}, (_,i) => recruitPlayer("p" + i))];
+const reserve = recruitPlayer("reserve");
+const recruitContext = (week, pool, squad, key = "test-recruitment") => ({
+  week, phase: "analysis", recruitment: { key, pool, squad, minSquad: 15 }
+});
+const recruitEvents = inbox => inbox.threads.filter(t => t.id.startsWith("inbox:recruitment:"));
+const initialRecruit = integrateInboxThreads(createInboxState(), recruitContext(1, recruitRoster, recruitRoster));
+check("eksisterende spillerpool gir ingen retroaktive mailer", recruitEvents(initialRecruit).length === 0);
+const expanded = integrateInboxThreads(initialRecruit, recruitContext(2, [...recruitRoster, reserve], recruitRoster));
+check("faktisk nytt tilgjengelig navn gir speidermail", recruitEvents(expanded).length === 1 && recruitEvents(expanded)[0].eventKind === "pool-expanded" && recruitEvents(expanded)[0].body.join(" ").includes(reserve.name));
+const reloadRecruit = normalizeInboxState(JSON.parse(JSON.stringify(expanded)));
+check("samme spillerpool etter reload gir ingen ny mail", recruitEvents(integrateInboxThreads(reloadRecruit, recruitContext(2,[...recruitRoster,reserve],recruitRoster))).length === 1);
+const ordinarySwap = recruitRoster.map(p => p.id === "p0" ? reserve : p);
+check("ordinært troppsbytte gir ingen ekstra mail", recruitEvents(integrateInboxThreads(expanded,recruitContext(2,[...recruitRoster,reserve],ordinarySwap))).length === 1);
+const extra = recruitPlayer("extra");
+const rapid = integrateInboxThreads(expanded,recruitContext(3,[...recruitRoster,reserve,extra],recruitRoster));
+check("nye poolfunn innen to uker begrenses", recruitEvents(rapid).length === 1);
+const noCover = recruitRoster.filter(p => p.id !== "gk2");
+const lost = integrateInboxThreads(initialRecruit,recruitContext(2,recruitRoster,noCover));
+check("reell reduksjon i keeperdekning gir råd", recruitEvents(lost).some(t => t.eventKind === "keeper-cover-lost"));
+check("tropp under registrert minimum gir administrativ status", recruitEvents(lost).some(t => t.eventKind === "squad-below-minimum"));
+check("uendret tropp gir ikke gjentatte varsler", recruitEvents(integrateInboxThreads(lost,recruitContext(3,recruitRoster,noCover))).length === recruitEvents(lost).length);
+const keeper = recruitPlayer("gk3",["GK"]);
+const keeperOption = integrateInboxThreads(lost,recruitContext(3,[...recruitRoster,keeper],noCover));
+check("ny naturlig keeper kobles til faktisk troppsbehov", recruitEvents(keeperOption).some(t => t.eventKind === "pool-keeper-option"));
+const restoredRecruit = integrateInboxThreads(lost,recruitContext(4,recruitRoster,recruitRoster));
+check("gjenopprettet keeperdekning og troppskrav følges opp", recruitEvents(restoredRecruit).some(t => t.eventKind === "keeper-cover-restored") && recruitEvents(restoredRecruit).some(t => t.eventKind === "squad-minimum-restored"));
+check("ny klubb/sesong etablerer baseline uten å sende gamle funn", recruitEvents(integrateInboxThreads(expanded,recruitContext(1,recruitRoster,recruitRoster,"new-scope"))).length === 1);
+check("ukjent spiller utenfor pool gir ikke feilaktig troppsrapport", recruitEvents(integrateInboxThreads(initialRecruit,recruitContext(2,recruitRoster,[...recruitRoster,reserve]))).length === 0);
+const returnPool = integrateInboxThreads(integrateInboxThreads(expanded,recruitContext(4,recruitRoster,recruitRoster)),recruitContext(6,[...recruitRoster,reserve],recruitRoster));
+check("tidligere kjent kandidat gir ingen ny oppdagelsesmail", recruitEvents(returnPool).length === 1);
+check("speiding og administrasjon endrer ikke spillets tropp", JSON.stringify(recruitRoster) === JSON.stringify(recruitContext(1,recruitRoster,recruitRoster).recruitment.squad) && recruitEvents(lost).every(t => t.choices.length === 0));
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
