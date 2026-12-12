@@ -5,6 +5,7 @@ import {
 
 const STYLE_ID = "managerLineupSlotInspectorV1Style";
 const INSPECTOR_ID = "managerLineupSlotInspector";
+const DOCK_QUERY = "(min-width: 1100px) and (orientation: landscape)";
 const ROLE_DATA_URL = new URL("../../data/football_roles.json", import.meta.url);
 
 let activePitchCard = null;
@@ -101,7 +102,7 @@ function ensureInspector() {
       closeInspector();
       return;
     }
-    if (event.key !== "Tab") return;
+    if (event.key !== "Tab" || inspector.dataset.presentation === "docked") return;
     const items = focusables(inspector);
     if (!items.length) return;
     const first = items[0];
@@ -192,16 +193,29 @@ function syncInspector() {
   if (!inspector.querySelector("#managerLineupRoleLearning")?.hidden) renderRoleLearning();
 }
 
+function setInspectorPresentation(inspector) {
+  const grid = document.querySelector(".fm-tactics-grid");
+  const dock = Boolean(grid && grid.dataset.layout === "edit" && window.matchMedia(DOCK_QUERY).matches);
+  const parent = dock ? grid : document.body;
+  if (inspector.parentElement !== parent) parent.append(inspector);
+  inspector.dataset.presentation = dock ? "docked" : "modal";
+  inspector.setAttribute("role", dock ? "region" : "dialog");
+  if (dock) inspector.removeAttribute("aria-modal");
+  else inspector.setAttribute("aria-modal", "true");
+  return dock;
+}
+
 async function openInspector(card) {
   if (!(card instanceof HTMLElement)) return;
   activePitchCard = card;
   const inspector = ensureInspector();
+  const docked = setInspectorPresentation(inspector);
   document.documentElement.classList.add("has-manager-lineup-slot-inspector");
   const legacyState = document.getElementById("teamLineupSelectedState");
   if (legacyState) legacyState.dataset.replacedBySlotInspector = "true";
   inspector.hidden = false;
   syncInspector();
-  queueMicrotask(() => inspector.querySelector(".lineup-slot-inspector-close")?.focus());
+  if (!docked) queueMicrotask(() => { if (!inspector.hidden) inspector.querySelector(".lineup-slot-inspector-close")?.focus(); });
   await loadRoles();
   syncInspector();
 }
@@ -214,7 +228,12 @@ function closeInspector({ restoreFocus = true } = {}) {
   document.documentElement.classList.remove("has-manager-lineup-slot-inspector");
   const card = activePitchCard;
   activePitchCard = null;
-  if (restoreFocus && card?.isConnected) card.focus?.();
+  if (inspector.parentElement !== document.body) document.body.append(inspector);
+  inspector.dataset.presentation = "modal";
+  inspector.setAttribute("role", "dialog");
+  inspector.setAttribute("aria-modal", "true");
+  const currentCard = card?.isConnected ? card : [...document.querySelectorAll("#lineupSlots .player-chip")].find(node => node.dataset.slotId === card?.dataset.slotId);
+  if (restoreFocus) currentCard?.focus?.();
 }
 
 function openPlayerChoices() {
@@ -306,6 +325,16 @@ function install() {
   lineup?.addEventListener("keydown", handlePitchKeydown, true);
   window.addEventListener("hgfm:team-merits-changed", syncInspector);
   window.addEventListener("storage", syncInspector);
+  // Close the presentation when its layout context disappears. The canonical
+  // selected player stays intact across rotation, comparison and navigation.
+  window.matchMedia(DOCK_QUERY).addEventListener("change", () => closeInspector());
+  const section = document.querySelector('[data-tab-section="tactics"]');
+  const grid = section?.querySelector(".office-main");
+  const observer = new MutationObserver(() => {
+    if (!tacticsIsVisible() || grid?.dataset.layout === "phases") closeInspector({ restoreFocus: false });
+  });
+  if (section) observer.observe(section, { attributes: true, attributeFilter: ["hidden"] });
+  if (grid) observer.observe(grid, { attributes: true, attributeFilter: ["data-layout"] });
 }
 
 if (typeof document !== "undefined") {
