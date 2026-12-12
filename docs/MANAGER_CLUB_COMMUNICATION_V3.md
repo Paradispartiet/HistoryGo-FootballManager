@@ -48,3 +48,26 @@ Audit, simulering og browservern låser:
 - mobil uten overflow og WCAG 2 A/AA.
 
 `MANAGER_CLUB_COMMUNICATION_V2.md` beskriver den historiske overgangen fra parallell innboks til kalenderhendelser. Dette dokumentet er canonical for den synlige mailopplevelsen.
+
+
+## Utvidelse: hendelsesstyrt innboks
+
+En e-post skal normalt være en følge av en registrert spillhendelse eller en faktisk tilstand. Ukefasen alene er ikke tilstrekkelig. Velkomst ved manageransettelse og praktiske beskjeder om faktiske terminfestede kamper er legitime unntak fra kravet om en endret verdi.
+
+| Utløser | Avsender | Innhold og handling |
+| --- | --- | --- |
+| Belastning/skadefare passerer varselgrense | Medisinsk apparat | Vurdering av øktbelastning, svar med eksisterende effekter |
+| Kritisk belastning/skaderisiko | Medisinsk apparat | Tydeligere anbefaling, ingen oppdiktet individuell diagnose |
+| Styrepress | Styret | Forespørsel om sportslig retning |
+| Kritisk styre-/forventningspress | Styret | Mer presserende forespørsel om plan |
+| Mediepress | Presseansvarlig | Avklaring av kommunikasjon |
+| Høyt mediepress | Presseansvarlig | Valg om å skjerme gruppen eller plassere ansvar |
+| Lav moral/samhold eller frustrasjon | Lagkaptein | Garderobesignal, med valgmuligheter |
+| Lav taktisk klarhet | Assistenttrener | Konkrete råd om systemtilvenning |
+| Registrert seier | Assistenttrener | Oppfølging av resultatet og spillergruppen |
+| Registrert tap | Assistenttrener | Vurdering av reaksjon og kampanalyse |
+| Registrert uavgjort | Assistenttrener | Informasjon og råd uten krav om svar |
+
+Meldinger klassifiseres som beslutning, råd eller informasjon. Svaret skal aldri kunne utløse samme spilleffekt to ganger. En vedvarende terskeltilstand skal ikke utløse ny melding ved hver rendering. Ny episode kan sendes etter at signalet har opphørt og deretter blitt aktivt igjen. Kamp-ID dedupliseres også etter arkivering. Hendelsestråder lagrer leveringsuke og leveringsdag i det eksisterende innboksskjemaet; eldre lagringer uten disse feltene er kompatible. Tidspunktet skal ikke flyttes når uka går videre.
+
+Dette er en avgrenset utvidelse av de eksisterende motorene, ikke en ny simulering. Fullt hendelsesarkiv for alle kuraterte kalendermailer og spillerindividuelle skadeforløp krever videre arbeid. Ingen konstruerte skader, presseoppslag, kontrakter eller overgangstilbud skal introduseres.
