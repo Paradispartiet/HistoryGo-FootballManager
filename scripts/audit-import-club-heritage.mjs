@@ -29,7 +29,8 @@ const kopi = (verdi) => JSON.parse(JSON.stringify(verdi));
 const TIL_LAGDEL = {
   "CB,LB,RB,WB": "forsvar",
   "DM,CM,AM": "midtbane",
-  "ST,LW,RW": "angrep"
+  "ST,LW,RW": "angrep",
+  "LW,RW": "kant"
 };
 
 const alleKlubber = les("football_clubs.json").clubs;
@@ -375,7 +376,8 @@ for (const arv of ARVER) {
 const GRUPPESETT = {
   forsvar: ["CB", "LB", "RB", "WB"],
   midtbane: ["DM", "CM", "AM"],
-  angrep: ["ST", "LW", "RW"]
+  angrep: ["ST", "LW", "RW"],
+  kant: ["LW", "RW"]
 };
 
 for (const [gruppe, sett] of Object.entries(GRUPPESETT)) {
@@ -518,8 +520,8 @@ krevAvslag("både posisjon og lagdel",
   //    som gjelder, og en supplering skriver aldri over en posisjon.
   {
     const har = [...(medPosisjon.naturalPositions || []), ...(medPosisjon.usablePositions || [])];
-    const annen = ["forsvar", "midtbane", "angrep"].find((g) => {
-      const sett = { forsvar: ["CB", "LB", "RB", "WB"], midtbane: ["DM", "CM", "AM"], angrep: ["ST", "LW", "RW"] }[g];
+    const annen = Object.keys(GRUPPESETT).find((g) => {
+      const sett = GRUPPESETT[g];
       return sett.length !== har.length || !sett.every((x) => har.includes(x));
     });
     const r = planImport({
