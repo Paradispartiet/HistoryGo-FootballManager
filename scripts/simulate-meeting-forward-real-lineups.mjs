@@ -505,6 +505,86 @@ for(const mode of ["reference","live"])for(const [clubId,oppId,seed,expected] of
 assert.ok(liveRouteChanges>0,"live catalogue must exercise actual automatic tactical changes");
 console.log("PRESS_ROUTE_REFERENCE_AND_LIVE "+JSON.stringify({referenceCases:routeCases.length,liveCases:routeCases.length,liveRouteChanges,referenceCommit:routeReference.sourceCommit}));
 
+// Samme startfrø med tidligere lagringsformat og med motsatt ving.
+{
+const live=runtimeSetups.find(s=>s.club.id==="bodo_glimt" && s.tactic.id==="patient_build_up");
+assert.ok(live);
+const {tactic}=live;
+const fixed=routeReference.clubs.bodo_glimt;
+assert.ok(fixed.players.every(p=>live.roster.some(q=>q.id===p.id)));
+const fit=calculateTeamFit({lineup:fixed.lineup,formation:runtime433,tactic,players:structuredClone(fixed.players),roles});
+assert.equal(fit.completeCount,11);
+const opponent={...opponents.find(o=>o.id==="rosenborg"),homeAway:"home",isClubProfile:true,round:1,matchId:"routes"};
+const policy=createLeaguePressEscapePolicy(opponent,tactic,plans.find(p=>p.id==="direct_second_balls"),read("football_tactics").tactics);
+const base=createMatchdaySession({teamFit:fit,formation:runtime433,tactic,opponent,roles,activeClassifications:[],autonomousPlanScenario:policy,opponentIdentityContext:{players,formations}});
+for(const [seed,expected] of [[26,"turnover"],[78,"breakthrough"],[16,null]]){
+  const input={...base,id:"press-test-v3-"+seed};
+  const game=playClockTrial(input,2,seed,false);
+  assert.equal(JSON.stringify(game),JSON.stringify(playClockTrial(input,2,seed,true)));
+  const old=structuredClone(input);
+  delete old.autonomousPlanScenario.wingVersion;
+  const legacy=playClockTrial(old,2,seed,false);
+  const turns=game.timeline.filter(p=>p.tacticalPhase?.evidence.wingSwitch);
+  assert.equal(turns.length,expected?3:2);
+  const start=turns[0].segment;
+  assert.deepEqual(game.timeline.slice(0,start),legacy.timeline.slice(0,start));
+  assert.ok(!legacy.timeline.some(p=>p.tacticalPhase?.evidence.wingSwitch));
+  const first=turns[0].tacticalPhase;
+  assert.ok(first.probability>legacy.timeline[start].tacticalPhase.probability);
+  assert.notEqual(first.evidence.support[2].position,legacy.timeline[start].tacticalPhase.evidence.support[2].position);
+  const saved={...input,...game,matchClockVersion:2};
+  const report=s=>reviewLeaguePlans(null,s).planReports.find(r=>r.wing).wing;
+  assert.equal(report(saved).reply??null,expected);
+  if(expected){
+    assert.ok(turns[2].tacticalPhase.probability<first.probability);
+    assert.equal(turns[2].tacticalPhase.status,expected);
+    assert.match(describePlanEvidence(reviewLeaguePlans(null,saved)),/Motsatt back/);
+  }
+  const changed=structuredClone(saved);
+  changed.timeline[start+1].tacticalPhase.evidence.support[2].roleId="changed";
+  assert.equal(report(changed).status,"insufficient_evidence");
+}
+}
+
+
+ // Current catalogue: do not require historical exact outcomes from changed XI.
+ {
+ const live=runtimeSetups.find(s=>s.club.id==="bodo_glimt"&&s.tactic.id==="patient_build_up");
+ const {fit,tactic}=live;
+ const opponent={...opponents.find(o=>o.id==="rosenborg"),homeAway:"home",isClubProfile:true,round:1,matchId:"routes"};
+ const policy=createLeaguePressEscapePolicy(opponent,tactic,plans.find(p=>p.id==="direct_second_balls"),read("football_tactics").tactics);
+ const kickoff=createMatchdaySession({teamFit:fit,formation:runtime433,tactic,opponent,roles,activeClassifications:[],
+   autonomousPlanScenario:policy,opponentIdentityContext:{players,formations}});
+ const stats={fullMatches:0,restorePairs:0,wingMatches:0,attempts:0,followed:0,breakthroughs:0,turnovers:0,combinedPilotMatches:0};
+ for(const seed of [1,5,16,26,37,78,101,149,205,307,401,503]){
+   const input={...kickoff,id:"press-test-v3-"+seed};
+   for(const integrated of [false,true]){
+     const current=integrated?{...input,causalLeagueReactionPilotVersion:8,causalLeagueRetainedRestartVersion:1}:input;
+     const game=playClockTrial(current,2,seed,false);
+     assert.deepEqual(game,playClockTrial(current,2,seed,true));
+     stats.fullMatches++;stats.restorePairs++;if(integrated)stats.combinedPilotMatches++;
+     const turns=game.timeline.filter(p=>p.tacticalPhase?.evidence?.wingSwitch);
+     if(turns.length)stats.wingMatches++;
+     for(const p of turns){
+       const phase=p.tacticalPhase,w=phase.evidence.wingSwitch;
+       assert.equal(phase.route,"switch_play");assert.equal(phase.planId,"wide_fast_433");
+       assert.equal(phase.evidence.meetingForward,undefined);assert.equal(w.extraRandomDraws,0);
+       assert.equal(phase.evidence.support[2].playerId,w.toId);assert.notEqual(w.toId,w.fromId);
+       assert.ok(current.lineupSnapshot.some(p=>p.playerId===w.toId));
+       assert.ok(["breakthrough","turnover"].includes(phase.status));
+       stats.attempts++;if(w.attempt===3)stats.followed++;
+       if(phase.status==="breakthrough")stats.breakthroughs++;else stats.turnovers++;
+     }
+     for(const p of game.timeline){
+       const phase=p.tacticalPhase,r=phase?.evidence?.meetingForward?.spatialChoice?.opponentReaction;
+       if(r?.scenarioOrigin?.version===8){assert.equal(phase.route,"third_man");assert.equal(phase.evidence.wingSwitch,undefined);}
+     }
+   }
+ }
+ assert.equal(stats.fullMatches,stats.restorePairs);assert.equal(stats.attempts,stats.breakthroughs+stats.turnovers);
+ console.log("LEAGUE_WING_INTEGRATION "+JSON.stringify(stats));
+ }
+
 const expandedRows=[];
 const expandedExcluded=[];
 const expandedUnsupported=[];
