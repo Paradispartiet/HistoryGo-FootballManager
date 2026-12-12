@@ -2511,4 +2511,22 @@ for(const patch of [{fixtureId:"wrong"},{controllerId:"lw"},{failedLeg:1},{oppon
 assert.equal(evalChoice(regainState(),0).evidence.linkRegainAction,undefined);
 assert.deepEqual(evalChoice(JSON.parse(JSON.stringify(regainState())),.99),forward19);
 console.log("OK: league V19 controlled regain versus loose ball, qualified forward/retention options and no new shot");
+// V20: the actual shared two-sided solver chooses and executes actions.
+// The supplied local snapshot is synthetic, not a catalogue position claim.
+const ownPositions=freed.lineupSnapshot.map((p,i)=>({playerId:p.playerId,position:
+ p.playerId==="st"?regainCue.ballPosition:p.playerId==="cm"?regainCue.options[0].origin:
+ p.playerId==="dm"?regainCue.options[1].origin:{x:5+i*4,y:20}}));
+const exchangeState={...regainState({ownPositions}),causalLeagueLinkRegainExchangeVersion:1};
+const exchangeResult=evalChoice(exchangeState,.99);
+const ex=exchangeResult.evidence.linkRegainExchange;
+assert.ok(ex);assert.ok(ex.actions.length>0);
+assert.equal(ex.initial.playerId,"st");assert.equal(ex.initial.seconds,regainCue.controlSeconds);
+assert.equal(ex.nextBucketControl,"unknown");assert.equal(ex.randomDraws,0);
+assert.equal(exchangeResult.xgDeltaFor,0);assert.equal(exchangeResult.xgDeltaAgainst,0);
+for(let i=1;i<ex.actions.length;i++)assert.deepEqual(ex.actions[i].before,ex.actions[i-1].after);
+assert.deepEqual(evalChoice(JSON.parse(JSON.stringify(exchangeState)),.99),exchangeResult);
+assert.equal(evalChoice({...exchangeState,leagueLinkRegainScenario:{...exchangeState.leagueLinkRegainScenario,
+ ownPositions:ownPositions.slice(1)}},.99).evidence.linkRegainExchange,undefined);
+assert.equal(evalChoice({...exchangeState,causalLeagueLinkRegainExchangeVersion:undefined},.99).evidence.linkRegainExchange,undefined);
+console.log("OK: V20 shared two-sided engine after controlled regain, same clock and no extra shot");
 }
