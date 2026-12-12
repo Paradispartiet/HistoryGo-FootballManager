@@ -388,7 +388,21 @@
       "reason": "Klubbportrett beskriver ham som legende og oppgir over 200 kamper og over 90 mål.",
       "sources": [
         "https://www.glimt.no/nyheter/luke-4-stig-johansen"
-      ]
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "ST"
+        ],
+        "usablePositions": [
+          "RB"
+        ],
+        "reason": "Klubbens retrospektiv dokumenterer høyreback i begge kvalifiseringskamper mot Odd i 2007; spiss er den historiske hovedrollen. Alternativet gjelder den senere Glimt-perioden.",
+        "sources": [
+          "https://www.glimt.no/nyheter/det-var-en-magisk-kveld",
+          "https://www.glimt.no/nyheter/luke-4-stig-johansen"
+        ]
+      }
     },
     {
       "playerId": "papa_alioune_ndiaye",
@@ -427,7 +441,17 @@
       "reason": "Klubben omtaler ham som kaptein og legende etter tolv sammenhengende sesonger.",
       "sources": [
         "https://www.glimt.no/nyheter/brede-moe-setter-punktum--vil-prege-meg-som-person-resten-av-livet"
-      ]
+      ],
+      "strengthReview": {
+        "status": "pending_affiliation_validation",
+        "strengths": [
+          "pace"
+        ],
+        "reason": "Kjetil Knutsen fremhever spesielt hurtigheten som hans viktigste individuelle egenskap i klubbens avskjedsintervju 1. januar 2026. Ikke grunnlag for automatisk styrke- eller duellrating.",
+        "sources": [
+          "https://www.glimt.no/nyheter/brede-moe-setter-punktum--vil-prege-meg-som-person-resten-av-livet"
+        ]
+      }
     },
     {
       "playerId": "haitam_aleesami",
@@ -506,7 +530,23 @@
       "reason": "Scoret i cupfinalen i klubbens sølv- og gullsesong.",
       "sources": [
         "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
-      ]
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "ST",
+          "CB"
+        ],
+        "usablePositions": [
+          "CM",
+          "RB"
+        ],
+        "reason": "RBKweb dokumenterer fast midtstopper høsten 2000, spiss i 1999 og opptredener i midtbane og høyreback. Kilden gjelder Rosenborg-perioden; denne flerrolleprofilen er et karriereforslag, ikke dokumentasjon på alle roller i Glimt.",
+        "sources": [
+          "https://www.rbkweb.no/spiller/johnsen",
+          "https://statistikk.odd.no/spillere/3435ec52-3652-4c12-a6f1-6e93338b4213"
+        ]
+      }
     },
     {
       "playerId": "sturla_solhaug",
@@ -709,7 +749,18 @@
         "https://www.glimt.no/nyheter/4-3-3-rubens-drom"
       ],
       "category": "historical_key_player",
-      "period": "2005–2016"
+      "period": "2005–2016",
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "LB"
+        ],
+        "usablePositions": [],
+        "reason": "Glimts avskjedsintervju i 2017 identifiserer ham som venstreback. Ingen kilde for venstrekant eller midtstopper i denne undersøkelsen.",
+        "sources": [
+          "https://www.glimt.no/nyheter/ruben-takker-for-seg"
+        ]
+      }
     },
     {
       "playerId": "rohnny_westad",
