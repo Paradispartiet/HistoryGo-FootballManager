@@ -1,0 +1,219 @@
+{
+  "schema": "viking-trait-evidence-v1",
+  "mode": "research_only",
+  "records": [
+    {
+      "playerId": "gunnar_aase",
+      "name": "Gunnar Aase",
+      "strengthCandidates": [
+        "crossing",
+        "dribbling"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/aase-gunnar",
+      "claim": "Klubbens portrett beskriver Aases evne til å passere venstrebacker og levere gode innlegg til spissene.",
+      "scope": "Viking 1990–2000",
+      "positionReview": [
+        "RW"
+      ],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "ingve_boe",
+      "name": "Ingve Bøe",
+      "strengthCandidates": [
+        "pace"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/boe-ingve",
+      "claim": "Klubben beskriver Bøe som en svært hurtig back og midtstopper.",
+      "scope": "Viking 1989–1995",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "borre_meinseth",
+      "name": "Børre Meinseth",
+      "strengthCandidates": [
+        "work_rate",
+        "teamwork"
+      ],
+      "source": "https://www.aftenbladet.no/sport/i/RRxnvd/flere-flopper-enn-topper",
+      "claim": "Aftenbladets historiske gjennomgang beskriver en disiplinert, innsatsfylt og lojal midtbanespiller.",
+      "scope": "Viking 1991–1996",
+      "positionReview": [
+        "CM"
+      ],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "bjorn_dahl",
+      "name": "Bjørn Dahl",
+      "strengthCandidates": [
+        "pace",
+        "duels"
+      ],
+      "source": "https://www.aftenbladet.no/sport/i/m67P7L/slik-boer-brann-stille",
+      "claim": "Samtidig spilleromtale etter overgangen fra Viking beskriver hurtighet og duellstyrke.",
+      "scope": "Brann ved overgangen i 2006; ikke direkte måling fra Viking-perioden",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "thomas_pereira",
+      "name": "Thomas Pereira",
+      "strengthCandidates": [
+        "work_rate"
+      ],
+      "source": "https://www.bt.no/sport/i/506OEE/en-irriterende-klovn",
+      "claim": "Tidligere lagkamerat Jørgen Tengesdal beskriver Pereira som en spiller som alltid gir alt; kilden understreker også begrenset fart.",
+      "scope": "Retrospektiv omtale av Viking-karrieren",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "torgeir_torgersen",
+      "name": "Torgeir Torgersen",
+      "strengthCandidates": [
+        "reflexes"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/torgersen-torgeir",
+      "claim": "Klubbens biografi knytter tilnavnet fantomet til refleksredninger i krigsårenes fotball.",
+      "scope": "Før og tidlig i Viking-karrieren; historisk klubbportrett",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "anbjorn_ekeland",
+      "name": "Anbjørn Ekeland",
+      "strengthCandidates": [
+        "overlapping_runs"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/ekeland-anbjorn",
+      "claim": "Klubbens biografi beskriver hvordan Ekeland og Slinning overlappet fra hver sin back.",
+      "scope": "Viking 1970-tallet",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "per_henriksen",
+      "name": "Per Henriksen",
+      "strengthCandidates": [
+        "aggression"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/henriksen-per",
+      "claim": "Klubbens portrett beskriver en tøff forsvarsspiller som ikke vek unna harde taklinger; støtter aggressivitet, ikke dokumentert taklingstreffsikkerhet.",
+      "scope": "Viking 1978–1986",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    }
+  ],
+  "insufficient": [
+    {
+      "playerId": "arild_ravndal",
+      "name": "Arild Ravndal",
+      "source": "https://www.vikingfotball.no/former-players/ravndal-arild",
+      "reason": "Identifisert som straffeskytter; ingen dokumentert generell dødballkvalitet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "arvid_knutsen",
+      "name": "Arvid Knutsen",
+      "source": "https://www.vikingfotball.no/former-players/knutsen-arvid",
+      "reason": "Karriere- og målstatistikk, ikke eksplisitt ferdighetsbeskrivelse.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "egil_fjetland",
+      "name": "Egil Fjetland",
+      "source": "https://www.vikingfotball.no/former-players/fjetland-egil",
+      "reason": "Karriere og titler, ikke individuell spillestil.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "peter_kopteff",
+      "name": "Peter Kopteff",
+      "source": "https://www.vikingfotball.no/former-players/kopteff-peter",
+      "reason": "Karrierehistorikk uten konkret individuell styrke.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "alf_kare_tveit",
+      "name": "Alf Kåre Tveit",
+      "source": "https://www.vikingfotball.no/former-players/tveit-alf-kare",
+      "reason": "Enkeltstående hodespillhendelse og målstatistikk; ikke nok til generell styrke.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "lars_gaute_bo",
+      "name": "Lars Gaute Bø",
+      "source": "https://www.vikingfotball.no/nyheter/tilbakeblikk-da-viking-herjet-pa-arasen",
+      "reason": "Sterk historisk keepervurdering, men ingen entydig spesifikk ferdighet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "svein_fjaelberg",
+      "name": "Svein Fjælberg",
+      "source": "https://www.vikingfotball.no/former-players/fjaelberg-svein",
+      "reason": "Generell anerkjennelse av forsvarskvalitet uten spesifikk ferdighet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "reidar_goa",
+      "name": "Reidar Goa",
+      "source": "https://www.vikingfotball.no/former-players/goa-reidar",
+      "reason": "Defensiv backprofil; konkret styrke trenger mer dokumentasjon. Posisjonskonflikt må undersøkes separat.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "rikhardur_dadason",
+      "name": "Ríkharður Daðason",
+      "source": "https://www.vikingfotball.no/former-players/dadason-rikhardur",
+      "reason": "Målproduksjon og anerkjennelse, uten spesifikk avslutningstype.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "isak_arne_refvik",
+      "name": "Isak Arne Refvik",
+      "source": "https://www.vikingfotball.no/former-players/refvik-isak-arne",
+      "reason": "Klubbstatistikk og senere trenerarbeid, uten individuell spillestilsbeskrivelse.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "roger_nilsen",
+      "name": "Roger Nilsen",
+      "source": "https://www.vikingfotball.no/former-players/nilsen-roger-6712015336289871701",
+      "reason": "Identitet, klubbhistorikk og trenerkarriere; ingen konkret ferdighet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    }
+  ],
+  "publicationAllowed": false
+}
