@@ -72,6 +72,42 @@ if (index) {
   }
 }
 
+// Validate atomic principle provenance and distinguish extraction from motor evidence.
+const atomic = readJson(join(root, "docs/football-book-atomic-principles.json"));
+if (atomic) {
+  if (atomic.schema !== "historygo-football-manager.atomic-football-principles.v1") errors.push("atomic: schema");
+  const sourceIds = new Map(), principleIds = new Set(), declared = new Map();
+  for (const p of atomic.passages || []) {
+    if (!/^(src\/football-book-[a-z0-9-]+\.js)$/.test(p.path) || !/^[a-z][a-z0-9_]*$/.test(p.id)) { errors.push("atomic: invalid source " + p.id); continue; }
+    if (sourceIds.has(p.id)) errors.push("atomic: duplicate passage " + p.id);
+    sourceIds.set(p.id,p);
+    let source;
+    try { source = readFileSync(join(root,p.path),"utf8"); } catch { errors.push("atomic: missing file " + p.path); continue; }
+    const rx = /"id"\s*:\s*"([^"]+)"\s*,\s*"title"\s*:\s*("(?:[^"\\]|\\.)*")\s*,\s*"text"\s*:\s*("(?:[^"\\]|\\.)*")\s*,\s*"source"\s*:\s*("(?:[^"\\]|\\.)*")/g;
+    const found = [...source.matchAll(rx)].filter(m=>m[1]===p.id);
+    if (found.length!==1 || JSON.parse(found[0][2])!==p.title || JSON.parse(found[0][3])!==p.text || JSON.parse(found[0][4])!==p.source) errors.push("atomic: changed source; re-review " + p.id);
+    if (!Array.isArray(p.principleIds) || p.principleIds.length===0) errors.push("atomic: empty passage " + p.id);
+    for (const id of p.principleIds || []) {
+      if (declared.has(id)) errors.push("atomic: duplicate source link "+id);
+      declared.set(id,p.id);
+    }
+  }
+  for (const p of atomic.entries || []) {
+    if (!/^[a-z][a-z0-9_]*$/.test(p.id)||principleIds.has(p.id)) errors.push("atomic: invalid/duplicate principle "+p.id);
+    principleIds.add(p.id);
+    if (!sourceIds.has(p.sourceId)||declared.get(p.id)!==p.sourceId) errors.push("atomic: missing source link "+p.id);
+    for (const k of ["title","topic","condition","action","consequence","acceptanceContrast","note"]) if (!isNonEmptyString(p[k])) errors.push("atomic: missing "+k+" "+p.id);
+    if (!["match","training","pedagogy"].includes(p.kind)) errors.push("atomic: kind "+p.id);
+    if (!Object.hasOwn(atomic.statusDefinitions||{},p.status)) errors.push("atomic: status "+p.id);
+    if (!Array.isArray(p.implementationEvidence)||!Array.isArray(p.dependencies)) errors.push("atomic: evidence fields "+p.id);
+    if (p.status==="extracted"&&p.implementationEvidence?.length) errors.push("atomic: extracted principle cannot claim implementation "+p.id);
+    if (p.status!=="extracted"&&!p.implementationEvidence?.length) errors.push("atomic: missing stage evidence "+p.id);
+  }
+  for (const id of declared.keys()) if (!principleIds.has(id)) errors.push("atomic: dangling principle "+id);
+  for (const p of atomic.entries || []) for (const id of p.dependencies || []) if (id===p.id||!principleIds.has(id)) errors.push("atomic: invalid dependency "+p.id+" -> "+id);
+  console.log("Atomic football principles:", principleIds.size, "from", sourceIds.size, "published passages; no motor coverage claim");
+}
+
 console.log("Fotballboka Knowledge Import Audit");
 console.log(`Principles: ${principleCount}`);
 
