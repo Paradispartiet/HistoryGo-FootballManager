@@ -469,8 +469,9 @@ test("spillbar bane viser valgt spiller og åpner den eksisterende spillerprofil
   await expect(chip).toBeVisible();
   const name = await chip.getAttribute("data-player-name");
   const slotId = await chip.getAttribute("data-slot-id");
-  await chip.focus();
-  await chip.press("Enter");
+  const stableChip = pitch.locator(`.player-chip[data-slot-id="${slotId}"]`);
+  await stableChip.focus();
+  await stableChip.press("Enter");
   await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveCount(1);
   await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveAttribute("data-slot-id", slotId);
   await expect(page.locator("#lineupSelectionTitle")).toHaveText(name);
