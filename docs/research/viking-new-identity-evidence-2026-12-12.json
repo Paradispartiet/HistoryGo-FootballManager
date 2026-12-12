@@ -28,15 +28,24 @@
       "birthDate": "1979-04-05",
       "source": "https://www.vikingfotball.no/former-players/tengesdal-jorgen",
       "clubEvidence": "94 seriekamper i perioder 1998–2007; angrep, ving og back.",
-      "naturalPositions": [],
-      "usablePositions": [],
+      "naturalPositions": [
+        "RB",
+        "RW"
+      ],
+      "usablePositions": [
+        "ST"
+      ],
       "strengthCandidates": [],
-      "claim": "Flere posisjonsgrupper, side og primærrolle uavklart.",
-      "positionStatus": "broad_position_only",
+      "claim": "Samtidige kilder dokumenterer høyreback og høyrekant; tidligere spissrolle behandles som brukbar. Klubbportrettet dokumenterer 94 seriekamper.",
+      "positionStatus": "source_supported_candidate",
       "classHeight": null,
       "approval": "research_only",
       "publicationAllowed": false,
-      "supportingSources": []
+      "supportingSources": [],
+      "positionEvidence": [
+        "https://www.dagsavisen.no/nyheter/skadefri-og-full-av-selvtillit/7642171",
+        "https://www.aftenbladet.no/sport/i/K3BM1E/tengesdal-tilbake-paa-backen"
+      ]
     },
     {
       "id": "mathias_bringaker",
@@ -67,20 +76,30 @@
       "id": "kristian_thorstvedt",
       "name": "Kristian Thorstvedt",
       "aliases": [],
-      "nationality": null,
-      "birthDate": null,
+      "nationality": "Norge",
+      "birthDate": "1999-03-13",
       "source": "https://www.vikingfotball.no/nyheter/den-store-kvelden",
       "clubEvidence": "Startet og scoret i cupsemifinale 2019, oppstilt på midtbanen.",
-      "naturalPositions": [],
+      "naturalPositions": [
+        "CM"
+      ],
       "usablePositions": [],
       "strengthCandidates": [],
-      "claim": "Kontraktsomtale beskriver midtbanespiller, ikke eksakt posisjon.",
-      "positionStatus": "broad_position_only",
+      "claim": "Vikings kampreferater dokumenterer indreløper i 2019. Senere Serie A og A-landslag dokumenterer karrierenivå, ikke en individuell ferdighet.",
+      "positionStatus": "source_supported_candidate",
       "classHeight": null,
       "approval": "research_only",
       "publicationAllowed": false,
       "supportingSources": [
         "https://www.vikingfotball.no/nyheter/kristian-thorstvedt-klar-for-viking"
+      ],
+      "positionEvidence": [
+        "https://www.vikingfotball.no/nyheter/fest-under-flomlysene",
+        "https://www.vikingfotball.no/nyheter/avsluttet-eliteseriecomebacket-med-stil"
+      ],
+      "careerEvidence": [
+        "https://snl.no/Kristian_Thorstvedt",
+        "https://www.fotball.no/landslag/kampprogram/a-lag-herrer/kristian-thorstvedt2/?fiksId=3810344&p=n"
       ]
     },
     {
@@ -195,15 +214,22 @@
       "birthDate": "1988-12-22",
       "source": "https://www.vikingfotball.no/former-players/gyan-king",
       "clubEvidence": "56 seriekamper 2011–13; midtbane.",
-      "naturalPositions": [],
-      "usablePositions": [],
+      "naturalPositions": [
+        "DM"
+      ],
+      "usablePositions": [
+        "CM"
+      ],
       "strengthCandidates": [],
-      "claim": "Pasningssterk generelt, men ikke konkret pasningstype; eksakt rolle uavklart.",
-      "positionStatus": "broad_position_only",
+      "claim": "Samtidig omtale beskriver defensiv sentral midtbane og flere midtbaneroller. Generelt pasningssterk, men ingen spesifikk pasningstype.",
+      "positionStatus": "source_supported_candidate",
       "classHeight": null,
       "approval": "research_only",
       "publicationAllowed": false,
-      "supportingSources": []
+      "supportingSources": [],
+      "positionEvidence": [
+        "https://www.dagsavisen.no/nyheter/king-gyan-i-aksjon-pa-viking-trening/5180413"
+      ]
     },
     {
       "id": "patrik_ingelsten",

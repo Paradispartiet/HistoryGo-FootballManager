@@ -6,6 +6,7 @@ import {readFileSync} from "node:fs";
 import {isDeepStrictEqual as eq} from "node:util";
 import {listClubPoolPlayers,isSimulationReadyPlayer} from "../src/football-club-squad.js";
 import {normalizeAttributeCatalogue,derivePlayerAttributeIndex} from "../src/football-player-attributes.js";
+import {derivePlayerAttributes} from "../src/football-player-attributes-base.js";
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:64*1024*1024}).trim();
 const read=(ref,path)=>JSON.parse(git("show",ref+":"+path));
 const path="data/football_players.json", clubsPath="data/football_clubs.json";
@@ -204,5 +205,68 @@ if(vifReport){
 }
 let checked=0;
 for(const id of baseline.keys())if(!touched.has(id)){assert.deepEqual(combinedIndex.profiles[id],originalIndex.profiles[id],"unrelated profile drift "+id);checked++;}
+// Keep the previously verified affiliation-only result separate. New identity
+// materialization is a separate, entirely in-memory class-sensitivity scenario.
+const cal=JSON.parse(readFileSync("docs/research/viking-class-calibration-2026-12-12.json","utf8"));
+assert.equal(cal.schema,"viking-class-calibration-v1");
+assert.equal(cal.publicationAllowed,false);
+const levelMap=new Map(cal.records.map(r=>[r.id,r]));
+assert.equal(levelMap.size,cal.records.length);
+assert.equal(levelMap.size,identityReview.records.length);
+const priorIds=new Set(players.map(p=>p.id));
+const make=(r,level)=>({id:r.id,name:r.name,nationality:r.nationality,era:"modern",eraSource:"utledet",
+ classHeight:level,classSource:"utledet",naturalPositions:[...r.naturalPositions],usablePositions:[...r.usablePositions],
+ poorFits:[],strengths:[...r.strengthCandidates],archetypeIds:[],archetypes:[],needs:[],preferredRoles:[],
+ likesTactics:[],dislikesTactics:[],sourcePlaceIds:[],clubStatus:{},clubStatusSource:{},
+ clubAffiliations:[{clubId:"viking",relation:"played_for",status:"squad_profile",source:"belagt"}]});
+const sensitivity=[];
+const newPlayers=[];
+for(const r of identityReview.records){
+ const c=levelMap.get(r.id);assert.ok(c&&c.approval==="research_only"&&c.publicationAllowed===false);
+ assert.equal(c.classSource,"utledet");
+ const [low,high]=c.range;
+ assert.ok([low,c.proposal,high].every(x=>Number.isInteger(x)&&x>=75&&x<=99));
+ assert.ok(low<=c.proposal&&c.proposal<=high&&c.reason&&c.referenceProfiles.length);
+ for(const a of c.referenceProfiles){
+  const p=result.get(a.id);assert.ok(p,"missing class reference "+a.id);
+  assert.equal(p.classHeight,a.classHeight,"stale class reference "+a.id);
+ }
+ assert.ok(!priorIds.has(r.id));
+ if(r.positionEvidence)assert.ok(r.positionEvidence.length&&r.positionEvidence.every(s=>s.startsWith("https://")));
+ const p=make(r,c.proposal);newPlayers.push(p);
+ const variants=[low,c.proposal,high].map(level=>{
+  const a=derivePlayerAttributes(make(r,level),{catalogue,roles,scaling:combinedIndex.scaling});
+  const values=Object.values(a.values);
+  assert.ok(values.length&&values.every(v=>Number.isInteger(v)&&v>=1&&v<=20));
+  return {level,values:a.values};
+ });
+ const changed=Object.keys(variants[0].values).filter(k=>variants[0].values[k]!==variants[2].values[k]);
+ sensitivity.push({id:r.id,range:c.range,proposal:c.proposal,playable:isSimulationReadyPlayer(p),
+  comparedAttributes:Object.keys(variants[0].values).length,changedAttributes:changed.length});
+}
+const expanded=[...players,...newPlayers];
+assert.equal(new Set(expanded.map(p=>p.id)).size,expanded.length);
+const expandedIndex=derivePlayerAttributeIndex(structuredClone(expanded),{catalogue,roles});
+let driftProfiles=0,driftValues=0,driftProvenance=0;
+for(const p of players){
+ const a=combinedIndex.profiles[p.id],b=expandedIndex.profiles[p.id];assert.ok(a&&b);
+ if(!eq(a,b))driftProfiles++;
+ for(const k of Object.keys(a.values)){
+  if(a.values[k]!==b.values[k])driftValues++;
+  if(a.provenance[k]!==b.provenance[k])driftProvenance++;
+ }
+}
+for(const p of newPlayers){
+ const values=Object.values(expandedIndex.profiles[p.id].values);
+ assert.ok(values.length&&values.every(v=>Number.isInteger(v)&&v>=1&&v<=20));
+}
+const expandedPool=listClubPoolPlayers({clubId:"viking",players:expanded});
+assert.equal(expandedPool.length,vikingAfter.length+newPlayers.length);
+assert.equal(expandedPool.filter(isSimulationReadyPlayer).length,expectedVikingPlayable+newPlayers.filter(isSimulationReadyPlayer).length);
+const vikingClassPreview={mode:"research_only",totalIdentities:expanded.length,registered:expandedPool.length,
+ playable:expandedPool.filter(isSimulationReadyPlayer).length,materializedInMemory:newPlayers.length,
+ classScenarios:sensitivity.length*3,existingProfilesChecked:players.length,driftProfiles,driftValues,driftProvenance,
+ preservationPassed:driftProfiles===0,publicationAllowed:false,sensitivity};
+console.log("VIKING_CLASS_PREVIEW",JSON.stringify(vikingClassPreview));
 assert.equal(git("status","--porcelain"),"","audit must not modify checkout");
 console.log(JSON.stringify({mode:"read-only",base:head,baseline:baseline.size,total:players.length,newIdentities:added.size,updatedExisting:touched.size,unchangedProfilesChecked:checked,inputs:summaries,vifReport,vikingReport,vikingIdentityReport,clubs:counts.filter(c=>expected[c.clubId]||c.delta!==0||c.clubId==="valerenga"),provisional:true},null,2));
