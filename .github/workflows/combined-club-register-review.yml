@@ -17,8 +17,8 @@ jobs:
         with:
           node-version: 22
       - name: Fetch exact reviewed club snapshots
-        run: git fetch origin f9014777a9838f59bf7627a5826be981326f055d 98f3369c603c5d748092ed8340c7d4cabb036cc0 3c339285e2f1348fee94304c2748da06d1c73b2d
+        run: git fetch origin f9014777a9838f59bf7627a5826be981326f055d 7c2fb915f78efa2fe7c41345459319fa34f068dc d10f20889152c61d86a01df4b2678f0c56cee4d8 5a3f3aefefe069428c7c1efa19412377d4151d9d
       - name: Read-only integration and attribute regression
-        run: node scripts/audit-combined-club-register.mjs rosenborg=f9014777a9838f59bf7627a5826be981326f055d brann=98f3369c603c5d748092ed8340c7d4cabb036cc0 bodo_glimt=3c339285e2f1348fee94304c2748da06d1c73b2d
+        run: node scripts/audit-combined-club-register.mjs rosenborg=f9014777a9838f59bf7627a5826be981326f055d brann=7c2fb915f78efa2fe7c41345459319fa34f068dc bodo_glimt=d10f20889152c61d86a01df4b2678f0c56cee4d8 valerenga-preview=5a3f3aefefe069428c7c1efa19412377d4151d9d
       - name: Check existing coverage for next club
         run: node scripts/audit-eliteserien-player-strength-coverage.mjs --summary
