@@ -486,6 +486,7 @@ test("spillbar bane viser valgt spiller og åpner den eksisterende spillerprofil
   await profile.click();
   await expect(inspector).toBeHidden();
   await expect(page.locator("#managerPlayerProfileDialog")).toBeVisible();
+  await expect(page.locator("#managerPlayerProfileDialog .manager-player-profile-identity h2")).toHaveText(name);
   await page.locator(".manager-player-profile-close").click();
   await expect(page.locator("#managerPlayerProfileDialog")).toBeHidden();
   await expect(pitch.locator(".player-chip")).toHaveCount(11);
@@ -508,6 +509,8 @@ test("bredt taktikkrom lar spilleren velge flere plasser uten modal over banen",
     await expect(inspector).toHaveAttribute("role", "region");
     await expect(inspector).not.toHaveAttribute("aria-modal", "true");
     await expect(inspector).toHaveAttribute("data-slot-id", id);
+    await expect(inspector.locator("#managerLineupSlotPlayer")).toHaveText(await chip.getAttribute("data-player-name"));
+    await expect(inspector.locator("#managerLineupSlotRole")).toHaveText(await chip.getAttribute("data-role-name"));
     await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveAttribute("data-slot-id", id);
     await expect(page.locator(".fm-phase-panel")).toBeHidden();
     await expect(inspector.locator(".lineup-slot-inspector-backdrop")).toBeHidden();
