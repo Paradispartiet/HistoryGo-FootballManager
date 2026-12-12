@@ -156,6 +156,7 @@ export function createInboxState() {
     readThreadIds: [],
     resolvedThreadIds: [],
     lastGeneratedContextHash: null,
+    signalEpisodes: {},
     history: []
   };
 }
@@ -259,9 +260,10 @@ export function normalizeInboxState(state) {
     archivedThreadIds,
     readThreadIds,
     resolvedThreadIds,
-    lastGeneratedContextHash: isNonEmptyString(src.lastGeneratedContextHash)
+    lastGeneratedContextHash: typeof src.lastGeneratedContextHash === "string"
       ? src.lastGeneratedContextHash
       : null,
+    signalEpisodes: Object.fromEntries(Object.entries(isObject(src.signalEpisodes) ? src.signalEpisodes : {}).filter(([id, count]) => id.startsWith("inbox:") && Number.isSafeInteger(count) && count > 0)),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }
@@ -311,12 +313,14 @@ function buildMedicalThread(op) {
   const level = critical ? "critical" : "watch";
   const body = critical
     ? [
-        "Vi ser tydelige tegn på overbelastning i gruppa.",
-        "Kjører vi en hard uke nå, risikerer vi belastningsskader på nøkkelspillere."
+        "Hei. Belastningsbildet i spillergruppen har nå passert grensen der vi anbefaler en ny vurdering av treningsuka.",
+        "Det betyr ikke at en bestemt spiller er skadet. Men høy intensitet og liten restitusjon kan øke risikoen før neste kamp.",
+        "Jeg anbefaler at vi beholder de taktiske målene, men vurderer mindre fysisk belastning. Gi meg beskjed om hvilken retning du vil prioritere."
       ]
     : [
-        "Flere kropper begynner å vise slitasje.",
-        "Vi bør tenke gjennom belastningen før neste økt blir for tung."
+        "Hei. Belastningsbildet i troppen er høyere enn vi ønsker før neste økt.",
+        "Vi trenger ikke legge om hele programmet ennå. Vurder om vi kan beholde den taktiske delen og redusere belastningen der det er mulig.",
+        "Jeg ønsker en avklaring om intensiteten før vi går videre med ukas arbeid."
       ];
 
   return makeThread({
@@ -384,10 +388,11 @@ function buildBoardThread(op) {
       : "Styret ber om et tydelig sportslig bilde.",
     body: critical
       ? [
-          "Styret er ikke nødvendigvis misfornøyd, men de vil se en plan de kan stå bak.",
-          "De forventer at du forklarer den sportslige retningen — ikke bare resultatene."
+          "Vi ønsker en avklaring av den sportslige retningen. Forventningspresset rundt klubben er blitt betydelig, og styret trenger en plan det kan stille seg bak.",
+          "Vi ber ikke nødvendigvis om et systemskifte. Vi vil vite hva du mener er viktigst å forbedre, og om du trenger tid eller vil prioritere en rask reaksjon.",
+          "Gi oss et tydelig svar på hvordan du ønsker å håndtere situasjonen."
         ]
-      : ["Styret ber om en kort oppdatering på hvor laget er på vei."],
+      : ["Styret ønsker en kort sportslig status. Det er registrert økt press på klubben, og vi vil forstå hvordan du vurderer situasjonen.", "Vi ber deg velge hvilken retning du vil kommunisere til styret. Vi forventer ikke en garanti om et bestemt kampresultat."],
     tags: ["styret", "retning"],
     sourceSignals: ["boardMedia", "pressure"],
     linkedAction: { kind: "board", id: null, label: "Møt styret om retningen" },
@@ -439,10 +444,11 @@ function buildMediaThread(op) {
       : "Det kommer spørsmål fra pressen før neste kamp.",
     body: critical
       ? [
-          "Avisene skriver mye om laget om dagen, og noen overskrifter river i gruppa.",
-          "Måten du møter presset på, smitter over på spillerne."
+          "Hei. Mediepresset rundt laget er nå høyt. Jeg vil gjerne avklare hvordan vi håndterer kommunikasjonen før neste offentlige uttalelse.",
+          "Vi kan legge ansvaret hos deg, skjerme spillergruppen eller kommunisere tydelige krav til laget. De tre linjene kan påvirke både presset og stemningen internt.",
+          "Hvilken kommunikasjonslinje ønsker du at vi følger?"
         ]
-      : ["Pressen ber om en kommentar foran neste kamp."],
+      : ["Hei. Mediepresset er merkbart, og jeg anbefaler at vi avklarer klubbens budskap før neste kamp.", "Vi trenger ikke love et resultat. Velg hvem som skal bære ansvaret i kommunikasjonen."],
     tags: ["media", "press"],
     sourceSignals: ["boardMedia", "pressure"],
     linkedAction: { kind: "none", id: null, label: "Håndter mediebildet" },
@@ -500,8 +506,9 @@ function buildSquadThread(op) {
     sender: "Lagkaptein",
     summary,
     body: [
-      "Det er ingen åpen konflikt, men noe ligger og ulmer.",
-      "Spillerne ser mot deg for en tydelig retning."
+      "Hei. Jeg tar kontakt på vegne av spillergruppen. " + summary,
+      "Jeg tror vi trenger en tydelig beskjed om hva du forventer av oss. Vi kan snakke om rollene, vurdere et annet system eller fortsette arbeidet med den nåværende planen.",
+      "Hva ønsker du at jeg skal formidle til gruppen?"
     ],
     tags: ["garderobe", "roller"],
     sourceSignals: ["dressingRoom", "mental"],
@@ -554,10 +561,11 @@ function buildAssistantThread(op, context) {
     priority: level === "low" ? "high" : "medium",
     title: "Assistenttreneren har en observasjon",
     sender: "Assistenttrener",
-    summary: `Vi kan spille oss fri i ${formationName}, men bare hvis vi trener oppbyggingen først.`,
+    summary: `Den taktiske klarheten i ${formationName} trenger oppfølging.`,
     body: [
-      "Spillerne kan systemet på papiret, men de nøler i de små valgene.",
-      "Litt mer tid på formasjonen, så sitter mønstrene."
+      `Hei. Den taktiske klarheten i ${formationName} er lavere enn vi ønsker. Vi bør prioritere et konkret rolle- eller samhandlingsproblem i stedet for å endre alt samtidig.`,
+      "Jeg foreslår å repetere systemets grunnmønstre. Alternativt kan vi gi spillerne større ansvar, men da må vi akseptere at enkelte relasjoner fortsatt kan være uklare.",
+      "Hvordan vil du at vi legger opp arbeidet?"
     ],
     tags: ["taktikk", "klarhet"],
     sourceSignals: ["tacticalClarity"],
@@ -641,6 +649,8 @@ export function createInboxThreadFromMatchday(matchdayResult, context) {
   // ikke dupliseres. Faller tilbake på resultatprofil når ingen id finnes.
   const matchKey = str(r.matchId) || str(r.id) || `${outcome}-${num(r.goalsFor)}-${num(r.goalsAgainst)}-${num(r.week)}`;
   const opponent = str(r.opponentName, str(r.opponent?.name, "motstanderen"));
+  const gf = num(r.goalsFor, NaN), ga = num(r.goalsAgainst, NaN);
+  const score = Number.isFinite(gf) && Number.isFinite(ga) ? ` (${gf}–${ga})` : "";
 
   if (outcome === "win") {
     return makeThread({
@@ -650,7 +660,7 @@ export function createInboxThreadFromMatchday(matchdayResult, context) {
       title: `Etter seieren mot ${opponent}`,
       sender: "Assistenttrener",
       summary: "Seieren løftet stemningen. Hvordan følger du den opp?",
-      body: ["Gruppa er i godt humør.", "Nå handler det om å bygge videre uten å bli selvtilfreds."],
+      body: [`Hei. Vi vant mot ${opponent}${score}. Jeg anbefaler at vi anerkjenner resultatet før vi går videre til kampanalysen.`, "Vi kan enten gi spillerne rom til å feire eller allerede nå understreke at vi må holde fast ved arbeidsvanene. Begge tilnærminger har en plass, avhengig av situasjonen i gruppa.", "Hvordan ønsker du å følge opp seieren?"],
       tags: ["kampdag", "seier"],
       sourceSignals: ["matchday"],
       linkedAction: { kind: "match_plan", id: null, label: "Bygg videre på kampplanen" },
@@ -685,8 +695,9 @@ export function createInboxThreadFromMatchday(matchdayResult, context) {
       sender: "Assistenttrener",
       summary: "Tapet sitter i gruppa. Hvordan svarer du?",
       body: [
-        "Det er stille i garderoben.",
-        "Måten du håndterer tapet på, avgjør om laget reiser seg eller synker."
+        `Hei. Vi tapte mot ${opponent}${score}. Før vi trekker en sportslig konklusjon bør vi gjennomgå kampanalysen.`,
+        "Jeg vil gjerne avklare budskapet til spillergruppen. Du kan ta ansvaret utad, støtte spillerne internt eller stille tydeligere krav.",
+        "Det er ikke nødvendig å endre taktikken bare fordi vi tapte. La oss først avgjøre hvordan vi følger opp resultatet."
       ],
       tags: ["kampdag", "tap"],
       sourceSignals: ["matchday"],
@@ -728,8 +739,8 @@ export function createInboxThreadFromMatchday(matchdayResult, context) {
     priority: "low",
     title: `Etter uavgjort mot ${opponent}`,
     sender: "Assistenttrener",
-    summary: "Ett poeng. Stemningen holdt seg omtrent som før.",
-    body: ["Ingen krise, ingen fest.", "Det er rom for å finjustere før neste kamp."],
+    summary: "Kampen endte uavgjort. Kampanalysen gir grunnlag for videre arbeid.",
+    body: [`Hei. Kampen mot ${opponent} endte uavgjort${score}. Vi bør se på hvilke situasjoner som ga oss muligheter, og hvor vi eventuelt kunne endret kampbildet.`, "Jeg har ingen beslutning jeg trenger fra deg nå. Bruk kampanalysen før du velger om vi skal justere planen."],
     tags: ["kampdag", "uavgjort"],
     sourceSignals: ["matchday"],
     linkedAction: { kind: "match_plan", id: null, label: "Finjuster kampplanen" },
@@ -887,18 +898,38 @@ export function integrateInboxThreads(inboxState, context) {
   const known = new Set([
     ...state.threads.map((t) => t.id),
     ...state.archivedThreadIds,
-    ...state.resolvedThreadIds
+    ...state.resolvedThreadIds,
+    ...state.readThreadIds
   ]);
 
-  const fresh = candidates.filter((c) => c.id && !known.has(c.id));
-
-  if (fresh.length === 0) {
-    return { ...state, lastGeneratedContextHash: contextHash };
+  // En vedvarende bekymring er én episode. Etter at den har opphørt kan en
+  // ny terskelpassering gi ny mail; samme kamp-ID er derimot aldri en ny kamp.
+  const previous = new Set((state.lastGeneratedContextHash || "").split("|").filter(Boolean));
+  const signalEpisodes = { ...state.signalEpisodes };
+  const fresh = [];
+  for (const candidate of candidates) {
+    const baseId = candidate.id;
+    if (!baseId) continue;
+    let count = signalEpisodes[baseId] || (known.has(baseId) ? 1 : 0);
+    if (candidate.type === "matchday") {
+      if (known.has(baseId)) continue;
+      fresh.push(candidate);
+      continue;
+    }
+    if (count && (previous.has(baseId) || state.lastGeneratedContextHash === null)) {
+      signalEpisodes[baseId] = count;
+      continue;
+    }
+    count += 1;
+    signalEpisodes[baseId] = count;
+    const id = count === 1 ? baseId : baseId + ":episode:" + count;
+    if (!known.has(id)) fresh.push({ ...candidate, id });
   }
 
   return {
     ...state,
     threads: [...state.threads, ...fresh].slice(-THREAD_LIMIT),
+    signalEpisodes,
     lastGeneratedContextHash: contextHash
   };
 }
@@ -916,7 +947,7 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
   const thread = state.threads.find((t) => t.id === threadId) || null;
   const choice = thread ? thread.choices.find((c) => c.id === choiceId) || null : null;
 
-  if (!thread || !choice) {
+  if (!thread || !choice || thread.status === "resolved" || thread.status === "archived" || state.resolvedThreadIds.includes(threadId)) {
     return { inboxState: state, offPitchEvent: null, thread: null, choice: null };
   }
 
