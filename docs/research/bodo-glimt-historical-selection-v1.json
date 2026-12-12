@@ -219,7 +219,21 @@
       "sources": [
         "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
         "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
-      ]
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "CM"
+        ],
+        "usablePositions": [
+          "CB"
+        ],
+        "reason": "VGs spillerportrett oppgir at han ble hentet til RBK etter gode sesonger på Glimts midtbane og også kunne spille stopper. NFFs cupfinaleoppstilling 1993 plasserer ham sentralt på midtbanen.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+          "https://www.vg.no/sport/i/QlAMg8/hva-gjoer-du-naa-tom-kaare-staurvik"
+        ]
+      }
     },
     {
       "playerId": "anders_konradsen",
@@ -435,11 +449,23 @@
       "decision": "qualifies_in_review",
       "category": "historical_key_player",
       "period": "1993",
-      "reason": "Navngitt i klubbens historiske gullgenerasjon.",
+      "reason": "Cupmester i 1993 og 242 eliteseriekamper for Glimt; langvarig sportslig betydning.",
       "sources": [
         "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
-        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
-      ]
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle",
+        "https://www.glimt.no/nyheter/aasmund-bjorkan-gir-seg-i-glimt"
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "LW"
+        ],
+        "usablePositions": [],
+        "reason": "NFFs 4-3-3-oppstilling i cupfinalen 1993 plasserer Bjørkan på venstre side av angrepstrioen. Forsvarsposisjonene har ikke tilsvarende belegg her; dette er en kampforankret konservativ forhåndsvisning.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+        ]
+      }
     },
     {
       "playerId": "pavel_londak",
@@ -503,7 +529,20 @@
         "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
       ],
       "category": "historical_key_player",
-      "period": "1975–1977"
+      "period": "1975–1977",
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "CM"
+        ],
+        "usablePositions": [
+          "LW"
+        ],
+        "reason": "NFFs 4-3-3-oppstillinger plasserer Jakob Klette i midtbaneleddet 1975 og på venstresiden i angrep 1977. DM/AM utledes ikke automatisk fra disse oppstillingene.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+        ]
+      }
     },
     {
       "playerId": "kasper_junker",
@@ -703,7 +742,18 @@
       "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
       "sources": [
         "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
-      ]
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "LB"
+        ],
+        "usablePositions": [],
+        "reason": "NFFs 4-3-3-oppstilling i 1993 plasserer Evjen som venstreback. Andre roller må dokumenteres separat.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+        ]
+      }
     },
     {
       "playerId": "tommy_hansen",
@@ -721,7 +771,19 @@
       "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
       "sources": [
         "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
-      ]
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "GK"
+        ],
+        "usablePositions": [],
+        "reason": "NFFs finalerapport 1993 viser at han erstattet keeper Rohnny Westad. Aftenposten omtaler ham uttrykkelig som tidligere Glimt-keeper.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+          "https://www.aftenposten.no/sport/fotball/i/naGPga/londak-staar-mot-viking"
+        ]
+      }
     },
     {
       "playerId": "petter_solli",
