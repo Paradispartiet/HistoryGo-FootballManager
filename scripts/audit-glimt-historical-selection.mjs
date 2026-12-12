@@ -484,3 +484,97 @@ for(const [policy,variants] of Object.entries({fixtureRoles:setups,commonRoles:c
 assert.equal(neutralRows.length,18);
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_NEUTRAL_TOURNAMENT "+JSON.stringify({trials:neutralRows.length*neutralTrials,neutralVenue:true,reciprocalExpectedGoals:true,seededSwapInvariant:true,rows:neutralRows,tables:neutralTables,canonicalDataUnchanged:true,note:"Experimental reciprocal projection and Poisson sampling, not the production match engine or validated historical probabilities. Common role policy is a counterfactual."}));
+
+// Trace class/era sensitivity through each rounding boundary, with the same
+// XI and roles. Equality is an audit finding, not a forced regression result.
+const sensitivityRows=controlledSetups.existingClass.map(a=>{
+  const b=controlledSetups.equalClassNeutralEra.find(t=>t.year===a.year);
+  const e=controlledSetups.neutralEra.find(t=>t.year===a.year);
+  const diff=(x,y)=>{
+    const rows=x.fit.assignments.map(row=>{
+      const other=y.fit.assignments.find(r=>r.slot.slotId===row.slot.slotId);
+      assert.equal(row.player.id,other.player.id);
+      assert.equal(row.role.id,other.role.id);
+      const ids=row.role.requiredSkills;
+      assert.ok(ids.length&&ids.every(k=>Number.isFinite(row.player.attributes.values[k])&&Number.isFinite(other.player.attributes.values[k])));
+      return {id:row.player.id,role:row.role.id,attributeChanges:Object.keys(row.player.attributes.values).filter(k=>row.player.attributes.values[k]!==other.player.attributes.values[k]).length,roleBonusDelta:Math.round((other.fit.roleClassBonus-row.fit.roleClassBonus)*100)/100,matchScoreDelta:other.fit.matchScore-row.fit.matchScore};
+    });
+    return {playersWithAttributeChanges:rows.filter(r=>r.attributeChanges>0).length,playersWithBonusChanges:rows.filter(r=>r.roleBonusDelta!==0).length,playersWithMatchScoreChanges:rows.filter(r=>r.matchScoreDelta!==0).length,individualFitBefore:x.fit.metrics.individualFitAverage,individualFitAfter:y.fit.metrics.individualFitAverage,teamScoreBefore:x.fit.teamScore,teamScoreAfter:y.fit.teamScore,strengthBefore:x.strength.finalStrength,strengthAfter:y.strength.finalStrength,rows};
+  };
+  return {year:a.year,eraOnly:diff(a,e),eraAndClass:diff(a,b)};
+});
+console.log("HISTORICAL_SENSITIVITY_TRACE "+JSON.stringify({rows:sensitivityRows,canonicalDataUnchanged:true}));
+
+// Use the real 18-period clock and actual manager-decision API. Opponent is
+// still a derived summary, not a second simultaneously controlled XI.
+const live=await import("../src/football-matchday-engine.js");
+function playHistoricalClock(a,b,seed,restore=false){
+  const oldRandom=Math.random;
+  try{
+    Math.random=seededTrial(seed);
+    const kickoff=live.createMatchdaySession({teamFit:a.fit,formation:a.formation,tactic:commonTactic,opponent:b.opponent,roles:matchRoles,activeClassifications:[]});
+    assert.equal(kickoff.events.length,3,"ordinary three-decision match required");
+    assert.equal(kickoff.lineupSnapshot.length,11);
+    assert.ok(kickoff.lineupSnapshot.every(p=>p.matchFitKnown===true));
+    const original=JSON.stringify(kickoff);
+    let session={...JSON.parse(original),id:"glimt-live-"+a.year+"-"+b.year+"-"+seed,phase:"event_1",liveMinute:0,matchClockVersion:2};
+    for(let block=0;block<4;block++){
+      const previous=JSON.stringify(session.timeline);
+      const n=session.timeline.length;
+      session=live.advanceMatchClockBlock(session);
+      assert.equal(JSON.stringify(session.timeline.slice(0,n)),previous);
+      assert.equal(session.timeline.length,[4,9,14,18][block]);
+      const minute=live.currentMatchMinute(session);
+      assert.equal(minute,[20,45,70,90][block]);
+      session={...session,liveMinute:minute};
+      assert.equal(live.advanceMatchClockBlock(session),session);
+      if(restore)session=JSON.parse(JSON.stringify(session));
+      if(block===3)break;
+      const event=session.events[block],option=event.options[0];
+      assert.ok(option,"missing manager choice");
+      const resolution=live.resolveMatchdayDecision({event,option,tacticalProfile:session.teamFitSnapshot?.tacticalProfile,matchEngineEffects:session.matchEngineEffects,coachSnapshot:session.coachSnapshot,trainingFocus:session.trainingFocus});
+      assert.ok(resolution);
+      session=live.logMatchMoment(session,{type:"decision",side:"for",detail:option.label});
+      session={...session,decisions:[...session.decisions,{eventId:event.id,eventTitle:event.title,optionId:option.id,optionLabel:option.label,tone:resolution.tone,effects:resolution.effects,feedback:resolution.feedback}],phase:"event_"+Math.min(block+2,3)};
+      session=live.applyOpponentAdaptation(session);
+    }
+    const result=live.finalizeMatchdaySession(session);
+    assert.ok(result,"90-minute finalization failed");
+    assert.equal(session.decisions.length,3);
+    const running={for:0,against:0};
+    let lastMinute=0;
+    for(const entry of session.minuteLog){
+      assert.ok(entry.minute>=lastMinute&&entry.minute<=90);
+      lastMinute=entry.minute;
+      if(entry.type==="goal")running[entry.side]++;
+      assert.deepEqual(entry.scoreAfter,running);
+    }
+    assert.deepEqual(result.score,running);
+    for(const side of ["for","against"]){
+      assert.ok(Math.abs(result.expectedGoals[side]-session.timeline.reduce((n,p)=>n+p.expectedGoals[side],0))<.006);
+    }
+    assert.equal(JSON.stringify(kickoff),original);
+    return {score:result.score,xg:result.expectedGoals,outcome:result.outcome,periods:session.timeline.length,decisions:session.decisions.map(d=>d.optionId)};
+  }finally{Math.random=oldRandom;}
+}
+const liveRows=[],liveTrials=10;
+for(const [policy,variants] of Object.entries({fixtureRoles:setups,commonRoles:controlledSetups})){
+  for(const mode of modes)for(const a of variants[mode])for(const b of variants[mode]){
+    if(a.year===b.year)continue;
+    const totals={win:0,draw:0,loss:0,gf:0,ga:0,xgf:0,xga:0,periods:0,reloads:0};
+    for(let n=0;n<liveTrials;n++){
+      const seed=17239+a.year*31+b.year*17+n*7919;
+      const trial=playHistoricalClock(a,b,seed);
+      if(n===0){assert.deepEqual(trial,playHistoricalClock(a,b,seed,true),"JSON reload changed result");totals.reloads++;}
+      totals[trial.outcome]++;
+      totals.gf+=trial.score.for;totals.ga+=trial.score.against;
+      totals.xgf+=trial.xg.for;totals.xga+=trial.xg.against;totals.periods+=trial.periods;
+    }
+    assert.equal(totals.win+totals.draw+totals.loss,liveTrials);
+    assert.equal(totals.periods,18*liveTrials);
+    liveRows.push({policy,mode,manager:a.year,opponent:b.year,trials:liveTrials,...totals});
+  }
+}
+assert.equal(liveRows.length,36);
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_LIVE_CLOCK "+JSON.stringify({matches:liveRows.length*liveTrials,periods:liveRows.reduce((n,r)=>n+r.periods,0),reloadChecks:liveRows.reduce((n,r)=>n+r.reloads,0),rows:liveRows,canonicalDataUnchanged:true,note:"Directed 90-minute simulation using real clock and decisions; first available option is a fixed control, not optimal strategy or human browser play. Do not treat directed results as a reciprocal league table."}));
