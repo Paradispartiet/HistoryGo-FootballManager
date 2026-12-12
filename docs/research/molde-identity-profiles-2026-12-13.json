@@ -35,10 +35,15 @@
     {
       "candidateId": "mathias_fjortoft_lovik",
       "naturalPositionCandidate": "LB",
-      "strengthCandidates": [],
+      "strengthCandidates": [
+        "work_rate"
+      ],
       "source": "https://www.moldefk.no/nyheter/mathias-lovik-vender-hjem-til-molde",
-      "evidence": "Club identifies left-back; aggregate assists alone do not establish a particular strength.",
-      "supportingSources": [],
+      "evidence": "Molde identifies left-back and explicitly praises his work ethic at departure; Parma also singles out work ethic. No numerical rating.",
+      "supportingSources": [
+        "https://www.moldefk.no/nyheter/mathias-fjortoft-lovik-klar-for-parma",
+        "https://www.parmacalcio1913.com/en/main-news/mathias-johan-fiortoft-lovik-joins-parma/"
+      ],
       "scope": "molde",
       "approval": "research_only",
       "publicationAllowed": false

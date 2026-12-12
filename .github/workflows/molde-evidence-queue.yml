@@ -6,6 +6,7 @@ on:
       - scripts/audit-molde-research-preview.mjs
       - scripts/audit-molde-historical-expansion.mjs
       - scripts/audit-molde-identity-profiles.mjs
+      - scripts/audit-molde-catalogue-materialization.mjs
       - docs/research/molde-identity-profiles-2026-12-13.json
       - docs/research/molde-historical-expansion-2026-12-13.json
       - docs/research/molde-player-evidence-2026-12-12.json
@@ -36,6 +37,8 @@ jobs:
         run: node scripts/audit-molde-historical-expansion.mjs
       - name: Validate identity profile research
         run: node scripts/audit-molde-identity-profiles.mjs
+      - name: Materialize minimal identity prototypes in memory
+        run: node scripts/audit-molde-catalogue-materialization.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: molde-evidence-queue
