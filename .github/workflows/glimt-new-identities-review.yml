@@ -54,7 +54,20 @@ jobs:
             const selected=rows.filter(p=>qualified.has(p.playerId));
             assert.equal(selected.length,qualified.size);
             const historicalCoverage={qualified:selected.length,withStrengths:selected.filter(p=>p.effectiveStrengths.length).length,withoutStrengths:selected.filter(p=>!p.effectiveStrengths.length).length};
-            const queue=missing.filter(p=>qualified.has(p.playerId)).sort((a,b)=>Number(b.inNoVisitBaseSquad)-Number(a.inNoVisitBaseSquad)||Number(b.playable)-Number(a.playable)||a.playerName.localeCompare(b.playerName,"nb"));
+            const canonical=JSON.parse(fs.readFileSync("data/football_players.json","utf8")).players;
+            const canonicalClub=JSON.parse(fs.readFileSync("data/football_clubs.json","utf8")).clubs.find(c=>c.id==="bodo_glimt");
+            const {resolveClubSquadAccess}=await import("./src/football-club-squad.js");
+            const roleReviews=new Map(selection.players.filter(p=>p.positionReview?.status==="preview_only").map(p=>[p.playerId,p.positionReview]));
+            const previewPlayers=canonical.filter(p=>qualified.has(p.id)).map(p=>{
+              const role=roleReviews.get(p.id);
+              return role?{...p,naturalPositions:role.naturalPositions,usablePositions:role.usablePositions}:p;
+            });
+            const access=resolveClubSquadAccess({club:canonicalClub,players:previewPlayers,unlockedPlaceIds:[]});
+            const baseIds=new Set(access.baseSquad);
+            const playableIds=new Set(access.clubPoolIds);
+            const evidence=new Map(selection.players.map(p=>[p.playerId,p.strengthReview||null]));
+            assert.ok([...baseIds].every(id=>qualified.has(id)));
+            const queue=missing.filter(p=>qualified.has(p.playerId)).map(p=>({...p,inNoVisitBaseSquad:baseIds.has(p.playerId),playable:playableIds.has(p.playerId),priority:baseIds.has(p.playerId)?"high_historical_base_squad":playableIds.has(p.playerId)?"medium_historical_pool":"needs_position_evidence",strengthReview:evidence.get(p.playerId)})).sort((a,b)=>Number(b.inNoVisitBaseSquad)-Number(a.inNoVisitBaseSquad)||Number(b.playable)-Number(a.playable)||a.playerName.localeCompare(b.playerName,"nb"));
             const output={club,historicalCoverage,queue,policy:"Only historically qualified candidates enter strength research; no numerical quota or invented claims."};
             fs.writeFileSync("/tmp/glimt-strength-research-queue.json",JSON.stringify(output,null,2)+"\n");
             console.log(JSON.stringify({club,historicalCoverage,queue:queue.map(p=>({id:p.playerId,name:p.playerName,priority:p.priority,positions:p.positions,lane:p.researchLane}))},null,2));
