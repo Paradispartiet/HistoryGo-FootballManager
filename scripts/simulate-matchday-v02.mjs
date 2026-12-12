@@ -1200,144 +1200,149 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
 
 
-// Fotballboka V18: V13/V15 output-contract fixtures. These deliberately
-// represent the prior persisted phase; cross-PR producer execution is a
-// separate integration check after the producer changes are merged.
+// Corrected V20: immediate seconds-level episode, not a five-minute
+// possession claim. Exercise the real restart and keeper producers.
 {
-  const {resolveBallHandoff}=await import("../src/football-matchday-ball-handoff.js");
   const assert=(await import("node:assert/strict")).default;
+  const {resolveBallHandoff}=await import("../src/football-matchday-ball-handoff.js");
+  const {advanceMatchClockBlock}=await import("../src/football-matchday-engine.js");
+  const {validateFineClockSave}=await import("../src/football-match-clock-save.js");
+  const {highPressPhaseRoll}=await import("../src/football-matchday-high-press-v6.js");
   const xi=["GK","CB","DM","CM","AM","ST","LW","RW","LB","RB","CB"].map((position,i)=>({
     playerId:"bh"+i,roleId:"role_"+position,position,matchFitKnown:true,matchScore:75}));
-  const ev={id:"restart_rule_scenario",restartScenario:{period:0,side:"for",continuation:{version:1}}};
-  const continuation={basis:"authored_restart_continuation_not_tracking",ballInPlay:true,
-    takerId:"bh8",receiverId:"bh2",nextReceiverId:"bh5",nextAttempted:true,
-    controllingPlayerId:"bh5",nextState:"own_control",additionalShot:false,extraRandomDraws:0};
-  const period={segment:0,goalsFor:0,goalsAgainst:0,chances:0,scoreAfter:{for:0,against:0},
-    tacticalPhase:{situation:"restart_rule",status:"play_on",evidence:{eventId:ev.id,period:0,
-      rule:{status:"play_on"},continuation}}};
-  const s={id:"ball-handoff-test",version:2,causalBallContinuationVersion:1,causalCompactBlockVersion:1,
+  const continuation={version:1,basis:"authored_scenario",evidence:"supported",delivery:"short",
+    takerId:"bh8",receiverId:"bh2",nextReceiverId:"bh5",deliveryLane:"open",nextLane:"open",
+    directOffside:"offside",nextOffside:"clear",deliverySeconds:1,receiverArrivalSeconds:2,
+    firstOpponentArrivalSeconds:5,nextReleaseSeconds:3,nextReceiverArrivalSeconds:4,nextOpponentArrivalSeconds:6};
+  const restart={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",period:0,
+    side:"for",kind:"throw_in",case:"legal_play_on",ballInPlay:true,procedureConfirmed:true,
+    otherOffenceExcluded:true,continuation};
+  const duel={basis:"authored_scenario",evidence:"supported",side:"for",openPlay:true,
+    angle:"central",distance:"near",defenderPressure:"none",keeperState:"set",
+    shotAccess:"open",lobAccess:"closed",roundAccess:"closed",passAccess:"closed",retentionAccess:"closed",
+    actorPlayerId:"bh7",supportPlayerId:null,defenderPlayerId:null};
+  const option=(receiverId,at,patch={})=>({receiverId,lane:"open",knownLane:"open",offside:"clear",
+    releaseSeconds:at+1,flightSeconds:1,receiverReadySeconds:at+2,defenderArrivalSeconds:at+3,
+    defenderContact:"controlled",...patch});
+  const pass=(at,carrierId,receiver,support,patch={})=>({kind:"pass",atSeconds:at,carrierId,pressureSeconds:at+2,
+    forward:option(receiver,at),support:option(support,at),...patch});
+  const a=pass(4,"bh5","bh4","bh2");
+  const b=pass(6,"bh4","bh7","bh3");
+  const shot={kind:"finish",atSeconds:8,carrierId:"bh7",contactSeconds:9,duel};
+  const episode=(actions)=>({version:1,basis:"authored_scenario",evidence:"supported",endSeconds:20,actions});
+  const kickoff=(event)=>({id:"ball-episode-test",version:2,phase:"event_1",liveMinute:0,
+    matchClockVersion:2,fineClockSpecialistsVersion:1,causalRestartRulesVersion:1,
+    causalFinishingDuelVersion:1,causalCompactBlockVersion:1,causalBallContinuationVersion:1,
     selectedTacticId:"central_possession_4231",tacticSnapshot:{id:"central_possession_4231"},
     lineupSnapshot:xi,opponent:{id:"low_block_opponent",strength:72,transitionThreat:77,
       styleTraits:{defensiveCompactness:86,highLine:28}},
     teamFitSnapshot:{historicalScore:70,tacticalProfile:{widthScore:76,buildUpScore:73,balanceScore:72,
       depthScore:73,pressScore:66,restDefenseScore:70,relationshipScore:73,teamScore:75}},
     strengthSnapshot:{finalStrength:74,modifiers:{missing:0}},planMatchup:{edge:1.5},
-    timeline:[period],events:[ev,{id:"next_event"},{id:"last_event"}],decisions:[],substitutions:[],
-    planChanges:[],minuteLog:[],score:{for:0,against:0}};
-  const from=(nextState,patch={})=>({...s,timeline:[{...period,tacticalPhase:{...period.tacticalPhase,
-    evidence:{...period.tacticalPhase.evidence,continuation:{...continuation,nextState,...patch}}}}]});
-  assert.equal(resolveBallHandoff(s).control,"for");
-  assert.equal(resolveBallHandoff(s).controllerId,"bh5");
-  assert.equal(resolveBallHandoff(from("opponent_control")).control,"against");
-  assert.equal(resolveBallHandoff(from("contested")).control,"loose");
-  assert.equal(resolveBallHandoff(from("offside_blocked")),null);
-  assert.equal(resolveBallHandoff(from("own_control",{controllingPlayerId:"bh4"})),null);
-  assert.equal(resolveBallHandoff({...s,causalBallContinuationVersion:undefined}),null);
-  assert.equal(resolveBallHandoff({...s,timeline:[{...period,chances:1}]}),null);
-  assert.equal(resolveBallHandoff({...s,score:{for:1,against:0}}),null);
-  assert.equal(resolveBallHandoff({...s,lineupSnapshot:xi.filter(p=>p.playerId!=="bh5")}),null);
-  assert.deepEqual(resolveBallHandoff(JSON.parse(JSON.stringify(s))),resolveBallHandoff(s));
-  const oldRandom=Math.random;
+    timeline:[],events:[event,{id:"next_event"},{id:"last_event"}],decisions:[],substitutions:[],
+    planChanges:[],minuteLog:[],score:{for:0,against:0}});
+  const start=(actions,patch={})=>kickoff({id:"restart_rule_scenario",restartScenario:{...restart,...patch,openPlayEpisode:episode(actions)}});
+  const old=Math.random;
   try{
     Math.random=()=>.99;
-    const own=advanceMatchClock(s);
-    const against=advanceMatchClock(from("opponent_control"));
-    const loose=advanceMatchClock(from("contested"));
-    assert.equal(own.timeline[1].tacticalPhase.situation,"compact_block_vs_attack");
-    assert.equal(own.timeline[1].tacticalPhase.evidence.ballHandoff.control,"for");
-    for(const played of [against,loose]){
-      assert.equal(played.timeline[1].tacticalPhase.situation,"ball_continuation");
-      assert.equal(played.timeline[1].tacticalPhase.evidence.ballHandoff.sourceSegment,0);
-      assert.equal(played.timeline[1].tacticalPhase.xgDeltaFor,0);
-      assert.equal(played.timeline[1].tacticalPhase.xgDeltaAgainst,0);
-      assert.equal(played.timeline[1].tacticalXg,undefined);
-      assert.equal(resolveBallHandoff(played),null);
-    }
-    assert.equal(advanceMatchClock({...s,causalBallContinuationVersion:undefined}).timeline[1].tacticalPhase.evidence.ballHandoff,undefined);
-    assert.deepEqual(advanceMatchClock(JSON.parse(JSON.stringify(s))).timeline[1],own.timeline[1]);
-  }finally{Math.random=oldRandom}
-  const keeperEvent={id:"finishing_duel_scenario",finishingScenario:{side:"against",period:0,keeperContinuation:{version:1}}};
-  const k={basis:"authored_keeper_continuation_not_tracking",keeperId:"bh0",outletId:"bh2",
-    nextState:"own_outlet_control",recovery:"keeper_control",distributed:true,additionalShot:false,extraRandomDraws:0};
-  const keeper=(patch={})=>({...s,events:[keeperEvent,...s.events.slice(1)],timeline:[{...period,chances:1,
-    tacticalPhase:{situation:"finishing_duel",status:"saved",evidence:{eventId:keeperEvent.id,period:0,actorPlayerId:"bh0",
-      defenderPlayerId:"bh1",duelShot:{outcome:"saved",side:"against",scored:false},keeperContinuation:{...k,...patch}}}}]});
-  assert.equal(resolveBallHandoff(keeper()).controllerId,"bh2");
-  assert.equal(resolveBallHandoff(keeper({nextState:"keeper_holds",distributed:false})).controllerId,"bh0");
-  assert.equal(resolveBallHandoff(keeper({nextState:"own_defender_control",distributed:false,recovery:"defender_control"})).controllerId,"bh1");
-  assert.equal(resolveBallHandoff(keeper({nextState:"opponent_rebound_control",distributed:false,recovery:"opponent_control"})).control,"against");
-  assert.equal(resolveBallHandoff(keeper({nextState:"loose_ball",distributed:false,recovery:"contested"})).control,"loose");
-  assert.equal(resolveBallHandoff(keeper({nextState:"own_outlet_control",distributed:false})),null);
-  console.log("OK: Fotballboka V18 prior event ball control, phase selection, ambiguity, once-only handoff and restore");
-  // V19: execute real producers and consume their output on the fine clock.
-  const {advanceMatchClockBlock}=await import("../src/football-matchday-engine.js");
-  const {highPressPhaseRoll}=await import("../src/football-matchday-high-press-v6.js");
-  const {validateFineClockSave}=await import("../src/football-match-clock-save.js");
-  const restartScenario={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",
-    period:0,side:"for",kind:"throw_in",case:"legal_play_on",ballInPlay:true,
-    procedureConfirmed:true,otherOffenceExcluded:true,continuation:{version:1,basis:"authored_scenario",
-      evidence:"supported",delivery:"short",takerId:"bh8",receiverId:"bh2",nextReceiverId:"bh5",
-      deliveryLane:"open",nextLane:"open",directOffside:"offside",nextOffside:"clear",
-      deliverySeconds:1,receiverArrivalSeconds:2,firstOpponentArrivalSeconds:5,
-      nextReleaseSeconds:3,nextReceiverArrivalSeconds:4,nextOpponentArrivalSeconds:6}};
-  const duelScenario={basis:"authored_scenario",evidence:"supported",period:0,side:"against",openPlay:true,
-    ballControl:"controlled",angle:"central",distance:"near",defenderPressure:"none",keeperState:"set",
-    shotAccess:"open",lobAccess:"closed",roundAccess:"closed",passAccess:"closed",retentionAccess:"closed",
-    actorPlayerId:"bh0",supportPlayerId:null,defenderPlayerId:"bh1",keeperContinuation:{
-      version:1,basis:"authored_scenario",evidence:"supported",keeperId:"bh0",contact:"catchable",technique:"hold",
-      parryZone:"dangerous",keeperRecoverySeconds:2,attackerArrivalSeconds:4,defenderArrivalSeconds:3,
-      releaseSeconds:3,outletArrivalSeconds:2,outletLane:"open",outletId:"bh2"}};
-  const kickoff=event=>({...s,phase:"event_1",liveMinute:0,matchClockVersion:2,fineClockSpecialistsVersion:1,
-    causalRestartRulesVersion:1,causalFinishingDuelVersion:1,timeline:[],minuteLog:[],decisions:[],
-    events:[event,{id:"next_event"},{id:"last_event"}]});
-  let keeperId=null;
-  for(let i=0;i<5000;i++){
-    const id="ball-handoff-save-"+i,roll=highPressPhaseRoll({id},"3:finishing-duel");
-    if(roll>.40&&roll<.70){keeperId=id;break;}
-  }
-  assert.ok(keeperId);
-  const runs=[
-    {event:{id:"restart_rule_scenario",restartScenario},control:"for",source:"restart",controller:"bh5"},
-    {event:{id:"restart_rule_scenario",restartScenario:{...restartScenario,
-      continuation:{...restartScenario.continuation,nextReceiverArrivalSeconds:7}}},control:"against",source:"restart",controller:null},
-    {event:{id:"restart_rule_scenario",restartScenario:{...restartScenario,
-      continuation:{...restartScenario.continuation,nextLane:"covered"}}},control:"loose",source:"restart",controller:null},
-    {event:{id:"finishing_duel_scenario",finishingScenario:duelScenario},control:"for",source:"keeper",controller:"bh2"},
-    {event:{id:"finishing_duel_scenario",finishingScenario:{...duelScenario,
-      keeperContinuation:{...duelScenario.keeperContinuation,contact:"parry_only",attackerArrivalSeconds:1}}},
-      control:"against",source:"keeper",controller:null}
-  ];
-  const random=Math.random;
-  try{
-    Math.random=()=>.99;
-    for(const row of runs){
-      const initial={...kickoff(row.event),...(row.source==="keeper"?{id:keeperId}:{})};
-      const first={...advanceMatchClockBlock(initial),liveMinute:20};
-      assert.equal(first.timeline.length,4);
-      const produced=first.timeline[3];
-      assert.equal(produced.tacticalPhase.situation,row.source==="keeper"?"finishing_duel":"restart_rule");
-      assert.equal(produced.chances,row.source==="keeper"?1:0);
-      assert.equal(produced.tacticalPhase.status,row.source==="keeper"?"saved":"play_on");
-      assert.ok(validateFineClockSave(first));
-      const handoff=resolveBallHandoff(first);
-      assert.equal(handoff?.control,row.control);
-      assert.equal(handoff.controllerId,row.controller);
-      const resumed={...JSON.parse(JSON.stringify(first)),phase:"event_2",decisions:[{effects:{}}]};
-      const continued=advanceMatchClockBlock(resumed);
-      assert.equal(continued.timeline.length,9);
-      const next=continued.timeline[4];
-      assert.equal(next.tacticalPhase.evidence.ballHandoff.control,row.control);
-      assert.equal(next.tacticalPhase.evidence.ballHandoff.source,row.source);
-      assert.equal(next.tacticalPhase.situation,row.control==="for"?"compact_block_vs_attack":"ball_continuation");
-      assert.deepEqual(next.dedicatedShotXg,{for:0,against:0});
-      assert.equal(continued.timeline.slice(5).some(p=>p.tacticalPhase?.evidence?.ballHandoff),false);
-      assert.deepEqual(advanceMatchClockBlock(JSON.parse(JSON.stringify(resumed))).timeline,continued.timeline);
-      for(const p of continued.timeline)for(const side of ["for","against"])
-        assert.ok(Math.abs(p.expectedGoals[side]-p.nonDedicatedBudgetXg[side]-p.dedicatedShotXg[side])<1e-9);
-    }
-  }finally{Math.random=random}
-  console.log("OK: Fotballboka V19 five real producer-to-consumer clock scenarios, persisted boundary and no duplicated shot xG");
-
+    const initial=start([a,b,shot]);
+    const run=advanceMatchClockBlock(initial),p=run.timeline[3],ev=p.tacticalPhase.evidence.localBallEpisode;
+    assert.equal(run.timeline.length,4);
+    assert.deepEqual(ev.actions.map(x=>x.after.seconds),[6,8,9]);
+    assert.deepEqual(ev.actions.slice(0,2).map(x=>x.after.playerId),["bh4","bh7"]);
+    assert.equal(ev.stop,"shot");assert.equal(ev.randomDraws,1);assert.equal(ev.nextBucketControl,"unknown");
+    assert.equal(p.dedicatedShotXg.for,.33);assert.equal(p.chances,1);
+    assert.equal(run.minuteLog.filter(x=>x.duelShot).length,1);
+    assert.ok(validateFineClockSave({...run,liveMinute:20}));
+    assert.deepEqual(advanceMatchClockBlock(JSON.parse(JSON.stringify(initial))).timeline,run.timeline);
+    assert.equal(resolveBallHandoff(run),null);
+    const resumed={...run,liveMinute:20,phase:"event_2",decisions:[{effects:{}}]};
+    const next=advanceMatchClockBlock(resumed);
+    assert.equal(next.timeline.length,9);
+    assert.equal(next.timeline.slice(4).some(x=>x.tacticalPhase?.evidence?.ballHandoff||x.tacticalPhase?.evidence?.localBallEpisode),false);
+    const execute=(actions,patch={})=>advanceMatchClockBlock(start(actions,patch)).timeline[3];
+    const intercepted=execute([a,{...b,forward:option("bh7",6,{defenderArrivalSeconds:7.5})},shot]);
+    assert.equal(intercepted.tacticalPhase.evidence.localBallEpisode.terminal.control,"against");
+    assert.equal(intercepted.tacticalPhase.evidence.localBallEpisode.stop,"unresolved_time_gap");
+    const denied=execute([a,{...b,forward:option("bh7",6,{defenderArrivalSeconds:7.5})},
+      {...shot,atSeconds:7.5}]);
+    assert.equal(denied.tacticalPhase.evidence.localBallEpisode.stop,"no_confirmed_carrier");
+    assert.equal(denied.dedicatedShotXg.for,0);
+    assert.equal(intercepted.dedicatedShotXg.for,0);
+    const support=execute([{...a,forward:option("bh4",4,{knownLane:"covered"})}]);
+    assert.equal(support.tacticalPhase.evidence.localBallEpisode.actions[0].route,"support");
+    const unknown=execute([{...a,forward:option("bh4",4,{receiverReadySeconds:7})}]);
+    assert.equal(unknown.tacticalPhase.evidence.localBallEpisode.terminal.control,"loose");
+    const regain=execute([a,{...b,forward:option("bh7",6,{defenderArrivalSeconds:7.5})},
+      {kind:"regain",atSeconds:7.5,recovererId:"bh3",arrivalSeconds:8.5,opponentReleaseSeconds:9.5,recoveryContact:"controlled"},
+      pass(8.5,"bh3","bh7","bh2"),{...shot,atSeconds:10.5,contactSeconds:11.5}]);
+    assert.equal(regain.tacticalPhase.evidence.localBallEpisode.stop,"shot");
+    assert.equal(regain.dedicatedShotXg.for,.33);
+    assert.equal(execute([a,{...b,atSeconds:12},shot]).tacticalPhase.evidence.localBallEpisode.stop,"unresolved_time_gap");
+    assert.equal(execute([a,b,{...shot,duel:{...duel,defenderPressure:"blocking"}}]).dedicatedShotXg.for,0);
+    assert.equal(execute([a,b,shot],{continuation:{...continuation,nextOffside:"offside"}}).dedicatedShotXg.for,0);
+    // The same conditional policy must branch on the actual receipt or
+    // defensive contact, not replay a preselected attacking route.
+    const scan=(carrierId,lane,state,seconds)=>({kind:"scan",actorId:carrierId,recipientId:carrierId,lane,state,seconds});
+    const signal=(actorId,carrierId,lane,state,seconds)=>({kind:"signal",actorId,recipientId:carrierId,lane,state,seconds});
+    const window=(cue,events,orientation="forward")=>({...cue,control:"for",
+      decisionSeconds:cue.atSeconds+.5,orientation,information:{version:1,events}});
+    const first=window(a,[scan("bh5","forward","open",4),signal("bh2","bh5","support","open",4)]);
+    const follow=window(b,[scan("bh4","forward","open",6),scan("bh4","support","covered",6)]);
+    const alternate=window(pass(6,"bh2","bh7","bh3"),[scan("bh2","forward","open",6),scan("bh2","support","open",6)]);
+    const regainWindow={kind:"regain",control:"against",atSeconds:7.5,recovererId:"bh3",
+      arrivalSeconds:8.5,opponentReleaseSeconds:9.5,recoveryContact:"controlled"};
+    const recoveryPass=window(pass(8.5,"bh3","bh7","bh2"),[scan("bh3","forward","open",8.5),scan("bh3","support","open",8.5)]);
+    const end={...shot,control:"for"};
+    const recoveryFinish={...end,atSeconds:10.5,contactSeconds:11.5};
+    const windows=[first,follow,alternate,regainWindow,recoveryPass,end,recoveryFinish];
+    const policyRun=(w)=>advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:2,basis:"authored_scenario",evidence:"supported",endSeconds:20,decisionWindows:w}}})).timeline[3];
+    const get=p=>p.tacticalPhase.evidence.localBallEpisode;
+    const direct=policyRun(windows);
+    assert.equal(direct.dedicatedShotXg.for,.33);
+    assert.deepEqual(get(direct).actions.slice(0,2).map(x=>x.after.playerId),["bh4","bh7"]);
+    const back=policyRun([{...first,orientation:"backwards"},...windows.slice(1)]);
+    assert.deepEqual(get(back).actions.slice(0,2).map(x=>x.after.playerId),["bh2","bh7"]);
+    assert.equal(back.dedicatedShotXg.for,.33);
+    const late=policyRun([{...first,information:{version:1,events:[scan("bh5","forward","open",4.5),
+      signal("bh2","bh5","support","open",4)]}},...windows.slice(1)]);
+    assert.equal(get(late).actions[0].route,"support");
+    const conflict=policyRun([{...first,information:{version:1,events:[...first.information.events,
+      signal("bh4","bh5","forward","covered",4)]}},...windows.slice(1)]);
+    assert.equal(get(conflict).actions[0].information.lanes.forward.conflict,true);
+    assert.equal(get(conflict).actions[0].route,"support");
+    const wrong=policyRun([{...first,information:{version:1,events:[signal("bh6","bh5","forward","open",4)]}},...windows.slice(1)]);
+    assert.equal(get(wrong).stop,"no_known_pass_window");
+    assert.equal(wrong.dedicatedShotXg.for,0);
+    const loss={...follow,forward:{...follow.forward,defenderArrivalSeconds:7.5}};
+    const recovered=policyRun([first,loss,...windows.slice(2)]);
+    assert.deepEqual(get(recovered).actions.map(x=>x.after.seconds),[6,7.5,8.5,10.5,11.5]);
+    assert.equal(recovered.dedicatedShotXg.for,.33);
+    const deflect=policyRun([first,{...loss,forward:{...loss.forward,defenderContact:"deflected"}},...windows.slice(2)]);
+    assert.equal(get(deflect).terminal.control,"loose");assert.equal(deflect.dedicatedShotXg.for,0);
+    const uncertain=policyRun([first,loss,alternate,{...regainWindow,recoveryContact:"unknown"},...windows.slice(4)]);
+    assert.equal(get(uncertain).terminal.control,"unknown");assert.equal(uncertain.dedicatedShotXg.for,0);
+    assert.equal(get(policyRun([...windows,first])).stop,"ambiguous_decision");
+    // A keeper save is the first shot; an actual subsequent attack can
+    // finish once, within the same local episode, with both shots booked.
+    let keeperId;
+    for(let i=0;i<5000;i++){const id="episode-keeper-"+i;
+      const roll=highPressPhaseRoll({id},"3:finishing-duel");if(roll>.4&&roll<.7){keeperId=id;break;}}
+    assert.ok(keeperId);
+    const keeper={...duel,period:0,side:"against",ballControl:"controlled",actorPlayerId:"bh0",
+      defenderPlayerId:"bh1",keeperContinuation:{version:1,basis:"authored_scenario",evidence:"supported",
+        keeperId:"bh0",contact:"catchable",technique:"hold",parryZone:"safe",keeperRecoverySeconds:2,
+        attackerArrivalSeconds:4,defenderArrivalSeconds:3,releaseSeconds:3,outletArrivalSeconds:2,
+        outletLane:"closed",outletId:"bh2"},openPlayEpisode:episode([
+          pass(0,"bh0","bh2","bh1"),pass(2,"bh2","bh7","bh3"),{...shot,atSeconds:4,contactSeconds:5}])};
+    const saved=advanceMatchClockBlock({...kickoff({id:"finishing_duel_scenario",finishingScenario:keeper}),id:keeperId});
+    const kp=saved.timeline[3];
+    assert.equal(kp.tacticalPhase.status,"saved");assert.equal(kp.tacticalPhase.evidence.localBallEpisode.stop,"shot");
+    assert.deepEqual(kp.dedicatedShotXg,{for:.33,against:.33});
+    assert.equal(kp.chances,2);assert.equal(saved.minuteLog.filter(x=>x.duelShot).length,2);
+    assert.ok(validateFineClockSave({...saved,liveMinute:20}));
+  }finally{Math.random=old;}
+  console.log("OK: local ball episode seconds, receipt, interception, regain, shot ownership and no cross-bucket possession");
 }
-
 process.exit(failures === 0 ? 0 : 1);
