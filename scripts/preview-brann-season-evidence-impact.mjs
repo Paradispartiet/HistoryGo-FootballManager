@@ -36,11 +36,12 @@ const summaries=[];
 for(const item of tests){
  const p=raw.find(p=>p.id===item.id);assert.ok(p);
  const before={...p,strengths:p.strengths.filter(s=>s!==item.token)};
- const after=item.kind==="position"?{...before,naturalPositions:[...new Set([...before.naturalPositions,item.token])]}:{...before,strengths:[...before.strengths,item.token]};
+ const after=item.kind==="position"?{...before,usablePositions:[...new Set([...before.usablePositions,item.token])]}:{...before,strengths:[...before.strengths,item.token]};
  const profile=q=>derivePlayerAttributes(q,{catalogue,roles,scaling:baseline.scaling});
  const b=profile(before),a=profile(after);
  const changed=catalogue.attributes.filter(s=>b.values[s.id]!==a.values[s.id]).length;
- assert.ok(changed>0,item.id+" "+item.token+" no attribute effect");
+ if(item.kind!=="position")assert.ok(changed>0,item.id+" "+item.token+" no attribute effect");
+ else assert.ok(!before.naturalPositions.includes(item.token)&&!before.usablePositions.includes(item.token)&&after.usablePositions.includes(item.token),"position trial must add only a usable flank");
  const positions=item.kind==="position"?new Set([item.token]):new Set([...p.naturalPositions,...p.usablePositions]);
  for(const slot of formation.slots.filter(s=>positions.has(s.position)).filter((s,i,all)=>all.findIndex(v=>v.position===s.position)===i)){
   for(const role of roles.filter(r=>r.validPositions.includes(slot.position))){
@@ -54,17 +55,18 @@ for(const item of tests){
     const match=simulateMatchday({teamFit:fit,formation,opponent:opp,activeClassifications:[]});
     assert.ok(Number.isFinite(fit.teamScore)&&Number.isFinite(match.expectedGoals.for)&&Number.isFinite(match.expectedGoals.against));
     const individual=fit.assignments.find(r=>r.player?.id===q.id);assert.ok(individual?.fit);
-    return {teamScore:fit.teamScore,individualScore:individual.fit.matchScore,roleFit:individual.fit.roleFit,roleClassBonus:individual.fit.roleClassBonus,metrics:strength.tacticalProfile,xg:match.expectedGoals};
+    return {teamScore:fit.teamScore,individualScore:individual.fit.matchScore,positionFit:individual.fit.positionFit,roleFit:individual.fit.roleFit,roleClassBonus:individual.fit.roleClassBonus,metrics:strength.tacticalProfile,xg:match.expectedGoals};
    };
    // Both are modelled qualitative signals. Do not infer evidence quality
    // from any engine provenance or treat differences as real match forecasts.
    const control=run(before,b),variant=run(after,a);
+   if(item.kind==="position")assert.ok(variant.positionFit===78&&control.positionFit<78,"documented usable flank must improve position fit without declaring it preferred");
    results.push({...item,position:slot.position,role:role.id,tactic:tactic.id,changedAttributes:changed,control,variant});
   }
   }
  }
  const own=results.filter(r=>r.id===item.id&&r.token===item.token);
- summaries.push({...item,pairs:own.length,changedIndividualFit:own.filter(r=>r.control.individualScore!==r.variant.individualScore).length,changedRoleBonus:own.filter(r=>r.control.roleClassBonus!==r.variant.roleClassBonus).length,changedExpectedGoals:own.filter(r=>JSON.stringify(r.control.xg)!==JSON.stringify(r.variant.xg)).length,maxIndividualDelta:Math.max(...own.map(r=>Math.abs(r.variant.individualScore-r.control.individualScore)))});
+ summaries.push({...item,pairs:own.length,changedPositionFit:own.filter(r=>r.control.positionFit!==r.variant.positionFit).length,changedAttributes:changed,changedIndividualFit:own.filter(r=>r.control.individualScore!==r.variant.individualScore).length,changedRoleBonus:own.filter(r=>r.control.roleClassBonus!==r.variant.roleClassBonus).length,changedExpectedGoals:own.filter(r=>JSON.stringify(r.control.xg)!==JSON.stringify(r.variant.xg)).length,maxIndividualDelta:Math.max(...own.map(r=>Math.abs(r.variant.individualScore-r.control.individualScore)))});
 }
 assert.equal(JSON.stringify(raw),snapshot);
 assert.equal(JSON.stringify(read("data/football_players.json").players),snapshot);
