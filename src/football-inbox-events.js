@@ -162,6 +162,7 @@ export function createInboxState() {
     selectionMailMatchIds: [],
     recruitmentMail: null,
     tacticalMail: null,
+    deliveryEconomy: {},
     history: []
   };
 }
@@ -281,6 +282,7 @@ export function normalizeInboxState(state) {
     selectionMailMatchIds: uniqueStrings(src.selectionMailMatchIds),
     recruitmentMail: normalizeRecruitmentMail(src.recruitmentMail),
     tacticalMail: normalizeTacticalMail(src.tacticalMail),
+    deliveryEconomy: normalizeDeliveryEconomy(src.deliveryEconomy),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }
@@ -1552,10 +1554,70 @@ function computeContextHash(candidates) {
 // duplisere. En tråd legges bare til hvis id-en ikke allerede er kjent (aktiv,
 // lest, løst eller arkivert). Arkiverte/leste/løste tråder bevares. Returnerer
 // ny, normalisert state. Deterministisk.
+// Den aktive ligainnboksen bruker en sparsom leveringspolicy. De rene
+// scenariobyggerne beholdes for andre spillmoduser og faglige arbeidsflater.
+function normalizeDeliveryEconomy(value) {
+  const entries = Object.entries(isObject(value) ? value : {});
+  return Object.fromEntries(entries.filter(([key,v]) =>
+    ["medical","board","media","squad","assistant","matchday"].includes(key) && isObject(v))
+    .map(([key,v]) => [key,{ active: v.active === true, lastWeek: Math.max(0,Math.floor(num(v.lastWeek))),
+      severity: Math.max(0,Math.min(2,Math.floor(num(v.severity)))), lastRound: Math.max(0,Math.floor(num(v.lastRound))),
+      seasonKey: str(v.seasonKey) }]));
+}
+
+function selectEconomicalCandidates(state, context, candidates) {
+  const week = context?.week;
+  if (context?.mailEconomy !== true || !Number.isSafeInteger(week) || week < 1)
+    return { candidates, economy: state.deliveryEconomy };
+  const economy = normalizeDeliveryEconomy(state.deliveryEconomy);
+  const output = [];
+  const families = ["medical","board","media","squad","assistant"];
+  for (const family of families) {
+    const candidate = candidates.find(t => t.type === family && t.choices.length > 0);
+    const old = economy[family] || { active:false,lastWeek:0,severity:0,lastRound:0,seasonKey:"" };
+    if (!candidate) {
+      economy[family] = { ...old, active:false, severity:0 };
+      continue;
+    }
+    const severity = candidate.priority === "urgent" || /:critical$|:strained$|:low$/.test(candidate.id) ? 2 : 1;
+    const priorOpen = state.threads.some(t => t.type === family && t.choices.length &&
+      (t.status === "unread" || t.status === "read") && t.id.startsWith("inbox:" + family + ":"));
+    const escalation = severity === 2 && old.severity < 2;
+    const cooldown = family === "medical" ? 2 : 4;
+    const allowed = (!old.active && (!old.lastWeek || week - old.lastWeek >= cooldown) && !priorOpen)
+      || (escalation && (!old.lastWeek || week > old.lastWeek) && !priorOpen);
+    economy[family] = { ...old, active:true, severity: Math.max(old.active ? old.severity : 0,severity),
+      lastWeek: allowed ? week : old.lastWeek };
+    if (allowed) output.push(candidate);
+  }
+  // Rutineoppfølgingen finnes allerede i kampanalysen. Behold et faktisk
+  // valg om reaksjon kun ved et særlig resultat eller vedvarende motgang.
+  const match = context.matchdayResult, season = context.boardSeason;
+  const round = season?.row?.played, key = str(season?.key);
+  const candidate = candidates.find(t => t.type === "matchday");
+  if (candidate && key && Number.isSafeInteger(round) && round > 0 &&
+      match?.leagueSeasonKey === key && match.leagueRound === round && match.week === week &&
+      Number.isInteger(match.goalsFor) && Number.isInteger(match.goalsAgainst)) {
+    const old = economy.matchday?.seasonKey === key ? economy.matchday : {lastRound:0};
+    const recent = asArray(season.results).slice(-3);
+    const exceptional = Math.abs(match.goalsFor-match.goalsAgainst)>=4 ||
+      (recent.length===3 && recent.every(r=>r==="loss"));
+    if (exceptional && candidate.choices.length && (!old.lastRound || round-old.lastRound>=6)) {
+      output.push(candidate);
+      economy.matchday = {active:false,lastWeek:week,severity:0,lastRound:round,seasonKey:key};
+    }
+  }
+  // Forslag til treningsprogram og stabsråd er allerede synlige i sine
+  // arbeidsflater. Ingen parallell mail om samme generelle tilstand.
+  return { candidates:output, economy };
+}
+
 export function integrateInboxThreads(inboxState, context) {
   const state = normalizeInboxState(inboxState);
-  const candidates = createInboxThreads({ ...context, existingInboxState: state });
-  const contextHash = computeContextHash(candidates);
+  const rawCandidates = createInboxThreads({ ...context, existingInboxState: state });
+  const delivery = selectEconomicalCandidates(state, context, rawCandidates);
+  const candidates = delivery.candidates;
+  const contextHash = computeContextHash(rawCandidates);
 
   const known = new Set([
     ...state.threads.map((t) => t.id),
@@ -1589,7 +1651,7 @@ export function integrateInboxThreads(inboxState, context) {
       fresh.push(stamp(candidate));
       continue;
     }
-    if (count && (previous.has(baseId) || state.lastGeneratedContextHash === null)) {
+    if (context?.mailEconomy !== true && count && (previous.has(baseId) || state.lastGeneratedContextHash === null)) {
       signalEpisodes[baseId] = count;
       continue;
     }
@@ -1618,6 +1680,7 @@ export function integrateInboxThreads(inboxState, context) {
     recruitmentMail: recruitmentMail.snapshot,
     tacticalMail: (boardMail.length || publicMail.length) && tacticalMail.fresh.length ? { ...tacticalMail.snapshot, lastMailRound: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.lastMailRound : 0, sentKinds: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.sentKinds : [] } : tacticalMail.snapshot,
     signalEpisodes,
+    deliveryEconomy: delivery.economy,
     lastGeneratedContextHash: contextHash
   };
 }
