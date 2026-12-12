@@ -956,3 +956,46 @@ body[data-manager-area] #app :is(button,a,input,select,summary):focus-visible {
 @media (max-width: 430px) {
   body[data-manager-area="office"] .dept-inbox .inbox-queue-list .inbox-thread-toggle { padding-inline: 10px; }
 }
+
+
+/* Stats: lead with the league figures and fixture list. No metric card wall. */
+body[data-manager-area="stats"] :is(.season-command-panel,.season-next-match,.season-command-metrics article) {
+  border: 0;
+  border-bottom: 1px solid var(--manager-rule);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+body[data-manager-area="stats"] .season-command-metrics article + article { border-left: 1px solid var(--manager-rule); }
+body[data-manager-area="stats"] :is(.season-command-status,.season-next-match > span,.season-command-metrics span,.season-card-heading span,.season-fixture-columns h4,.season-compact-table thead th) {
+  color: #b5c1cf;
+  text-transform: none;
+  letter-spacing: .015em;
+  font-weight: 550;
+}
+body[data-manager-area="stats"] :is(.season-next-match > strong,.season-command-metrics strong,.season-fixture > strong) { font-weight: 600; }
+body[data-manager-area="stats"] .season-fixture {
+  border-left-width: 1px;
+  border-bottom: 1px solid var(--manager-rule);
+  background: transparent;
+}
+body[data-manager-area="stats"] .season-compact-table tr.is-manager-club :is(th,td) {
+  border-bottom-color: var(--manager-rule);
+  font-weight: 650;
+  background: #223545;
+}
+body[data-manager-area="stats"] .season-compact-table tr.is-manager-club th { border-left-width: 1px; }
+body[data-manager-area="stats"] .season-command-actions button {
+  border-radius: 6px;
+  border-color: rgba(195,213,231,.30);
+  font-weight: 600;
+  background: #202f40;
+}
+body[data-manager-area="stats"] .season-command-actions button.is-primary {
+  background: #234b3e;
+  border-color: #699b85;
+  color: #fff;
+}
+@media (max-width: 760px) {
+  body[data-manager-area="stats"] .season-command-metrics article:nth-child(odd) { border-left: 0; }
+}
