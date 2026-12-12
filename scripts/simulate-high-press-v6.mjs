@@ -1,3 +1,5 @@
+import { resolveFinishingDuel, createDuelChance } from "../src/football-matchday-finishing-duel.js";
+import { resolvePenaltyPhase, createPenaltyChance } from "../src/football-matchday-penalty.js";
 import { advanceMatchClockBlock, currentMatchMinute, logMatchMoment } from "../src/football-matchday-engine.js";
 import { opponentPressWorkload } from "../src/football-matchday-high-press-v6.js";
 import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
@@ -1709,4 +1711,82 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
     assert.equal(finalizeMatchdaySession(wrong),null);
   }finally{Math.random=oldRandom;}
   console.log("OK: fine clock penalty/duel integration, once-only dedicated shots, retake, full-time ledger, save and corruption checks");
+}
+
+
+// Fotballboka V13/V14: compare identical shots and player snapshots.
+{
+  const xi=[...lineup,player("rw","RW"),player("lw","LW"),player("cb2","CB")];
+  const keeper={version:1,basis:"authored_scenario",evidence:"supported",keeperId:"gk",
+    contact:"catchable",technique:"hold",parryZone:"dangerous",keeperRecoverySeconds:2,
+    defenderArrivalSeconds:3,attackerArrivalSeconds:4,releaseSeconds:3,outletArrivalSeconds:2,
+    outletLane:"open",outletId:"dm"};
+  const duel={basis:"authored_scenario",evidence:"supported",period:0,side:"against",openPlay:true,
+    ballControl:"controlled",angle:"central",distance:"near",defenderPressure:"none",keeperState:"set",
+    shotAccess:"open",lobAccess:"closed",roundAccess:"closed",passAccess:"closed",retentionAccess:"closed",
+    actorPlayerId:"gk",supportPlayerId:null,defenderPlayerId:"cb"};
+  const fixture=c=>session({causalFinishingDuelVersion:1,lineupSnapshot:xi,events:[{id:"finishing_duel_scenario",finishingScenario:c}]});
+  const run=(patch={},roll=.5)=>resolveFinishingDuel(fixture({...duel,keeperContinuation:{...keeper,...patch}}),{rng:()=>roll});
+  const k=p=>p.evidence.keeperContinuation;
+  const held=run(),parry=run({contact:"parry_only"});
+  assert.equal(held.status,"saved");
+  assert.equal(k(held).saveType,"held");
+  assert.equal(k(held).nextState,"own_outlet_control");
+  assert.equal(k(parry).saveType,"parried");
+  assert.equal(k(parry).nextState,"own_outlet_control");
+  assert.equal(k(run({contact:"parry_only",attackerArrivalSeconds:1})).nextState,"opponent_rebound_control");
+  assert.equal(k(run({contact:"parry_only",defenderArrivalSeconds:1})).nextState,"own_defender_control");
+  assert.equal(k(run({contact:"parry_only",attackerArrivalSeconds:2})).nextState,"loose_ball");
+  assert.equal(k(run({outletLane:"closed"})).nextState,"keeper_holds");
+  assert.equal(k(run({outletArrivalSeconds:4})).nextState,"keeper_holds");
+  assert.equal(k(run({contact:"parry_only",releaseSeconds:1})).nextState,"keeper_holds");
+  assert.equal(k(run({},0)),undefined);
+  assert.equal(k(run({},.99)),undefined);
+  assert.equal(k(run({outletId:"unknown"})),undefined);
+  assert.equal(k(run({evidence:"unknown"})),undefined);
+  const legacy=resolveFinishingDuel(fixture(duel),{rng:()=>.5});
+  assert.equal(k(legacy),undefined);
+  assert.deepEqual(held.evidence.duelShot,legacy.evidence.duelShot);
+  assert.equal(held.xgDeltaAgainst,legacy.xgDeltaAgainst);
+  assert.equal(k(held).additionalShot,false);
+  let draws=0;
+  assert.deepEqual(resolveFinishingDuel(fixture({...duel,keeperContinuation:keeper}),{rng:()=>{draws++;return .5}}),held);
+  assert.equal(draws,1);
+  assert.deepEqual(resolveFinishingDuel(JSON.parse(JSON.stringify(fixture({...duel,keeperContinuation:keeper}))),{rng:()=>.5}),held);
+  assert.equal(createDuelChance(held,{from:1,to:5}).quality,legacy.probability);
+
+  const penalty={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",
+    context:"in_match",side:"for",otherOffencesExcluded:true,refereeSignal:true,penaltyAwarded:true,
+    case:"legal_shot",procedureConfirmed:true,period:0,actorPlayerId:"st"};
+  const strategy={version:1,basis:"authored_scenario",evidence:"supported",target:"left",keeperChoice:"left",
+    technique:"placement",keeperTiming:"early",execution:"accurate"};
+  const pf=c=>session({causalPenaltyVersion:1,lineupSnapshot:xi,events:[{id:"penalty_scenario",penaltyScenario:c}]});
+  const pk=(patch={},roll=.70,extra={})=>resolvePenaltyPhase(pf({...penalty,...extra,strategy:{...strategy,...patch}}),{rng:()=>roll});
+  const matched=pk(),wrong=pk({keeperChoice:"right"}),late=pk({keeperTiming:"late"});
+  assert.equal(matched.status,"saved");
+  assert.equal(wrong.status,"goal");
+  assert.equal(matched.probability,.62);
+  assert.equal(wrong.probability,.82);
+  assert.equal(late.probability,.68);
+  assert.equal(pk({technique:"power"}).probability,.64);
+  assert.equal(pk({execution:"off_target_risk"}).probability,.53);
+  assert.equal(pk({keeperChoice:"right"},.99).status,"missed");
+  const old=resolvePenaltyPhase(pf(penalty),{rng:()=>.70});
+  assert.equal(old.probability,.75);
+  assert.equal(old.evidence.strategy,undefined);
+  assert.deepEqual(pk({evidence:"unknown"}),old);
+  const invalid=pk({},.70,{case:"backwards"});
+  assert.equal(invalid.status,"award_restart");
+  assert.equal(invalid.evidence.strategy,undefined);
+  assert.equal(invalid.evidence.randomDraws,0);
+  assert.equal(createPenaltyChance(invalid,{from:1,to:5}),null);
+  const against=pk({},.70,{side:"against",actorPlayerId:"gk"});
+  assert.equal(against.xgDeltaAgainst,.62);
+  assert.equal(against.xgDeltaFor,0);
+  assert.equal(createPenaltyChance(matched,{from:1,to:5}).quality,.62);
+  let penaltyDraws=0;
+  assert.deepEqual(resolvePenaltyPhase(pf({...penalty,strategy}),{rng:()=>{penaltyDraws++;return .70}}),matched);
+  assert.equal(penaltyDraws,1);
+  assert.deepEqual(resolvePenaltyPhase(JSON.parse(JSON.stringify(pf({...penalty,strategy}))),{rng:()=>.70}),matched);
+  console.log("OK: Fotballboka V13/V14 keeper recovery/distribution, penalty strategy, law gate and dedicated shots");
 }

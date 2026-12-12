@@ -42,6 +42,37 @@ export function chooseFinishingAction(c){
   if(c.retentionAccess==="open")return "retain";
   return "no_window";
 }
+// One local continuation after our goalkeeper saves. Scenario timings are
+// authored inputs, not measured reactions or historical player attributes.
+function resolveKeeperContinuation(c,lineup){
+  const k=c.keeperContinuation;
+  if(c.side!=="against"||k?.version!==1||k.basis!=="authored_scenario"||k.evidence!=="supported"||
+    k.keeperId!==c.actorPlayerId||!["catchable","parry_only"].includes(k.contact)||
+    !["hold","parry"].includes(k.technique)||
+    !["safe","dangerous"].includes(k.parryZone)||
+    ![k.keeperRecoverySeconds,k.attackerArrivalSeconds,k.defenderArrivalSeconds,k.releaseSeconds,k.outletArrivalSeconds]
+      .every(v=>finite(v)&&v>=0&&v<=20)||
+    !["open","closed"].includes(k.outletLane)||!id(k.outletId)||k.outletId===k.keeperId||
+    !lineup.some(p=>p.playerId===k.outletId&&p.position!=="GK"&&p.matchFitKnown===true&&finite(p.matchScore)&&p.matchScore>=0&&p.matchScore<=100))return null;
+  const held=k.contact==="catchable"&&k.technique==="hold";
+  const earliest=Math.min(k.keeperRecoverySeconds,k.defenderArrivalSeconds,k.attackerArrivalSeconds);
+  // Ties are contested, not automatically won by the keeper.
+  const recovery=held?"keeper_control":k.keeperRecoverySeconds<Math.min(k.defenderArrivalSeconds,k.attackerArrivalSeconds)?"keeper_control":
+    k.defenderArrivalSeconds<Math.min(k.keeperRecoverySeconds,k.attackerArrivalSeconds)?"defender_control":
+    k.attackerArrivalSeconds<Math.min(k.keeperRecoverySeconds,k.defenderArrivalSeconds)?"opponent_control":"contested";
+  const controlAt=held?0:earliest;
+  const distributed=recovery==="keeper_control"&&k.releaseSeconds>=controlAt&&
+    k.outletArrivalSeconds<=k.releaseSeconds&&k.outletLane==="open";
+  const nextState=distributed?"own_outlet_control":recovery==="keeper_control"?"keeper_holds":
+    recovery==="defender_control"?"own_defender_control":recovery==="opponent_control"?"opponent_rebound_control":"loose_ball";
+  return {basis:"authored_keeper_continuation_not_tracking",keeperId:k.keeperId,
+    contact:k.contact,technique:k.technique,saveType:held?"held":"parried",parryZone:held?null:k.parryZone,
+    keeperRecoverySeconds:k.keeperRecoverySeconds,defenderArrivalSeconds:k.defenderArrivalSeconds,
+    attackerArrivalSeconds:k.attackerArrivalSeconds,recovery,controlAt,
+    outletId:k.outletId,outletArrivalSeconds:k.outletArrivalSeconds,releaseSeconds:k.releaseSeconds,
+    outletLane:k.outletLane,distributed,nextState,extraRandomDraws:0,additionalShot:false};
+}
+
 export function resolveFinishingDuel(session,{rng=Math.random}={}){
   if(session?.causalFinishingDuelVersion!==1)return null;
   const scheduled=currentScheduledMatchEvent(session);
@@ -67,6 +98,7 @@ export function resolveFinishingDuel(session,{rng=Math.random}={}){
     shot={side:c.side,quality,scored:outcome==="goal",outcome,
       shooterPlayerId:c.side==="for"?c.actorPlayerId:null};
   }
+  const keeperContinuation=shot?.outcome==="saved"?resolveKeeperContinuation(c,session.lineupSnapshot):null;
   const status=shot?.outcome||action;
   const cause=({early_shot:"Angriperen velger tidlig skudd.",lob:"Angriperen velger lobb over keeper i utrusning.",
     round_keeper:"Angriperen utnytter åpningen rundt keeper.",square_pass:"Angriperen velger pasning på tvers; neste avslutning er ikke bekreftet.",
@@ -77,11 +109,14 @@ export function resolveFinishingDuel(session,{rng=Math.random}={}){
     probability:shot?.quality||0,xgDeltaFor:shot?.side==="for"?shot.quality:0,
     xgDeltaAgainst:shot?.side==="against"?shot.quality:0,cause:cause+" "+outcomeText,
     steps:[{order:1,action:"Vurder ballkontroll, forsvarspress og keeperberedskap",result:"completed"},
-      {order:2,action:cause,result:action},{order:3,action:outcomeText,result:status}],
+      {order:2,action:cause,result:action},{order:3,action:outcomeText,result:status},
+      ...(keeperContinuation?[{order:4,action:"Avgjør kontroll etter redningen",result:keeperContinuation.recovery},
+        {order:5,action:"Avgjør neste lokale balltilstand",result:keeperContinuation.nextState}]:[])],
     evidence:{basis:"authored_finishing_duel_game_prior_not_observed",eventId:e.id,period,
       side:c.side,action,ballControl:c.ballControl,angle:c.angle,distance:c.distance,
       defenderPressure:c.defenderPressure,keeperState:c.keeperState,actorPlayerId:c.actorPlayerId,
       supportPlayerId:c.supportPlayerId,defenderPlayerId:c.defenderPlayerId,
+      ...(keeperContinuation?{keeperContinuation}:{}),
       duelShot:shot,eventCount:1,randomDraws:shot?1:0}};
 }
 export function createDuelChance(phase,range){
