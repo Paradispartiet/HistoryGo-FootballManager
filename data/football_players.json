@@ -203613,6 +203613,178 @@
           "source": "belagt"
         }
       ]
+    },
+    {
+      "id": "julian_rekdahl_faye_lund",
+      "name": "Julian Rekdahl Faye Lund",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "GK"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "strengths": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "sourcePlaceIds": [],
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ],
+      "warningWhenMisused": "Foreløpig spillbalanse; klassehøyde er utledet, ikke en kildebelagt prestasjonskarakter."
+    },
+    {
+      "id": "isak_aron_sjong",
+      "name": "Isak Aron Sjong",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "classHeight": 78,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "GK"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "strengths": [
+        "shot_stopping"
+      ],
+      "archetypeIds": [],
+      "archetypes": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "sourcePlaceIds": [],
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "bodo_glimt",
+          "relation": "academy",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ],
+      "warningWhenMisused": "Foreløpig spillbalanse; klassehøyde er utledet, ikke en kildebelagt prestasjonskarakter."
+    },
+    {
+      "id": "villads_schmidt_nielsen",
+      "name": "Villads Schmidt Nielsen",
+      "nationality": "Danmark",
+      "era": "modern",
+      "eraSource": "belagt",
+      "classHeight": 80,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "strengths": [
+        "simple_passing",
+        "passing_range"
+      ],
+      "archetypeIds": [],
+      "archetypes": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "sourcePlaceIds": [],
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ],
+      "warningWhenMisused": "Foreløpig spillbalanse; klassehøyde er utledet, ikke en kildebelagt prestasjonskarakter."
+    },
+    {
+      "id": "assan_sanyang",
+      "name": "Assan Sanyang",
+      "nationality": "Gambia",
+      "era": "modern",
+      "eraSource": "belagt",
+      "classHeight": 77,
+      "classSource": "utledet",
+      "naturalPositions": [],
+      "usablePositions": [],
+      "poorFits": [],
+      "strengths": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "sourcePlaceIds": [],
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ],
+      "warningWhenMisused": "Presis midtbaneposisjon og individuelle styrker er ikke kildebelagt."
+    },
+    {
+      "id": "magnus_bech_riisnaes",
+      "name": "Magnus Bech Riisnæs",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "classHeight": 81,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "RB",
+        "CM"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "strengths": [
+        "ball_carrying",
+        "game_reading"
+      ],
+      "archetypeIds": [],
+      "archetypes": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "sourcePlaceIds": [],
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "bodo_glimt",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ],
+      "warningWhenMisused": "Foreløpig spillbalanse; klassehøyde er utledet, ikke en kildebelagt prestasjonskarakter."
     }
   ],
   "note": "classHeight er NIVÅ, ikke score: hvor høyt spilleren rakk i sin karriere. Den setter taket på ferdighetsprofilen (src/football-player-attributes.js) og avgjør aldri en kamp alene. classSource skiller belagte nivåer (karrieren er allment kjent) fra utledede (kilden rakk ikke, nivået er avledet av signalet som allerede lå i dataene).",

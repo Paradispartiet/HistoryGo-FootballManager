@@ -427,13 +427,30 @@ for(const club of elite){
   }
 }
 
-// Tre reelle ligaoppsett. Identiske trekninger, med og uten managerlås.
-for(const [clubId,oppId,seed,expected] of [
+// Separate fixed-input exact regressions from the moving catalogue. Adding a
+// sourced player must not silently rewrite the exact regression expectations.
+const routeReference=JSON.parse(readFileSync(new URL("./fixtures/press-route-reference-v1.json",import.meta.url),"utf8"));
+assert.equal(routeReference.schema,"hgfm.press-route-regression-fixture.v1");
+assert.equal(routeReference.formationId,runtime433.id);
+const routeCases=[
   ["bodo_glimt","rosenborg",1,["wide_fast_433"]],
   ["bodo_glimt","rosenborg",5,["wide_fast_433"]],
   ["sarpsborg08","brann",5,["direct_second_balls","patient_build_up","wide_fast_433"]]
-]){
-  const {fit,tactic}=runtimeSetups.find(s=>s.club.id===clubId && s.tactic.id==="patient_build_up");
+];
+let liveRouteChanges=0;
+for(const mode of ["reference","live"])for(const [clubId,oppId,seed,expected] of routeCases){
+  const live=runtimeSetups.find(s=>s.club.id===clubId && s.tactic.id===routeReference.tacticId);
+  assert.ok(live);
+  const {tactic}=live;
+  let fit=live.fit;
+  if(mode==="reference"){
+    const fixed=routeReference.clubs[clubId];
+    assert.equal(fixed.players.length,11);
+    assert.equal(new Set(fixed.players.map(p=>p.id)).size,11);
+    assert.ok(fixed.players.every(p=>live.roster.some(q=>q.id===p.id)));
+    fit=calculateTeamFit({lineup:fixed.lineup,formation:runtime433,tactic,players:structuredClone(fixed.players),roles});
+    assert.equal(fit.completeCount,11);
+  }
   const opponent={...opponents.find(o=>o.id===oppId),homeAway:"home",isClubProfile:true,round:1,matchId:"routes"};
   const policy=createLeaguePressEscapePolicy(opponent,tactic,plans.find(p=>p.id==="direct_second_balls"),read("football_tactics").tactics);
   const base=createMatchdaySession({teamFit:fit,formation:runtime433,tactic,opponent,roles,
@@ -443,7 +460,15 @@ for(const [clubId,oppId,seed,expected] of [
   assert.equal(JSON.stringify(game),JSON.stringify(playClockTrial(input,2,seed,true)));
   const locked=playClockTrial({...input,managerPlanLock:true},2,seed,false);
   assert.equal(locked.planChanges.length,0);
-  assert.deepEqual(game.planChanges.map(c=>c.toPlanId),expected);
+  const actual=game.planChanges.map(c=>c.toPlanId);
+  if(mode==="reference")assert.deepEqual(actual,expected);
+  else liveRouteChanges+=actual.length;
+  if(!actual.length){
+    assert.equal(mode,"live");
+    assert.deepEqual(game.timeline.map(p=>p.tacticalPhase),locked.timeline.map(p=>p.tacticalPhase));
+    assert.deepEqual(reviewLeaguePlans(null,{...input,...game,matchClockVersion:2}).planReports,[]);
+    continue;
+  }
   const start=game.planChanges[0].atSegment;
   const phases=g=>g.timeline.slice(0,start).map(p=>p.tacticalPhase);
   assert.deepEqual(phases(game),phases(locked));
@@ -462,8 +487,8 @@ for(const [clubId,oppId,seed,expected] of [
   }
   const saved={...input,...game,matchClockVersion:2};
   const register=reviewLeaguePlans(null,saved);
-  assert.deepEqual(register.planReports.map(r=>r.action),expected);
-  if(oppId==="rosenborg"){
+  assert.deepEqual(register.planReports.map(r=>r.action),actual);
+  if(mode==="reference"&&oppId==="rosenborg"){
     assert.match(describePlanEvidence(register),/Bredt og hurtig/);
     assert.equal(register.planReports[0].status,seed===1?"improvement_observed":"no_improvement_observed");
     if(seed===1){
@@ -477,6 +502,8 @@ for(const [clubId,oppId,seed,expected] of [
     assert.equal(reviewLeaguePlans(null,changed).planReports[0].status,"insufficient_evidence");
   }
 }
+assert.ok(liveRouteChanges>0,"live catalogue must exercise actual automatic tactical changes");
+console.log("PRESS_ROUTE_REFERENCE_AND_LIVE "+JSON.stringify({referenceCases:routeCases.length,liveCases:routeCases.length,liveRouteChanges,referenceCommit:routeReference.sourceCommit}));
 
 const expandedRows=[];
 const expandedExcluded=[];
