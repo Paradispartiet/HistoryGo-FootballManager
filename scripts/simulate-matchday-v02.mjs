@@ -1398,6 +1398,51 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.ok(nextSpace);
     assert.notDeepEqual(nextSpace.targets,rs.targets);
     assert.equal(createReactiveLocalSpace({...reactiveGeometry,model:{...reactiveGeometry.model,ownSpeed:99}},xi,4,20,"bh5"),null);
+    // V5: controlled interception switches the attacking direction and
+    // both sets of duties without a new scripted event or time bucket.
+    const {resolveReactiveExchange}=await import("../src/football-matchday-local-space.js");
+    const exchangeConfig={basis:"authored_local_initial_state",evidence:"supported",twoSided:true,width:68,length:105,
+      contactRadius:1,receiveRadius:.75,model:{ownSpeed:3,defenderSpeed:4,reactionSeconds:.1,ballSpeed:12,
+        controlBallSpeed:15,contestRadius:1.5},
+      players:[{id:"bh5",side:"for",attackDuty:"hold",defendDuty:"press",x:30,y:25},
+        {id:"bh4",side:"for",attackDuty:"depth",defendDuty:"screen",x:30,y:36},
+        {id:"bh2",side:"for",attackDuty:"support",defendDuty:"screen",x:20,y:20},
+        {id:"d1",side:"against",attackDuty:"hold",defendDuty:"press",x:31.2,y:34},
+        {id:"d2",side:"against",attackDuty:"depth",defendDuty:"screen",x:42,y:31}]};
+    // Deterministic small geometry sweep: require an actual engine-driven
+    // interception and subsequent opponent pass, not a mocked output.
+    let scenario,exchange;
+    for(const x of [31.05,31.2,31.4,31.6,32]){
+      for(const y of [32,33,34,35,36]){
+        const candidate={...exchangeConfig,players:exchangeConfig.players.map(p=>p.id==="d1"?{...p,x,y}:p)};
+        const run=resolveReactiveExchange(candidate,xi,{control:"for",playerId:"bh5",seconds:4},20);
+        if(run?.actions[0]?.result==="intercepted_controlled"&&run.actions[1]?.before.control==="against"){
+          scenario=candidate;exchange=run;break;
+        }
+      }
+      if(exchange)break;
+    }
+    assert.ok(exchange,"two-sided local model must execute an actual controlled turnover and opponent pass");
+    assert.equal(exchange.actions[0].after.playerId,"d1");
+    assert.equal(exchange.actions[1].before.playerId,"d1");
+    assert.equal(exchange.actions[1].before.seconds,exchange.actions[0].after.seconds);
+    assert.equal(exchange.actions[1].movement.side,"against");
+    assert.equal(exchange.actions[1].movement.targets.find(p=>p.id==="bh5").duty,"press");
+    const beforeSwap=createReactiveLocalSpace(scenario,xi,4,20,"bh5");
+    for(const p of exchange.actions[1].movement.targets){
+      const previous=beforeSwap.pos(p.id,exchange.actions[1].before.seconds);
+      assert.ok(Math.hypot(previous.x-p.from.x,previous.y-p.from.y)<1e-8);
+    }
+    const unconfirmed=resolveReactiveExchange({...scenario,model:{...scenario.model,controlBallSpeed:5}},xi,
+      {control:"for",playerId:"bh5",seconds:4},20);
+    assert.equal(unconfirmed.actions[0].after.control,"loose");
+    assert.equal(unconfirmed.actions.length,1);
+    assert.equal(unconfirmed.stop,"unresolved_ball_contact");
+    const twoSided=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:5,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:scenario}}})).timeline[3];
+    assert.deepEqual(get(twoSided).actions,exchange.actions);
+    assert.equal(get(twoSided).nextBucketControl,"unknown");
+    assert.deepEqual(twoSided.dedicatedShotXg,{for:0,against:0});
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;
