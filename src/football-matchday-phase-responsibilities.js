@@ -18,10 +18,13 @@ export function eligiblePhaseDutyPlayers(lineup,duty){
 }
 function activePlanId(s){return s?.activePlanSnapshot?.id||s?.tacticSnapshot?.id||s?.selectedTacticId;}
 export function resolvePhaseResponsibilities(plan,lineup,planId){
+  return resolveDutyPlan(plan,lineup,planId,false);
+}
+function resolveDutyPlan(plan,lineup,planId,reduced){
   if(plan?.basis!=="authored_phase_plan"||plan.evidence!=="supported"||!id(planId)||plan.planId!==planId||
-    !Array.isArray(lineup)||lineup.length!==11||
+    !Array.isArray(lineup)||(reduced?lineup.length<7||lineup.length>10:lineup.length!==11)||
     lineup.some(p=>!id(p?.playerId)||!id(p.slotId))||
-    new Set(lineup.map(p=>p.playerId)).size!==11||new Set(lineup.map(p=>p.slotId)).size!==11||
+    new Set(lineup.map(p=>p.playerId)).size!==lineup.length||new Set(lineup.map(p=>p.slotId)).size!==lineup.length||
     !plan.phases||Object.keys(plan.phases).length!==4)return null;
   const slots=new Map(lineup.map(p=>[p.slotId,p]));
   const phases={};
@@ -56,8 +59,61 @@ export function applyPhaseResponsibilityPlan(session,plan){
   if(!resolvePhaseResponsibilities(plan,session.lineupSnapshot,activePlanId(session)))return session;
   return {...session,phaseResponsibilityPlan:JSON.parse(JSON.stringify(plan))};
 }
+// Only use an explicitly reduced, already-active lineup. This does not issue
+// cards, remove players, or implement the substitution/disciplinary lifecycle.
+export function resolveReducedPhaseResponsibilities(session){
+  const c=session?.underloadScenario,active=session?.lineupSnapshot,prior=c?.priorLineup;
+  const plan=session?.phaseResponsibilityPlan,planId=activePlanId(session);
+  if(session?.causalUnderloadDutiesVersion!==1||c?.basis!=="authored_scenario"||
+    c.evidence!=="supported"||c.dismissalConfirmed!==true||!Number.isInteger(c.fromSegment)||
+    c.fromSegment<0||c.fromSegment>(Array.isArray(session.timeline)?session.timeline.length:0)||
+    !Array.isArray(prior)||prior.length!==11||!Array.isArray(active)||active.length<7||active.length>10||
+    !Array.isArray(c.dismissedIds)||c.dismissedIds.length!==11-active.length||
+    new Set(c.dismissedIds).size!==c.dismissedIds.length||
+    new Set(active.map(p=>p?.playerId)).size!==active.length||
+    active.filter(p=>p?.position==="GK").length!==1)return null;
+  const baseline=resolvePhaseResponsibilities(plan,prior,planId);
+  if(!baseline)return null;
+  const dismissed=new Set(c.dismissedIds),byId=new Map(prior.map(p=>[p.playerId,p]));
+  if(c.dismissedIds.some(playerId=>!byId.has(playerId))||
+    active.some(p=>{const before=byId.get(p?.playerId);return !before||dismissed.has(p.playerId)||
+      p.slotId!==before.slotId||p.position!==before.position||p.roleId!==before.roleId;})||
+    prior.some(p=>!dismissed.has(p.playerId)&&!active.some(a=>a.playerId===p.playerId)))return null;
+  const phases={},reassigned=[];
+  for(const [phase,duties] of Object.entries(PHASE_DUTIES)){
+    const original=baseline.phases[phase],reserved=new Set();
+    phases[phase]={};
+    // Protect all remaining valid duties before reassigning vacant ones.
+    for(const duty of duties){
+      const old=original[duty];
+      const kept=eligiblePhaseDutyPlayers(active,duty).find(p=>p.playerId===old.playerId);
+      if(kept){reserved.add(kept.playerId);phases[phase][duty]={slotId:kept.slotId,roleId:kept.roleId};}
+    }
+    const missing=duties.filter(d=>!phases[phase][d]);
+    function fill(index){
+      if(index===missing.length)return true;
+      const duty=missing[index];
+      const candidates=eligiblePhaseDutyPlayers(active,duty).filter(p=>!reserved.has(p.playerId))
+        .sort((a,b)=>b.matchScore-a.matchScore||a.playerId.localeCompare(b.playerId));
+      for(const p of candidates){
+        reserved.add(p.playerId);phases[phase][duty]={slotId:p.slotId,roleId:p.roleId};
+        if(fill(index+1))return true;
+        reserved.delete(p.playerId);delete phases[phase][duty];
+      }
+      return false;
+    }
+    if(!fill(0))return null;
+    for(const duty of missing)reassigned.push({phase,duty,fromPlayerId:original[duty].playerId,
+      toPlayerId:active.find(p=>p.slotId===phases[phase][duty].slotId).playerId});
+  }
+  const resolved=resolveDutyPlan({...plan,phases},active,planId,true);
+  return resolved?{...resolved,underload:{basis:"authored_confirmed_dismissal_not_tracking",
+    fromSegment:c.fromSegment,activeCount:active.length,dismissedIds:c.dismissedIds.slice(),reassigned}}:null;
+}
 export function resolveActivePhaseResponsibilities(session){
   if(session?.causalPhaseResponsibilitiesVersion!==1)return null;
+  if(session?.causalUnderloadDutiesVersion===1&&session.lineupSnapshot?.length<11)
+    return resolveReducedPhaseResponsibilities(session);
   return resolvePhaseResponsibilities(session.phaseResponsibilityPlan,session.lineupSnapshot,activePlanId(session));
 }
 // An assignment transfer is a planned responsibility, not proof of a run
