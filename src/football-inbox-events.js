@@ -955,7 +955,7 @@ function observePlayerMail(state, context) {
 // Ingen påstand om at en navngitt spiller er misfornøyd uten individuell evidens.
 const REGULAR_STARTS_FOR_MINUTES_MAIL = 6;
 const UNUSED_MATCHES_FOR_MINUTES_MAIL = 6;
-const MINUTES_MAIL_COOLDOWN_MATCHES = 12;
+const MINUTES_MAIL_COOLDOWN_MATCHES = 20;
 
 function normalizeSelectionMailObservations(value) {
   const seen = new Set();
