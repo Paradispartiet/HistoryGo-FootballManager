@@ -71,15 +71,24 @@ async function prepareAndOpenPreMatch(page) {
 }
 
 test.beforeEach(async ({ page }, testInfo) => {
-  const isFineClock = testInfo.tags.includes("@fine-clock-pilot");
-  const isBrannPilot = isFineClock || testInfo.tags.includes("@brann-pilot");
+  const isExpandedClock = testInfo.tags.includes("@fine-clock-expanded");
+  const isFineClock = isExpandedClock || testInfo.tags.includes("@fine-clock-pilot");
+  const isBrannPilot = !isExpandedClock && (isFineClock || testInfo.tags.includes("@brann-pilot"));
+  const season=seededSeason(isBrannPilot);
+  if(isExpandedClock){
+    const swap=id=>id==="viking"?"molde":id==="molde"?"viking":id;
+    for(const round of season.fixtures) for(const match of round.matches){
+      match.homeClubId=swap(match.homeClubId);
+      match.awayClubId=swap(match.awayClubId);
+    }
+  }
   page.on("pageerror", (error) => console.error(`[pageerror] ${error.stack || error.message}`));
   page.on("console", (message) => {
     if (message.type() === "error") console.error(`[browser-console] ${message.text()}`);
   });
-  await page.setViewportSize(isBrannPilot ? { width: 820, height: 1180 } : { width: 1280, height: 900 });
+  await page.setViewportSize(isBrannPilot || isExpandedClock ? { width: 820, height: 1180 } : { width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(({ season, isBrannPilot, isFineClock }) => {
+  await page.addInitScript(({ season, isBrannPilot, isFineClock, isExpandedClock }) => {
     // Init scripts run on every reload. Seed only the first navigation so
     // reload tests can verify actual persistence rather than reset the save.
     if (localStorage.getItem("hgfm.matchdaySceneFixtureSeeded.v1") === "1") return;
@@ -115,20 +124,20 @@ test.beforeEach(async ({ page }, testInfo) => {
       activeMode: "league",
       sessions: {
         league: {
-          ...(isBrannPilot ? { selectedTacticId: "patient_build_up" } : {}),
+          ...(isBrannPilot || isExpandedClock ? { selectedTacticId: "patient_build_up" } : {}),
           ...(isFineClock ? { selectedFormationId: "modern_433" } : {}),
           opponentAnalysisPlan: {
             version: "opponent-analysis.v1",
             fixtureId: "matchday-r2-0",
-            opponentId: isBrannPilot ? "brann" : "viking",
-            opponentName: isBrannPilot ? "Brann" : "Viking",
+            opponentId: isExpandedClock ? "molde" : isBrannPilot ? "brann" : "viking",
+            opponentName: isExpandedClock ? "Molde" : isBrannPilot ? "Brann" : "Viking",
             round: 2,
             week: 1,
             focusId: "press",
             focusLabel: "Presset deres",
             question: "Hvor starter presset, og hvilken pasning forsøker de å tvinge fram?",
             hypothesis: "Behold en fri spiller bak første pressledd.",
-            evidence: [isBrannPilot ? "Brann presser høyt" : "Viking presser høyt"],
+            evidence: [isExpandedClock ? "Molde har en oppbyggingsprofil" : isBrannPilot ? "Brann presser høyt" : "Viking presser høyt"],
             countermeasureId: "free_player",
             countermeasureLabel: "Skap en fri spiller",
             target: "system",
@@ -144,8 +153,8 @@ test.beforeEach(async ({ page }, testInfo) => {
       }
     }));
     localStorage.setItem("hgfm.matchdaySceneFixtureSeeded.v1", "1");
-  }, { season: seededSeason(isBrannPilot), isBrannPilot, isFineClock });
-  await page.goto(isBrannPilot && !isFineClock ? "/?clock=1" : "/");
+  }, { season, isBrannPilot, isFineClock, isExpandedClock });
+  await page.goto(isExpandedClock ? "/?clock=2" : isBrannPilot && !isFineClock ? "/?clock=1" : "/");
   await expect(page.locator("#formationSelect option").first()).toBeAttached();
   await expect(page.locator("#onboardingScreen")).toBeHidden();
 });
@@ -1429,14 +1438,21 @@ test("Valgregister V6: treningsfokus velges eksplisitt og registreres én gang v
   expect((await read()).history).toEqual(reused.history);
 });
 
-test("avgrenset femminutters ligapilot spiller 90 minutter og gjenopptar siste blokk", {tag:"@fine-clock-pilot"}, async ({page})=>{
+for(const fixture of [
+  {name:"Brann hjemme, standard",tag:"@fine-clock-pilot",opponent:"brann",venue:"home"},
+  {name:"Molde borte, eksplisitt pilot",tag:"@fine-clock-expanded",opponent:"molde",venue:"away"}
+]){
+test("femminutters ligapilot spiller 90 minutter og gjenopptar siste blokk: "+fixture.name, {tag:fixture.tag}, async ({page})=>{
   test.setTimeout(120000);
   await page.clock.install();
   await prepareAndOpenPreMatch(page);
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.matchday);
   const pre=await read();
   expect(pre.session.formationSnapshot.id).toBe("modern_433");
-  expect(pre.session.opponent.id).toBe("brann");
+  expect(pre.session.opponent.id).toBe(fixture.opponent);
+  expect(pre.session.opponent.homeAway).toBe(fixture.venue);
+  expect(pre.session.events).toHaveLength(3);
+  expect(pre.session.events.some(e=>/scenario|opp_set_piece/.test(e.id))).toBe(false);
   await page.locator(".matchday-kickoff-button").click();
   const result=page.locator("#matchdayResult");
   for(const [i,end,count] of [[0,20,4],[1,45,9],[2,70,14]]){
@@ -1476,6 +1492,7 @@ test("avgrenset femminutters ligapilot spiller 90 minutter og gjenopptar siste b
   expect(done.lastMatch.timeline).toHaveLength(18);
   await expectNoHorizontalOverflow(page);
 });
+}
 
 
 // Real catalogue XI from the V7 runtime coverage matrix. The browser starts

@@ -4560,14 +4560,25 @@ function playMatchday() {
 }
 
 // Bare nye, kvalifiserte ligakamper. Lagrede kamper beholder sin klokke.
+// The expanded cohort has deterministic league regression coverage, but
+// remains explicit opt-in until browser and production checks are complete.
+const FINE_CLOCK_ORDINARY_ELITE_OPPONENTS=new Set([
+  "bodo_glimt","viking","brann","molde","rosenborg","tromso","fredrikstad",
+  "valerenga","sarpsborg08","kristiansund","start","aalesund","kfum"
+]);
 function prepareFineClockPilot(session){
+  const clockChoice=new URLSearchParams(window.location.search).get("clock");
+  const opponent=session?.opponent;
+  const existingPilot=session?.autonomousPlanScenario?.basis==="league_home_press_escape" &&
+    ["brann","rosenborg"].includes(opponent?.id) && opponent?.homeAway==="home";
+  const expandedPilot=clockChoice==="2" && state.leagueSeason?.tier?.id==="eliteserien" &&
+    FINE_CLOCK_ORDINARY_ELITE_OPPONENTS.has(opponent?.id) &&
+    ["home","away"].includes(opponent?.homeAway);
   if(session?.matchClockVersion!==undefined || !isLeagueModeActive() ||
-    new URLSearchParams(window.location.search).get("clock")==="1" ||
+    clockChoice==="1" || !(existingPilot||expandedPilot) ||
     session?.phase!=="pre_match" || !["modern_433","4-3-3"].includes(session.formationSnapshot?.id) ||
     !["patient_build_up","direct_second_balls"].includes(session.activePlanSnapshot?.id||session.tacticSnapshot?.id) ||
-    session.autonomousPlanScenario?.basis!=="league_home_press_escape" ||
-    !["brann","rosenborg"].includes(session.opponent?.id) ||
-    session.opponent?.homeAway!=="home" || session.opponent?.isPlayoff ||
+    session.opponent?.isPlayoff ||
     session.opponent?.isClubProfile!==true || !session.opponent?.matchId ||
     !Array.isArray(session.events) || session.events.length!==3 ||
     session.events.some(e=>!e||typeof e.id!=="string"||/scenario|opp_set_piece/.test(e.id)) ||
