@@ -62,7 +62,25 @@
       "reason": "Årets spiller i Eliteserien 2021.",
       "sources": [
         "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
-      ]
+      ],
+      "calibrationReview": {
+        "status": "role_hypothesis_only",
+        "period": "2025",
+        "reason": "UEFAs tekniske observatør Jan Peder Jalland beskriver timing i bevegelsene, romforståelse og posisjonering i oppbyggingen mot Lazio. NTB dokumenterer kreativ betydning over 2025-sesongen. Eksisterende spilleforståelse og posisjonering støttes; ny tallrating krever sammenligningsgrunnlag.",
+        "confirmedStrengths": [
+          "game_reading",
+          "positioning"
+        ],
+        "roleHypotheses": [
+          "deep_playmaker",
+          "balancing_six",
+          "holding_midfielder"
+        ],
+        "sources": [
+          "https://www.uefa.com/uefaeuropaleague/news/0298-1d7f1e769197-ff3c8d7f204a-1000--uefa-europa-league-tactical-analysis-how-berg-set-the-tone/",
+          "https://kommunikasjon.ntb.no/pressemelding/18740611/patrick-berg-til-topps-pa-ntb-borsen-for-eliteserien?lang=no&publisherId=7"
+        ]
+      }
     },
     {
       "playerId": "hugo_vetlesen",
@@ -182,7 +200,23 @@
       "reason": "Klubben fremhever hans mange sesonger og betydning; del av familien som mottok Kniksens hederspris.",
       "sources": [
         "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
-      ]
+      ],
+      "calibrationReview": {
+        "status": "role_hypothesis_only",
+        "period": "1984–2006",
+        "reason": "Arbeidsom teknisk midtbanespiller. SNL dokumenterer teknisk repertoar og arbeidsinnsats; ikke automatisk samme kreative spesialiteter som faren.",
+        "confirmedStrengths": [
+          "work_rate",
+          "first_touch"
+        ],
+        "roleHypotheses": [
+          "deep_playmaker",
+          "box_to_box"
+        ],
+        "sources": [
+          "https://snl.no/%C3%98rjan_Berg"
+        ]
+      }
     },
     {
       "playerId": "runar_berg",
@@ -312,7 +346,26 @@
       "sources": [
         "https://www.glimt.no/nyheter/statue-av-dutte-pa-aspmyra",
         "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale"
-      ]
+      ],
+      "calibrationReview": {
+        "status": "role_hypothesis_only",
+        "period": "1964–1981",
+        "reason": "Kreativ offensiv playmaker. Teknisk repertoar, dribling, skapende pasninger og lagspill; klassehøyde skal ikke behandles som målt historisk ferdighet.",
+        "confirmedStrengths": [
+          "dribbling",
+          "game_reading",
+          "vision",
+          "final_pass",
+          "teamwork"
+        ],
+        "roleHypotheses": [
+          "classic_ten",
+          "free_creator"
+        ],
+        "sources": [
+          "https://snl.no/Harald_Berg"
+        ]
+      }
     },
     {
       "playerId": "victor_boniface",
