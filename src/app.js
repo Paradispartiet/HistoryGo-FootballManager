@@ -264,6 +264,7 @@ import {
   createInboxState,
   normalizeInboxState,
   integrateInboxThreads,
+  recordStaffTrainingMail,
   applyInboxChoice,
   archiveInboxThread,
   markInboxThreadRead,
@@ -3402,6 +3403,16 @@ function hireStaff(staffId) {
   }
 
   state.teamMerits.hiredStaffIds.push(staffId);
+  if (isLeagueModeActive() && state.leagueSeason?.status === "active") {
+    const assigned = getHiredStaff().find(candidate => candidate.id === staffId);
+    state.teamMerits.inbox = recordStaffTrainingMail(getInboxState(), {
+      kind: "staff_hired", scope: [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason.managerClubId].join(":"),
+      week: Number(state.clubWeekState?.week) || 1,
+      day: { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[state.clubWeekState?.phase],
+      staffId, staffName: member.name || staffId,
+      roleLabel: staffTypeDisplay(assigned?.assignedStaffRole || member.staffType)
+    });
+  }
   saveTeamMerits();
   renderApp();
 }
@@ -4187,7 +4198,7 @@ function applyWeeklyPlayerRecovery() {
     trainingIntensity
   });
   savePlayerCondition();
-  applyIndividualTrainingWeek();
+  applyIndividualTrainingWeek(Number(state.clubWeekState?.week));
 }
 
 // Snittet av startelleverens slitasje, som en liten lagstyrke-penalty.
@@ -13469,7 +13480,7 @@ function getPlannedRoleByPlayerId() {
 // Uka gjøres opp: belastning/form/skade til tilstandsmotoren, rollefortrolighet
 // til fortrolighetsmotoren. Kalles fra applyWeeklyPlayerRecovery, etter lagets
 // hvile — egen restitusjon skal legge seg OPPÅ den, ikke bli spist av den.
-function applyIndividualTrainingWeek() {
+function applyIndividualTrainingWeek(completedWeek = Number(state.clubWeekState?.week)) {
   const assignments = getIndividualAssignments();
   if (assignments.length === 0) return [];
 
@@ -13491,6 +13502,8 @@ function applyIndividualTrainingWeek() {
     )
   });
 
+  const roleBefore = getRoleFamiliarityStore();
+  const weaknessBefore = getWeaknessProgressStore();
   state.playerCondition = applyIndividualTrainingEffects(conditions, resolved);
   savePlayerCondition();
 
@@ -13512,6 +13525,29 @@ function applyIndividualTrainingWeek() {
     saveTeamMerits();
   }
 
+  if (state.teamMerits && isLeagueModeActive() && state.leagueSeason?.managerClubId) {
+    const roleAfter = getRoleFamiliarityStore();
+    const weaknessAfter = getWeaknessProgressStore();
+    const milestones = [
+      ...resolved.familiarityGains.map(gain => ({ type: "role", playerId: gain.playerId,
+        playerName: playersById[gain.playerId]?.name, targetId: gain.roleId,
+        targetName: state.roles.find(role => role.id === gain.roleId)?.name,
+        before: getRoleFamiliarity(roleBefore, gain.playerId, gain.roleId),
+        after: getRoleFamiliarity(roleAfter, gain.playerId, gain.roleId) })),
+      ...resolved.weaknessTargets.map(target => ({ type: "weakness", playerId: target.playerId,
+        playerName: playersById[target.playerId]?.name, targetId: target.attributeId,
+        targetName: getWeaknessAttribute(state.weaknessCatalogue, target.attributeId)?.label,
+        before: getWeaknessProgress(weaknessBefore, target.playerId, target.attributeId),
+        after: getWeaknessProgress(weaknessAfter, target.playerId, target.attributeId) }))
+    ];
+    if (milestones.length) {
+      state.teamMerits.inbox = recordStaffTrainingMail(getInboxState(), {
+        kind: "training_completed", scope: [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason.managerClubId].join(":"),
+        week: completedWeek, day: 7, milestones
+      });
+      saveTeamMerits();
+    }
+  }
   return resolved.reports;
 }
 
