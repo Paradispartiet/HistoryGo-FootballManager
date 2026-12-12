@@ -1269,6 +1269,75 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   assert.equal(resolveBallHandoff(keeper({nextState:"loose_ball",distributed:false,recovery:"contested"})).control,"loose");
   assert.equal(resolveBallHandoff(keeper({nextState:"own_outlet_control",distributed:false})),null);
   console.log("OK: Fotballboka V18 prior event ball control, phase selection, ambiguity, once-only handoff and restore");
+  // V19: execute real producers and consume their output on the fine clock.
+  const {advanceMatchClockBlock}=await import("../src/football-matchday-engine.js");
+  const {highPressPhaseRoll}=await import("../src/football-matchday-high-press-v6.js");
+  const {validateFineClockSave}=await import("../src/football-match-clock-save.js");
+  const restartScenario={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",
+    period:0,side:"for",kind:"throw_in",case:"legal_play_on",ballInPlay:true,
+    procedureConfirmed:true,otherOffenceExcluded:true,continuation:{version:1,basis:"authored_scenario",
+      evidence:"supported",delivery:"short",takerId:"bh8",receiverId:"bh2",nextReceiverId:"bh5",
+      deliveryLane:"open",nextLane:"open",directOffside:"offside",nextOffside:"clear",
+      deliverySeconds:1,receiverArrivalSeconds:2,firstOpponentArrivalSeconds:5,
+      nextReleaseSeconds:3,nextReceiverArrivalSeconds:4,nextOpponentArrivalSeconds:6}};
+  const duelScenario={basis:"authored_scenario",evidence:"supported",period:0,side:"against",openPlay:true,
+    ballControl:"controlled",angle:"central",distance:"near",defenderPressure:"none",keeperState:"set",
+    shotAccess:"open",lobAccess:"closed",roundAccess:"closed",passAccess:"closed",retentionAccess:"closed",
+    actorPlayerId:"bh0",supportPlayerId:null,defenderPlayerId:"bh1",keeperContinuation:{
+      version:1,basis:"authored_scenario",evidence:"supported",keeperId:"bh0",contact:"catchable",technique:"hold",
+      parryZone:"dangerous",keeperRecoverySeconds:2,attackerArrivalSeconds:4,defenderArrivalSeconds:3,
+      releaseSeconds:3,outletArrivalSeconds:2,outletLane:"open",outletId:"bh2"}};
+  const kickoff=event=>({...s,phase:"event_1",liveMinute:0,matchClockVersion:2,fineClockSpecialistsVersion:1,
+    causalRestartRulesVersion:1,causalFinishingDuelVersion:1,timeline:[],minuteLog:[],decisions:[],
+    events:[event,{id:"next_event"},{id:"last_event"}]});
+  let keeperId=null;
+  for(let i=0;i<5000;i++){
+    const id="ball-handoff-save-"+i,roll=highPressPhaseRoll({id},"3:finishing-duel");
+    if(roll>.40&&roll<.70){keeperId=id;break;}
+  }
+  assert.ok(keeperId);
+  const runs=[
+    {event:{id:"restart_rule_scenario",restartScenario},control:"for",source:"restart",controller:"bh5"},
+    {event:{id:"restart_rule_scenario",restartScenario:{...restartScenario,
+      continuation:{...restartScenario.continuation,nextReceiverArrivalSeconds:7}}},control:"against",source:"restart",controller:null},
+    {event:{id:"restart_rule_scenario",restartScenario:{...restartScenario,
+      continuation:{...restartScenario.continuation,nextLane:"covered"}}},control:"loose",source:"restart",controller:null},
+    {event:{id:"finishing_duel_scenario",finishingScenario:duelScenario},control:"for",source:"keeper",controller:"bh2"},
+    {event:{id:"finishing_duel_scenario",finishingScenario:{...duelScenario,
+      keeperContinuation:{...duelScenario.keeperContinuation,contact:"parry_only",attackerArrivalSeconds:1}}},
+      control:"against",source:"keeper",controller:null}
+  ];
+  const random=Math.random;
+  try{
+    Math.random=()=>.99;
+    for(const row of runs){
+      const initial={...kickoff(row.event),...(row.source==="keeper"?{id:keeperId}:{})};
+      const first={...advanceMatchClockBlock(initial),liveMinute:20};
+      assert.equal(first.timeline.length,4);
+      const produced=first.timeline[3];
+      assert.equal(produced.tacticalPhase.situation,row.source==="keeper"?"finishing_duel":"restart_rule");
+      assert.equal(produced.chances,row.source==="keeper"?1:0);
+      assert.equal(produced.tacticalPhase.status,row.source==="keeper"?"saved":"play_on");
+      assert.ok(validateFineClockSave(first));
+      const handoff=resolveBallHandoff(first);
+      assert.equal(handoff?.control,row.control);
+      assert.equal(handoff.controllerId,row.controller);
+      const resumed={...JSON.parse(JSON.stringify(first)),phase:"event_2",decisions:[{effects:{}}]};
+      const continued=advanceMatchClockBlock(resumed);
+      assert.equal(continued.timeline.length,9);
+      const next=continued.timeline[4];
+      assert.equal(next.tacticalPhase.evidence.ballHandoff.control,row.control);
+      assert.equal(next.tacticalPhase.evidence.ballHandoff.source,row.source);
+      assert.equal(next.tacticalPhase.situation,row.control==="for"?"compact_block_vs_attack":"ball_continuation");
+      assert.deepEqual(next.dedicatedShotXg,{for:0,against:0});
+      assert.equal(continued.timeline.slice(5).some(p=>p.tacticalPhase?.evidence?.ballHandoff),false);
+      assert.deepEqual(advanceMatchClockBlock(JSON.parse(JSON.stringify(resumed))).timeline,continued.timeline);
+      for(const p of continued.timeline)for(const side of ["for","against"])
+        assert.ok(Math.abs(p.expectedGoals[side]-p.nonDedicatedBudgetXg[side]-p.dedicatedShotXg[side])<1e-9);
+    }
+  }finally{Math.random=random}
+  console.log("OK: Fotballboka V19 five real producer-to-consumer clock scenarios, persisted boundary and no duplicated shot xG");
+
 }
 
 process.exit(failures === 0 ? 0 : 1);
