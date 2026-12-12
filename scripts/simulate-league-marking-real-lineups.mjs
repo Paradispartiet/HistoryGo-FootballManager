@@ -1058,6 +1058,110 @@ const leagueGeometryPilot={fullMatches:0,restorePairs:0,activeMatches:0,activePe
 const leagueSupportPilot={fullMatches:0,restorePairs:0,activePeriods:0,
   memoryPeriods:0,counterMatches:0,counterPeriods:0,selectedWide:0,
   successful:0,failed:0,byClock:{},byOpponent:{},byFormation:{}};
+const decisionStats=()=>({fullMatches:0,restorePairs:0,activeMatches:0,activePeriods:0,
+  shortCounters:0,shortAnticipated:0,decoyMatches:0,decoys:0,decoySuccess:0,decoyLoss:0,
+  recycleMatches:0,dynamicRecycle:0,recycleSuccess:0,recycleLoss:0,ordinaryRetention:0,
+  unsupported:0,unsupportedBreakthrough:0,shortAnticipatedWithoutCounter:0,
+  byClock:{},byFormation:{},byOpponent:{},centralRoles:{},shieldingProfiles:{},examples:[]});
+const leagueDecisionPilot={6:decisionStats(),7:decisionStats()};
+function auditLeagueDecisions(match,stats,version,session,clock,formation,targetId,clubId){
+  let active=0,decoys=0,recycles=0;
+  const actors=new Map(session.lineupSnapshot.map(p=>[p.playerId,p]));
+  for(const p of match.timeline){
+    const phase=p.tacticalPhase,m=phase?.evidence?.meetingForward,s=m?.spatialChoice,r=s?.opponentReaction;
+    if(!r)continue;
+    const origin=r.scenarioOrigin,c=r.ownLeagueCounter,ret=s.dynamicLeagueRecycle;
+    assert.equal(origin?.version,version);
+    assert.equal(origin.profileId,targetId);
+    assert.equal(r.period,p.segment);
+    assert.equal(r.carrierId,m.forwardId);
+    assert.equal(r.extraRandomDraws,0);
+    assert.equal(s.extraRandomDraws,0);
+    assert.equal(p.tacticalXg,undefined);
+    assert.ok(actors.has(m.forwardId)&&actors.has(m.receiverId));
+    assert.ok(r.options.every(o=>actors.has(o.receiverId)));
+    active++;stats.activePeriods++;
+    const central=r.options.find(o=>o.choice==="central_layoff");
+    add(stats.centralRoles,actors.get(central.receiverId).roleId);
+    add(stats.shieldingProfiles,actors.get(m.forwardId).sourcedHoldUpSkills?.includes("hold_up_play")?"documented":"not_documented");
+    if(origin.shortAnticipated){
+      stats.shortAnticipated++;
+      assert.equal(origin.timing.reactionSeconds,.25);
+      assert.deepEqual(origin.memory.observations.map(x=>x.segment),[p.segment-2,p.segment-1]);
+      for(const observation of origin.memory.observations){
+        const past=match.timeline[observation.segment].tacticalPhase;
+        const previous=past.evidence.meetingForward;
+        assert.equal(past.status,"breakthrough");
+        assert.equal(past.planId,phase.planId);
+        assert.equal(previous.choice,"wide_layoff");
+        assert.equal(previous.receiverId,observation.receiverId);
+        assert.equal(previous.forwardId,m.forwardId);
+        assert.equal(previous.spatialChoice.selectedChoice,"wide_layoff");
+        assert.equal(previous.spatialChoice.opponentReaction.ownLeagueCounter.action,"short_wide_support_and_late_check");
+        assert.equal(observation.short,true);
+      }
+      assert.notEqual(c?.action,"short_wide_support_and_late_check","No repeated short counter after anticipation");
+      if(!c&&!ret)stats.shortAnticipatedWithoutCounter++;
+    }
+    if(s.status==="no_supported_option"){
+      assert.equal(s.selectedChoice,null);
+      assert.ok(s.considered.every(o=>!o.available));
+      stats.unsupported++;
+      // Legacy fallback still runs; never misreport this as a supported pass.
+      if(phase.status==="breakthrough")stats.unsupportedBreakthrough++;
+    }else{
+      assert.equal(s.selectedChoice,m.choice);
+      assert.ok(s.considered.some(o=>o.choice===m.choice&&o.receiverId===m.receiverId&&o.available));
+    }
+    if(c){
+      assert.equal(c.extraRandomDraws,0);
+      assert.equal(c.scoring,"existing_execution_only");
+      assert.ok(c.baselineOptions.every(o=>o.laneState==="covered"||o.receptionSeconds>o.deadlineSeconds));
+      if(c.action==="short_wide_support_and_late_check"){
+        assert.equal(origin.shortAnticipated,false);
+        assert.equal(s.selectedChoice,"wide_layoff");
+        stats.shortCounters++;
+      }else{
+        assert.equal(c.action,"wide_decoy_and_central_release");
+        assert.equal(origin.shortAnticipated,true);
+        assert.equal(s.selectedChoice,"central_layoff");
+        assert.equal(central.receiverId,c.receiverId);
+        assert.equal(central.laneState,"open");
+        assert.equal(central.formationScreened,false);
+        assert.notEqual(c.decoyId,c.receiverId);
+        assert.ok(["CM","AM"].includes(actors.get(c.receiverId).position));
+        assert.equal(r.options.find(o=>o.choice==="wide_layoff").laneState,"covered");
+        assert.ok(["breakthrough","turnover"].includes(phase.status));
+        stats.decoys++;decoys++;
+        if(phase.status==="breakthrough")stats.decoySuccess++;else stats.decoyLoss++;
+      }
+    }
+    if(ret){
+      assert.equal(version,7);
+      assert.equal(ret.extraRandomDraws,0);
+      assert.equal(ret.scoring,"existing_retention_only");
+      assert.ok(ret.baseline.every(o=>!o.available));
+      assert.equal(s.selectedChoice,"shield_and_recycle");
+      assert.equal(ret.receiverId,m.receiverId);
+      assert.ok(["DM","CM"].includes(actors.get(ret.receiverId).position));
+      assert.ok(actors.get(m.forwardId).sourcedHoldUpSkills?.includes("hold_up_play"));
+      assert.ok(["retained","turnover"].includes(phase.status));
+      assert.equal(phase.xgDeltaFor,0);
+      if(phase.status==="retained"){
+        assert.equal(phase.xgDeltaAgainst,0);
+        assert.equal(phase.side,null);
+        stats.recycleSuccess++;
+      }else stats.recycleLoss++;
+      stats.dynamicRecycle++;recycles++;
+    }else if(m.choice==="shield_and_recycle")stats.ordinaryRetention++;
+    if((c?.action==="wide_decoy_and_central_release"||ret)&&stats.examples.length<8)
+      stats.examples.push({clubId,targetId,formation,clock,segment:p.segment,action:c?.action??"dynamic_recycle",status:phase.status,
+        forwardId:m.forwardId,receiverId:m.receiverId});
+  }
+  if(active){stats.activeMatches++;add(stats.byClock,String(clock));add(stats.byFormation,formation);add(stats.byOpponent,targetId);}
+  if(decoys)stats.decoyMatches++;
+  if(recycles)stats.recycleMatches++;
+}
 const pilotPlan=runtimePlans.find(p=>p.id==="patient_build_up");
 assert.ok(pilotPlan);
 for(const f of runtimeFormations)for(const club of topClubs){
@@ -1218,6 +1322,17 @@ for(const f of runtimeFormations)for(const club of topClubs){
       if(counters){leagueSupportPilot.counterMatches++;leagueSupportPilot.counterPeriods+=counters;
         add(leagueSupportPilot.byClock,String(clock));add(leagueSupportPilot.byOpponent,targetId);
         add(leagueSupportPilot.byFormation,f.id);}
+      // Both versions get the identical catalogue XI, fixture, clock and seed.
+      // Every result, including an unsupported legacy fallback, is counted.
+      for(const version of [6,7]){
+        const trial={...session,causalLeagueReactionPilotVersion:version};
+        const match=namedFullMatch(trial,clock,seed,false);
+        const restored=namedFullMatch(trial,clock,seed,true);
+        assert.deepEqual(JSON.parse(JSON.stringify(match)),JSON.parse(JSON.stringify(restored)));
+        const stats=leagueDecisionPilot[version];
+        stats.fullMatches++;stats.restorePairs++;
+        auditLeagueDecisions(match,stats,version,session,clock,f.id,targetId,club.id);
+      }
 
     }
   }
@@ -1249,3 +1364,25 @@ assert.ok(leagueSupportPilot.counterMatches>0&&leagueSupportPilot.counterPeriods
 assert.equal(leagueSupportPilot.counterPeriods,leagueSupportPilot.selectedWide);
 assert.equal(leagueSupportPilot.counterPeriods,leagueSupportPilot.successful+leagueSupportPilot.failed);
 console.log("LEAGUE_REACTION_SUPPORT_PILOT "+JSON.stringify(leagueSupportPilot));
+
+for(const version of [6,7]){
+  const stats=leagueDecisionPilot[version];
+  assert.equal(stats.fullMatches,leagueReactionPilot.fullMatches);
+  assert.equal(stats.fullMatches,stats.restorePairs);
+  assert.ok(stats.activePeriods>0&&stats.shortCounters>0&&stats.shortAnticipated>0,
+    "Both second-order pilots must actually reach anticipation in full matches");
+  assert.ok(stats.byClock["1"]>0&&stats.byClock["2"]>0);
+  assert.equal(stats.decoys,stats.decoySuccess+stats.decoyLoss);
+  assert.equal(stats.dynamicRecycle,stats.recycleSuccess+stats.recycleLoss);
+  assert.ok(stats.unsupportedBreakthrough<=stats.unsupported);
+  if(version===6)assert.equal(stats.dynamicRecycle,0);
+  // Report real coverage gaps instead of inventing a shielding attribute.
+  // Production activation requires positive coverage of both new actions.
+  console.log("LEAGUE_REACTION_DECISION_PILOT_V"+version+" "+JSON.stringify(stats));
+}
+console.log("LEAGUE_REACTION_DECISION_RELEASE_GATE "+JSON.stringify({
+  decoyCovered:leagueDecisionPilot[6].decoys>0&&leagueDecisionPilot[7].decoys>0,
+  dynamicRecycleCovered:leagueDecisionPilot[7].dynamicRecycle>0,
+  unsupportedBreakthroughs:leagueDecisionPilot[7].unsupportedBreakthrough,
+  productionActivation:false
+}));
