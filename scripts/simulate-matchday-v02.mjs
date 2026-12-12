@@ -1222,7 +1222,8 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     shotAccess:"open",lobAccess:"closed",roundAccess:"closed",passAccess:"closed",retentionAccess:"closed",
     actorPlayerId:"bh7",supportPlayerId:null,defenderPlayerId:null};
   const option=(receiverId,at,patch={})=>({receiverId,lane:"open",knownLane:"open",offside:"clear",
-    releaseSeconds:at+1,flightSeconds:1,receiverReadySeconds:at+2,defenderArrivalSeconds:at+3,...patch});
+    releaseSeconds:at+1,flightSeconds:1,receiverReadySeconds:at+2,defenderArrivalSeconds:at+3,
+    defenderContact:"controlled",...patch});
   const pass=(at,carrierId,receiver,support,patch={})=>({kind:"pass",atSeconds:at,carrierId,pressureSeconds:at+2,
     forward:option(receiver,at),support:option(support,at),...patch});
   const a=pass(4,"bh5","bh4","bh2");
@@ -1273,13 +1274,56 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     const unknown=execute([{...a,forward:option("bh4",4,{receiverReadySeconds:7})}]);
     assert.equal(unknown.tacticalPhase.evidence.localBallEpisode.terminal.control,"loose");
     const regain=execute([a,{...b,forward:option("bh7",6,{defenderArrivalSeconds:7.5})},
-      {kind:"regain",atSeconds:7.5,recovererId:"bh3",arrivalSeconds:8.5,opponentReleaseSeconds:9.5},
+      {kind:"regain",atSeconds:7.5,recovererId:"bh3",arrivalSeconds:8.5,opponentReleaseSeconds:9.5,recoveryContact:"controlled"},
       pass(8.5,"bh3","bh7","bh2"),{...shot,atSeconds:10.5,contactSeconds:11.5}]);
     assert.equal(regain.tacticalPhase.evidence.localBallEpisode.stop,"shot");
     assert.equal(regain.dedicatedShotXg.for,.33);
     assert.equal(execute([a,{...b,atSeconds:12},shot]).tacticalPhase.evidence.localBallEpisode.stop,"unresolved_time_gap");
     assert.equal(execute([a,b,{...shot,duel:{...duel,defenderPressure:"blocking"}}]).dedicatedShotXg.for,0);
     assert.equal(execute([a,b,shot],{continuation:{...continuation,nextOffside:"offside"}}).dedicatedShotXg.for,0);
+    // The same conditional policy must branch on the actual receipt or
+    // defensive contact, not replay a preselected attacking route.
+    const scan=(carrierId,lane,state,seconds)=>({kind:"scan",actorId:carrierId,recipientId:carrierId,lane,state,seconds});
+    const signal=(actorId,carrierId,lane,state,seconds)=>({kind:"signal",actorId,recipientId:carrierId,lane,state,seconds});
+    const window=(cue,events,orientation="forward")=>({...cue,control:"for",
+      decisionSeconds:cue.atSeconds+.5,orientation,information:{version:1,events}});
+    const first=window(a,[scan("bh5","forward","open",4),signal("bh2","bh5","support","open",4)]);
+    const follow=window(b,[scan("bh4","forward","open",6),scan("bh4","support","covered",6)]);
+    const alternate=window(pass(6,"bh2","bh7","bh3"),[scan("bh2","forward","open",6),scan("bh2","support","open",6)]);
+    const regainWindow={kind:"regain",control:"against",atSeconds:7.5,recovererId:"bh3",
+      arrivalSeconds:8.5,opponentReleaseSeconds:9.5,recoveryContact:"controlled"};
+    const recoveryPass=window(pass(8.5,"bh3","bh7","bh2"),[scan("bh3","forward","open",8.5),scan("bh3","support","open",8.5)]);
+    const end={...shot,control:"for"};
+    const recoveryFinish={...end,atSeconds:10.5,contactSeconds:11.5};
+    const windows=[first,follow,alternate,regainWindow,recoveryPass,end,recoveryFinish];
+    const policyRun=(w)=>advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:2,basis:"authored_scenario",evidence:"supported",endSeconds:20,decisionWindows:w}}})).timeline[3];
+    const get=p=>p.tacticalPhase.evidence.localBallEpisode;
+    const direct=policyRun(windows);
+    assert.equal(direct.dedicatedShotXg.for,.33);
+    assert.deepEqual(get(direct).actions.slice(0,2).map(x=>x.after.playerId),["bh4","bh7"]);
+    const back=policyRun([{...first,orientation:"backwards"},...windows.slice(1)]);
+    assert.deepEqual(get(back).actions.slice(0,2).map(x=>x.after.playerId),["bh2","bh7"]);
+    assert.equal(back.dedicatedShotXg.for,.33);
+    const late=policyRun([{...first,information:{version:1,events:[scan("bh5","forward","open",4.5),
+      signal("bh2","bh5","support","open",4)]}},...windows.slice(1)]);
+    assert.equal(get(late).actions[0].route,"support");
+    const conflict=policyRun([{...first,information:{version:1,events:[...first.information.events,
+      signal("bh4","bh5","forward","covered",4)]}},...windows.slice(1)]);
+    assert.equal(get(conflict).actions[0].information.lanes.forward.conflict,true);
+    assert.equal(get(conflict).actions[0].route,"support");
+    const wrong=policyRun([{...first,information:{version:1,events:[signal("bh6","bh5","forward","open",4)]}},...windows.slice(1)]);
+    assert.equal(get(wrong).stop,"no_known_pass_window");
+    assert.equal(wrong.dedicatedShotXg.for,0);
+    const loss={...follow,forward:{...follow.forward,defenderArrivalSeconds:7.5}};
+    const recovered=policyRun([first,loss,...windows.slice(2)]);
+    assert.deepEqual(get(recovered).actions.map(x=>x.after.seconds),[6,7.5,8.5,10.5,11.5]);
+    assert.equal(recovered.dedicatedShotXg.for,.33);
+    const deflect=policyRun([first,{...loss,forward:{...loss.forward,defenderContact:"deflected"}},...windows.slice(2)]);
+    assert.equal(get(deflect).terminal.control,"loose");assert.equal(deflect.dedicatedShotXg.for,0);
+    const uncertain=policyRun([first,loss,alternate,{...regainWindow,recoveryContact:"unknown"},...windows.slice(4)]);
+    assert.equal(get(uncertain).terminal.control,"unknown");assert.equal(uncertain.dedicatedShotXg.for,0);
+    assert.equal(get(policyRun([...windows,first])).stop,"ambiguous_decision");
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;

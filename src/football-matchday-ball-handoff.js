@@ -1,5 +1,6 @@
 import {currentScheduledMatchEvent} from "./football-match-clock-events.js";
 import {resolveFinishingActionPhase} from "./football-matchday-finishing-duel.js";
+import {resolveTimedLaneInformation} from "./football-matchday-tactical-possession.js";
 
 // A five-minute bucket is an accounting interval, never a ball trajectory.
 // All local times below are seconds from ONE explicitly authored source
@@ -30,67 +31,96 @@ function seed(source,c,xi){
       return states("for",source.evidence.defenderPlayerId,k.controlAt);
     // Existing keeper model does not contain flight/receipt time for an
     // outlet. Do not infer that a receiver controls it at the release time.
-    if(k?.nextState==="own_outlet_control"&&fit(xi,k.outletId)&&time(c.openPlayEpisode?.outletReceiptSeconds)&&
-      c.openPlayEpisode.outletReceiptSeconds>k.releaseSeconds)
-      return states("for",k.outletId,c.openPlayEpisode.outletReceiptSeconds);
+    const outlet=c.openPlayEpisode?.outletReceipt;
+    if(k?.nextState==="own_outlet_control"&&fit(xi,k.outletId)&&outlet?.receiverId===k.outletId&&
+      [outlet.receiptSeconds,outlet.receiverReadySeconds,outlet.defenderArrivalSeconds].every(time)&&
+      outlet.receiptSeconds>k.releaseSeconds&&outlet.receiverReadySeconds<=outlet.receiptSeconds&&
+      outlet.defenderArrivalSeconds>outlet.receiptSeconds&&outlet.contact==="controlled")
+      return states("for",k.outletId,outlet.receiptSeconds);
   }
   return null;
 }
-function passOption(p,state,xi,pressure,end){
+function passOption(p,state,xi,pressure,end,knowledge=null,decision=state.seconds){
   if(!p||!fit(xi,p.receiverId)||p.receiverId===state.playerId||
     !["open","covered","unknown"].includes(p.lane)||!["open","covered","unknown"].includes(p.knownLane)||
     !["clear","offside","unknown"].includes(p.offside)||
+    !["controlled","deflected","unknown"].includes(p.defenderContact)||
     ![p.releaseSeconds,p.flightSeconds,p.receiverReadySeconds,p.defenderArrivalSeconds].every(time)||
-    p.releaseSeconds<state.seconds||p.flightSeconds<=0)return null;
+    p.releaseSeconds<decision||p.flightSeconds<=0)return null;
   const arrival=p.releaseSeconds+p.flightSeconds;
   if(arrival>end||p.defenderArrivalSeconds<state.seconds)return null;
-  return {...p,arrival,available:p.knownLane==="open"&&p.offside==="clear"&&p.releaseSeconds<pressure};
+  const knownLane=knowledge??p.knownLane;
+  return {...p,knownLane,arrival,available:knownLane==="open"&&p.offside==="clear"&&p.releaseSeconds<pressure};
 }
 export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
   if(session?.matchClockVersion!==2||session.fineClockSpecialistsVersion!==1||!source)return null;
   const scheduled=currentScheduledMatchEvent(session);
   if(!scheduled||scheduled.authoredPeriod!==source.evidence?.period||scheduled.event?.id!==source.evidence.eventId)return null;
   const c=scheduled.event.restartScenario||scheduled.event.finishingScenario,q=c?.openPlayEpisode,xi=session.lineupSnapshot;
-  if(q?.version!==1||q.basis!=="authored_scenario"||q.evidence!=="supported"||
-    !time(q.endSeconds)||q.endSeconds===0||!Array.isArray(q.actions)||q.actions.length<1||q.actions.length>12||
+  const policy=q?.version===2,windows=policy?q.decisionWindows:q?.actions;
+  if(![1,2].includes(q?.version)||q.basis!=="authored_scenario"||q.evidence!=="supported"||
+    !time(q.endSeconds)||q.endSeconds===0||!Array.isArray(windows)||windows.length<1||windows.length>(policy?36:12)||
     !Array.isArray(xi)||xi.length!==11||new Set(xi.map(p=>p?.playerId)).size!==11)return null;
   let state=seed(source,c,xi);
   if(!state||state.seconds>=q.endSeconds)return null;
   const initial={...state},actions=[];
   let finish=null,stop="actions_exhausted";
-  for(const a of q.actions){
-    // No jump across an unmodelled interval: the next decision must
-    // start when the preceding receipt/duel actually ends.
+  for(let i=0;i<12;i++){
+    // V2 windows are conditional alternatives, not a predetermined chain.
+    // Only a unique cue for the actual state at the actual instant may act.
+    // Different receipt/defence outcomes can activate different windows.
+    if(!policy&&i>=windows.length)break;
+    const matches=policy?windows.filter(w=>w?.atSeconds===state.seconds&&w.control===state.control&&
+      (state.control!=="for"||w.carrierId===state.playerId)):[windows[i]];
+    if(policy&&matches.length!==1){stop=matches.length?"ambiguous_decision":"no_current_decision";break;}
+    const a=matches[0];
     if(a?.atSeconds!==state.seconds||state.seconds>=q.endSeconds){stop="unresolved_time_gap";break;}
     const before={...state};
     if(a.kind==="regain"&&["against","loose"].includes(state.control)){
-      if(!fit(xi,a.recovererId)||![a.arrivalSeconds,a.opponentReleaseSeconds].every(time)||
+      if(!fit(xi,a.recovererId)||!["controlled","deflected","unknown"].includes(a.recoveryContact)||
+        ![a.arrivalSeconds,a.opponentReleaseSeconds].every(time)||
         Math.min(a.arrivalSeconds,a.opponentReleaseSeconds)<=state.seconds||
         Math.max(a.arrivalSeconds,a.opponentReleaseSeconds)>q.endSeconds){stop="invalid_regain";break;}
       const at=Math.min(a.arrivalSeconds,a.opponentReleaseSeconds);
-      state=a.arrivalSeconds<a.opponentReleaseSeconds?states("for",a.recovererId,at):
-        a.arrivalSeconds===a.opponentReleaseSeconds?states("loose",null,at):states("against",null,at);
-      actions.push({kind:"regain",before,after:{...state},arrivalSeconds:a.arrivalSeconds,opponentReleaseSeconds:a.opponentReleaseSeconds});
+      state=a.arrivalSeconds<a.opponentReleaseSeconds&&a.recoveryContact==="controlled"?states("for",a.recovererId,at):
+        a.arrivalSeconds===a.opponentReleaseSeconds||
+        (a.arrivalSeconds<a.opponentReleaseSeconds&&a.recoveryContact==="deflected")?states("loose",null,at):states("unknown",null,at);
+      actions.push({kind:"regain",before,after:{...state},arrivalSeconds:a.arrivalSeconds,
+        opponentReleaseSeconds:a.opponentReleaseSeconds,recoveryContact:a.recoveryContact});
       continue;
     }
     if(state.control!=="for"||a.carrierId!==state.playerId){stop="no_confirmed_carrier";break;}
     if(a.kind==="pass"){
       if(!time(a.pressureSeconds)||a.pressureSeconds<state.seconds){stop="invalid_pressure";break;}
-      const forward=passOption(a.forward,state,xi,a.pressureSeconds,q.endSeconds),
-        support=passOption(a.support,state,xi,a.pressureSeconds,q.endSeconds);
+      let information=null,decision=state.seconds;
+      if(policy){
+        decision=a.decisionSeconds;
+        if(!time(decision)||decision<state.seconds||decision>=a.pressureSeconds||
+          !["forward","sideways","backwards"].includes(a.orientation)){
+          stop="invalid_orientation_or_decision";break;
+        }
+        information=resolveTimedLaneInformation(a.information,{carrierId:state.playerId,
+          recipientByLane:{forward:a.forward?.receiverId,support:a.support?.receiverId},decisionSeconds:decision,maxSeconds:45});
+        if(!information){stop="invalid_information";break;}
+      }
+      const forward=passOption(a.forward,state,xi,a.pressureSeconds,q.endSeconds,information?.lanes.forward.state,decision),
+        support=passOption(a.support,state,xi,a.pressureSeconds,q.endSeconds,information?.lanes.support.state,decision);
       if(!forward||!support||forward.receiverId===support.receiverId){stop="invalid_options";break;}
-      const chosen=forward.available?forward:support.available?support:null;
+      const chosen=forward.available&&(!policy||a.orientation!=="backwards")?forward:support.available?support:null;
       if(!chosen){stop="no_known_pass_window";break;}
       // Once released, no retry of the support alternative. Receiver
       // must actually be ready at arrival and win the defensive race.
       const opponent=chosen.defenderArrivalSeconds;
       const received=chosen.lane==="open"&&chosen.receiverReadySeconds<=chosen.arrival&&opponent>chosen.arrival;
-      const intercepted=chosen.lane==="covered"||opponent<chosen.arrival;
+      const defensiveContact=chosen.lane==="covered"||opponent<chosen.arrival;
+      const contactAt=Math.max(chosen.releaseSeconds,Math.min(opponent,chosen.arrival));
       state=received?states("for",chosen.receiverId,chosen.arrival):
-        intercepted?states("against",null,Math.max(chosen.releaseSeconds,Math.min(opponent,chosen.arrival))):
-        states("loose",null,chosen.arrival);
+        defensiveContact?states(chosen.defenderContact==="controlled"?"against":
+          chosen.defenderContact==="deflected"?"loose":"unknown",null,contactAt):
+        states(chosen.lane==="unknown"?"unknown":"loose",null,chosen.arrival);
       actions.push({kind:"pass",route:chosen===forward?"forward":"support",before,options:[forward,support],
-        after:{...state},result:received?"received":intercepted?"intercepted":"contested"});
+        ...(information?{decisionSeconds:decision,orientation:a.orientation,information}:{}),
+        after:{...state},result:received?"received":state.control==="against"?"intercepted":state.control==="loose"?"contested":"unresolved"});
       continue;
     }
     if(a.kind==="retain"){
@@ -114,7 +144,7 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
     }
     stop="unsupported_action";break;
   }
-  return {basis:"authored_local_episode_seconds_not_tracking",segment:session.timeline.length,
+  return {basis:"authored_local_episode_seconds_not_tracking",...(policy?{policyVersion:2}:{}),segment:session.timeline.length,
     sourceEventId:scheduled.event.id,initial,actions,terminal:state,stop,finish,
     durationSeconds:state.seconds,randomDraws:finish?.evidence.randomDraws||0,
     // Stored only as history. No outgoing state at the next clock bucket.
