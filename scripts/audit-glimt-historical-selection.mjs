@@ -130,7 +130,13 @@ const qualityRows=corrected.map(p=>{
     return {role:r.id,fit,baseline,delta:fit===null||baseline===null?null:fit-baseline};
   }).filter(r=>r.fit!==null).sort((a,b)=>b.fit-a.fit||a.role.localeCompare(b.role));
   const sources=explicit.get(p.id)||[];
-  const citedTokens=new Set(sources.flatMap(r=>r.strengths||[]));
+  const reviewedEvidence=review.players.find(r=>r.playerId===p.id)?.strengthReview;
+  const verifiedExisting=reviewedEvidence?.status==="existing_strength_evidence"?reviewedEvidence.strengths:[];
+  if(verifiedExisting.length){
+    assert.ok(reviewedEvidence.sources.length&&reviewedEvidence.sources.every(u=>u.startsWith("https://")));
+    assert.ok(verifiedExisting.every(k=>effective.strengths.includes(k)),p.id+": reviewed evidence must match existing strengths");
+  }
+  const citedTokens=new Set([...sources.flatMap(r=>r.strengths||[]),...verifiedExisting]);
   const effectiveStrengths=effective.strengths||[];
   const supported=effectiveStrengths.filter(k=>citedTokens.has(k));
   return {id:p.id,name:p.name,positions:[...pos],classHeight:p.classHeight,registeredStrengths:effectiveStrengths.length,explicitClaimStrengths:supported.length,rawOrOtherSourceStrengths:effectiveStrengths.filter(k=>!citedTokens.has(k)),evidenceStatus:supported.length?"explicit_claim":effectiveStrengths.length?"registered_untraced_in_overlays":"no_individual_strengths",provenanceCounts:Object.values(profile.provenance).reduce((acc,k)=>(acc[k]=(acc[k]||0)+1,acc),{}),topRoles:roleScores.slice(0,3),largestRoleLift:Math.max(0,...roleScores.map(r=>r.delta||0))};
@@ -208,3 +214,16 @@ if(writeMoe && changed.length){
   assert.equal(fs.readFileSync(moePath,"utf8"),originalText);
 }
 console.log("HISTORICAL_MOE_MIGRATION "+JSON.stringify({mode:writeMoe?"write":"preview",changed,players:rawData.players.length,unrelatedEffectiveProfilesUnchanged:rawData.players.length-1,repeatChanges:0,classHeight:rawMoe.classHeight,paceBefore:beforeIndex.profiles[rawMoe.id].values.pace,paceAfter:afterIndex.profiles[rawMoe.id].values.pace}));
+
+// Test additional career evidence without silently materializing it.
+const bentReview=review.players.find(r=>r.playerId==="bent_inge_johnsen");
+const bent=effectiveById.get(bentReview.playerId);
+assert.ok(bent&&ids.has(bent.id)&&bentReview.strengthReview.status==="pending_affiliation_validation");
+assert.deepEqual(bentReview.strengthReview.strengths,["strength","game_reading"]);
+const bentBefore=baselineEngine.derivePlayerAttributes(bent,{catalogue,roles,scaling});
+const bentCandidate={...bent,strengths:[...new Set([...bent.strengths,...bentReview.strengthReview.strengths])]};
+const bentAfter=baselineEngine.derivePlayerAttributes(bentCandidate,{catalogue,roles,scaling});
+for(const k of bentReview.strengthReview.strengths)assert.equal(bentAfter.provenance[k],"belagt");
+assert.equal(bentCandidate.classHeight,bent.classHeight);
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_BENT_PREVIEW "+JSON.stringify({id:bent.id,classHeight:bent.classHeight,careerContext:"Rosenborg 1998",skills:bentReview.strengthReview.strengths.map(k=>({key:k,before:bentBefore.values[k],after:bentAfter.values[k],provenance:bentAfter.provenance[k]})),canonicalDataUnchanged:true}));
