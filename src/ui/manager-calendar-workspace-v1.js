@@ -307,6 +307,7 @@ function ensureSection() {
         <span>Neste kamp</span><strong id="managerCalendarMatch">Ingen terminfestet kamp</strong>
       </div>
       <ol id="managerCalendarDays" class="manager-calendar-days" role="tablist" aria-label="Mandag til søndag"></ol>
+      <div class="manager-calendar-office-workspace">
       <section class="manager-calendar-workday" aria-labelledby="managerCalendarSelectedDay">
         <header class="manager-calendar-workday-head">
           <div><p class="eyebrow">Arbeidsdagen</p><h3 id="managerCalendarSelectedDay">Mandag</h3></div>
@@ -314,6 +315,16 @@ function ensureSection() {
         </header>
         <ol id="managerCalendarTimeline" class="manager-calendar-timeline" aria-label="Dagens hendelser"></ol>
       </section>
+      <aside class="manager-calendar-day-mail" aria-labelledby="managerCalendarDayMailTitle">
+        <header class="manager-calendar-day-mail-head">
+          <div><p class="eyebrow">Klubbkommunikasjon</p><h3 id="managerCalendarDayMailTitle">Dagens meldinger</h3></div>
+          <span id="managerCalendarDayMailCount"></span>
+        </header>
+        <ol id="managerCalendarDayMailList" class="manager-calendar-day-mail-list" aria-label="Meldinger på valgt dag"></ol>
+        <p id="managerCalendarDayMailEmpty" class="manager-calendar-day-mail-empty" hidden>Ingen meldinger registrert på denne dagen.</p>
+        <button type="button" id="managerCalendarOpenInbox" class="manager-calendar-open-inbox">Åpne hele innboksen</button>
+      </aside>
+      </div>
       <footer class="manager-calendar-rule">
         <div class="manager-calendar-rule-copy"><strong>Klubben snakker gjennom arbeidsdagen.</strong><span>Mailene forklarer eksisterende kamp-, trenings- og klubbstate. De gir ingen ny score eller skjult bonus.</span></div>
         <button type="button" class="manager-calendar-advance-phase" id="managerCalendarAdvancePhase" hidden>Avslutt dagen · gå videre</button>
@@ -330,6 +341,7 @@ function ensureSection() {
       </aside>
     </div>`;
   document.getElementById("app")?.append(section);
+  section.querySelector("#managerCalendarOpenInbox")?.addEventListener("click", () => activateTarget("inbox"));
   section.querySelectorAll("[data-calendar-drawer-close]").forEach((button) => button.addEventListener("click", closeInboxDrawer));
   section.querySelector("#managerCalendarAdvancePhase")?.addEventListener("click", () => {
     const model = lastCalendarModel;
@@ -506,6 +518,46 @@ function renderTimeline(section, day) {
   timeline.replaceChildren(fragment);
 }
 
+// A second presentation of the existing calendar communication events.
+ // No new message generation, read store or progression state is introduced.
+function renderDayMail(section, day) {
+  const list = section.querySelector("#managerCalendarDayMailList");
+  if (!list) return;
+  const messages = day.events.filter(entry => entry.kind === "message");
+  const unread = messages.filter(entry => entry.message && !entry.message.isRead).length;
+  syncText(section.querySelector("#managerCalendarDayMailTitle"), day.isCurrent ? "Dagens meldinger" : `Meldinger · ${day.day}`);
+  syncText(section.querySelector("#managerCalendarDayMailCount"), `${unread} ulest · ${messages.length} totalt`);
+  section.querySelector("#managerCalendarDayMailEmpty").hidden = messages.length > 0;
+  const fragment = document.createDocumentFragment();
+  for (const entry of messages) {
+    const item = node("li", "manager-calendar-day-mail-row");
+    const button = node("button", "manager-calendar-day-mail-button");
+    button.type = "button";
+    button.dataset.mailEventId = entry.id;
+    button.dataset.read = String(Boolean(entry.message?.isRead));
+    const sender = node("span", "manager-calendar-day-mail-sender", entry.message?.sender?.name || entry.owner);
+    const subject = node("strong", "manager-calendar-day-mail-subject", entry.title);
+    const meta = node("span", "manager-calendar-day-mail-meta", [entry.time, ({decision:"Beslutning", advice:"Råd", info:"Informasjon"})[entry.message?.category]].filter(Boolean).join(" · "));
+    button.append(sender, subject, meta);
+    button.addEventListener("click", () => openInboxDrawer(entry, button));
+    item.append(button);
+    fragment.append(item);
+  }
+  list.replaceChildren(fragment);
+}
+
+function syncDayMailReadState(section) {
+  const buttons = [...section.querySelectorAll("[data-mail-event-id]")];
+  let unread = 0;
+  for (const button of buttons) {
+    const message = getClubCommunicationMessage(communicationTimeline, button.dataset.mailEventId);
+    if (!message) continue;
+    button.dataset.read = String(Boolean(message.isRead));
+    if (!message.isRead) unread += 1;
+  }
+  syncText(section.querySelector("#managerCalendarDayMailCount"), `${unread} ulest · ${buttons.length} totalt`);
+}
+
 function initials(value) {
   return String(value || "K")
     .split(/\s+/)
@@ -650,6 +702,7 @@ function openInboxDrawer(entry, trigger) {
   renderMailMessage(body, message);
   drawer.hidden = false;
   dispatchCommunicationRead(message);
+  syncDayMailReadState(section);
   syncCalendarLocation();
   drawer.querySelector(".manager-calendar-drawer-close")?.focus();
 }
@@ -778,7 +831,9 @@ function renderCalendar() {
     }
   }
   renderDayRail(section, model);
-  renderTimeline(section, model.days.find((day) => day.dayIndex === selectedDayIndex) || model.currentDay);
+  const selectedDay = model.days.find((day) => day.dayIndex === selectedDayIndex) || model.currentDay;
+  renderTimeline(section, selectedDay);
+  renderDayMail(section, selectedDay);
   refreshOpenMail(section);
   renderCalendarFooter(model);
 }
