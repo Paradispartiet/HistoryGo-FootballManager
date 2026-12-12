@@ -1,4 +1,4 @@
-import { discardInvalidIndividualMarking } from "./football-individual-marking.js";
+import { discardInvalidIndividualMarking, summarizeIndividualMarkingReview, individualMarkingPeriodAudit, summarizeIndividualMarkingInstructions } from "./football-individual-marking.js";
 export { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions } from "./football-individual-marking.js";
 import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { buildMatchClockSchedule, nextMatchClockBlock } from "./football-match-clock-schedule.js";
@@ -573,6 +573,8 @@ export function createMatchReport(matchResult) {
     keyFactors: asArray(matchResult.keyFactors),
     analysis: [...asArray(matchResult.analysis), ...phaseResponsibilityReview],
     phaseResponsibilityReview,
+    individualMarkingReview: summarizeIndividualMarkingReview(matchResult),
+    individualMarkingInstructions: summarizeIndividualMarkingInstructions(matchResult),
     // Kampdag v0.2-felter (tomme/null for v1-resultater — rent additivt).
     opponentStyle: opponent.style || "",
     // Historical Opponent Archetypes v1: historisk arketyp-kontekst (null for
@@ -2066,6 +2068,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     // Only new matches can resolve a sourced opponent off-ball run pattern.
     causalOpponentRunVersion: 1,
     causalRunMarkingSystemVersion: 1,
+    causalNamedMarkingHoldingMidfielderVersion: 1,
     causalDynamicDefensiveLineVersion: 1,
     // New matches can resolve a sourced switch-to-cross attack pattern.
     causalOpponentSwitchCrossVersion: 1,
@@ -2978,6 +2981,7 @@ export function advanceMatchClock(session) {
       ...asArray(session.timeline),
       {
         segment: played,
+        ...individualMarkingPeriodAudit(session),
         minute: finePeriod?.range.to ?? segmentMinute(played, totalSegments),
         range,
         goalsFor,
