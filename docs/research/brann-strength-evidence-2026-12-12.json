@@ -1,0 +1,221 @@
+{
+  "schema": "hgfm.brann.qualitative-strength-review.v1",
+  "reviewedOn": "2026-12-12",
+  "scope": "Source review of the 20 existing strength hypotheses. Qualitative evidence, including self-description, is not an objective rating. Preview only; no production approval. No canonical writes.",
+  "counts": {
+    "source_supported_for_preview": 12,
+    "historical_pending": 1,
+    "insufficient_for_now": 7
+  },
+  "records": [
+    {
+      "id": "simen_vidtun_nilsen",
+      "source": "https://www.brann.no/nyheter/ny-keeper-klar-for-brann-",
+      "sourceKind": "self_description",
+      "summary": "Keeper describes field work as his distinctive quality and ball skills with feet. Distribution is a cautious translation of ball skills, not verified passing accuracy.",
+      "claims": [
+        {
+          "token": "command_of_area",
+          "status": "source_supported_for_preview"
+        },
+        {
+          "token": "distribution",
+          "status": "source_supported_for_preview"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "tom_bramel",
+      "source": "https://www.brann.no/nyheter/nederlandsk-keeper-klar-for-brann",
+      "sourceKind": "self_description",
+      "summary": "Keeper describes stable performance, line saves and play with feet. Distribution is a gameplay mapping, not measured passing.",
+      "claims": [
+        {
+          "token": "shot_stopping",
+          "status": "source_supported_for_preview"
+        },
+        {
+          "token": "distribution",
+          "status": "source_supported_for_preview"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "hakon_melas_hellesoy",
+      "source": "https://www.brann.no/lag/hakon-melas-hellesoy",
+      "sourceKind": "no_proposals",
+      "summary": "No individual strength hypotheses to review.",
+      "claims": [],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "nana_kwame_boakye",
+      "source": "https://www.brann.no/nyheter/na-er-overgangen-bekreftet",
+      "sourceKind": "insufficient",
+      "summary": "Transfer announcement establishes central defense and senior experience, not pace, strength or duel superiority.",
+      "claims": [
+        {
+          "token": "pace",
+          "status": "insufficient_for_now"
+        },
+        {
+          "token": "strength",
+          "status": "insufficient_for_now"
+        },
+        {
+          "token": "duels",
+          "status": "insufficient_for_now"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "jonas_torsvik",
+      "source": "https://www.brann.no/nyheter/har-skrevet-ny-kontrakt-ut-2029",
+      "sourceKind": "insufficient",
+      "summary": "Contract article establishes left-back position and progression, not work rate, game reading or composure.",
+      "claims": [
+        {
+          "token": "work_rate",
+          "status": "insufficient_for_now"
+        },
+        {
+          "token": "game_reading",
+          "status": "insufficient_for_now"
+        },
+        {
+          "token": "composure",
+          "status": "insufficient_for_now"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "neraysho_kasanwirjo",
+      "source": "https://www.brann.no/nyheter/nederlandsk-forsvarsspiller-klar-for-brann",
+      "sourceKind": "self_description",
+      "summary": "Player describes himself as powerful and hard-working. No numerical strength measurement.",
+      "claims": [
+        {
+          "token": "strength",
+          "status": "source_supported_for_preview"
+        },
+        {
+          "token": "work_rate",
+          "status": "source_supported_for_preview"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "kjartan_mar_kjartansson",
+      "source": "https://www.brann.no/nyheter/islandsk-midtbanespiller-klar-for-brann",
+      "sourceKind": "self_description",
+      "summary": "Player describes physical midfield style and preference for duels; willingness is not proof of duel win rate.",
+      "claims": [
+        {
+          "token": "duels",
+          "status": "source_supported_for_preview"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "jacob_lungi_sorensen",
+      "source": "https://www.brann.no/nyheter/ny-danske-pa-plass",
+      "sourceKind": "self_description",
+      "summary": "Player describes changing match tempo and passing as central to his preferred holding midfield role.",
+      "claims": [
+        {
+          "token": "tempo_control",
+          "status": "source_supported_for_preview"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "eggert_aron_gudmundsson",
+      "source": "https://www.brann.no/nyheter/bekreftet-islending-klar-for-brann",
+      "sourceKind": "self_description",
+      "summary": "Player describes intense, aggressive style and challenges; this does not establish disciplinary tendency.",
+      "claims": [
+        {
+          "token": "aggression",
+          "status": "source_supported_for_preview"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "niklas_jensen_wassberg",
+      "source": "https://www.brann.no/nyheter/niklas-16-har-signert-ny-kontrakt--tas-opp-pa-a-laget",
+      "sourceKind": "historical_coach_description",
+      "summary": "Coach praised running capacity in April 2021; evidence predates current senior profile by several years. Keep pending contemporary corroboration.",
+      "claims": [
+        {
+          "token": "stamina",
+          "status": "historical_pending"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "kristall_mani_ingason",
+      "source": "https://www.brann.no/nyheter/ny-islending-har-signert-for-brann",
+      "sourceKind": "insufficient",
+      "summary": "Goals and assists plus offensive versatility are not a direct chance-creation metric.",
+      "claims": [
+        {
+          "token": "chance_creation",
+          "status": "insufficient_for_now"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "saevar_atli_magnusson",
+      "source": "https://www.brann.no/nyheter/ny-islending-klar-for-brann",
+      "sourceKind": "self_and_club_description",
+      "summary": "Player describes effort for the team and energy; sporting director corroborates energetic style. Teamwork is a qualitative inference, not a measured rating.",
+      "claims": [
+        {
+          "token": "work_rate",
+          "status": "source_supported_for_preview"
+        },
+        {
+          "token": "teamwork",
+          "status": "source_supported_for_preview"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    },
+    {
+      "id": "chinedu_cyprain_ononogbo",
+      "source": "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt",
+      "sourceKind": "self_and_club_description",
+      "summary": "Club describes a fast winger and player reports speed; no exact flank or sprint speed established.",
+      "claims": [
+        {
+          "token": "pace",
+          "status": "source_supported_for_preview"
+        }
+      ],
+      "publicationAllowed": false,
+      "approvedNumericRatings": 0
+    }
+  ]
+}
