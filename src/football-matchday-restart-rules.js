@@ -69,6 +69,51 @@ export function validRestartScenario(c){
   const rule=resolveRestartRule(c);
   return Boolean(rule&&["play_on","award_restart","retake"].includes(rule.status)&&[0,2].includes(c.period));
 }
+// A legal delivery and the subsequent open-play pass are distinct actions.
+// All times and lanes belong to the authored local scenario, not tracking.
+// Only our named active players can be resolved. No shot or extra RNG.
+const finite=v=>typeof v==="number"&&Number.isFinite(v);
+const validTime=v=>finite(v)&&v>=0&&v<=20;
+export function resolveRestartContinuation(c,lineup){
+  const rule=resolveRestartRule(c),q=c?.continuation;
+  if(rule?.status!=="play_on"||c.side!=="for"||
+    q?.version!==1||q.basis!=="authored_scenario"||q.evidence!=="supported"||
+    !Array.isArray(lineup)||lineup.length<7||lineup.length>11||
+    new Set(lineup.map(p=>p?.playerId)).size!==lineup.length||
+    !["short","direct","return"].includes(q.delivery)||
+    !["open","covered"].includes(q.deliveryLane)||!["open","covered"].includes(q.nextLane)||
+    !["clear","offside","unknown"].includes(q.nextOffside)||
+    ![q.deliverySeconds,q.receiverArrivalSeconds,q.firstOpponentArrivalSeconds,q.nextReleaseSeconds,
+      q.nextReceiverArrivalSeconds,q.nextOpponentArrivalSeconds].every(validTime)||
+    q.nextReleaseSeconds<q.deliverySeconds||q.nextOpponentArrivalSeconds<q.nextReleaseSeconds||
+    q.firstOpponentArrivalSeconds<q.deliverySeconds)return null;
+  const actors=[q.takerId,q.receiverId,q.nextReceiverId];
+  if(new Set(actors).size!==3||actors.some(id=>typeof id!=="string"||!id||
+    !lineup.some(p=>p.playerId===id&&p.matchFitKnown===true&&finite(p.matchScore)&&p.matchScore>=0&&p.matchScore<=100)))return null;
+  if(c.kind==="goal_kick"&&q.delivery==="return")return null;
+  if(c.kind==="dropped_ball")return null;
+  // The direct offside exception belongs to the first delivery only.
+  const exempt=["throw_in","goal_kick"].includes(c.kind);
+  if(!["clear","offside","unknown"].includes(q.directOffside))return null;
+  const firstLegal=exempt||q.directOffside==="clear";
+  const receiverTime=Math.max(q.deliverySeconds,q.receiverArrivalSeconds);
+  const first=(!firstLegal)?"unresolved_offside":q.deliveryLane==="covered"?"contested":
+    receiverTime<q.firstOpponentArrivalSeconds?"own_control":
+    receiverTime===q.firstOpponentArrivalSeconds?"contested":"opponent_control";
+  const nextAttempted=first==="own_control"&&q.nextReleaseSeconds>=receiverTime&&q.nextReleaseSeconds<q.firstOpponentArrivalSeconds;
+  const nextArrival=Math.max(q.nextReleaseSeconds,q.nextReceiverArrivalSeconds);
+  const next=!nextAttempted?first:q.nextOffside==="unknown"?"unresolved_offside":
+    q.nextOffside==="offside"?"offside_blocked":q.nextLane==="covered"?"contested":
+    nextArrival<q.nextOpponentArrivalSeconds?"own_control":nextArrival===q.nextOpponentArrivalSeconds?"contested":"opponent_control";
+  return {basis:"authored_restart_continuation_not_tracking",delivery:q.delivery,
+    takerId:q.takerId,receiverId:q.receiverId,nextReceiverId:q.nextReceiverId,
+    directOffsideException:exempt,directOffside:q.directOffside,firstControl:first,
+    firstControlSeconds:first==="own_control"?receiverTime:null,nextAttempted,
+    nextOffside:q.nextOffside,nextState:next,
+    controllingPlayerId:next==="own_control"?(nextAttempted?q.nextReceiverId:q.receiverId):null,
+    ballInPlay:true,extraRandomDraws:0,additionalShot:false};
+}
+
 export function resolveRestartPhase(session){
   if(session?.causalRestartRulesVersion!==1)return null;
   const scheduled=currentScheduledMatchEvent(session);
@@ -79,12 +124,15 @@ export function resolveRestartPhase(session){
   const rule=resolveRestartRule(c);
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;
   if(!planId)return null;
+  const continuation=resolveRestartContinuation(c,session.lineupSnapshot);
   const cause=rule.status==="play_on"?"Igangsettingen er lovlig. Ordinært spill kan fortsette.":
     rule.status==="retake"?"Igangsettingen må tas på nytt.":"Dommeren tildeler en ny igangsetting etter regelbruddet.";
   return {version:6,situation:"restart_rule",planId,route:c.kind,status:rule.status,side:null,
     xgDeltaFor:0,xgDeltaAgainst:0,cause,
     steps:[{action:"Kontroller eksplisitte igangsettingsfakta mot regelutgaven",order:1,result:"completed"},
-      {action:cause,order:2,result:rule.status}],
+      {action:cause,order:2,result:rule.status},
+      ...(continuation?[{action:"Avgjør direkte mottak etter igangsetting",order:3,result:continuation.firstControl},
+        {action:"Avgjør neste ordinære pasning",order:4,result:continuation.nextAttempted?continuation.nextState:"not_attempted"}]:[])],
     evidence:{basis:"authored_restart_rule_case_not_observed",period,eventId:event.id,rule,
-      eventCount:1,randomDraws:0,nextRestartExecuted:false}};
+      ...(continuation?{continuation}:{}),eventCount:1,randomDraws:0,nextRestartExecuted:false}};
 }
