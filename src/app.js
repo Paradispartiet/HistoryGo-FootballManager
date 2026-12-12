@@ -13543,7 +13543,7 @@ function applyIndividualTrainingWeek(completedWeek = Number(state.clubWeekState?
     if (milestones.length) {
       state.teamMerits.inbox = recordStaffTrainingMail(getInboxState(), {
         kind: "training_completed", scope: [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason.managerClubId].join(":"),
-        week: completedWeek, day: 7, milestones
+        season: String(state.leagueSeason.seasonNumber || 1), week: completedWeek, day: 7, milestones
       });
       saveTeamMerits();
     }
