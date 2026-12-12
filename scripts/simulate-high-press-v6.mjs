@@ -2263,3 +2263,37 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(run(mirrored,0).evidence.meetingForward.passSequence.alternateFeed.selectedSlot,"cb1");
   console.log("OK: league V12 alternate initial centre-back, real actor probability, mirror and save parity");
 }
+
+{
+const slots={gk:"gk",cb:"cb1",cb2:"cb2",lb:"lb1",rb:"rb1",dm:"cm2",cm:"cm1",am:"cm3",lw:"lw1",rw:"rw1",st:"st1"};
+const base={...meetingSession,selectedFormationId:"modern_433",causalMeetingForwardDecisionVersion:3,
+causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+causalOpponentFormationGeometryVersion:1,causalLeagueReactionPilotVersion:8,causalLeaguePassSequenceVersion:1,causalLeagueFirstFeedGeometryVersion:1,
+causalLeagueAlternateFeedVersion:1,causalLeagueLinkMovementVersion:1,timeline:[],
+lineupSnapshot:meetingXI.map(p=>({...p,slotId:slots[p.playerId],matchScore:p.playerId==="cb"?90:p.playerId==="cb2"?60:74})),
+opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+const run=(s,roll)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+const phase=run(base,0),m=phase.evidence.meetingForward,s=m.passSequence,e=s.linkMovement;
+assert.ok(e);assert.equal(phase.status,"breakthrough");
+assert.equal(s.fromId,"cb");assert.equal(s.linkId,"st");
+assert.equal(e.previousGeometry.screened,true);assert.equal(e.selectedGeometry.screened,false);
+assert.equal(e.secondPassRequalified,true);
+assert.deepEqual(m.spatialChoice.opponentReaction.scenarioOrigin.geometryConvention.carrier,e.to);
+assert.equal(m.spatialChoice.considered.find(o=>o.choice===m.choice).available,true);
+assert.equal(s.legs[1].toId,m.receiverId);assert.equal(s.alternateFeed,undefined);
+const old=run({...base,causalLeagueLinkMovementVersion:undefined},0);
+assert.equal(old.evidence.meetingForward.passSequence.alternateFeed.selectedPasserId,"cb2");
+assert.ok(phase.probability>old.probability);
+assert.equal(run(base,.99999).status,"turnover");assert.equal(run(base,.99999).xgDeltaFor,0);
+assert.equal(previewHighPressBuildUp(base).passSequence.fromId,"cb");
+assert.equal(previewHighPressBuildUp(base).probability,phase.probability);
+let draws=0;assert.deepEqual(resolveHighPressBuildUp(base,{rng:()=>{draws++;return 0}}),phase);assert.equal(draws,1);
+assert.deepEqual(run(JSON.parse(JSON.stringify(base)),0),phase);
+const mirror={...base,lineupSnapshot:base.lineupSnapshot.map(p=>p.playerId==="cb"?{...p,slotId:"cb2"}:
+p.playerId==="cb2"?{...p,slotId:"cb1"}:p.playerId==="lw"?{...p,position:"RW",slotId:"rw1"}:
+p.playerId==="rw"?{...p,position:"LW",slotId:"lw1"}:p)};
+assert.equal(run(mirror,0).evidence.meetingForward.passSequence.linkMovement.to.x,43);
+const invalid={...base,lineupSnapshot:base.lineupSnapshot.map(p=>p.playerId==="st"?{...p,slotId:"unknown"}:p)};
+assert.equal(run(invalid,0).evidence.meetingForward.passSequence.linkMovement,undefined);
+console.log("OK: league V13 linking-striker movement requalifies both passes and preserves one draw");
+}
