@@ -529,8 +529,28 @@ export function calculateRoleAttributeFit(attributes, role, catalogue) {
 // Alle spillerprofilene i én omgang, klare til å henges på spillerobjektene.
 // Skaleringen bygges av det samme korpuset, så den er alltid målt mot laget
 // spillet faktisk inneholder.
-export function derivePlayerAttributeIndex(players, { catalogue, roles = [] } = {}) {
-  const scaling = buildAttributeScaling(players, { catalogue, roles });
+// A reference scale is opt-in. Persist it with a versioned catalogue release
+// to avoid unrelated ratings moving on incremental player imports. Invalid
+// explicit input is rejected rather than silently recalibrating the world.
+export function validateReferenceAttributeScaling(reference) {
+  const band = reference?.classBand;
+  if (!Number.isFinite(reference?.low) || !Number.isFinite(reference?.high)
+      || reference.high <= reference.low
+      || !Number.isInteger(reference.sampled) || reference.sampled <= 0
+      || !Number.isFinite(band?.low) || !Number.isFinite(band?.high)
+      || band.low <= 0 || band.high < band.low) {
+    throw new RangeError("Invalid reference attribute scaling");
+  }
+  return Object.freeze({
+    low: reference.low, high: reference.high, sampled: reference.sampled,
+    classBand: Object.freeze({ low: band.low, high: band.high })
+  });
+}
+
+export function derivePlayerAttributeIndex(players, { catalogue, roles = [], referenceScaling = null } = {}) {
+  const scaling = referenceScaling === null
+    ? buildAttributeScaling(players, { catalogue, roles })
+    : validateReferenceAttributeScaling(referenceScaling);
   const index = {};
   for (const player of asArray(players)) {
     const profile = derivePlayerAttributes(player, { catalogue, roles, scaling });
