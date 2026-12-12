@@ -521,8 +521,12 @@ function postMatchMessage(context, readIds) {
     preview: `${result ? `${result} er resultatet.` : "Kampen er ferdig."} Nå må vi skille mellom intensjonen og det laget faktisk gjorde.`,
     body: [
       `${result ? `Kampen endte ${result}` : "Kampen er registrert"} mot ${opponent}.`,
-      "Se etter om ukas treningsspørsmål og motstanderhypotese faktisk dukket opp i kampforklaringen.",
-      "Skill mellom intensjonen vår, handlingen spillerne utførte og konsekvensen kampen registrerte. Bare det systemet faktisk viser skal tas videre som læring."
+      lastMatch.outcome === "win"
+        ? "Vi fikk med oss en seier. Jeg anbefaler at vi beholder det som fungerte, men bruker kampanalysen til å finne eventuelle svakheter som resultatet skjuler."
+        : lastMatch.outcome === "loss"
+          ? "Vi fikk ikke resultatet vi ønsket. Jeg anbefaler at vi gjennomgår sjansene begge lag skapte og vurderer om problemet lå i kampplanen eller gjennomføringen."
+          : "Resultatet gir oss et utgangspunkt for neste uke. Jeg anbefaler at vi ser på sjansene og vurderer hvor vi kunne skapt et bedre kampbilde.",
+      "Kampanalysen ligger klar dersom du vil gå gjennom detaljene. Det er ikke nødvendig å svare på denne meldingen."
     ],
     facts: [
       { label: "Motstander", value: opponent },
