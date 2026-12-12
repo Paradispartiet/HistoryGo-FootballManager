@@ -4566,26 +4566,33 @@ const FINE_CLOCK_ORDINARY_ELITE_OPPONENTS=new Set([
   "bodo_glimt","viking","brann","molde","rosenborg","tromso","fredrikstad",
   "valerenga","sarpsborg08","kristiansund","start","aalesund","kfum"
 ]);
+// The final three league profiles have paired ordinary/specialist regression coverage.
+// Only their two explicitly supported opponent set-piece events are admitted.
+const FINE_CLOCK_SET_PIECE_ELITE_OPPONENTS=new Set(["lillestrom","hamkam","sandefjord"]);
+const FINE_CLOCK_LEAGUE_SET_PIECE_EVENTS=new Set(["opp_set_piece_threat","opp_set_piece_second_ball"]);
 function prepareFineClockPilot(session){
   const clockChoice=new URLSearchParams(window.location.search).get("clock");
   const opponent=session?.opponent;
   const existingPilot=session?.autonomousPlanScenario?.basis==="league_home_press_escape" &&
     ["brann","rosenborg"].includes(opponent?.id) && opponent?.homeAway==="home";
-  const expandedPilot=clockChoice==="2" && state.leagueSeason?.tier?.id==="eliteserien" &&
-    FINE_CLOCK_ORDINARY_ELITE_OPPONENTS.has(opponent?.id) &&
+  const explicitElitePilot=clockChoice==="2" && state.leagueSeason?.tier?.id==="eliteserien" &&
     ["home","away"].includes(opponent?.homeAway);
+  const expandedPilot=explicitElitePilot&&FINE_CLOCK_ORDINARY_ELITE_OPPONENTS.has(opponent?.id);
+  const setPiecePilot=explicitElitePilot&&FINE_CLOCK_SET_PIECE_ELITE_OPPONENTS.has(opponent?.id);
   if(session?.matchClockVersion!==undefined || !isLeagueModeActive() ||
-    clockChoice==="1" || !(existingPilot||expandedPilot) ||
+    clockChoice==="1" || !(existingPilot||expandedPilot||setPiecePilot) ||
     session?.phase!=="pre_match" || !["modern_433","4-3-3"].includes(session.formationSnapshot?.id) ||
     !["patient_build_up","direct_second_balls"].includes(session.activePlanSnapshot?.id||session.tacticSnapshot?.id) ||
     session.opponent?.isPlayoff ||
     session.opponent?.isClubProfile!==true || !session.opponent?.matchId ||
     !Array.isArray(session.events) || session.events.length!==3 ||
-    session.events.some(e=>!e||typeof e.id!=="string"||/scenario|opp_set_piece/.test(e.id)) ||
+    session.events.some(e=>!e||typeof e.id!=="string"||/scenario/.test(e.id)||
+      (/opp_set_piece/.test(e.id)&&!(setPiecePilot&&FINE_CLOCK_LEAGUE_SET_PIECE_EVENTS.has(e.id)))) ||
     !Array.isArray(session.lineupSnapshot)||session.lineupSnapshot.length!==11 ||
     new Set(session.lineupSnapshot.map(p=>p.playerId)).size!==11 ||
     !Array.isArray(session.minuteLog)||session.minuteLog.length!==0)return session;
-  const candidate={...session,matchClockVersion:2};
+  const hasSetPiece=setPiecePilot&&session.events.some(e=>FINE_CLOCK_LEAGUE_SET_PIECE_EVENTS.has(e.id));
+  const candidate={...session,matchClockVersion:2,...(hasSetPiece?{fineClockSpecialistsVersion:1}:{})};
   return validateFineClockSave(candidate)?candidate:session;
 }
 
