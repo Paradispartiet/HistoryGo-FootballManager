@@ -1,0 +1,272 @@
+{
+  "schema": "glimt-new-identities-review.v1",
+  "observedOn": "2026-12-10",
+  "clubId": "bodo_glimt",
+  "basePool": 94,
+  "targetPool": 99,
+  "referenceClassScenarios": [
+    77,
+    79,
+    82
+  ],
+  "method": "Class scenarios are sensitivity inputs only, not individual ratings. No canonical import while classHeight is unresolved. Sanyang is tested both without a precise role and with provisional CM.",
+  "candidates": [
+    {
+      "id": "julian_rekdahl_faye_lund",
+      "name": "Julian Rekdahl Faye Lund",
+      "displayName": "Julian Faye Lund",
+      "nationality": "Norge",
+      "birthDate": "1999-05-20",
+      "positionEvidence": [
+        "GK"
+      ],
+      "source": "https://www.glimt.no/lag/julian-rekdahl-faye-lund",
+      "roleEvidence": "https://www.glimt.no/lag/julian-rekdahl-faye-lund",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/faye-lund-blir-glimt-spiller--skal-jobbe-hver-dag",
+      "strengthCandidates": [],
+      "skillEvidence": {
+        "source": "https://www.glimt.no/nyheter/faye-lund-blir-glimt-spiller--skal-jobbe-hver-dag",
+        "kind": "identity_only",
+        "claim": "Keeper, overgang fra Rosenborg i 2022. Tidligere utlån til Levanger, Mjøndalen og HamKam. Ikke grunnlag for keeperferdigheter.",
+        "strengths": []
+      },
+      "secondaryEvidence": [
+        {
+          "source": "https://www.fotmob.com/nb/players/635198/julian-faye-lund",
+          "claim": "Svært lite utvalg i tilgjengelig 2026-statistikk; verken en svak redningsprosent eller få kamper brukes til permanent profil. Ingen kunstig forskjell fra Sjong."
+        }
+      ],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": false,
+      "calibration": {
+        "range": [
+          78,
+          81
+        ],
+        "proposal": 79,
+        "confidence": "medium",
+        "refs": [
+          {
+            "url": "https://www.rbk.no/nyheter/faye-lund-solgt-til-glimt",
+            "fact": "Rosenborg reports 20 club appearances at transfer in 2022."
+          },
+          {
+            "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=2762688",
+            "fact": "NFF statistics snapshot: 50 Eliteserien, 68 OBOS Ligaen and 22 NM matches; competition totals, not skill measures."
+          }
+        ],
+        "comparison": "Alexander Lund Hansen 79, Sander Tangvik 79; not a comparison of actual keeper skills."
+      }
+    },
+    {
+      "id": "isak_aron_sjong",
+      "name": "Isak Aron Sjong",
+      "displayName": "Isak Sjong",
+      "nationality": "Norge",
+      "birthDate": "2007-01-08",
+      "positionEvidence": [
+        "GK"
+      ],
+      "source": "https://www.glimt.no/lag/isak-sjong",
+      "roleEvidence": "https://www.glimt.no/lag/isak-sjong",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/sjong-blir-en-del-av-a-laget--sett-opp-til-gutta-i-mange-ar",
+      "strengthCandidates": [
+        "shot_stopping"
+      ],
+      "skillEvidence": {
+        "source": "https://www.glimt.no/nyheter/sjong-blir-en-del-av-a-laget--sett-opp-til-gutta-i-mange-ar",
+        "kind": "coach",
+        "claim": "Keepertrener Jonas Kolstad beskriver en naturlig evne til å stoppe baller. Ung keeper; ingen tallrating eller dokumentert A-lagsdebut.",
+        "strengths": [
+          "shot_stopping"
+        ]
+      },
+      "secondaryEvidence": [],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": true,
+      "calibration": {
+        "range": [
+          77,
+          79
+        ],
+        "proposal": 78,
+        "confidence": "low",
+        "refs": [
+          {
+            "url": "https://www.glimt.no/lag/isak-sjong",
+            "fact": "Official profile records youth internationals, reserve and friendly appearances; no competitive senior first-team minutes in listed seasons."
+          }
+        ],
+        "comparison": "Lower sensitivity band than established senior keepers; youth promise is not a senior rating."
+      }
+    },
+    {
+      "id": "villads_schmidt_nielsen",
+      "name": "Villads Schmidt Nielsen",
+      "displayName": "Villads Nielsen",
+      "nationality": "Danmark",
+      "birthDate": "2005-01-29",
+      "positionEvidence": [
+        "CB"
+      ],
+      "source": "https://www.glimt.no/lag",
+      "roleEvidence": "https://www.glimt.no/nyheter/vilads-nielsen-klar-for-glimt",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/vilads-nielsen-klar-for-glimt",
+      "strengthCandidates": [
+        "simple_passing",
+        "passing_range"
+      ],
+      "skillEvidence": {
+        "strengths": [
+          "simple_passing",
+          "passing_range"
+        ],
+        "source": "https://www.glimt.no/nyheter/vilads-nielsen-klar-for-glimt",
+        "kind": "self_report",
+        "claim": "Ved signeringen i 2024 fremhevet spilleren korte og lange pasninger. Midtstopperrollen var uttrykkelig angitt. Ikke grunnlag for hodespill fra høyde alene."
+      },
+      "secondaryEvidence": [],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": false,
+      "calibration": {
+        "range": [
+          79,
+          81
+        ],
+        "proposal": 80,
+        "confidence": "medium",
+        "refs": [
+          {
+            "url": "https://www.glimt.no/lag/villads-nielsen",
+            "fact": "Official league appearances 2024–2026: 9, 11, 6; European appearances documented."
+          },
+          {
+            "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=4066761&underside=statistikk",
+            "fact": "NFF snapshot: 26 Eliteserien and six NM appearances."
+          }
+        ],
+        "comparison": "Odin Bjørtuft 83 and Jostein Gundersen 82 as established-club reference points, not direct equivalence."
+      }
+    },
+    {
+      "id": "assan_sanyang",
+      "name": "Assan Sanyang",
+      "displayName": "Assan Sanyang",
+      "nationality": "Gambia",
+      "birthDate": "2008-08-03",
+      "positionEvidence": [],
+      "source": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+      "roleEvidence": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+      "strengthCandidates": [],
+      "skillEvidence": {
+        "strengths": [],
+        "source": "https://www.glimt.no/nyheter/assan-sanyang-er-klar-for-bodo-glimt",
+        "kind": "identity_only",
+        "claim": "Permanent overgang i september 2026 fra Tijan Jaiteh Football Academy. Ingen presis sentral rolle eller ferdighet belagt."
+      },
+      "secondaryEvidence": [
+        {
+          "source": "https://www.glimt.no/lag/assan-sanyang",
+          "claim": "Official profile: midfielder, Gambia, born 2008-08-03."
+        },
+        {
+          "source": "https://www.uefa.com/uefachampionsleague/clubs/players/250225019--assan-sanyang/",
+          "claim": "UEFA lists midfielder."
+        },
+        {
+          "source": "https://norwegianleague.com/club/bodo-glimt",
+          "claim": "Secondary squad listing: central midfield."
+        },
+        {
+          "source": "https://squadstat.com/teams/501",
+          "claim": "Secondary squad listing: central midfield."
+        }
+      ],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": false,
+      "provisionalPosition": [
+        "CM"
+      ],
+      "positionStatus": "broad official midfield; precise role provisionally supported by secondary sources, not approved",
+      "calibration": {
+        "range": [
+          77,
+          79
+        ],
+        "proposal": 77,
+        "confidence": "very_low",
+        "refs": [
+          {
+            "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=4172980",
+            "fact": "NFF snapshot: two goals in two fourth-tier reserve matches; insufficient for first-team scoring strength or precise position."
+          },
+          {
+            "url": "https://www.uefa.com/uefachampionsleague/clubs/players/250225019--assan-sanyang/",
+            "fact": "UEFA lists broad midfield position only."
+          }
+        ],
+        "comparison": "Development scenario only, not a measured senior level; precise role remains provisional."
+      }
+    },
+    {
+      "id": "magnus_bech_riisnaes",
+      "name": "Magnus Bech Riisnæs",
+      "displayName": "Magnus Riisnæs",
+      "nationality": "Norge",
+      "birthDate": "2004-11-04",
+      "positionEvidence": [
+        "RB",
+        "CM"
+      ],
+      "source": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass",
+      "roleEvidence": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass",
+      "affiliationEvidence": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass",
+      "strengthCandidates": [
+        "ball_carrying",
+        "game_reading"
+      ],
+      "skillEvidence": {
+        "source": "https://www.glimt.no/nyheter/magnus-bech-riisnaes-klar-for-glimt--deilig-a-vaere-pa-plass",
+        "kind": "coach",
+        "claim": "Knutsen beskriver ballføring i fart og god fotballforståelse; spilleren oppgir høyreback og indreløper som foretrukne roller.",
+        "strengths": [
+          "ball_carrying",
+          "game_reading"
+        ]
+      },
+      "secondaryEvidence": [],
+      "classHeight": null,
+      "classStatus": "unrated",
+      "academy": false,
+      "calibration": {
+        "range": [
+          79,
+          82
+        ],
+        "proposal": 81,
+        "confidence": "medium",
+        "refs": [
+          {
+            "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=3175453",
+            "fact": "NFF snapshot: 149 adult matches, including 36 in 2023 and 27 in 2024 for Vålerenga; six U21 appearances."
+          },
+          {
+            "url": "https://www.glimt.no/lag/magnus-riisnaes",
+            "fact": "Official club profile lists midfield and Champions League experience."
+          }
+        ],
+        "comparison": "Elias Hagen 81 and Fredrik Sjøvold 82 as role-near database reference points."
+      }
+    }
+  ],
+  "calibrationReview": {
+    "date": "2026-12-11",
+    "method": "Reference-based sensitivity proposals for game balancing, not factual ratings or approved classHeight. Competition experience supports broad bands, not individual skills. Sparse youth observations cannot establish a permanent level. Existing canonical classHeight stays null.",
+    "status": "research_only"
+  }
+}

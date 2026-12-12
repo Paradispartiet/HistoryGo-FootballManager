@@ -864,7 +864,7 @@ const KJENT_UDOKUMENTERT = {
   // konkrete HANDLINGER — stupheadingen mot Brann, fire strafferedninger i
   // samme kvalifiseringsfinale, opprykksmålet mot Rolvsøy i 1982 — så det som
   // finnes er godt, det er bare lite av det. Målt 53 av 72.
-  levermyr_stadion: 0.79,
+  levermyr_stadion: 0.77, // CI measured 40/53 (75.47%); tighten to takRegel
   // Notodden er det største hullet i katalogen, og årsaken er ny: kilden
   // beskriver DOKUMENTASJON i stedet for fotball. 77 av 85 kvalitetslinjer har
   // formen «N kamper dokumenterer kontinuitet», og kilden slår selv fast i
@@ -1011,7 +1011,7 @@ const KJENT_UDOKUMENTERT = {
   // Bodø/Glimt er ikke mindre kartlagt enn Vålerenga, de er kartlagt med
   // tabeller.
   intility_arena: 0.77,      // Vålerenga: 50/66 uten styrker etter Muri/Ogude/Riihilahti (75,76 %; tak 77 %)
-  aspmyra_stadion: 0.67,     // Bodø/Glimt: 31 av 47 uten styrker etter seksprofilbolken
+  aspmyra_stadion: 0.59,     // Bodø/Glimt: expected 27/47 without strengths after two further sourced claims
   brann_stadion: 0.16,       // Brann: 7/47 uten styrker etter Alexander Nagelsett Olsen (14,89 %, tak 16 %)
   lyse_arena: 0.60           // Viking: 30 av 51 uten styrker etter seksprofilbolken
 };
@@ -1176,8 +1176,28 @@ check("ingen foreldede oppføringer i MODELLERTE_ARVER", foreldet.length === 0,
 
 // Og de tomme må være tomme AV EN GRUNN — bare der en kilde selv trakk grensen.
 const kjenteSteder = new Set(Object.keys(KJENT_UDOKUMENTERT));
+// Club-only identities can have explicit identity evidence without skill
+// evidence. Allow only individually reviewed candidates with matching
+// documented affiliation, no heritage place, and an empty evidence list.
+const glimtIdentityReview = read("docs/research/bodo-glimt-new-identities-2026-12-10.json");
+const identityOnly = new Map(glimtIdentityReview.candidates
+  .filter(c => c.skillEvidence?.kind === "identity_only"
+    && /^https:\/\//.test(c.skillEvidence.source || "")
+    && c.skillEvidence.claim?.length > 0
+    && Array.isArray(c.skillEvidence.strengths) && c.skillEvidence.strengths.length === 0
+    && Array.isArray(c.strengthCandidates) && c.strengthCandidates.length === 0)
+  .map(c => [c.id, c]));
+const documentedIdentityOnly = (player) => {
+  const candidate = identityOnly.get(player.id);
+  return Boolean(candidate && candidate.name === player.name
+    && (player.sourcePlaceIds || []).length === 0
+    && (player.clubAffiliations || []).some(a =>
+      a.clubId === glimtIdentityReview.clubId && a.source === "belagt")
+    && JSON.stringify(player.naturalPositions || []) === JSON.stringify(candidate.positionEvidence));
+};
 const tommeAndreSteder = utenStyrker.filter((player) =>
-  !(player.sourcePlaceIds || []).some((placeId) => kjenteSteder.has(placeId)));
+  !(player.sourcePlaceIds || []).some((placeId) => kjenteSteder.has(placeId))
+  && !documentedIdentityOnly(player));
 check("tomme styrkelister finnes bare der kilden sa fra",
   tommeAndreSteder.length === 0, tommeAndreSteder.map((p) => p.name).join(", "));
 // Det korpusbrede tallet blir stående som en LØS bunnlinje, ikke som ratchet.

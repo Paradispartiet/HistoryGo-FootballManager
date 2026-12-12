@@ -270,13 +270,25 @@ check(
   "en svak side er aldri et fratrekk — bonusen kan bare være 0 eller positiv",
   [0, 1, 2, 3, 4, 99, -5].every((value) => calculateMatchStrength({ teamFit: baseFit, formation: { id: "f", matchEngineEffects: {} }, weaknessWorkBonus: value }).modifiers.weaknessWorkBonus >= 0)
 );
+// Sammenlign samme spiller med identiske rollekrav og styrker, ikke to
+// tilfeldige grupper der posisjonsuavklarte spillere kan være overrepresentert.
 check(
-  "en spiller med høy overall har like gjerne svake sider som en med lav",
+  "svakhetslisten er uavhengig av classHeight og overall for samme spiller",
+  players.every((player) => {
+    const low = weaknessesFor({ ...player, classHeight: 1, overall: 1 });
+    const high = weaknessesFor({ ...player, classHeight: 99, overall: 99 });
+    return JSON.stringify(low) === JSON.stringify(high);
+  })
+);
+check(
+  "både høy og lav klasse har svakheter når posisjonen er avklart",
   (() => {
-    const sorted = [...players].sort((a, b) => b.classHeight - a.classHeight);
-    const top = sorted.slice(0, 10).filter((p) => weaknessesFor(p).length > 0).length;
-    const bottom = sorted.slice(-10).filter((p) => weaknessesFor(p).length > 0).length;
-    return top === bottom;
+    const sorted = [...resolvedPlayers]
+      .filter((p) => Number.isFinite(p.classHeight))
+      .sort((a, b) => b.classHeight - a.classHeight);
+    return sorted.length >= 20
+      && [...sorted.slice(0, 10), ...sorted.slice(-10)]
+        .every((p) => weaknessesFor(p).length > 0);
   })()
 );
 
