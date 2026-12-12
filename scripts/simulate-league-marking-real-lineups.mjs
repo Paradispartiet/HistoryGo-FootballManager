@@ -1064,6 +1064,7 @@ const decisionStats=()=>({fullMatches:0,restorePairs:0,activeMatches:0,activePer
   unsupported:0,unsupportedBreakthrough:0,shortAnticipatedWithoutCounter:0,
   byClock:{},byFormation:{},byOpponent:{},centralRoles:{},shieldingProfiles:{},examples:[]});
 const leagueDecisionPilot={6:decisionStats(),7:decisionStats(),8:{...decisionStats(),blockedExecutions:0}};
+const retainedRestartPilot={fullMatches:0,restorePairs:0,restarts:0,breakthroughs:0,retained:0,turnovers:0,byFormation:{},byClub:{}};
 function auditLeagueDecisions(match,stats,version,session,clock,formation,targetId,clubId){
   let active=0,decoys=0,recycles=0;
   const actors=new Map(session.lineupSnapshot.map(p=>[p.playerId,p]));
@@ -1339,6 +1340,32 @@ for(const f of runtimeFormations)for(const club of topClubs){
         const stats=leagueDecisionPilot[version];
         stats.fullMatches++;stats.restorePairs++;
         auditLeagueDecisions(match,stats,version,session,clock,f.id,targetId,club.id);
+        if(version===8&&clock===2){
+          const restartTrial={...trial,causalLeagueRetainedRestartVersion:1};
+          const restarted=namedFullMatch(restartTrial,clock,seed,false);
+          const restoredRestart=namedFullMatch(restartTrial,clock,seed,true);
+          assert.deepEqual(JSON.parse(JSON.stringify(restarted)),JSON.parse(JSON.stringify(restoredRestart)));
+          retainedRestartPilot.fullMatches++;retainedRestartPilot.restorePairs++;
+          for(const p of restarted.timeline){
+            const phase=p.tacticalPhase,e=phase?.evidence?.meetingForward?.retainedRestart;
+            if(!e)continue;
+            const prior=restarted.timeline[p.segment-1];
+            assert.equal(e.fromSegment,p.segment-1);assert.equal(e.toSegment,p.segment);
+            assert.equal(prior.endsManagerBlock,false);assert.equal(prior.chances,0);
+            assert.equal(prior.tacticalPhase.status,"retained");
+            assert.equal(prior.tacticalPhase.evidence.meetingForward.receiverId,e.returnReceiverId);
+            assert.equal(phase.evidence.support[0].playerId,e.returnReceiverId);
+            assert.equal(e.continuousPossessionKnown,false);
+            assert.equal(e.extraRandomDraws,0);
+            assert.equal(new Set(e.participantIds).size,e.participantIds.length);
+            assert.equal(phase.evidence.meetingForward.spatialChoice?.executionGate?phase.xgDeltaFor:0,0);
+            retainedRestartPilot.restarts++;
+            if(phase.status==="breakthrough")retainedRestartPilot.breakthroughs++;
+            else if(phase.status==="retained")retainedRestartPilot.retained++;
+            else {assert.equal(phase.status,"turnover");retainedRestartPilot.turnovers++;}
+            add(retainedRestartPilot.byFormation,f.id);add(retainedRestartPilot.byClub,club.id);
+          }
+        }
       }
 
     }
@@ -1396,3 +1423,91 @@ console.log("LEAGUE_REACTION_DECISION_RELEASE_GATE "+JSON.stringify({
   strictBlockedExecutions:leagueDecisionPilot[8].blockedExecutions,
   productionActivation:false
 }));
+
+assert.ok(retainedRestartPilot.fullMatches>0);
+assert.equal(retainedRestartPilot.fullMatches,retainedRestartPilot.restorePairs);
+assert.equal(retainedRestartPilot.restarts,retainedRestartPilot.breakthroughs+retainedRestartPilot.retained+retainedRestartPilot.turnovers);
+console.log("LEAGUE_RETAINED_RESTART_PILOT "+JSON.stringify(retainedRestartPilot));
+// Positive real-match reach remains a release gate, not an invented player skill.
+
+// Real catalogue XIs with another legal midfield role, no altered attributes.
+// The default matrix chose box_to_box for all central receivers, which made
+// the V6 decoy available in every anticipated short-support situation.
+{
+const coverage={lineups:0,documentedLineups:0,fullMatches:0,restorePairs:0,
+  dynamicRetentions:0,dynamicAttempts:0,returnLosses:0,blocked:0,retainedWithoutChance:0,
+  restarts:0,restartBreakthroughs:0,restartRetentions:0,restartTurnovers:0,
+  activeClubs:[],restartClubs:[],centralRoles:{},examples:[]};
+const form=runtimeFormations.find(f=>f.id==="modern_433");
+assert.ok(form);
+assert.ok(roles.some(r=>r.id==="holding_midfielder"&&r.validPositions.includes("CM")));
+for(const club of topClubs){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const xi=assign(form,roster,pilotPlan);
+  if(!xi)continue;
+  const holdingXI=Object.fromEntries(Object.entries(xi).map(([slotId,p])=>[slotId,{
+    ...p,roleId:form.slots.find(s=>s.slotId===slotId)?.position==="CM"?"holding_midfielder":p.roleId
+  }]));
+  const fit=calculateTeamFit({lineup:holdingXI,formation:form,tactic:pilotPlan,players:roster,roles});
+  assert.equal(fit.completeCount,11);
+  coverage.lineups++;
+  const targetId=club.id==="brann"?"rosenborg":"brann",target=clubById.get(targetId);
+  for(const homeAway of ["home","away"]){
+    const key="league-holding-restart:"+club.id+":"+homeAway;
+    const opponent=opponentForFixture({id:targetId,name:target.name,strength:target.strength,homeAway,round:2,matchId:key});
+    const session=createMatchdaySession({teamFit:fit,formation:form,tactic:pilotPlan,opponent,roles,
+      activeClassifications:[],opponentIdentityContext:{formations:legacyFormations,players}});
+    assert.equal(session.lineupSnapshot.length,11);
+    assert.ok(session.lineupSnapshot.filter(p=>p.position==="CM").every(p=>p.roleId==="holding_midfielder"));
+    const documented=session.lineupSnapshot.some(p=>p.position==="ST"&&p.roleId==="linking_striker"&&p.sourcedHoldUpSkills?.includes("hold_up_play"));
+    if(homeAway==="home"&&documented)coverage.documentedLineups++;
+    if(session.events.length!==3||session.events.some(e=>/scenario|opp_set_piece/.test(e.id)))continue;
+    // Fixed seeds, including squads without shielding evidence as controls.
+    for(let i=0;i<4;i++){
+      const seed=key+":"+i,trial={...session,causalLeagueReactionPilotVersion:8,causalLeagueRetainedRestartVersion:1};
+      const played=namedFullMatch(trial,2,seed,false),restored=namedFullMatch(trial,2,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(played)),JSON.parse(JSON.stringify(restored)));
+      coverage.fullMatches++;coverage.restorePairs++;
+      for(const p of played.timeline){
+        const phase=p.tacticalPhase,m=phase?.evidence?.meetingForward,s=m?.spatialChoice,r=s?.opponentReaction;
+        if(!r)continue;
+        const c=r.options.find(o=>o.choice==="central_layoff"),receiver=session.lineupSnapshot.find(p=>p.playerId===c.receiverId);
+        assert.ok(receiver);add(coverage.centralRoles,receiver.roleId);
+        assert.notEqual(r.ownLeagueCounter?.action,"wide_decoy_and_central_release");
+        if(s.executionGate){assert.equal(phase.status,"turnover");assert.equal(phase.xgDeltaFor,0);coverage.blocked++;}
+        if(s.dynamicLeagueRecycle){
+          assert.ok(documented);assert.equal(s.selectedChoice,"shield_and_recycle");
+          assert.equal(m.receiverId,s.dynamicLeagueRecycle.receiverId);assert.equal(phase.xgDeltaFor,0);
+          coverage.dynamicAttempts++;
+          if(!coverage.activeClubs.includes(club.id))coverage.activeClubs.push(club.id);
+          if(phase.status==="retained"){
+            assert.equal(phase.xgDeltaAgainst,0);coverage.dynamicRetentions++;
+            if(p.chances===0&&p.endsManagerBlock===false)coverage.retainedWithoutChance++;
+          }else {assert.equal(phase.status,"turnover");coverage.returnLosses++;}
+        }
+        if(m.retainedRestart){
+          const e=m.retainedRestart,prior=played.timeline[p.segment-1];
+          assert.equal(prior.tacticalPhase.status,"retained");
+          assert.equal(prior.chances,0);assert.equal(prior.endsManagerBlock,false);
+          assert.equal(e.returnReceiverId,prior.tacticalPhase.evidence.meetingForward.receiverId);
+          assert.equal(phase.evidence.support[0].playerId,e.returnReceiverId);
+          assert.equal(e.extraRandomDraws,0);assert.equal(e.continuousPossessionKnown,false);
+          coverage.restarts++;
+          if(!coverage.restartClubs.includes(club.id))coverage.restartClubs.push(club.id);
+          if(phase.status==="breakthrough")coverage.restartBreakthroughs++;
+          else if(phase.status==="retained")coverage.restartRetentions++;
+          else {assert.equal(phase.status,"turnover");coverage.restartTurnovers++;}
+          if(coverage.examples.length<6)coverage.examples.push({club:club.id,targetId,seed,segment:p.segment,receiverId:e.returnReceiverId,status:phase.status});
+        }
+      }
+    }
+  }
+}
+console.log("LEAGUE_HOLDING_RESTART_COVERAGE "+JSON.stringify(coverage));
+assert.ok(coverage.fullMatches>0&&coverage.documentedLineups>0);
+assert.equal(coverage.fullMatches,coverage.restorePairs);
+assert.equal(coverage.dynamicAttempts,coverage.dynamicRetentions+coverage.returnLosses);
+assert.equal(coverage.restarts,coverage.restartBreakthroughs+coverage.restartRetentions+coverage.restartTurnovers);
+assert.ok(coverage.dynamicRetentions>0,"V7 needs a completed return in a catalogue XI full match");
+assert.ok(coverage.restarts>0,"V9 needs a next-period restart in a catalogue XI full match");
+}

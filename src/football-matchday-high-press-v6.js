@@ -3,6 +3,7 @@ import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { buildMatchClockSchedule } from "./football-match-clock-schedule.js";
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 import { resolveOpponentReactionWindows } from "./football-matchday-opponent-reaction.js";
+import { resolveLeagueRetainedRestart } from "./football-matchday-retained-restart.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
 // All numbers are explicit GAME-MODEL probabilities, not tracked match events.
 // Only existing role fit, available positions, tactical axes and opponent style
@@ -599,9 +600,10 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
   const receiving = session.causalMeetingForwardDecisionVersion === 4 && laneCover === "central" &&
     forward.sourcedReceivingSkills?.includes("first_touch") && cues.length
     ? {skills:["first_touch",...cues],coverRelief:0.03,basis:"source_backed_receiving_cues_not_observed_orientation"} : null;
+  const restart=resolveLeagueRetainedRestart(session,forward);
   const make = (choice, receiver, metricNames, penalty) => {
     penalty = Math.max(0,penalty-(receiving?.coverRelief||0));
-    const players = [keeper, stopper, forward, receiver];
+    const players = restart?[...new Map([restart.player,forward,receiver].map(p=>[p.playerId,p])).values()]:[keeper, stopper, forward, receiver];
     const metricValues = metricNames.map(key => profile[key]);
     return {choice, receiver, players, metricNames, metricValues, penalty,
       probability: buildUpProbability(players, metricValues, pressure, workload, penalty)};
@@ -683,7 +685,7 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
       attemptedChoice:selected.choice,attemptedReceiverId:selected.receiver.playerId,
       baselineProbability:Math.round(selected.probability*1000)/1000,
       executionProbability:0,extraRandomDraws:0}}};
-  return {...selected, ...(denied?{probability:0}:{}), forward, ...(spatialChoice?{spatialChoice:spatialChoice.evidence}:{}), ...(phaseResponsibility?{phaseResponsibility:{...phaseResponsibility,
+  return {...selected, ...(denied?{probability:0}:{}), forward, ...(restart?{retainedRestart:{...restart.evidence,participantIds:selected.players.map(p=>p.playerId)}}:{}), ...(spatialChoice?{spatialChoice:spatialChoice.evidence}:{}), ...(phaseResponsibility?{phaseResponsibility:{...phaseResponsibility,
     requestedOutletAvailable:alternatives.some(a=>a.receiver.playerId===phaseResponsibility.outletId),
     selectedReceiverId:selected.receiver.playerId}}:{}), ...(receiving ? {receiving} : {}), version: receiving ? 4 : selected.choice === "shield_and_recycle" ? 3 : alternatives.length > 2 ? 2 : 1, alternatives: alternatives.map(a => ({
     choice: a.choice, receiverId: a.receiver.playerId, coverPenalty: a.penalty,
@@ -1113,8 +1115,8 @@ function highPressBuildUp(session,rng,preview) {
     "Spissen forsøker å stusse ballen mot bakromsløperen",
     "Bakromsløperen forsøker å kontrollere ballen med midtbanestøtte"
   ] : meeting ? [
-    "Keeper trekker til seg første pressledd",
-    "Stopper forsøker oppspill på møtende spiss",
+    meeting.retainedRestart?"Returstøtten starter et nytt oppspillsforsøk":"Keeper trekker til seg første pressledd",
+    meeting.retainedRestart?"Midtbanespilleren forsøker oppspill på møtende spiss":"Stopper forsøker oppspill på møtende spiss",
     meeting.choice === "shield_and_recycle" ? "Spissen forsøker å skjerme ballen mens midtbanen tilbyr støtte" :
     meeting.choice === "turn_and_release" ? "Spissen forsøker å vende med ballen" :
       meeting.choice === "wide_layoff" ? "Spissen forsøker avlegg ut mot bred kant" :
@@ -1198,6 +1200,7 @@ function highPressBuildUp(session,rng,preview) {
         receiverId: meeting.receiver.playerId,
         alternatives: meeting.alternatives,
         ...(meeting.spatialChoice?{spatialChoice:meeting.spatialChoice}:{}),
+        ...(meeting.retainedRestart?{retainedRestart:meeting.retainedRestart}:{}),
         ...(meeting.receiving ? {receiving:meeting.receiving} : {}),
         basis: "simulated_role_fit_and_documented_collective_cover_not_tracking"
       }} : {}),
