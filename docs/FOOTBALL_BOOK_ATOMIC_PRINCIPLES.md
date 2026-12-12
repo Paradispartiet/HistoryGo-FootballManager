@@ -17,3 +17,7 @@ Utvid de valgte avsnittene ved behov; kartlegg prinsippene mot nåværende motor
 ## Bolk 2 – pasningsvalg, bevegelse og relasjonisme
 
 22 nye fagavsnitt, 65 nye delprinsipper. Samlet 119 fra 41 avsnitt. Blant annet åtte separate løpsprinsipper fra run_patterns; bevegelse, forsvarsreaksjon og pasningstidspunkt vurderes sammen. 12 prinsipper er foreløpig kartlagt mot konkret kode på main 3fc493d43abb77b4a454a9329554a9d49c3cb1f3. Status mapped angir delvis mekanismestøtte med eksplisitte begrensninger, ikke full testgodkjenning eller ordinær aktivering. Avhengigheter knytter sammen sju prinsipper. Ingen nye motorregler. Videre: originalens teknikk/keeper, dødballer, forsvarsrelasjoner og treningsmetodikk, og kildekontroll av utledninger.
+
+## Bolk 3 – individuell teknikk, keeper, forsvar og dødball
+
+104 nye delprinsipper fra 36 fagavsnitt. Samlet 223 delprinsipper fra 77 publiserte avsnitt. Skiller teknisk utførelse, persepsjon, forsvarerreaksjon og neste handling. Keeperredning er ikke nødvendigvis kontrollert ball; heading krever timing og tilgjengelig satsrom, ikke bare spenst. Dødballer skilles etter levering, førstekontakt, nedfall, kontroll og kontringssikring. Ingen nye fysiologiske spillerverdier, empiriske sannsynligheter, teknikk- eller navnbonuser. 9 nye foreløpige motorkoblinger dokumentert mot main dd9d232472ddd7338185c0dfa3b6004246f4136c; 14 nye avhengighetskoblinger. V2 full CI 48956304501 bestod med 119/41, ikke bevis for V3 eller full fagdekning. Originalmanus og eksterne kilder gjenstår. Ingen runtimeendring.
