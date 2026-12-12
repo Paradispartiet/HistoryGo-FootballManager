@@ -433,6 +433,22 @@ function renderProfile(playerId, allowLocked = false) {
 }
 export function openManagerPlayerProfile(playerId, { allowLocked = false } = {}) { if (!runtime || !playerId) return false; currentProfileTab = "season"; const dialog = ensureProfileDialog(); if (!renderProfile(String(playerId), allowLocked)) return false; if (!dialog.open) dialog.showModal(); return true; }
 
+// Shared read-only scouting preview: same catalogue, provenance and attribute
+// index as the full player profile. No new ratings or recruitment rules.
+export async function getManagerScoutingPreview(playerId) {
+  await loadRuntime();
+  const data = profileData(String(playerId), true);
+  if (!data) return null;
+  const { player, row, attributes } = data;
+  const source = getPlayerSourcedSummary(player, { attributeNames: runtime.catalogue.byId });
+  const highlights = Object.entries(attributes?.values || {})
+    .filter(([, value]) => typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 20)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 5)
+    .map(([id, value]) => ({ id, name: runtime.catalogue.byId.get(id)?.name || formatToken(id), value }));
+  return { id: String(player.id), name: row.name, strengths: registeredStrengthLabels(player, 5), source: source?.description || "", highlights };
+}
+
 function enhanceLineupChoices() {
   if (!runtime) return; document.querySelectorAll("#lineupPlayerChoices > .lineup-player-card:not([data-player-workspace-enhanced])").forEach((selectButton) => { const name = text(selectButton.querySelector("strong")?.textContent); if (!name) return; const positions = text(selectButton.querySelector("span")?.textContent, "–"); const player = runtime.players.find((entry) => entry.name === name); const wrapper = node("div", "lineup-player-choice-row"); const profileButton = node("button", "lineup-player-profile-link"); profileButton.type = "button"; profileButton.append(node("strong", "", name), node("span", "", positions)); profileButton.addEventListener("click", () => { if (player) openManagerPlayerProfile(player.id); }); selectButton.dataset.playerWorkspaceEnhanced = "true"; selectButton.classList.add("lineup-player-select-action"); const selected = selectButton.classList.contains("is-selected"); selectButton.replaceChildren(node("strong", "", selected ? "Valgt" : "Velg"), node("span", "", "Sett inn")); selectButton.setAttribute("aria-label", `${selected ? "Valgt" : "Sett inn"} ${name} på valgt plass`); selectButton.replaceWith(wrapper); wrapper.append(profileButton, selectButton); });
 }
