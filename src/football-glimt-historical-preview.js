@@ -42,7 +42,7 @@ function renderExhibition(container,model,context){
   const heading=doc.createElement("h3");heading.textContent="Spill historisk treningskamp";
   const note=doc.createElement("p");note.textContent="Frivillig testkamp uten lagring eller sesongkonsekvenser. Motstanderen bruker en beregnet lagprofil.";
   const manager=doc.createElement("select"),opponent=doc.createElement("select"),tactics=doc.createElement("select");
-  function label(text,control){const el=doc.createElement("label");el.textContent=text+" ";el.append(control);return el;}
+  function label(text,control){const el=doc.createElement("label");el.textContent=text+" ";control.setAttribute("aria-label",text);el.append(control);return el;}
   for(const f of ready)for(const select of [manager,opponent]){const opt=doc.createElement("option");opt.value=String(f.year);opt.textContent="Glimt "+f.year;select.append(opt);}
   manager.value=String(ready[0].year);opponent.value=String(ready[1].year);
   for(const t of context.tactics.filter(t=>["wide_fast_433","patient_build_up","direct_second_balls"].includes(t.id))){const opt=doc.createElement("option");opt.value=t.id;opt.textContent=t.name||t.id;tactics.append(opt);}
