@@ -15704,8 +15704,10 @@ function messageMatchesClubWeek(message) {
 
   const conditions = message.conditions;
 
+  // Rutineinformasjon hører til arbeidsflaten. Mail krever en faktisk
+  // tilstand, en respons på et valg eller en eksplisitt oppstartsbeskjed.
   if (!conditions || Object.keys(conditions).length === 0) {
-    return true;
+    return Boolean(message.isReply || (week === 1 && (message.maxWeek === 1 || message.id === "welcome_from_board")));
   }
 
   const { metric, operator, value } = conditions;
@@ -15903,9 +15905,9 @@ function mapInboxEventToCommunication(thread) {
 }
 
 function mapStaticInboxToCommunication(threadGroup) {
-  const message = [...(threadGroup?.messages || [])]
+  const message = threadGroup?.latestMessage?.isReply ? threadGroup.latestMessage : [...(threadGroup?.messages || [])]
     .reverse()
-    .find((candidate) => getChoicesForMessage(candidate?.id).length > 0) || threadGroup?.latestMessage;
+    .find((candidate) => getChoicesForMessage(candidate?.id).length > 0 && !getSelectedChoiceForMessage(candidate?.id)) || threadGroup?.latestMessage;
   if (!message?.id) return null;
   const sender = threadGroup.sender || getThreadSender(threadGroup.thread, message);
   const selected = getSelectedChoiceForMessage(message.id);
@@ -15951,7 +15953,7 @@ function getClubCommunicationInboxSignals() {
   // terskler i spilltilstanden og svar på managerens egne valg går til mail.
   const triggeredMessages = getActiveInboxMessages().filter((message) =>
     message.isReply ||
-    (Number(state.clubWeekState?.week || 1) === 1 && message.id === "welcome_from_board") ||
+    (Number(state.clubWeekState?.week || 1) === 1 && (message.maxWeek === 1 || message.id === "welcome_from_board")) ||
     (message.conditions?.metric && Number.isFinite(message.conditions?.value))
   );
   const staticSignals = groupInboxMessagesByThread(triggeredMessages)
@@ -16688,8 +16690,9 @@ function renderInboxThreads() {
   const queueContainer = elements.inboxQueueList;
   const archiveContainer = elements.inboxThreadArchive;
   const inboxState = getInboxState();
-  const eventActive = getActiveInboxEventThreads(inboxState);
-  const eventArchived = getArchivedInboxEventThreads(inboxState);
+  const allEventThreads = getActiveInboxEventThreads(inboxState);
+  const eventActive = allEventThreads.filter((thread) => thread.status === "unread" || (thread.status === "read" && thread.choices?.length));
+  const eventArchived = [...getArchivedInboxEventThreads(inboxState), ...allEventThreads.filter((thread) => !eventActive.includes(thread))];
   const activeThreads = getActiveInboxThreads();
 
   const priorityWeight = { urgent: 4, critical: 4, high: 3, medium: 2, low: 1 };
@@ -16704,7 +16707,7 @@ function renderInboxThreads() {
   const attentionCandidates = allCandidates.slice(0, cap);
   const selectedCandidate = allCandidates.find((candidate) => candidate.id === state.openInboxThreadId) || null;
   const focusCandidate = selectedCandidate || attentionCandidates[0] || null;
-  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id).slice(0, 6);
+  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id);
 
   const visibleEventActive = attentionCandidates.filter((candidate) => candidate.kind === "event").map((candidate) => candidate.payload);
   const visibleActiveThreads = attentionCandidates.filter((candidate) => candidate.kind === "static").map((candidate) => candidate.payload);
