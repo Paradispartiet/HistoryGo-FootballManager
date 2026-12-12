@@ -512,8 +512,11 @@ function playHistoricalClock(a,b,seed,restore=false){
   const oldRandom=Math.random;
   try{
     Math.random=seededTrial(seed);
-    const kickoff=live.createMatchdaySession({teamFit:a.fit,formation:a.formation,tactic:commonTactic,opponent:b.opponent,roles:matchRoles,activeClassifications:[]});
+    const kickoff=live.createMatchdaySession({teamFit:a.fit,formation:a.formation,tactic:commonTactic,opponent:{...b.opponent,historicalExhibitionDecision:true},roles:matchRoles,activeClassifications:[]});
     assert.equal(kickoff.events.length,3,"ordinary three-decision match required");
+    assert.equal(kickoff.events[1].id,"opp_exhibition_balance");
+    const legacyKickoff=live.createMatchdaySession({teamFit:a.fit,formation:a.formation,tactic:commonTactic,opponent:b.opponent,roles:matchRoles,activeClassifications:[]});
+    assert.equal(legacyKickoff.events.length,2,"opt-in must preserve unflagged behaviour");
     assert.equal(kickoff.lineupSnapshot.length,11);
     assert.ok(kickoff.lineupSnapshot.every(p=>p.matchFitKnown===true));
     const original=JSON.stringify(kickoff);
