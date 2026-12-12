@@ -449,11 +449,11 @@ function buildMediaThread(op) {
     id: `inbox:media:pressure:${level}`,
     type: "media",
     priority: critical ? "high" : "medium",
-    title: critical ? "Mediene følger laget tett" : "Pressen vil ha en kommentar",
+    title: critical ? "Mediepresset rundt laget er høyt" : "Vurdering av mediepresset",
     sender: "Presseansvarlig",
     summary: critical
       ? "Medietrykket er høyt. Hvordan vil du håndtere det?"
-      : "Det kommer spørsmål fra pressen før neste kamp.",
+      : "Mediepresset gir grunnlag for å vurdere kommunikasjonen.",
     body: critical
       ? [
           "Hei. Mediepresset rundt laget er nå høyt. Jeg vil gjerne avklare hvordan vi håndterer kommunikasjonen før neste offentlige uttalelse.",
@@ -1174,6 +1174,8 @@ function buildPublicCommunicationMail(state, context) {
   const latest = known.reduce((max,t) => Math.max(max, num(t.boardPlayed)), 0);
   const played = row.played;
   if (latest && played - latest < 6) return [];
+  const boardPrefix = "inbox:board:season:" + encodeURIComponent(key) + ":";
+  if (state.threads.some(t => t.id.startsWith(boardPrefix) && t.boardPlayed === played)) return [];
   // Ved sportslig krise prioriteres styrets statusbrev fremfor parallelle
   // presseråd. Ved reelt høyt mediepress finnes allerede en responsmotor.
   const op = readOffPitch(context);
