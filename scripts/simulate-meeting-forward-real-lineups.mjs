@@ -561,7 +561,10 @@ for(const [seed,expected] of [[26,"turnover"],[78,"breakthrough"],[16,null]]){
    for(const integrated of [false,true]){
      const current=integrated?{...input,causalLeagueReactionPilotVersion:8,causalLeagueRetainedRestartVersion:1}:input;
      const game=playClockTrial(current,2,seed,false);
-     assert.deepEqual(game,playClockTrial(current,2,seed,true));
+     // Compare complete serialized saves, including every tactical period.
+     // JSON canonicalizes IEEE signed zero; -0 and 0 are equal in xG.
+     assert.deepEqual(JSON.parse(JSON.stringify(game)),
+       JSON.parse(JSON.stringify(playClockTrial(current,2,seed,true))));
      stats.fullMatches++;stats.restorePairs++;if(integrated)stats.combinedPilotMatches++;
      const turns=game.timeline.filter(p=>p.tacticalPhase?.evidence?.wingSwitch);
      if(turns.length)stats.wingMatches++;
