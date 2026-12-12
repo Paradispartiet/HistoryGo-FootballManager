@@ -16509,7 +16509,16 @@ function refreshInboxEvents(teamFit) {
           leagueRound: lastMatch.leagueContext?.round,
           leagueSeasonKey: lastMatch.clubMailSeasonKey,
           appearances: lastMatch.playerStats?.appearances,
-          goals: lastMatch.playerStats?.goals
+          goals: lastMatch.playerStats?.goals,
+          tacticalEvidence: {
+            formationId: lastMatch.formationSnapshot?.id,
+            weakMetric: lastMatch.exposedWeaknessMetric,
+            shotXg: lastMatch.matchClockVersion === 2 ? lastMatch.sampledShotXg : null,
+            decisions: lastMatch.decisions,
+            planChanges: lastMatch.planChanges,
+            trainingHelped: lastMatch.trainingFocus?.helped === true,
+            trainingName: lastMatch.trainingFocus?.name
+          }
         }
       : null;
 
