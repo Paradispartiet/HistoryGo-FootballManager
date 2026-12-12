@@ -1262,7 +1262,11 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     const execute=(actions,patch={})=>advanceMatchClockBlock(start(actions,patch)).timeline[3];
     const intercepted=execute([a,{...b,forward:option("bh7",6,{defenderArrivalSeconds:7.5})},shot]);
     assert.equal(intercepted.tacticalPhase.evidence.localBallEpisode.terminal.control,"against");
-    assert.equal(intercepted.tacticalPhase.evidence.localBallEpisode.stop,"no_confirmed_carrier");
+    assert.equal(intercepted.tacticalPhase.evidence.localBallEpisode.stop,"unresolved_time_gap");
+    const denied=execute([a,{...b,forward:option("bh7",6,{defenderArrivalSeconds:7.5})},
+      {...shot,atSeconds:7.5}]);
+    assert.equal(denied.tacticalPhase.evidence.localBallEpisode.stop,"no_confirmed_carrier");
+    assert.equal(denied.dedicatedShotXg.for,0);
     assert.equal(intercepted.dedicatedShotXg.for,0);
     const support=execute([{...a,forward:option("bh4",4,{knownLane:"covered"})}]);
     assert.equal(support.tacticalPhase.evidence.localBallEpisode.actions[0].route,"support");
