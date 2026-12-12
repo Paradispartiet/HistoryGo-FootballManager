@@ -60,6 +60,26 @@ for(const scenario of ["low","mid","high"]){
  });
  scenarios.push({scenario,profiles,baselineScale:baseline.scaling,dynamicScale:dynamic.scaling,existingProfilesChanged:dynamicChanged,existingAttributeValuesChanged:changedValues,fixedCalibrationChanges:fixedChanged,pool:99,publicationAllowed:false});
 }
+// Isolate each conditional role rather than treating all hypotheses as natural.
+const roleSensitivity=[];
+for(const r of research){
+ const {supported,conditional}=r.positions;
+ assert.equal(new Set([...supported,...conditional]).size,supported.length+conditional.length,"duplicate role "+r.id);
+ assert.ok(supported.length+conditional.length>0,"missing role hypothesis "+r.id);
+ assert.equal(r.approvedNumericRatings,0);
+ const [lo,hi]=r.provisionalClassInterval;
+ const classHeight=Math.round((lo+hi)/2);
+ const variants=[...(supported.length?[{label:"supported_only",naturalPositions:[...supported],usablePositions:[]}]:[]),
+ ...conditional.map(position=>({label:"conditional_"+position,naturalPositions:supported.length?[...supported]:[position],usablePositions:supported.length?[position]:[]}))];
+ const profiles=variants.map(({label,naturalPositions,usablePositions})=>{
+  const player={id:r.id,name:r.name,era:"modern",classHeight,naturalPositions,usablePositions,strengths:[...r.candidateStrengths],preferredRoles:[],archetypes:[],archetypeIds:[],poorFits:[]};
+  const result=derivePlayerAttributes(player,{catalogue,roles,scaling:baseline.scaling});
+  assert.ok(catalogue.attributes.every(a=>Number.isFinite(result.values[a.id])&&result.values[a.id]>=1&&result.values[a.id]<=20));
+  return {label,naturalPositions,usablePositions,values:result.values};
+ });
+ const reference=profiles[0];
+ roleSensitivity.push({id:r.id,variants:profiles.map(p=>({label:p.label,naturalPositions:p.naturalPositions,usablePositions:p.usablePositions,attributes:Object.keys(p.values).length,changedValuesFromFirst:catalogue.attributes.filter(a=>p.values[a.id]!==reference.values[a.id]).length})),publicationAllowed:false});
+}
 assert.equal(JSON.stringify(raw),snapshot);
 assert.equal(JSON.stringify(read("data/football_players.json").players),snapshot);
-console.log(JSON.stringify({researchOnly:true,canonicalWrites:0,approvedNumericRatings:0,scenarios},null,2));
+console.log(JSON.stringify({researchOnly:true,canonicalWrites:0,approvedNumericRatings:0,scenarios,roleSensitivity,roleVariantCount:roleSensitivity.reduce((sum,r)=>sum+r.variants.length,0)},null,2));
