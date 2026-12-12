@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - scripts/audit-five-club-register.mjs
+      - scripts/preview-viking-new-identity-match-impact.mjs
       - docs/research/viking-existing-affiliation-evidence-2026-12-12.json
       - docs/research/viking-new-identity-evidence-2026-12-12.json
       - docs/research/viking-class-calibration-2026-12-12.json

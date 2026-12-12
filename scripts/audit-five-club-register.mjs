@@ -7,6 +7,7 @@ import {isDeepStrictEqual as eq} from "node:util";
 import {listClubPoolPlayers,isSimulationReadyPlayer} from "../src/football-club-squad.js";
 import {normalizeAttributeCatalogue,derivePlayerAttributeIndex} from "../src/football-player-attributes.js";
 import {derivePlayerAttributes} from "../src/football-player-attributes-base.js";
+import {previewVikingIdentityMatchImpact} from "./preview-viking-new-identity-match-impact.mjs";
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:64*1024*1024}).trim();
 const read=(ref,path)=>JSON.parse(git("show",ref+":"+path));
 const path="data/football_players.json", clubsPath="data/football_clubs.json";
@@ -268,5 +269,9 @@ const vikingClassPreview={mode:"research_only",totalIdentities:expanded.length,r
  classScenarios:sensitivity.length*3,existingProfilesChecked:players.length,driftProfiles,driftValues,driftProvenance,
  preservationPassed:driftProfiles===0,publicationAllowed:false,sensitivity};
 console.log("VIKING_CLASS_PREVIEW",JSON.stringify(vikingClassPreview));
+assert.equal(driftProfiles,0,"Viking expansion must preserve all existing profiles");
+assert.equal(driftValues,0);assert.equal(driftProvenance,0);
+const vikingMatchPreview=previewVikingIdentityMatchImpact({players,newPlayers,levelMap,catalogue,roles,index:combinedIndex});
+console.log("VIKING_IDENTITY_MATCH_PREVIEW",JSON.stringify(vikingMatchPreview));
 assert.equal(git("status","--porcelain"),"","audit must not modify checkout");
 console.log(JSON.stringify({mode:"read-only",base:head,baseline:baseline.size,total:players.length,newIdentities:added.size,updatedExisting:touched.size,unchangedProfilesChecked:checked,inputs:summaries,vifReport,vikingReport,vikingIdentityReport,clubs:counts.filter(c=>expected[c.clubId]||c.delta!==0||c.clubId==="valerenga"),provisional:true},null,2));
