@@ -514,6 +514,42 @@ check("flere milepæler samme uke samles i én mail", digest.threads.length === 
 check("tidligere milepæl sendes ikke på nytt etter tilbakegang", recordStaffTrainingMail(digest,{...trainingEvent,week:14}).threads.length === 2);
 check("treningsmail lagrer riktig leveringstid og krever ikke svar", digest.threads.at(-1).deliveredWeek === 5 && digest.threads.at(-1).deliveredDay === 7 && digest.threads.at(-1).choices.length === 0);
 
+// === 18. Taktiske rapporter fra fullførte kamper ============================
+const tacticalEvents = inbox => inbox.threads.filter(t => t.id.startsWith("inbox:tactical:"));
+const tacticalContext = (round, evidence, overrides = {}) => ({
+  week: round, phase:"review",
+  boardSeason:{key:"tactical-season",status:"active",row:{played:round,position:3,points:round},target:{targetPosition:3},clubCount:16,totalMatches:30,results:Array(round).fill("draw")},
+  matchdayResult:{matchId:"tactical-match-"+round, leagueSeasonKey:"tactical-season",leagueRound:round,week:round,opponentName:"Test FK",goalsFor:1,goalsAgainst:1,tacticalEvidence:evidence,...overrides}
+});
+const tacticalBase = {formationId:"433",weakMetric:"buildUpScore"};
+let tac = integrateInboxThreads(createInboxState(),tacticalContext(1,tacticalBase));
+tac = integrateInboxThreads(tac,tacticalContext(2,tacticalBase));
+check("to svake profilvurderinger gir ikke ekstra mail",tacticalEvents(tac).length===0);
+const repeated = integrateInboxThreads(tac,tacticalContext(3,tacticalBase));
+check("tre sammenhengende profilvurderinger gir nøkternt råd",tacticalEvents(repeated)[0]?.eventKind==="recurring-buildUpScore" && tacticalEvents(repeated)[0].body.join(" ").includes("modellvurdering"));
+check("ny formasjon bryter observasjonsrekken",tacticalEvents(integrateInboxThreads(tac,tacticalContext(3,{...tacticalBase,formationId:"442"}))).length===0);
+check("manglende kamp bryter observasjonsrekken",tacticalEvents(integrateInboxThreads(tac,tacticalContext(4,tacticalBase))).length===0);
+const betterPlan = {fromPlanName:"Plan A",toPlanName:"Plan B",improvement:0.4,tone:"positive"};
+const worsePlan = {...betterPlan,improvement:-0.4,tone:"negative"};
+const planMail = integrateInboxThreads(createInboxState(),tacticalContext(1,{planChanges:[betterPlan]}));
+check("betydelig faktisk planendring gir råd med plannavn",tacticalEvents(planMail)[0]?.eventKind==="plan-improved" && tacticalEvents(planMail)[0].body.join(" ").includes("Plan B"));
+check("negativ planendring gir egen variant",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,{planChanges:[worsePlan]})))[0]?.eventKind==="plan-weakened");
+check("små planendringer gir ingen mail",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,{planChanges:[{...betterPlan,improvement:0.1}]}))).length===0);
+check("tap med klart bedre registrerte skudd gir særskilt råd",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,{shotXg:{for:2.6,against:0.8}},{goalsFor:0,goalsAgainst:1})))[0]?.eventKind==="shot-quality-loss");
+check("seier med svakere registrerte skudd gir særskilt råd",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,{shotXg:{for:0.5,against:2.2}},{goalsFor:1,goalsAgainst:0})))[0]?.eventKind==="shot-quality-win");
+check("beregnet sjansebudsjett er ikke skudd-xG",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,{expectedGoals:{for:3,against:0.1}},{goalsFor:0,goalsAgainst:1}))).length===0);
+const tacDecisions = tone => ["A","B","C"].map(optionLabel=>({optionLabel,tone}));
+check("tre positive registrerte grep gir råd",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,{decisions:tacDecisions("positive")})))[0]?.eventKind==="decisions-positive");
+check("tre negative registrerte grep gir råd",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,{decisions:tacDecisions("negative")})))[0]?.eventKind==="decisions-negative");
+const helped={trainingHelped:true,trainingName:"Pressøvelse"};
+check("trening med registrert kampstøtte gir mail",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,helped)))[0]?.eventKind==="training-transfer");
+check("valgt trening uten registrert kampstøtte gir ingen mail",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,{...helped,trainingHelped:false}))).length===0);
+check("gammel kamp eller kamp i annen sesong gir ingen mail",tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,helped,{leagueSeasonKey:"old"}))).length===0 && tacticalEvents(integrateInboxThreads(createInboxState(),tacticalContext(1,helped,{week:0}))).length===0);
+check("fem kampers sperre på taktiske ekstramailer",tacticalEvents(integrateInboxThreads(planMail,tacticalContext(5,helped))).length===1);
+check("ny variant etter sperren kan sendes",tacticalEvents(integrateInboxThreads(planMail,tacticalContext(6,helped))).length===2);
+check("samme kamp etter reload gir ikke ny analyse",tacticalEvents(integrateInboxThreads(normalizeInboxState(JSON.parse(JSON.stringify(planMail))),tacticalContext(1,{planChanges:[betterPlan]}))).length===1);
+check("samme variant gjentas ikke samme sesong",tacticalEvents(integrateInboxThreads(planMail,tacticalContext(7,{planChanges:[betterPlan]}))).length===1);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
