@@ -1,5 +1,5 @@
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
-import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions } from "./football-individual-marking.js";
+import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, namedMarkingScreenCompatible, explicitNamedMarkingHoldingScreen } from "./football-individual-marking.js";
 // Preferences are manager choices, not player skill or extra match effects.
 const valid = v => typeof v === "string" && v.trim().length > 0;
 const standings = ["leading","level","behind"];
@@ -267,11 +267,12 @@ export function individualMarkingChoiceEvent(session,index) {
     new Set(own.map(p=>p.playerId)).size!==own.length)return null;
   const best=(positions,n=1)=>own.filter(p=>positions.includes(p.position))
     .sort((a,b)=>b.matchScore-a.matchScore||a.playerId.localeCompare(b.playerId)).slice(0,n);
-  const backs=best(["CB"],2),screen=best(["DM","CM"]),left=best(["LB","LWB"]),right=best(["RB","RWB"]);
+  const holding=explicitNamedMarkingHoldingScreen(session);
+  const backs=best(["CB"],2),screen=holding?[holding]:best(["DM","CM"]),left=best(["LB","LWB"]),right=best(["RB","RWB"]);
   if(backs.length!==2||!screen.length||!left.length||!right.length||
     [...backs,...screen,...left,...right].some(p=>p.matchScore<55)||
     !backs.every(p=>p.sourcedDefensiveReactionSkills?.includes("marking"))||
-    screen[0].position!=="DM"||screen[0].roleId!=="balancing_six"||
+    !namedMarkingScreenCompatible(session,screen[0])||
     left[0].roleId!=="support_fullback"||right[0].roleId!=="support_fullback")return null;
   const options=individualMarkingOptions(session).markers.filter(p=>backs.some(b=>b.playerId===p.playerId))
     .map(p=>({id:p.playerId,label:p.name}));
