@@ -11,6 +11,8 @@ on:
       - 'data/football_players.json'
       - 'data/football_clubs.json'
       - 'docs/klubbvalg.md'
+      - 'docs/research/bodo-glimt-historical-selection-v1.json'
+      - 'scripts/audit-glimt-historical-selection.mjs'
 permissions:
   contents: read
 jobs:
@@ -33,6 +35,8 @@ jobs:
           git diff --check
           git restore data/football_players.json data/football_clubs.json docs/klubbvalg.md
           git diff --exit-code
+      - name: Historical selection audit
+        run: node scripts/audit-glimt-historical-selection.mjs
       - name: Glimt strength research queue
         run: |
           node scripts/audit-eliteserien-player-strength-coverage.mjs --json > /tmp/eliteserien-coverage.json
@@ -45,10 +49,15 @@ jobs:
             assert.equal(rows.length,club.documentedPool);
             const missing=rows.filter(p=>!p.effectiveStrengths.length);
             assert.equal(missing.length,club.withoutStrengths);
-            const queue=missing.sort((a,b)=>Number(b.inNoVisitBaseSquad)-Number(a.inNoVisitBaseSquad)||Number(b.playable)-Number(a.playable)||a.playerName.localeCompare(b.playerName,"nb"));
-            const output={club,queue,policy:"Existing source overlays count; prioritize base squad; no invented strengths or source claims."};
+            const selection=JSON.parse(fs.readFileSync("docs/research/bodo-glimt-historical-selection-v1.json","utf8"));
+            const qualified=new Set(selection.players.filter(p=>p.decision==="qualifies_in_review").map(p=>p.playerId));
+            const selected=rows.filter(p=>qualified.has(p.playerId));
+            assert.equal(selected.length,qualified.size);
+            const historicalCoverage={qualified:selected.length,withStrengths:selected.filter(p=>p.effectiveStrengths.length).length,withoutStrengths:selected.filter(p=>!p.effectiveStrengths.length).length};
+            const queue=missing.filter(p=>qualified.has(p.playerId)).sort((a,b)=>Number(b.inNoVisitBaseSquad)-Number(a.inNoVisitBaseSquad)||Number(b.playable)-Number(a.playable)||a.playerName.localeCompare(b.playerName,"nb"));
+            const output={club,historicalCoverage,queue,policy:"Only historically qualified candidates enter strength research; no numerical quota or invented claims."};
             fs.writeFileSync("/tmp/glimt-strength-research-queue.json",JSON.stringify(output,null,2)+"\n");
-            console.log(JSON.stringify({club,queue:queue.map(p=>({id:p.playerId,name:p.playerName,priority:p.priority,positions:p.positions,lane:p.researchLane}))},null,2));
+            console.log(JSON.stringify({club,historicalCoverage,queue:queue.map(p=>({id:p.playerId,name:p.playerName,priority:p.priority,positions:p.positions,lane:p.researchLane}))},null,2));
           '
       - uses: actions/upload-artifact@v4
         with:
