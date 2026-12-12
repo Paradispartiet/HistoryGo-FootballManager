@@ -31,3 +31,41 @@ assert.ok(visited.clubPoolIds.every(id => ids.has(id)));
 assert.equal(visited.clubPoolIds.length, selected.filter(isSimulationReadyPlayer).length);
 assert.equal(JSON.stringify(players), before);
 console.log(JSON.stringify({club:club.id, archive:pool.length, decisions:Object.fromEntries(decisions.map(d => [d,review.players.filter(p=>p.decision===d).length])), playableCandidates:selected.filter(isSimulationReadyPlayer).length, baseMode:base.mode, baseSquad:base.baseSquad, visitedMode:visited.mode, visitedPool:visited.clubPoolIds.length, canonicalDataUnchanged:true, note:"Preview only; no production or save migration."}, null, 2));
+
+// Apply proposed roles only to disposable copies. No changes to catalogue or saves.
+const roleReviews = review.players.filter(r => r.positionReview);
+const proposals = new Map(roleReviews.map(r => [r.playerId,r.positionReview]));
+const slotsByFormation = {
+  "4-3-3":["GK","LB","CB","CB","RB","CM","CM","DM","LW","ST","RW"],
+  "4-4-2":["GK","LB","CB","CB","RB","LW","CM","CM","RW","ST","ST"],
+  "4-2-3-1":["GK","LB","CB","CB","RB","DM","CM","LW","AM","RW","ST"],
+  "3-5-2":["GK","CB","CB","CB","LB","RB","DM","CM","AM","ST","ST"],
+  season:["GK","GK","LB","LB","CB","CB","CB","CB","RB","RB","CM","CM","CM","CM","LW","LW","ST","ST","RW","RW"]
+};
+for(const r of roleReviews){
+  const p=r.positionReview;
+  assert.equal(p.status,"preview_only");
+  assert.ok(p.reason.length>20 && p.sources.length && p.sources.every(s=>s.startsWith("https://")));
+  assert.ok(p.naturalPositions.length && [...p.naturalPositions,...p.usablePositions].every(pos=>Object.values(slotsByFormation).flat().includes(pos)));
+}
+const corrected = selected.map(p => {
+  const r=proposals.get(p.id);
+  return r ? {...p,naturalPositions:[...r.naturalPositions],usablePositions:[...r.usablePositions]} : p;
+});
+function match(players, slots) {
+  const owners=Array(slots.length).fill(null);
+  function assign(p,seen) {
+    const pos=new Set([...p.naturalPositions,...p.usablePositions]);
+    for(let i=0;i<slots.length;i++){
+      if(seen.has(i)||!pos.has(slots[i]))continue;
+      seen.add(i);
+      if(!owners[i]||assign(owners[i],seen)){owners[i]=p;return true;}
+    }
+    return false;
+  }
+  for(const p of players)assign(p,new Set());
+  return {filled:owners.filter(Boolean).length,total:slots.length,missing:slots.filter((_,i)=>!owners[i])};
+}
+const formationCoverage=Object.fromEntries(Object.entries(slotsByFormation).map(([id,slots])=>[id,{before:match(selected,slots),after:match(corrected,slots)}]));
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_ROLE_PREVIEW "+JSON.stringify({reviewed:roleReviews.length,selectedReviewed:corrected.filter(p=>proposals.has(p.id)).length,formationCoverage,canonicalDataUnchanged:true}));
