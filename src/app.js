@@ -147,7 +147,8 @@ import {
   CLUB_BASE_SQUAD_TARGET,
   resolveClubSquadAccess,
   reconcileClubBaseSquadSave,
-  listClubHeritagePlayers
+  listClubHeritagePlayers,
+  describeClubHeritageNames
 } from "./football-club-squad.js";
 import {
   normalizeAttributeCatalogue,
@@ -18136,7 +18137,7 @@ function bindOnboardingClub() {
     if (access?.heritage?.length) {
       const names = document.createElement("p");
       names.className = "muted-text club-takeover-warning";
-      names.textContent = `Klubbens spillere: ${access.heritage.map((entry) => entry.name).join(", ")}.`;
+      names.textContent = `Klubbens spillere: ${describeClubHeritageNames(access.heritage)}.`;
       summaryEl.append(names);
     }
   };
