@@ -26439,6 +26439,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "rosenborg",
           "relation": "played_for",
           "status": "squad_profile",
@@ -40749,6 +40755,12 @@
       },
       "eraSource": "utledet",
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "tromso",
           "relation": "played_for",
@@ -80465,6 +80477,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "brann",
+          "relation": "contracted_to",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "haugesund",
           "relation": "played_for",
           "status": "elite_career",
@@ -89809,6 +89827,12 @@
           "source": "belagt"
         },
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "kongsvinger",
           "relation": "played_for",
           "status": "elite_career",
@@ -97113,6 +97137,12 @@
         "haugesund_stadion": "belagt"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "haugesund",
           "relation": "played_for",
@@ -106737,6 +106767,12 @@
         "mellos_stadion": "utledet"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "moss",
           "relation": "played_for",
@@ -120115,6 +120151,12 @@
           "source": "utledet"
         },
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "hamkam",
           "relation": "played_for",
           "status": "club_profile",
@@ -121792,6 +121834,12 @@
         "sarpsborg_stadion": "belagt"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "sarpsborg08",
           "relation": "played_for",
@@ -136534,6 +136582,12 @@
         "jessheim_stadion": "belagt"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "strommen",
           "relation": "played_for",
@@ -164179,6 +164233,12 @@
       },
       "clubAffiliations": [
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "kjelsas",
           "relation": "played_for",
           "status": "elite_career",
@@ -173282,6 +173342,12 @@
         "grorud_idrettspark": "belagt"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "grorud",
           "relation": "played_for",
