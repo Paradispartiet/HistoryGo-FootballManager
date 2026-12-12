@@ -79,3 +79,63 @@ for(const [manager,opponent,tactic,index] of matrix){
     expect(after).toEqual(before);
   });
 }
+
+
+// Full application journey: do not mount a substitute DOM or change app state.
+// A seeded History Go visit is test data, not a real-world visit.
+async function openGlimtClubChoice(page,visited){
+  if(visited)await page.addInitScript(()=>{
+    localStorage.setItem("visited_places",JSON.stringify({aspmyra_stadion:true}));
+  });
+  await page.goto("/");
+  await expect(page.locator("#formationSelect option").first()).toBeAttached();
+  await expect(page.locator("#onboardingScreen")).toBeVisible();
+  await page.locator('[data-start-mode="league"]').click();
+  await expect(page.locator("#onboardingClubStep")).toBeVisible();
+  await page.locator("#onboardingClubModeTakeover").click();
+  await page.locator('.club-takeover-option[data-club-id="bodo_glimt"]').click();
+  const preview=page.locator('#onboardingClubSummary [data-historical-preview="glimt"]');
+  await expect(preview).toBeVisible();
+  await preview.locator("summary").click();
+  return preview;
+}
+
+test("@glimt-pilot actual onboarding without stadium access",async({page})=>{
+  test.setTimeout(90_000);
+  const preview=await openGlimtClubChoice(page,false);
+  await expect(preview.getByText(/spillere krever tilgang/).first()).toBeVisible();
+  await expect(preview.getByRole("button",{name:"Start kamp",exact:true})).toHaveCount(0);
+  await expect(page.locator("#onboardingCreateClub")).toBeEnabled();
+});
+
+test("@glimt-pilot actual onboarding plays historical match and returns to club selection",async({page})=>{
+  test.setTimeout(90_000);
+  const preview=await openGlimtClubChoice(page,true);
+  await expect(preview.getByText(/alle 11 spillerne tilgjengelige/)).toHaveCount(3);
+  const capture=()=>page.evaluate(()=>({
+    local:Object.entries(localStorage).sort(([a],[b])=>a.localeCompare(b)),
+    session:Object.entries(sessionStorage).sort(([a],[b])=>a.localeCompare(b))
+  }));
+  const before=await capture();
+  await preview.getByLabel("Ditt lag",{exact:true}).selectOption("1975");
+  await preview.getByLabel("Motstander",{exact:true}).selectOption("2020");
+  await preview.getByLabel("Kampplan",{exact:true}).selectOption("direct_second_balls");
+  await preview.getByRole("button",{name:"Start kamp",exact:true}).click();
+  const output=preview.locator('[aria-live="polite"]');
+  await expect(output.getByRole("heading")).toContainText("0 min");
+  for(const minute of [20,45,70,90]){
+    await output.getByRole("button",{name:"Spill neste periode"}).click();
+    await expect(output.getByRole("heading")).toContainText(minute+" min");
+    if(minute!==90)await output.getByRole("button").last().click();
+  }
+  await expect(output.getByText(/Full tid · xG/)).toBeVisible();
+  expect(await capture()).toEqual(before);
+  await page.locator('.club-takeover-option[data-club-id="rosenborg"]').click();
+  await expect(preview).toHaveCount(0);
+  await page.locator('.club-takeover-option[data-club-id="bodo_glimt"]').click();
+  await expect(preview).toBeVisible();
+  await preview.locator("summary").click();
+  await expect(preview.getByText(/Full tid · xG/)).toHaveCount(0);
+  await expect(page.locator("#onboardingCreateClub")).toBeEnabled();
+  expect(await capture()).toEqual(before);
+});
