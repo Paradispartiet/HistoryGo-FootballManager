@@ -161,6 +161,7 @@ export function createInboxState() {
     selectionMailObservations: [],
     selectionMailMatchIds: [],
     recruitmentMail: null,
+    tacticalMail: null,
     history: []
   };
 }
@@ -279,6 +280,7 @@ export function normalizeInboxState(state) {
     selectionMailObservations: normalizeSelectionMailObservations(src.selectionMailObservations),
     selectionMailMatchIds: uniqueStrings(src.selectionMailMatchIds),
     recruitmentMail: normalizeRecruitmentMail(src.recruitmentMail),
+    tacticalMail: normalizeTacticalMail(src.tacticalMail),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }
@@ -1398,6 +1400,109 @@ export function recordStaffTrainingMail(inboxState, event) {
   return fresh.length ? normalizeInboxState({ ...state, threads: [...state.threads, ...fresh] }) : state;
 }
 
+// Taktiske rapporter leser kun sluttført, registrert ligakamp. De er et
+// faglig tillegg til kampanalysen, ikke en ny beregning av kampens utfall.
+function normalizeTacticalMail(value) {
+  if (!isObject(value) || !isNonEmptyString(value.key)) return null;
+  return { key: value.key, lastRound: Math.max(0, Math.floor(num(value.lastRound))),
+    lastMailRound: Math.max(0, Math.floor(num(value.lastMailRound))),
+    weakMetric: str(value.weakMetric), weakStreak: Math.max(0, Math.floor(num(value.weakStreak))),
+    weakFormation: str(value.weakFormation), sentKinds: uniqueStrings(value.sentKinds) };
+}
+
+function observeTacticalMail(state, context) {
+  const old = state.tacticalMail;
+  const season = context?.boardSeason, match = context?.matchdayResult;
+  const key = str(season?.key);
+  const round = season?.row?.played;
+  if (!key || !Number.isSafeInteger(round) || round < 1 || !isNonEmptyString(match?.matchId) ||
+      match.leagueSeasonKey !== key || match.leagueRound !== round ||
+      !Number.isSafeInteger(context?.week) || match.week !== context.week ||
+      !isNonEmptyString(match.opponentName) || !isObject(match.tacticalEvidence))
+    return { snapshot: old, fresh: [] };
+  const previous = old?.key === key ? old : null;
+  if (previous && round <= previous.lastRound) return { snapshot: old, fresh: [] };
+  const e = match.tacticalEvidence;
+  const dimensions = { balanceScore: "balansen mellom lagdelene", restDefenseScore: "restforsvaret",
+    pressScore: "presset", buildUpScore: "oppbyggingsspillet", widthScore: "breddespillet",
+    depthScore: "bakromsspillet", relationshipScore: "rollerelasjonene", roleFitAverage: "rolleforståelsen" };
+  const metric = Object.hasOwn(dimensions, e.weakMetric) ? e.weakMetric : "";
+  const formation = str(e.formationId);
+  const consecutive = previous?.lastRound === round - 1;
+  const sameWeakness = consecutive && metric && formation && metric === previous.weakMetric && formation === previous.weakFormation;
+  const next = { key, lastRound: round, lastMailRound: previous?.lastMailRound || 0,
+    weakMetric: metric, weakFormation: formation, weakStreak: metric && formation ? (sameWeakness ? previous.weakStreak + 1 : 1) : 0,
+    sentKinds: previous?.sentKinds || [] };
+  const fresh = [];
+  if (next.lastMailRound && round - next.lastMailRound < 5) return { snapshot: next, fresh };
+  // Prioriter eksisterende krisehenvendelser. Ikke gi en ny valgbasert mail.
+  if (readOffPitch(context).mediaPressure >= 64) return { snapshot: next, fresh };
+  const opponent = match.opponentName;
+  const prefix = "inbox:tactical:" + encodeURIComponent(key) + ":";
+  function send(kind, title, summary, body) {
+    if (next.sentKinds.includes(kind)) return false;
+    next.sentKinds = [...next.sentKinds, kind];
+    next.lastMailRound = round;
+    fresh.push(makeThread({ id: prefix + kind, conversationId: prefix + "analysis", eventKind: kind,
+      type: "assistant", sender: "Assistenttrener", priority: "low", title, summary, body,
+      tags: ["Kampanalyse"], sourceSignals: ["completed_match", kind],
+      linkedAction: { kind: "match_plan", id: null, label: "Se kampanalyse" } }));
+    return true;
+  }
+  const xg = e.shotXg;
+  // Bare summen av faktisk simulerte skudd; opportunity budget er ikke skudd-xG.
+  const xgKnown = Number.isFinite(xg?.for) && xg.for >= 0 && Number.isFinite(xg?.against) && xg.against >= 0;
+  const gf = match.goalsFor, ga = match.goalsAgainst;
+  const scoreKnown = Number.isInteger(gf) && gf >= 0 && Number.isInteger(ga) && ga >= 0;
+  const decisions = asArray(e.decisions).filter(d => isNonEmptyString(d?.optionLabel) && ["positive","negative","neutral"].includes(d.tone));
+  const pos = decisions.filter(d => d.tone === "positive");
+  const neg = decisions.filter(d => d.tone === "negative");
+  const changes = asArray(e.planChanges).filter(c => isNonEmptyString(c?.fromPlanName) && isNonEmptyString(c?.toPlanName) && Number.isFinite(c.improvement));
+  const strongChange = changes.find(c => c.improvement >= 0.35 && c.tone === "positive");
+  const weakChange = changes.find(c => c.improvement <= -0.35 && c.tone === "negative");
+  if (next.weakStreak >= 3 && send("recurring-" + metric, "Gjentakende taktisk vurdering: " + dimensions[metric],
+    "Samme svakeste profilområde i " + next.weakStreak + " kamper med samme formasjon.",
+    ["Hei. Kampanalysens taktiske profil har pekt ut " + dimensions[metric] + " som det svakeste området i " + next.weakStreak + " registrerte kamper med samme formasjon.",
+     "Det er en modellvurdering, ikke dokumentasjon på at dette området forårsaket tap eller bestemte enkelthendelser.",
+     "Jeg anbefaler å sammenholde profilen med kampforløpet før du velger et eventuelt treningsfokus."])) return { snapshot: next, fresh };
+  if (strongChange && send("plan-improved", "Planendringen mot " + opponent,
+    "Kampmotoren vurderte den nye planen som klart bedre tilpasset.",
+    ["Hei. Mot " + opponent + " endret du kampplanen fra " + strongChange.fromPlanName + " til " + strongChange.toPlanName + ".",
+     "Den registrerte modellvurderingen er positiv: den nye planen passet situasjonen bedre. Det betyr ikke nødvendigvis at planendringen alene avgjorde resultatet.",
+     "Jeg anbefaler at vi tar vare på begrunnelsen for grepet til lignende kampsituasjoner."])) return { snapshot: next, fresh };
+  if (weakChange && send("plan-weakened", "Vurdering av omleggingen mot " + opponent,
+    "Kampmotoren vurderte den nye planen som klart dårligere tilpasset.",
+    ["Hei. Mot " + opponent + " la du om fra " + weakChange.fromPlanName + " til " + weakChange.toPlanName + ".",
+     "Kampmotorens vurdering av tilpasningen var negativ. Det er verdt å se på situasjonen da du byttet, fremfor å trekke en generell konklusjon om systemet.",
+     "Se kampanalysen før du bestemmer om grepet bør brukes igjen."])) return { snapshot: next, fresh };
+  if (xgKnown && scoreKnown && gf < ga && xg.for - xg.against >= 1.5 && send("shot-quality-loss", "Resultatet og sjansekvaliteten spriker",
+    "Tap til tross for klart høyere registrert skudd-xG.",
+    ["Hei. Vi tapte mot " + opponent + ", men summen av de registrerte skuddenes forventede mål var klart høyere for oss.",
+     "Det gir grunn til å skille mellom kampresultatet og kvaliteten på skuddmulighetene. Tallene alene forteller ikke hvorfor vi tapte.",
+     "Se gjennom avslutningene før du vurderer store taktiske endringer."])) return { snapshot: next, fresh };
+  if (xgKnown && scoreKnown && gf > ga && xg.against - xg.for >= 1.5 && send("shot-quality-win", "Seieren bør vurderes i lys av sjansene",
+    "Seier til tross for klart lavere registrert skudd-xG.",
+    ["Hei. Vi vant mot " + opponent + ", men motstanderen hadde klart høyere samlet skudd-xG.",
+     "Resultatet er positivt. Samtidig bør vi undersøke hvilke skuddmuligheter motstanderen fikk, uten å anta at én bestemt taktisk svakhet var årsaken.",
+     "Jeg anbefaler en gjennomgang av kampanalysen før neste oppgjør."])) return { snapshot: next, fresh };
+  if (decisions.length >= 3 && pos.length >= 3 && send("decisions-positive", "Managergrepene mot " + opponent,
+    "Minst tre managergrep fikk positiv vurdering i kampmotoren.",
+    ["Hei. Kampmotoren vurderte disse grepene positivt: " + pos.map(d => d.optionLabel).join(", ") + ".",
+     "Det er verdt å sammenligne situasjonene som utløste grepene. En positiv modellvurdering er ikke en garanti for samme effekt neste gang.",
+     "Bruk dette som faglig grunnlag, ikke som en fast oppskrift."])) return { snapshot: next, fresh };
+  if (decisions.length >= 3 && neg.length >= 3 && send("decisions-negative", "Gjennomgang av managergrepene",
+    "Minst tre managergrep fikk negativ vurdering i kampmotoren.",
+    ["Hei. Mot " + opponent + " fikk følgende grep negativ vurdering: " + neg.map(d => d.optionLabel).join(", ") + ".",
+     "Jeg anbefaler å se på kampbildet ved hvert valg. Vi bør ikke anta at grepene alene forklarer sluttresultatet.",
+     "Det er ikke nødvendig å svare på denne rapporten."])) return { snapshot: next, fresh };
+  if (e.trainingHelped === true && isNonEmptyString(e.trainingName)) send("training-transfer", "Treningsfokuset ble relevant i kamp",
+    "Kampmotoren registrerte støtte fra valgt treningsfokus.",
+    ["Hei. Det valgte treningsfokuset «" + e.trainingName + "» ga registrert støtte i en relevant kamphendelse mot " + opponent + ".",
+     "Dette er en konkret kobling mellom treningen og kampmotorens vurdering. Det betyr ikke at hele kampresultatet kan tilskrives treningen.",
+     "Vi kan ta med erfaringen når vi velger neste treningsfokus."]);
+  return { snapshot: next, fresh };
+}
+
 // Kontekstgenerering — bygger alle relevante tråder for gjeldende kontekst.
 // Deterministisk: lik kontekst gir byte-identiske tråder i fast rekkefølge.
 // ----------------------------------------------------------------------------
@@ -1466,6 +1571,7 @@ export function integrateInboxThreads(inboxState, context) {
   const playerMail = observePlayerMail(state, context);
   const selectionMail = observeSelectionMail(state, context);
   const recruitmentMail = observeRecruitmentMail(state, context);
+  const tacticalMail = observeTacticalMail(state, context);
   const fresh = [];
   const deliveredWeek = Number.isSafeInteger(context?.week) && context.week > 0 ? context.week : null;
   const deliveredDay = { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[context?.phase] || null;
@@ -1500,6 +1606,8 @@ export function integrateInboxThreads(inboxState, context) {
   fresh.push(...boardMail.map(stamp));
   // Ikke send en ekstra kommunikasjonsmail samtidig med styrets nye brev.
   if (!boardMail.length) fresh.push(...buildPublicCommunicationMail(state, context).map(stamp));
+  // Høyt prioriterte styrebrev har forrang; en undertrykt analyse skal ikke ettersendes.
+  if (!boardMail.length) fresh.push(...tacticalMail.fresh.map(stamp));
   return {
     ...state,
     threads: [...state.threads, ...fresh],
@@ -1507,6 +1615,7 @@ export function integrateInboxThreads(inboxState, context) {
     selectionMailObservations: selectionMail.observations,
     selectionMailMatchIds: selectionMail.matchIds,
     recruitmentMail: recruitmentMail.snapshot,
+    tacticalMail: boardMail.length && tacticalMail.fresh.length ? { ...tacticalMail.snapshot, lastMailRound: state.tacticalMail?.lastMailRound || 0, sentKinds: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.sentKinds : [] } : tacticalMail.snapshot,
     signalEpisodes,
     lastGeneratedContextHash: contextHash
   };
