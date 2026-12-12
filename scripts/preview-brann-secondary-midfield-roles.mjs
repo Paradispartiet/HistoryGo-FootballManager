@@ -7,8 +7,12 @@ import {derivePlayerAttributes} from "../src/football-player-attributes-base.js"
 import {calculateTeamFit} from "../src/football-team-fit-engine.js";
 import {calculateMatchStrength,simulateMatchday,OPPONENT_PROFILES} from "../src/football-matchday-engine.js";
 const read=p=>JSON.parse(fs.readFileSync(new URL("../"+p,import.meta.url),"utf8"));
-const raw=read("data/football_players.json").players;
-const snapshot=JSON.stringify(raw);
+const stored=read("data/football_players.json").players;
+const snapshot=JSON.stringify(stored);
+const ids=new Set(["neraysho_kasanwirjo","niklas_jensen_wassberg"]);
+const imported=stored.filter(p=>ids.has(p.id)&&p.usablePositions.includes("DM")).length;
+assert.ok(imported===0||imported===2,"partial position import");
+const raw=stored.map(p=>ids.has(p.id)?{...p,usablePositions:p.usablePositions.filter(pos=>pos!=="DM")}:p);
 const catalogue=normalizeAttributeCatalogue(read("data/football_attributes.json"));
 const roleData=read("data/football_roles.json").roles;
 const roles=roleData.map(r=>({...r,requiredSkills:splitRoleRequirements(catalogue,r).skills}));
@@ -70,7 +74,7 @@ for(const item of tests){
  assert.ok(own.length&&own.every(r=>r.variant.positionFit===78&&r.control.positionFit<78));
  summaries.push({...item,pairs:own.length,changedPositionFit:own.filter(r=>r.control.positionFit!==r.variant.positionFit).length,changedAttributes:changed,changedIndividualFit:own.filter(r=>r.control.individualScore!==r.variant.individualScore).length,changedRoleBonus:own.filter(r=>r.control.roleClassBonus!==r.variant.roleClassBonus).length,changedExpectedGoals:own.filter(r=>JSON.stringify(r.control.xg)!==JSON.stringify(r.variant.xg)).length,maxIndividualDelta:Math.max(...own.map(r=>Math.abs(r.variant.individualScore-r.control.individualScore)))});
 }
-assert.equal(JSON.stringify(raw),snapshot);
+assert.equal(JSON.stringify(stored),snapshot);
 assert.equal(JSON.stringify(read("data/football_players.json").players),snapshot);
 assert.ok(tests.every(t=>results.some(r=>r.id===t.id&&r.token===t.token)));
 console.log(JSON.stringify({previewOnly:true,publicationAllowed:false,canonicalWrites:0,unrelatedProfilesPreserved:raw.length-candidateIds.size,claimCount:tests.length,pairedMatches:results.length,simulations:results.length*2,changedTeamScore:results.filter(r=>r.control.teamScore!==r.variant.teamScore).length,changedExpectedGoals:results.filter(r=>JSON.stringify(r.control.xg)!==JSON.stringify(r.variant.xg)).length,changedIndividualFit:results.filter(r=>r.control.individualScore!==r.variant.individualScore).length,summaries,examples:results.filter(r=>r.control.individualScore!==r.variant.individualScore||JSON.stringify(r.control.xg)!==JSON.stringify(r.variant.xg)).slice(0,12)},null,2));
