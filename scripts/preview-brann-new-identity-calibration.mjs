@@ -80,6 +80,46 @@ for(const r of research){
  const reference=profiles[0];
  roleSensitivity.push({id:r.id,variants:profiles.map(p=>({label:p.label,naturalPositions:p.naturalPositions,usablePositions:p.usablePositions,attributes:Object.keys(p.values).length,changedValuesFromFirst:catalogue.attributes.filter(a=>p.values[a.id]!==reference.values[a.id]).length})),publicationAllowed:false});
 }
+// Test every position in isolation, then measure the effect of each proposed
+// individual strength against an otherwise identical position-only profile.
+// All values remain synthetic sensitivity results, never approved claims.
+const isolatedPositionSensitivity=[];
+const individualStrengthSensitivity=[];
+for(const r of research){
+ const [lo,hi]=r.provisionalClassInterval;
+ const classHeight=Math.round((lo+hi)/2);
+ const {supported,conditional}=r.positions;
+ const positions=[...supported,...conditional];
+ const derive=(position,strengths)=>derivePlayerAttributes({
+  id:r.id,name:r.name,era:"modern",classHeight,naturalPositions:[position],
+  usablePositions:[],strengths,preferredRoles:[],archetypes:[],archetypeIds:[],poorFits:[]
+ },{catalogue,roles,scaling:baseline.scaling});
+ const validate=p=>assert.ok(catalogue.attributes.every(a=>Number.isFinite(p.values[a.id])&&p.values[a.id]>=1&&p.values[a.id]<=20));
+ const baselineByPosition=new Map(positions.map(position=>{
+  const p=derive(position,[]);validate(p);return [position,p];
+ }));
+ const reference=baselineByPosition.get(positions[0]);
+ const differences=(a,b)=>catalogue.attributes.filter(x=>a.values[x.id]!==b.values[x.id]).map(x=>({attribute:x.id,before:a.values[x.id],after:b.values[x.id]}));
+ isolatedPositionSensitivity.push({id:r.id,variants:positions.map(position=>({
+  position,evidence:supported.includes(position)?"supported":"conditional",attributes:catalogue.attributes.length,
+  changedValuesFromFirst:differences(reference,baselineByPosition.get(position)).length
+ })),publicationAllowed:false});
+ const strengths=[...new Set(r.candidateStrengths)];
+ assert.equal(strengths.length,r.candidateStrengths.length,"duplicate strength "+r.id);
+ for(const strength of strengths){
+  const target=catalogue.byId.has(strength)?strength:catalogue.aliases[strength];
+  assert.ok(target&&catalogue.byId.has(target),"unknown candidate strength "+strength+" "+r.id);
+  const trials=positions.map(position=>{
+   const base=baselineByPosition.get(position),withStrength=derive(position,[strength]);validate(withStrength);
+   const changed=differences(base,withStrength);
+   return {position,evidence:supported.includes(position)?"supported":"conditional",targetBefore:base.values[target],targetAfter:withStrength.values[target],changedValues:changed.length,changes:changed};
+  });
+  individualStrengthSensitivity.push({id:r.id,strength,target,trials,publicationAllowed:false});
+ }
+}
+// Require preservation for the exact imported trial corpus, not just for fixed scaling.
+assert.ok(scenarios.every(s=>s.existingProfilesChanged===0&&s.existingAttributeValuesChanged===0),
+ "dynamic calibration changes existing player profiles; import must be reviewed");
 assert.equal(JSON.stringify(raw),snapshot);
 assert.equal(JSON.stringify(read("data/football_players.json").players),snapshot);
-console.log(JSON.stringify({researchOnly:true,canonicalWrites:0,approvedNumericRatings:0,scenarios,roleSensitivity,roleVariantCount:roleSensitivity.reduce((sum,r)=>sum+r.variants.length,0)},null,2));
+console.log(JSON.stringify({researchOnly:true,canonicalWrites:0,approvedNumericRatings:0,scenarios,roleSensitivity,roleVariantCount:roleSensitivity.reduce((sum,r)=>sum+r.variants.length,0),isolatedPositionSensitivity,isolatedPositionCount:isolatedPositionSensitivity.reduce((sum,r)=>sum+r.variants.length,0),individualStrengthSensitivity,strengthHypothesisCount:individualStrengthSensitivity.length,strengthPositionTrialCount:individualStrengthSensitivity.reduce((sum,r)=>sum+r.trials.length,0)},null,2));
