@@ -141,6 +141,11 @@ function selectedRole() {
 }
 
 function selectedPlayerProfileLink() {
+  // Prefer the canonical profile action wired to the selected slot by app.js.
+  // It can be visually hidden behind the modal, but its handler still owns
+  // the player identity. Keep the legacy row link as a compatibility fallback.
+  const action = document.getElementById("lineupSelectionProfile");
+  if (action && !action.hidden && !action.disabled && typeof action.onclick === "function") return action;
   const selected = document.querySelector("#lineupPlayerChoices .lineup-player-select-action.is-selected, #lineupPlayerChoices [aria-pressed=\"true\"]");
   return selected?.closest?.(".lineup-player-choice-row")?.querySelector?.(".lineup-player-profile-link") || null;
 }

@@ -493,7 +493,7 @@
           </div>
 
           <div id="phaseResponsibilityHost"></div>
-          <p class="pitch-hint">Visuelt først: sett brikker, formasjon og kampplan.
+          <p class="pitch-hint">Trykk for å velge. Dra for å bytte.
             <!-- Formasjonsbiblioteket hører hjemme der du faktisk velger
                  formasjon, ikke som en «kontoravdeling». -->
             <button type="button" class="shortcut-button" data-tab-target="system">Les om systemet</button>
@@ -504,9 +504,10 @@
             <div class="lineup-direct-head">
               <div>
                 <p class="eyebrow">Valgt plass</p>
-                <h3>Velg spiller og rolle direkte</h3>
+                <h3 id="lineupSelectionTitle">Velg en plass</h3>
+                <p id="lineupSelectionMeta" class="muted-text"></p>
               </div>
-              <p class="muted-text">Trykk på en brikke på banen, velg spillerkort og deretter rolle. Dra en brikke over en annen for å bytte spillerne.</p>
+              <button type="button" id="lineupSelectionProfile" class="lineup-selection-profile" hidden>Spillerprofil</button>
             </div>
             <div id="lineupPlayerChoices" class="lineup-player-choices" aria-label="Spillere til valgt plass"></div>
             <div id="lineupRoleChoices" class="lineup-role-choices" aria-label="Roller til valgt plass"></div>

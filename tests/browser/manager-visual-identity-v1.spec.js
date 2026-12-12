@@ -69,19 +69,31 @@ test("fem hovedområder får riktig visuell scene og lesbar femkolonne-nav", asy
   for (const [, target] of AREAS) await openArea(page, target);
 });
 
-test("hovedscenene har ulike visuelle karakterer uten ny kortvegg", async ({ page }) => {
-  const backgrounds = [];
+test("hovedscenene deler et rolig designsystem uten kortvegg", async ({ page }) => {
+  const canvases = [];
+  const accents = [];
   for (const [, target, , , selector] of AREAS) {
     await openArea(page, target);
-    const targetNode = page.locator(selector).first();
-    await expect(targetNode).toBeVisible();
-    const appearance = await targetNode.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return { backgroundImage: style.backgroundImage, borderRadius: style.borderRadius };
-    });
-    backgrounds.push(appearance.backgroundImage);
+    await expect(page.locator(selector).first()).toBeVisible();
+    const appearance = await page.locator("body").evaluate((el) => ({
+      canvas: getComputedStyle(document.querySelector("#app")).backgroundColor,
+      accent: getComputedStyle(el).getPropertyValue("--area-accent").trim()
+    }));
+    canvases.push(appearance.canvas);
+    accents.push(appearance.accent);
+    const active = page.locator("#clubIdentityHeader .nav-tab.is-active:visible").first();
+    await expect(active).toBeVisible();
+    const nav = await active.evaluate(el => ({
+      border: getComputedStyle(el).borderBottomWidth,
+      shadow: getComputedStyle(el).boxShadow,
+      height: el.getBoundingClientRect().height
+    }));
+    expect(nav.border).toBe("0px");
+    expect(nav.shadow).toBe("none");
+    expect(nav.height).toBeGreaterThanOrEqual(44);
   }
-  expect(new Set(backgrounds).size).toBeGreaterThanOrEqual(4);
+  expect(new Set(canvases).size).toBe(1);
+  expect(new Set(accents).size).toBeGreaterThanOrEqual(4);
 
   await openArea(page, "dashboard");
   const calendarRadius = await page.locator(".manager-calendar-surface").evaluate((el) => getComputedStyle(el).borderRadius);

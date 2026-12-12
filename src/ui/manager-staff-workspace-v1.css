@@ -221,3 +221,37 @@
   .staff-picker-profile dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
   .staff-picker-profile dt { overflow-wrap: anywhere; }
 }
+
+
+/* Staff is a continuous roster, not a grid of boxed cards. */
+.staff-workspace-v2 .staff-workspace-count,
+.staff-workspace-v2 .staff-roster-total {
+  border: 0;
+  border-radius: 0;
+  padding-inline: 0;
+  color: #b5c1cf;
+  font-weight: 500;
+}
+.staff-workspace-v2 .staff-role-slot {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid rgba(195,213,231,.13);
+}
+.staff-workspace-v2 .staff-role-slot-head strong { font-weight: 600; }
+.staff-workspace-v2 .staff-workspace-fold > summary { font-weight: 600; }
+.staff-candidate-picker select,
+.staff-candidate-picker button {
+  border-color: rgba(195,213,231,.30);
+  background: #202f40;
+  border-radius: 6px;
+  font-weight: 500;
+}
+.staff-candidate-picker .staff-picker-hire {
+  background: #234b3e;
+  border-color: #699b85;
+}
+.staff-picker-profile {
+  background: #182431;
+  border-radius: 0;
+  border-left: 1px solid rgba(195,213,231,.20);
+}

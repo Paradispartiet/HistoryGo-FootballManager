@@ -506,3 +506,144 @@ body > manager-club-header, #clubIdentityHeader, #clubIdentityHeader .main-nav-l
 @media (min-width: 761px) {
   body:has(> manager-club-header .main-nav) { grid-template-rows: auto 0 auto auto minmax(0, 1fr) auto; }
 }
+
+
+/* Manager Experience 5: one club masthead and a quiet text menu.
+   The five existing navigation controls remain in the same header DOM. */
+html[data-manager-compact-dock] #clubIdentityHeader.site-header {
+  background: #182431;
+  border: 0;
+  border-bottom: 1px solid rgba(195,213,231,.13);
+}
+html[data-manager-compact-dock] #clubIdentityHeader .header-inner {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .club-identity-mark {
+  box-shadow: none;
+  border-width: 1px;
+}
+html[data-manager-compact-dock] #clubIdentityHeader #headerClubName {
+  font-weight: 600 !important;
+  letter-spacing: -.02em !important;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .club-ground-line {
+  color: #b5c1cf;
+  font-weight: 450;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .main-nav {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-tab {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px !important;
+  border: 0 !important;
+  border-radius: 0;
+  color: #b5c1cf;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-tab[hidden] {
+  display: none !important;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-tab.is-active {
+  color: #fff;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-tab .nav-label {
+  font-weight: 500 !important;
+  font-size: clamp(.72rem,1.5vw,.93rem) !important;
+  line-height: 1.25;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-tab.is-active .nav-label {
+  font-weight: 700 !important;
+  text-decoration: underline;
+  text-decoration-color: #9ac4ad;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  opacity: .82;
+}
+html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-tab:focus-visible {
+  outline: 2px solid #9cc8ea;
+  outline-offset: -3px;
+}
+html[data-manager-compact-dock] #clubIdentityHeader #settingsButton {
+  border-color: rgba(195,213,231,.13);
+  border-radius: 7px;
+  box-shadow: none;
+}
+body[data-manager-area] manager-next-action .site-footer {
+  background: #182431;
+  border-color: rgba(195,213,231,.13);
+  box-shadow: none;
+}
+body[data-manager-area] manager-next-action #nextActionStrip {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body[data-manager-area] manager-next-action #nextActionStrip .next-action-primary {
+  border: 1px solid rgba(156,199,178,.30);
+  border-radius: 7px;
+  background: #234b3e;
+  box-shadow: none;
+}
+body[data-manager-area] manager-next-action #nextActionStrip .next-action-title {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+@media (max-width: 760px) {
+  html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-tab {
+    flex-direction: column;
+    gap: 4px;
+  }
+  html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-tab .nav-label {
+    font-size: clamp(.63rem,1.85vw,.8rem) !important;
+  }
+  html[data-manager-compact-dock] #clubIdentityHeader .main-nav .nav-tab.is-active .nav-label {
+    text-underline-offset: 3px;
+  }
+}
+
+
+/* Wide screens use a single horizontal club toolbar instead of a masthead
+   followed by a separate menu strip. Narrow devices keep the same menu
+   inside the header, in two compact rows. */
+@media (min-width: 1100px) {
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader.site-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: center;
+    padding-inline: clamp(12px, 2vw, 28px) !important;
+    column-gap: 14px;
+  }
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader .header-inner {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0 !important;
+  }
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader .main-nav,
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader .main-nav-layout {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding-inline: 0 !important;
+  }
+  html[data-manager-compact-dock="desktop"] #clubIdentityHeader .main-nav .nav-tab {
+    gap: 6px;
+  }
+}

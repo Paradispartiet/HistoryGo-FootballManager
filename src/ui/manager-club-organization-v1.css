@@ -370,3 +370,82 @@
     width: 100%;
   }
 }
+
+
+/* One club directory, with functional room symbols instead of repeated
+   department labels. Icons do not imply that physical facilities exist. */
+body[data-manager-surface="board"] .manager-club-organization {
+  background: #16212e;
+}
+body[data-manager-surface="board"] .club-organization-head {
+  padding: clamp(16px, 2.8vw, 28px);
+  border-bottom: 1px solid rgba(195,213,231,.13);
+  align-items: center;
+}
+body[data-manager-surface="board"] .club-organization-head h2 {
+  font-size: clamp(1.5rem, 3vw, 2.45rem);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  font-weight: 600;
+}
+body[data-manager-surface="board"] .club-organization-rule {
+  border: 0;
+  border-left: 1px solid rgba(195,213,231,.13);
+  color: #eef2f7;
+  align-content: center;
+}
+body[data-manager-surface="board"] .club-organization-group h3,
+body[data-manager-surface="board"] .club-organization-rule span,
+body[data-manager-surface="board"] .club-organization-footer strong {
+  font-weight: 550;
+  text-transform: none;
+  letter-spacing: .015em;
+  color: #b5c1cf;
+}
+body[data-manager-surface="board"] .club-organization-room {
+  border-radius: 0;
+  grid-template-columns: 36px minmax(0,1fr) auto;
+  gap: 14px;
+  min-height: 68px;
+  border-bottom: 1px solid rgba(195,213,231,.11);
+}
+body[data-manager-surface="board"] .club-organization-room:first-child { border-top: 0; }
+.club-room-icon { width: 26px; height: 26px; color: #a9c2d2; }
+body[data-manager-surface="board"] .club-organization-room-copy strong { font-weight: 600; }
+body[data-manager-surface="board"] .club-organization-room-copy small { color: #b5c1cf; }
+body[data-manager-surface="board"] .club-organization-room-arrow { font-weight: 400; color: #b5c1cf; grid-column: 3; grid-row: 1; }
+body[data-manager-surface="board"] .club-organization-room:hover { background: #202f40; }
+body[data-manager-surface="board"] .club-organization-room:focus-visible { outline: 2px solid #9cc8ea; outline-offset: -2px; box-shadow: none; }
+#managerClubRoomDrawer .club-room-panel {
+  background: #16212e;
+  border-color: rgba(195,213,231,.16);
+  box-shadow: -12px 0 35px rgba(0,0,0,.22);
+}
+#managerClubRoomDrawer .club-room-head { background: #182431; border-color: rgba(195,213,231,.13); }
+#managerClubRoomDrawer .club-room-head h2 { font-weight: 600; line-height: 1.25; }
+#managerClubRoomDrawer .club-room-summary { font-weight: 600; }
+#managerClubRoomDrawer .club-room-detail,
+#managerClubRoomDrawer .club-room-fact dt { color: #b5c1cf; font-weight: 500; text-transform: none; letter-spacing: 0; }
+#managerClubRoomDrawer .club-room-fact dd { font-weight: 550; }
+#managerClubRoomDrawer :is(.club-room-action,.club-organization-back,.club-room-close) {
+  min-height: 44px;
+  border: 1px solid rgba(195,213,231,.30);
+  border-radius: 6px;
+  background: #202f40;
+  font-weight: 550;
+}
+#managerClubRoomDrawer .club-room-action { background: #234b3e; border-color: #699b85; }
+@media (max-width: 820px) {
+  body[data-manager-surface="board"] .club-organization-rule {
+    padding: .6rem 0 0;
+    border-left: 0;
+    border-top: 1px solid rgba(195,213,231,.13);
+  }
+}
+@media (max-width: 560px) {
+  body[data-manager-surface="board"] .club-organization-room {
+    grid-template-columns: 30px minmax(0,1fr) auto;
+    gap: 10px;
+  }
+  .club-room-icon { width: 23px; height: 23px; }
+}

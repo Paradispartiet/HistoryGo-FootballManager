@@ -160,6 +160,32 @@ function phaseView(phase) {
   return views[phase] || views.blocked;
 }
 
+// Scoreboard follows the revealed match, never the precomputed final score.
+export function createMatchdayScoreboard(phase, session = null, lastMatch = null) {
+  if (phase !== "live" && phase !== "report") {
+    return { scoreText: "VS", clockText: phase === "pre_match" ? "Avspark" : "Neste kamp" };
+  }
+  const score = phase === "live" ? visibleMatchScore(session) : lastMatch?.score;
+  const valid = Number.isInteger(score?.for) && score.for >= 0
+    && Number.isInteger(score?.against) && score.against >= 0;
+  const minute = session?.liveMinute;
+  return {
+    scoreText: valid ? `${score.for}–${score.against}` : "–",
+    clockText: phase === "report" ? "Full tid"
+      : Number.isFinite(minute) ? `${Math.max(0, Math.min(90, Math.floor(minute)))}′` : "Live"
+  };
+}
+
+export function syncMatchdaySceneScoreboard(container, session) {
+  const marker = container?.querySelector('.matchday-scene[data-phase="live"] .matchday-scene-marker');
+  if (!marker || !session) return;
+  const next = createMatchdayScoreboard("live", session);
+  for (const [selector, value] of [["strong", next.scoreText], ["small", next.clockText]]) {
+    const node = marker.querySelector(selector);
+    if (node && node.textContent !== value) node.textContent = value;
+  }
+}
+
 export function createMatchdaySceneModel({
   teamName,
   opponentBrief,
@@ -220,6 +246,7 @@ export function createMatchdaySceneModel({
   return {
     phase,
     stages: buildStages(phase),
+    scoreboard: createMatchdayScoreboard(phase, session, lastMatch),
     eyebrow: view.eyebrow,
     title: view.title,
     statusLabel: view.status,
@@ -327,7 +354,7 @@ export function renderManagerMatchdayCommand(container, model, {
   const home = node("article", "matchday-scene-team is-home");
   home.append(node("span", "", "Ditt lag"), node("strong", "", model.teamName));
   const marker = node("div", "matchday-scene-marker");
-  marker.append(node("strong", "", "VS"), node("small", "", model.statusTone === "live" ? "LIVE" : "KAMP"));
+  marker.append(node("strong", "", model.scoreboard?.scoreText || "VS"), node("small", "", model.scoreboard?.clockText || "Neste kamp"));
   const away = node("article", "matchday-scene-team is-away");
   away.append(node("span", "", "Motstander"), node("strong", "", model.opponentName), node("small", "", model.opponentContext));
   versus.append(home, marker, away);

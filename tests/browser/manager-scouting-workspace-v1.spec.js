@@ -51,6 +51,29 @@ test("Min spillerpool er en tett liste og bruker den delte spillerprofilen", asy
   await page.locator("#scoutingRecruitableBody .scouting-player-link").first().click();
   await expect(page.locator("#managerPlayerProfileDialog")).toBeVisible();
   await expect(page.locator(".manager-player-profile-identity h2")).toHaveText(firstName);
+  const values = page.locator("#managerPlayerProfileDialog .manager-attribute-value");
+  await expect(values.first()).toBeVisible();
+  const indicators = await values.evaluateAll(nodes => nodes.map(node => ({
+    text: node.textContent,
+    fill: node.style.getPropertyValue("--attribute-fill"),
+    level: node.dataset.level
+  })));
+  for (const entry of indicators) {
+    if (entry.text === "–") { expect(entry.fill).toBe(""); continue; }
+    const value = Number(entry.text);
+    expect(value).toBeGreaterThanOrEqual(1);
+    expect(value).toBeLessThanOrEqual(20);
+    expect(entry.fill).toBe(value * 5 + "%");
+    expect(entry.level).toBe(value >= 16 ? "strong" : value >= 10 ? "mid" : "low");
+  }
+  await expect(page.locator("#managerPlayerProfileDialog .manager-player-section-head")).toContainText("ikke faktiske målinger");
+  const profileNav = await page.locator("#managerPlayerProfileDialog .manager-player-profile-tabs button.is-active").evaluate(node => ({
+    border: getComputedStyle(node).borderRightWidth,
+    height: node.getBoundingClientRect().height
+  }));
+  expect(profileNav.border).toBe("0px");
+  expect(profileNav.height).toBeGreaterThanOrEqual(44);
+
 });
 
 test("Andre klubber viser hele ligapyramiden unntatt egen klubb og HG-kandidater", async ({ page }) => {

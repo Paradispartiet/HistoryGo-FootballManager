@@ -25,7 +25,7 @@ import { createMatchFlowSnapshot } from "./ui/manager-shell-view.js";
 import { createClubIdentityView, renderClubIdentity } from "./ui/manager-club-identity.js";
 import { getTrainingWorkspaceTarget, syncTrainingWorkspace } from "./ui/training-workspace-view.js";
 import { compactPlayerName, describeTacticalFit } from "./ui/manager-lineup-presentation.js";
-import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState, createMatchdaySceneModel, renderManagerMatchdayCommand, syncMatchdaySceneScoreboard } from "./ui/manager-matchday-presentation.js";
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
 import { createOfficeSceneModel, renderOfficeCommand } from "./ui/manager-office-presentation.js";
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
@@ -8622,6 +8622,8 @@ function fitPitchDensity(formation) {
 function renderLineup(teamFit) {
   const formation = getFormation();
 
+  const focusedSlotId = elements.lineupSlots.contains(document.activeElement)
+    ? document.activeElement?.dataset?.slotId : null;
   elements.lineupSlots.innerHTML = "";
   elements.formationTitle.textContent = formation?.name || "Formasjon";
 
@@ -8640,6 +8642,7 @@ function renderLineup(teamFit) {
     chip.className = "player-chip";
     chip.dataset.slotId = slot.slotId;
     chip.dataset.line = slot.line;
+    chip.setAttribute("aria-pressed", String(slot.slotId === state.selectedSlotId));
     chip.style.left = `${position.x}%`;
     chip.style.top = `${position.y}%`;
 
@@ -8684,12 +8687,32 @@ function renderLineup(teamFit) {
     );
 
     attachChipDrag(chip, slot.slotId);
-
+    // Handle native keyboard activation explicitly before the browser's
+    // synthesized click. Pointer dragging retains its existing path.
+    const activateFromKeyboard = () => {
+      state.selectedSlotId = slot.slotId;
+      renderApp();
+      [...elements.lineupSlots.querySelectorAll(".player-chip")]
+        .find((item) => item.dataset.slotId === slot.slotId)?.focus({ preventScroll: true });
+    };
+    chip.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (!event.repeat) activateFromKeyboard();
+    });
+    chip.addEventListener("click", (event) => {
+      if (event.detail === 0) activateFromKeyboard();
+    });
     elements.lineupSlots.append(chip);
   });
 
   // Brikkene er i DOM-en nå, så høyden kan måles og tetthetsnivået strammes inn.
   fitPitchDensity(formation);
+  // A background render must not drop keyboard focus from the pitch.
+  if (focusedSlotId) {
+    [...elements.lineupSlots.querySelectorAll(".player-chip")]
+      .find(item => item.dataset.slotId === focusedSlotId)?.focus({ preventScroll: true });
+  }
 }
 
 // Drag-and-drop med pointer events: fungerer med mus og touch (også iPad).
@@ -8841,6 +8864,21 @@ function renderDirectLineupEditor(teamFit) {
   const usedPlayerIds = getUsedPlayerIds(slot.slotId);
   const available = getUnlockedPlayers();
   const current = available.find((player) => player.id === slotState.playerId);
+  const selectionTitle = document.getElementById("lineupSelectionTitle");
+  const selectionMeta = document.getElementById("lineupSelectionMeta");
+  const profileButton = document.getElementById("lineupSelectionProfile");
+  if (selectionTitle) selectionTitle.textContent = current?.name || "Ledig plass";
+  if (selectionMeta) {
+    const role = state.roles.find((item) => item.id === slotState.roleId);
+    selectionMeta.textContent = [slot.label, slot.position, role?.name].filter(Boolean).join(" · ");
+  }
+  if (profileButton) {
+    profileButton.hidden = !current;
+    profileButton.onclick = current ? () => window.dispatchEvent(new CustomEvent("hgfm:open-player-profile", {
+      detail: { playerId: current.id, allowLocked: false }
+    })) : null;
+    profileButton.setAttribute("aria-label", current ? "Åpne spillerprofil for " + current.name : "Spillerprofil");
+  }
   const choices = [current, ...available.filter((player) => player.id !== current?.id)]
     .filter(Boolean);
 
@@ -11898,6 +11936,7 @@ function setMatchLiveSpeed(speedId) {
 // bygget hele skjermen på nytt og gjort avspillingen hakkete.
 function renderMatchLive() {
   const session = state.matchday?.session;
+  syncMatchdaySceneScoreboard(elements.matchdayCommand, session);
   // Klasse, ikke id: beholderen lages av JS og finnes ikke i index.html.
   const host = document.querySelector(".matchday-live-view");
   if (!session || !host) return;

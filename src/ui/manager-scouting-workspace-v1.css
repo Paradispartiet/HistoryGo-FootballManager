@@ -176,3 +176,47 @@
   .scouting-head { display: grid; }
   .scouting-head > strong { justify-self: start; }
 }
+
+
+/* A scout's working list, not a stack of outlined forms. */
+body[data-manager-area="scouting"] .manager-scouting-surface {
+  background: #16212e;
+  border: 0;
+  border-bottom: 1px solid rgba(195,213,231,.13);
+}
+body[data-manager-area="scouting"] :is(.scouting-head,.scouting-tools,.scouting-recruitment-feedback,.scouting-club-detail) {
+  background: transparent;
+  border-color: rgba(195,213,231,.13);
+}
+body[data-manager-area="scouting"] .scouting-head > strong { border: 0; color: #b5c1cf; font-weight: 500; }
+body[data-manager-area="scouting"] .scouting-tools label > span {
+  color: #b5c1cf;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+body[data-manager-area="scouting"] .scouting-tools :is(input,select) {
+  background: #202f40;
+  border: 1px solid rgba(195,213,231,.30);
+  border-radius: 6px;
+}
+body[data-manager-area="scouting"] :is(.scouting-player-table,.scouting-club-table) th {
+  background: #182431;
+  color: #b5c1cf;
+  font-weight: 550;
+  letter-spacing: .01em;
+  text-transform: none;
+  border-color: rgba(195,213,231,.13);
+}
+body[data-manager-area="scouting"] :is(.scouting-player-link,.scouting-club-button) strong { font-weight: 600; }
+body[data-manager-area="scouting"] :is(.scouting-player-link,.scouting-club-button) small { color: #b5c1cf; }
+body[data-manager-area="scouting"] :is(.scouting-positions,.scouting-status,.scouting-in-squad,.scouting-club-candidate-count) { font-weight: 600; }
+body[data-manager-area="scouting"] .scouting-recruit-button {
+  border: 1px solid #699b85;
+  border-radius: 6px;
+  background: #234b3e;
+  color: #fff;
+  font-weight: 600;
+}
+body[data-manager-area="scouting"] .scouting-recruit-button:hover { background: #2f5b4b; }
+body[data-manager-area="scouting"] .scouting-club-status { border: 0; color: #b5c1cf; }
