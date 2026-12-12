@@ -228,3 +228,57 @@ test("portrait keeps the original timeline without duplicate day-mail controls",
   await expect(page.locator('.app-subtab[data-tab-target="inbox"]')).toBeVisible();
   await noOverflow(page);
 });
+
+test("landscape Stats shows season and player figures side by side without changing sort controls", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await openArea(page, "statistikk");
+  const summary = page.locator('.statistikk-view > [aria-label="Sesongsammendrag"]');
+  const players = page.locator('.statistikk-view > [aria-label="Spillerstatistikk"]');
+  await expect(summary).toBeVisible();
+  await expect(players).toBeVisible();
+  const boxes = async () => page.locator(".statistikk-view").evaluate(el => {
+    const a = el.querySelector('[aria-label="Sesongsammendrag"]').getBoundingClientRect();
+    const b = el.querySelector('[aria-label="Spillerstatistikk"]').getBoundingClientRect();
+    return { sideBySide: a.right <= b.left && Math.abs(a.top - b.top) <= 2, stacked: a.bottom <= b.top };
+  });
+  expect((await boxes()).sideBySide).toBe(true);
+  const sorts = players.locator(".stats-sort-button");
+  await expect(sorts).toHaveCount(3);
+  expect(await sorts.evaluateAll(nodes => nodes.every(n => n.getBoundingClientRect().height >= 44))).toBe(true);
+  await sorts.filter({hasText: "Målgivende"}).click();
+  await expect(sorts.filter({hasText: "Målgivende"})).toHaveClass(/is-active/);
+  await noOverflow(page);
+  await page.setViewportSize({ width: 834, height: 1194 });
+  expect((await boxes()).stacked).toBe(true);
+  await expect(sorts.filter({hasText: "Målgivende"})).toHaveClass(/is-active/);
+  await noOverflow(page);
+});
+
+test("wide manager shell keeps navigation and next action outside the active scrolling scene", async ({ page }) => {
+  await page.setViewportSize({ width: 1194, height: 834 });
+  for (const [, target] of AREAS) {
+    await openArea(page, target);
+    const metrics = await page.evaluate(() => {
+      const scene = document.querySelector("#app > [data-tab-section]:not([hidden])");
+      const header = document.querySelector("#clubIdentityHeader");
+      const footer = document.querySelector("manager-next-action");
+      const s = scene.getBoundingClientRect();
+      const h = header.getBoundingClientRect();
+      const f = footer.getBoundingClientRect();
+      const style = getComputedStyle(scene);
+      return {
+        sceneHeight: s.height, headerOutside: h.bottom <= s.top + 1,
+        footerOutside: f.height === 0 || s.bottom <= f.top + 1,
+        scrollOwner: style.overflowY, pageOverflow: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+        reachable: [...header.querySelectorAll(".nav-tab:not([hidden])")].every(n => n.getClientRects().length === 0 || n.getBoundingClientRect().height >= 44)
+      };
+    });
+    expect(metrics.sceneHeight).toBeGreaterThan(400);
+    expect(metrics.headerOutside).toBe(true);
+    expect(metrics.footerOutside).toBe(true);
+    expect(["auto","scroll"]).toContain(metrics.scrollOwner);
+    expect(metrics.pageOverflow).toBeLessThanOrEqual(1);
+    expect(metrics.reachable).toBe(true);
+    await noOverflow(page);
+  }
+});
