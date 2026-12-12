@@ -1,4 +1,4 @@
-import { activeIndividualMarking } from "./football-individual-marking.js";
+import { activeIndividualMarking, namedMarkingScreenCompatible, explicitNamedMarkingHoldingScreen } from "./football-individual-marking.js";
 import { currentScheduledMatchEvent } from "./football-match-clock-events.js";
 import { resolveCornerDefence } from "./football-matchday-corner-defence.js";
 // v8.0 first step: when no specialised v6 phase owns the period, resolve
@@ -228,8 +228,17 @@ export function resolveRunMarkingSystem(session, centreBacks, screen, left, righ
     !verifiedMatchLineup(session.lineupSnapshot)||!finite(baseRisk)||
     centreBacks.length!==2||screen.length!==1||left.length!==1||right.length!==1)return null;
   const unit=[...centreBacks,...screen,...left,...right];
+  const legacyScreen=screen[0].position==="DM"&&screen[0].roleId==="balancing_six";
+  const assignment=activeIndividualMarking(session);
+  // CM extension only for an explicit, valid named instruction. Without it
+  // even a new 4-3-3 save must preserve the old generic phase and probability.
+  const cmNamed=system==="man_oriented"&&namedMarkingScreenCompatible(session,screen[0])&&
+    centreBacks.every(p=>p.sourcedDefensiveReactionSkills?.includes("marking"))&&
+    centreBacks.some(p=>p.playerId===assignment?.marker.playerId)&&
+    assignment?.target.position==="ST"&&assignment.target.slotId==="st"&&
+    session.opponentIdentity?.formationId==="4-3-3";
   if(new Set(unit.map(p=>p.playerId)).size!==5||unit.some(p=>p.matchScore<55)||
-    screen[0].position!=="DM"||screen[0].roleId!=="balancing_six"||
+    (!legacyScreen&&!cmNamed)||
     left[0].roleId!=="support_fullback"||right[0].roleId!=="support_fullback")return null;
   const mean=ps=>ps.reduce((sum,p)=>sum+p.matchScore,0)/ps.length;
   const baseline=Math.max(.12,Math.min(.82,baseRisk));
@@ -251,7 +260,6 @@ export function resolveRunMarkingSystem(session, centreBacks, screen, left, righ
   // documented linking-striker role in this pattern. No observed player run
   // or opponent skill is inferred. Repartition the SAME five defenders and
   // replace the existing imbalance term, not the underlying phase budget.
-  const assignment=activeIndividualMarking(session);
   const namedMarker=markers.find(p=>p.playerId===assignment?.marker.playerId);
   const namedTarget=assignment?.target;
   const named=(selected.choice==="track_runs"&&namedMarker&&
@@ -282,8 +290,14 @@ export function resolveOpponentRunSequence(session, { rng = Math.random, minute 
   const lineup = session.lineupSnapshot;
   const best = (positions, count = 1) => lineup.filter(p => positions.includes(p.position))
     .sort((a, b) => b.matchScore - a.matchScore || a.playerId.localeCompare(b.playerId)).slice(0, count);
-  const centreBacks = best(["CB"], 2), screen = best(["DM", "CM"]);
+  const centreBacks = best(["CB"], 2), genericScreen = best(["DM", "CM"]);
   const left = best(["LB", "LWB"]), right = best(["RB", "RWB"]);
+  const holding=explicitNamedMarkingHoldingScreen(session);
+  // Bruk valgt rolle bare når hele den navngitte oppgaven kan gjennomføres.
+  // Gaten er deterministisk; .5 er kun en nøytral inngang til valideringen.
+  // Ingen ekstra trekning, og ordinær fase beholder sitt opprinnelige utvalg.
+  const namedHolding=holding&&resolveRunMarkingSystem(session,centreBacks,[holding],left,right,.5)?.individualMarking;
+  const screen=namedHolding?[holding]:genericScreen;
   // No target flank is documented: verify both sides or leave the phase unknown.
   if (centreBacks.length !== 2 || !screen.length || !left.length || !right.length) return null;
   const support = [...centreBacks, ...screen, ...left, ...right];

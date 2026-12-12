@@ -1,6 +1,6 @@
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
 import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
-import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking } from "../src/football-individual-marking.js";
+import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking, summarizeIndividualMarkingReview, individualMarkingPeriodAudit, summarizeIndividualMarkingInstructions } from "../src/football-individual-marking.js";
 import { applyMatchMarkingSystem } from "../src/football-matchday-engine.js";
 import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "../src/football-opponent-identity.js";
 import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "../src/football-manager-choice-register.js";
@@ -1120,6 +1120,79 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
   check("individuell markering V5: manglende ferdighetsbelegg skjuler tilbudet",!individualMarkingChoiceEvent(unverified,-1));
   check("individuell markering V5: soneforsvar skjuler tilbudet",!individualMarkingChoiceEvent({...pilot,markingSystem:"zonal"},-1));
   check("individuell markering V5: annen motstanderfase skjuler tilbudet",!individualMarkingChoiceEvent({...pilot,opponent:{...fixture,tacticalBehaviour:{}}},-1));
+  const reportFixture={timeline:[
+    {segment:0,range:{from:1,to:20},tacticalPhase:phase(high,.99).result},
+    {segment:1,range:{from:21,to:45},tacticalPhase:phase(low,.01).result},
+    {segment:2,range:{from:46,to:70},tacticalPhase:original.result},
+    {segment:3,range:{from:71,to:90},tacticalPhase:null}
+  ],playerStats:{appearances:pilot.lineupSnapshot},markingSystem:"zonal"};
+  const frozen=JSON.stringify(reportFixture);
+  const review=summarizeIndividualMarkingReview(reportFixture);
+  check("individuell markering V9: kun to faktisk gjennomførte faser",review?.periods.length===2);
+  check("individuell markering V9: ett avverget og ett gjennombrudd",review?.contained===1&&review?.breakthroughs===1);
+  check("individuell markering V9: historiske markører uavhengig av sluttvalg",review?.periods.map(p=>p.markerId).join(",")===id+","+other);
+  check("individuell markering V9: fire navngitte sikringsspillere fra kampens snapshot",review?.periods.every(p=>p.cover.length===4&&p.cover.every(c=>c.name===c.playerId)));
+  check("individuell markering V9: tidsintervaller bevares",review?.periods[0].from===1&&review?.periods[1].to===45);
+  check("individuell markering V9: rapport leser samme historikk",JSON.stringify(createMatchReport(reportFixture).individualMarkingReview)===JSON.stringify(review));
+  check("individuell markering V9: JSON-gjenopptak er identisk",JSON.stringify(summarizeIndividualMarkingReview(JSON.parse(frozen)))===JSON.stringify(review));
+  check("individuell markering V9: ingen mutasjon",JSON.stringify(reportFixture)===frozen);
+  check("individuell markering V9: eldre rapport uten spor",summarizeIndividualMarkingReview({})===null);
+  check("individuell markering V9: valgt men ikke spilt oppgave",summarizeIndividualMarkingReview(high)===null);
+  check("individuell markering V9: duplikate segmenter avvises",summarizeIndividualMarkingReview({timeline:[reportFixture.timeline[0],reportFixture.timeline[0]]})===null);
+  check("individuell markering V9: ugyldig tidsintervall avvises",summarizeIndividualMarkingReview({timeline:[{...reportFixture.timeline[0],range:{from:0,to:99}}]})===null);
+  const a10=individualMarkingPeriodAudit(high),b10=individualMarkingPeriodAudit(low);
+  check("individuell markering V10: gyldig oppgave snapshot",a10.individualMarkingInstruction?.markerId===id);
+  check("individuell markering V10: ingen oppgave uten historikk",!Object.hasOwn(individualMarkingPeriodAudit(pilot),"individualMarkingInstruction"));
+  const recorded=[{...reportFixture.timeline[0],...a10},{...reportFixture.timeline[1],...b10},
+    {...reportFixture.timeline[2],...b10},{...reportFixture.timeline[3],individualMarkingInstruction:null}];
+  const cleared={...pilot,markingSystem:"zonal",timeline:recorded.slice(0,3)};
+  check("individuell markering V10: fjernet oppgave er eksplisitt null",individualMarkingPeriodAudit(cleared).individualMarkingInstruction===null);
+  const history={...reportFixture,timeline:recorded};
+  const instructions=summarizeIndividualMarkingInstructions(history);
+  check("individuell markering V10: oppgave skilt fra gjennomført fase",instructions?.assigned===3&&instructions.executed===2&&instructions.notExecuted===1&&instructions.unassigned===1);
+  check("individuell markering V10: historisk valgskifte",instructions?.intervals[0].markerName===id&&instructions.intervals[1].markerName===other);
+  check("individuell markering V10: fjernet oppgave ikke feil",instructions?.intervals.at(-1).status==="unassigned");
+  check("individuell markering V10: eldre perioder ikke rekonstruert",summarizeIndividualMarkingInstructions(reportFixture)===null);
+  check("individuell markering V10: rapport identisk etter lagring",JSON.stringify(createMatchReport(JSON.parse(JSON.stringify(history))).individualMarkingInstructions)===JSON.stringify(instructions));
+  check("individuell markering V10: motstridende snapshot utelates",summarizeIndividualMarkingInstructions({timeline:[{...recorded[0],...b10}]})===null);
+  const consecutive={timeline:[{...recorded[2],segment:0,range:{from:1,to:5}},{...recorded[2],segment:1,range:{from:6,to:10}}]};
+  check("individuell markering V10: sammenhengende intervaller grupperes",summarizeIndividualMarkingInstructions(consecutive)?.intervals[0]?.periods===2);
+  check("individuell markering V10: hull grupperes ikke",summarizeIndividualMarkingInstructions({timeline:[consecutive.timeline[0],{...consecutive.timeline[1],segment:2,range:{from:11,to:15}}]})?.intervals.length===2);
+  const cm433={...pilot,selectedFormationId:"modern_433",causalNamedMarkingHoldingMidfielderVersion:1,
+    lineupSnapshot:pilot.lineupSnapshot.map(p=>p.playerId==="pilot_dm"?
+      {...p,position:"CM",roleId:"holding_midfielder",matchScore:78}:p)};
+  const cmLegacy={...cm433,causalNamedMarkingHoldingMidfielderVersion:undefined};
+  const cmUnassigned=phase(cm433);
+  check("individuell markering V11: moderne 4-3-3 tilbyr eksplisitt valg",individualMarkingChoiceEvent(cm433,-1)?.options.length===2);
+  check("individuell markering V11: gammel lagring får ikke nytt tilbud",!individualMarkingChoiceEvent(cmLegacy,-1));
+  check("individuell markering V11: uten oppgave er motorfasen uendret",JSON.stringify(cmUnassigned)===JSON.stringify(phase(cmLegacy)));
+  const cmChosen=applyIndividualMarking(cm433,{markerId:id,targetId:target?.playerId});
+  const cmPhase=phase(cmChosen);
+  const cmEvidence=cmPhase.result?.evidence?.runMarking?.individualMarking;
+  check("individuell markering V11: holdende CM sikrer navngitt markør",cmEvidence?.markerId===id&&cmEvidence.coverIds.includes("pilot_dm"));
+  check("individuell markering V11: eldre lagring med oppgave uendret",JSON.stringify(phase({...cmChosen,causalNamedMarkingHoldingMidfielderVersion:undefined}))===JSON.stringify(cmUnassigned));
+  check("individuell markering V11: fortsatt ett trekk og avgrenset ubalanse",cmPhase.draws===1&&cmEvidence?.penalty<=.06);
+  check("individuell markering V11: annen formasjon får ikke CM-unntak",!individualMarkingChoiceEvent({...cm433,selectedFormationId:"total_433"},-1));
+  const cmBox={...cm433,lineupSnapshot:cm433.lineupSnapshot.map(p=>p.playerId==="pilot_dm"?{...p,roleId:"box_to_box"}:p)};
+  check("individuell markering V11: boks-til-boks er ikke holdende sekser",!individualMarkingChoiceEvent(cmBox,-1));
+  check("individuell markering V11: uvalidert stopper avvises",!individualMarkingChoiceEvent({...cm433,lineupSnapshot:cm433.lineupSnapshot.map(p=>p.playerId===id?{...p,sourcedDefensiveReactionSkills:[]}:p)},-1));
+  check("individuell markering V11: JSON-gjenopptak er identisk",JSON.stringify(phase(JSON.parse(JSON.stringify(cmChosen))))===JSON.stringify(cmPhase));
+  const strongerCM={...cm433,lineupSnapshot:cm433.lineupSnapshot.map(p=>p.playerId==="pilot_other_1"?{...p,matchScore:95,roleId:"box_to_box"}:p)};
+  const strongerChosen=applyIndividualMarking(strongerCM,{markerId:id,targetId:target?.playerId});
+  const strongerPhase=phase(strongerChosen);
+  const strongerNamed=strongerPhase.result?.evidence?.runMarking?.individualMarking;
+  check("individuell markering V11.1: eksplisitt sekser velges foran høyere CM-fit",individualMarkingChoiceEvent(strongerCM,-1)?.options.length===2&&strongerNamed?.coverIds.includes("pilot_dm")&&!strongerNamed.coverIds.includes("pilot_other_1"));
+  check("individuell markering V11.1: rapportens sikringsenhet samsvarer",strongerPhase.result?.evidence?.supportingPlayers.some(p=>p.playerId==="pilot_dm")&&!strongerPhase.result?.evidence?.supportingPlayers.some(p=>p.playerId==="pilot_other_1"));
+  check("individuell markering V11.1: generisk fase uten oppgave er identisk",JSON.stringify(phase(strongerCM))===JSON.stringify(phase({...strongerCM,causalNamedMarkingHoldingMidfielderVersion:undefined})));
+  const ambiguous={...strongerCM,lineupSnapshot:strongerCM.lineupSnapshot.map(p=>p.playerId==="pilot_other_1"?{...p,roleId:"holding_midfielder"}:p)};
+  check("individuell markering V11.1: to holdende CM gir ikke entydig oppgave",!individualMarkingChoiceEvent(ambiguous,-1)&&JSON.stringify(phase(applyIndividualMarking(ambiguous,{markerId:id,targetId:target?.playerId})))===JSON.stringify(phase(ambiguous)));
+  const weakHolding={...strongerCM,lineupSnapshot:strongerCM.lineupSnapshot.map(p=>p.playerId==="pilot_dm"?{...p,matchScore:54}:p)};
+  check("individuell markering V11.1: krav til rollefit beholdes",!individualMarkingChoiceEvent(weakHolding,-1)&&JSON.stringify(phase(applyIndividualMarking(weakHolding,{markerId:id,targetId:target?.playerId})))===JSON.stringify(phase(weakHolding)));
+  check("individuell markering V11.1: ugyldig mål beholder generisk fase",JSON.stringify(phase(applyIndividualMarking(strongerCM,{markerId:id,targetId:wingTarget?.playerId})))===JSON.stringify(phase(strongerCM)));
+  check("individuell markering V11.1: ett trekk og identisk JSON-gjenopptak",strongerPhase.draws===1&&JSON.stringify(phase(JSON.parse(JSON.stringify(strongerChosen))))===JSON.stringify(strongerPhase));
+
+
+
 
 
 }

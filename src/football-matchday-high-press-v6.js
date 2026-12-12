@@ -51,6 +51,11 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 function selectedRoute(session) {
   const id = session?.activePlanSnapshot?.id || session?.tacticSnapshot?.id || session?.selectedTacticId;
+  if (id==="wide_fast_433" && session.matchClockVersion===2 &&
+      session.autonomousPlanScenario?.decisionPlans?.some?.(p=>p?.id===id) &&
+      session.opponent?.tacticalBehaviour?.pressCoordination==="collective") {
+    return {...ROUTES.switch_play,name:"switch_play",positions:[["CB"],["DM","CM"],["LW","RW"]]};
+  }
   return Object.entries(ROUTES).map(([name, route]) => ({ name, ...route }))
     .find((route) => route.plans.includes(id)) || null;
 }
@@ -979,7 +984,13 @@ function rotateSecondBallSupport(session,players,metrics,pressure,workload) {
     fromSlot:original.slotId,toSlot:other.slotId,covered,projected,extraRandomDraws:0}};
 }
 
+export function previewHighPressBuildUp(session) {
+  return highPressBuildUp(session,null,true);
+}
 export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
+  return highPressBuildUp(session,rng,false);
+}
+function highPressBuildUp(session,rng,preview) {
   if (!session || typeof session !== "object") return null;
   const route = selectedRoute(session);
   const pressure = pressingOpponent(session.opponent);
@@ -1044,6 +1055,12 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     : secondBallSupport?.previousPlayer ? Math.min(previousSupportProbability,supportProbability)
     : leagueDirectResponse ? buildUpProbability(players,metricValues,pressure,workload,leagueDirectResponse.coverPenalty)
     : rotation?.evidence.projected ?? supportProbability);
+  if (preview) {
+    if (!finite(probability) || players.some(p=>!p.roleId || p.matchScore<0 || p.matchScore>100)) return null;
+    return {route:route.name,choice:meeting?.choice||null,probability:Math.round(probability*1000)/1000,
+      pressure,cover:committed?"direct_outlet":shape?.passingLaneCover||"unknown",
+      playerIds:players.map(p=>p.playerId),extraRandomDraws:0};
+  }
   const reshaped = meeting?.spatialChoice?.collectiveAttackShape?.status === "changed";
   const actions = flick ? [
     "Ballfører vurderer direkte oppspill under press",

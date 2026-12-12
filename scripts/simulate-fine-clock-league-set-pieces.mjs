@@ -72,12 +72,18 @@ function play(kickoff,version,seed,restore){
   const original=JSON.stringify(kickoff);
   let session={...canonical(kickoff),phase:"event_1",liveMinute:0,
     ...(version===2?{matchClockVersion:2,fineClockSpecialistsVersion:1}:{})};
+  const scheduledChecks=[];
   const oldRandom=Math.random;
   let state=seed>>>0;
   try{
     Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
     for(let block=0;block<4;block++){
       const before=canonical(session.timeline);
+      const event=session.events[block];
+      if(event&&specialistIds.has(event.id)){
+        const pattern=session.opponent?.tacticalBehaviour?.setPiecePattern??null;
+        scheduledChecks.push({id:event.id,block,pattern,expected:["historical_delivery_box_duel","historical_set_piece_focus"].includes(pattern)});
+      }
       const advanced=advanceMatchClockBlock(session);
       assert.notEqual(advanced,session,"block rejected "+kickoff.id+"/"+block);
       session=advanced;
@@ -109,11 +115,14 @@ function play(kickoff,version,seed,restore){
     const scheduledEvents=session.events.filter(e=>specialistIds.has(e.id));
     // A generic set-piece decision is not evidence of a causal club routine.
     // Only verified profile patterns can enter the specialist resolver.
-    const documentedPattern=["historical_delivery_box_duel","historical_set_piece_focus"].includes(session.opponent?.tacticalBehaviour?.setPiecePattern);
-    const expectedEvents=documentedPattern?scheduledEvents:[];
+    const documentedPattern=scheduledChecks.some(c=>c.expected);
+    const expectedEvents=scheduledChecks.filter(c=>c.expected);
+    assert.equal(scheduledChecks.length,scheduledEvents.length);
     const actual=session.timeline.filter(p=>p.tacticalPhase?.situation==="opponent_set_piece");
     assert.equal(actual.length,expectedEvents.length,"specialist execution mismatch "+kickoff.id+" / clock "+version+" / pattern "+(session.opponent?.tacticalBehaviour?.setPiecePattern??"generic"));
     assert.deepEqual(actual.map(p=>p.tacticalPhase.evidence.eventId),expectedEvents.map(e=>e.id));
+    assert.deepEqual(actual.map(p=>version===2?p.clockBlock:p.segment),expectedEvents.map(e=>e.block));
+    assert.deepEqual(actual.map(p=>p.tacticalPhase.evidence.opponentPattern),expectedEvents.map(e=>e.pattern));
     for(const p of actual){
       assert.equal(p.tacticalPhase.evidence.eventCount,1);
       assert.equal(p.tacticalPhase.evidence.randomDraws,1);
@@ -136,7 +145,7 @@ function play(kickoff,version,seed,restore){
     }
     assert.equal(JSON.stringify(kickoff),original);
     return {timeline:session.timeline,minuteLog:session.minuteLog,decisions:session.decisions,score:result.score,xg:result.expectedGoals,
-      scheduledEvents:scheduledEvents.map(e=>e.id),documentedPattern,
+      scheduledEvents:scheduledEvents.map(e=>e.id),documentedPattern,scheduledChecks,
       specialistEvents:actual.map(p=>({id:p.tacticalPhase.evidence.eventId,minute:p.range.to,status:p.tacticalPhase.status}))};
   }finally{Math.random=oldRandom;}
 }
@@ -167,8 +176,8 @@ for(const opponentId of ["lillestrom","hamkam","sandefjord"]){
     assert.deepEqual(canonical(fine),canonical(replay));
     rows.push({club:selected.club.id,opponent:opponentId,plan:tactic.id,homeAway,seed,
       documentedPattern:fine.documentedPattern,scheduledEvents:fine.scheduledEvents,
-      legacy:{score:legacy.score,xg:legacy.xg,events:legacy.specialistEvents},
-      fine:{score:fine.score,xg:fine.xg,events:fine.specialistEvents},restoredIdentically:true});
+      legacy:{score:legacy.score,xg:legacy.xg,events:legacy.specialistEvents,scheduledChecks:legacy.scheduledChecks},
+      fine:{score:fine.score,xg:fine.xg,events:fine.specialistEvents,scheduledChecks:fine.scheduledChecks},restoredIdentically:true});
     console.log("FINE_CLOCK_SET_PIECE_CASE "+JSON.stringify(rows.at(-1)));
   }
 }
