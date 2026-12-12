@@ -4,6 +4,8 @@ on:
     paths:
       - scripts/audit-molde-evidence-queue.mjs
       - scripts/audit-molde-research-preview.mjs
+      - scripts/audit-molde-historical-expansion.mjs
+      - docs/research/molde-historical-expansion-2026-12-13.json
       - docs/research/molde-player-evidence-2026-12-12.json
       - tests/molde-evidence-queue.test.mjs
       - .github/workflows/molde-evidence-queue.yml
@@ -28,6 +30,8 @@ jobs:
           test -z "$(git status --porcelain)"
       - name: Preview sourced traits and missing affiliations
         run: node scripts/audit-molde-research-preview.mjs
+      - name: Preview historical expansion
+        run: node scripts/audit-molde-historical-expansion.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: molde-evidence-queue
