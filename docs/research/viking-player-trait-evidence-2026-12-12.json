@@ -1,0 +1,358 @@
+{
+  "schema": "viking-trait-evidence-v1",
+  "mode": "research_only",
+  "records": [
+    {
+      "playerId": "gunnar_aase",
+      "name": "Gunnar Aase",
+      "strengthCandidates": [
+        "crossing",
+        "dribbling"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/aase-gunnar",
+      "claim": "Klubbens portrett beskriver Aases evne til å passere venstrebacker og levere gode innlegg til spissene.",
+      "scope": "Viking 1990–2000",
+      "positionReview": [
+        "RW"
+      ],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "ingve_boe",
+      "name": "Ingve Bøe",
+      "strengthCandidates": [
+        "pace"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/boe-ingve",
+      "claim": "Klubben beskriver Bøe som en svært hurtig back og midtstopper.",
+      "scope": "Viking 1989–1995",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "borre_meinseth",
+      "name": "Børre Meinseth",
+      "strengthCandidates": [
+        "work_rate",
+        "teamwork"
+      ],
+      "source": "https://www.aftenbladet.no/sport/i/RRxnvd/flere-flopper-enn-topper",
+      "claim": "Aftenbladets historiske gjennomgang beskriver en disiplinert, innsatsfylt og lojal midtbanespiller.",
+      "scope": "Viking 1991–1996",
+      "positionReview": [
+        "CM"
+      ],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "bjorn_dahl",
+      "name": "Bjørn Dahl",
+      "strengthCandidates": [
+        "pace",
+        "duels"
+      ],
+      "source": "https://www.aftenbladet.no/sport/i/m67P7L/slik-boer-brann-stille",
+      "claim": "Samtidig spilleromtale etter overgangen fra Viking beskriver hurtighet og duellstyrke.",
+      "scope": "Brann ved overgangen i 2006; ikke direkte måling fra Viking-perioden",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "thomas_pereira",
+      "name": "Thomas Pereira",
+      "strengthCandidates": [
+        "work_rate"
+      ],
+      "source": "https://www.bt.no/sport/i/506OEE/en-irriterende-klovn",
+      "claim": "Tidligere lagkamerat Jørgen Tengesdal beskriver Pereira som en spiller som alltid gir alt; kilden understreker også begrenset fart.",
+      "scope": "Retrospektiv omtale av Viking-karrieren",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "torgeir_torgersen",
+      "name": "Torgeir Torgersen",
+      "strengthCandidates": [
+        "reflexes"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/torgersen-torgeir",
+      "claim": "Klubbens biografi knytter tilnavnet fantomet til refleksredninger i krigsårenes fotball.",
+      "scope": "Før og tidlig i Viking-karrieren; historisk klubbportrett",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "anbjorn_ekeland",
+      "name": "Anbjørn Ekeland",
+      "strengthCandidates": [
+        "overlapping_runs"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/ekeland-anbjorn",
+      "claim": "Klubbens biografi beskriver hvordan Ekeland og Slinning overlappet fra hver sin back.",
+      "scope": "Viking 1970-tallet",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "per_henriksen",
+      "name": "Per Henriksen",
+      "strengthCandidates": [
+        "aggression"
+      ],
+      "source": "https://www.vikingfotball.no/former-players/henriksen-per",
+      "claim": "Klubbens portrett beskriver en tøff forsvarsspiller som ikke vek unna harde taklinger; støtter aggressivitet, ikke dokumentert taklingstreffsikkerhet.",
+      "scope": "Viking 1978–1986",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "peter_kopteff",
+      "name": "Peter Kopteff",
+      "strengthCandidates": [
+        "pace"
+      ],
+      "source": "https://www.aftenbladet.no/sport/i/6jn7WQ/kopteff-fikk-tilbud-fra-viking",
+      "claim": "Aftenbladet 20. november 2001 beskriver finnen som svært rask og teknisk ved Vikings kontraktstilbud. Hurtighet er eksplisitt; generell teknikk er ikke nok til å velge et spesifikt teknisk token.",
+      "scope": "Samtidig omtale ved overgangen fra HJK til Viking; ikke en måling fra Viking-perioden.",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only",
+      "previousReviewSource": "https://www.vikingfotball.no/former-players/kopteff-peter"
+    },
+    {
+      "playerId": "viljar_vevatne",
+      "name": "Viljar Vevatne",
+      "strengthCandidates": [
+        "leadership"
+      ],
+      "source": "https://www.vikingfotball.no/nyheter/vevatne-forlenger-med-klubben",
+      "claim": "Vikings egen kontraktsartikkel 22. juli 2025 omtaler Vevatne som en stabil ledertype både på banen og utenfor. Lederskap støttes; lojalitet gir ikke automatisk høy arbeidskapasitet eller duellstyrke.",
+      "scope": "Viking, omtale ved forlengelse 2025.",
+      "positionReview": null,
+      "publicationAllowed": false,
+      "approval": "research_only"
+    }
+  ],
+  "insufficient": [
+    {
+      "playerId": "arild_ravndal",
+      "name": "Arild Ravndal",
+      "source": "https://www.vikingfotball.no/former-players/ravndal-arild",
+      "reason": "Identifisert som straffeskytter; ingen dokumentert generell dødballkvalitet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "arvid_knutsen",
+      "name": "Arvid Knutsen",
+      "source": "https://www.vikingfotball.no/former-players/knutsen-arvid",
+      "reason": "Karriere- og målstatistikk, ikke eksplisitt ferdighetsbeskrivelse.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "egil_fjetland",
+      "name": "Egil Fjetland",
+      "source": "https://www.vikingfotball.no/former-players/fjetland-egil",
+      "reason": "Karriere og titler, ikke individuell spillestil.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "alf_kare_tveit",
+      "name": "Alf Kåre Tveit",
+      "source": "https://www.vikingfotball.no/former-players/tveit-alf-kare",
+      "reason": "Enkeltstående hodespillhendelse og målstatistikk; ikke nok til generell styrke.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "lars_gaute_bo",
+      "name": "Lars Gaute Bø",
+      "source": "https://www.vikingfotball.no/nyheter/tilbakeblikk-da-viking-herjet-pa-arasen",
+      "reason": "Sterk historisk keepervurdering, men ingen entydig spesifikk ferdighet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "svein_fjaelberg",
+      "name": "Svein Fjælberg",
+      "source": "https://www.vikingfotball.no/former-players/fjaelberg-svein",
+      "reason": "Generell anerkjennelse av forsvarskvalitet uten spesifikk ferdighet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "reidar_goa",
+      "name": "Reidar Goa",
+      "source": "https://www.vikingfotball.no/former-players/goa-reidar",
+      "reason": "Defensiv backprofil; konkret styrke trenger mer dokumentasjon. Posisjonskonflikt må undersøkes separat.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "rikhardur_dadason",
+      "name": "Ríkharður Daðason",
+      "source": "https://www.vikingfotball.no/former-players/dadason-rikhardur",
+      "reason": "Målproduksjon og anerkjennelse, uten spesifikk avslutningstype.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "isak_arne_refvik",
+      "name": "Isak Arne Refvik",
+      "source": "https://www.vikingfotball.no/former-players/refvik-isak-arne",
+      "reason": "Klubbstatistikk og senere trenerarbeid, uten individuell spillestilsbeskrivelse.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "roger_nilsen",
+      "name": "Roger Nilsen",
+      "source": "https://www.vikingfotball.no/former-players/nilsen-roger-6712015336289871701",
+      "reason": "Identitet, klubbhistorikk og trenerkarriere; ingen konkret ferdighet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "asbjorn_skjaerpe",
+      "name": "Asbjørn Skjærpe",
+      "source": "https://www.vikingfotball.no/former-players/skjaerpe-asbjorn",
+      "reason": "Klubbportrettet omtaler en storscorer med 146 mål i 272 kamper. Målstatistikken alene fastslår ikke avslutningsferdighet eller spillestil; navn og posisjon må kontrolleres.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "bernhard_lund",
+      "name": "Bernhard Lund",
+      "source": "https://www.vikingfotball.no/nyheter/tidligere-moter",
+      "reason": "Historisk lagoppstilling fra 1933 setter Lund i halvrekkens tre spillere. Ingen spesifikk ferdighetsbeskrivelse; mulig posisjonsavvik.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "gunnar_berland",
+      "name": "Gunnar Berland",
+      "source": "https://www.sandnesulf.no/nyheter/tommel-opp-fra-superveteranene",
+      "reason": "Sandnes Ulf bekrefter Viking-perioden 1974–77, men ikke individuell ferdighet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "jan_fjetland",
+      "name": "Jan Fjetland",
+      "source": "https://www.vikingfotball.no/former-players/fjetland-jan",
+      "reason": "Klubben omtaler talent og cupbidrag, ikke en spesifikk individuell spilleegenskap.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "rolf_bjornsen",
+      "name": "Rolf Bjørnsen",
+      "source": "https://www.vikingfotball.no/former-players/bjornsen-rolf-d.y",
+      "reason": "Klubbportrettet for den yngre Rolf Bjørnsen dokumenterer karrieren. DFB fører ham som forsvarsspiller; identitet og posisjon må avklares før endring.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    },
+    {
+      "playerId": "tonning_hammer",
+      "name": "Tonning Hammer",
+      "source": "https://www.vikingfotball.no/former-players/hammer-tonning",
+      "reason": "Klubbens statistikk bekrefter karriere; lagoppstillinger gir indikasjon på venstreback, ikke individuell ferdighet.",
+      "strengthCandidates": [],
+      "publicationAllowed": false,
+      "approval": "research_only"
+    }
+  ],
+  "publicationAllowed": false,
+  "positionIdentityReview": [
+    {
+      "playerId": "asbjorn_skjaerpe",
+      "currentName": "Asbjørn Skjærpe",
+      "sourceName": "Åsbjørn Skjærpe",
+      "currentPositions": [
+        "CB"
+      ],
+      "suggestedPosition": "ST",
+      "evidence": [
+        "https://www.vikingfotball.no/former-players/skjaerpe-asbjorn",
+        "https://www.wikisida.no/index.php?title=Viking_Fotballklubb_i_1956%E2%9357"
+      ],
+      "reason": "Klubben bruker Åsbjørn; historisk 2–3–5-lagoppstilling viser ham som sentral angriper. Sekundærkilden må kontrolleres.",
+      "status": "review_required"
+    },
+    {
+      "playerId": "bernhard_lund",
+      "currentPositions": [
+        "CB"
+      ],
+      "suggestedPosition": "CM",
+      "evidence": [
+        "https://www.vikingfotball.no/nyheter/tidligere-moter"
+      ],
+      "reason": "Klubbens historiske oppstilling plasserer Lund i halvrekkens tre spillere, men historisk rolle må oversettes forsiktig.",
+      "status": "review_required"
+    },
+    {
+      "playerId": "rolf_bjornsen",
+      "currentPositions": [
+        "ST"
+      ],
+      "suggestedPosition": null,
+      "evidence": [
+        "https://www.vikingfotball.no/former-players/bjornsen-rolf-d.y",
+        "https://datencenter.dfb.de/competitions/champions-league/seasons/1974-1975/teams/viking-fk?datacenter_name=datencenter"
+      ],
+      "reason": "To navnebrødre; DFB kategoriserer den yngre som forsvarsspiller. Bekreft identitet før posisjonsforslag.",
+      "status": "review_required"
+    },
+    {
+      "playerId": "tonning_hammer",
+      "currentPositions": [
+        "CB"
+      ],
+      "suggestedPosition": "LB",
+      "evidence": [
+        "https://www.vikingfotball.no/former-players/internasjonale-kamper-1919-2010",
+        "https://en.wikipedia.org/wiki/Tonning_Hammer"
+      ],
+      "reason": "Historiske oppstillinger og sekundærkilde peker mot venstreback; ikke automatisk endring.",
+      "status": "review_required"
+    },
+    {
+      "playerId": "gunnar_berland",
+      "currentPositions": [
+        "RW"
+      ],
+      "suggestedPosition": null,
+      "evidence": [
+        "https://datencenter.dfb.de/competitions/champions-league/seasons/1974-1975/teams/viking-fk?datacenter_name=datencenter"
+      ],
+      "reason": "DFB kategoriserer som midtbane, ikke presis rolle. Kan være forenlig med kant; ingen endring.",
+      "status": "review_required"
+    }
+  ]
+}

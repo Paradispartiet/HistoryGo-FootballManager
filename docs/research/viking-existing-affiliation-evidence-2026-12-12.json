@@ -1,0 +1,245 @@
+{
+  "schema": "viking-existing-affiliation-evidence-v1",
+  "mode": "research_only",
+  "records": [
+    {
+      "playerId": "jone_samuelsen",
+      "name": "Jone Samuelsen",
+      "source": "https://www.vikingfotball.no/former-players/samuelsen-jone",
+      "evidence": "Klubbarkivets seriekamper 2003–2009.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "morten_berre",
+      "name": "Morten Berre",
+      "source": "https://www.vikingfotball.no/former-players/berre-morten",
+      "evidence": "Klubbarkivets kamper 1999–2002.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "hakon_skogseid",
+      "name": "Håkon Skogseid",
+      "source": "https://www.vikingfotball.no/former-players/skogseid-hakon",
+      "evidence": "Klubbarkivets kamper 2009–2014.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "christian_landu_landu",
+      "name": "Christian Landu-Landu",
+      "source": "https://www.vikingfotball.no/former-players/landu-landu-christian",
+      "evidence": "Klubbarkivets kamper 2008–2014.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "andreas_ulland_andersen",
+      "name": "Andreas Ulland Andersen",
+      "source": "https://www.vikingfotball.no/former-players/de-ti-siste-andrerundene",
+      "evidence": "Mål for Viking mot Randaberg i NM 2007.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "makhtar_thioune",
+      "name": "Makhtar Thioune",
+      "source": "https://www.vikingfotball.no/nyheter/tilbakeblikk-vestlandsderbyet",
+      "evidence": "Startet og scoret mot Brann 10.08.2013.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "vidar_nisja",
+      "name": "Vidar Nisja",
+      "source": "https://www.vikingfotball.no/former-players/valen-takket-for-40-ars-innsats",
+      "evidence": "Hedret for 100 seriekamper for Viking.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "samuel_adegbenro",
+      "name": "Samuel Adegbenro",
+      "source": "https://www.vikingfotball.no/nyheter/adegbenro-er-tilbake--som-a-komme-hjem",
+      "evidence": "Klubben beskriver perioden 2015–2017 og retur 2023.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "tommy_hoiland",
+      "name": "Tommy Høiland",
+      "source": "https://www.vikingfotball.no/former-players/de-ti-siste-andrerundene",
+      "evidence": "Mål for Viking mot Randaberg i NM 2010.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "trond_erik_bertelsen",
+      "name": "Trond Erik Bertelsen",
+      "source": "https://www.vikingfotball.no/nyheter/da-et-nytt-derby-ble-fodt",
+      "evidence": "Startet mot Sandnes Ulf 26.03.2012.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "johan_laedre_bjordal",
+      "name": "Johan Lædre Bjørdal",
+      "source": "https://www.vikingfotball.no/nyheter/tilbakeblikk-vestlandsderbyet",
+      "evidence": "Startet mot Brann 10.08.2013.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "indridi_sigurdsson",
+      "name": "Indriði Sigurðsson",
+      "source": "https://www.vikingfotball.no/nyheter/tilbakeblikk-vestlandsderbyet",
+      "evidence": "Startet mot Brann 10.08.2013.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "trond_olsen",
+      "name": "Trond Olsen",
+      "source": "https://www.vikingfotball.no/nyheter/tilbakeblikk-vestlandsderbyet",
+      "evidence": "Startet og scoret mot Brann 10.08.2013.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "tomasz_sokolowski",
+      "name": "Tomasz Sokołowski",
+      "source": "https://www.vikingfotball.no/former-players/sokolowski-tomasz",
+      "evidence": "Klubbarkivets kamper 2009–2011.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "hannes_sigurdsson",
+      "name": "Hannes Sigurðsson",
+      "source": "https://www.vikingfotball.no/former-players/sigurdsson-hannes",
+      "evidence": "Klubbarkivet dokumenterer seriekamper 2002–2007; eksisterende Egersund-identitet.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "ylldren_ibrahimaj",
+      "name": "Ylldren Ibrahimaj",
+      "source": "https://www.vikingfotball.no/nyheter/den-store-kvelden",
+      "evidence": "Startet og scoret i NM-semifinalen mot Ranheim 30.10.2019; eksisterende Arendal-identitet.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "adrian_pereira",
+      "name": "Adrian Pereira",
+      "source": "https://www.vikingfotball.no/nyheter/adrian-og-lasse-har-signert",
+      "evidence": "Adrian Nilsen Pereira debuterte for Vikings A-lag i 2017; samme identitet i Rosenborgs materialiserte snapshot.",
+      "affiliation": {
+        "clubId": "viking",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    }
+  ],
+  "publicationAllowed": false
+}

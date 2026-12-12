@@ -1,0 +1,50 @@
+{
+  "schema": "viking-position-verification-v1",
+  "mode": "research_only",
+  "records": [
+    {
+      "playerId": "gunnar_aase",
+      "currentPositions": [
+        "CM"
+      ],
+      "previewPositions": [
+        "RW"
+      ],
+      "status": "explicit_position_preview",
+      "sources": [
+        "https://www.vikingfotball.no/former-players/aase-gunnar",
+        "https://www.vikingfotball.no/nyheter/da-gunnar-aase-lekte-seg-i-seriepremieren"
+      ],
+      "claim": "Klubbarkivet identifiserer ham eksplisitt som høyrekant; begge klubbartiklene støtter høyresiden.",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "borre_meinseth",
+      "currentPositions": [
+        "CB"
+      ],
+      "previewPositions": [],
+      "status": "broad_position_only",
+      "sources": [
+        "https://www.aftenbladet.no/sport/i/RRxnvd/flere-flopper-enn-topper",
+        "https://www.vikingfotball.no/former-players/meinseth-borre"
+      ],
+      "claim": "Aftenbladet identifiserer ham som midtbanespiller, men avklarer ikke presis rolle. Ikke automatisk CM.",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "asbjorn_skjaerpe",
+      "currentPositions": [
+        "CB"
+      ],
+      "previewPositions": [],
+      "status": "identity_name_review",
+      "sources": [
+        "https://www.vikingfotball.no/former-players/skjaerpe-asbjorn"
+      ],
+      "claim": "Klubbens navn er Åsbjørn Skjærpe. Måltall alene avklarer ikke eksakt posisjon. Stabil ID beholdes.",
+      "publicationAllowed": false
+    }
+  ],
+  "publicationAllowed": false
+}
