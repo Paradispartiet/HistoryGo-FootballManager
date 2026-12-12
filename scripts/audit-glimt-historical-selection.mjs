@@ -649,3 +649,46 @@ for(const visits of [[],[club.homePlaceId]]){
 }
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_BROWSER_PREVIEW "+JSON.stringify({cases:previewResults,projectionParity:true,canonicalAccessGuard:true,domSmoke:true,canonicalDataUnchanged:true,note:"Mock DOM smoke test; not an actual browser run."}));
+
+// Test the same public controller the browser uses, independent of league saves.
+const exhibition=await import("../src/football-glimt-historical-exhibition.js");
+for(const team of fixtureXIs)assert.deepEqual(exhibition.historicalSlotOrder(team.year),team.players.map(r=>r[0]));
+const exhibitionContext={players:allCopy,formations:read("data/football_formations.json").formations,tactics:read("data/football_tactics.json").tactics,roles:matchRoles,catalogue,scaling};
+const exhibitionBefore=JSON.stringify(allCopy);
+const exhibitionModel=previewUI.buildGlimtHistoricalPreview({club,players,unlockedPlaceIds:[club.homePlaceId],ordinaryAccess:resolveClubSquadAccess({club,players,unlockedPlaceIds:[club.homePlaceId]})});
+assert.ok(exhibitionModel.fixtures.every(f=>f.ready));
+const exhibitionRows=[];
+for(const managerYear of [1975,1993,2020])for(const opponentYear of [1975,1993,2020]){
+  if(managerYear===opponentYear)continue;
+  for(const tacticId of ["wide_fast_433","patient_build_up","direct_second_balls"]){
+    const args={...exhibitionContext,model:exhibitionModel,managerYear,opponentYear,tacticId};
+    const initial=exhibition.buildHistoricalExhibition(args);
+    assert.ok(initial,managerYear+"/"+opponentYear+"/"+tacticId);
+    const initialSnapshot=JSON.stringify(initial);
+    let game=initial;
+    assert.equal(exhibition.stepHistoricalExhibition(game,"invalid"),game);
+    for(let block=0;block<4;block++){
+      game=exhibition.stepHistoricalExhibition(game);
+      assert.equal(game.session.liveMinute,[20,45,70,90][block]);
+      assert.equal(game.session.timeline.length,[4,9,14,18][block]);
+      if(block<3){
+        assert.equal(game.awaitingDecision,true);
+        assert.equal(exhibition.stepHistoricalExhibition(game),game);
+        assert.equal(exhibition.stepHistoricalExhibition(game,"invalid"),game);
+        game=exhibition.stepHistoricalExhibition(game,game.session.events[block].options[0].id);
+        assert.equal(game.awaitingDecision,false);
+      }
+    }
+    assert.ok(game.result);
+    assert.equal(game.session.decisions.length,3);
+    assert.equal(exhibition.stepHistoricalExhibition(game),game);
+    assert.equal(JSON.stringify(initial),initialSnapshot);
+    assert.equal(exhibition.buildHistoricalExhibition({...args,opponentYear:managerYear}),null);
+    assert.equal(exhibition.buildHistoricalExhibition({...args,model:{...exhibitionModel,fixtures:exhibitionModel.fixtures.map(f=>f.year===managerYear?{...f,ready:false}:f)}}),null);
+    exhibitionRows.push({managerYear,opponentYear,tacticId,minutes:game.session.liveMinute,score:game.result.score,xg:game.result.expectedGoals});
+  }
+}
+assert.equal(exhibitionRows.length,18);
+assert.equal(JSON.stringify(allCopy),exhibitionBefore);
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_EXHIBITION_CONTROLLER "+JSON.stringify({matches:exhibitionRows.length,decisions:exhibitionRows.length*3,minutes:exhibitionRows.length*90,invalidChoiceGuard:true,accessGuard:true,canonicalDataUnchanged:true,rows:exhibitionRows}));
