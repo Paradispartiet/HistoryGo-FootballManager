@@ -27,7 +27,7 @@ export function intersectsMovingFeedBand(start,end,band){
 // V14: adapt the first pressing line only after two consecutive completed
 // two-pass exits with the same actual linking striker and movement side.
 // Aggregate nominal cover, not an individual opponent tracking claim.
-function recentLinkMovements(session,from,to,wideLane){
+export function recentLinkMovements(session,from,to,wideLane){
   if(session.causalLeagueLinkReactionVersion!==1||session.causalLeagueLinkMovementVersion!==1||
     !["cb1","cb2"].includes(from.slotId)||session.timeline.length<2)return null;
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;
@@ -88,7 +88,13 @@ export function qualifyLeagueFirstFeed(session,meeting,sequence){
   const reaction=recentLinkMovements(session,from,to,origin.wideLane);
   // The additional lateral shift applies to the repeated movement trial,
   // not to the other initial passer or to an unmoved reception.
-  const band={start:rect(33),end:rect(33+direction*5+(moved&&reaction?reaction.shiftMeters:0)),halfDepth:1};
+  const counter=r.ownLeagueCounter;
+  const counterFrom=session.lineupSnapshot.find(p=>p.playerId===counter?.originalPasserId);
+  const counterReaction=session.causalLeagueLinkCounterVersion===1&&
+    counter?.action==="wide_decoy_opposite_halfspace"&&counter.alternatePasserId===from.playerId&&
+    counter.receiverId===sequence.toId&&counterFrom?.position==="CB"&&counterFrom.slotId!==from.slotId&&
+    recentLinkMovements(session,counterFrom,to,origin.wideLane);
+  const band={start:rect(33),end:rect(33+direction*5+(moved&&reaction?reaction.shiftMeters:counterReaction?counterReaction.shiftMeters:0)),halfDepth:1};
   const start={x:a.x,y:a.y},end=moved?{...link.target}:{x:b.x,y:b.y};
   const screened=intersectsMovingFeedBand(start,end,band);
   if(screened===null)return null;
@@ -97,7 +103,8 @@ export function qualifyLeagueFirstFeed(session,meeting,sequence){
     band,laneState:screened?"covered":"open",screened,wideLane:origin.wideLane,
     inputs:{defensiveCompactness:traits.defensiveCompactness,highLine:traits.highLine},
     firstPassWindowKnown:true,observedTracking:false,...(moved?{linkReception:{...link,target:{...link.target}}}:{}),
-    ...(reaction?{linkMovementReaction:{...reaction,appliedToMovementTrial:!!moved}}:{}),extraRandomDraws:0};
+    ...(reaction?{linkMovementReaction:{...reaction,appliedToMovementTrial:!!moved}}:{}),
+    ...(counterReaction?{counterReaction:{...counterReaction,appliedToAlternateFeed:true}}:{}),extraRandomDraws:0};
 }
 export function applyLeagueFirstFeedGeometry(sequence,geometry){
   if(!sequence||!geometry)return sequence;
