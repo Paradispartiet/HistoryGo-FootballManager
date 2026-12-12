@@ -9797,8 +9797,8 @@ function buildNextDecisions(teamFit) {
   if (unreadThreads > 0) {
     decisions.push({
       tag: "Innboks",
-      title: unreadThreads === 1 ? "1 ulest tråd venter" : `${unreadThreads} uleste tråder`,
-      detail: "Klubbens puls har meldinger som venter på et svar.",
+      title: unreadThreads === 1 ? "1 beslutning venter" : `${unreadThreads} beslutninger venter`,
+      detail: "Klubben trenger en beslutning fra manageren.",
       action: () => activateTab("inbox")
     });
   }
@@ -15854,8 +15854,7 @@ function getInboxWeeklyCap() {
 // Uleste tråder som faktisk krever oppmerksomhet nå, begrenset av ukas kvote.
 // Å lese én mail skjuler aldri de andre og flytter aldri Club Week-fasen.
 function getInboxAttentionCount() {
-  const total = getActiveInboxThreads().length + getUnreadInboxEventCount(getInboxState());
-  return Math.min(getInboxWeeklyCap(), total);
+  return getActiveInboxEventThreads(getInboxState()).filter((thread) => classifyInboxCandidate("event", thread) === "decision").length;
 }
 
 function clubCommunicationAction(kind) {
@@ -16157,15 +16156,15 @@ function updateInboxSignalGate({ visibleEventActive, visibleActiveThreads }) {
   // og følger samme ukekvote som pulsen og «Neste handling». «Krever svar»
   // teller kun tråder som faktisk vises nå, så tallet aldri peker på tråder
   // spilleren ikke ser.
-  const unreadCount = getInboxAttentionCount();
+  const unreadCount = getActiveInboxThreads().length + getUnreadInboxEventCount(getInboxState());
   // Avsendere som venter på et svar akkurat nå — brukt både til «Krever svar»-
   // tallet og til å navngi hvem som venter i statuslinjen.
   const replySenders = [
     ...visibleEventActive
-      .filter((thread) => thread.status !== "resolved" && thread.choices?.length)
+      .filter((thread) => classifyInboxCandidate("event", thread) === "decision")
       .map((thread) => thread.sender || INBOX_EVENT_SENDER_ROLES[thread.type] || "Klubben"),
     ...visibleActiveThreads
-      .filter(inboxThreadRequiresReply)
+      .filter((threadGroup) => classifyInboxCandidate("static", threadGroup) === "decision")
       .map((threadGroup) => threadGroup.sender?.name || threadGroup.latestMessage?.from || "Klubbkontoret")
   ];
   const requiresReplyCount = replySenders.length;
@@ -16185,10 +16184,10 @@ function updateInboxSignalGate({ visibleEventActive, visibleActiveThreads }) {
       elements.inboxSignalStatus.textContent = "Ingen kritiske signaler nå";
     } else if (requiresReplyCount > 0) {
       elements.inboxSignalStatus.textContent =
-        `${formatSenderList(replySenders)} venter på et svar før du går til trening.`;
+        `${formatSenderList(replySenders)} venter på en beslutning.`;
     } else {
       elements.inboxSignalStatus.textContent =
-        `${visibleCount === 1 ? "Ett tydelig signal" : `${visibleCount} viktige signaler`} er nok før du går til trening.`;
+        "Råd og informasjon krever ikke svar.";
     }
   }
 }
@@ -16634,6 +16633,17 @@ function createInboxEventThreadCard(thread, options = {}) {
 // Render Innboks som en beslutningsflate: én aktiv sak i fokus, resten i en
 // kort kø og levert/løst innhold i historikken. Samme tråd- og valgmodeller som
 // før; dette endrer bare prioritering og presentasjon.
+// Optional responses are not required decisions. Escalate only urgent unresolved medical/board signals.
+function classifyInboxCandidate(kind, payload) {
+  if (kind === "event") {
+    const pending = !["resolved", "archived"].includes(payload.status) && Boolean(payload.choices?.length);
+    if (pending && payload.priority === "urgent" && ["medical", "board"].includes(payload.type)) return "decision";
+    if (pending || ["assistant", "training", "medical", "scouting", "matchday"].includes(payload.type)) return "advice";
+    return "info";
+  }
+  return inboxThreadRequiresReply(payload) ? "advice" : "info";
+}
+
 function createInboxCandidate(kind, payload) {
   if (kind === "event") {
     return {
@@ -16642,7 +16652,8 @@ function createInboxCandidate(kind, payload) {
       id: payload.id,
       title: payload.title || "Ny sak",
       sender: payload.sender || INBOX_EVENT_SENDER_ROLES[payload.type] || "Klubbkontoret",
-      requiresReply: payload.status !== "resolved" && Array.isArray(payload.choices) && payload.choices.length > 0
+      category: classifyInboxCandidate(kind, payload),
+      requiresReply: classifyInboxCandidate(kind, payload) === "decision"
     };
   }
   return {
@@ -16651,7 +16662,8 @@ function createInboxCandidate(kind, payload) {
     id: getThreadGroupId(payload),
     title: payload.latestMessage?.title || payload.thread?.subject || "Ny tråd",
     sender: payload.sender?.name || payload.latestMessage?.from || "Klubbkontoret",
-    requiresReply: inboxThreadRequiresReply(payload)
+    category: classifyInboxCandidate(kind, payload),
+    requiresReply: false
   };
 }
 
@@ -16681,11 +16693,10 @@ function renderInboxThreads() {
     ...sortedActiveThreads.map((threadGroup) => createInboxCandidate("static", threadGroup))
   ].filter((candidate) => candidate.id);
 
-  const cap = getInboxWeeklyCap();
-  const attentionCandidates = allCandidates.slice(0, cap);
+  const attentionCandidates = allCandidates.filter((candidate) => candidate.requiresReply);
   const selectedCandidate = allCandidates.find((candidate) => candidate.id === state.openInboxThreadId) || null;
   const focusCandidate = selectedCandidate || attentionCandidates[0] || null;
-  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id).slice(0, 6);
+  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id);
 
   const visibleEventActive = attentionCandidates.filter((candidate) => candidate.kind === "event").map((candidate) => candidate.payload);
   const visibleActiveThreads = attentionCandidates.filter((candidate) => candidate.kind === "static").map((candidate) => candidate.payload);
@@ -16697,16 +16708,16 @@ function renderInboxThreads() {
       appendInboxCandidate(focusContainer, focusCandidate, { open: true, showReadButton: true });
       if (elements.inboxFocusTitle) elements.inboxFocusTitle.textContent = focusCandidate.title;
       if (elements.inboxFocusStatus) {
-        elements.inboxFocusStatus.textContent = focusCandidate.requiresReply ? `${focusCandidate.sender} venter på svar` : `${focusCandidate.sender} ber om oppmerksomhet`;
+        elements.inboxFocusStatus.textContent = focusCandidate.requiresReply ? `${focusCandidate.sender} venter på svar` : "Frivillig lesing · ingen beslutning nødvendig";
         elements.inboxFocusStatus.dataset.tone = focusCandidate.requiresReply ? "attention" : "neutral";
       }
     } else {
-      const title = "Innboksen er rolig";
+      const title = "Ingen beslutning venter";
       focusContainer.append(createMessageCard({
         from: "Klubbkontoret",
         tag: "Ingen aktiv sak",
         title,
-        body: "Det er ingen aktive uleste tråder akkurat nå."
+        body: "Trenerråd og informasjon ligger i meldingslisten. Du kan gå videre uten å svare på dem."
       }, true));
       if (elements.inboxFocusTitle) elements.inboxFocusTitle.textContent = title;
       if (elements.inboxFocusStatus) {
@@ -16718,7 +16729,15 @@ function renderInboxThreads() {
 
   if (queueContainer) {
     queueContainer.textContent = "";
-    queueCandidates.forEach((candidate) => appendInboxCandidate(queueContainer, candidate, { open: false, showReadButton: false }));
+    for (const [category, label] of [["decision", "Beslutninger"], ["advice", "Trener- og stabsråd"], ["info", "Informasjon"]]) {
+      const group = queueCandidates.filter((candidate) => candidate.category === category);
+      if (!group.length) continue;
+      const heading = document.createElement("h4");
+      heading.className = "inbox-category-heading";
+      heading.textContent = label + " · " + group.length;
+      queueContainer.append(heading);
+      group.forEach((candidate) => appendInboxCandidate(queueContainer, candidate, { open: false, showReadButton: false }));
+    }
   }
   if (elements.inboxQueuePanel) elements.inboxQueuePanel.hidden = queueCandidates.length === 0;
   if (elements.inboxQueueCount) elements.inboxQueueCount.textContent = String(queueCandidates.length);
