@@ -133,22 +133,27 @@ function slotTitle(card) {
   return aria ? aria.split(/[·,]/)[0].trim() : "Spillerplass";
 }
 
+// The selected slot's current pitch chip is the authoritative rendered
+// assignment. The older team summary can still refer to a different player.
+function currentPitchCard() {
+  const slotId = activePitchCard?.dataset.slotId;
+  if (!slotId) return null;
+  return [...document.querySelectorAll("#lineupSlots .player-chip")]
+    .find(card => card.dataset.slotId === slotId) || null;
+}
+
 function selectedPlayer() {
-  return text(document.getElementById("teamSelectedPlayer")?.textContent, "Ingen spiller valgt");
+  const card = currentPitchCard();
+  return card?.dataset.playerId ? text(card.dataset.playerName, "Ingen spiller valgt") : "Ingen spiller valgt";
 }
 
 function selectedRole() {
-  return text(document.getElementById("teamSelectedRole")?.textContent, "Ingen rolle valgt");
+  const card = currentPitchCard();
+  return text(card?.dataset.roleName, "Ingen rolle valgt");
 }
 
-function selectedPlayerProfileLink() {
-  // Prefer the canonical profile action wired to the selected slot by app.js.
-  // It can be visually hidden behind the modal, but its handler still owns
-  // the player identity. Keep the legacy row link as a compatibility fallback.
-  const action = document.getElementById("lineupSelectionProfile");
-  if (action && !action.hidden && !action.disabled && typeof action.onclick === "function") return action;
-  const selected = document.querySelector("#lineupPlayerChoices .lineup-player-select-action.is-selected, #lineupPlayerChoices [aria-pressed=\"true\"]");
-  return selected?.closest?.(".lineup-player-choice-row")?.querySelector?.(".lineup-player-profile-link") || null;
+function selectedPlayerId() {
+  return text(currentPitchCard()?.dataset.playerId);
 }
 
 function selectedRoleModel() {
@@ -182,12 +187,15 @@ function renderRoleLearning() {
 function syncInspector() {
   const inspector = document.getElementById(INSPECTOR_ID);
   if (!inspector || inspector.hidden || !activePitchCard) return;
-  inspector.dataset.slotId = text(activePitchCard.dataset.slotId);
-  inspector.querySelector("#managerLineupSlotTitle").textContent = slotTitle(activePitchCard);
+  const card = currentPitchCard();
+  if (!card) { closeInspector({ restoreFocus: false }); return; }
+  activePitchCard = card;
+  inspector.dataset.slotId = text(card.dataset.slotId);
+  inspector.querySelector("#managerLineupSlotTitle").textContent = slotTitle(card);
   inspector.querySelector("#managerLineupSlotPlayer").textContent = selectedPlayer();
   inspector.querySelector("#managerLineupSlotRole").textContent = selectedRole();
   const profile = inspector.querySelector('[data-slot-action="profile"]');
-  if (profile) profile.disabled = !selectedPlayerProfileLink();
+  if (profile) profile.disabled = !selectedPlayerId();
   const learn = inspector.querySelector('[data-slot-action="learn-role"]');
   if (learn) learn.disabled = !selectedRoleModel();
   if (!inspector.querySelector("#managerLineupRoleLearning")?.hidden) renderRoleLearning();
@@ -265,10 +273,12 @@ function openRoleChoices() {
 }
 
 function openSelectedProfile() {
-  const link = selectedPlayerProfileLink();
-  if (!link) return;
+  const playerId = selectedPlayerId();
+  if (!playerId) return;
   closeInspector({ restoreFocus: false });
-  link.click();
+  window.dispatchEvent(new CustomEvent("hgfm:open-player-profile", {
+    detail: { playerId, allowLocked: false }
+  }));
 }
 
 function toggleRoleLearning() {
@@ -335,6 +345,7 @@ function install() {
   });
   if (section) observer.observe(section, { attributes: true, attributeFilter: ["hidden"] });
   if (grid) observer.observe(grid, { attributes: true, attributeFilter: ["data-layout"] });
+  if (lineup) new MutationObserver(syncInspector).observe(lineup, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-player-id", "data-player-name", "data-role-name", "data-role-id"] });
 }
 
 if (typeof document !== "undefined") {
