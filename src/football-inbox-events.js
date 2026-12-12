@@ -1760,6 +1760,47 @@ export function markInboxThreadRead(inboxState, threadId) {
   });
 }
 
+// Read-only mail index. An explicit archive is different from simply reading.
+export function buildMailboxIndex(inboxState, staticRows = []) {
+  const state = normalizeInboxState(inboxState);
+  const groups = new Map();
+  for (const [index, message] of state.threads.entries()) {
+    const id = message.conversationId || message.id;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push({ message, index });
+  }
+  const rows = [...groups.entries()].map(([id, entries]) => {
+    entries.sort((a,b) => (a.message.deliveredWeek || 0) - (b.message.deliveredWeek || 0) ||
+      (a.message.deliveredDay || 0) - (b.message.deliveredDay || 0) || a.index-b.index);
+    const messages = entries.map(e=>e.message);
+    const latest = messages.at(-1);
+    const active = messages.filter(m=>m.status!=="archived");
+    const unread = active.filter(m=>m.status==="unread").length;
+    const pending = active.filter(m=>m.status!=="resolved" && m.choices.length>0).length;
+    return { id:"event:"+id, kind:"event", messageIds:messages.map(m=>m.id), sender:latest.sender,
+      subject:latest.title, preview:latest.summary, week:latest.deliveredWeek, day:latest.deliveredDay,
+      unread,pending, archived:active.length===0, order:entries.at(-1).index,
+      searchText:messages.flatMap(m=>[m.sender,m.title,m.summary,...m.body]).join(" ") };
+  });
+  for (const [order,row] of asArray(staticRows).entries()) {
+    if (!isNonEmptyString(row?.id)) continue;
+    rows.push({...row,id:"static:"+row.id,kind:"static",order,week:null,day:null});
+  }
+  return rows.sort((a,b)=>(b.week||0)-(a.week||0)||(b.day||0)-(a.day||0)||b.order-a.order||a.id.localeCompare(b.id));
+}
+export function filterMailboxIndex(rows, folder="inbox", query="") {
+  const fold = value=>String(value||"").normalize("NFKC").toLocaleLowerCase("nb-NO");
+  const terms=fold(query).trim().split(/\s+/).filter(Boolean);
+  return asArray(rows).filter(row=>{
+    if (folder==="inbox" && row.archived) return false;
+    if (folder==="archive" && !row.archived) return false;
+    if (folder==="unread" && (row.archived||!row.unread)) return false;
+    if (folder==="reply" && (row.archived||!row.pending)) return false;
+    const haystack=fold([row.sender,row.subject,row.preview,row.searchText].join(" "));
+    return terms.every(term=>haystack.includes(term));
+  });
+}
+
 // ----------------------------------------------------------------------------
 // Lesere
 // ----------------------------------------------------------------------------
