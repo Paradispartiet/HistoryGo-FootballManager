@@ -13,6 +13,30 @@
 export const SOURCE_DEPTH_CLAIMS_VERSION = "historygo-football-manager.source-depth-claims.v1";
 
 const documented = [
+  // Glimt: explicitly sourced, no changes to canonical identity or ratings.
+  {
+    "playerId": "sondre_auklend",
+    "clubId": "bodo_glimt",
+    "strengths": [
+      "stamina"
+    ],
+    "claim": "I Glimts signeringsintervju 10. august 2024 beskriver Auklend seg selv som «en løpssterk spiller». Dette er avgrenset egenvurdering av løpskapasitet (stamina), ikke uavhengig målt utholdenhet eller tallrating.",
+    "source": "https://www.glimt.no/nyheter/sondre-er-ny-glimt-spiller--foles-utrolig-deilig",
+    "sourceKind": "club"
+  },
+  {
+    "playerId": "julian_rekdahl_faye_lund",
+    "clubId": "bodo_glimt",
+    "strengths": [
+      "shot_stopping"
+    ],
+    "claim": "Aftenbladets kampomtale i 2021 beskriver en redning mot Kent Håvard Eriksen «på mesterlig vis». Dagbladets separate Rosenborg-kampomtale fra 2020 beskriver også en avgjørende redning mot Shuaibu Ibrahim. To konkrete kampbelegg fra RBK-perioden støtter et avgrenset shot_stopping-token, ikke en generell høy keeperrating.",
+    "source": "https://www.aftenbladet.no/sport/i/eEdKkl/var-nervoes-men-herregud-man-faar-jo-puls",
+    "sourceKind": "press",
+    "supportingSources": [
+      "https://www.dagbladet.no/sport/fortsetter-a-klatre/72768938"
+    ]
+  },
   // Molde 2016: contemporary teammate evaluation; no ratings from historical reputation.
   {
     playerId: "eidur_gudjohnsen",
