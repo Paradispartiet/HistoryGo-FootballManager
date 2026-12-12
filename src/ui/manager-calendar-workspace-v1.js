@@ -548,6 +548,7 @@ function renderMailMessage(body, message) {
   const article = node("article", "manager-club-mail");
   article.dataset.messageId = message.id;
   article.dataset.priority = message.priority || "normal";
+  article.dataset.category = message.category || "info";
 
   const sender = node("header", "manager-club-mail-sender");
   sender.append(node("span", "manager-club-mail-avatar", initials(message.sender?.name)));
@@ -559,6 +560,7 @@ function renderMailMessage(body, message) {
   const heading = node("div", "manager-club-mail-heading");
   heading.append(node("h4", "", message.subject));
   if (!message.body?.length) heading.append(node("p", "", message.preview));
+  heading.append(node("small", "manager-club-mail-category", ({ decision: "Beslutning", advice: "Råd · frivillig oppfølging", info: "Informasjon" })[article.dataset.category] || "Informasjon"));
   article.append(sender, heading);
 
   const copy = node("div", "manager-club-mail-copy");
@@ -597,7 +599,7 @@ function renderMailMessage(body, message) {
     article.append(reply);
   } else if (message.choices?.length) {
     const choices = node("section", "manager-club-mail-choices");
-    choices.append(node("h5", "", ["urgent"].includes(message.priority) ? "Vurder beslutning" : "Valgfri oppfølging"));
+    choices.append(node("h5", "", message.category === "decision" ? "Ta stilling" : "Valgfri oppfølging"));
     message.choices.forEach((choice) => {
       const button = node("button", "manager-club-mail-choice");
       button.type = "button";
