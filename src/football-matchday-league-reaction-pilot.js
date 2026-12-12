@@ -30,7 +30,10 @@ function recentWideBreakthroughs(session,planId,wideLane,version){
     const considered=s.considered.filter(o=>o.choice===m.choice&&o.receiverId===m.receiverId&&o.lane==="open"&&o.available===true);
     const open=r.options.filter(o=>o.choice===m.choice&&o.receiverId===m.receiverId&&o.lane===wideLane&&o.laneState==="open");
     if(considered.length!==1||open.length!==1)return null;
-    observations.push({segment,receiverId:m.receiverId});
+    const counter=r.ownLeagueCounter;
+    const short=version>=6&&counter?.action==="short_wide_support_and_late_check"&&
+      counter.receiverId===m.receiverId&&counter.basis==="authored_short_support_counterfactual_not_tracking";
+    observations.push({segment,receiverId:m.receiverId,...(version>=6?{carrierId:m.forwardId,short}:{})});
   }
   return {basis:"two_consecutive_simulated_open_wide_breakthroughs",
     lane:wideLane,observations,baselineReactionSeconds:model.reactionSeconds,
@@ -69,7 +72,7 @@ function leagueScreeningBands(session,alternatives,wideLane,memory){
 }
 export function createLeagueOpponentReactionCue(session,forward,alternatives){
   const opponent=session?.opponent,shape=opponent?.tacticalBehaviour;
-  if(![1,2,3,4].includes(session?.causalLeagueReactionPilotVersion)||
+  if(![1,2,3,4,6,7].includes(session?.causalLeagueReactionPilotVersion)||
     session.causalCollectiveOpponentCoverVersion!==1||
     session.causalOpponentReactionWindowsVersion!==1||
     session.causalAutonomousSpaceChoiceVersion!==1||
@@ -107,13 +110,16 @@ export function createLeagueOpponentReactionCue(session,forward,alternatives){
   const memory=version>=2?recentWideBreakthroughs(session,planId,wideLane,version):null;
   const formationGeometry=version>=3?leagueScreeningBands(session,alternatives,wideLane,memory):null;
   if(version>=3&&!formationGeometry)return null;
-  const reactionSeconds=memory?.adjustedReactionSeconds??model.reactionSeconds;
+  const shortAnticipated=version>=6&&!!memory&&memory.observations.every(o=>
+    o.short&&o.receiverId===wide.receiver.playerId&&o.carrierId===carrier.playerId);
+  const reactionSeconds=shortAnticipated ? .25 : (memory?.adjustedReactionSeconds??model.reactionSeconds);
   const origin={basis:version===1?BASIS:`simulated_league_collective_cover_v${version}_not_tracking`,
     version,profileId:opponent.id??null,
     profilePrinciple:"collective_central_cover",wideLane,
     timingBasis:"provisional_model_constants_not_observed",orientationBasis:"assumed_sideways_reception",
     pressureBasis:"assumed_light_pressure",coverPolicy:memory?"central_hold_and_anticipate_repeated_wide_exit":"central_hold_and_delayed_wide_follow",
     timing:{...model,reactionSeconds},...(version>=2?{memory}:{}),
+    ...(version>=6?{shortAnticipated}:{}),
     ...(formationGeometry?{geometryBasis:"nominal_lane_targets_and_aggregate_bands_not_tracking",
       geometryInputs:{defensiveCompactness:opponent.styleTraits.defensiveCompactness,highLine:opponent.styleTraits.highLine},
       geometryConvention:{pitchWidth:66,pitchLength:105,carrier:{x:33,y:35},shiftEndSeconds:2}}:{}),

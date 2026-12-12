@@ -1,4 +1,5 @@
 import { createLeagueOpponentReactionCue } from "./football-matchday-league-reaction-pilot.js";
+import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 // One abstract opposing cover unit, not a named or tracked footballer.
 // The unit reacts to an explicitly timed movement, using authored response
 // times. Generate candidate windows, never new opponent skills or xG.
@@ -208,7 +209,7 @@ function adaptOpponentFormation(session,c,options,baseline){
 // estimate or observed positioning. The same collective cover and continuous
 // screening checks must both approve it. No new pass candidate or RNG.
 function leagueShortSupport(c,options,baseline,generated){
-  if(generated?.origin.version!==4||!generated.origin.memory||!c.formationGeometry||
+  if(![4,6,7].includes(generated?.origin.version)||!generated.origin.memory||generated.origin.shortAnticipated||!c.formationGeometry||
     c.orientation==="backwards"||c.pressure==="hard"||
     baseline.resolved.some(o=>o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
   const g=c.formationGeometry,wide=options.find(o=>o.choice==="wide_layoff");
@@ -237,6 +238,49 @@ function leagueShortSupport(c,options,baseline,generated){
     action:"short_wide_support_and_late_check",receiverId:wide.receiverId,
     origin,target,assumedBallSpeedMetersPerSecond:assumedBallSpeed,
     assumedMovementMetersPerSecond:5,startSeconds,readySeconds,flightSeconds,receptionSeconds,
+    baselineOptions:baseline.resolved,extraRandomDraws:0,scoring:"existing_execution_only"}};
+}
+
+// V6: after two executed short-wide exits, try an early wide decoy.
+ // Recompute both collective cover and continuous screening. All speeds,
+ // shifts and response times are provisional model assumptions.
+function leagueDecoy(c,options,baseline,generated,alternatives,session){
+  if(![6,7].includes(generated?.origin.version)||!generated.origin.shortAnticipated||
+    !c.formationGeometry||c.orientation==="backwards"||c.pressure==="hard"||
+    baseline.resolved.some(o=>o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
+  const central=options.find(o=>o.choice==="central_layoff"),wide=options.find(o=>o.choice==="wide_layoff");
+  const receiver=alternatives.find(a=>a.choice==="central_layoff")?.receiver;
+  const duties=resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  const reserved=new Set(duties?[duties.depth_cover.playerId,duties.screen.playerId]:[]);
+  if(!central||!wide||!["CM","AM"].includes(receiver?.position)||
+    !["box_to_box","classic_ten","free_creator","pressing_midfielder"].includes(receiver.roleId)||
+    reserved.has(central.receiverId)||reserved.has(wide.receiverId))return null;
+  const g=c.formationGeometry,sign=wide.lane==="left_wide"?-1:1;
+  const startSeconds=.5,readySeconds=2;
+  const trialOptions=options.map(o=>o===wide?{...o,startSeconds,readySeconds}:o);
+  const lines=g.lines.map(l=>{
+    const centre=(l.end.left+l.end.right)/2,width=l.end.right-l.end.left;
+    const next=g.pitchWidth/2+sign*(l.id==="midfield"?12:10),dx=next-centre;
+    if(Math.abs(dx)>6||next-width/2<0||next+width/2>g.pitchWidth)return l;
+    return {...l,end:{...l.end,left:l.end.left+dx,right:l.end.right+dx}};
+  });
+  const trialCue={...c,formationGeometry:{...g,lines},coverUnits:c.coverUnits.map(u=>
+    u.initialLane==="central"?{...u,policy:"follow",triggerChoice:"wide_layoff",reactionSeconds:.25}:u)};
+  const trial=collectiveCover(trialCue,trialOptions);
+  const geometry=trial&&resolveOpponentFormationGeometry(trialCue,trialOptions);
+  if(!geometry)return null;
+  trial.resolved=trial.resolved.map(o=>{
+    const v=geometry.options.find(x=>x.choice===o.choice);
+    return {...o,screeningLineIds:v.screeningLineIds,formationScreened:v.screened,
+      laneState:v.screened?"covered":o.laneState};
+  });
+  const chosen=trial.resolved.find(o=>o.choice==="central_layoff");
+  if(chosen.laneState!=="open"||chosen.receptionSeconds>chosen.deadlineSeconds||
+    trial.resolved.some(o=>o.choice!==chosen.choice&&o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
+  return {result:trial,geometry,evidence:{basis:"authored_wide_decoy_counterfactual_not_tracking",
+    action:"wide_decoy_and_central_release",receiverId:central.receiverId,decoyId:wide.receiverId,
+    decoyStartSeconds:startSeconds,decoyReadySeconds:readySeconds,
+    centralScreenResponse:trial.units.find(u=>u.initialLane==="central"),
     baselineOptions:baseline.resolved,extraRandomDraws:0,scoring:"existing_execution_only"}};
 }
 
@@ -287,7 +331,8 @@ export function resolveOpponentReactionWindows(session,forward,alternatives){
       return {...o,screeningLineIds:g.screeningLineIds,formationScreened:g.screened,
         laneState:g.screened?"covered":o.laneState};
     });
-    const counter=geometry&&!adaptation?leagueShortSupport(c,options,result,generated):null;
+    const counter=geometry&&!adaptation?(leagueDecoy(c,options,result,generated,alternatives,session)??
+      leagueShortSupport(c,options,result,generated)):null;
     if(counter){result=counter.result;geometry=counter.geometry;}
     return {cue:{basis:"authored_scenario",evidence:"supported",period,planId,
       carrierId:c.carrierId,orientation:c.orientation,pressure:c.pressure,releaseSeconds:c.releaseSeconds,

@@ -636,7 +636,27 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
       selected = retain;
     }
   }
-  const spatialChoice=resolveSpaceChoice(session,forward,alternatives,selected);
+  let spatialChoice=resolveSpaceChoice(session,forward,alternatives,selected);
+  // V7: qualify an actual return outlet only after attack windows close.
+  // Keep the existing retention execution and single phase; never grant xG.
+  if(session.causalLeagueReactionPilotVersion===7&&session.causalMeetingForwardDecisionVersion>=3&&
+    planId==="patient_build_up"&&spatialChoice?.evidence?.status==="no_supported_option"&&
+    spatialChoice.evidence.opponentReaction?.scenarioOrigin?.version===7&&
+    !alternatives.some(a=>a.choice==="shield_and_recycle")&&
+    forward.sourcedHoldUpSkills?.includes("hold_up_play")){
+    const returnSupport=receiverFor(["DM","CM"],["balancing_six","holding_midfielder","deep_playmaker","regista","box_to_box"]);
+    if(returnSupport&&returnSupport.playerId!==forward.playerId){
+      const recycle=make("shield_and_recycle",returnSupport,["buildUpScore","balanceScore"],0.10);
+      const trial=resolveSpaceChoice(session,forward,[...alternatives,recycle],recycle);
+      if(trial?.selected===recycle&&trial.evidence.opponentReaction?.scenarioOrigin?.version===7){
+        alternatives.push(recycle);
+        spatialChoice={...trial,evidence:{...trial.evidence,previousChoice:selected.choice,status:"changed",
+          dynamicLeagueRecycle:{basis:"closed_attack_windows_return_outlet_not_tracking",
+            receiverId:returnSupport.playerId,baseline:spatialChoice.evidence.considered,
+            extraRandomDraws:0,scoring:"existing_retention_only"}}};
+      }
+    }
+  }
   if(spatialChoice?.selected)selected=spatialChoice.selected;
   return {...selected, forward, ...(spatialChoice?{spatialChoice:spatialChoice.evidence}:{}), ...(phaseResponsibility?{phaseResponsibility:{...phaseResponsibility,
     requestedOutletAvailable:alternatives.some(a=>a.receiver.playerId===phaseResponsibility.outletId),
