@@ -209,7 +209,7 @@ function adaptOpponentFormation(session,c,options,baseline){
 // estimate or observed positioning. The same collective cover and continuous
 // screening checks must both approve it. No new pass candidate or RNG.
 function leagueShortSupport(c,options,baseline,generated){
-  if(![4,6,7].includes(generated?.origin.version)||!generated.origin.memory||generated.origin.shortAnticipated||!c.formationGeometry||
+  if(![4,6,7,8].includes(generated?.origin.version)||!generated.origin.memory||generated.origin.shortAnticipated||!c.formationGeometry||
     c.orientation==="backwards"||c.pressure==="hard"||
     baseline.resolved.some(o=>o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
   const g=c.formationGeometry,wide=options.find(o=>o.choice==="wide_layoff");
@@ -245,7 +245,7 @@ function leagueShortSupport(c,options,baseline,generated){
  // Recompute both collective cover and continuous screening. All speeds,
  // shifts and response times are provisional model assumptions.
 function leagueDecoy(c,options,baseline,generated,alternatives,session){
-  if(![6,7].includes(generated?.origin.version)||!generated.origin.shortAnticipated||
+  if(![6,7,8].includes(generated?.origin.version)||!generated.origin.shortAnticipated||
     !c.formationGeometry||c.orientation==="backwards"||c.pressure==="hard"||
     baseline.resolved.some(o=>o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
   const central=options.find(o=>o.choice==="central_layoff"),wide=options.find(o=>o.choice==="wide_layoff");

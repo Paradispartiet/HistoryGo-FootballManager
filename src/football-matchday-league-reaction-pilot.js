@@ -72,7 +72,7 @@ function leagueScreeningBands(session,alternatives,wideLane,memory){
 }
 export function createLeagueOpponentReactionCue(session,forward,alternatives){
   const opponent=session?.opponent,shape=opponent?.tacticalBehaviour;
-  if(![1,2,3,4,6,7].includes(session?.causalLeagueReactionPilotVersion)||
+  if(![1,2,3,4,6,7,8].includes(session?.causalLeagueReactionPilotVersion)||
     session.causalCollectiveOpponentCoverVersion!==1||
     session.causalOpponentReactionWindowsVersion!==1||
     session.causalAutonomousSpaceChoiceVersion!==1||

@@ -1,4 +1,5 @@
 import { createLeagueOpponentReactionCue } from "../src/football-matchday-league-reaction-pilot.js";
+import { confirmedLeagueWindowClosure, previewHighPressBuildUp } from "../src/football-matchday-high-press-v6.js";
 import { advanceMatchClockBlock, currentMatchMinute, logMatchMoment } from "../src/football-matchday-engine.js";
 import { opponentPressWorkload } from "../src/football-matchday-high-press-v6.js";
 import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
@@ -1977,4 +1978,50 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(run(state,.99999).status,"turnover");
   assert.deepEqual(run(JSON.parse(JSON.stringify(state))),retained);
   console.log("OK: league V6 second-order wide decoy and V7 closed-window recycling");
+}
+
+{
+  const base={...meetingSession,causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:8,timeline:[],
+    lineupSnapshot:meetingXI.map(p=>p.playerId==="dm"?{...p,matchScore:100}:
+      p.playerId==="cm"?{...p,matchScore:70}:p),
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(state,roll=.01)=>resolveHighPressBuildUp(state,{rng:()=>roll});
+  const spatial=p=>p.evidence.meetingForward.spatialChoice;
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  const timeline=[];
+  for(let i=0;i<4;i++)timeline.push(entry(i,run({...base,timeline})));
+  const state={...base,timeline},snapshot=JSON.stringify(state);
+  const blocked=run(state,0),s=spatial(blocked);
+  assert.equal(s.status,"no_supported_option");
+  assert.equal(s.executionGate.status,"blocked");
+  assert.equal(s.executionGate.executionProbability,0);
+  assert.ok(s.executionGate.baselineProbability>0);
+  assert.equal(blocked.probability,0);
+  assert.equal(blocked.status,"turnover");
+  assert.equal(blocked.xgDeltaFor,0);
+  assert.equal(previewHighPressBuildUp(state).probability,0);
+  assert.equal(previewHighPressBuildUp(state).choice,null);
+  for(const roll of [0,.01,.5,.99999])assert.deepEqual(run(state,roll),blocked);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(state,{rng:()=>{draws++;return 0}}),blocked);
+  assert.equal(draws,1);
+  assert.deepEqual(run(JSON.parse(snapshot),0),blocked);
+  assert.equal(JSON.stringify(state),snapshot);
+  assert.equal(confirmedLeagueWindowClosure({...state,causalLeagueReactionPilotVersion:7},s),false);
+  assert.equal(confirmedLeagueWindowClosure(state,{...s,basis:"unknown"}),false);
+  assert.equal(confirmedLeagueWindowClosure(state,{...s,considered:[]}),false);
+  assert.equal(confirmedLeagueWindowClosure(state,{...s,considered:s.considered.map((o,i)=>i?o:{...o,available:true})}),false);
+  const unqualified=run({...state,causalOpponentFormationGeometryVersion:undefined});
+  assert.equal(unqualified.evidence.meetingForward.spatialChoice?.executionGate,undefined);
+  const retained=run({...state,score:{for:0,against:1},lineupSnapshot:state.lineupSnapshot.map(p=>
+    p.playerId==="st"?{...p,sourcedHoldUpSkills:["hold_up_play"]}:p)});
+  assert.equal(retained.status,"retained");
+  assert.equal(spatial(retained).selectedChoice,"shield_and_recycle");
+  assert.equal(spatial(retained).executionGate,undefined);
+  assert.equal(retained.xgDeltaFor,0);
+  console.log("OK: league V8 blocks unqualified execution, keeps one draw, valid recycle and unknown legacy fallback");
 }

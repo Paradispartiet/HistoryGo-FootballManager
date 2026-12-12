@@ -529,6 +529,22 @@ export function resolveSpaceChoice(session,forward,alternatives,preferred){
   return resolveCollectiveAttackShape(session,forward,alternatives,preferred,tempo)??tempo;
 }
 
+// Strict opt-in gate: only validated generated V8 windows can deny an
+// action. A missing, malformed or historical cue cannot zero its probability.
+export function confirmedLeagueWindowClosure(session,evidence){
+  if(session?.causalLeagueReactionPilotVersion!==8||
+    evidence?.basis!=="generated_cover_reaction_windows_not_tracking"||
+    evidence.status!=="no_supported_option"||evidence.selectedChoice!==null||
+    evidence.opponentReaction?.scenarioOrigin?.version!==8||
+    !Array.isArray(evidence.considered)||evidence.considered.length<2||
+    !Array.isArray(evidence.opponentReaction.options)||
+    evidence.opponentReaction.options.length!==evidence.considered.length)return false;
+  return evidence.considered.every(o=>o.available===false&&
+    (o.reason==="covered_lane"||o.reason==="late_receiver")&&
+    evidence.opponentReaction.options.some(r=>r.choice===o.choice&&r.receiverId===o.receiverId&&
+      (r.laneState==="covered"||r.receptionSeconds>r.deadlineSeconds)));
+}
+
 export function resolveMeetingForwardChoice(session, pressure, workload) {
   if (![1, 2, 3, 4].includes(session?.causalMeetingForwardDecisionVersion) ||
       selectedRoute(session)?.name !== "third_man" || !finite(pressure)) return null;
@@ -639,16 +655,16 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
   let spatialChoice=resolveSpaceChoice(session,forward,alternatives,selected);
   // V7: qualify an actual return outlet only after attack windows close.
   // Keep the existing retention execution and single phase; never grant xG.
-  if(session.causalLeagueReactionPilotVersion===7&&session.causalMeetingForwardDecisionVersion>=3&&
+  if([7,8].includes(session.causalLeagueReactionPilotVersion)&&session.causalMeetingForwardDecisionVersion>=3&&
     planId==="patient_build_up"&&spatialChoice?.evidence?.status==="no_supported_option"&&
-    spatialChoice.evidence.opponentReaction?.scenarioOrigin?.version===7&&
+    spatialChoice.evidence.opponentReaction?.scenarioOrigin?.version===session.causalLeagueReactionPilotVersion&&
     !alternatives.some(a=>a.choice==="shield_and_recycle")&&
     forward.sourcedHoldUpSkills?.includes("hold_up_play")){
     const returnSupport=receiverFor(["DM","CM"],["balancing_six","holding_midfielder","deep_playmaker","regista","box_to_box"]);
     if(returnSupport&&returnSupport.playerId!==forward.playerId){
       const recycle=make("shield_and_recycle",returnSupport,["buildUpScore","balanceScore"],0.10);
       const trial=resolveSpaceChoice(session,forward,[...alternatives,recycle],recycle);
-      if(trial?.selected===recycle&&trial.evidence.opponentReaction?.scenarioOrigin?.version===7){
+      if(trial?.selected===recycle&&trial.evidence.opponentReaction?.scenarioOrigin?.version===session.causalLeagueReactionPilotVersion){
         alternatives.push(recycle);
         spatialChoice={...trial,evidence:{...trial.evidence,previousChoice:selected.choice,status:"changed",
           dynamicLeagueRecycle:{basis:"closed_attack_windows_return_outlet_not_tracking",
@@ -658,7 +674,16 @@ export function resolveMeetingForwardChoice(session, pressure, workload) {
     }
   }
   if(spatialChoice?.selected)selected=spatialChoice.selected;
-  return {...selected, forward, ...(spatialChoice?{spatialChoice:spatialChoice.evidence}:{}), ...(phaseResponsibility?{phaseResponsibility:{...phaseResponsibility,
+  // V8: the generated local model has actually rejected every available
+  // action, including a qualified return outlet if one was possible. Do
+  // not confuse this with missing spatial evidence or unknown coverage.
+  const denied=confirmedLeagueWindowClosure(session,spatialChoice?.evidence);
+  if(denied)spatialChoice={...spatialChoice,evidence:{...spatialChoice.evidence,
+    executionGate:{basis:"all_modelled_windows_unavailable",status:"blocked",
+      attemptedChoice:selected.choice,attemptedReceiverId:selected.receiver.playerId,
+      baselineProbability:Math.round(selected.probability*1000)/1000,
+      executionProbability:0,extraRandomDraws:0}}};
+  return {...selected, ...(denied?{probability:0}:{}), forward, ...(spatialChoice?{spatialChoice:spatialChoice.evidence}:{}), ...(phaseResponsibility?{phaseResponsibility:{...phaseResponsibility,
     requestedOutletAvailable:alternatives.some(a=>a.receiver.playerId===phaseResponsibility.outletId),
     selectedReceiverId:selected.receiver.playerId}}:{}), ...(receiving ? {receiving} : {}), version: receiving ? 4 : selected.choice === "shield_and_recycle" ? 3 : alternatives.length > 2 ? 2 : 1, alternatives: alternatives.map(a => ({
     choice: a.choice, receiverId: a.receiver.playerId, coverPenalty: a.penalty,
@@ -1077,7 +1102,7 @@ function highPressBuildUp(session,rng,preview) {
     : rotation?.evidence.projected ?? supportProbability);
   if (preview) {
     if (!finite(probability) || players.some(p=>!p.roleId || p.matchScore<0 || p.matchScore>100)) return null;
-    return {route:route.name,choice:meeting?.choice||null,probability:Math.round(probability*1000)/1000,
+    return {route:route.name,choice:meeting?.spatialChoice?.executionGate?null:meeting?.choice||null,probability:Math.round(probability*1000)/1000,
       pressure,cover:committed?"direct_outlet":shape?.passingLaneCover||"unknown",
       playerIds:players.map(p=>p.playerId),extraRandomDraws:0};
   }
@@ -1109,9 +1134,10 @@ function highPressBuildUp(session,rng,preview) {
   const attacking = succeeded && !retaining;
   const failureStep = flick || retaining || meeting?.choice === "turn_and_release" ? 2 :
     coveredLane ? route.name === "third_man" ? 2 : 1 : actions.length - 1;
+  const gateBlocked=meeting?.spatialChoice?.executionGate?.status==="blocked";
   const steps = actions.map((action, i) => ({
-    action,
-    result: succeeded || i < failureStep ? "available" : "blocked"
+    action:gateBlocked&&i===2?"Alle modellerte pasningsvinduer er stengt eller for sene":gateBlocked&&i===3?"Ingen kvalifisert utvei fra presset":action,
+    result: succeeded || i < (gateBlocked?2:failureStep) ? "available" : "blocked"
   }));
   const xgDeltaFor = attacking ? route.name === "third_man" ? 0.12 : 0.09 : 0;
   const xgDeltaAgainst = retained ? 0 : succeeded ? -0.02
@@ -1125,7 +1151,7 @@ function highPressBuildUp(session,rng,preview) {
     status: retained ? "retained" : succeeded ? "breakthrough" : "turnover",
     side: retained ? null : attacking ? "for" : "against",
     probability: Math.round(probability * 1000) / 1000,
-    cause: retained ? "Spissen skjermer ballen til støtte er tilgjengelig og spiller tilbake. Laget beholder ballen uten gjennombrudd." : succeeded ? flick ? "Spissen stusser oppspillet videre til bakromsløperen." : meeting
+    cause: gateBlocked ? "Ingen modellert pasningsutvei kvalifiserer. Oppspillet brytes i denne simulerte fasen." : retained ? "Spissen skjermer ballen til støtte er tilgjengelig og spiller tilbake. Laget beholder ballen uten gjennombrudd." : succeeded ? flick ? "Spissen stusser oppspillet videre til bakromsløperen." : meeting
       ? reshaped ? "Vingen holder bredden, og indreløperen mottar avlegget i halvkorridoren."
         : meeting.choice === "turn_and_release" ? "Møtende spiss vender med ballen og frigjør bakromsspissen."
         : meeting.choice === "wide_layoff" ? "Møtende spiss legger av mot bredde; laget spiller seg forbi presset." : "Møtende spiss legger av til sentral støtte; laget spiller seg forbi presset."

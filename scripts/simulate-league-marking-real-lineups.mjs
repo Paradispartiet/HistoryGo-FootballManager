@@ -1063,7 +1063,7 @@ const decisionStats=()=>({fullMatches:0,restorePairs:0,activeMatches:0,activePer
   recycleMatches:0,dynamicRecycle:0,recycleSuccess:0,recycleLoss:0,ordinaryRetention:0,
   unsupported:0,unsupportedBreakthrough:0,shortAnticipatedWithoutCounter:0,
   byClock:{},byFormation:{},byOpponent:{},centralRoles:{},shieldingProfiles:{},examples:[]});
-const leagueDecisionPilot={6:decisionStats(),7:decisionStats()};
+const leagueDecisionPilot={6:decisionStats(),7:decisionStats(),8:{...decisionStats(),blockedExecutions:0}};
 function auditLeagueDecisions(match,stats,version,session,clock,formation,targetId,clubId){
   let active=0,decoys=0,recycles=0;
   const actors=new Map(session.lineupSnapshot.map(p=>[p.playerId,p]));
@@ -1109,6 +1109,13 @@ function auditLeagueDecisions(match,stats,version,session,clock,formation,target
       stats.unsupported++;
       // Legacy fallback still runs; never misreport this as a supported pass.
       if(phase.status==="breakthrough")stats.unsupportedBreakthrough++;
+      if(version===8){
+        assert.equal(s.executionGate?.status,"blocked");
+        assert.equal(phase.probability,0);
+        assert.equal(phase.status,"turnover");
+        assert.equal(phase.xgDeltaFor,0);
+        stats.blockedExecutions++;
+      }
     }else{
       assert.equal(s.selectedChoice,m.choice);
       assert.ok(s.considered.some(o=>o.choice===m.choice&&o.receiverId===m.receiverId&&o.available));
@@ -1137,7 +1144,7 @@ function auditLeagueDecisions(match,stats,version,session,clock,formation,target
       }
     }
     if(ret){
-      assert.equal(version,7);
+      assert.ok([7,8].includes(version));
       assert.equal(ret.extraRandomDraws,0);
       assert.equal(ret.scoring,"existing_retention_only");
       assert.ok(ret.baseline.every(o=>!o.available));
@@ -1324,7 +1331,7 @@ for(const f of runtimeFormations)for(const club of topClubs){
         add(leagueSupportPilot.byFormation,f.id);}
       // Both versions get the identical catalogue XI, fixture, clock and seed.
       // Every result, including an unsupported legacy fallback, is counted.
-      for(const version of [6,7]){
+      for(const version of [6,7,8]){
         const trial={...session,causalLeagueReactionPilotVersion:version};
         const match=namedFullMatch(trial,clock,seed,false);
         const restored=namedFullMatch(trial,clock,seed,true);
@@ -1365,7 +1372,7 @@ assert.equal(leagueSupportPilot.counterPeriods,leagueSupportPilot.selectedWide);
 assert.equal(leagueSupportPilot.counterPeriods,leagueSupportPilot.successful+leagueSupportPilot.failed);
 console.log("LEAGUE_REACTION_SUPPORT_PILOT "+JSON.stringify(leagueSupportPilot));
 
-for(const version of [6,7]){
+for(const version of [6,7,8]){
   const stats=leagueDecisionPilot[version];
   assert.equal(stats.fullMatches,leagueReactionPilot.fullMatches);
   assert.equal(stats.fullMatches,stats.restorePairs);
@@ -1376,6 +1383,7 @@ for(const version of [6,7]){
   assert.equal(stats.dynamicRecycle,stats.recycleSuccess+stats.recycleLoss);
   assert.ok(stats.unsupportedBreakthrough<=stats.unsupported);
   if(version===6)assert.equal(stats.dynamicRecycle,0);
+  if(version===8){assert.equal(stats.unsupportedBreakthrough,0);assert.equal(stats.blockedExecutions,stats.unsupported);}
   // Report real coverage gaps instead of inventing a shielding attribute.
   // Production activation requires positive coverage of both new actions.
   console.log("LEAGUE_REACTION_DECISION_PILOT_V"+version+" "+JSON.stringify(stats));
@@ -1384,5 +1392,7 @@ console.log("LEAGUE_REACTION_DECISION_RELEASE_GATE "+JSON.stringify({
   decoyCovered:leagueDecisionPilot[6].decoys>0&&leagueDecisionPilot[7].decoys>0,
   dynamicRecycleCovered:leagueDecisionPilot[7].dynamicRecycle>0,
   unsupportedBreakthroughs:leagueDecisionPilot[7].unsupportedBreakthrough,
+  strictUnsupportedBreakthroughs:leagueDecisionPilot[8].unsupportedBreakthrough,
+  strictBlockedExecutions:leagueDecisionPilot[8].blockedExecutions,
   productionActivation:false
 }));
