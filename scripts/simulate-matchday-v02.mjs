@@ -1324,6 +1324,44 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     const uncertain=policyRun([first,loss,alternate,{...regainWindow,recoveryContact:"unknown"},...windows.slice(4)]);
     assert.equal(get(uncertain).terminal.control,"unknown");assert.equal(uncertain.dedicatedShotXg.for,0);
     assert.equal(get(policyRun([...windows,first])).stop,"ambiguous_decision");
+    // V3: all players use ONE movement timeline; physical lanes are
+    // derived, not supplied in the pass option. Same scenario, only the
+    // defender movement changes. Observation at 4 s cannot know 5.5 s.
+    const motion=(id,side,path)=>({id,side,path:path.map(([seconds,x,y])=>({seconds,x,y}))});
+    const stationary=(id,side,x,y)=>motion(id,side,[[4,x,y],[20,x,y]]);
+    const basePlayers=[stationary("bh5","for",30,30),stationary("bh4","for",30,40),
+      stationary("bh2","for",20,30),stationary("bh7","for",30,50),stationary("bh3","for",20,40)];
+    const spatialPass=(cue,targets)=>({...cue,forward:{...cue.forward,target:targets[0]},support:{...cue.support,target:targets[1]}});
+    const gFirst=spatialPass(first,[{x:30,y:40},{x:20,y:30}]);
+    const gFollow=spatialPass(follow,[{x:30,y:50},{x:20,y:40}]);
+    const gAlternate=spatialPass(alternate,[{x:30,y:50},{x:20,y:40}]);
+    const geometryRun=(defender,players=basePlayers,w=[gFirst,gFollow,gAlternate,end])=>
+      advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:3,basis:"authored_scenario",evidence:"supported",endSeconds:20,
+          geometry:{basis:"authored_local_trajectories",evidence:"supported",width:68,length:105,
+            contactRadius:.5,receiveRadius:.75,players:[...players,defender]},decisionWindows:w}}})).timeline[3];
+    const clear=geometryRun(stationary("d1","against",40,35));
+    assert.equal(clear.dedicatedShotXg.for,.33);
+    assert.equal(get(clear).actions[0].options[0].geometry.firstContact,null);
+    const shift=geometryRun(motion("d1","against",[[4,40,35],[5.5,30,35],[20,30,35]]));
+    assert.equal(get(shift).actions[0].information.lanes.forward.state,"open");
+    assert.equal(get(shift).terminal.control,"against");
+    assert.equal(shift.dedicatedShotXg.for,0);
+    assert.ok(get(shift).actions[0].after.seconds>5&&get(shift).actions[0].after.seconds<5.5);
+    const blocked=geometryRun(stationary("d1","against",30,35));
+    assert.equal(get(blocked).actions[0].route,"support");
+    const lateReceiver=geometryRun(stationary("d1","against",40,35),basePlayers.map(p=>p.id==="bh4"?
+      motion("bh4","for",[[4,30,40],[6,33,40],[20,33,40]]):p));
+    assert.equal(get(lateReceiver).terminal.control,"loose");
+    assert.equal(lateReceiver.dedicatedShotXg.for,0);
+    const {createLocalSpace}=await import("../src/football-matchday-local-space.js");
+    const makeSpace=defender=>createLocalSpace({basis:"authored_local_trajectories",evidence:"supported",
+      width:68,length:105,contactRadius:.5,receiveRadius:.75,players:[...basePlayers,defender]},xi,4,20);
+    const sp=makeSpace(motion("d1","against",[[4,40,35],[5.5,30,35],[20,30,35]]));
+    assert.equal(sp.observe("bh5",{x:30,y:40},4),"open");
+    assert.equal(sp.observe("bh5",{x:30,y:40},5.5),"covered");
+    assert.equal(makeSpace(motion("d1","against",[[4,40,35],[4.1,30,35],[20,30,35]])),null);
+    assert.equal(makeSpace(stationary("bh4","against",30,35)),null);
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;
