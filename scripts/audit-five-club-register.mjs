@@ -273,5 +273,66 @@ assert.equal(driftProfiles,0,"Viking expansion must preserve all existing profil
 assert.equal(driftValues,0);assert.equal(driftProvenance,0);
 const vikingMatchPreview=previewVikingIdentityMatchImpact({players,newPlayers,levelMap,catalogue,roles,index:combinedIndex});
 console.log("VIKING_IDENTITY_MATCH_PREVIEW",JSON.stringify(vikingMatchPreview));
+// Final combined Viking research scenario: compose the verified identity
+// expansion, proposed individual traits and the separately tested Aase role.
+// Never change ratings, affiliations or positions on unrelated identities.
+const traitReview=JSON.parse(readFileSync("docs/research/viking-player-trait-evidence-2026-12-12.json","utf8"));
+const positionReview=JSON.parse(readFileSync("docs/research/viking-position-verification-2026-12-12.json","utf8"));
+const finalPlayers=structuredClone(expanded),finalById=new Map(finalPlayers.map(p=>[p.id,p]));
+const targeted=new Set();
+for(const r of traitReview.records){
+ const p=finalById.get(r.playerId);
+ assert.ok(p&&p.name===r.name&&p.strengths.length===0);
+ assert.equal(r.publicationAllowed,false);assert.equal(r.approval,"research_only");
+ assert.ok(r.strengthCandidates.length&&r.strengthCandidates.every(x=>attrs.has(x)));
+ assert.ok(p.clubAffiliations.some(a=>a.clubId==="viking"));
+ assert.ok(!targeted.has(p.id));targeted.add(p.id);
+ p.strengths=[...r.strengthCandidates];
+}
+const roleChanges=[];
+for(const r of positionReview.records){
+ if(r.status!=="explicit_position_preview")continue;
+ const p=finalById.get(r.playerId);assert.ok(p);
+ assert.equal(r.publicationAllowed,false);assert.deepEqual(p.naturalPositions,r.currentPositions);
+ assert.ok(r.previewPositions.length&&r.previewPositions.every(x=>allowedPositions.has(x)));
+ assert.ok(r.sources.length&&r.sources.every(s=>s.startsWith("https://")));
+ p.naturalPositions=[...r.previewPositions];
+ p.usablePositions=p.usablePositions.filter(x=>!r.previewPositions.includes(x));
+ targeted.add(p.id);roleChanges.push(p.id);
+}
+const finalIndex=derivePlayerAttributeIndex(structuredClone(finalPlayers),{catalogue,roles});
+let unchanged=0,changedTargetProfiles=0,changedTargetValues=0;
+for(const p of expanded){
+ const next=finalById.get(p.id),a=expandedIndex.profiles[p.id],b=finalIndex.profiles[p.id];
+ assert.ok(next&&a&&b);
+ if(!targeted.has(p.id)){
+  assert.deepEqual(next,p,"unrelated record changed "+p.id);
+  assert.deepEqual(a,b,"unrelated profile changed "+p.id);unchanged++;
+ }else{
+  assert.deepEqual({...next,strengths:p.strengths,naturalPositions:p.naturalPositions,usablePositions:p.usablePositions},p,"non-research field changed "+p.id);
+  if(!eq(a,b))changedTargetProfiles++;
+  for(const k of Object.keys(a.values)){
+   assert.ok(Number.isInteger(b.values[k])&&b.values[k]>=1&&b.values[k]<=20);
+   if(a.values[k]!==b.values[k])changedTargetValues++;
+  }
+ }
+}
+assert.equal(finalPlayers.length,expanded.length);
+const finalClubs=originalClubs.clubs.filter(c=>expected[c.id]).map(c=>{
+ const pool=listClubPoolPlayers({clubId:c.id,players:finalPlayers});
+ const before=listClubPoolPlayers({clubId:c.id,players:expanded});
+ assert.equal(pool.length,before.length,"unexpected affiliation change "+c.id);
+ return {clubId:c.id,registered:pool.length,playable:pool.filter(isSimulationReadyPlayer).length};
+});
+const finalViking=finalClubs.find(c=>c.clubId==="viking");
+assert.ok(finalViking);
+assert.equal(finalViking.registered,expandedPool.length);
+assert.equal(finalViking.playable,expandedPool.filter(isSimulationReadyPlayer).length);
+const finalReview={mode:"research_only",totalIdentities:finalPlayers.length,clubs:finalClubs,
+ targetedProfiles:targeted.size,unchangedProfiles:unchanged,changedTargetProfiles,changedTargetValues,
+ traitProposals:traitReview.records.length,positionChanges:roleChanges,
+ allNewCandidatesPlayable:newPlayers.every(isSimulationReadyPlayer),
+ canonicalWrite:false,publicationAllowed:false};
+console.log("VIKING_COMBINED_RESEARCH_PREVIEW",JSON.stringify(finalReview));
 assert.equal(git("status","--porcelain"),"","audit must not modify checkout");
 console.log(JSON.stringify({mode:"read-only",base:head,baseline:baseline.size,total:players.length,newIdentities:added.size,updatedExisting:touched.size,unchangedProfilesChecked:checked,inputs:summaries,vifReport,vikingReport,vikingIdentityReport,clubs:counts.filter(c=>expected[c.clubId]||c.delta!==0||c.clubId==="valerenga"),provisional:true},null,2));

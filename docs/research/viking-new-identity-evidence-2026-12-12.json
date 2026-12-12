@@ -10,15 +10,31 @@
       "birthDate": "1975-01-25",
       "source": "https://www.vikingfotball.no/former-players/gaarde-allan",
       "clubEvidence": "81 seriekamper 2005–08; midtbane.",
-      "naturalPositions": [],
-      "usablePositions": [],
-      "strengthCandidates": [],
-      "claim": "Midtbane, eksakt rolle ikke spesifisert.",
-      "positionStatus": "broad_position_only",
+      "naturalPositions": [
+        "LW",
+        "CM"
+      ],
+      "usablePositions": [
+        "RW"
+      ],
+      "strengthCandidates": [
+        "vision"
+      ],
+      "claim": "Samtidig Aftenbladet 23.11.2005 gjengir Roy Hodgsons beskrivelse av kreativitet og smarte pasninger; vision er et konservativt modelltoken, ikke målt pasningsferdighet. Venstrekant og sentral midtbane er eksplisitt dokumentert i 2005; NRKs Viking-blogg 16.07.2008 omtaler også faktisk spill på høyre flanke. Høyrekant registreres bare som brukbar rolle.",
+      "positionStatus": "source_supported_candidate",
       "classHeight": null,
       "approval": "research_only",
       "publicationAllowed": false,
-      "supportingSources": []
+      "supportingSources": [],
+      "positionEvidence": [
+        "https://www.aftenbladet.no/sport/i/g77LA0/ny-midtbanespiller-paa-vei",
+        "https://www.aftenbladet.no/sport/i/kJWGbA/gaarde-sentralt-mot-slavia",
+        "https://arkiv.nrk.no/blogg.nrk.no/viking/2008/07/16/status-halvveis/index.html"
+      ],
+      "traitEvidence": [
+        "https://www.aftenbladet.no/sport/i/kJWGbA/gaarde-sentralt-mot-slavia",
+        "https://www.aftenbladet.no/sport/i/OnRzgb/se-aarets-lag"
+      ]
     },
     {
       "id": "jorgen_tengesdal",
