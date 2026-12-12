@@ -1247,7 +1247,8 @@ function normalizeRecruitmentMail(value) {
     squadIds: uniqueStrings(value.squadIds), keeperCount: Math.max(0, Math.floor(num(value.keeperCount))),
     keeperAlert: value.keeperAlert === true, depthAlert: value.depthAlert === true,
     lastPoolWeek: Math.max(0, Math.floor(num(value.lastPoolWeek))),
-    lastDepthWeek: Math.max(0, Math.floor(num(value.lastDepthWeek)))
+    lastDepthWeek: Math.max(0, Math.floor(num(value.lastDepthWeek))),
+    lastKeeperWeek: Math.max(0, Math.floor(num(value.lastKeeperWeek)))
   };
 }
 
@@ -1269,7 +1270,7 @@ function observeRecruitmentMail(state, context) {
     key: input.key, sequence: old?.key === input.key ? old.sequence : 0,
     poolIds: [...pool.keys()].sort(), seenPoolIds: [...pool.keys()].sort(),
     squadIds: [...squad.keys()].sort(), keeperCount, keeperAlert: false, depthAlert: false,
-    lastPoolWeek: 0, lastDepthWeek: 0
+    lastPoolWeek: 0, lastDepthWeek: 0, lastKeeperWeek: 0
   };
   if (!old || old.key !== input.key) return { snapshot: next, fresh: [] };
   next.seenPoolIds = uniqueStrings([...old.seenPoolIds, ...next.poolIds]).sort();
@@ -1277,6 +1278,7 @@ function observeRecruitmentMail(state, context) {
   next.depthAlert = old.depthAlert;
   next.lastPoolWeek = old.lastPoolWeek;
   next.lastDepthWeek = old.lastDepthWeek;
+  next.lastKeeperWeek = old.lastKeeperWeek;
   const fresh = [];
   const prefix = "inbox:recruitment:" + encodeURIComponent(input.key) + ":";
   function send(kind, title, summary, body, priority = "low", type = "scouting") {
@@ -1302,15 +1304,16 @@ function observeRecruitmentMail(state, context) {
   }
   // Bare et reelt tap av keeperdekning utløser råd. En eksisterende mangel
   // ved oppstart eller et vanlig bytte mellom to spillere lager ingen mail.
-  if (old.keeperCount >= 2 && keeperCount < 2) {
+  if (old.keeperCount >= 2 && keeperCount < 2 && (!old.lastKeeperWeek || week - old.lastKeeperWeek >= 2)) {
     send("keeper-cover-lost", "Keeperdekningen er redusert",
       keeperCount === 0 ? "Troppen har ingen registrerte naturlige keepere." : "Troppen har én registrert naturlig keeper.",
       ["Hei. Etter endringen i den valgte troppen har vi " + keeperCount + " spillere med keeper som naturlig posisjon.",
        "Jeg anbefaler å vurdere dekning for keeperrollen før neste kamp. Dette sier ikke at andre spillere er ute av stand til å spille der.",
        "Se hvilke alternativer som faktisk er tilgjengelige i spillerpoolen."], keeperCount === 0 ? "high" : "medium");
     next.keeperAlert = true;
+    next.lastKeeperWeek = week;
   } else if (old.keeperAlert && keeperCount >= 2) {
-    send("keeper-cover-restored", "Keeperdekningen er gjenopprettet", "Minst to naturlige keepere er nå i troppen.",
+    if (week > old.lastKeeperWeek) send("keeper-cover-restored", "Keeperdekningen er gjenopprettet", "Minst to naturlige keepere er nå i troppen.",
       ["Hei. Etter endringen i troppen er keeperdekningen igjen på minst to naturlige keepere.",
        "Det gir flere alternativer ved rotasjon og fravær. Det er fortsatt du som velger hvem som starter."], "low");
     next.keeperAlert = false;
@@ -1324,7 +1327,7 @@ function observeRecruitmentMail(state, context) {
     next.depthAlert = true;
     next.lastDepthWeek = week;
   } else if (restored) {
-    send("squad-minimum-restored", "Troppen oppfyller antallskravet igjen", squad.size + " spillere i valgt tropp.",
+    if (week > old.lastDepthWeek) send("squad-minimum-restored", "Troppen oppfyller antallskravet igjen", squad.size + " spillere i valgt tropp.",
       ["Hei. Den valgte troppen oppfyller igjen minimumskravet på " + input.minSquad + " spillere.",
        "Det betyr ikke nødvendigvis at alle kampklarhetskrav er oppfylt. Oppstilling, roller og benk må fortsatt kontrolleres."], "low", "admin");
     next.depthAlert = false;
