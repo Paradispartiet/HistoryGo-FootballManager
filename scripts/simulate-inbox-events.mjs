@@ -279,6 +279,41 @@ const later = integrateInboxThreads(reloaded, { ...tiredCtx, week: 9, phase: "re
 check("mail får faktisk uke og dag ved levering", delivered.threads[0].deliveredWeek === 9 && delivered.threads[0].deliveredDay === 6);
 check("lesing og fasebytte flytter ikke leveringsdagen", later.threads[0].deliveredDay === 6 && later.threads.length === delivered.threads.length);
 
+// === 12. Individuelle spillerhendelser og sammenhengende skadeforløp ========
+const condition = (overrides = {}) => ({ playerId: "p1", name: "Testspiller", load: 20, form: 0, matchesPlayed: 4, injury: null, ...overrides });
+const stepPlayer = (inbox, playerConditions, week = 4, phase = "review") => integrateInboxThreads(inbox, { playerConditions, week, phase });
+const playerEvents = (inbox) => inbox.threads.filter(t => t.playerId === "p1");
+const baseline = stepPlayer(createInboxState(), [condition()]);
+check("normal spillerstatus gir ingen mail", playerEvents(baseline).length === 0);
+const injured = stepPlayer(baseline, [condition({ injury: { weeksOut: 3, reason: "Registrert kampbelastning" }, load: 90 })]);
+check("faktisk skade gir navngitt mail med korrekt estimat", playerEvents(injured).length === 1 && playerEvents(injured)[0].body.join(" ").includes("3 uker"));
+check("uendret skade gir ingen duplikat", playerEvents(stepPlayer(injured, [condition({ injury: { weeksOut: 3 }, load: 90 })])).length === 1);
+const missingPlayer = stepPlayer(injured, []);
+check("manglende spiller er ikke friskmeldt", playerEvents(missingPlayer).length === 1);
+const incomplete = stepPlayer(missingPlayer, [{ playerId: "p1", name: "Testspiller" }]);
+check("manglende skadedata er ikke friskmelding", playerEvents(incomplete).length === 1);
+const progress = stepPlayer(normalizeInboxState(JSON.parse(JSON.stringify(incomplete))), [condition({ injury: { weeksOut: 2 } })], 5, "analysis");
+check("reell nedtelling gir rehabiliteringsmail", playerEvents(progress).at(-1).eventKind === "rehab_progress");
+const extended = stepPlayer(progress, [condition({ injury: { weeksOut: 4 } })], 5, "training");
+check("forlenget skade gir eget varsel", playerEvents(extended).at(-1).eventKind === "injury_extended");
+const cleared = stepPlayer(extended, [condition({ load: 60 })], 6, "analysis");
+check("avsluttet skade gir oppfølging uten påstått kampklarhet", playerEvents(cleared).at(-1).eventKind === "injury_cleared" && playerEvents(cleared).length === 4);
+check("hele skadeepisoden har samme samtale-ID", new Set(playerEvents(cleared).map(t => t.conversationId)).size === 1);
+const reinjured = stepPlayer(cleared, [condition({ injury: { weeksOut: 1 } })], 7);
+check("ny skade gir separat samtale", new Set(playerEvents(reinjured).map(t => t.conversationId)).size === 2);
+const highLoad = stepPlayer(baseline, [condition({ load: 55, consecutiveFullMatches: 4 })]);
+const criticalLoad = stepPlayer(highLoad, [condition({ load: 75 })]);
+const lowLoad = stepPlayer(criticalLoad, [condition({ load: 25 })]);
+check("belastning varsles ved nivåendring", playerEvents(lowLoad).map(t => t.eventKind).join(",") === "load_high,load_critical,load_recovered");
+const goodForm = stepPlayer(baseline, [condition({ form: 2.2, matchesPlayed: 5 })]);
+const badForm = stepPlayer(goodForm, [condition({ form: -2.1, matchesPlayed: 6 })]);
+check("formmail følger faktisk kampdeltakelse", playerEvents(badForm).map(t => t.eventKind).join(",") === "form_improved,form_declined");
+check("formendring uten ny kamp gir ikke kamprelatert mail", playerEvents(stepPlayer(baseline, [condition({ form: 2.2 })])).length === 0);
+let longCareer = createInboxState();
+for (let i = 1; i <= 45; i++) longCareer = integrateInboxThreads(longCareer, { week: i, phase: "review", matchdayResult: { matchId: "career-" + i, outcome: "draw", opponentName: "Test FK" } });
+check("historikken bevarer alle 45 kamper etter lagring", normalizeInboxState(JSON.parse(JSON.stringify(longCareer))).threads.length === 45);
+check("arkivering bevarer første mail i lang karriere", getArchivedInboxThreads(archiveInboxThread(longCareer, "inbox:matchday:career-1")).length === 1);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
