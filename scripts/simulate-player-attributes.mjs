@@ -1176,8 +1176,28 @@ check("ingen foreldede oppføringer i MODELLERTE_ARVER", foreldet.length === 0,
 
 // Og de tomme må være tomme AV EN GRUNN — bare der en kilde selv trakk grensen.
 const kjenteSteder = new Set(Object.keys(KJENT_UDOKUMENTERT));
+// Club-only identities can have explicit identity evidence without skill
+// evidence. Allow only individually reviewed candidates with matching
+// documented affiliation, no heritage place, and an empty evidence list.
+const glimtIdentityReview = read("docs/research/bodo-glimt-new-identities-2026-12-10.json");
+const identityOnly = new Map(glimtIdentityReview.candidates
+  .filter(c => c.skillEvidence?.kind === "identity_only"
+    && /^https:\/\//.test(c.skillEvidence.source || "")
+    && c.skillEvidence.claim?.length > 0
+    && Array.isArray(c.skillEvidence.strengths) && c.skillEvidence.strengths.length === 0
+    && Array.isArray(c.strengthCandidates) && c.strengthCandidates.length === 0)
+  .map(c => [c.id, c]));
+const documentedIdentityOnly = (player) => {
+  const candidate = identityOnly.get(player.id);
+  return Boolean(candidate && candidate.name === player.name
+    && (player.sourcePlaceIds || []).length === 0
+    && (player.clubAffiliations || []).some(a =>
+      a.clubId === glimtIdentityReview.clubId && a.source === "belagt")
+    && JSON.stringify(player.naturalPositions || []) === JSON.stringify(candidate.positionEvidence));
+};
 const tommeAndreSteder = utenStyrker.filter((player) =>
-  !(player.sourcePlaceIds || []).some((placeId) => kjenteSteder.has(placeId)));
+  !(player.sourcePlaceIds || []).some((placeId) => kjenteSteder.has(placeId))
+  && !documentedIdentityOnly(player));
 check("tomme styrkelister finnes bare der kilden sa fra",
   tommeAndreSteder.length === 0, tommeAndreSteder.map((p) => p.name).join(", "));
 // Det korpusbrede tallet blir stående som en LØS bunnlinje, ikke som ratchet.
