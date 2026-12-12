@@ -1,0 +1,480 @@
+{
+  "schema": "valerenga-new-identity-evidence.v1",
+  "clubId": "valerenga",
+  "observedOn": "2026-12-12",
+  "policy": "Research only. No provisional position group implies eligibility on both flanks. Match counts are snapshots and not ability ratings. No canonical writes. Verify aliases against original roster review and cross-club candidates before import.",
+  "records": [
+    {
+      "id": "sander_ake_andreas_lonning",
+      "name": "Sander Lönning",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "GK"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": null,
+        "minutes": null
+      },
+      "affiliationStatus": "senior_appearance_unverified",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere"
+      ],
+      "strengthCandidates": [],
+      "notes": [],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "alexander_svensen_ordal",
+      "name": "Alexander Ordal",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "GK"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": null,
+        "minutes": null
+      },
+      "affiliationStatus": "academy_first_team_squad",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere",
+        "https://www.vif-fotball.no/nyheter/ble-valerenga-gutt-pa-fodestua"
+      ],
+      "strengthCandidates": [
+        "shot_stopping"
+      ],
+      "notes": [
+        "Self-description of shot stopping and comfort in possession; not senior performance measurement."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "oscar_thore_hedvall",
+      "name": "Oscar Thore Hedvall",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "GK"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 26,
+        "minutes": 2340
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/oscar-hedvall"
+      ],
+      "strengthCandidates": [],
+      "notes": [],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "mario_gomes",
+      "name": "Mario Gomes",
+      "nationality": "Guinea-Bissau",
+      "naturalPositions": [
+        "CB"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": null,
+        "minutes": null
+      },
+      "affiliationStatus": "loaned_to",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/mario-gomes",
+        "https://www.vif-fotball.no/nyheter/mario-gomes-er-kongebla"
+      ],
+      "strengthCandidates": [
+        "pace",
+        "duels"
+      ],
+      "notes": [
+        "18 reserve league appearances; no first-team appearances in profile. Exact defensive role unresolved.",
+        "Club explicitly describes centre-back on loan through 2026; club and player identify speed, player identifies duels."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "kolbeinn_finnsson",
+      "name": "Kolbeinn Finnsson",
+      "nationality": "Island",
+      "naturalPositions": [
+        "LB"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 20,
+        "minutes": 1765
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/kolbeinn-finnsson",
+        "https://www.vif-fotball.no/nyheter/finnsson-er-var"
+      ],
+      "strengthCandidates": [],
+      "notes": [],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "kevin_ngoyi_tshiembe",
+      "name": "Kevin Tshiembe",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "CB"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 13,
+        "minutes": 341
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/kevin-tshiembe",
+        "https://www.vif-fotball.no/nyheter/kevin-tshiembe-er-kongebla"
+      ],
+      "strengthCandidates": [],
+      "notes": [
+        "Sporting director describes exceptional physical qualities and comfort on ball; precise attribute mapping pending."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "hakon_sjatil",
+      "name": "Håkon Sjåtil",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "RB"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 22,
+        "minutes": 1539
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/hakon-sjatil",
+        "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start",
+        "https://www.vif-fotball.no/nyheter/hakon-sjatil-er-kongebla",
+        "https://www.vif-fotball.no/nyheter/sjatil-far-sin-forste-kamp-fra-start"
+      ],
+      "strengthCandidates": [],
+      "notes": [
+        "RB inferred from club report that Strand fills in at RB during Sjåtil suspension; verify direct position evidence.",
+        "Signing and starting XI explicitly identify right back."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "aaron_kiil_olsen",
+      "name": "Aaron Kiil Olsen",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CB"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 26,
+        "minutes": 2299
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/aaron-kiil-olsen",
+        "https://www.vif-fotball.no/nyheter/veldig-fornoyd-med-profesjonaliteten"
+      ],
+      "strengthCandidates": [
+        "pace"
+      ],
+      "notes": [
+        "Coach identifies pace and physical power; latter needs exact attribute mapping."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "alie_ramadan_kabia",
+      "name": "Alie Ramadan Kabia",
+      "nationality": "Sierra Leone",
+      "naturalPositions": [],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": null,
+        "minutes": null
+      },
+      "affiliationStatus": "contracted_to",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/alie-ramadan-kabia",
+        "https://www.vif-fotball.no/nyheter/kabia-er-klar-for-valerenga",
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=4173326"
+      ],
+      "strengthCandidates": [
+        "pace",
+        "work_rate"
+      ],
+      "notes": [
+        "Club describes pace and work rate; multiple midfield positions without specific role. Two reserve games.",
+        "Primary source specifies multiple midfield positions but not a precise role. No invented DM/CM."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "unresolved"
+    },
+    {
+      "id": "magnus_hee_westergaard",
+      "name": "Magnus Westergaard",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "CM"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 22,
+        "minutes": 1378
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/magnus-westergaard",
+        "https://www.vif-fotball.no/nyheter/slik-starter-vi-i-premieren"
+      ],
+      "strengthCandidates": [],
+      "notes": [],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "evenezer_awasum_forcha",
+      "name": "Evenezer Awasum",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CM"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 0,
+        "minutes": 0
+      },
+      "affiliationStatus": "contracted_to",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/evenezer-awasum",
+        "https://www.vif-fotball.no/nyheter/stortalent-klar-for-valerenga"
+      ],
+      "strengthCandidates": [
+        "work_rate"
+      ],
+      "notes": [
+        "Sporting director identifies interior midfielder; player describes running capacity, not measured senior skill."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "carl_lange",
+      "name": "Carl Lange",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "CM",
+        "AM"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 25,
+        "minutes": 2117
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/carl-lange",
+        "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start",
+        "https://www.vif-fotball.no/nyheter/carl-lange-er-kongebla"
+      ],
+      "strengthCandidates": [
+        "game_reading"
+      ],
+      "notes": [
+        "Wide role observed; side not specified, group is provisional, not evidence of both sides.",
+        "Coach confirms interior midfielder and inverted winger; club identifies attacking midfielder; player describes game understanding."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "petter_dahle_strand",
+      "name": "Petter Strand",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CM"
+      ],
+      "provisionalPositionGroup": [
+        "RB"
+      ],
+      "league2026Snapshot": {
+        "appearances": 26,
+        "minutes": 1166
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/petter-strand",
+        "https://www.vif-fotball.no/nyheter/petter-strand-klar-for-valerenga",
+        "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start"
+      ],
+      "strengthCandidates": [
+        "pace"
+      ],
+      "notes": [
+        "Coach explicitly describes pace and interior midfielder; RB deployment documented October 2026."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "fidel_brice_ambina",
+      "name": "Brice Ambina",
+      "nationality": "Kamerun",
+      "naturalPositions": [
+        "CM"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 21,
+        "minutes": 1008
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/fidel-brice-ambina",
+        "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start",
+        "https://www.vif-fotball.no/nyheter/brice-ambina-er-var"
+      ],
+      "strengthCandidates": [],
+      "notes": [
+        "Central midfield supported; DM specialization not established."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "abdoulie_jatta",
+      "name": "Abdoulie Jatta",
+      "nationality": "Norge",
+      "naturalPositions": [],
+      "provisionalPositionGroup": [
+        "LW"
+      ],
+      "league2026Snapshot": {
+        "appearances": null,
+        "minutes": null
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/abdoulie-jatta",
+        "https://www.vif-fotball.no/nyheter/eliteseriedebut-for-17-ar-gamle-jatta",
+        "https://www.transfermarkt.com/abdoulie-jatta/profil/spieler/1259995",
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3742404"
+      ],
+      "strengthCandidates": [],
+      "notes": [
+        "Cup and league debuts confirmed; older profile league count zero is stale. Exact role unresolved.",
+        "Secondary source lists LW primary and RW secondary. Test LW only; senior cup participation confirmed."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "secondary_position_candidate"
+    },
+    {
+      "id": "gabriel_larsen_rajkovic",
+      "name": "Gabriel Rajkovic",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "ST"
+      ],
+      "provisionalPositionGroup": [],
+      "league2026Snapshot": {
+        "appearances": 20,
+        "minutes": 458
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/gabriel-rajkovic",
+        "https://www.vif-fotball.no/nyheter/rajkovic-2029",
+        "https://www.fotmob.com/nb/players/1921309/gabriel-larsen-rajkovic",
+        "https://www.aftenposten.no/sport/i/3pMznX/alle-ville-ha-gabriel-14-stolt",
+        "https://www.transfermarkt.co.uk/gabriel-rajkovic/profil/spieler/1470255"
+      ],
+      "strengthCandidates": [
+        "work_rate",
+        "game_reading"
+      ],
+      "notes": [
+        "Coach describes game understanding and effort both ways; exact attacking role unresolved.",
+        "Recent match logs show ST starts; interview documents development from wing to striker; Transfermarkt lists LW primary, so do not approve secondary positions."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "source_supported_candidate"
+    },
+    {
+      "id": "lucas_janus_ravn_haren",
+      "name": "Lucas Haren",
+      "nationality": "Danmark",
+      "naturalPositions": [],
+      "provisionalPositionGroup": [
+        "RW"
+      ],
+      "league2026Snapshot": {
+        "appearances": 28,
+        "minutes": 1969
+      },
+      "affiliationStatus": "played_for",
+      "sources": [
+        "https://www.vif-fotball.no/lag/a-laget/spillere/lucas-haren",
+        "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start",
+        "https://www.vif-fotball.no/nyheter/det-er-et-utrolig-godt-lag",
+        "https://www.transfermarkt.co.uk/lucas-haren/profil/spieler/355516"
+      ],
+      "strengthCandidates": [],
+      "notes": [
+        "Wide deployment observed, side unspecified. 12 league goals in snapshot are not finishing rating.",
+        "Secondary source lists RW primary, ST and LW secondary. Test RW only."
+      ],
+      "classHeight": null,
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "positionStatus": "secondary_position_candidate"
+    }
+  ]
+}

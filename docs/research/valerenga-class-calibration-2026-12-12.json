@@ -1,0 +1,550 @@
+{
+  "schema": "valerenga-class-sensitivity.v1",
+  "observedOn": "2026-12-12",
+  "sourceRevision": "fc4c3fa6f61237c9cd27516b7347b538d23ebfa3",
+  "method": "In-memory execution of actual repository attribute and club squad modules, with ESM imports/exports adapted to isolated JavaScript. Existing class values are reference anchors, not performance measurements; proposed ranges are editorial scenario inputs only. No canonical changes.",
+  "calibration": [
+    {
+      "id": "sander_ake_andreas_lonning",
+      "range": [
+        77,
+        79
+      ],
+      "proposal": 78,
+      "referenceProfiles": [
+        {
+          "id": "oyvind_bolthof",
+          "classHeight": 79
+        }
+      ],
+      "reason": "unverified senior exposure",
+      "approval": "research_only"
+    },
+    {
+      "id": "alexander_svensen_ordal",
+      "range": [
+        77,
+        79
+      ],
+      "proposal": 78,
+      "referenceProfiles": [
+        {
+          "id": "oyvind_bolthof",
+          "classHeight": 79
+        }
+      ],
+      "reason": "academy",
+      "approval": "research_only"
+    },
+    {
+      "id": "oscar_thore_hedvall",
+      "range": [
+        81,
+        83
+      ],
+      "proposal": 82,
+      "referenceProfiles": [
+        {
+          "id": "lars_hirschfeld",
+          "classHeight": 82
+        },
+        {
+          "id": "arni_gautur_arason",
+          "classHeight": 83
+        }
+      ],
+      "reason": "2340 league minutes",
+      "approval": "research_only"
+    },
+    {
+      "id": "mario_gomes",
+      "range": [
+        77,
+        79
+      ],
+      "proposal": 78,
+      "referenceProfiles": [
+        {
+          "id": "ivan_nasberg",
+          "classHeight": 79
+        }
+      ],
+      "reason": "reserve development on loan",
+      "approval": "research_only"
+    },
+    {
+      "id": "kolbeinn_finnsson",
+      "range": [
+        79,
+        82
+      ],
+      "proposal": 81,
+      "referenceProfiles": [
+        {
+          "id": "tom_henning_hovi",
+          "classHeight": 79
+        },
+        {
+          "id": "ruben_kristiansen",
+          "classHeight": 82
+        }
+      ],
+      "reason": "1765 league minutes",
+      "approval": "research_only"
+    },
+    {
+      "id": "kevin_ngoyi_tshiembe",
+      "range": [
+        79,
+        82
+      ],
+      "proposal": 81,
+      "referenceProfiles": [
+        {
+          "id": "ivan_nasberg",
+          "classHeight": 79
+        },
+        {
+          "id": "andre_muri",
+          "classHeight": 81
+        }
+      ],
+      "reason": "341 league minutes; other career not quantified here",
+      "approval": "research_only"
+    },
+    {
+      "id": "hakon_sjatil",
+      "range": [
+        79,
+        82
+      ],
+      "proposal": 81,
+      "referenceProfiles": [
+        {
+          "id": "vegar_eggen_hedenstad",
+          "classHeight": 79
+        },
+        {
+          "id": "amin_nouri",
+          "classHeight": 82
+        }
+      ],
+      "reason": "1539 league minutes",
+      "approval": "research_only"
+    },
+    {
+      "id": "aaron_kiil_olsen",
+      "range": [
+        80,
+        83
+      ],
+      "proposal": 82,
+      "referenceProfiles": [
+        {
+          "id": "andre_muri",
+          "classHeight": 81
+        },
+        {
+          "id": "kjetil_waehler",
+          "classHeight": 83
+        }
+      ],
+      "reason": "2299 league minutes",
+      "approval": "research_only"
+    },
+    {
+      "id": "alie_ramadan_kabia",
+      "range": [
+        77,
+        79
+      ],
+      "proposal": 78,
+      "referenceProfiles": [
+        {
+          "id": "johan_arneng",
+          "classHeight": 79
+        }
+      ],
+      "reason": "reserve exposure and unresolved role",
+      "approval": "research_only"
+    },
+    {
+      "id": "magnus_hee_westergaard",
+      "range": [
+        79,
+        82
+      ],
+      "proposal": 81,
+      "referenceProfiles": [
+        {
+          "id": "jorgen_jalland",
+          "classHeight": 81
+        },
+        {
+          "id": "harmeet_singh",
+          "classHeight": 82
+        }
+      ],
+      "reason": "1378 league minutes",
+      "approval": "research_only"
+    },
+    {
+      "id": "evenezer_awasum_forcha",
+      "range": [
+        77,
+        79
+      ],
+      "proposal": 78,
+      "referenceProfiles": [
+        {
+          "id": "johan_arneng",
+          "classHeight": 79
+        }
+      ],
+      "reason": "zero senior league minutes in snapshot",
+      "approval": "research_only"
+    },
+    {
+      "id": "carl_lange",
+      "range": [
+        81,
+        83
+      ],
+      "proposal": 82,
+      "referenceProfiles": [
+        {
+          "id": "ghayas_zahid",
+          "classHeight": 81
+        },
+        {
+          "id": "odin_thiago_holm",
+          "classHeight": 82
+        }
+      ],
+      "reason": "2117 league minutes",
+      "approval": "research_only"
+    },
+    {
+      "id": "petter_dahle_strand",
+      "range": [
+        79,
+        82
+      ],
+      "proposal": 81,
+      "referenceProfiles": [
+        {
+          "id": "jorgen_jalland",
+          "classHeight": 81
+        },
+        {
+          "id": "amin_nouri",
+          "classHeight": 82
+        }
+      ],
+      "reason": "1166 league minutes; two roles",
+      "approval": "research_only"
+    },
+    {
+      "id": "fidel_brice_ambina",
+      "range": [
+        79,
+        82
+      ],
+      "proposal": 81,
+      "referenceProfiles": [
+        {
+          "id": "johan_arneng",
+          "classHeight": 79
+        },
+        {
+          "id": "harmeet_singh",
+          "classHeight": 82
+        }
+      ],
+      "reason": "1008 league minutes",
+      "approval": "research_only"
+    },
+    {
+      "id": "abdoulie_jatta",
+      "range": [
+        77,
+        79
+      ],
+      "proposal": 78,
+      "referenceProfiles": [
+        {
+          "id": "sidy_jatta",
+          "classHeight": 79
+        },
+        {
+          "id": "daniel_fredheim_holm",
+          "classHeight": 82
+        }
+      ],
+      "reason": "senior debut, minutes unknown",
+      "approval": "research_only"
+    },
+    {
+      "id": "gabriel_larsen_rajkovic",
+      "range": [
+        78,
+        80
+      ],
+      "proposal": 79,
+      "referenceProfiles": [
+        {
+          "id": "sidy_jatta",
+          "classHeight": 79
+        },
+        {
+          "id": "marcus_pedersen",
+          "classHeight": 81
+        }
+      ],
+      "reason": "458 league minutes",
+      "approval": "research_only"
+    },
+    {
+      "id": "lucas_janus_ravn_haren",
+      "range": [
+        81,
+        83
+      ],
+      "proposal": 82,
+      "referenceProfiles": [
+        {
+          "id": "jones_el_abdellaoui",
+          "classHeight": 81
+        },
+        {
+          "id": "aron_donnum",
+          "classHeight": 83
+        }
+      ],
+      "reason": "1969 league minutes",
+      "approval": "research_only"
+    }
+  ],
+  "baseline": {
+    "players": 3448,
+    "scaling": {
+      "low": -1.6,
+      "high": 15.90857142857143,
+      "sampled": 199984,
+      "classBand": {
+        "low": 77,
+        "high": 99
+      }
+    }
+  },
+  "results": [
+    {
+      "secondary": false,
+      "strengthsEnabled": false,
+      "total": 3465,
+      "registered": 150,
+      "playable": 147,
+      "changedPlayers": 0,
+      "changedValues": 0,
+      "changedProvenance": 0,
+      "maxDelta": 0,
+      "invalid": 0,
+      "strengthsIncreased": 0,
+      "strengthsUnchanged": 0,
+      "strengthsDecreased": 0,
+      "deltas": [],
+      "scaling": {
+        "low": -1.6,
+        "high": 15.90857142857143,
+        "classBand": {
+          "low": 77,
+          "high": 99
+        }
+      }
+    },
+    {
+      "secondary": false,
+      "strengthsEnabled": true,
+      "total": 3465,
+      "registered": 150,
+      "playable": 147,
+      "changedPlayers": 0,
+      "changedValues": 0,
+      "changedProvenance": 0,
+      "maxDelta": 0,
+      "invalid": 0,
+      "strengthsIncreased": 9,
+      "strengthsUnchanged": 2,
+      "strengthsDecreased": 0,
+      "deltas": [
+        {
+          "id": "alexander_svensen_ordal",
+          "k": "shot_stopping",
+          "delta": 0
+        },
+        {
+          "id": "mario_gomes",
+          "k": "pace",
+          "delta": 1
+        },
+        {
+          "id": "mario_gomes",
+          "k": "duels",
+          "delta": 0
+        },
+        {
+          "id": "aaron_kiil_olsen",
+          "k": "pace",
+          "delta": 2
+        },
+        {
+          "id": "alie_ramadan_kabia",
+          "k": "pace",
+          "delta": 3
+        },
+        {
+          "id": "alie_ramadan_kabia",
+          "k": "work_rate",
+          "delta": 3
+        },
+        {
+          "id": "evenezer_awasum_forcha",
+          "k": "work_rate",
+          "delta": 1
+        },
+        {
+          "id": "carl_lange",
+          "k": "game_reading",
+          "delta": 2
+        },
+        {
+          "id": "petter_dahle_strand",
+          "k": "pace",
+          "delta": 3
+        },
+        {
+          "id": "gabriel_larsen_rajkovic",
+          "k": "work_rate",
+          "delta": 2
+        },
+        {
+          "id": "gabriel_larsen_rajkovic",
+          "k": "game_reading",
+          "delta": 2
+        }
+      ],
+      "scaling": {
+        "low": -1.6,
+        "high": 15.90857142857143,
+        "classBand": {
+          "low": 77,
+          "high": 99
+        }
+      }
+    },
+    {
+      "secondary": true,
+      "strengthsEnabled": false,
+      "total": 3465,
+      "registered": 150,
+      "playable": 149,
+      "changedPlayers": 0,
+      "changedValues": 0,
+      "changedProvenance": 0,
+      "maxDelta": 0,
+      "invalid": 0,
+      "strengthsIncreased": 0,
+      "strengthsUnchanged": 0,
+      "strengthsDecreased": 0,
+      "deltas": [],
+      "scaling": {
+        "low": -1.6,
+        "high": 15.90857142857143,
+        "classBand": {
+          "low": 77,
+          "high": 99
+        }
+      }
+    },
+    {
+      "secondary": true,
+      "strengthsEnabled": true,
+      "total": 3465,
+      "registered": 150,
+      "playable": 149,
+      "changedPlayers": 0,
+      "changedValues": 0,
+      "changedProvenance": 0,
+      "maxDelta": 0,
+      "invalid": 0,
+      "strengthsIncreased": 9,
+      "strengthsUnchanged": 2,
+      "strengthsDecreased": 0,
+      "deltas": [
+        {
+          "id": "alexander_svensen_ordal",
+          "k": "shot_stopping",
+          "delta": 0
+        },
+        {
+          "id": "mario_gomes",
+          "k": "pace",
+          "delta": 1
+        },
+        {
+          "id": "mario_gomes",
+          "k": "duels",
+          "delta": 0
+        },
+        {
+          "id": "aaron_kiil_olsen",
+          "k": "pace",
+          "delta": 2
+        },
+        {
+          "id": "alie_ramadan_kabia",
+          "k": "pace",
+          "delta": 3
+        },
+        {
+          "id": "alie_ramadan_kabia",
+          "k": "work_rate",
+          "delta": 3
+        },
+        {
+          "id": "evenezer_awasum_forcha",
+          "k": "work_rate",
+          "delta": 1
+        },
+        {
+          "id": "carl_lange",
+          "k": "game_reading",
+          "delta": 2
+        },
+        {
+          "id": "petter_dahle_strand",
+          "k": "pace",
+          "delta": 3
+        },
+        {
+          "id": "gabriel_larsen_rajkovic",
+          "k": "work_rate",
+          "delta": 2
+        },
+        {
+          "id": "gabriel_larsen_rajkovic",
+          "k": "game_reading",
+          "delta": 2
+        }
+      ],
+      "scaling": {
+        "low": -1.6,
+        "high": 15.90857142857143,
+        "classBand": {
+          "low": 77,
+          "high": 99
+        }
+      }
+    }
+  ]
+}
