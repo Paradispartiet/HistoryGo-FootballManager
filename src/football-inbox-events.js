@@ -1157,6 +1157,82 @@ function buildBoardSeasonMail(state, context) {
   return fresh.map(t => ({ ...t, boardPlayed: played }));
 }
 
+// Ekstern kommunikasjon: resultatbaserte presseråd, ikke konstruerte
+// avisartikler, supporterreaksjoner, intervjuer eller tilskuertall.
+function buildPublicCommunicationMail(state, context) {
+  const season = context?.boardSeason;
+  const key = str(season?.key);
+  const row = season?.row;
+  const results = season?.results;
+  const match = context?.matchdayResult;
+  if (!key || season.status !== "active" || !Number.isSafeInteger(row?.played) || row.played < 1 ||
+      !Array.isArray(results) || results.length !== row.played ||
+      !results.every(result => ["win","draw","loss"].includes(result))) return [];
+  const prefix = "inbox:public:" + encodeURIComponent(key) + ":";
+  const known = state.threads.filter(t => t.id.startsWith(prefix));
+  const existingKinds = new Set(known.map(t => t.eventKind));
+  const latest = known.reduce((max,t) => Math.max(max, num(t.boardPlayed)), 0);
+  const played = row.played;
+  if (latest && played - latest < 6) return [];
+  // Ved sportslig krise prioriteres styrets statusbrev fremfor parallelle
+  // presseråd. Ved reelt høyt mediepress finnes allerede en responsmotor.
+  const op = readOffPitch(context);
+  if (op.mediaPressure >= 64) return [];
+  const last = results.at(-1);
+  const recent = results.slice(-6);
+  const winCount = recent.filter(result => result === "win").length;
+  const lossCount = recent.filter(result => result === "loss").length;
+  const opponent = str(match?.opponentName);
+  const gf = match?.goalsFor, ga = match?.goalsAgainst;
+  // Kun ligakampen som faktisk hører til den observerte serierunden.
+  const scoreKnown = match?.leagueRound === played && match?.leagueSeasonKey === key &&
+    Boolean(opponent) && Number.isInteger(gf) && gf >= 0 && Number.isInteger(ga) && ga >= 0 &&
+    (gf > ga ? "win" : gf < ga ? "loss" : "draw") === last;
+  function make(kind, title, summary, body, fanFacing = false) {
+    if (existingKinds.has(kind)) return null;
+    return makeThread({
+      id: prefix + kind, conversationId: prefix + "correspondence", eventKind: kind,
+      type: "media", sender: "Presseansvarlig", priority: "low", title, summary,
+      boardPlayed: played, body, tags: [fanFacing ? "Supporterkommunikasjon" : "Presse"],
+      sourceSignals: ["league", kind], linkedAction: { kind: "none", id: null, label: "" }
+    });
+  }
+  const candidates = [];
+  if (scoreKnown && gf - ga >= 4) candidates.push(make("big-win", "Kommunikasjon etter storseieren",
+    "Seier " + gf + "–" + ga + " mot " + opponent + ".",
+    ["Hei. Kampen mot " + opponent + " endte " + gf + "–" + ga + " til oss.",
+     "Det er et resultat som egner seg for en kort klubboppdatering. Vi kan fremheve lagets prestasjon uten å love at slike resultater blir normalen.",
+     "Jeg anbefaler en nøktern, positiv omtale. Du trenger ikke svare på denne mailen."], true));
+  if (scoreKnown && ga - gf >= 4) candidates.push(make("big-loss", "Kommunikasjon etter et klart tap",
+    "Tap " + gf + "–" + ga + " mot " + opponent + ".",
+    ["Hei. Vi tapte " + gf + "–" + ga + " mot " + opponent + ".",
+     "Hvis klubben omtaler kampen, bør vi anerkjenne resultatet og unngå å utpeke enkeltspillere som ansvarlige.",
+     "En kort status er tilstrekkelig. Det foreligger ingen registrert presseforespørsel som krever et svar fra deg."]));
+  if (played >= 6 && winCount === 6) candidates.push(make("six-wins", "Seks seire på rad",
+    "Laget har vunnet seks seriekamper på rad.",
+    ["Hei. Terminlisten viser nå seks seire på rad.",
+     "Det gir oss et konkret sportslig holdepunkt i kommunikasjonen med supporterne. Vi bør likevel være forsiktige med å love et bestemt sluttresultat.",
+     "Jeg anbefaler å fremheve arbeidet som er gjort, fremfor å skape nye forventninger."], true));
+  if (played >= 8 && results.slice(-8).every(result => result !== "loss")) candidates.push(make("eight-unbeaten", "Åtte seriekamper uten tap",
+    "Laget har spilt åtte seriekamper uten å tape.",
+    ["Hei. Laget har nå åtte registrerte seriekamper uten tap.",
+     "Dette kan være verdt å nevne i klubbens kommunikasjon. En ubeseiret rekke betyr ikke nødvendigvis at alle kampene har vært gode.",
+     "Hold den sportslige vurderingen adskilt fra den positive resultatstatistikken."], true));
+  if (played >= 6 && recent.every(result => result !== "win") && lossCount >= 3 &&
+      op.mediaPressure < 54 && (!Number.isFinite(season.target?.targetPosition) || row.position <= season.target.targetPosition + 1)) candidates.push(make("winless-run", "Kommunikasjon i en resultatmessig motbakke",
+    "Seks seriekamper uten seier.",
+    ["Hei. Vi har ikke vunnet noen av de siste seks seriekampene.",
+     "Hvis vi skal omtale utviklingen utad, bør vi være tydelige på resultatene og samtidig forklare hva klubben arbeider med.",
+     "Unngå garantier om neste kamp. Jeg foreslår at vi holder kommunikasjonen rolig."]));
+  if (last === "win" && played >= 7 && results.slice(-7,-1).every(result => result !== "win")) candidates.push(make("winless-ended", "Første seier etter en lengre periode",
+    "Laget vant etter minst seks seriekamper uten seier.",
+    ["Hei. Den siste seriekampen endte med seier etter seks kamper uten seier.",
+     "Dette er et faktisk vendepunkt i resultatrekken, men det er for tidlig å konkludere med at alle problemene er løst.",
+     "Vi kan anerkjenne resultatet i en kort klubboppdatering uten å overdrive betydningen."], true));
+  const selected = candidates.find(Boolean);
+  return selected ? [selected] : [];
+}
+
 // Kontekstgenerering — bygger alle relevante tråder for gjeldende kontekst.
 // Deterministisk: lik kontekst gir byte-identiske tråder i fast rekkefølge.
 // ----------------------------------------------------------------------------
@@ -1253,7 +1329,10 @@ export function integrateInboxThreads(inboxState, context) {
 
   fresh.push(...playerMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
   fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
-  fresh.push(...buildBoardSeasonMail(state, context).map(stamp));
+  const boardMail = buildBoardSeasonMail(state, context);
+  fresh.push(...boardMail.map(stamp));
+  // Ikke send en ekstra kommunikasjonsmail samtidig med styrets nye brev.
+  if (!boardMail.length) fresh.push(...buildPublicCommunicationMail(state, context).map(stamp));
   return {
     ...state,
     threads: [...state.threads, ...fresh],
