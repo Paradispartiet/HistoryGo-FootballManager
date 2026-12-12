@@ -1,0 +1,923 @@
+{
+  "schema": "historygo-football-manager.football-book-mechanism-motor-review.v1",
+  "mainCommit": "6ebdf8fbbbbf8a8af01b61bb0cb1bafb9f0821c0",
+  "mechanismCatalogueCommit": "b4cbe49f27573daa39964b48acd76b44550f24c5",
+  "scope": "Statisk første motorgjennomgang; deklarasjonslinjer på eksakt main, eksisterende testassertioner lest men ikke kjørt her. Ingen delprinsippstatus endret.",
+  "statusDefinitions": {
+    "bounded_causal": "Avgrenset spesialistkode med beslutningseffekt; full kontrakt ikke bevist.",
+    "partial_proxy": "Delvis kode/proxy eller regelvalidering; generell mekanisme ikke etablert.",
+    "not_established": "Tilstrekkelig belegg ikke etablert ved denne gjennomgangen; ikke bevis for at all støtte mangler."
+  },
+  "phaseOwnership": [
+    {
+      "path": "src/football-matchday-engine.js",
+      "lines": [
+        2851,
+        2854,
+        2855,
+        2859,
+        2864,
+        2876,
+        2912,
+        2920,
+        2925,
+        3070,
+        3071,
+        3072
+      ],
+      "note": "Prioriterte spesialistfaser, overgang erstatter tidligere tapsrisiko, nøytraliserer statisk planfordel; romregister etter sjansegenerering."
+    }
+  ],
+  "results": [
+    {
+      "id": "signal",
+      "principleCount": 13,
+      "status": "not_established",
+      "symbols": [],
+      "existingTestAssertions": [],
+      "limitation": "Ingen egen signalmodell etablert ved gjennomgangen; overlevering er ikke generell kommunikasjon.",
+      "nextAcceptanceContrast": "Beskjed før/etter valg, ukjent eller motstridende signal.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "perception",
+      "principleCount": 10,
+      "status": "partial_proxy",
+      "symbols": [
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 532,
+          "symbol": "resolveMeetingForwardChoice"
+        },
+        {
+          "path": "src/football-matchday-tactical-possession.js",
+          "line": 254,
+          "symbol": "resolveLocalPassWindow"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Orienterings- og presscue kan styre avgrenset valg; ikke faktisk blikk eller synsfelt.",
+      "nextAcceptanceContrast": "Ny informasjon etter første orientering, ukjent cue, samme mottak med ulik vinkel.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "access",
+      "principleCount": 23,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 522,
+          "symbol": "resolveSpaceChoice"
+        },
+        {
+          "path": "src/football-matchday-tactical-possession.js",
+          "line": 254,
+          "symbol": "resolveLocalPassWindow"
+        },
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 276,
+          "symbol": "resolveLocalWideOverload"
+        },
+        {
+          "path": "src/football-matchday-space-evaluation.js",
+          "line": 8,
+          "symbol": "resolvePeriodSpaceEvaluation"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Romvalg og lokalt overtall påvirker angrepsgate; etterfølgende romvurdering er ikke tracking.",
+      "nextAcceptanceContrast": "Samme formasjon, stengt bane eller sen ankomst; kontroller valgt rute før skudd.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "passing",
+      "principleCount": 17,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-tactical-possession.js",
+          "line": 254,
+          "symbol": "resolveLocalPassWindow"
+        },
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 532,
+          "symbol": "resolveMeetingForwardChoice"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Lokalt pasningsvindu og avlegg/vending; ingen generell ballbane eller kraftmodell.",
+      "nextAcceptanceContrast": "Ulik mottakerfart, fot/rom, press og sen ankomst.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "runs",
+      "principleCount": 26,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 213,
+          "symbol": "resolveDecoyThirdMan"
+        },
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 651,
+          "symbol": "resolveDirectFlickChoice"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 280,
+          "symbol": "resolveOpponentRunSequence"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Avgrensede løpsmønstre, ingen kontinuerlig løpssimulering påvist.",
+      "nextAcceptanceContrast": "Tidlig/rettidig/sent løp, stopper følger/holder, stengt bane.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "relational",
+      "principleCount": 17,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 213,
+          "symbol": "resolveDecoyThirdMan"
+        },
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 100,
+          "symbol": "resolveSourcedCreativeBreakthrough"
+        },
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 532,
+          "symbol": "resolveMeetingForwardChoice"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Tredjemann, kreativt brudd og møtende spiss; generell fjerdemannskjede ikke etablert.",
+      "nextAcceptanceContrast": "Valider hvert ledd på nytt; avvik uten støtte må ikke premieres.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "shape",
+      "principleCount": 58,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "line": 20,
+          "symbol": "resolvePhaseResponsibilities"
+        },
+        {
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "line": 154,
+          "symbol": "resolvePhaseWideAttack"
+        },
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 427,
+          "symbol": "resolveCompactBlockAttack"
+        },
+        {
+          "path": "src/football-matchday-turnover-v6.js",
+          "line": 164,
+          "symbol": "resolveDynamicRestDefence"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Validerte oppgaver påvirker utvalg og dekning i enkelte faser, ikke komplett dynamisk formasjon.",
+      "nextAcceptanceContrast": "Samme form med ulike oppgaver, overtaking før/etter frist.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "rest",
+      "principleCount": 23,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-turnover-v6.js",
+          "line": 131,
+          "symbol": "resolveTimedCoverHandover"
+        },
+        {
+          "path": "src/football-matchday-turnover-v6.js",
+          "line": 164,
+          "symbol": "resolveDynamicRestDefence"
+        },
+        {
+          "path": "src/football-matchday-turnover-v6.js",
+          "line": 222,
+          "symbol": "resolveTurnoverTransition"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Frister og korridorer påvirker støttede oppspillstap; ikke generell sikring ved alle tap.",
+      "nextAcceptanceContrast": "Samme tap med sentral og bred sikring rettidig/sen, nytt tap.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "build",
+      "principleCount": 37,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 990,
+          "symbol": "resolveHighPressBuildUp"
+        },
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 532,
+          "symbol": "resolveMeetingForwardChoice"
+        },
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 716,
+          "symbol": "resolveSecondBallSupport"
+        },
+        {
+          "path": "src/football-matchday-opponent-reaction.js",
+          "line": 204,
+          "symbol": "resolveOpponentReactionWindows"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Valg av ruter og deltakere før trekk, støttede motgrep; ikke alle presskonfigurasjoner.",
+      "nextAcceptanceContrast": "Sekser skjermes, ny keeper/backvinkel åpner/lukker, samme seed.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "possession",
+      "principleCount": 13,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-control-v6.js",
+          "line": 75,
+          "symbol": "resolveGameControlPhase"
+        },
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 338,
+          "symbol": "resolveWidthRestoration"
+        },
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 522,
+          "symbol": "resolveSpaceChoice"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Betinget kontrollfase og vending, ikke kontinuerlig besittelseskjede eller energimåling.",
+      "nextAcceptanceContrast": "Åpen/stengt vending etter forskyvning; ingen gevinst fra sirkulasjon alene.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "penetration",
+      "principleCount": 18,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 427,
+          "symbol": "resolveCompactBlockAttack"
+        },
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 387,
+          "symbol": "resolveHalfspaceResponse"
+        },
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 276,
+          "symbol": "resolveLocalWideOverload"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Bredde, halvrom og dekning påvirker gate i lavblokkfase; ikke fysisk leddpassasje.",
+      "nextAcceptanceContrast": "Mottak foran/bak ledd, med/uten kontrollert neste handling.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "carry",
+      "principleCount": 15,
+      "status": "partial_proxy",
+      "symbols": [
+        {
+          "path": "src/football-matchday-compact-block-v6.js",
+          "line": 100,
+          "symbol": "resolveSourcedCreativeBreakthrough"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Avgrenset kreativt brudd; generell føring, brems og finte ikke etablert.",
+      "nextAcceptanceContrast": "Samme dribler, ulik forsvarerreaksjon og støtte.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "receive",
+      "principleCount": 10,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 532,
+          "symbol": "resolveMeetingForwardChoice"
+        },
+        {
+          "path": "src/football-matchday-tactical-possession.js",
+          "line": 254,
+          "symbol": "resolveLocalPassWindow"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Avlegg/vending og orienteringscue i avgrenset mottak; ikke ballfysikk.",
+      "nextAcceptanceContrast": "Ryggpress/fri vending, ulik ballbane, kontrollert/løs ball.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "meeting",
+      "principleCount": 15,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 532,
+          "symbol": "resolveMeetingForwardChoice"
+        },
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 651,
+          "symbol": "resolveDirectFlickChoice"
+        },
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 990,
+          "symbol": "resolveHighPressBuildUp"
+        }
+      ],
+      "existingTestAssertions": [
+        {
+          "path": "scripts/simulate-high-press-v6.mjs",
+          "line": 1328,
+          "status": "inspected_not_executed"
+        }
+      ],
+      "limitation": "Avlegg, vending, skjerming og stuss i separate kjeder; oppspill eier utfallet.",
+      "nextAcceptanceContrast": "Stopper følger/holder, løper sen/tidlig, avlegg stengt.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "delivery",
+      "principleCount": 18,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 646,
+          "symbol": "resolveOpponentSwitchCrossSequence"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 469,
+          "symbol": "resolveCollectiveSideShift"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 1221,
+          "symbol": "resolveOpponentFullbackOverlap"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Motstanders levering og defensiv dekning i navngitte mønstre; ikke komplett egen innleggsmotor.",
+      "nextAcceptanceContrast": "Tidlig/lav/tilbakespill mot ulik dekning og faktisk mottaker.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "finish",
+      "principleCount": 24,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-finishing-duel.js",
+          "line": 35,
+          "symbol": "chooseFinishingAction"
+        },
+        {
+          "path": "src/football-matchday-finishing-duel.js",
+          "line": 45,
+          "symbol": "resolveFinishingDuel"
+        },
+        {
+          "path": "src/football-matchday-finishing-duel.js",
+          "line": 87,
+          "symbol": "createDuelChance"
+        }
+      ],
+      "existingTestAssertions": [
+        {
+          "path": "scripts/simulate-own-press-v6.mjs",
+          "line": 3923,
+          "status": "inspected_not_executed"
+        },
+        {
+          "path": "scripts/simulate-own-press-v6.mjs",
+          "line": 3924,
+          "status": "inspected_not_executed"
+        }
+      ],
+      "limitation": "Kontroll, keeper og press styrer valg; tversoverpasning er ikke nytt skudd.",
+      "nextAcceptanceContrast": "Kontrollert/løs, lobb, runde keeper, blokkert skudd, åpen støtte.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "keeper",
+      "principleCount": 19,
+      "status": "partial_proxy",
+      "symbols": [
+        {
+          "path": "src/football-matchday-finishing-duel.js",
+          "line": 45,
+          "symbol": "resolveFinishingDuel"
+        },
+        {
+          "path": "src/football-matchday-corner-defence.js",
+          "line": 6,
+          "symbol": "resolveCornerDefence"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Keepertilstand og tilgang påvirker spesialistutfall; ingen komplett redning-retur-distribusjon.",
+      "nextAcceptanceContrast": "Holde/parere, farlig retur, gå ut/bli, distribusjon først etter kontroll.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "transition",
+      "principleCount": 30,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1406,
+          "symbol": "resolveOwnRegainTransition"
+        },
+        {
+          "path": "src/football-matchday-local-counter.js",
+          "line": 8,
+          "symbol": "resolveLocalCounterOverload"
+        },
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1794,
+          "symbol": "resolveOwnPressAgainstOpponent"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Kontring/behold og 3v3/4v2 med innhentere; ingen full tracking.",
+      "nextAcceptanceContrast": "Lukk alle løperbaner, innhentende forsvarer, løs/kontrollert ball.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "counterpress",
+      "principleCount": 11,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-turnover-v6.js",
+          "line": 25,
+          "symbol": "resolveDefensiveTransitionChoice"
+        },
+        {
+          "path": "src/football-matchday-turnover-v6.js",
+          "line": 222,
+          "symbol": "resolveTurnoverTransition"
+        },
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1794,
+          "symbol": "resolveOwnPressAgainstOpponent"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Trykk, støtte, dybde gir press/forsinkelse/fall i støttet tapsfase; dobbel overgang ikke etablert.",
+      "nextAcceptanceContrast": "Samme tap med/uten sikring, kontrollert utvei, nytt tap.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "first_defender",
+      "principleCount": 21,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1453,
+          "symbol": "resolveFirstDefenderDecision"
+        },
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1489,
+          "symbol": "resolveFirstDefenderSteering"
+        },
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1532,
+          "symbol": "resolveFirstDefenderDuel"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Avgrensede valg endrer press/containment; konkurrerende spesialister er eksklusive.",
+      "nextAcceptanceContrast": "Skjermet/eksponert ball, med/uten sikring, valg skilt fra utfall.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "block",
+      "principleCount": 33,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1749,
+          "symbol": "resolveTeamLineSpacing"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 177,
+          "symbol": "resolveDynamicDefensiveLine"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 469,
+          "symbol": "resolveCollectiveSideShift"
+        }
+      ],
+      "existingTestAssertions": [
+        {
+          "path": "scripts/simulate-own-press-v6.mjs",
+          "line": 4001,
+          "status": "inspected_not_executed"
+        }
+      ],
+      "limitation": "Avstander, støt/fall, sideforskyvning påvirker eksisterende gate; ikke helbanekoordinater.",
+      "nextAcceptanceContrast": "Åpen/lukket ball, sen sideforskyvning, usamtidig steg.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "press",
+      "principleCount": 25,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1595,
+          "symbol": "resolveCollectivePressTrigger"
+        },
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1648,
+          "symbol": "resolveCollectiveRestPress"
+        },
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1701,
+          "symbol": "resolveFalsePress"
+        },
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1794,
+          "symbol": "resolveOwnPressAgainstOpponent"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Trigger, hvilepress og falskt press kan erstatte tidligere gate; eksklusive valg.",
+      "nextAcceptanceContrast": "Tidlig/sen trigger, ny motstanderutvei, lav friskhet, ugyldig cue.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "marking",
+      "principleCount": 12,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 222,
+          "symbol": "resolveRunMarkingSystem"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 519,
+          "symbol": "resolveDefensiveRunnerHandoff"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 553,
+          "symbol": "resolveDefensiveMarkingSystem"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 605,
+          "symbol": "resolveLeagueMarkingSystem"
+        }
+      ],
+      "existingTestAssertions": [
+        {
+          "path": "scripts/simulate-league-marking-real-lineups.mjs",
+          "line": 809,
+          "status": "inspected_not_executed"
+        }
+      ],
+      "limitation": "Sone/mann/hybrid og overlevering i støttede mønstre; krever spillerbelegg.",
+      "nextAcceptanceContrast": "Sen overlevering, dobbeltansvar, manglende markør, spillerbytte.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "second_ball",
+      "principleCount": 13,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-high-press-v6.js",
+          "line": 716,
+          "symbol": "resolveSecondBallSupport"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 1002,
+          "symbol": "resolveOpponentDirectSecondBall"
+        },
+        {
+          "path": "src/football-matchday-own-corner.js",
+          "line": 38,
+          "symbol": "resolveOwnCorner"
+        }
+      ],
+      "existingTestAssertions": [
+        {
+          "path": "scripts/simulate-high-press-v6.mjs",
+          "line": 1237,
+          "status": "inspected_not_executed"
+        },
+        {
+          "path": "scripts/simulate-high-press-v6.mjs",
+          "line": 1243,
+          "status": "inspected_not_executed"
+        }
+      ],
+      "limitation": "Andreballstøtte i oppspill, motstanderangrep og corner; ikke felles løsballregister.",
+      "nextAcceptanceContrast": "Første kontakt uten kontroll, sen støtte, retur til motstander.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "corner",
+      "principleCount": 21,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-own-corner.js",
+          "line": 38,
+          "symbol": "resolveOwnCorner"
+        },
+        {
+          "path": "src/football-matchday-corner-defence.js",
+          "line": 6,
+          "symbol": "resolveCornerDefence"
+        },
+        {
+          "path": "src/football-matchday-sequence-v8.js",
+          "line": 1083,
+          "symbol": "resolveOpponentSetPiece"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Leverings-, kontakt-, retur- og kontringsvinduer, ikke kontinuerlig ballfysikk.",
+      "nextAcceptanceContrast": "Nær/fjern/kort, dobbeltrolle, keeperadgang, løs retur.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "free_kick",
+      "principleCount": 10,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-matchday-own-free-kick.js",
+          "line": 42,
+          "symbol": "resolveOwnFreeKick"
+        },
+        {
+          "path": "src/football-matchday-own-free-kick.js",
+          "line": 9,
+          "symbol": "validOwnFreeKickScenario"
+        },
+        {
+          "path": "src/football-matchday-restart-rules.js",
+          "line": 9,
+          "symbol": "resolveRestartRule"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Lovlig variant, mur, vinkel, målrom og kontring; ikke komplett fysisk frispark.",
+      "nextAcceptanceContrast": "Direkte/indirekte, blokkert mur, ny vinkel, skudd separat.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "penalty",
+      "principleCount": 3,
+      "status": "partial_proxy",
+      "symbols": [
+        {
+          "path": "src/football-matchday-penalty.js",
+          "line": 9,
+          "symbol": "resolvePenaltyRule"
+        },
+        {
+          "path": "src/football-matchday-penalty.js",
+          "line": 65,
+          "symbol": "resolvePenaltyPhase"
+        },
+        {
+          "path": "src/football-matchday-penalty.js",
+          "line": 97,
+          "symbol": "createPenaltyChance"
+        }
+      ],
+      "existingTestAssertions": [
+        {
+          "path": "scripts/simulate-high-press-v6.mjs",
+          "line": 1697,
+          "status": "inspected_not_executed"
+        }
+      ],
+      "limitation": "Lovlighet og ett skudd; fast .75 spillprior, ingen strategisk plassering eller komplett returfase.",
+      "nextAcceptanceContrast": "Ulik keeperstrategi, ordinær retur mot konkurranse, ulovlighet.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "restart",
+      "principleCount": 5,
+      "status": "partial_proxy",
+      "symbols": [
+        {
+          "path": "src/football-matchday-restart-rules.js",
+          "line": 9,
+          "symbol": "resolveRestartRule"
+        },
+        {
+          "path": "src/football-matchday-restart-rules.js",
+          "line": 72,
+          "symbol": "resolveRestartPhase"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Regelcase gir lovlig/retake/ny restart uten xG eller RNG. Neste restart utføres ikke her.",
+      "nextAcceptanceContrast": "Direkte mottak mot senere pasning, valider neste tilstand.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "manager",
+      "principleCount": 15,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-live-tactical-exchange.js",
+          "line": 92,
+          "symbol": "evaluateLiveTacticalExchange"
+        },
+        {
+          "path": "src/football-matchday-engine.js",
+          "line": 2259,
+          "symbol": "applyMatchPlanChange"
+        },
+        {
+          "path": "src/football-matchday-engine.js",
+          "line": 3210,
+          "symbol": "applyMatchPressCounter"
+        },
+        {
+          "path": "src/football-matchday-engine.js",
+          "line": 3297,
+          "symbol": "applyOpponentAdaptation"
+        }
+      ],
+      "existingTestAssertions": [
+        {
+          "path": "scripts/simulate-high-press-v6.mjs",
+          "line": 1325,
+          "status": "inspected_not_executed"
+        }
+      ],
+      "limitation": "Planvalg og motreaksjon har motorinnganger; ikke alle kampmål eller reverseringer.",
+      "nextAcceptanceContrast": "Samme lag/seed, to lovlige valg, ny motreaksjon, lagring.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "substitution",
+      "principleCount": 4,
+      "status": "bounded_causal",
+      "symbols": [
+        {
+          "path": "src/football-substitutions.js",
+          "line": 219,
+          "symbol": "evaluateSubstitution"
+        },
+        {
+          "path": "src/football-substitutions.js",
+          "line": 308,
+          "symbol": "rankSubstitutionsForSlot"
+        },
+        {
+          "path": "src/football-substitutions.js",
+          "line": 324,
+          "symbol": "applySubstitution"
+        },
+        {
+          "path": "src/football-matchday-engine.js",
+          "line": 3560,
+          "symbol": "applyMatchdaySubstitution"
+        }
+      ],
+      "existingTestAssertions": [
+        {
+          "path": "scripts/simulate-league-marking-real-lineups.mjs",
+          "line": 807,
+          "status": "inspected_not_executed"
+        }
+      ],
+      "limitation": "Slot/rolle, friskhet og bytte; ingen generell autonom optimal byttetid.",
+      "nextAcceptanceContrast": "Ulik rollepassform, to bytter med konflikt, markøransvar etter bytte.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "underload",
+      "principleCount": 4,
+      "status": "not_established",
+      "symbols": [],
+      "existingTestAssertions": [],
+      "limitation": "Full utvisnings- og undertallskjede ikke etablert ved gjennomgang; flere spesialister krever ellever.",
+      "nextAcceptanceContrast": "Utvisning av sekser/spiss, lovlig redusert lag, ikke ordinært bytte.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    },
+    {
+      "id": "capacity",
+      "principleCount": 5,
+      "status": "partial_proxy",
+      "symbols": [
+        {
+          "path": "src/football-substitutions.js",
+          "line": 183,
+          "symbol": "tirednessOf"
+        },
+        {
+          "path": "src/football-matchday-own-press-v6.js",
+          "line": 1648,
+          "symbol": "resolveCollectiveRestPress"
+        },
+        {
+          "path": "src/football-matchday-readiness.js",
+          "line": 46,
+          "symbol": "evaluateMatchdayReadiness"
+        }
+      ],
+      "existingTestAssertions": [],
+      "limitation": "Friskhet og avgrensede proxyer; readiness er kontroll, ikke fysiologisk måling.",
+      "nextAcceptanceContrast": "Dokumentert/ukjent beredskap, samme distanse med ulik akselerasjon, ingen dobbel fatigue.",
+      "activation": "not_verified",
+      "fullContractVerified": false
+    }
+  ]
+}
