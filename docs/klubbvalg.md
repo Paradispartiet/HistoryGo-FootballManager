@@ -168,7 +168,7 @@ En kildeverifisert krysskobling trenger derfor ikke å få et nytt `sourcePlaceI
 
 | Klubb | Bane | Historiske spillere |
 |---|---|---:|
-| Rosenborg | Lerkendal | 156 |
+| Rosenborg | Lerkendal | 178 |
 | Strømsgodset | Marienlyst | 143 |
 | Vålerenga | Intility Arena | 126 |
 | Sarpsborg 08 | Sarpsborg stadion | 107 |

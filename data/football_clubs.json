@@ -144,9 +144,9 @@
       "strength": 76,
       "form": 60,
       "homePlaceId": "lerkendal_stadion",
-      "playerPoolSize": 156,
+      "playerPoolSize": 178,
       "playerPoolStatus": "ready",
-      "playablePlayerPoolSize": 156
+      "playablePlayerPoolSize": 178
     },
     {
       "id": "tromso",
