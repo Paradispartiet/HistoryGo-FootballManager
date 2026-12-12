@@ -1,0 +1,34 @@
+name: Brann Torsvik secondary position preview
+on:
+  push:
+    branches: [research/brann-season-evidence-2026-12-12]
+    paths: ['.github/workflows/brann-torsvik-position-preview.yml']
+permissions:
+  contents: write
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/research/brann-season-evidence-2026-12-12'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/brann-season-evidence-2026-12-12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate and stage documented secondary position
+        run: node scripts/stage-brann-torsvik-position.mjs --write
+      - name: Check complete catalog and club integrity
+        run: |
+          node scripts/simulate-player-attributes.mjs
+          node scripts/sync-club-affiliations.mjs
+          node scripts/simulate-club-squad.mjs
+          git diff --check
+          test "$(git diff --name-only)" = "data/football_players.json"
+      - name: Commit only validated position change
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/football_players.json
+          git commit -m "Stage documented Torsvik secondary right-back position in research preview"
+          git push origin HEAD:refs/heads/research/brann-season-evidence-2026-12-12
