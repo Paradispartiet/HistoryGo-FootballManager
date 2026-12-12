@@ -4926,6 +4926,8 @@ function commitCompletedMatchday(session) {
       state.matchday.lastMatch.clubMailSelection = session.clubMailSelection.map(player => ({ ...player }));
     }
     if (completedLeagueFixture) {
+      const leagueSeason = state.leagueSeason;
+      state.matchday.lastMatch.clubMailSeasonKey = [state.gameStartState?.activeLeagueSaveId || "legacy", leagueSeason.managerClubId, leagueSeason.tier?.id || leagueSeason.competition?.tierId || "league", leagueSeason.seasonNumber || 1].join(":");
       state.matchday.lastMatch.leagueContext = {
         fixtureId: completedLeagueFixture.matchId || completedLeagueFixture.fixtureId || null,
         round: Number(completedLeagueFixture.round) || null,
@@ -16468,6 +16470,8 @@ function refreshInboxEvents(teamFit) {
           opponentName: lastMatch.opponent?.name,
           week: lastMatch.playedInClubWeek,
           selectionSnapshot: lastMatch.clubMailSelection,
+          leagueRound: lastMatch.leagueContext?.round,
+          leagueSeasonKey: lastMatch.clubMailSeasonKey,
           appearances: lastMatch.playerStats?.appearances,
           goals: lastMatch.playerStats?.goals
         }
