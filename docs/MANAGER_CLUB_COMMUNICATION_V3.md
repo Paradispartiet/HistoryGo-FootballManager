@@ -148,3 +148,8 @@ Nye spillerfunn begrenses til én rapport per to spilluker. Funn som undertrykke
 En faktisk ny stabsansettelse i aktiv liga gir én administrativ bekreftelse. Det sendes ikke mail bare fordi en trener blir tilgjengelig, og ingen kontraktsvilkår eller nye mekaniske effekter konstrueres.
 
 Ved oppgjør av en fullført individuell treningsuke sammenlignes de faktiske før- og etterverdiene i rollefortrolighets- og svakhetsmotoren. Rollefortrolighet kan gi rapport når den passerer 55 eller 80. Målrettet svakhetsarbeid kan gi rapport ved 50 eller 80. Flere slike milepæler samme uke samles i én mail. De samme milepælene per spiller og mål gjentas ikke ved senere tilbakegang og ny passering. En planlagt økt, liten fremgang, uendret tilstand eller manglende spiller-/måldata gir ingen mail. Mailene har lav prioritet, krever ikke svar og endrer ingen sportslige verdier. En separat treningsmotor er ikke innført.
+
+
+### Taktiske rapporter etter faktisk kamp
+
+Kampanalysen kan gi sjeldne ekstramailer om betydelig positiv eller negativ planendring, tre positivt eller negativt vurderte managergrep, seier/tap som spriker med registrert skudd-xG, samt dokumentert støtte fra trening. Gjentakende profilråd krever tre sammenhengende kamper med samme formasjon og samme svakeste profilområde under 50; dette er en modellvurdering, ikke bevis på en konkret feilhandling. Skudd-xG må komme fra sampledShotXg, ikke kampmotorens opportunity budget. Hver taktisk variant sendes maksimalt én gang per sesong, med minst fem kamper mellom rapporter. Styre- og pressemail har forrang ved samtidig utløsning. Ingen av rapportene endrer kampresultat eller krever svar. Manglende eller eldre kampdata gir ingen ny rapport.
