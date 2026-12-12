@@ -4527,6 +4527,24 @@ function playMatchday() {
     weaknessWorkBonus: getLineupWeaknessWork(teamFit).bonus
   });
 
+  // Frys faktisk startellever og benk før kamp; senere laguttak kan ikke
+  // endre grunnlaget for korrespondanse om dette oppgjøret.
+  if (state.matchday.session && isLeagueModeActive()) {
+    const session = state.matchday.session;
+    const conditions = new Map(getPlayerCondition().map(player => [player.playerId, player]));
+    const starters = (session.lineupSnapshot || []).map(player => ({
+      playerId: player.playerId, name: player.name, started: true,
+      available: !(Number(conditions.get(player.playerId)?.injury?.weeksOut) > 0),
+      roleId: player.roleId || "", roleName: player.roleName || ""
+    }));
+    const starterIds = new Set(starters.map(player => player.playerId));
+    const bench = (session.benchSnapshot || []).filter(player => !starterIds.has(player.playerId)).map(player => ({
+      playerId: player.playerId, name: player.name, started: false,
+      available: !(Number(conditions.get(player.playerId)?.injury?.weeksOut) > 0)
+    }));
+    session.clubMailSelection = [...starters, ...bench];
+  }
+
   const exerciseHypothesis = state.trainingExerciseHypothesis;
   if (
     state.matchday.session &&
@@ -4904,6 +4922,9 @@ function commitCompletedMatchday(session) {
       : null;
     if (isLeagueModeActive()) saveChoiceRegister(completeChoiceMatch(reviewLeaguePlans(currentChoiceRegister(),session),session.id));
     state.matchday.lastMatch = result;
+    if (Array.isArray(session.clubMailSelection)) {
+      state.matchday.lastMatch.clubMailSelection = session.clubMailSelection.map(player => ({ ...player }));
+    }
     if (completedLeagueFixture) {
       state.matchday.lastMatch.leagueContext = {
         fixtureId: completedLeagueFixture.matchId || completedLeagueFixture.fixtureId || null,
@@ -16422,7 +16443,10 @@ function refreshInboxEvents(teamFit) {
           goalsFor: lastMatch.score?.for,
           goalsAgainst: lastMatch.score?.against,
           opponentName: lastMatch.opponent?.name,
-          week: lastMatch.playedInClubWeek
+          week: lastMatch.playedInClubWeek,
+          selectionSnapshot: lastMatch.clubMailSelection,
+          appearances: lastMatch.playerStats?.appearances,
+          goals: lastMatch.playerStats?.goals
         }
       : null;
 
