@@ -1,3 +1,4 @@
+import { buildGlimtHistoricalPreview, renderGlimtHistoricalPreview } from "./football-glimt-historical-preview.js";
 import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "./football-manager-choice-register.js";
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
@@ -6540,8 +6541,7 @@ function getLeagueStartTier() {
 // på banen, ellers en automatisk grunntropp og en oppfordring om å samle.
 //
 // Motoren LESER History Go-progresjonen (besøkte steder) — den skriver aldri.
-function getClubSquadAccess(club) {
-  if (!club) return null;
+function getClubSquadCandidateIds() {
   // Kun klubbspillere er kandidater til grunntroppen: landslagsarenaene
   // (Ullevaal, Maracanã) er noe du samler, ikke noe du får utdelt.
   const candidateIds = new Set();
@@ -6553,11 +6553,15 @@ function getClubSquadAccess(club) {
       }
     });
   });
+  return candidateIds;
+}
+function getClubSquadAccess(club) {
+  if (!club) return null;
   return resolveClubSquadAccess({
     club,
     players: Array.isArray(state.players) ? state.players : [],
     unlockedPlaceIds: getHistoryGoCollectedSportPlaceIds(),
-    candidateIds,
+    candidateIds: getClubSquadCandidateIds(),
     squadSize: REQUIRED_SQUAD_SIZE
   });
 }
@@ -18146,6 +18150,17 @@ function bindOnboardingClub() {
       ? `${access.headline} ${access.detail}`
       : `Du arver ikke: ${summary.doesNotInherit[0]}`;
     summaryEl.append(warning);
+    if (club.id === "bodo_glimt") {
+      const preview = buildGlimtHistoricalPreview({
+        club,
+        players: Array.isArray(state.players) ? state.players : [],
+        unlockedPlaceIds: getHistoryGoCollectedSportPlaceIds(),
+        candidateIds: getClubSquadCandidateIds(),
+        squadSize: REQUIRED_SQUAD_SIZE,
+        ordinaryAccess: access
+      });
+      renderGlimtHistoricalPreview(summaryEl, preview);
+    }
     if (access?.heritage?.length) {
       const names = document.createElement("p");
       names.className = "muted-text club-takeover-warning";
