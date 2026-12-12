@@ -203801,7 +203801,9 @@
         "LB",
         "CM"
       ],
-      "usablePositions": [],
+      "usablePositions": [
+        "RB"
+      ],
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
