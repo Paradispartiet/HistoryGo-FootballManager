@@ -249,6 +249,34 @@ function resolveLocalTacticalSpace(session,phase,segment){
     extraRandomDraws:0,scoring:"existing_phase_only"};
 }
 
+// Optional authored information flow: the physical lane and the player's
+// knowledge are separate. Only observations/messages received BEFORE release
+// can affect this phase's existing pass decision. No historical tracking claim.
+function resolvePassInformation(info,cue,pivotId){
+  if(info?.version!==1||!Array.isArray(info.events)||info.events.length>64)return null;
+  const lanes=["foot","space","support"];
+  const known={};
+  for(const lane of lanes){
+    const relevant=[];
+    for(const event of info.events){
+      if(!event||!lanes.includes(event.lane)||!["scan","signal"].includes(event.kind)||
+        !["open","covered","unknown"].includes(event.state)||!finite(event.seconds)||
+        event.seconds<0||event.seconds>20||typeof event.actorId!=="string"||
+        typeof event.recipientId!=="string")return null;
+      if(event.lane!==lane||event.seconds>=cue.releaseSeconds||event.recipientId!==cue.ballCarrierId)continue;
+      const trusted=event.kind==="scan"?event.actorId===cue.ballCarrierId:
+        event.actorId===(lane==="support"?pivotId:cue.receiverId)&&event.actorId!==cue.ballCarrierId;
+      if(trusted)relevant.push(event);
+    }
+    const latest=relevant.length?Math.max(...relevant.map(e=>e.seconds)):null;
+    const current=relevant.filter(e=>e.seconds===latest);
+    const states=[...new Set(current.map(e=>e.state))];
+    known[lane]={state:states.length===1?states[0]:"unknown",seconds:latest,
+      sources:[...new Set(current.map(e=>e.kind))].sort(),conflict:states.length>1};
+  }
+  return {version:1,basis:"authored_information_before_release_not_tracking",lanes:known};
+}
+
 // Fotballboka: coordinate release, body orientation and the receiving run.
 // Explicit scenario cues only; support preference is not a completed pass.
 export function resolveLocalPassWindow(cue,arrivals,responsibility,deadline){
@@ -267,13 +295,17 @@ export function resolveLocalPassWindow(cue,arrivals,responsibility,deadline){
   const pivot=arrival(pivotId);
   const carrierReady=carrier<=cue.releaseSeconds;
   const forwardClimate=carrierReady&&["forward","sideways"].includes(cue.orientation)&&["free","light"].includes(cue.pressure);
-  const foot=forwardClimate&&runner<=cue.releaseSeconds&&cue.footLane==="open";
-  const space=forwardClimate&&cue.runStartSeconds<=cue.releaseSeconds&&runner>cue.releaseSeconds&&runner<=deadline&&cue.spaceLane==="open";
-  const support=carrierReady&&finite(pivot)&&pivot<=cue.releaseSeconds&&cue.supportLane==="open";
+  const information=cue.information===undefined?null:resolvePassInformation(cue.information,cue,pivotId);
+  if(cue.information!==undefined&&!information)return null;
+  const knowsOpen=lane=>!information||information.lanes[lane].state==="open";
+  const foot=forwardClimate&&runner<=cue.releaseSeconds&&cue.footLane==="open"&&knowsOpen("foot");
+  const space=forwardClimate&&cue.runStartSeconds<=cue.releaseSeconds&&runner>cue.releaseSeconds&&runner<=deadline&&cue.spaceLane==="open"&&knowsOpen("space");
+  const support=carrierReady&&finite(pivot)&&pivot<=cue.releaseSeconds&&cue.supportLane==="open"&&knowsOpen("support");
   const choice=foot?"to_feet":space?"into_space":support?"support_preferred":"no_coordinated_pass";
   return {basis:"authored_pass_window_not_tracking",ballCarrierId:cue.ballCarrierId,receiverId:cue.receiverId,
     supportId:support?pivotId:null,releaseSeconds:cue.releaseSeconds,runStartSeconds:cue.runStartSeconds,
     receiptDeadlineSeconds:deadline,receiverArrivalSeconds:runner,orientation:cue.orientation,pressure:cue.pressure,
     footLane:cue.footLane,spaceLane:cue.spaceLane,supportLane:cue.supportLane,carrierReady,forwardClimate,
+    ...(information?{information}:{}),
     choice,progressive:foot||space,extraRandomDraws:0};
 }

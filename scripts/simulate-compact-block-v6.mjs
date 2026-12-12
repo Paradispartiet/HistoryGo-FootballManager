@@ -732,6 +732,68 @@ assert.equal(passClock.tacticalSpace.corridors.find(c=>c.id==="left_wide").local
 assert.equal(passClock.tacticalXg,undefined);
 console.log("OK: local pass coordination, timing, pressure, existing cover gate and clock");
 
+// Fotballboka V11: information changes the actual local pass gate before
+// chance generation, rather than adding a second xG modifier.
+{
+  const scan=(state="open",seconds=1,lane="space")=>({kind:"scan",actorId:"player_6",recipientId:"player_6",state,seconds,lane});
+  const signal=(state="open",seconds=1,actorId="player_8",recipientId="player_6",lane="space")=>({kind:"signal",actorId,recipientId,state,seconds,lane});
+  const info=events=>({information:{version:1,events}});
+  const run=(events,p={},patch={},draw=0)=>passRun({...info(events),...p},patch,draw);
+  const window=phase=>phase.evidence.localWideOverload.passWindow;
+  const open=run([scan()]), unknown=run([]), earlySignal=run([signal()]);
+  assert.equal(window(open).choice,"into_space");
+  assert.equal(window(earlySignal).choice,"into_space");
+  assert.equal(open.probability,passSpace.probability);
+  assert.equal(earlySignal.probability,open.probability);
+  assert.equal(window(unknown).choice,"no_coordinated_pass");
+  assert.equal(unknown.probability,passHard.probability);
+  assert.ok(open.probability>unknown.probability);
+  for(const events of [[signal("open",2)],[signal("open",3)],[signal("open",1,"stranger")],
+    [signal("open",1,"player_8","other")],[scan("covered")],[scan("unknown")],
+    [scan("open",.5),scan("covered",1.5)],[scan("open",.5),signal("unknown",1.5)],
+    [scan(),signal("covered")]]){
+    const result=run(events);
+    assert.equal(window(result).progressive,false);
+    assert.equal(result.probability,unknown.probability);
+  }
+  const updated=run([scan("covered",.5),signal("open",1.5)]);
+  assert.equal(window(updated).choice,"into_space");
+  assert.equal(window(updated).information.lanes.space.seconds,1.5);
+  assert.deepEqual(run([signal("open",1.5),scan("covered",.5)]),updated);
+  assert.equal(window(run([scan(),signal("covered")])).information.lanes.space.conflict,true);
+  assert.equal(window(run([scan(),signal("covered",2.5)])).choice,"into_space");
+  assert.equal(window(run([signal()],{spaceLane:"covered"})).progressive,false);
+  assert.equal(window(run([signal()],{orientation:"backwards"})).progressive,false);
+  assert.equal(window(run([signal()],{pressure:"hard"})).progressive,false);
+  assert.equal(window(run([scan("open",1,"foot")],{releaseSeconds:3})).choice,"to_feet");
+  assert.equal(window(run([scan()],{releaseSeconds:3})).progressive,false);
+  const supportPatch={attackerIds:third,attackerArrivals:[...v2Arrivals,{playerId:"player_3",arrivalSeconds:1}]};
+  const support=run([signal("open",1.5,"player_3","player_6","support")],{pressure:"hard",supportLane:"open"},supportPatch);
+  assert.equal(window(support).choice,"support_preferred");
+  assert.equal(support.evidence.localWideOverload.coverPenalty,.18);
+  assert.equal(window(run([signal("open",1.5,"player_8","player_6","support")],{pressure:"hard",supportLane:"open"},supportPatch)).choice,"no_coordinated_pass");
+  const midpoint=(open.probability+unknown.probability)/2;
+  assert.equal(run([signal()],{}, {},midpoint).status,"breakthrough");
+  assert.equal(run([],{}, {},midpoint).status,"repelled");
+  const fixture=passFixture(info([signal()]));
+  let draws=0;
+  assert.deepEqual(resolveCompactBlockAttack(fixture,{rng:()=>{draws++;return 0;}}),earlySignal);
+  assert.equal(draws,1);
+  const account=resolveTacticalSpace(fixture,earlySignal);
+  assert.deepEqual(account.corridors.find(c=>c.id==="left_wide").localNumbers.passWindow,window(earlySignal));
+  assert.deepEqual(resolveTacticalSpace(JSON.parse(JSON.stringify(fixture)),JSON.parse(JSON.stringify(earlySignal))),account);
+  const clock=advanceMatchClock(fixture).timeline[0];
+  assert.equal(clock.tacticalSpace.corridors.find(c=>c.id==="left_wide").localNumbers.passWindow.choice,"into_space");
+  assert.equal(clock.tacticalXg,undefined);
+  for(const invalid of [null,{version:2,events:[]},{version:1,events:[{...scan(),seconds:-1}]},
+    {version:1,events:[{...scan(),state:"invalid"}]}]){
+    assert.deepEqual(passRun({information:invalid}),noLocal);
+  }
+  assert.equal(window(passRun()).information,undefined);
+  console.log("OK: Fotballboka V11 local perception, communication timing, conflict and existing phase ownership");
+}
+
+
 {
   // Every completed period gets a fresh assignment account, even without
   // specialist action. No empty corridor is claimed to be unmarked.

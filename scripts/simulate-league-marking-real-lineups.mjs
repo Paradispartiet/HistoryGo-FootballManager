@@ -1511,3 +1511,65 @@ assert.equal(coverage.restarts,coverage.restartBreakthroughs+coverage.restartRet
 assert.ok(coverage.dynamicRetentions>0,"V7 needs a completed return in a catalogue XI full match");
 assert.ok(coverage.restarts>0,"V9 needs a next-period restart in a catalogue XI full match");
 }
+
+// V10–V12 full-match coverage, independent of prior V7/V9 release gate.
+{
+const form=runtimeFormations.find(f=>f.id==="modern_433");
+const stats={fullMatches:0,restorePairs:0,chains:0,firstFailures:0,secondFailures:0,completed:0,
+  firstScreened:0,firstOpen:0,unknownFeed:0,alternateFeeds:0,alternateBreakthroughs:0,
+  alternateRetentions:0,alternateLosses:0,clubs:[],examples:[]};
+for(const club of topClubs){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const xi=assign(form,roster,pilotPlan);
+  if(!xi)continue;
+  const fit=calculateTeamFit({lineup:xi,formation:form,tactic:pilotPlan,players:roster,roles});
+  assert.equal(fit.completeCount,11);
+  const targetId=club.id==="brann"?"rosenborg":"brann",target=clubById.get(targetId);
+  for(const homeAway of ["home","away"]){
+    const key="league-feed-v12:"+club.id+":"+homeAway;
+    const opponent=opponentForFixture({id:targetId,name:target.name,strength:target.strength,homeAway,round:2,matchId:key});
+    const initial=createMatchdaySession({teamFit:fit,formation:form,tactic:pilotPlan,opponent,roles,
+      activeClassifications:[],opponentIdentityContext:{formations:legacyFormations,players}});
+    if(initial.events.length!==3||initial.events.some(e=>/scenario|opp_set_piece/.test(e.id)))continue;
+    const trial={...initial,causalLeagueReactionPilotVersion:8,causalLeagueRetainedRestartVersion:1,
+      causalLeaguePassSequenceVersion:1,causalLeagueFirstFeedGeometryVersion:1,causalLeagueAlternateFeedVersion:1};
+    for(let i=0;i<2;i++){
+      const seed=key+":"+i,game=namedFullMatch(trial,2,seed,false),restored=namedFullMatch(trial,2,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(game)),JSON.parse(JSON.stringify(restored)));
+      stats.fullMatches++;stats.restorePairs++;
+      for(const p of game.timeline){
+        const phase=p.tacticalPhase,m=phase?.evidence?.meetingForward,s=m?.passSequence;
+        if(!s)continue;
+        stats.chains++;
+        assert.equal(s.legs[0].toId,s.legs[1].fromId);
+        assert.equal(s.legs[1].toId,m.receiverId);
+        assert.equal(s.extraRandomDraws,0);
+        if(s.failedLeg===1){stats.firstFailures++;assert.equal(s.legs[1].result,"not_attempted");}
+        else if(s.failedLeg===2){stats.secondFailures++;assert.equal(s.legs[0].result,"completed");}
+        else {assert.equal(s.failedLeg,null);stats.completed++;assert.ok(s.legs.every(l=>l.result==="completed"));}
+        if(s.failedLeg!==null){assert.equal(phase.status,"turnover");assert.equal(phase.xgDeltaFor,0);}
+        if(s.firstFeedGeometry?.screened){stats.firstScreened++;assert.equal(s.failedLeg,1);assert.equal(phase.probability,0);}
+        else if(s.firstFeedGeometry)stats.firstOpen++;else stats.unknownFeed++;
+        if(s.alternateFeed){
+          const e=s.alternateFeed;stats.alternateFeeds++;
+          assert.equal(e.previousGeometry.screened,true);assert.equal(e.selectedGeometry.screened,false);
+          assert.equal(e.selectedPasserId,s.legs[0].fromId);assert.equal(e.additionalPasses,0);
+          assert.ok(phase.evidence.support.some(a=>a.playerId===e.selectedPasserId));
+          assert.ok(!phase.evidence.support.some(a=>a.playerId===e.previousPasserId));
+          assert.equal(m.retainedRestart,undefined);
+          if(!stats.clubs.includes(club.id))stats.clubs.push(club.id);
+          if(phase.status==="breakthrough")stats.alternateBreakthroughs++;
+          else if(phase.status==="retained")stats.alternateRetentions++;else stats.alternateLosses++;
+          if(stats.examples.length<8)stats.examples.push({club:club.id,segment:p.segment,from:e.previousPasserId,to:e.selectedPasserId,status:phase.status});
+        }
+      }
+    }
+  }
+}
+console.log("LEAGUE_ALTERNATE_FEED_COVERAGE "+JSON.stringify(stats));
+assert.ok(stats.fullMatches>0&&stats.chains>0&&stats.alternateFeeds>0,"V12 must select a real alternative in a full league match");
+assert.equal(stats.fullMatches,stats.restorePairs);
+assert.equal(stats.chains,stats.firstFailures+stats.secondFailures+stats.completed);
+assert.equal(stats.chains,stats.firstScreened+stats.firstOpen+stats.unknownFeed);
+assert.equal(stats.alternateFeeds,stats.alternateBreakthroughs+stats.alternateRetentions+stats.alternateLosses);
+}

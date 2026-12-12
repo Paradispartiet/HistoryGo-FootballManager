@@ -67,3 +67,38 @@ export function applyLeagueFirstFeedGeometry(sequence,geometry){
     ...(geometry.screened?{feedProbability:0,exitGivenFeed:null,sequenceProbability:0}:{}),
     scoring:"existing_execution_only"};
 }
+
+// Select the initial passer before execution, never a free extra transfer.
+// A retained restart already has a ball owner.
+export function chooseLeagueAlternateFeed(session,meeting,sequence,firstFeed,rebuild){
+  if(session?.causalLeagueAlternateFeedVersion!==1||!firstFeed?.screened||
+    firstFeed.basis!=="nominal_moving_first_press_band_not_tracking"||
+    firstFeed.fromId!==sequence?.fromId||meeting?.retainedRestart||
+    !["cb1","cb2"].includes(firstFeed.fromSlot)||
+    !Array.isArray(session.lineupSnapshot)||session.lineupSnapshot.length!==11||
+    new Set(session.lineupSnapshot.map(p=>p.playerId)).size!==11||
+    new Set(session.lineupSnapshot.map(p=>p.slotId)).size!==11||
+    !Array.isArray(meeting.players)||typeof rebuild!=="function")return null;
+  const original=meeting.players.find(p=>p.playerId===sequence.fromId);
+  if(original?.position!=="CB"||original.slotId!==firstFeed.fromSlot)return null;
+  const opposite=firstFeed.fromSlot==="cb1"?"cb2":"cb1";
+  const alternative=session.lineupSnapshot.find(p=>p.slotId===opposite&&p.position==="CB"&&
+    ["ball_playing_centre_back","duel_centre_back","stopper","libero"].includes(p.roleId)&&
+    p.matchFitKnown===true&&finite(p.matchScore)&&p.matchScore>=0&&p.matchScore<=100&&
+    !meeting.players.some(a=>a.playerId===p.playerId));
+  if(!alternative)return null;
+  const players=meeting.players.map(p=>p.playerId===original.playerId?alternative:p);
+  const rebuilt=rebuild({...meeting,players});
+  if(!rebuilt?.meeting||!rebuilt.sequence||rebuilt.sequence.fromId!==alternative.playerId||
+    rebuilt.sequence.linkId!==sequence.linkId||rebuilt.sequence.toId!==sequence.toId||
+    rebuilt.sequence.choice!==sequence.choice)return null;
+  const geometry=qualifyLeagueFirstFeed(session,rebuilt.meeting,rebuilt.sequence);
+  if(!geometry||geometry.screened)return null;
+  return {...rebuilt,geometry,evidence:{basis:"alternate_initial_passer_selection_not_tracking",
+    previousPasserId:original.playerId,selectedPasserId:alternative.playerId,
+    previousSlot:original.slotId,selectedSlot:alternative.slotId,
+    previousGeometry:firstFeed,selectedGeometry:geometry,
+    previousUngatedProbability:sequence.sequenceProbability,
+    selectedUngatedProbability:rebuilt.sequence.sequenceProbability,
+    initialDistributionAssumed:true,additionalPasses:0,extraRandomDraws:0}};
+}

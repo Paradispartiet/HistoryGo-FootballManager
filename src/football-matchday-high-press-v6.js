@@ -5,7 +5,7 @@ import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-re
 import { resolveOpponentReactionWindows } from "./football-matchday-opponent-reaction.js";
 import { resolveLeagueRetainedRestart } from "./football-matchday-retained-restart.js";
 import { createLeaguePassSequence, resolveLeaguePassSequence } from "./football-matchday-pass-sequence.js";
-import { qualifyLeagueFirstFeed, applyLeagueFirstFeedGeometry } from "./football-matchday-first-feed-geometry.js";
+import { qualifyLeagueFirstFeed, applyLeagueFirstFeedGeometry, chooseLeagueAlternateFeed } from "./football-matchday-first-feed-geometry.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
 // All numbers are explicit GAME-MODEL probabilities, not tracked match events.
 // Only existing role fit, available positions, tactical axes and opponent style
@@ -1112,7 +1112,7 @@ function highPressBuildUp(session,rng,preview) {
   const coveredLane = !committed && shape?.pressCoordination === "collective" &&
     ((route.name === "third_man" && shape.passingLaneCover === "central") ||
      (route.name === "switch_play" && shape.passingLaneCover === "wide"));
-  const meeting = committed ? null : resolveMeetingForwardChoice(session, pressure, workload);
+  let meeting = committed ? null : resolveMeetingForwardChoice(session, pressure, workload);
   if (meeting) {
     players = meeting.players;
     metricNames = meeting.metricNames;
@@ -1153,7 +1153,19 @@ function highPressBuildUp(session,rng,preview) {
   const feedActors=meeting?.players.filter(p=>p.playerId!==meeting.receiver.playerId||p.playerId===meeting.retainedRestart?.returnReceiverId||p.playerId===meeting.forward.playerId);
   let sequence=meeting&&feedActors?.length>=2?createLeaguePassSequence(session,meeting,probability,
     buildUpProbability(feedActors,metricValues,pressure,workload,meeting.penalty)):null;
-  const firstFeed=qualifyLeagueFirstFeed(session,meeting,sequence);
+  let firstFeed=qualifyLeagueFirstFeed(session,meeting,sequence);
+  const alternateFeed=chooseLeagueAlternateFeed(session,meeting,sequence,firstFeed,candidate=>{
+    const p=buildUpProbability(candidate.players,metricValues,pressure,workload,candidate.penalty);
+    const feed=candidate.players.filter(a=>a.playerId!==candidate.receiver.playerId);
+    const revised={...candidate,probability:p};
+    return {meeting:revised,sequence:createLeaguePassSequence(session,revised,p,
+      buildUpProbability(feed,metricValues,pressure,workload,candidate.penalty))};
+  });
+  if(alternateFeed){
+    meeting=alternateFeed.meeting;players=meeting.players;
+    sequence={...alternateFeed.sequence,alternateFeed:alternateFeed.evidence};
+    firstFeed=alternateFeed.geometry;
+  }
   if(firstFeed){sequence=applyLeagueFirstFeedGeometry(sequence,firstFeed);probability=sequence.sequenceProbability;}
   if (preview) {
     if (!finite(probability) || players.some(p=>!p.roleId || p.matchScore<0 || p.matchScore>100)) return null;
@@ -1169,7 +1181,7 @@ function highPressBuildUp(session,rng,preview) {
     "Bakromsløperen forsøker å kontrollere ballen med midtbanestøtte"
   ] : meeting ? [
     meeting.retainedRestart?"Returstøtten starter et nytt oppspillsforsøk":"Keeper trekker til seg første pressledd",
-    meeting.retainedRestart?"Midtbanespilleren forsøker oppspill på møtende spiss":"Stopper forsøker oppspill på møtende spiss",
+    meeting.retainedRestart?"Midtbanespilleren forsøker oppspill på møtende spiss":alternateFeed?"Motsatt stopper forsøker oppspill gjennom åpent første pasningsrom":"Stopper forsøker oppspill på møtende spiss",
     meeting.choice === "shield_and_recycle" ? "Spissen forsøker å skjerme ballen mens midtbanen tilbyr støtte" :
     meeting.choice === "turn_and_release" ? "Spissen forsøker å vende med ballen" :
       meeting.choice === "wide_layoff" ? "Spissen forsøker avlegg ut mot bred kant" :
