@@ -85,7 +85,8 @@ test("kalenderfooteren blir mer kompakt når vinduet snevres inn og hele stripen
   const dockHeight = await page.locator("manager-next-action .site-footer")
     .evaluate((footer) => footer.getBoundingClientRect().height);
   expect(dockHeight).toBeLessThanOrEqual(125);
-  await expect(page.locator("manager-next-action .main-nav")).toHaveCount(1);
+  await expect(page.locator("#clubIdentityHeader .main-nav")).toHaveCount(1);
+  await expect(page.locator("manager-next-action .main-nav")).toHaveCount(0);
 
   await page.setViewportSize({ width: 1180, height: 900 });
   const destinationBox = await page.locator("#nextActionStrip .next-action-destination").boundingBox();
