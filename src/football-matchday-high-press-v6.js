@@ -901,6 +901,50 @@ function committedOutletCover(session,route,players) {
 // To gjennombrudd på samme kant gir backen markeringsansvar og stopperen
 // sikring. Flytt eksisterende dekning i ti minutter, uten ekstra trekk.
 // Ett slikt grep per kamp. Avbryt hvis spillerne eller pressformen endres.
+// Én vending med to forsøk før markøren kan flyttes. Kun tidligere
+// perioder er synlige. Ved bytte av aktør eller pressbilde avbrytes serien.
+function oppositeWing(session,route,players,metrics,pressure,workload,flank) {
+  const history=session.timeline;
+  if (session.autonomousPlanScenario?.wingVersion!==1 || session.matchClockVersion!==2 ||
+      route.name!=="switch_play" || session.activePlanSnapshot?.id!=="wide_fast_433" ||
+      session.managerPlanLock || session.managerPlanPreference || session.managerMarkingPreference ||
+      session.individualMarking || !session.planChanges?.at(-1)?.trigger ||
+      session.opponent.tacticalBehaviour?.passingLaneCover!=="central" ||
+      session.opponent.tacticalBehaviour.pressCoordination!=="collective" ||
+      !Array.isArray(history) || !players || players.length!==3 || history.length<3) return null;
+  // Første balltap låser den opprinnelige backen til sin kant i de to forsøkene.
+  const start=history.findIndex(p=>p.tacticalPhase?.evidence?.leagueFlankCover);
+  const elapsed=history.length-start;
+  if (start<2 || elapsed<1 || elapsed>3 || (elapsed===1 && !flank)) return null;
+  const lost=history[start].tacticalPhase, cover=lost.evidence.leagueFlankCover;
+  const target=players[2], side=target.position==="LW"?"RW":"LW";
+  const other=supportedPlayers(session.lineupSnapshot,[[side]])?.[0];
+  if (!other?.roleId || other.playerId===target.playerId || cover.targetId!==target.playerId ||
+      cover.basis!=="simulated_flank_marking" || lost.status!=="turnover" ||
+      lost.evidence.laneCover!=="wide" || session.planChanges.at(-1).atSegment>start-2) return null;
+  const xi=readOpponentFixtureIdentity(session)?.lineup;
+  const marker=xi?.find(p=>p.position===(side==="LW"?"RB":"LB"));
+  if (!marker || !xi.some(p=>p.playerId===cover.markerId) || !xi.some(p=>p.playerId===cover.coverId)) return null;
+  const next=[players[0],players[1],other];
+  if (!history.slice(start-2).every((entry,i)=>{
+    const p=entry.tacticalPhase,e=p?.evidence;
+    return entry.segment===start-2+i && p?.route==="switch_play" && p.planId==="wide_fast_433" &&
+      e?.pressIntensity===pressure && e.coordination==="collective" && e.support?.length===3 &&
+      (i<2?p.status==="breakthrough" && e.laneCover==="central":i===2 ||
+        e.wingSwitch?.fromSegment===start && e.wingSwitch.toId===other.playerId &&
+        (elapsed===3?p.status==="breakthrough":["breakthrough","turnover"].includes(p.status))) &&
+      (i<=2?players:next).every((a,j)=>a.roleId && e.support[j]?.playerId===a.playerId &&
+        e.support[j].roleId===a.roleId && e.support[j].position===a.position);
+  })) return null;
+  const tracked=elapsed===3;
+  const covered=buildUpProbability(players,metrics,pressure,workload,0.2);
+  const projected=buildUpProbability(next,metrics,pressure,workload,tracked?0.2:0);
+  if (!tracked && projected-covered<0.03) return null;
+  return {players:next,tracked,evidence:{fromSegment:start,fromId:target.playerId,toId:other.playerId,
+    attempt:elapsed,extraRandomDraws:0,...(tracked?{markerId:marker.playerId,coverId:cover.coverId,
+      observedSegments:[start+1,start+2]}:{})}};
+}
+
 function leagueFlankCover(session,route) {
   const history=session.timeline, shape=session.opponent?.tacticalBehaviour;
   if (session.matchClockVersion!==2 || session.autonomousPlanScenario?.returnVersion!==1 ||
@@ -999,11 +1043,14 @@ function highPressBuildUp(session,rng,preview) {
     Array.isArray(session.lineupSnapshot) ? session.lineupSnapshot : [], route.positions
   );
   const flank=leagueFlankCover(session,route);
-  if (flank) {
-    const tacticalBehaviour={...session.opponent.tacticalBehaviour,passingLaneCover:"wide",pressDirection:flank.direction};
+  const profile = session.teamFitSnapshot?.tacticalProfile;
+  const workload = opponentPressWorkload(session);
+  const wing=oppositeWing(session,route,players,route.metrics.map(key=>profile?.[key]),pressure,workload,flank);
+  if (wing) players=wing.players;
+  if (wing?wing.tracked:flank) {
+    const tacticalBehaviour={...session.opponent.tacticalBehaviour,passingLaneCover:"wide",pressDirection:flank?.direction||"inside_out"};
     session={...session,opponent:{...session.opponent,tacticalBehaviour}};
   }
-  const profile = session.teamFitSnapshot?.tacticalProfile;
   const restDefense = profile?.restDefenseScore;
   let metricNames = route.metrics.slice();
   let metricValues = metricNames.map((metric) => profile?.[metric]);
@@ -1016,7 +1063,6 @@ function highPressBuildUp(session,rng,preview) {
   const coveredLane = !committed && shape?.pressCoordination === "collective" &&
     ((route.name === "third_man" && shape.passingLaneCover === "central") ||
      (route.name === "switch_play" && shape.passingLaneCover === "wide"));
-  const workload = opponentPressWorkload(session);
   const meeting = committed ? null : resolveMeetingForwardChoice(session, pressure, workload);
   if (meeting) {
     players = meeting.players;
@@ -1078,7 +1124,8 @@ function highPressBuildUp(session,rng,preview) {
     meeting.choice === "shield_and_recycle" ? "Spissen forsøker å spille tilbake til støtte og beholde ballen" :
     meeting.choice === "turn_and_release" ? "Spissen forsøker å frigjøre bakromsspissen" :
       "Mottakeren forsøker å spille laget forbi presset"
-  ] : rotation ? [route.actions[0],route.actions[1],
+  ] : wing ? [route.actions[0],route.actions[1],"Spillet vendes til motsatt ving",
+    wing.tracked?"Motsatt back følger vingen etter to gjennombrudd":route.actions[3]] : rotation ? [route.actions[0],route.actions[1],
     "Motsatt indreløper går fram for å støtte spissen",route.actions[3]] : route.actions;
   const rawRoll = Number(rng());
   // An invalid RNG must not create certainty or a phantom success.
@@ -1109,13 +1156,14 @@ function highPressBuildUp(session,rng,preview) {
       ? reshaped ? "Vingen holder bredden, og indreløperen mottar avlegget i halvkorridoren."
         : meeting.choice === "turn_and_release" ? "Møtende spiss vender med ballen og frigjør bakromsspissen."
         : meeting.choice === "wide_layoff" ? "Møtende spiss legger av mot bredde; laget spiller seg forbi presset." : "Møtende spiss legger av til sentral støtte; laget spiller seg forbi presset."
-      : leagueDirectResponse ? "Laget spiller seg forbi presset tross simulert motstandertilpasning til samme oppspillsrute." : route.success
+      : wing ? "Vendingen til motsatt ving bryter presset." : leagueDirectResponse ? "Laget spiller seg forbi presset tross simulert motstandertilpasning til samme oppspillsrute." : route.success
       : flick ? "Det direkte oppspillet med stuss lykkes ikke; ballen tapes." : meeting ? retaining ? "Spissen mister ballen under skjerming." : meeting.choice === "turn_and_release"
         ? "Oppspill og vendingsforsøk lykkes ikke mot presset; ballen tapes."
         : "Oppspill og valgt avlegg lykkes ikke mot presset; ballen tapes."
       : secondBallSupport?.closedByResponse
         ? "Motstanderen kommer tidligere inn i nedfallsrommet, og det direkte oppspillet brytes."
       : leagueDirectResponse ? "Motstanderens simulerte tilpasning gjør den gjentatte oppspillsruten vanskeligere; ballen tapes."
+      : wing ? wing.tracked ? "Motsatt back følger vingen og bryter vendingen." : "Laget mister ballen på vei til motsatt ving."
       : coveredLane
         ? "Samordnet press og dokumentert pasningsdekning bryter kjeden."
         : "Utførelsen lykkes ikke mot presset; ballen tapes før neste angrep.",
@@ -1141,7 +1189,8 @@ function highPressBuildUp(session,rng,preview) {
         basis: "simulated_direct_plan_and_sourced_heading_not_observed"
       }} : {}),
       ...(secondBallSupport?{secondBallSupport:secondBallSupport.evidence}:{}),
-      ...(flank?{leagueFlankCover:flank}:{}),
+      ...(flank && !wing?{leagueFlankCover:flank}:{}),
+      ...(wing?{wingSwitch:wing.evidence}:{}),
       ...(rotation?{supportRotation:rotation.evidence}:{}),
       ...(leagueDirectResponse?{leagueDirectResponse}:{}),
       ...(meeting?.phaseResponsibility?{phaseResponsibility:meeting.phaseResponsibility}:{}),

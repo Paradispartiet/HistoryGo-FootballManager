@@ -478,6 +478,41 @@ for(const [clubId,oppId,seed,expected] of [
   }
 }
 
+// Samme startfrø med tidligere lagringsformat og med motsatt ving.
+{
+const {fit,tactic}=runtimeSetups.find(s=>s.club.id==="bodo_glimt" && s.tactic.id==="patient_build_up");
+const opponent={...opponents.find(o=>o.id==="rosenborg"),homeAway:"home",isClubProfile:true,round:1,matchId:"routes"};
+const policy=createLeaguePressEscapePolicy(opponent,tactic,plans.find(p=>p.id==="direct_second_balls"),read("football_tactics").tactics);
+const base=createMatchdaySession({teamFit:fit,formation:runtime433,tactic,opponent,roles,activeClassifications:[],autonomousPlanScenario:policy,opponentIdentityContext:{players,formations}});
+for(const [seed,expected] of [[26,"turnover"],[78,"breakthrough"],[16,null]]){
+  const input={...base,id:"press-test-v3-"+seed};
+  const game=playClockTrial(input,2,seed,false);
+  assert.equal(JSON.stringify(game),JSON.stringify(playClockTrial(input,2,seed,true)));
+  const old=structuredClone(input);
+  delete old.autonomousPlanScenario.wingVersion;
+  const legacy=playClockTrial(old,2,seed,false);
+  const turns=game.timeline.filter(p=>p.tacticalPhase?.evidence.wingSwitch);
+  assert.equal(turns.length,expected?3:2);
+  const start=turns[0].segment;
+  assert.deepEqual(game.timeline.slice(0,start),legacy.timeline.slice(0,start));
+  assert.ok(!legacy.timeline.some(p=>p.tacticalPhase?.evidence.wingSwitch));
+  const first=turns[0].tacticalPhase;
+  assert.ok(first.probability>legacy.timeline[start].tacticalPhase.probability);
+  assert.notEqual(first.evidence.support[2].position,legacy.timeline[start].tacticalPhase.evidence.support[2].position);
+  const saved={...input,...game,matchClockVersion:2};
+  const report=s=>reviewLeaguePlans(null,s).planReports.find(r=>r.wing).wing;
+  assert.equal(report(saved).reply??null,expected);
+  if(expected){
+    assert.ok(turns[2].tacticalPhase.probability<first.probability);
+    assert.equal(turns[2].tacticalPhase.status,expected);
+    assert.match(describePlanEvidence(reviewLeaguePlans(null,saved)),/Motsatt back/);
+  }
+  const changed=structuredClone(saved);
+  changed.timeline[start+1].tacticalPhase.evidence.support[2].roleId="changed";
+  assert.equal(report(changed).status,"insufficient_evidence");
+}
+}
+
 const expandedRows=[];
 const expandedExcluded=[];
 const expandedUnsupported=[];

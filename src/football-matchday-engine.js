@@ -1881,7 +1881,7 @@ export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan, c
   const complete=plans.every(p=>p?.name && Array.isArray(p.gameStates));
   const decisionPlans=complete?plans.map(({id,name,family,intent,gameStates,pressing,tempo,width,buildUp,defensiveLine})=>
     ({id,name,family,intent,gameStates:[...gameStates],pressing,tempo,width,buildUp,defensiveLine})):null;
-  return {basis:"league_home_press_escape", ...(decisionPlans?{decisionPlans}:{}), nextPlan, directResponseVersion:1, returnVersion:1, rotationVersion:1};
+  return {basis:"league_home_press_escape", ...(decisionPlans?{decisionPlans,wingVersion:1}:{}), nextPlan, directResponseVersion:1, returnVersion:1, rotationVersion:1};
 }
 
 export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario, opponentIdentityContext } = {}) {
@@ -2199,7 +2199,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     ...((autonomousPlanScenario?.basis === "authored_press_escape_plan" || isLeaguePressEscapePolicy(autonomousPlanScenario)) && autonomousPlanScenario.nextPlan
       ? {autonomousPlanScenario:{basis:autonomousPlanScenario.basis,
         ...(["modern_433","4-3-3"].includes(formation?.id) && Array.isArray(autonomousPlanScenario.decisionPlans)
-          ?{decisionPlans:JSON.parse(JSON.stringify(autonomousPlanScenario.decisionPlans))}:{}),
+          ?{...(autonomousPlanScenario.wingVersion===1?{wingVersion:1}:{}),decisionPlans:JSON.parse(JSON.stringify(autonomousPlanScenario.decisionPlans))}:{}),
         ...(autonomousPlanScenario.rotationVersion===1 ? {rotationVersion:1} : {}),
         ...(autonomousPlanScenario.returnVersion===1 ? {returnVersion:1} : {}),
         nextPlan:{...autonomousPlanScenario.nextPlan,
@@ -2552,7 +2552,7 @@ function analyseBuildUp(session,played) {
       p.planId===current.id && p.route===prior.route && p.status==="turnover" &&
       e?.coordination==="collective" && e.laneCover===shape.passingLaneCover &&
       Number.isFinite(e.pressIntensity) && e.pressIntensity===prior.evidence.pressIntensity &&
-      !e.supportRotation && !e.leagueFlankCover && !e.leagueDirectResponse &&
+      !e.wingSwitch && !e.supportRotation && !e.leagueFlankCover && !e.leagueDirectResponse &&
       Array.isArray(e.support) && e.support.length>=3 && e.support.length===prior.evidence.support.length &&
       e.support.every((a,j)=>a?.playerId && a.roleId && a.playerId===prior.evidence.support[j].playerId &&
         a.roleId===prior.evidence.support[j].roleId && session.lineupSnapshot.some(p=>
