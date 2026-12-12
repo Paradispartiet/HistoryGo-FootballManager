@@ -1568,9 +1568,9 @@ function normalizeDeliveryEconomy(value) {
 function selectEconomicalCandidates(state, context, candidates) {
   const week = context?.week;
   if (context?.mailEconomy !== true || !Number.isSafeInteger(week) || week < 1)
-    return { candidates, economy: state.deliveryEconomy };
+    return { candidates, economy: state.deliveryEconomy, superseded: [] };
   const economy = normalizeDeliveryEconomy(state.deliveryEconomy);
-  const output = [];
+  const output = [], superseded = [];
   const families = ["medical","board","media","squad","assistant"];
   for (const family of families) {
     const candidate = candidates.find(t => t.type === family && t.choices.length > 0);
@@ -1580,12 +1580,14 @@ function selectEconomicalCandidates(state, context, candidates) {
       continue;
     }
     const severity = candidate.priority === "urgent" || /:critical$|:strained$|:low$/.test(candidate.id) ? 2 : 1;
-    const priorOpen = state.threads.some(t => t.type === family && t.choices.length &&
+    const priorOpen = state.threads.filter(t => t.type === family && t.choices.length &&
       (t.status === "unread" || t.status === "read") && t.id.startsWith("inbox:" + family + ":"));
     const escalation = severity === 2 && old.severity < 2;
     const cooldown = family === "medical" ? 2 : 4;
-    const allowed = (!old.active && (!old.lastWeek || week - old.lastWeek >= cooldown) && !priorOpen)
-      || (escalation && (!old.lastWeek || week > old.lastWeek) && !priorOpen);
+    const urgentEscalation = escalation && candidate.priority === "urgent" && !priorOpen.some(t => t.priority === "urgent");
+    const allowed = (!old.active && (!old.lastWeek || week - old.lastWeek >= cooldown) && !priorOpen.length)
+      || urgentEscalation || (escalation && (!old.lastWeek || week > old.lastWeek) && !priorOpen.length);
+    if (urgentEscalation) superseded.push(...priorOpen.map(t => t.id));
     economy[family] = { ...old, active:true, severity: Math.max(old.active ? old.severity : 0,severity),
       lastWeek: allowed ? week : old.lastWeek };
     if (allowed) output.push(candidate);
@@ -1609,7 +1611,7 @@ function selectEconomicalCandidates(state, context, candidates) {
   }
   // Forslag til treningsprogram og stabsråd er allerede synlige i sine
   // arbeidsflater. Ingen parallell mail om samme generelle tilstand.
-  return { candidates:output, economy };
+  return { candidates:output, economy, superseded };
 }
 
 export function integrateInboxThreads(inboxState, context) {
@@ -1673,7 +1675,8 @@ export function integrateInboxThreads(inboxState, context) {
   if (!boardMail.length && !publicMail.length) fresh.push(...tacticalMail.fresh.map(stamp));
   return {
     ...state,
-    threads: [...state.threads, ...fresh],
+    threads: [...state.threads.map(t => delivery.superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
+    archivedThreadIds: uniqueStrings([...state.archivedThreadIds, ...delivery.superseded]),
     playerMailObservations: playerMail.observations,
     selectionMailObservations: selectionMail.observations,
     selectionMailMatchIds: selectionMail.matchIds,
