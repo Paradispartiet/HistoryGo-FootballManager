@@ -1,3 +1,4 @@
+import { prepareLeagueBallPilot, resolveBallHandoff } from "../src/football-matchday-ball-handoff.js";
 import { resolveRestartPhase, resolveRestartContinuation } from "../src/football-matchday-restart-rules.js";
 // Permanent regression for ordinary league fixtures with opponent set pieces.
 // Constructed legal XIs and seeded game draws, not historical results.
@@ -242,4 +243,59 @@ console.log("FINE_CLOCK_ELITESERIEN_SET_PIECES "+JSON.stringify({pairedMatches:r
   assert.equal(retake.evidence.continuation,undefined);
   assert.equal(retake.status,"retake");
   console.log("OK: Fotballboka V15 restart direct receipt, next pass, offside scope, no extra scoring");
+}
+
+
+// Fotballboka V22: real club rosters, no authored restart, duel or individual
+// timing scenario. Test ordinary fixture roots, save/replay and opt-in.
+{
+  const cases=[];
+  for(const opponentId of ["brann","rosenborg","start","kfum"]){
+    const club=elite.find(c=>c.id===opponentId),profile=profiles.find(p=>p.clubId===opponentId);
+    assert.ok(club&&profile);
+    for(const tactic of plans)for(const homeAway of ["home","away"]){
+      let kickoff;
+      for(const setup of setups.filter(s=>s.club.id!==opponentId&&s.tactic.id===tactic.id)){
+        const opponent={...profile,id:opponentId,name:club.name,strength:club.strength,
+          homeAway,isClubProfile:true,isPlayoff:false,matchId:"league-ball-"+setup.club.id+"-"+opponentId+"-"+tactic.id+"-"+homeAway};
+        const candidate=createMatchdaySession({teamFit:setup.fit,formation,tactic,opponent,roles,activeClassifications:[]});
+        if(candidate.events.length!==3||candidate.events.some(e=>/scenario|opp_set_piece/.test(e.id)))continue;
+        candidate.id=opponent.matchId;kickoff=candidate;break;
+      }
+      assert.ok(kickoff,"ordinary ball fixture missing "+opponentId+"/"+tactic.id+"/"+homeAway);
+      const seed=810013+cases.length*7919;
+      const fine={...kickoff,matchClockVersion:2,fineClockSpecialistsVersion:1};
+      const pilot=prepareLeagueBallPilot(fine,true);
+      assert.notEqual(pilot,fine);
+      assert.equal(pilot.causalLeagueBallPilotVersion,1);
+      assert.equal(prepareLeagueBallPilot(fine,false),fine);
+      assert.equal(prepareLeagueBallPilot({...fine,opponent:{...fine.opponent,isPlayoff:true}},true).causalLeagueBallPilotVersion,undefined);
+      assert.equal(prepareLeagueBallPilot({...fine,phase:"event_1"},true).causalLeagueBallPilotVersion,undefined);
+      assert.equal(prepareLeagueBallPilot({...fine,causalLeagueReactionPilotVersion:8},true).causalLeagueBallPilotVersion,undefined);
+      const old=play(kickoff,2,seed,false),actual=play(pilot,2,seed,false),restored=play(pilot,2,seed,true);
+      assert.deepEqual(canonical(actual),canonical(restored));
+      assert.equal(old.timeline.some(p=>p.tacticalPhase?.evidence?.ballHandoff),false);
+      let count=0,roots=0;
+      for(const p of actual.timeline){
+        const h=p.tacticalPhase?.evidence?.ballHandoff;
+        if(!h)continue;
+        count++;
+        if(h.source==="ordinary_league"&&h.basis==="simulated_league_terminal_control_not_tracking")roots++;
+        assert.equal(h.source,"ordinary_league");
+        assert.equal(h.segment,p.segment);
+        assert.equal(h.sourceSegment,p.segment-1);
+        assert.equal(h.controllerId,null);
+        assert.equal(actual.timeline[h.sourceSegment].chances,0);
+        assert.notEqual(p.range.from,46);
+        assert.deepEqual(p.dedicatedShotXg,{for:0,against:0});
+        if(h.control==="against")assert.notEqual(p.tacticalPhase.situation,"high_press_vs_build_up");
+        if(h.control==="for")assert.notEqual(p.tacticalPhase.situation,"our_press_vs_opponent_build_up");
+      }
+      cases.push({opponentId,plan:tactic.id,homeAway,handoffs:count,roots});
+    }
+  }
+  assert.equal(cases.length,16);
+  assert.ok(cases.some(c=>c.roots>0),"ordinary fixtures must create actual league roots");
+  console.log("FOOTBALL_BOOK_V22 "+JSON.stringify({fixtures:cases.length,fullMatchExecutions:cases.length*3,
+    handoffs:cases.reduce((n,c)=>n+c.handoffs,0),roots:cases.reduce((n,c)=>n+c.roots,0),cases}));
 }
