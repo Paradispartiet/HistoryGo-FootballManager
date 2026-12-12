@@ -1821,3 +1821,61 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(draws,1);
   console.log("OK: league reaction V2 bounded memory, successful same-lane exits, explicit fallback, legacy and one draw");
 }
+
+{
+  // V3 is a generated local geometric model, not a full tracking engine.
+  // Mirror the lane, use the actual receiver IDs and retain earlier versions.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    causalOpponentFormationGeometryVersion:1,causalLeagueReactionPilotVersion:3,timeline:[],
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(timeline=[],extra={},roll=.01)=>resolveHighPressBuildUp({...base,timeline,...extra},{rng:()=>roll});
+  const r=p=>p.evidence.meetingForward.spatialChoice.opponentReaction;
+  const wide=p=>r(p).options.find(o=>o.choice==="wide_layoff");
+  const shape=p=>r(p).formationGeometry;
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  const first=run(),second=run([entry(0,first)]);
+  assert.equal(first.status,"breakthrough");
+  assert.equal(second.status,"breakthrough");
+  assert.equal(r(first).version,3);
+  assert.equal(r(first).scenarioOrigin.version,3);
+  assert.equal(r(first).scenarioOrigin.geometryBasis,"nominal_lane_targets_and_aggregate_bands_not_tracking");
+  assert.equal(shape(first).start.midfieldCentreX,33);
+  assert.equal(shape(first).end.midfieldCentreX,31);
+  assert.equal(wide(first).laneState,"open");
+  assert.equal(wide(first).formationScreened,false);
+  assert.equal(first.evidence.meetingForward.choice,"wide_layoff");
+  const history=[entry(0,first),entry(1,second)],snapshot=JSON.stringify(history);
+  const adapted=run(history);
+  assert.equal(r(adapted).scenarioOrigin.memory.adjustedReactionSeconds,1);
+  assert.equal(shape(adapted).end.midfieldCentreX,25);
+  assert.equal(shape(adapted).end.lineGap,shape(first).end.lineGap-2);
+  assert.equal(wide(adapted).formationScreened,true);
+  assert.ok(wide(adapted).screeningLineIds.includes("midfield"));
+  assert.equal(wide(adapted).laneState,"covered");
+  assert.equal(adapted.evidence.meetingForward.spatialChoice.selectedChoice,null);
+  assert.equal(r(run(history,{causalLeagueReactionPilotVersion:2})).formationGeometry,undefined);
+  const mirrored=base.lineupSnapshot.map(p=>p.playerId==="lw"?{...p,position:"RW"}:
+    p.playerId==="rw"?{...p,position:"LW"}:p);
+  const opposite=run([],{lineupSnapshot:mirrored});
+  assert.equal(r(opposite).scenarioOrigin.wideLane,"right_wide");
+  assert.equal(shape(opposite).end.midfieldCentreX,35);
+  assert.equal(wide(opposite).formationScreened,false);
+  assert.equal(shape(opposite).options.find(o=>o.choice==="wide_layoff").target.x,59);
+  const compact=run([],{opponent:{...base.opponent,styleTraits:{...base.opponent.styleTraits,defensiveCompactness:100}}});
+  assert.equal(shape(compact).start.midfieldWidth,14);
+  const high=run([],{opponent:{...base.opponent,styleTraits:{...base.opponent.styleTraits,highLine:100}}});
+  assert.equal(shape(high).start.lineGap,15);
+  for(const invalid of [
+    {causalOpponentFormationGeometryVersion:undefined},
+    {opponent:{...base.opponent,styleTraits:{...base.opponent.styleTraits,defensiveCompactness:undefined}}},
+    {opponent:{...base.opponent,styleTraits:{...base.opponent.styleTraits,highLine:101}}}
+  ])assert.equal(run([],invalid).evidence.meetingForward.spatialChoice,undefined);
+  assert.deepEqual(run(JSON.parse(snapshot)),adapted);
+  assert.equal(JSON.stringify(history),snapshot);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp({...base,timeline:history},{rng:()=>{draws++;return .01}}),adapted);
+  assert.equal(draws,1);
+  console.log("OK: league reaction V3 mirrored aggregate geometry, compactness, line height, causal closure and one draw");
+}

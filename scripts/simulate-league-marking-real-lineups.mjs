@@ -1053,6 +1053,8 @@ const leagueReactionPilot={attempted:0,legalXI:0,fullMatches:0,restorePairs:0,
   unsupported:0,byOpponent:{},byClock:{},byFormation:{},baselineActivePeriods:0};
 const leagueMemoryPilot={fullMatches:0,restorePairs:0,activePeriods:0,adaptedMatches:0,adaptedPeriods:0,
   closedWide:0,unsupported:0,byClock:{},byOpponent:{},byFormation:{}};
+const leagueGeometryPilot={fullMatches:0,restorePairs:0,activeMatches:0,activePeriods:0,
+  adaptedMatches:0,adaptedPeriods:0,screenedWide:0,openWide:0,byClock:{},byOpponent:{},byFormation:{}};
 const pilotPlan=runtimePlans.find(p=>p.id==="patient_build_up");
 assert.ok(pilotPlan);
 for(const f of runtimeFormations)for(const club of topClubs){
@@ -1135,6 +1137,42 @@ for(const f of runtimeFormations)for(const club of topClubs){
       }
       if(responses){leagueMemoryPilot.adaptedMatches++;leagueMemoryPilot.adaptedPeriods+=responses;
         add(leagueMemoryPilot.byClock,String(clock));add(leagueMemoryPilot.byOpponent,targetId);add(leagueMemoryPilot.byFormation,f.id);}
+      const v3={...session,causalLeagueReactionPilotVersion:3};
+      const geometric=namedFullMatch(v3,clock,seed,false),geometricRestored=namedFullMatch(v3,clock,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(geometric)),JSON.parse(JSON.stringify(geometricRestored)));
+      leagueGeometryPilot.fullMatches++;leagueGeometryPilot.restorePairs++;
+      let geometryPeriods=0,geometryResponses=0;
+      for(const p of geometric.timeline){
+        const m=p.tacticalPhase?.evidence?.meetingForward,s=m?.spatialChoice,r=s?.opponentReaction;
+        if(!r)continue;
+        assert.equal(r.scenarioOrigin?.version,3);assert.equal(r.scenarioOrigin.profileId,targetId);
+        assert.equal(r.scenarioOrigin.geometryBasis,"nominal_lane_targets_and_aggregate_bands_not_tracking");
+        assert.equal(r.period,p.segment);assert.equal(r.extraRandomDraws,0);
+        const g=r.formationGeometry;
+        assert.equal(g?.basis,"simulated_aggregate_screening_bands_not_tracking");
+        assert.equal(g.extraRandomDraws,0);
+        assert.ok(g.start.lineGap>0&&g.end.lineGap>0);
+        assert.ok(g.start.midfieldWidth>0&&g.end.midfieldWidth===g.start.midfieldWidth);
+        for(const option of g.options){
+          const resolved=r.options.find(x=>x.choice===option.choice&&x.receiverId===option.receiverId);
+          assert.ok(resolved);
+          if(option.screened)assert.equal(resolved.laneState,"covered","Geometry cannot reopen cover");
+        }
+        const wide=r.options.find(o=>o.choice==="wide_layoff");
+        assert.ok(wide);
+        if(wide.laneState==="open")leagueGeometryPilot.openWide++;
+        if(wide.formationScreened)leagueGeometryPilot.screenedWide++;
+        geometryPeriods++;
+        if(r.scenarioOrigin.memory){
+          assert.equal(wide.formationScreened,true);
+          assert.equal(wide.laneState,"covered");
+          assert.notEqual(s.selectedChoice,"wide_layoff");
+          geometryResponses++;
+        }
+      }
+      if(geometryPeriods){leagueGeometryPilot.activeMatches++;leagueGeometryPilot.activePeriods+=geometryPeriods;
+        add(leagueGeometryPilot.byClock,String(clock));add(leagueGeometryPilot.byOpponent,targetId);add(leagueGeometryPilot.byFormation,f.id);}
+      if(geometryResponses){leagueGeometryPilot.adaptedMatches++;leagueGeometryPilot.adaptedPeriods+=geometryResponses;}
     }
   }
 }
@@ -1149,3 +1187,10 @@ assert.equal(leagueMemoryPilot.fullMatches,leagueMemoryPilot.restorePairs);
 assert.ok(leagueMemoryPilot.adaptedMatches>0&&leagueMemoryPilot.adaptedPeriods>0,"V2 must learn from actual league periods");
 assert.equal(leagueMemoryPilot.closedWide,leagueMemoryPilot.adaptedPeriods);
 console.log("LEAGUE_REACTION_MEMORY_PILOT "+JSON.stringify(leagueMemoryPilot));
+
+assert.equal(leagueGeometryPilot.fullMatches,leagueReactionPilot.fullMatches);
+assert.equal(leagueGeometryPilot.fullMatches,leagueGeometryPilot.restorePairs);
+assert.ok(leagueGeometryPilot.activePeriods>0&&leagueGeometryPilot.openWide>0&&leagueGeometryPilot.screenedWide>0);
+assert.ok(leagueGeometryPilot.adaptedMatches>0&&leagueGeometryPilot.adaptedPeriods>0);
+assert.ok(leagueGeometryPilot.byClock["1"]>0&&leagueGeometryPilot.byClock["2"]>0);
+console.log("LEAGUE_REACTION_GEOMETRY_PILOT "+JSON.stringify(leagueGeometryPilot));
