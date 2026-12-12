@@ -31,6 +31,7 @@ import {
   createInboxThreadFromTrainingProgram,
   createInboxThreadFromMatchday,
   integrateInboxThreads,
+  recordStaffTrainingMail,
   applyInboxChoice,
   archiveInboxThread,
   markInboxThreadRead,
@@ -487,6 +488,31 @@ const editUndo = integrateInboxThreads(lost,recruitContext(2,recruitRoster,recru
 check("umiddelbar omgjøring av troppsvalg gir ikke ekstra returmailer", recruitEvents(editUndo).length === recruitEvents(lost).length);
 const editAgain = integrateInboxThreads(editUndo,recruitContext(2,recruitRoster,noCover));
 check("gjentatte troppsendringer samme uke gir ikke nye varsler", recruitEvents(editAgain).length === recruitEvents(lost).length);
+
+// === 17. Faktisk stabsansettelse og treningsmilepæler =======================
+const staffEvent = { kind:"staff_hired", scope:"career-test", week: 4, day:3, staffId:"coach-1", staffName:"Testtrener", roleLabel:"Assistenttrener" };
+const staffMail = recordStaffTrainingMail(createInboxState(),staffEvent);
+check("faktisk ansettelse gir administrativ bekreftelse", staffMail.threads.length === 1 && staffMail.threads[0].eventKind === "staff-hired" && staffMail.threads[0].body.join(" ").includes("Testtrener"));
+check("samme ansettelse etter reload dupliseres ikke", recordStaffTrainingMail(normalizeInboxState(JSON.parse(JSON.stringify(staffMail))),staffEvent).threads.length === 1);
+check("ufullstendig ansettelse gir ingen melding", recordStaffTrainingMail(createInboxState(),{...staffEvent,staffId:null}).threads.length === 0);
+const roleMilestone = { type:"role",playerId:"p1",playerName:"Testspiller",targetId:"role1",targetName:"Indreløper",before:52,after:57 };
+const weakMilestone = { type:"weakness",playerId:"p2",playerName:"Testspiller 2",targetId:"attr1",targetName:"Posisjonering",before:47,after:51 };
+const trainingEvent = { kind:"training_completed",scope:"career-test",week:5,day:7,milestones:[roleMilestone] };
+check("planlagt trening utløser ikke resultatmail", recordStaffTrainingMail(staffMail,{...trainingEvent,kind:"training_planned"}).threads.length === 1);
+check("små treningsfremskritt gir ikke mail", recordStaffTrainingMail(staffMail,{...trainingEvent,milestones:[{...roleMilestone,before:40,after:44}]}).threads.length === 1);
+const establishedRoleMail = recordStaffTrainingMail(staffMail,trainingEvent);
+check("rolletrening passerer etablert terskel", establishedRoleMail.threads.at(-1).eventKind === "role_established");
+check("ny rendering eller replay av fullført trening gir ingen ny mail", recordStaffTrainingMail(establishedRoleMail,trainingEvent).threads.length === 2);
+const masterMail = recordStaffTrainingMail(establishedRoleMail,{...trainingEvent,week:9,milestones:[{...roleMilestone,before:77,after:81}]});
+check("øvre rolleterskel gir særskilt mail", masterMail.threads.at(-1).eventKind === "role_mastered");
+const improvedMail = recordStaffTrainingMail(staffMail,{...trainingEvent,milestones:[weakMilestone]});
+check("svakhetsarbeid passerer faktisk fremgangsterskel", improvedMail.threads.at(-1).eventKind === "weakness_improved");
+const resolvedMail = recordStaffTrainingMail(improvedMail,{...trainingEvent,week:12,milestones:[{...weakMilestone,before:78,after:82}]});
+check("øvre svakhetsmilepæl gir egen melding", resolvedMail.threads.at(-1).eventKind === "weakness_resolved");
+const digest = recordStaffTrainingMail(staffMail,{...trainingEvent,milestones:[roleMilestone,weakMilestone]});
+check("flere milepæler samme uke samles i én mail", digest.threads.length === 2 && digest.threads.at(-1).eventKind === "training-milestones" && digest.threads.at(-1).body.join(" ").includes("Posisjonering"));
+check("tidligere milepæl sendes ikke på nytt etter tilbakegang", recordStaffTrainingMail(digest,{...trainingEvent,week:14}).threads.length === 2);
+check("treningsmail lagrer riktig leveringstid og krever ikke svar", digest.threads.at(-1).deliveredWeek === 5 && digest.threads.at(-1).deliveredDay === 7 && digest.threads.at(-1).choices.length === 0);
 
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
