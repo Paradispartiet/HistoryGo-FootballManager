@@ -182,6 +182,21 @@ export function computeNextActions(context = {}) {
     });
   }
 
+  // I ligamodus er før-sesongens første uferdige steg øverste sannhet. Club
+  // Week, innboks og kamp får ikke konkurrere før en aktiv terminliste finnes.
+  if (ctx.leagueModeActive && !ctx.leagueSeasonActive && ctx.leaguePreseasonStep) {
+    const step = ctx.leaguePreseasonStep;
+    return [{
+      id: `league-preseason-${step.id}`,
+      tag: "Før sesong",
+      title: step.title,
+      hint: step.detail || "Fullfør neste før-sesongsteg.",
+      action: step.id === "sesong"
+        ? { type: NEXT_ACTION_TYPES.LEAGUE_SEASON }
+        : { type: NEXT_ACTION_TYPES.TAB, tab: step.tab || "dashboard" }
+    }];
+  }
+
   // Autoritativ kampklarhet: når en konkret kampblokkering finnes, peker
   // primærhandlingen direkte på den første mangelen i readiness-rekkefølgen.
   // Før-sesong, kampknapp og footer kan dermed ikke motsi hverandre.
@@ -229,21 +244,6 @@ export function computeNextActions(context = {}) {
     if (descriptor) {
       return [{ ...descriptor, hint: readinessBlocker.message }];
     }
-  }
-
-  // I ligamodus er før-sesongens første uferdige steg øverste sannhet. Club
-  // Week, innboks og kamp får ikke konkurrere før en aktiv terminliste finnes.
-  if (ctx.leagueModeActive && !ctx.leagueSeasonActive && ctx.leaguePreseasonStep) {
-    const step = ctx.leaguePreseasonStep;
-    return [{
-      id: `league-preseason-${step.id}`,
-      tag: "Før sesong",
-      title: step.title,
-      hint: step.detail || "Fullfør neste før-sesongsteg.",
-      action: step.id === "sesong"
-        ? { type: NEXT_ACTION_TYPES.LEAGUE_SEASON }
-        : { type: NEXT_ACTION_TYPES.TAB, tab: step.tab || "dashboard" }
-    }];
   }
 
   // Playable First Run Gate v1: ingen ny spiller skal kunne sendes til
