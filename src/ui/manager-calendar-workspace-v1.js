@@ -548,6 +548,7 @@ function renderMailMessage(body, message) {
   const article = node("article", "manager-club-mail");
   article.dataset.messageId = message.id;
   article.dataset.priority = message.priority || "normal";
+  article.dataset.category = message.category || "information";
 
   const sender = node("header", "manager-club-mail-sender");
   sender.append(node("span", "manager-club-mail-avatar", initials(message.sender?.name)));
@@ -557,7 +558,8 @@ function renderMailMessage(body, message) {
   sender.append(identity, time);
 
   const heading = node("div", "manager-club-mail-heading");
-  heading.append(node("h4", "", message.subject), node("p", "", message.preview));
+  const categoryLabel = { decision: "Beslutning kreves", advice: "Faglig råd", information: "Til informasjon" }[message.category] || "Til informasjon";
+  heading.append(node("small", "manager-club-mail-category", categoryLabel), node("h4", "", message.subject));
   article.append(sender, heading);
 
   const copy = node("div", "manager-club-mail-copy");
