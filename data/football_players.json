@@ -203666,7 +203666,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "command_of_area",
+        "distribution"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -203699,7 +203702,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "distribution"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -203832,7 +203838,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "work_rate"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -203868,7 +203877,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -203901,7 +203912,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "tempo_control"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -203934,7 +203947,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "aggression"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -204036,7 +204051,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "teamwork"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -204071,7 +204089,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
