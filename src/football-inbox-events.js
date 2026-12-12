@@ -160,6 +160,7 @@ export function createInboxState() {
     playerMailObservations: [],
     selectionMailObservations: [],
     selectionMailMatchIds: [],
+    recruitmentMail: null,
     history: []
   };
 }
@@ -276,6 +277,7 @@ export function normalizeInboxState(state) {
     playerMailObservations: normalizePlayerMailObservations(src.playerMailObservations),
     selectionMailObservations: normalizeSelectionMailObservations(src.selectionMailObservations),
     selectionMailMatchIds: uniqueStrings(src.selectionMailMatchIds),
+    recruitmentMail: normalizeRecruitmentMail(src.recruitmentMail),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }
@@ -1235,6 +1237,101 @@ function buildPublicCommunicationMail(state, context) {
   return selected ? [selected] : [];
 }
 
+// Speiding leser faktisk tilgang og valgt tropp, ikke legacy-signeringer.
+// Første observasjon etablerer bare en baseline. Ingen retroaktiv masseutsending.
+function normalizeRecruitmentMail(value) {
+  if (!isObject(value) || !isNonEmptyString(value.key)) return null;
+  return {
+    key: value.key, sequence: Math.max(0, Math.floor(num(value.sequence))),
+    poolIds: uniqueStrings(value.poolIds), seenPoolIds: uniqueStrings(value.seenPoolIds),
+    squadIds: uniqueStrings(value.squadIds), keeperCount: Math.max(0, Math.floor(num(value.keeperCount))),
+    keeperAlert: value.keeperAlert === true, depthAlert: value.depthAlert === true,
+    lastPoolWeek: Math.max(0, Math.floor(num(value.lastPoolWeek))),
+    lastDepthWeek: Math.max(0, Math.floor(num(value.lastDepthWeek)))
+  };
+}
+
+function observeRecruitmentMail(state, context) {
+  const input = context?.recruitment;
+  const old = state.recruitmentMail;
+  if (!isObject(input) || !isNonEmptyString(input.key) ||
+      !Array.isArray(input.pool) || !Array.isArray(input.squad) ||
+      !Number.isSafeInteger(input.minSquad) || input.minSquad < 1 ||
+      !Number.isSafeInteger(context?.week) || context.week < 1)
+    return { snapshot: old, fresh: [] };
+  const valid = p => isNonEmptyString(p?.id) && isNonEmptyString(p?.name) && Array.isArray(p.naturalPositions);
+  if (!input.pool.every(valid) || !input.squad.every(valid)) return { snapshot: old, fresh: [] };
+  const pool = new Map(input.pool.map(p => [p.id, p]));
+  const squad = new Map(input.squad.map(p => [p.id, p]));
+  if ([...squad.keys()].some(id => !pool.has(id))) return { snapshot: old, fresh: [] };
+  const keeperCount = [...squad.values()].filter(p => p.naturalPositions.includes("GK")).length;
+  const next = {
+    key: input.key, sequence: old?.key === input.key ? old.sequence : 0,
+    poolIds: [...pool.keys()].sort(), seenPoolIds: [...pool.keys()].sort(),
+    squadIds: [...squad.keys()].sort(), keeperCount, keeperAlert: false, depthAlert: false,
+    lastPoolWeek: 0, lastDepthWeek: 0
+  };
+  if (!old || old.key !== input.key) return { snapshot: next, fresh: [] };
+  next.seenPoolIds = uniqueStrings([...old.seenPoolIds, ...next.poolIds]).sort();
+  next.keeperAlert = old.keeperAlert;
+  next.depthAlert = old.depthAlert;
+  next.lastPoolWeek = old.lastPoolWeek;
+  next.lastDepthWeek = old.lastDepthWeek;
+  const fresh = [];
+  const prefix = "inbox:recruitment:" + encodeURIComponent(input.key) + ":";
+  function send(kind, title, summary, body, priority = "low", type = "scouting") {
+    next.sequence++;
+    fresh.push(makeThread({ id: prefix + next.sequence, conversationId: prefix + "correspondence",
+      eventKind: kind, title, summary, body, priority, type, sender: type === "admin" ? "Klubbadministrasjonen" : "Speideransvarlig",
+      tags: ["Tropp og spillerpool"], sourceSignals: [kind], linkedAction: { kind: "none", id: null, label: "" }
+    }));
+  }
+  const added = [...pool.values()].filter(p => !old.seenPoolIds.includes(p.id) && !squad.has(p.id));
+  const week = context.week;
+  if (added.length && (!old.lastPoolWeek || week - old.lastPoolWeek >= 2)) {
+    const names = added.slice(0, 5).map(p => p.name).join(", ");
+    const availableKeepers = added.filter(p => p.naturalPositions.includes("GK"));
+    const detail = availableKeepers.length && keeperCount < 2
+      ? "Blant de nye spillerne finnes en naturlig keeper. Det kan være verdt å vurdere med dagens keeperdekning."
+      : "Spillerne er tilgjengelige for vurdering, men er ikke automatisk tatt inn i troppen.";
+    send(availableKeepers.length && keeperCount < 2 ? "pool-keeper-option" : "pool-expanded",
+      "Nye spillere tilgjengelig for vurdering", added.length + " nye spillere utenfor valgt tropp.",
+      ["Hei. Spillerpoolen har fått " + added.length + " nye tilgjengelige spillere: " + names + (added.length > 5 ? " og flere." : "."),
+       detail, "Se spillerprofilene hvis du ønsker å gjøre endringer. Ingen kontrakt, overgang eller signering er registrert gjennom denne meldingen."]);
+    next.lastPoolWeek = week;
+  }
+  // Bare et reelt tap av keeperdekning utløser råd. En eksisterende mangel
+  // ved oppstart eller et vanlig bytte mellom to spillere lager ingen mail.
+  if (old.keeperCount >= 2 && keeperCount < 2) {
+    send("keeper-cover-lost", "Keeperdekningen er redusert",
+      keeperCount === 0 ? "Troppen har ingen registrerte naturlige keepere." : "Troppen har én registrert naturlig keeper.",
+      ["Hei. Etter endringen i den valgte troppen har vi " + keeperCount + " spillere med keeper som naturlig posisjon.",
+       "Jeg anbefaler å vurdere dekning for keeperrollen før neste kamp. Dette sier ikke at andre spillere er ute av stand til å spille der.",
+       "Se hvilke alternativer som faktisk er tilgjengelige i spillerpoolen."], keeperCount === 0 ? "high" : "medium");
+    next.keeperAlert = true;
+  } else if (old.keeperAlert && keeperCount >= 2) {
+    send("keeper-cover-restored", "Keeperdekningen er gjenopprettet", "Minst to naturlige keepere er nå i troppen.",
+      ["Hei. Etter endringen i troppen er keeperdekningen igjen på minst to naturlige keepere.",
+       "Det gir flere alternativer ved rotasjon og fravær. Det er fortsatt du som velger hvem som starter."], "low");
+    next.keeperAlert = false;
+  }
+  const fellBelow = old.squadIds.length >= input.minSquad && squad.size < input.minSquad;
+  const restored = old.depthAlert && squad.size >= input.minSquad;
+  if (fellBelow && (!old.lastDepthWeek || week - old.lastDepthWeek >= 2)) {
+    send("squad-below-minimum", "Troppen er under minimumskravet", squad.size + " av " + input.minSquad + " spillere.",
+      ["Hei. Den valgte troppen er nå redusert til " + squad.size + " spillere. Spillets registrerte minimum er " + input.minSquad + ".",
+       "Se om det finnes aktuelle alternativer i spillerpoolen før neste kamp. Dette er en statusbeskjed, ikke et forslag om å hente en bestemt spiller."], "high", "admin");
+    next.depthAlert = true;
+    next.lastDepthWeek = week;
+  } else if (restored) {
+    send("squad-minimum-restored", "Troppen oppfyller antallskravet igjen", squad.size + " spillere i valgt tropp.",
+      ["Hei. Den valgte troppen oppfyller igjen minimumskravet på " + input.minSquad + " spillere.",
+       "Det betyr ikke nødvendigvis at alle kampklarhetskrav er oppfylt. Oppstilling, roller og benk må fortsatt kontrolleres."], "low", "admin");
+    next.depthAlert = false;
+  }
+  return { snapshot: next, fresh };
+}
+
 // Kontekstgenerering — bygger alle relevante tråder for gjeldende kontekst.
 // Deterministisk: lik kontekst gir byte-identiske tråder i fast rekkefølge.
 // ----------------------------------------------------------------------------
@@ -1266,7 +1363,7 @@ export function createInboxThreads(context) {
     }
   }
 
-  push(buildScoutingThread(ctx));
+  if (!ctx.recruitment) push(buildScoutingThread(ctx));
 
   return threads;
 }
@@ -1302,6 +1399,7 @@ export function integrateInboxThreads(inboxState, context) {
   const signalEpisodes = { ...state.signalEpisodes };
   const playerMail = observePlayerMail(state, context);
   const selectionMail = observeSelectionMail(state, context);
+  const recruitmentMail = observeRecruitmentMail(state, context);
   const fresh = [];
   const deliveredWeek = Number.isSafeInteger(context?.week) && context.week > 0 ? context.week : null;
   const deliveredDay = { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[context?.phase] || null;
@@ -1331,6 +1429,7 @@ export function integrateInboxThreads(inboxState, context) {
 
   fresh.push(...playerMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
   fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
+  fresh.push(...recruitmentMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
   const boardMail = buildBoardSeasonMail(state, context);
   fresh.push(...boardMail.map(stamp));
   // Ikke send en ekstra kommunikasjonsmail samtidig med styrets nye brev.
@@ -1341,6 +1440,7 @@ export function integrateInboxThreads(inboxState, context) {
     playerMailObservations: playerMail.observations,
     selectionMailObservations: selectionMail.observations,
     selectionMailMatchIds: selectionMail.matchIds,
+    recruitmentMail: recruitmentMail.snapshot,
     signalEpisodes,
     lastGeneratedContextHash: contextHash
   };
