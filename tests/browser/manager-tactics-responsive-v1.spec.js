@@ -475,11 +475,16 @@ test("spillbar bane viser valgt spiller og åpner den eksisterende spillerprofil
   await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveCount(1);
   await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveAttribute("data-slot-id", slotId);
   await expect(page.locator("#lineupSelectionTitle")).toHaveText(name);
-  const profile = page.locator("#lineupSelectionProfile");
+  const inspector = page.locator("#managerLineupSlotInspector");
+  await expect(inspector).toBeVisible();
+  await expect(inspector).toHaveAttribute("data-slot-id", slotId);
+  await expect(inspector.locator("#managerLineupSlotPlayer")).toContainText(name);
+  const profile = inspector.locator('[data-slot-action="profile"]');
   await expect(profile).toBeVisible();
-  await expect(profile).toHaveAttribute("aria-label", "Åpne spillerprofil for " + name);
+  await expect(profile).toBeEnabled();
   expect(await profile.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   await profile.click();
+  await expect(inspector).toBeHidden();
   await expect(page.locator("#managerPlayerProfileDialog")).toBeVisible();
   await page.locator(".manager-player-profile-close").click();
   await expect(page.locator("#managerPlayerProfileDialog")).toBeHidden();
