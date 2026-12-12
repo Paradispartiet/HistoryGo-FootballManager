@@ -115,3 +115,56 @@ test("Speiding har ingen alvorlige tilgjengelighetsbrudd", async ({ page }) => {
     expect(serious, serious.map((violation) => `${violation.id}: ${violation.help}`).join("\n")).toEqual([]);
   }
 });
+
+test("speiderrommet viser valgt spillers eksisterende profilgrunnlag uten å blokkere listen", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  await openScouting(page);
+  const rows = page.locator("#scoutingRecruitableBody tr");
+  await expect.poll(() => rows.count()).toBeGreaterThan(3);
+  const preview = page.locator("#scoutingPlayerPreview");
+  const first = rows.nth(0);
+  const second = rows.nth(1);
+  const firstId = await first.getAttribute("data-player-id");
+  const secondId = await second.getAttribute("data-player-id");
+  const name = await second.locator(".scouting-player-link strong").innerText();
+  await first.locator(".scouting-preview-button").click();
+  await expect(preview).toHaveAttribute("data-player-id", firstId);
+  await second.locator(".scouting-preview-button").click();
+  await expect(preview).toHaveAttribute("data-player-id", secondId);
+  await expect(preview.locator("h3")).toHaveText(name);
+  await expect(preview).toContainText("beregnede spillverdier, ikke faktiske målinger");
+  await expect(second.locator(".scouting-preview-button")).toHaveAttribute("aria-pressed", "true");
+  await expect(first.locator(".scouting-preview-button")).toHaveAttribute("aria-pressed", "false");
+  const metrics = await preview.locator(".scouting-preview-attribute").evaluateAll(nodes => nodes.map(n => ({
+    name: n.querySelector("dt").textContent,
+    value: n.querySelector("dd").textContent
+  })));
+  expect(metrics.length).toBeGreaterThan(0);
+  expect(metrics.length).toBeLessThanOrEqual(5);
+  await preview.locator(".scouting-preview-full").click();
+  const dialog = page.locator("#managerPlayerProfileDialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".manager-player-profile-identity h2")).toHaveText(name);
+  const profileMetrics = await dialog.locator(".manager-player-attribute-line").evaluateAll(nodes => nodes.map(n => ({
+    name: n.querySelector("span").textContent,
+    value: n.querySelector(".manager-attribute-value").textContent
+  })));
+  for (const metric of metrics) expect(profileMetrics).toContainEqual(metric);
+  await dialog.locator(".manager-player-profile-close").click();
+  await page.locator("#scoutingRecruitableSearch").fill("__no_matching_player__");
+  await expect(rows).toHaveCount(0);
+  await expect(preview).not.toHaveAttribute("data-player-id", secondId);
+  await expect(preview.locator("h3")).toHaveText("Spillervurdering");
+  await expectNoHorizontalOverflow(page);
+});
+
+test("stående mobil bruker den opprinnelige fullprofilen uten ekstra speiderpanel", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openScouting(page);
+  await expect.poll(() => page.locator("#scoutingRecruitableBody tr").count()).toBeGreaterThan(3);
+  await expect(page.locator("#scoutingPlayerPreview")).toBeHidden();
+  await expect(page.locator(".scouting-preview-button").first()).toBeHidden();
+  await page.locator("#scoutingRecruitableBody .scouting-player-link").first().click();
+  await expect(page.locator("#managerPlayerProfileDialog")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
