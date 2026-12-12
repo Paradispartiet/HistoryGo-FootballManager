@@ -25,19 +25,20 @@ async function mount(page,visited){
   await page.locator('[data-historical-preview="glimt"] summary').click();
 }
 
-test("historical exhibition respects stadium access",async({page})=>{
+test("@glimt-pilot historical exhibition respects stadium access",async({page})=>{
   await mount(page,false);
   const root=page.locator("#historical-test-root");
   await expect(root.getByText(/spillere krever tilgang/).first()).toBeVisible();
   await expect(root.getByRole("button",{name:"Start kamp",exact:true})).toHaveCount(0);
 });
 
-for(const [manager,opponent,tactic] of [
-  [1975,1993,"wide_fast_433"],
-  [1993,2020,"patient_build_up"],
-  [2020,1975,"direct_second_balls"]
-]){
-  test("historical exhibition "+manager+" vs "+opponent+" "+tactic,async({page})=>{
+const years=[1975,1993,2020];
+const plans=["wide_fast_433","patient_build_up","direct_second_balls"];
+const matrix=years.flatMap(manager=>years.filter(opponent=>opponent!==manager)
+  .flatMap(opponent=>plans.map((tactic,index)=>[manager,opponent,tactic,index])));
+for(const [manager,opponent,tactic,index] of matrix){
+  test("@glimt-pilot historical exhibition "+manager+" vs "+opponent+" "+tactic,async({page})=>{
+    test.setTimeout(60_000);
     await mount(page,true);
     const root=page.locator("#historical-test-root");
     const before=await page.evaluate(()=>({local:JSON.stringify(localStorage),session:JSON.stringify(sessionStorage)}));
@@ -58,12 +59,22 @@ for(const [manager,opponent,tactic] of [
       if(minute!==90){
         await expect(output.getByRole("button").first()).toBeVisible();
         if(minute===45)await expect(output.getByText("Balansen i kampen",{exact:true})).toBeVisible();
-        await output.getByRole("button").first().click();
+        await expect(output.getByRole("button",{name:"Spill neste periode"})).toHaveCount(0);
+        const choices=output.getByRole("button");
+        const count=await choices.count();
+        expect(count).toBeGreaterThan(1);
+        const choiceIndex=(index+[20,45,70].indexOf(minute))%count;
+        await choices.nth(choiceIndex).click();
+        await expect(output.getByRole("heading")).toContainText(minute+" min");
         await expect(output.getByRole("button",{name:"Spill neste periode"})).toBeVisible();
       }
     }
     await expect(output.getByText(/Full tid · xG/)).toBeVisible();
     await expect(output.getByRole("button")).toHaveCount(0);
+    await expect(output.getByRole("heading")).toContainText("90 min");
+    await root.getByRole("button",{name:"Start kamp",exact:true}).click();
+    await expect(output.getByRole("heading")).toContainText("0 min");
+    await expect(output.getByText(/Full tid · xG/)).toHaveCount(0);
     const after=await page.evaluate(()=>({local:JSON.stringify(localStorage),session:JSON.stringify(sessionStorage)}));
     expect(after).toEqual(before);
   });
