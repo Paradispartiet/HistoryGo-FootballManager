@@ -16552,6 +16552,7 @@ function refreshInboxEvents(teamFit) {
     playerConditions: getPlayerCondition(),
     boardSeason,
     recruitment,
+    mailEconomy: Boolean(boardSeason),
     offPitchState,
     trainingPrograms,
     matchdayResult,
