@@ -403,6 +403,7 @@ body[data-manager-surface="board"] .club-organization-footer strong {
   color: #b5c1cf;
 }
 body[data-manager-surface="board"] .club-organization-room {
+  border-radius: 0;
   grid-template-columns: 36px minmax(0,1fr) auto;
   gap: 14px;
   min-height: 68px;
