@@ -79,10 +79,10 @@ function play(kickoff,version,seed,restore){
     Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
     for(let block=0;block<4;block++){
       const before=canonical(session.timeline);
-      const event=session.events[block];
-      if(event&&specialistIds.has(event.id)){
+      const scheduledEvent=session.events[block];
+      if(scheduledEvent&&specialistIds.has(scheduledEvent.id)){
         const pattern=session.opponent?.tacticalBehaviour?.setPiecePattern??null;
-        scheduledChecks.push({id:event.id,block,pattern,expected:["historical_delivery_box_duel","historical_set_piece_focus"].includes(pattern)});
+        scheduledChecks.push({id:scheduledEvent.id,block,pattern,expected:["historical_delivery_box_duel","historical_set_piece_focus"].includes(pattern)});
       }
       const advanced=advanceMatchClockBlock(session);
       assert.notEqual(advanced,session,"block rejected "+kickoff.id+"/"+block);
