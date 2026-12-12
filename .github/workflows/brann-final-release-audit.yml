@@ -1,0 +1,38 @@
+name: Brann final release candidate audit
+on:
+  push:
+    branches: [fix/brann-contract-affiliation-ui-2026-12-12]
+    paths:
+      - 'scripts/audit-brann-release-candidate.mjs'
+      - '.github/workflows/brann-final-release-audit.yml'
+  pull_request:
+    branches: [main, research/brann-season-evidence-2026-12-12]
+    paths:
+      - 'scripts/audit-brann-release-candidate.mjs'
+      - 'data/football_players.json'
+      - 'data/football_clubs.json'
+      - 'src/football-club-squad.js'
+      - 'src/app.js'
+      - '.github/workflows/brann-final-release-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify complete Brann delta
+        run: node scripts/audit-brann-release-candidate.mjs
+        env:
+          BRANN_BASE_SHA: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '3fc493d43abb77b4a454a9329554a9d49c3cb1f3' }}
+      - run: node scripts/simulate-brann-contract-affiliation-ui.mjs
+      - run: node scripts/preview-brann-secondary-midfield-roles.mjs
+      - run: node scripts/review-brann-class-levels.mjs
+      - run: node scripts/stage-brann-contract-affiliation.mjs
+      - run: git diff --exit-code
