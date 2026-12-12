@@ -521,7 +521,7 @@ const tacticalContext = (round, evidence, overrides = {}) => ({
   boardSeason:{key:"tactical-season",status:"active",row:{played:round,position:3,points:round},target:{targetPosition:3},clubCount:16,totalMatches:30,results:Array(round).fill("draw")},
   matchdayResult:{matchId:"tactical-match-"+round, leagueSeasonKey:"tactical-season",leagueRound:round,week:round,opponentName:"Test FK",goalsFor:1,goalsAgainst:1,tacticalEvidence:evidence,...overrides}
 });
-const tacticalBase = {formationId:"433",weakMetric:"buildUpScore"};
+const tacticalBase = {formationId:"433",weakMetric:"buildUpScore",weakMetricValue:43};
 let tac = integrateInboxThreads(createInboxState(),tacticalContext(1,tacticalBase));
 tac = integrateInboxThreads(tac,tacticalContext(2,tacticalBase));
 check("to svake profilvurderinger gir ikke ekstra mail",tacticalEvents(tac).length===0);
@@ -529,6 +529,10 @@ const repeated = integrateInboxThreads(tac,tacticalContext(3,tacticalBase));
 check("tre sammenhengende profilvurderinger gir nøkternt råd",tacticalEvents(repeated)[0]?.eventKind==="recurring-buildUpScore" && tacticalEvents(repeated)[0].body.join(" ").includes("modellvurdering"));
 check("ny formasjon bryter observasjonsrekken",tacticalEvents(integrateInboxThreads(tac,tacticalContext(3,{...tacticalBase,formationId:"442"}))).length===0);
 check("manglende kamp bryter observasjonsrekken",tacticalEvents(integrateInboxThreads(tac,tacticalContext(4,tacticalBase))).length===0);
+const goodProfile = { ...tacticalBase, weakMetricValue:75 };
+let strongProfile = createInboxState();
+for (let i=1;i<=4;i++) strongProfile = integrateInboxThreads(strongProfile,tacticalContext(i,goodProfile));
+check("laveste verdi i en sterk profil er ikke en faktisk svakhet",tacticalEvents(strongProfile).length===0);
 const betterPlan = {fromPlanName:"Plan A",toPlanName:"Plan B",improvement:0.4,tone:"positive"};
 const worsePlan = {...betterPlan,improvement:-0.4,tone:"negative"};
 const planMail = integrateInboxThreads(createInboxState(),tacticalContext(1,{planChanges:[betterPlan]}));
