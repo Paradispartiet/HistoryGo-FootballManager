@@ -1198,7 +1198,7 @@ check("v1-resultat gir fortsatt gyldig rapport (uten v0.2-felter)", v1Report.sco
 }
 
 console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) feilet.`);
-process.exit(failures === 0 ? 0 : 1);
+
 
 // Fotballboka V18: V13/V15 output-contract fixtures. These deliberately
 // represent the prior persisted phase; cross-PR producer execution is a
@@ -1270,3 +1270,5 @@ process.exit(failures === 0 ? 0 : 1);
   assert.equal(resolveBallHandoff(keeper({nextState:"own_outlet_control",distributed:false})),null);
   console.log("OK: Fotballboka V18 prior event ball control, phase selection, ambiguity, once-only handoff and restore");
 }
+
+process.exit(failures === 0 ? 0 : 1);
