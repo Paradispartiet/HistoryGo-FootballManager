@@ -30,6 +30,18 @@ export const P2_SOURCE_CLAIMS_VERSION = "historygo-football-manager.p2-source-cl
 
 const documented = [
   {
+    "playerId": "harald_dutte_berg",
+    "strengths": [
+      "dribbling",
+      "game_reading",
+      "vision",
+      "final_pass",
+      "teamwork"
+    ],
+    "claim": "Jan Holms SNL-portrett fremhever «fremragende dribleferdigheter, ball- og spilleforståelse» og beskriver hans skapende pasningsspill og lojalitet til lagkameratene. Dette dokumenterer dribling, spilleforståelse, blikk, gjennomspill og samspill, ikke tallrating eller spesifikke fysiske ferdigheter.",
+    "source": "https://snl.no/Harald_Berg"
+  },
+  {
     playerId: "andre_bergdolmo",
     strengths: ["game_reading", "tackling", "simple_passing", "overlapping_runs"],
     claim: "«André Bergdølmo var en fotballklok, teknisk dyktig og taklingssterk back som var god med begge bein. Som back gikk han ofte på offensive raid og hadde en god og presis pasningsfot.»",
