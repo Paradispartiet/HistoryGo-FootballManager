@@ -156,3 +156,55 @@ assert.ok(moeAfter.values.pace>=moeBefore.values.pace);
 assert.equal(moeCandidate.classHeight,moe.classHeight);
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_MOE_PREVIEW "+JSON.stringify({id:moe.id,paceBefore:moeBefore.values.pace,paceAfter:moeAfter.values.pace,provenanceBefore:moeBefore.provenance.pace,provenanceAfter:moeAfter.provenance.pace,classHeight:moe.classHeight,affiliationBefore:moeAffiliation.source,affiliationAfter:"belagt",canonicalDataUnchanged:true}));
+
+// Guarded single-profile migration. Default CI remains read-only.
+// Explicit --write-moe may be used on a clean development checkout after review.
+const moePath=new URL("../data/football_players.json",import.meta.url);
+const originalText=fs.readFileSync(moePath,"utf8");
+const rawData=JSON.parse(originalText);
+const rawMoe=rawData.players.find(p=>p.id==="brede_moe");
+assert.ok(rawMoe && rawData.players.filter(p=>p.id===rawMoe.id).length===1);
+assert.equal(moeReview.strengthReview.sources[0],"https://www.glimt.no/nyheter/brede-moe-setter-punktum--vil-prege-meg-som-person-resten-av-livet");
+function applyVerifiedMoe(data){
+  const next=structuredClone(data);
+  const p=next.players.find(p=>p.id==="brede_moe");
+  assert.equal(p.classHeight,rawMoe.classHeight);
+  const affiliations=p.clubAffiliations.filter(a=>a.clubId===review.clubId);
+  assert.equal(affiliations.length,1);
+  assert.equal(affiliations[0].relation,"played_for");
+  assert.ok(["utledet","belagt"].includes(affiliations[0].source));
+  assert.ok(["utledet","belagt"].includes(p.clubStatusSource.aspmyra_stadion));
+  assert.ok(p.sourcePlaceIds.includes("aspmyra_stadion"));
+  affiliations[0].source="belagt";
+  p.clubStatusSource.aspmyra_stadion="belagt";
+  p.strengths=[...new Set([...p.strengths,"pace"])];
+  return next;
+}
+const migrated=applyVerifiedMoe(rawData);
+assert.deepEqual(applyVerifiedMoe(migrated),migrated,"migration must be idempotent");
+const migratedMoe=migrated.players.find(p=>p.id===rawMoe.id);
+const changed=rawData.players.filter((p,i)=>JSON.stringify(p)!==JSON.stringify(migrated.players[i])).map(p=>p.id);
+assert.deepEqual(changed,JSON.stringify(rawMoe)===JSON.stringify(migratedMoe)?[]:[rawMoe.id]);
+assert.deepEqual({...rawData,players:[]},{...migrated,players:[]});
+assert.deepEqual({...rawMoe,strengths:migratedMoe.strengths,clubAffiliations:migratedMoe.clubAffiliations,clubStatusSource:migratedMoe.clubStatusSource},migratedMoe);
+assert.deepEqual(rawMoe.clubAffiliations.filter(a=>a.clubId!==review.clubId),migratedMoe.clubAffiliations.filter(a=>a.clubId!==review.clubId));
+const beforeIndex=attributes.derivePlayerAttributeIndex(structuredClone(rawData.players),{catalogue,roles});
+const afterIndex=attributes.derivePlayerAttributeIndex(structuredClone(migrated.players),{catalogue,roles});
+for(const p of rawData.players){
+  if(p.id!==rawMoe.id)assert.deepEqual(afterIndex.profiles[p.id],beforeIndex.profiles[p.id],p.id+": unrelated effective profile changed");
+}
+assert.equal(afterIndex.profiles[rawMoe.id].provenance.pace,"belagt");
+assert.ok(afterIndex.profiles[rawMoe.id].values.pace>=beforeIndex.profiles[rawMoe.id].values.pace);
+const writeMoe=process.argv.includes("--write-moe");
+if(writeMoe && changed.length){
+  const needle=JSON.stringify(rawMoe,null,2).split("\n").map(l=>"    "+l).join("\n");
+  const replacement=JSON.stringify(migratedMoe,null,2).split("\n").map(l=>"    "+l).join("\n");
+  assert.equal(originalText.split(needle).length,2,"refusing to rewrite a differently formatted player file");
+  const output=originalText.replace(needle,replacement);
+  assert.deepEqual(JSON.parse(output),migrated);
+  assert.equal(fs.readFileSync(moePath,"utf8"),originalText,"catalogue changed during validation");
+  fs.writeFileSync(moePath,output);
+} else {
+  assert.equal(fs.readFileSync(moePath,"utf8"),originalText);
+}
+console.log("HISTORICAL_MOE_MIGRATION "+JSON.stringify({mode:writeMoe?"write":"preview",changed,players:rawData.players.length,unrelatedEffectiveProfilesUnchanged:rawData.players.length-1,repeatChanges:0,classHeight:rawMoe.classHeight,paceBefore:beforeIndex.profiles[rawMoe.id].values.pace,paceAfter:afterIndex.profiles[rawMoe.id].values.pace}));
