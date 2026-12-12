@@ -6,7 +6,18 @@ on:
       - 'playwright.config.js'
       - '.github/workflows/glimt-historical-browser.yml'
       - 'src/football-glimt-historical-*.js'
-      - 'src/football-matchday-engine.js'
+      - 'src/app.js'
+      - 'index.html'
+      - 'src/football-matchday-*.js'
+      - 'src/football-historical-selection.js'
+      - 'src/football-club-squad.js'
+      - 'src/football-player-attributes*.js'
+      - 'src/football-team-fit-engine.js'
+      - 'src/football-individual-marking.js'
+      - 'src/football-manager-choice-register.js'
+      - 'data/football_*.json'
+      - 'package-lock.json'
+      - 'package.json'
   workflow_dispatch:
 permissions:
   contents: read
