@@ -273,3 +273,42 @@ const eraSummary=Object.fromEntries(eraKeys.map(era=>{
 assert.equal(eraKeys.reduce((n,k)=>n+eraSummary[k].players,0),selected.length);
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_ERA_CALIBRATION "+JSON.stringify({players:classRows.length,eraSummary,eraPriors:catalogue.eraProfiles,referenceClass:85,classSensitivityRange:4,eraSwapBestRoleChanges:classRows.filter(r=>r.bestRoleHistorical85!==r.bestRoleModern85).length,largestEraRoleDifference:Math.max(...classRows.map(r=>r.maxEraRoleDifference)),largestClassRoleDifference:Math.max(...classRows.map(r=>r.maxClassRoleDifference)),classMonotonicity:true,neutralEraInvariant:true,canonicalDataUnchanged:true,rows:classRows}));
+
+// 4.0: real match-specific starting XIs, independent of legend eligibility.
+// Slot mapping follows reported 4-3-3 order; CM is used for historical central
+// midfield slots, not an assertion of modern role terminology. The 2020 DM
+// mapping is supported by contemporary tactical reports. No fictitious fillers.
+const fixtureXIs=[
+  {year:1975,date:"1975-10-26",opponent:"Vard",historicalResult:"2-0",source:"https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",players:[
+    ["GK","jon_arne_abrahamsen"],["RB","trond_tidemann"],["CB","einar_kolstad"],["CB","odd_bjorn_kristoffersen"],["LB","tor_eriksen"],["CM","arild_olsen"],["CM","harald_dutte_berg"],["CM","jacob_klette"],["RW","ove_andreassen"],["ST","arne_hanssen"],["LW","terje_morkved"]]},
+  {year:1993,date:"1993-10-24",opponent:"Strømsgodset",historicalResult:"2-0",source:"https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",players:[
+    ["GK","rohnny_westad"],["RB","ola_haldorsen"],["CB","trond_sollied"],["CB","charles_berstad"],["LB","andreas_evjen"],["CM","runar_berg"],["CM","tom_kare_staurvik"],["CM","tommy_hansen"],["RW","harald_brattbakk"],["ST","bent_inge_johnsen"],["LW","aasmund_bjorkan"]]},
+  {year:2020,date:"2020-06-25",opponent:"Rosenborg",source:"https://www.fotball.no/fotballdata/kamp/?fiksId=7587380",formationSource:"https://www.bt.no/sport/i/op4kja/foelg-eliteserien-direkte-rosenborg-moeter-formsterke-bodoe-glimt-i-kampen-treneren-maa-vinne",players:[
+    ["GK","nikita_haikin"],["RB","alfons_sampsted"],["CB","brede_moe"],["CB","marius_lode"],["LB","fredrik_andre_bjorkan"],["CM","sondre_fet"],["DM","patrick_berg"],["CM","ulrik_saltnes"],["RW","philip_zinckernagel"],["ST","kasper_junker"],["LW","jens_petter_hauge"]]}
+];
+const historicalTeamRows=fixtureXIs.map(team=>{
+  assert.equal(team.players.length,11);
+  assert.equal(new Set(team.players.map(row=>row[1])).size,11);
+  assert.ok(team.source.startsWith("https://"));
+  const rows=team.players.map(([slot,id])=>{
+    const player=effectiveById.get(id);
+    assert.ok(player,id+": missing historical identity");
+    assert.ok(player.clubAffiliations.some(a=>a.clubId===review.clubId&&a.relation==="played_for"),id+": missing Glimt affiliation");
+    const rawCompatible=[...player.naturalPositions,...player.usablePositions].includes(slot);
+    const correctedPlayer=corrected.find(p=>p.id===id)||player;
+    const compatible=[...correctedPlayer.naturalPositions,...correctedPlayer.usablePositions].includes(slot);
+    // A confirmed match assignment is not proof of the player's career-wide
+    // natural position; use a separate disposable fixture profile.
+    const fixturePlayer={...player,naturalPositions:[slot],usablePositions:[]};
+    const scenarios={existingClass:baselineEngine.derivePlayerAttributes(fixturePlayer,{catalogue,roles,scaling}),neutralEra:baselineEngine.derivePlayerAttributes(fixturePlayer,{catalogue:neutralCatalogue,roles,scaling}),equalClassNeutralEra:baselineEngine.derivePlayerAttributes({...fixturePlayer,classHeight:85},{catalogue:neutralCatalogue,roles,scaling})};
+    const validRoles=roles.filter(r=>r.validPositions.includes(slot));
+    assert.ok(validRoles.length);
+    const fits=Object.fromEntries(Object.entries(scenarios).map(([mode,profile])=>[mode,validRoles.map(r=>({id:r.id,fit:attributes.calculateRoleAttributeFit(profile,r,catalogue)})).filter(r=>r.fit!==null).sort((a,b)=>b.fit-a.fit||a.id.localeCompare(b.id))[0]]));
+    assert.ok(Object.values(fits).every(Boolean));
+    return {id,name:player.name,slot,rawCompatible,compatibleAfterRoleReview:compatible,selectionStatus:review.players.find(r=>r.playerId===id)?.decision||"not_reviewed",classHeight:player.classHeight,hasIndividualStrengths:player.strengths.length>0,fits};
+  });
+  return {...team,players:rows,identities:rows.length,qualified:rows.filter(r=>r.selectionStatus==="qualifies_in_review").length,rawCompatible:rows.filter(r=>r.rawCompatible).length,compatibleAfterRoleReview:rows.filter(r=>r.compatibleAfterRoleReview).length,unresolvedCareerPositions:rows.filter(r=>!r.compatibleAfterRoleReview).map(r=>({id:r.id,slot:r.slot})),strengthCoverage:rows.filter(r=>r.hasIndividualStrengths).length};
+});
+assert.equal(new Set(historicalTeamRows.flatMap(t=>t.players.map(p=>p.id))).size,33);
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_TEAM_LINEUPS "+JSON.stringify({teams:historicalTeamRows,identities:33,canonicalDataUnchanged:true,note:"Exact starters, preview-only slot mapping and role-fit diagnostics; no match results simulated yet. Historical squad mode must not silently bypass legend unlock rules."}));
