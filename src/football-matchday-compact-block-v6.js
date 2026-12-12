@@ -94,6 +94,39 @@ function roleChain(lineup, groups) {
   return chosen;
 }
 
+// Fotballboka V12: a local, authored duel, not tracking or measured player skill.
+ // The defender's commitment and recovery are relative to the feint, and
+ // the exit and subsequent release are distinct decisions.
+function resolveCreativeDribbleDuel(cue,creator,receiver,period,planId){
+  if(cue?.basis!=="authored_scenario"||cue.evidence!=="supported"||cue.version!==1||
+    cue.period!==period||cue.planId!==planId||cue.creatorId!==creator.playerId||
+    cue.receiverId!==receiver.playerId||!["straight","feint","brake_feint"].includes(cue.move)||
+    !["left","right"].includes(cue.exitSide)||!["left","right"].includes(cue.fakeSide)||
+    !["hold","commit"].includes(cue.defenderPolicy)||
+    !["open","covered"].includes(cue.exitLane)||!["open","covered"].includes(cue.releaseLane)||
+    ![cue.feintSeconds,cue.exitSeconds,cue.releaseSeconds,cue.reactionDelaySeconds,cue.recoverySeconds,cue.supportArrivalSeconds]
+      .every(v=>finite(v)&&v>=0&&v<=20)||
+    cue.feintSeconds>cue.exitSeconds||cue.exitSeconds>cue.releaseSeconds||
+    (cue.move!=="straight"&&cue.fakeSide===cue.exitSide))return null;
+  const commitAt=cue.feintSeconds+cue.reactionDelaySeconds;
+  const recoverAt=commitAt+cue.recoverySeconds;
+  const committed=cue.move!=="straight"&&cue.defenderPolicy==="commit"&&commitAt<=cue.exitSeconds;
+  const displaced=committed&&cue.exitSeconds<recoverAt;
+  const defenderResponse=displaced?"wrong_footed":committed?"recovered":cue.defenderPolicy==="hold"?"held_position":"not_committed";
+  // Provisional game coefficients only. Braking takes time: it is useful
+  // against a committed defender but a cost against a patient one.
+  const dribbleAdjustment=(displaced?.12:0)-(cue.move==="brake_feint"?.04:cue.move==="feint"?.02:0);
+  const supportReady=cue.supportArrivalSeconds<=cue.releaseSeconds;
+  return {basis:"authored_dribble_duel_not_tracking",period,planId,move:cue.move,
+    creatorId:creator.playerId,receiverId:receiver.playerId,exitSide:cue.exitSide,fakeSide:cue.fakeSide,
+    feintSeconds:cue.feintSeconds,exitSeconds:cue.exitSeconds,releaseSeconds:cue.releaseSeconds,
+    reactionDelaySeconds:cue.reactionDelaySeconds,recoverySeconds:cue.recoverySeconds,
+    defenderPolicy:cue.defenderPolicy,defenderResponse,commitAt:committed?commitAt:null,
+    recoverAt:committed?recoverAt:null,exitLane:cue.exitLane,releaseLane:cue.releaseLane,
+    supportArrivalSeconds:cue.supportArrivalSeconds,supportReady,dribbleAdjustment:round3(dribbleAdjustment),
+    exitAvailable:cue.exitLane==="open",releaseAvailable:cue.releaseLane==="open"&&supportReady};
+}
+
 // A documented dribbler with vision can choose a different way to break a
 // compact block. The two gates share one draw and replace the normal route;
 // the dribble alone does not create an extra shot or a guaranteed pass.
@@ -116,8 +149,11 @@ export function resolveSourcedCreativeBreakthrough(session, block, {rng=Math.ran
   if(!receiver||![depthScore,restDefenseScore].every(v=>finite(v)&&v>=0&&v<=100))return null;
   const cover=session.opponent?.tacticalBehaviour?.centralCover;
   const collectiveCover=cover==="collective";
-  const dribble=clamp(0.52+(creator.matchScore-65)*0.005-(block.compactness-72)*0.005-(collectiveCover?0.10:0),0.12,0.82);
-  const release=clamp(0.50+(receiver.matchScore-65)*0.004+(depthScore-65)*0.003-(collectiveCover?0.08:0),0.12,0.82);
+  const period=Array.isArray(session.timeline)?session.timeline.length:0;
+  const cue=session.opponent?.tacticalBehaviour?.creativeDribbleDuel;
+  const duel=cue?.period===period?resolveCreativeDribbleDuel(cue,creator,receiver,period,planId):null;
+  const dribble=duel&&!duel.exitAvailable?0:clamp(0.52+(creator.matchScore-65)*0.005-(block.compactness-72)*0.005-(collectiveCover?0.10:0)+(duel?.dribbleAdjustment??0),0.12,0.82);
+  const release=duel&&!duel.releaseAvailable?0:clamp(0.50+(receiver.matchScore-65)*0.004+(depthScore-65)*0.003-(collectiveCover?0.08:0),0.12,0.82);
   const draw=rng();if(!finite(draw))return null;
   const roll=clamp(draw,0,0.999999999);
   const passed=roll<dribble,success=passed&&roll<dribble*release;
@@ -133,6 +169,7 @@ export function resolveSourcedCreativeBreakthrough(session, block, {rng=Math.ran
     xgDeltaFor:success?0.09:0,xgDeltaAgainst:0,
     evidence:{basis:"sourced_player_traits_generic_game_hypothesis_not_observed",defensiveCompactness:block.compactness,
       highLine:block.line,cover:cover||"unknown",creatorId:creator.playerId,creatorName:creator.name||creator.playerId,
+      ...(duel?{dribbleDuel:duel}:{}),
       receiverId:receiver.playerId,skills:["dribbling","vision"],dribbleProbability:round3(dribble),
       conditionalReleaseProbability:round3(release),support:[creator,receiver].map(({playerId,position,roleId,matchScore})=>({playerId,position,roleId,matchScore})),
       eventCount:1,randomDraws:1}};
