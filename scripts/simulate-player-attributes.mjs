@@ -579,7 +579,18 @@ const flatShare = flatSignaturer.size / dokumenterte.length;
 // hva kildene sier, ikke en malimport, og et tak på 12 ville felt neste
 // ekte import av en midtstopper. Det som faktisk fanger en malgenerert arv
 // er per-klubb-målingen lenger ned.
-check("ingen stor gruppe spillere er bytte-identiske", largestClone <= 14, String(largestClone));
+// Diagnostic identifies the exact profiles rather than inviting an arbitrary cap increase.
+const cloneDetails = largestClone > 14
+  ? [...signatures.entries()].filter(([, count]) => count > 14).map(([signature, count]) => ({
+      count,
+      players: dokumenterte.filter(p => JSON.stringify(profiles[p.id].values) === signature).map(p => ({
+        id: p.id, name: p.name, era: p.era, classHeight: p.classHeight,
+        positions: p.naturalPositions, strengths: p.strengths, places: p.sourcePlaceIds
+      }))
+    }))
+  : [];
+check("ingen stor gruppe spillere er bytte-identiske", largestClone <= 14,
+  JSON.stringify({ largestClone, groups: cloneDetails }));
 
 // Profilandelen alene er for treg til å fange EN klubb importert på mal. Målt:
 // å reversere Brann til malstyrker koster bare 2 poeng (75 % → 73 %), fordi
@@ -965,7 +976,7 @@ const KJENT_UDOKUMENTERT = {
   // Avdeling 2, samme kilde og samme grunn: NFFs lagside gir lagdel og
   // ingenting mer. Ingen av de sju har en redaksjonell kilde som beskriver en
   // enkelt spiller, så ingen profil bærer en ferdighetsclaim.
-  sandskogan_stadion: 1.01,     // Stjørdals-Blink
+  sandskogan_stadion: 1.00,     // Stjørdals-Blink: 53/54 uten styrker etter Sandberg-kilde
   sagbakken: 0.94,              // Rana: Frøysa pass 3 senket målt tomandel
   nordlandshallen: 0.90,    // Junkeren: Halsøy source-depth senket målt tomandel
   rolvsrud_stadion: 1.01,       // Lørenskog
@@ -994,7 +1005,7 @@ const KJENT_UDOKUMENTERT = {
   // mest dokumentasjon av alle og lavest dekning av de fire, fordi mesteparten
   // handler om meritter og kampmengde. Haugesund har halvparten så mye tekst og
   // dobbelt så mange spillerbeskrivelser.
-  lerkendal_stadion: 0.14,   // Rosenborg: 10/83 eksklusive uten dokumenterte styrker (12,05 %); tak 14 % etter kildepass 2026-10-17
+  lerkendal_stadion: 0.06,   // Rosenborg: 5/101 eksklusive uten styrker etter materialisering.
   aker_stadion: 0.11,       // Molde: 5/54 uten styrker etter Gudjohnsen (9,26 %; tak 11 %)
   marienlyst_stadion: 0.15,  // Strømsgodset: 11/84 eksklusive uten styrker (13,10 %); tak 15 % etter kildepass 2026-10-19
   haugesund_stadion: 0.38,   // Haugesund/Haugar/Djerv: 32/87 eksklusive uten styrker (36,78 %); tak 38 % etter kildepass 2026-10-17

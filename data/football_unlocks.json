@@ -2130,6 +2130,94 @@
         {
           "type": "player_candidate",
           "targetId": "petter_belsvik"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "leopold_wahlstedt"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "simen_bolkan_nordli"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "iver_fossum"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "adrian_pereira"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "amin_chiakha"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "david_duris"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "johan_bakke"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "jonas_mortensen"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "mads_bomholt"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "mark_mampassi"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "mathias_kjolo"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "noah_sahsah"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "rasmus_sandberg"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "tomas_nemcik"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "aleksander_borgersen"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "daniel_thorstensen"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "elias_vullum_slordal"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "haakon_ingdal_sorum"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "hakon_singsdal_volden"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "maciej_soboczynski"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "tobias_solheim_dahl"
+        },
+        {
+          "type": "player_candidate",
+          "targetId": "ulrik_hald_hernes"
         }
       ],
       "notes": "Klubbanlegg: Rosenborgs hjemmebane som kilde til klubbspillere."

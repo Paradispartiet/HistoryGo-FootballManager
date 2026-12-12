@@ -13,6 +13,77 @@
 export const SOURCE_DEPTH_CLAIMS_VERSION = "historygo-football-manager.source-depth-claims.v1";
 
 const documented = [
+  // RBK historical evidence, 2026-12-10. Single match observations remain qualitative.
+  {
+    "playerId": "egil_nygaard",
+    "clubId": "rosenborg",
+    "strengths": [
+      "stamina",
+      "tackling",
+      "dribbling"
+    ],
+    "careerContext": "Rosenborg–Frigg, 24 August 1960",
+    "sourceKind": "press",
+    "source": "https://statistikk.rbk.no/liste_lagoppstilling.php?kamp_id=1569&kjonn=M",
+    "claim": "Samtidig kampreferat i Rosenborgs offisielle arkiv fremhever Egil Nygård som «helt uoppslitelig med en veldig rekkevidde, taklet og fintet frekt». Dette dokumenterer utholdenhet, taklinger og dribling i kampen, ikke en målt karriererating. Arkivets lagoppstilling identifiserer ham som Egil Nygaard."
+  },
+  {
+    "playerId": "knut_jenssen",
+    "clubId": "rosenborg",
+    "strengths": [
+      "interceptions"
+    ],
+    "careerContext": "1964 NM final; coach assessment",
+    "sourceKind": "football_editorial",
+    "source": "https://www.rbkweb.no/vis/11533",
+    "claim": "RBKweb gjengir trener Næss etter cupfinalen i 1964, med Knut Jenssen og Kjell Hvidsand navngitt: «De to karene gikk i bresjen når det gjaldt å bryte sarpingenes angrep». Dette støtter avskjæringer i den konkrete kampen, ikke et målt nivå eller andre defensive ferdigheter."
+  },
+  {
+    "playerId": "svein_erik_jakobsen",
+    "clubId": "rosenborg",
+    "strengths": [
+      "chance_creation"
+    ],
+    "careerContext": "1960 NM final, 23 October",
+    "sourceKind": "press",
+    "source": "https://statistikk.rbk.no/liste_lagoppstilling.php?kamp_id=1557&kjonn=M",
+    "claim": "Samtidig referat fra cupfinalen 23. oktober 1960, gjengitt i RBKs statistikkarkiv, trekker frem «Svein E. Jakobsen som skapte sjansene». Det dokumenterer sjanseskaping i finalen; ikke målt pasningskvalitet, dribleevne eller generell karriererating."
+  },
+  {
+    "playerId": "bjorn_rime",
+    "clubId": "rosenborg",
+    "strengths": [
+      "concentration"
+    ],
+    "careerContext": "Rosenborg career 1968–1975, retrospective 2010",
+    "sourceKind": "press",
+    "source": "https://www.aftenposten.no/sport/fotball/i/dOvr5z/bremseskjermpakker-assistent",
+    "claim": "Adresseavisens/Aftenpostens tilbakeblikk om Rime omtaler ham som stopperen som «aldri gjorde aldri en feil» (ordlyd i nettartikkelen). Forsiktig kvalitativ tolkning: konsentrasjon og pålitelighet; ikke en påstand om bokstavelig feilfrihet, numerisk rating eller teknisk spesialferdighet."
+  },
+  // Keep P2's original Stjørdals-Blink catalogue record empty; career evidence lives in this overlay.
+  {
+    "playerId": "rasmus_sandberg",
+    "clubId": "stjordals_blink",
+    "careerContext": "Rosenborg academy, 2018; existing Stjørdals-Blink catalogue identity",
+    "strengths": [
+      "reflexes",
+      "shot_stopping"
+    ],
+    "claim": "I Rosenborgs spillerintervju 7. september 2018 sier Sandberg at han har «en styrke med mine redninger på strek med en god reaksjonsevne». Dette dokumenterer skuddredning og reflekser som egenvurderte akademiferdigheter, ikke en målt rating eller vurdering av Stjørdals-Blink-perioden.",
+    "source": "https://www.rbk.no/nyheter/om-fem-ar-er-jeg-fast-i-rosenborg-malet",
+    "sourceKind": "club"
+  },
+  {
+    "playerId": "paul_fornes",
+    "clubId": "rosenborg",
+    "strengths": [
+      "pace",
+      "combination_play"
+    ],
+    "claim": "Samtidig kampreferat fra Sandefjord–Rosenborg 9. oktober 1960, gjengitt i RBKs offisielle statistikkarkiv, beskriver «Farlige og hurtige Paul Fornes» og at han var «meget aktive i småspillet» sammen med Thingstad og Hansen. Dette støtter fart og kombinasjonsspill, ikke en bestemt tallverdi eller generell avslutningsstyrke.",
+    "source": "https://statistikk.rbk.no/liste_lagoppstilling.php?kamp_id=1572&kjonn=M",
+    "sourceKind": "press"
+  },
   // Molde 2016: contemporary teammate evaluation; no ratings from historical reputation.
   {
     playerId: "eidur_gudjohnsen",
@@ -1641,8 +1712,8 @@ const documented = [
   {
     playerId: "iver_fossum",
     clubId: "stromsgodset",
-    strengths: ["game_reading"],
-    claim: "Aftenpostens kampanalyse omtaler Fossum direkte: «Iver Fossum har situasjonsforståelse og ballfølelse over gjennomsnittet». Situasjonsforståelse dokumenterer spillelesning; det registreres ingen skudd- eller pasningsstyrke fra scoringsepisoden.",
+    strengths: ["game_reading","late_runs"],
+    claim: "Aftenpostens kampanalyse omtaler Fossum direkte: «Iver Fossum har situasjonsforståelse og ballfølelse over gjennomsnittet». Situasjonsforståelse dokumenterer spillelesning; det registreres ingen skudd- eller pasningsstyrke fra scoringsepisoden. VG 27.11.2020 (https://www.aftenposten.no/sport/fotball/i/we3lAM/derfor-er-fossum-foedt-paa-ny-loesnet-skikkelig) beskriver i Godset-perioden hvor godt han timet løpene inn i boksen; dette dokumenterer late_runs, ikke en målt fart eller avslutningsrating.",
     source: "https://www.aftenposten.no/sport/meninger/i/qLJavw/godset-henger-etter",
     sourceKind: "press"
   },
@@ -2907,8 +2978,8 @@ const documented = [
   {
     playerId: "dino_islamovic",
     clubId: "rosenborg",
-    strengths: ["pressing","hold_up_play","work_rate"],
-    claim: "Rosenborg-trener Alfred Johansson vurderte Islamović etter Tromsø-kampen 27. juli 2025 slik: «bidrar ekstremt mye i presspillet, i returløp, på defensive dødballer og som oppspillspunkt mot mann-mann-press». Treneren fremhevet også at han fortsatte å «jobbe hardt for laget». Dette belegger press, oppspillspunkt og arbeidsinnsats; fire scoringer i én kamp er ikke brukt til å anslå finishing.",
+    strengths: ["pressing","hold_up_play","work_rate","first_touch","combination_play","box_presence"],
+    claim: "Rosenborg-trener Alfred Johansson vurderte Islamović etter Tromsø-kampen 27. juli 2025 slik: «bidrar ekstremt mye i presspillet, i returløp, på defensive dødballer og som oppspillspunkt mot mann-mann-press». Treneren fremhevet også at han fortsatte å «jobbe hardt for laget». Dette belegger press, oppspillspunkt og arbeidsinnsats; fire scoringer i én kamp er ikke brukt til å anslå finishing. RBK-trener Eirik Horneland beskrev ham i 2020 som sterk i mottaket, kombinasjonsspiller og smart og sterk i boksen (https://www.eurosport.no/fotball/eliteserien/2020/har-planen-klar-for-nysigneringen-ma-gi-ham-tid-til-a-bli-en-topp-topp-rosenborg-spiss_sto7615908/story.shtml). Dette dokumenterer first_touch, combination_play og box_presence i denne perioden.",
     source: "https://www.rbkweb.no/vis/17925",
     sourceKind: "football_editorial"
   },

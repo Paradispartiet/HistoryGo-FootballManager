@@ -1,0 +1,80 @@
+name: Rosenborg validated import (one-off draft branch)
+on:
+  pull_request:
+    types: [synchronize]
+permissions:
+  contents: read
+jobs:
+  materialize:
+    if: github.event.pull_request.number == 754 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'audit/eliteserien-player-depth-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      APPROVED_PARENT: d7e3b50d1a88c5ea0f7b0f70ce1a10448a9a6cf8
+      EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+      TARGET_BRANCH: audit/eliteserien-player-depth-v1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+      - name: Verify exact reviewed parent and sole workflow change
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse HEAD^)" = "$APPROVED_PARENT"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/rosenborg-validated-import-once.yml"
+          test "$(git rev-parse HEAD:data/football_players.json)" = "1b4a08a9e4f0aff44022cc2ead62102e183f3c77"
+          test "$(git rev-parse HEAD:data/football_clubs.json)" = "155d7ca4ebb6079f4a20ff4f579f2d50cc7dd2b6"
+          test "$(git rev-parse HEAD:data/football_unlocks.json)" = "b2eb070d1f4a3517cc805b3671b71a40f194a200"
+      - uses: actions/download-artifact@v4
+        with:
+          name: rosenborg-validated-import-patch
+          run-id: 48516310229
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/approved-import
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply only the already tested patch and recheck
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/approved-import"
+          echo "6cabef7924d4ba0f343c21b0629093f3e1722d0741476d1d163b7d59c2a160e3  rosenborg-import.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git apply --index --check "$RUNNER_TEMP/approved-import/rosenborg-import.patch"
+          git apply --index "$RUNNER_TEMP/approved-import/rosenborg-import.patch"
+          printf '%s\n' data/football_clubs.json data/football_players.json data/football_unlocks.json docs/klubbvalg.md scripts/simulate-player-attributes.mjs | sort > "$RUNNER_TEMP/expected-files.txt"
+          git diff --cached --name-only | sort > "$RUNNER_TEMP/actual-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/actual-files.txt"
+          git diff --cached --check
+          node scripts/migrate-rosenborg-roster-affiliations.mjs --write
+          node scripts/sync-club-affiliations.mjs
+          node scripts/audit-eliteserien-player-depth.mjs
+          npm run audit:clubs
+          npm run audit:club-heritage
+          npm run sim:club-squad
+          npm run sim:mini-season
+          npm run sim:player-attributes
+          git diff --exit-code
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const players=JSON.parse(fs.readFileSync('data/football_players.json','utf8')).players;
+          assert.equal(players.length,3466);
+          assert.equal(new Set(players.map(p=>p.id)).size,3466);
+          assert.equal(players.filter(p=>p.clubAffiliations.some(a=>a.clubId==='rosenborg')).length,178);
+          JS
+      - name: Commit only to the existing draft branch (no force)
+        run: |
+          set -euo pipefail
+          test "$TARGET_BRANCH" = "audit/eliteserien-player-depth-v1"
+          test "$(git ls-remote --heads origin "refs/heads/$TARGET_BRANCH" | cut -f1)" = "$EXPECTED_HEAD"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Materialize validated Rosenborg roster import on draft branch"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"

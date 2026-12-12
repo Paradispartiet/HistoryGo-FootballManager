@@ -1,0 +1,421 @@
+{
+  "clubId": "rosenborg",
+  "source": "https://www.rbk.no/lag",
+  "observedOn": "2026-12-09",
+  "classHeightPolicy": "Provisional simulation tiers, not measured individual scores. Use the lowest existing calibrated tier (77) for youth/unverified senior level; do not extend the class band as a side effect of roster import. The earlier arbitrary 75 tier shifted 2667 existing numeric profiles and raised largest clone group from 11 to 19. Any future class-band change requires separate calibration and regression review.",
+  "records": [
+    {
+      "id": "mark_mampassi",
+      "number": 23,
+      "name": "Mark Mampassi",
+      "nationality": "Ukraina",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "classHeight": 79,
+      "strengths": [
+        "duels",
+        "pace",
+        "aggression"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/mampassi-klar-for-rosenborg",
+      "strengthSource": "https://www.rbk.no/nyheter/mampassi-klar-for-rosenborg",
+      "evidence": "Self-described physical duels, use of speed and aggressive defensive style; not independently measured ratings."
+    },
+    {
+      "id": "mathias_kjolo",
+      "number": 6,
+      "name": "Mathias Kjølø",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "DM"
+      ],
+      "usablePositions": [],
+      "classHeight": 79,
+      "strengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/kjolo-debuterer-fra-start",
+      "strengthSource": "https://www.rbk.no/nyheter/kjolo-er-rosenborg-spiller",
+      "evidence": "Player describes extensive running and support for teammates."
+    },
+    {
+      "id": "mads_bomholt",
+      "number": 17,
+      "name": "Mads Bomholt",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [
+        "ST"
+      ],
+      "classHeight": 79,
+      "strengths": [
+        "game_reading",
+        "decisions",
+        "stamina",
+        "chance_creation",
+        "flair"
+      ],
+      "positionSource": "https://www.fotmob.com/nb/players/1437590/mads-bomholt",
+      "strengthSource": "https://www.rbk.no/nyheter/bomholt-er-rosenborg-spiller",
+      "evidence": "Sporting director describes decision-making, football intelligence and endurance; player describes creating opportunities and creative play."
+    },
+    {
+      "id": "adrian_pereira",
+      "number": 19,
+      "name": "Adrian Pereira",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "LB"
+      ],
+      "usablePositions": [
+        "RB"
+      ],
+      "classHeight": 79,
+      "strengths": [
+        "crossing",
+        "runs_behind"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/18387",
+      "secondaryPositionSource": "https://www.rbkweb.no/vis/17622",
+      "evidence": "Regular left-back; right-back cover. Right-wing described as unfamiliar; not imported. Club match report describes a run in behind and assist from a cross against Sarpsborg; additional official report against Kristiansund describes two dangerous crosses. Repeated crossing evidence; runs in behind recorded as an observed action, not a measured rating. Rechecked official reports; October 18 match also archived at https://statistikk.rbk.no/kamp/3832/sarpsborg-08-rosenborg. Single run behind is an observed action; crosses repeated.",
+      "strengthSource": "https://www.rbk.no/nyheter/storseier-i-sarpsborg",
+      "strengthPeriod": "2026-10-18 and 2026 Kristiansund match",
+      "secondaryStrengthSource": "https://www.rbk.no/nyheter/storseier-i-freyrs-debut"
+    },
+    {
+      "id": "tomas_nemcik",
+      "number": 21,
+      "name": "Tomás Nemcík",
+      "nationality": "Slovakia",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "classHeight": 79,
+      "strengths": [
+        "game_reading",
+        "composure"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/17201",
+      "evidence": "Explicitly described as left centre-back. Player explicitly describes reading the game; independent 2025 Rabona season review describes calm possession and effective defensive transition interventions. Composure supported by secondary source, not by the signing quote alone. Rechecked official 2024 interview and Rabona 2025 preseason analysis of 2024 performance, not a current 2026 form assessment.",
+      "strengthSource": "https://www.rbk.no/nyheter/nemcik-klar-for-rosenborg",
+      "strengthPeriod": "2024-01-31",
+      "secondaryStrengthSource": "https://rabonapod.no/2025/03/18/rabonalupen-2025-nr-2-rosenborg/"
+    },
+    {
+      "id": "haakon_ingdal_sorum",
+      "number": 24,
+      "name": "Haakon Ingdal Sørum",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "GK"
+      ],
+      "usablePositions": [],
+      "classHeight": 77,
+      "strengths": [
+        "shot_stopping",
+        "one_vs_one"
+      ],
+      "positionSource": "https://www.rbk.no/lag",
+      "evidence": "Official roster identifies goalkeeper; lower provisional class tier until senior career evidence is reviewed. Self-described shot stopping and one-on-one goalkeeping strengths when joining the senior squad; no measured numeric rating. Source rechecked via indexed RBKweb article on 2026-12-09; self-report explicitly supports both tokens.",
+      "strengthSource": "https://www.rbkweb.no/vis/18053",
+      "strengthPeriod": "2025-10-09",
+      "classHeightEvidence": "Provisional floor of existing calibrated class band (77–99); not individual measured ability."
+    },
+    {
+      "id": "tobias_solheim_dahl",
+      "number": 3,
+      "name": "Tobias Solheim Dahl",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [
+        "LB",
+        "DM"
+      ],
+      "classHeight": 77,
+      "strengths": [
+        "game_reading",
+        "composure"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/17526",
+      "strengthSource": "https://www.rbkweb.no/vis/17526",
+      "evidence": "2024 sporting director describes reading and calm play; former six, left centre-back and possible left-back.",
+      "classHeightEvidence": "Provisional floor of existing calibrated class band (77–99); not individual measured ability."
+    },
+    {
+      "id": "hakon_singsdal_volden",
+      "number": 5,
+      "name": "Håkon Singsdal Volden",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "classHeight": 77,
+      "strengths": [
+        "duels"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/volden-signerte-a-lagskontrakt-med-rosenborg",
+      "evidence": "Official 2024 A-team contract identifies centre-back; 2026 lineup corroborates. FotMob partial 2026 league snapshot: 23/32 duels won (71.9%), 15/18 aerial duels won (83.3%), 329 minutes; positional comparison gives 74th percentile for aerial duels won. Provisional duel strength only, limited sample; no numeric rating or attacking heading skill inferred. Earlier Coro 2025 figures require separate verification.",
+      "strengthSource": "https://www.fotmob.com/nb/players/1633631/hakon-volden",
+      "strengthPeriod": "2026 partial season snapshot, 329 minutes",
+      "strengthEvidenceKind": "observed_statistics",
+      "classHeightEvidence": "Provisional floor of existing calibrated class band (77–99); not individual measured ability."
+    },
+    {
+      "id": "jonas_mortensen",
+      "number": 15,
+      "name": "Jonas Mortensen",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "RB"
+      ],
+      "usablePositions": [],
+      "classHeight": 79,
+      "strengths": [
+        "pace",
+        "work_rate"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/mortensen-klar-for-rosenborg",
+      "strengthSource": "https://www.rbk.no/nyheter/mortensen-klar-for-rosenborg",
+      "evidence": "Right-back; player describes speed and willingness to run, not measured ratings."
+    },
+    {
+      "id": "aleksander_borgersen",
+      "number": 20,
+      "name": "Aleksander Borgersen",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "AM"
+      ],
+      "usablePositions": [
+        "RW"
+      ],
+      "classHeight": 77,
+      "strengths": [
+        "chance_creation",
+        "determination",
+        "anticipation"
+      ],
+      "positionSource": "https://www.transfermarkt.us/aleksander-borgersen/profil/spieler/1259945",
+      "evidence": "The player's direct RBKweb debut interview describes himself as a creative attacking midfielder capable of opening a defence (chance_creation; self-report). Academy leader Christer Basma's official 2024 article explicitly describes continuous ambition, seeking new challenges and a drive to improve (determination; academy assessment). These are provisional qualitative traits, not senior comparative ratings. Do not infer finishing, leadership or measured technical ability from goals or captaincy. Senior coach Alfred Johansson separately describes Borgersen as forutseende (anticipatory), playing with few touches and seeking forward play, while noting low intensity and larger spaces in his brief debut. This supports anticipation as a provisional qualitative trait, not a measured senior rating.",
+      "strengthSource": "https://www.rbkweb.no/vis/18016",
+      "secondaryStrengthSource": "https://www.rbk.no/nyheter/gratulerer-til-fotballen-i-trondelag",
+      "strengthPeriod": "2024-04-12 academy assessment and 2025-09-15 debut interview; 2025-09-14 senior coach assessment",
+      "strengthEvidenceKind": "player_self_report_and_coach_assessments",
+      "coachStrengthSource": "https://www.rbkweb.no/vis/18015",
+      "classHeightEvidence": "Provisional floor of existing calibrated class band (77–99); not individual measured ability."
+    },
+    {
+      "id": "johan_bakke",
+      "number": 25,
+      "name": "Johan Bakke",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [],
+      "classHeight": 79,
+      "strengths": [
+        "late_runs"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/bakke-er-rosenborg-spiller",
+      "strengthSource": "https://www.rbk.no/nyheter/bakke-er-rosenborg-spiller",
+      "evidence": "Sporting director describes box-to-box role and arriving late in attack."
+    },
+    {
+      "id": "elias_vullum_slordal",
+      "number": 28,
+      "name": "Elias Vullum Slørdal",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [],
+      "classHeight": 77,
+      "strengths": [
+        "game_reading"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/17671",
+      "strengthSource": "https://www.rbk.no/nyheter/slordal-skrev-a-lagskontrakt",
+      "evidence": "Sporting director explicitly praises game understanding.",
+      "classHeightEvidence": "Provisional floor of existing calibrated class band (77–99); not individual measured ability."
+    },
+    {
+      "id": "noah_sahsah",
+      "number": 11,
+      "name": "Noah Sahsah",
+      "nationality": "Danmark",
+      "naturalPositions": [
+        "RW"
+      ],
+      "usablePositions": [
+        "LW"
+      ],
+      "classHeight": 79,
+      "strengths": [
+        "runs_behind",
+        "work_rate"
+      ],
+      "positionSource": "https://www.fotmob.com/en-GB/players/1343933/noah-sahsah",
+      "evidence": "Sporting director Dorsin describes runs behind and hard work in August 2024; qualitative profile, not a current measured rating. FotMob confirms both wings.",
+      "strengthSource": "https://www.rbk.no/nyheter/sahsah-klar-for-rosenborg-dette-var-en-no-brainer",
+      "period": "2024 signing description; 2026 position provider"
+    },
+    {
+      "id": "amin_chiakha",
+      "number": 18,
+      "name": "Amin Chiakha",
+      "nationality": "Algerie",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [
+        "CM"
+      ],
+      "classHeight": 79,
+      "strengths": [
+        "pressing",
+        "teamwork"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/18226",
+      "strengthSource": "https://www.rbkweb.no/vis/18226",
+      "evidence": "Coach names striker best and central midfield alternative; praises pressing and team play."
+    },
+    {
+      "id": "daniel_thorstensen",
+      "number": 27,
+      "name": "Daniel Thorstensen",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [],
+      "classHeight": 77,
+      "strengths": [
+        "runs_behind",
+        "finishing"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/17-aring-scoret-da-rbk-spilte-uavgjort-mot-til",
+      "evidence": "Named central striker in 2024 friendly; no skill from one goal. Sporting director describes effective runs behind and recurring goals across youth teams and senior training; qualitative youth-period assessment, not proof of senior finishing level.",
+      "strengthSource": "https://www.rbk.no/nyheter/thorstensen-skrev-ny-kontrakt-med-rosenborg",
+      "strengthPeriod": "2025-11-20",
+      "classHeightEvidence": "Provisional floor of existing calibrated class band (77–99); not individual measured ability."
+    },
+    {
+      "id": "david_duris",
+      "number": 29,
+      "name": "Dávid Ďuriš",
+      "nationality": "Slovakia",
+      "naturalPositions": [
+        "RW"
+      ],
+      "usablePositions": [
+        "CM"
+      ],
+      "classHeight": 79,
+      "strengths": [
+        "runs_behind",
+        "finishing",
+        "work_rate"
+      ],
+      "positionSource": "https://www.fotmob.com/nb/players/962390/david-duris",
+      "evidence": "Sporting director Dorsin explicitly describes runs behind, finishing and hard work at signing in August 2025. Qualitative source, not measured ratings. Provider reports right wing and central midfield; club confirms versatility across attack.",
+      "strengthSource": "https://www.rbk.no/nyheter/david-duris-klar-for-rosenborg",
+      "period": "2025-08-06"
+    },
+    {
+      "id": "maciej_soboczynski",
+      "number": 30,
+      "name": "Maciej Soboczynski",
+      "nationality": "Polen",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [
+        "RW"
+      ],
+      "classHeight": 77,
+      "strengths": [
+        "work_rate"
+      ],
+      "positionSource": "https://www.rbk.no/nyheter/soboczynski-skrev-ny-kontrakt",
+      "evidence": "Club calls him a striker prospect; provider records ST start and RW appearance in 2026. Coach describes hard work and intensity. No finishing rating from goals.",
+      "strengthSource": "https://www.rbkweb.no/spiller/soboczynski",
+      "secondaryPositionSource": "https://www.fotmob.com/players/1748914/maciej-soboczynski",
+      "classHeightEvidence": "Provisional floor of existing calibrated class band (77–99); not individual measured ability."
+    },
+    {
+      "id": "ulrik_hald_hernes",
+      "number": 26,
+      "name": "Ulrik Hald-Hernes",
+      "nationality": "Norge",
+      "naturalPositions": [
+        "RB"
+      ],
+      "usablePositions": [
+        "CB"
+      ],
+      "classHeight": 77,
+      "strengths": [
+        "work_rate"
+      ],
+      "positionSource": "https://www.rbkweb.no/vis/18252",
+      "strengthSource": "https://www.rbkweb.no/vis/18252",
+      "contractSource": "https://www.rbk.no/nyheter/hald-hernes-skrev-a-lagskontrakt",
+      "evidence": "Player describes himself as a right-back with academy centre-back experience and full effort. Sporting director praises attitude. A-team contract verified March 2026; listed in RBKweb squad but not in retrieved official A-team listing. Work rate is a qualitative self-description, not measured performance.",
+      "period": "2026-03-19",
+      "rosterScope": "additional_contract_player",
+      "classHeightEvidence": "Provisional floor of existing calibrated class band (77–99); not individual measured ability."
+    }
+  ],
+  "scope": "18 researched candidates: 17 official club-list gaps plus one separately verified A-team contract. Not canonical until materialized.",
+  "rosterCrosscheck": {
+    "club": "https://www.rbk.no/lag",
+    "nff": "https://www.fotball.no/fotballdata/Lag/Hjem/?fiksId=145",
+    "match": "https://www.fotball.no/fotballdata/kamp/?fiksId=8986359",
+    "note": "Fresh club search lists 28. NFF registration differs: separate review, no automatic additions. Match on 2026-12-05 corroborates 20 club players."
+  },
+  "identityCorrections": [
+    {
+      "id": "leopold_wahlstedt",
+      "field": "nationality",
+      "from": "Norge",
+      "to": "Sverige",
+      "source": "https://www.rbk.no/lag/leopold-wahlstedt"
+    }
+  ],
+  "existingStrengthClaims": [
+    {
+      "id": "simen_bolkan_nordli",
+      "expectedStrengths": [],
+      "strengths": [
+        "final_pass",
+        "finishing",
+        "work_rate",
+        "teamwork"
+      ],
+      "source": "https://www.rbk.no/nyheter/bolkan-nordli-klar-for-rosenborg",
+      "period": "2025-07-21",
+      "evidence": "Sporting director Dorsin describes ability to deliver final pass, finish, work hard and contribute to team. Source describes player at signing, not a 2026 numeric assessment."
+    },
+    {
+      "id": "rasmus_sandberg",
+      "expectedStrengths": [],
+      "strengths": [
+        "reflexes",
+        "shot_stopping"
+      ],
+      "source": "https://www.rbk.no/nyheter/om-fem-ar-er-jeg-fast-i-rosenborg-malet",
+      "period": "2018 (academy)",
+      "evidence": "Player explicitly identifies reactions and saves on the goal line as technical strengths at age 17. Historical self-report, not a current comparative rating."
+    }
+  ]
+}

@@ -70676,6 +70676,12 @@
       "eraSource": "belagt",
       "clubAffiliations": [
         {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "stromsgodset",
           "relation": "academy",
           "status": "academy_export",
@@ -86486,7 +86492,7 @@
     {
       "id": "leopold_wahlstedt",
       "name": "Leopold Wahlstedt",
-      "nationality": "Norge",
+      "nationality": "Sverige",
       "era": "modern",
       "sourcePlaceIds": [
         "skagerak_arena",
@@ -86549,6 +86555,12 @@
           "clubId": "odd",
           "relation": "played_for",
           "status": "elite_career",
+          "source": "belagt"
+        },
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -89832,7 +89844,12 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "final_pass",
+        "finishing",
+        "work_rate",
+        "teamwork"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -89870,6 +89887,12 @@
           "clubId": "hamkam",
           "relation": "played_for",
           "status": "elite_career",
+          "source": "belagt"
+        },
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -200547,6 +200570,12 @@
       },
       "clubAffiliations": [
         {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "stjordals_blink",
           "relation": "played_for",
           "status": "club_profile",
@@ -203580,6 +203609,782 @@
           "clubId": "sotra",
           "relation": "played_for",
           "status": "club_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "mark_mampassi",
+      "name": "Mark Mampassi",
+      "nationality": "Ukraina",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "duels",
+        "pace",
+        "aggression"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "mathias_kjolo",
+      "name": "Mathias Kjølø",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "DM"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "mads_bomholt",
+      "name": "Mads Bomholt",
+      "nationality": "Danmark",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [
+        "ST"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "game_reading",
+        "decisions",
+        "stamina",
+        "chance_creation",
+        "flair"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "adrian_pereira",
+      "name": "Adrian Pereira",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "LB"
+      ],
+      "usablePositions": [
+        "RB"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "crossing",
+        "runs_behind"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "tomas_nemcik",
+      "name": "Tomás Nemcík",
+      "nationality": "Slovakia",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "game_reading",
+        "composure"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "haakon_ingdal_sorum",
+      "name": "Haakon Ingdal Sørum",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 77,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "GK"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "shot_stopping",
+        "one_vs_one"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "tobias_solheim_dahl",
+      "name": "Tobias Solheim Dahl",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 77,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [
+        "LB",
+        "DM"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "game_reading",
+        "composure"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "hakon_singsdal_volden",
+      "name": "Håkon Singsdal Volden",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 77,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "duels"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "jonas_mortensen",
+      "name": "Jonas Mortensen",
+      "nationality": "Danmark",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "RB"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "pace",
+        "work_rate"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "aleksander_borgersen",
+      "name": "Aleksander Borgersen",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 77,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "AM"
+      ],
+      "usablePositions": [
+        "RW"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "chance_creation",
+        "determination",
+        "anticipation"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "johan_bakke",
+      "name": "Johan Bakke",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "late_runs"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "elias_vullum_slordal",
+      "name": "Elias Vullum Slørdal",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 77,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "game_reading"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "noah_sahsah",
+      "name": "Noah Sahsah",
+      "nationality": "Danmark",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "RW"
+      ],
+      "usablePositions": [
+        "LW"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "runs_behind",
+        "work_rate"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "amin_chiakha",
+      "name": "Amin Chiakha",
+      "nationality": "Algerie",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [
+        "CM"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "pressing",
+        "teamwork"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "daniel_thorstensen",
+      "name": "Daniel Thorstensen",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 77,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "runs_behind",
+        "finishing"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "david_duris",
+      "name": "Dávid Ďuriš",
+      "nationality": "Slovakia",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 79,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "RW"
+      ],
+      "usablePositions": [
+        "CM"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "runs_behind",
+        "finishing",
+        "work_rate"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "maciej_soboczynski",
+      "name": "Maciej Soboczynski",
+      "nationality": "Polen",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 77,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "ST"
+      ],
+      "usablePositions": [
+        "RW"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "work_rate"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "ulrik_hald_hernes",
+      "name": "Ulrik Hald-Hernes",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [
+        "lerkendal_stadion"
+      ],
+      "classHeight": 77,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "RB"
+      ],
+      "usablePositions": [
+        "CB"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "work_rate"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig profil; posisjoner og oppgitte styrker har kilder, øvrige verdier er utledet.",
+      "clubStatus": {
+        "lerkendal_stadion": "squad_profile"
+      },
+      "clubStatusSource": {
+        "lerkendal_stadion": "belagt"
+      },
+      "clubAffiliations": [
+        {
+          "clubId": "rosenborg",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         }
       ]
