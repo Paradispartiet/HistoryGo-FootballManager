@@ -1,3 +1,4 @@
+import { tirednessOf } from "./football-substitutions.js";
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { buildMatchClockSchedule } from "./football-match-clock-schedule.js";
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
@@ -924,6 +925,55 @@ function leagueFlankCover(session,route) {
     direction:"inside_out",extraRandomDraws:0};
 }
 
+// Etter et faktisk balltap mot ruteforsvaret kan den andre indreløperen
+// overta støtten. Modellen bruker plasser i formasjonen, ikke målte løp.
+// To forsøk og én mulig reaksjon, høyst én slik serie i kampen.
+function rotateSecondBallSupport(session,players,metrics,pressure,workload) {
+  const history=session.timeline, policy=session.autonomousPlanScenario;
+  if (session.matchClockVersion!==2 || policy?.rotationVersion!==1 ||
+      !Array.isArray(history) || history.length<3 || !Array.isArray(session.planChanges) ||
+      session.opponent?.tacticalBehaviour?.ownSecondBallSupport) return null;
+  const first=history.findIndex(p=>p?.tacticalPhase?.evidence?.supportRotation);
+  const start=first<0?history.length:first, elapsed=history.length-start;
+  if (elapsed>2 || (session.planChanges.at(-1)?.atSegment??0)>=start) return null;
+  const loss=history[start-1], phase=loss?.tacticalPhase, reaction=phase?.evidence?.leagueDirectResponse;
+  if (loss?.segment!==start-1 || phase?.status!=="turnover" || phase.planId!=="direct_second_balls" ||
+      phase.route!=="direct_outlet" || phase.situation!=="high_press_vs_build_up" ||
+      reaction?.basis!=="simulated_league_direct_route_anticipation" ||
+      !players.every((p,i)=>p.playerId===reaction.playerIds?.[i] &&
+        p.playerId===phase.evidence.support?.[i]?.playerId && p.roleId===phase.evidence.support[i].roleId)) return null;
+  const verified=resolveLeagueDirectResponse({...session,timeline:history.slice(0,start-1)},players);
+  if (!verified || !verified.observedSegments.every((v,i)=>reaction.observedSegments?.[i]===v)) return null;
+
+  const slots=session.selectedFormationId==="modern_433"?["cm1","cm3"]:
+    session.selectedFormationId==="4-3-3"?["lcm","rcm"]:[];
+  const lineup=session.lineupSnapshot, original=players[2];
+  if (!slots.includes(original.slotId) || lineup.length!==11 ||
+      new Set(lineup.map(p=>p.playerId)).size!==11 || new Set(lineup.map(p=>p.slotId)).size!==11) return null;
+  const other=lineup.find(p=>p.slotId===slots[1-slots.indexOf(original.slotId)]);
+  const duties=resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  if (!other || !other.playerId || other.position!=="CM" || other.matchFitKnown!==true ||
+      !["box_to_box","pressing_midfielder"].includes(other.roleId) ||
+      !finite(other.matchScore) || other.matchScore<0 || other.matchScore>100 ||
+      (session.phaseResponsibilityPlan?.planId===phase.planId && !duties) ||
+      (duties && [duties.depth_cover,duties.screen].some(d=>d.playerId===other.playerId)) ||
+      tirednessOf(other,history.length*5)>tirednessOf(original,history.length*5)) return null;
+  const alternative=[players[0],players[1],other];
+  const covered=buildUpProbability(players,metrics,pressure,workload,verified.coverPenalty);
+  const projected=buildUpProbability(alternative,metrics,pressure,workload,0);
+  if (projected<=covered) return null;
+  for(let i=start;i<history.length;i++){
+    const p=history[i]?.tacticalPhase, prior=p?.evidence?.supportRotation;
+    if (history[i]?.segment!==i || prior?.start!==start || prior.supportId!==other.playerId ||
+        p.planId!==phase.planId || p.route!==phase.route || p.status!=="breakthrough" ||
+        !alternative.every((actor,j)=>actor.playerId===p.evidence.support?.[j]?.playerId &&
+          actor.roleId===p.evidence.support[j].roleId)) return null;
+  }
+  return {players:alternative,evidence:{basis:"simulated_opposite_midfielder",start,
+    observedLoss:start-1,previousId:original.playerId,supportId:other.playerId,supportName:other.name||"Indreløperen",
+    fromSlot:original.slotId,toSlot:other.slotId,covered,projected,extraRandomDraws:0}};
+}
+
 export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   if (!session || typeof session !== "object") return null;
   const route = selectedRoute(session);
@@ -976,6 +1026,10 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
   // covered-route penalty. One execution draw, no extra chance or xG bonus.
   const supportProbability=secondBallSupport?.player
     ? buildUpProbability(players,metricValues,pressure,workload,0) : baselineProbability;
+  const rotation=!flick && !meeting && !secondBallSupport && route.name==="direct_outlet" &&
+    (session.activePlanSnapshot||session.tacticSnapshot)?.id==="direct_second_balls"
+    ? rotateSecondBallSupport(session,players,metricValues,pressure,workload) : null;
+  if (rotation) players=rotation.players;
   const leagueDirectResponse = !flick && !meeting && !secondBallSupport && route.name==="direct_outlet" &&
     (session.activePlanSnapshot?.id || session.tacticSnapshot?.id || session.selectedTacticId)==="direct_second_balls"
     ? resolveLeagueDirectResponse(session,players) : null;
@@ -983,7 +1037,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     ? Math.min(previousSupportProbability,buildUpProbability(players,metricValues,pressure,workload,0.2))
     : secondBallSupport?.previousPlayer ? Math.min(previousSupportProbability,supportProbability)
     : leagueDirectResponse ? buildUpProbability(players,metricValues,pressure,workload,leagueDirectResponse.coverPenalty)
-    : supportProbability);
+    : rotation?.evidence.projected ?? supportProbability);
   const reshaped = meeting?.spatialChoice?.collectiveAttackShape?.status === "changed";
   const actions = flick ? [
     "Ballfører vurderer direkte oppspill under press",
@@ -1001,7 +1055,8 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
     meeting.choice === "shield_and_recycle" ? "Spissen forsøker å spille tilbake til støtte og beholde ballen" :
     meeting.choice === "turn_and_release" ? "Spissen forsøker å frigjøre bakromsspissen" :
       "Mottakeren forsøker å spille laget forbi presset"
-  ] : route.actions;
+  ] : rotation ? [route.actions[0],route.actions[1],
+    "Motsatt indreløper går fram for å støtte spissen",route.actions[3]] : route.actions;
   const rawRoll = Number(rng());
   // An invalid RNG must not create certainty or a phantom success.
   if (!finite(rawRoll)) return null;
@@ -1064,6 +1119,7 @@ export function resolveHighPressBuildUp(session, { rng = Math.random } = {}) {
       }} : {}),
       ...(secondBallSupport?{secondBallSupport:secondBallSupport.evidence}:{}),
       ...(flank?{leagueFlankCover:flank}:{}),
+      ...(rotation?{supportRotation:rotation.evidence}:{}),
       ...(leagueDirectResponse?{leagueDirectResponse}:{}),
       ...(meeting?.phaseResponsibility?{phaseResponsibility:meeting.phaseResponsibility}:{}),
       ...(meeting ? {meetingForward: {

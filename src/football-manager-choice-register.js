@@ -80,7 +80,7 @@ function reviewPlanChoice(item,session) {
     p?.situation==="high_press_vs_build_up" && p.planId===item.optionId && p.route===route &&
     ["turnover","breakthrough"].includes(p.status) && p.evidence?.coordination==="collective" &&
     ["central","wide"].includes(p.evidence.laneCover) && Number.isFinite(p.evidence.pressIntensity) &&
-    !p.evidence.leagueDirectResponse && !p.evidence.leagueFlankCover &&
+    !p.evidence.supportRotation && !p.evidence.leagueDirectResponse && !p.evidence.leagueFlankCover &&
     Array.isArray(p.evidence.support) && p.evidence.support.length===(route==="third_man"?4:3) &&
     p.evidence.support.every(a=>valid(a?.playerId)&&valid(a.roleId)) &&
     signature(p)===signature(phases[0]));
@@ -103,7 +103,7 @@ function reviewPlanChoice(item,session) {
   const flankCover=flank?.basis==="simulated_flank_marking" && samePair &&
     Array.isArray(actors) && actors.at(-1)?.playerId===flank.targetId &&
     valid(flank.markerId) && valid(flank.coverId) && flank.markerId!==flank.coverId;
-  const stable=comparable && next?.situation==="high_press_vs_build_up" &&
+  const stable=comparable && !evidence?.supportRotation && next?.situation==="high_press_vs_build_up" &&
     next.planId===item.optionId && next.route===route && evidence?.coordination==="collective" &&
     evidence.pressIntensity===phases[0].evidence.pressIntensity &&
     Array.isArray(evidence.support) && evidence.support.length===actors.length && evidence.support.every(a=>valid(a?.playerId)&&valid(a.roleId));

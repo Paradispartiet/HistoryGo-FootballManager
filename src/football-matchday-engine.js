@@ -1874,7 +1874,7 @@ export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan) {
       opponent.tacticalBehaviour?.pressCoordination !== "collective" ||
       opponent.tacticalBehaviour?.passingLaneCover !== "central" ||
       !["patient_build_up","direct_second_balls"].includes(initialPlan?.id) || nextPlan?.id !== "direct_second_balls") return null;
-  return {basis:"league_home_press_escape", nextPlan, directResponseVersion:1, returnVersion:1};
+  return {basis:"league_home_press_escape", nextPlan, directResponseVersion:1, returnVersion:1, rotationVersion:1};
 }
 
 export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario, opponentIdentityContext } = {}) {
@@ -2190,6 +2190,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     planChanges: [],
     ...((autonomousPlanScenario?.basis === "authored_press_escape_plan" || isLeaguePressEscapePolicy(autonomousPlanScenario)) && autonomousPlanScenario.nextPlan
       ? {autonomousPlanScenario:{basis:autonomousPlanScenario.basis,
+        ...(autonomousPlanScenario.rotationVersion===1 ? {rotationVersion:1} : {}),
         ...(autonomousPlanScenario.returnVersion===1 ? {returnVersion:1} : {}),
         nextPlan:{...autonomousPlanScenario.nextPlan,
           gameStates:asArray(autonomousPlanScenario.nextPlan.gameStates).slice()},
@@ -2579,6 +2580,19 @@ export function evaluateAutonomousPressEscapePlan(change, timeline, complete = f
   }
   return {basis:"observed_direct_outlet_after_switch", status,
     requiredPeriods:2, observations, breakthroughs, retained, turnovers};
+}
+
+function leagueBuildUpReview(session,changes) {
+  if (!isLeaguePressEscapePolicy(session.autonomousPlanScenario)) return null;
+  const plan=session.tacticSnapshot?.id!=="direct_second_balls"?leaguePressEscapeReview(changes):null;
+  const attempts=asArray(session.timeline).filter(p=>
+    p?.tacticalPhase?.evidence?.supportRotation?.basis==="simulated_opposite_midfielder");
+  if (!attempts.length) return plan;
+  const name=attempts[0].tacticalPhase.evidence.supportRotation.supportName;
+  const wins=attempts.filter(p=>p.tacticalPhase.status==="breakthrough").length;
+  const reply=attempts.some(p=>p.tacticalPhase.evidence.leagueDirectResponse)
+    ?" Motstanderen fulgte den nye støttespilleren etter to gjennombrudd.":"";
+  return [plan,`Etter balltapet overtok motsatt indreløper (${name}) støtten til spissen. ${wins} av ${attempts.length} direkte oppspill ga gjennombrudd.${reply}`].filter(Boolean).join(" ");
 }
 
 function leaguePressEscapeReview(changes) {
@@ -2990,6 +3004,14 @@ export function advanceMatchClock(session) {
       }
     ]
   };
+  const rotation=buildUpPhase?.evidence?.supportRotation;
+  if (rotation && (rotation.start===played || buildUpPhase.evidence.leagueDirectResponse)) {
+    const name=session.lineupSnapshot.find(p=>p.playerId===rotation.supportId)?.name||"Indreløperen";
+    const follows=Boolean(buildUpPhase.evidence.leagueDirectResponse);
+    nextSession.minuteLog=logMatchMoment(nextSession,{type:follows?"opponent":"plan",side:follows?"against":"for",
+      detail:follows?"Motstanderen følger den nye støttespilleren etter to gjennombrudd.":
+        name+" går fram fra motsatt side etter balltapet. Laget fortsetter med direkte oppspill."}).minuteLog;
+  }
   const flank=buildUpPhase?.evidence?.leagueFlankCover;
   if (flank && flank.observedSegments[1]===played-1) {
     nextSession.minuteLog=logMatchMoment(nextSession,{type:"opponent",side:"against",
@@ -3502,6 +3524,7 @@ export function finalizeMatchdaySession(session) {
   // Planbytter bærer samme effektform som managergrepene, så de summeres i
   // samme regnestykke. Et bytte er en beslutning – med gevinst og pris.
   const planChanges = asArray(session.planChanges);
+  const pressEscapeReview=leagueBuildUpReview(session,planChanges);
   // Innbyttene bærer samme effektform, så de summeres i samme regnestykke som
   // grepene og planbyttene. Et bytte er en beslutning, ikke en knapp ved siden
   // av spillet.
@@ -3732,9 +3755,7 @@ export function finalizeMatchdaySession(session) {
     // Planbyttene står for seg i rapporten: manageren skal kunne lese hva
     // omstillingen faktisk kostet og ga.
     planChanges: planChanges.map((change) => ({ ...change })),
-    ...(isLeaguePressEscapePolicy(session.autonomousPlanScenario) &&
-        session.tacticSnapshot?.id !== "direct_second_balls" && leaguePressEscapeReview(planChanges)
-      ? {pressEscapeReview: leaguePressEscapeReview(planChanges)} : {}),
+    ...(pressEscapeReview?{pressEscapeReview}:{}),
     opponentAdjustments: asArray(session.opponentAdjustments).map((entry) => ({ ...entry })),
     // Tidslinja: når målene falt, og hva stillingen var da.
     timeline: timeline.map((entry) => ({ ...entry })),
