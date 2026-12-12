@@ -125,3 +125,19 @@ Presseansvarlig kan gi råd om klubbens eksterne kommunikasjon etter følgende d
 | Seier etter minst seks kamper uten seier | Oppfølging av vendepunkt |
 
 Alle seks variantene er frivillige, lavprioriterte råd. Maksimalt én slik mail per seks spilte seriekamper, hver variant maksimalt én gang per sesong. Nye styrebrev har forrang i samme serierunde; eksisterende høytrykksrespons i mediemotoren har også forrang. Scorebaserte mailer krever at ferdigspilt kamp har samme sesong-ID og serierunde som tabellgrunnlaget. Ingen konstruert omtale i aviser, supporterklager, rivaloppgjør, tilskuertall eller presseforespørsler. Egne supporterreaksjoner og rivalbrev krever eksplisitte data fra en fremtidig eller eksisterende dokumentert motor.
+
+
+### Speiding og troppsendringer
+
+I aktiv liga sammenlignes den autoritative spillerpoolen og den valgte troppen med en lagret observasjon. Første observasjon og sesongskifte etablerer kun baseline. Nye navn er faktisk tilgjengelige i poolen; mailen lover aldri signering, kontrakt, overgangsbud eller fullført speideroppdrag.
+
+| Hendelse | Mail |
+| --- | --- |
+| Nye tilgjengelige spillere utenfor troppen | Samlet speiderrapport |
+| Ny naturlig keeper ved utilstrekkelig keeperdekning | Tilpasset speiderrapport |
+| Fra minst to til færre enn to naturlige keepere | Råd om keeperdekning |
+| Keeperdekning gjenopprettet etter tidligere varsel | Oppfølging |
+| Valgt tropp faller under spillets registrerte minimum | Administrativ status |
+| Troppen oppfyller minimum igjen etter tidligere varsel | Oppfølging |
+
+Nye spillerfunn begrenses til én rapport per to spilluker. Funn som undertrykkes av sperren blir ikke ettersendt automatisk. Samme navn oppdages ikke på nytt når det returnerer til poolen. Gjentatte endringer i troppsdekningen har to ukers sperre; umiddelbar omgjøring gir ingen returmail. Vanlige troppsbytter er stille. Ingen av disse meldingene endrer troppen eller krever svar. Faktiske speideroppdrag eller kontraktsforhandlinger krever egne registrerte hendelser før mail kan opprettes.
