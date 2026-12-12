@@ -152,3 +152,31 @@ test("Pass 6 beholder alvorlig WCAG A/AA ren", async ({ page }) => {
   const serious = results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact));
   expect(serious, serious.map((violation) => `${violation.id}: ${violation.help}`).join("\n")).toEqual([]);
 });
+
+for (const viewport of [
+  { width: 1194, height: 834 },
+  { width: 1366, height: 1024 },
+  { width: 1920, height: 1080 }
+]) {
+  test(`landscape workspace uses available width at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    for (const [, target] of AREAS) {
+      await openArea(page, target);
+      await expect.poll(async () => page.locator("body").evaluate(el =>
+        Math.round(el.getBoundingClientRect().width)
+      )).toBe(Math.min(viewport.width, 1600));
+      await noOverflow(page);
+    }
+    await expectFiveColumnNav(page);
+  });
+}
+
+test("portrait workspace retains reachable navigation and content", async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 });
+  for (const [, target] of AREAS) {
+    await openArea(page, target);
+    await noOverflow(page);
+    await expect(page.locator("#app")).toBeVisible();
+  }
+  await expectFiveColumnNav(page);
+});
