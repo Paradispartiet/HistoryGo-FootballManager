@@ -1767,3 +1767,57 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(lateSpatial.selectedChoice,null);
   console.log("OK: league collective reaction pilot, actual actors, explicit provenance, legacy and one draw");
 }
+
+{
+  // V2 learns only from two consecutive successful, explicitly open exits.
+  // Same random draw; no retroactive edits or independent outcome bonus.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    causalLeagueReactionPilotVersion:2,timeline:[],
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(timeline=[],extra={},roll=.01)=>resolveHighPressBuildUp({...base,timeline,...extra},{rng:()=>roll});
+  const spatial=p=>p.evidence.meetingForward.spatialChoice;
+  const reaction=p=>spatial(p).opponentReaction;
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  const first=run(),second=run([entry(0,first)]);
+  assert.equal(first.status,"breakthrough");
+  assert.equal(second.status,"breakthrough");
+  assert.equal(reaction(first).scenarioOrigin.memory,null);
+  assert.equal(reaction(second).scenarioOrigin.memory,null);
+  const history=[entry(0,first),entry(1,second)],snapshot=JSON.stringify(history);
+  const adapted=run(history),r=reaction(adapted),memory=r.scenarioOrigin.memory;
+  assert.equal(r.scenarioOrigin.version,2);
+  assert.equal(memory.lane,"left_wide");
+  assert.deepEqual(memory.observations.map(o=>o.segment),[0,1]);
+  assert.equal(memory.baselineReactionSeconds,3);
+  assert.equal(memory.adjustedReactionSeconds,1);
+  assert.equal(r.scenarioOrigin.timing.reactionSeconds,1);
+  assert.equal(r.options.find(o=>o.choice==="wide_layoff").laneState,"covered");
+  assert.equal(spatial(adapted).status,"no_supported_option");
+  assert.equal(spatial(adapted).selectedChoice,null);
+  const legacy=run(history,{causalLeagueReactionPilotVersion:1});
+  assert.equal(reaction(legacy).scenarioOrigin.version,1);
+  assert.equal(reaction(legacy).scenarioOrigin.timing.reactionSeconds,3);
+  assert.equal(reaction(legacy).options.find(o=>o.choice==="wide_layoff").laneState,"open");
+  assert.equal(reaction(run([...history,entry(2,adapted)])).scenarioOrigin.memory,null);
+  for(const bad of [
+    [history[0],{...history[1],segment:0}],
+    [history[0],{...history[1],expectedGoals:null}],
+    [history[0],entry(1,{...second,status:"turnover"})],
+    [history[0],entry(1,{...second,planId:"other"})],
+    [history[0],entry(1,run([entry(0,first)],{},.99999))],
+    [history[0],entry(1,run([entry(0,first)],{causalLeagueReactionPilotVersion:1}))]
+  ])assert.equal(reaction(run(bad)).scenarioOrigin.memory,null);
+  const mirrored=base.lineupSnapshot.map(p=>p.playerId==="lw"?{...p,position:"RW"}:
+    p.playerId==="rw"?{...p,position:"LW"}:p);
+  const opposite=run(history,{lineupSnapshot:mirrored});
+  assert.equal(reaction(opposite).scenarioOrigin.wideLane,"right_wide");
+  assert.equal(reaction(opposite).scenarioOrigin.memory,null);
+  assert.deepEqual(run(JSON.parse(snapshot)),adapted);
+  assert.equal(JSON.stringify(history),snapshot);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp({...base,timeline:history},{rng:()=>{draws++;return .01}}),adapted);
+  assert.equal(draws,1);
+  console.log("OK: league reaction V2 bounded memory, successful same-lane exits, explicit fallback, legacy and one draw");
+}
