@@ -18159,7 +18159,14 @@ function bindOnboardingClub() {
         squadSize: REQUIRED_SQUAD_SIZE,
         ordinaryAccess: access
       });
-      renderGlimtHistoricalPreview(summaryEl, preview);
+      renderGlimtHistoricalPreview(summaryEl, preview, {
+        players: state.players,
+        formations: state.legacyFormations?.length ? state.legacyFormations : state.formations,
+        tactics: state.tactics,
+        roles: state.roles,
+        catalogue: state.attributeCatalogue,
+        scaling: state.attributeScaling
+      });
     }
     if (access?.heritage?.length) {
       const names = document.createElement("p");
