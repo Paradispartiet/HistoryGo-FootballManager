@@ -866,3 +866,62 @@ console.log("OK: local pass coordination, timing, pressure, existing cover gate 
   }finally{Math.random=previousRandom}
   console.log("OK: current space evaluation, evidence gates, safe advisory, no scoring");
 }
+
+
+// Fotballboka V12: same creator, same role fit, different defender response.
+// The dribble and release remain one existing specialist event and one draw.
+{
+  const xi=[...lineup,{playerId:"second-cb",position:"CB",roleId:"role_CB",matchScore:76,matchFitKnown:true}]
+    .map(p=>p.playerId==="player_4"?{...p,roleId:"free_creator",sourcedCreativeSkills:["dribbling","vision"]}:
+      p.playerId==="player_5"?{...p,matchScore:84}:p);
+  const base=session("central_possession_4231",{lineupSnapshot:xi,causalSourcedCreativeBreakthroughVersion:1});
+  const cue={basis:"authored_scenario",evidence:"supported",version:1,period:0,planId:"central_possession_4231",
+    creatorId:"player_4",receiverId:"player_5",move:"feint",fakeSide:"left",exitSide:"right",
+    defenderPolicy:"commit",feintSeconds:1,exitSeconds:2,releaseSeconds:3,
+    reactionDelaySeconds:.5,recoverySeconds:1.5,supportArrivalSeconds:2.5,exitLane:"open",releaseLane:"open"};
+  const fixture=(patch={})=>({...base,opponent:{...lowBlock,tacticalBehaviour:{creativeDribbleDuel:{...cue,...patch}}}});
+  const run=(patch={},draw=0)=>resolve(fixture(patch),draw);
+  const legacy=resolve(base,0), fooled=run(), held=run({defenderPolicy:"hold"}), recovered=run({recoverySeconds:.5});
+  const duel=p=>p.evidence.dribbleDuel;
+  assert.equal(fooled.route,"sourced_creative_breakthrough");
+  assert.equal(duel(fooled).defenderResponse,"wrong_footed");
+  assert.equal(duel(held).defenderResponse,"held_position");
+  assert.equal(duel(recovered).defenderResponse,"recovered");
+  assert.equal(duel(run({reactionDelaySeconds:2})).defenderResponse,"not_committed");
+  assert.ok(fooled.probability>legacy.probability);
+  assert.ok(legacy.probability>held.probability);
+  assert.equal(recovered.probability,held.probability);
+  assert.equal(run({move:"straight"}).probability,legacy.probability);
+  assert.ok(run({move:"brake_feint"}).probability>legacy.probability);
+  assert.ok(run({move:"brake_feint",defenderPolicy:"hold"}).probability<held.probability);
+  const roll=(fooled.probability+held.probability)/2;
+  assert.equal(run({},roll).status,"breakthrough");
+  assert.equal(run({defenderPolicy:"hold"},roll).status,"release_contained");
+  const blocked=run({exitLane:"covered"}),closed=run({releaseLane:"covered"}),late=run({supportArrivalSeconds:4});
+  assert.equal(blocked.status,"dribble_contained");
+  assert.equal(blocked.evidence.dribbleProbability,0);
+  assert.equal(closed.status,"release_contained");
+  assert.equal(late.status,"release_contained");
+  for(const p of [blocked,closed,late]){
+    assert.equal(p.probability,0);
+    assert.equal(p.xgDeltaFor,0);
+    assert.equal(p.side,null);
+  }
+  assert.equal(duel(late).supportReady,false);
+  assert.equal(fooled.xgDeltaFor,legacy.xgDeltaFor);
+  for(const patch of [{evidence:"unknown"},{period:1},{creatorId:"unknown"},{receiverId:"player_3"},
+    {move:"invalid"},{fakeSide:"right"},{releaseSeconds:1},{reactionDelaySeconds:-1}]){
+    assert.deepEqual(run(patch),legacy);
+  }
+  const noSkill={...fixture(),lineupSnapshot:xi.map(p=>p.playerId==="player_4"?{...p,sourcedCreativeSkills:[]}:p)};
+  assert.equal(resolve(noSkill,0).route,"wall_pass");
+  let draws=0;
+  assert.deepEqual(resolveCompactBlockAttack(fixture(),{rng:()=>{draws++;return 0}}),fooled);
+  assert.equal(draws,1);
+  assert.deepEqual(resolve(JSON.parse(JSON.stringify(fixture())),0),fooled);
+  const chance=annotateCompactBlockChances([{side:"for",quality:.1}],fooled)[0];
+  assert.equal(chance.tacticalMoment.kind,"sourced_creative_breakthrough");
+  assert.equal(chance.tacticalMoment.xgDelta,fooled.xgDeltaFor);
+  assert.equal(annotateCompactBlockChances([{side:"for",quality:.1}],late)[0].tacticalMoment,undefined);
+  console.log("OK: Fotballboka V12 creative dribble, defender response, timing, release and one phase");
+}
