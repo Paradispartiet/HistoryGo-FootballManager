@@ -169,3 +169,10 @@ Syntetisk før/etter-test: 30 uker, seks faser per uke, samme konstruerte tilsta
 | Vedvarende krise | 633 | 13 | 13 |
 
 Dette er stresstester av varslingsregler, ikke en end-to-end simulering av en realistisk karriere; valgeffekter føres ikke tilbake til de konstruerte tilstandene. Kalenderens dynamiske mailer og faktisk brukeropplevelse må måles separat. 133 av 133 kontroller i scenariodel 12–19 besto i separat JavaScript-kjøring med grenens faktiske innboksmotor. Full CI og nettleserintegrasjon gjenstår.
+
+
+### FM 5.0 – kompakt innboks
+
+I ligamodus samles registrerte hendelsesmailer etter samtale-ID, sortert etter siste kjente leveringsuke og dag. Mappene Innboks, Uleste, Krever svar, Arkiv og Alle bruker én felles meldingsindeks. Søk omfatter også eldre meldingstekster i en samtale. Åpning markerer samtalens uleste brev som lest, men utfører aldri et svarvalg. Leste og besvarte brev blir i innboksen til eksplisitt arkivering; en samtale går til Arkiv når alle dens hendelsesbrev er arkivert. Arkiverte svar kan fremdeles leses. Maksimalt 50 samtaler vises om gangen med utvidbar liste, uten å begrense lagringen. Mobil viser liste eller leser, større skjermer viser begge. Eldre statiske katalogbrev har foreløpig ikke egen registrert leveringsdato eller eksplisitt arkivering. Kalenderens dynamiske brev må fortsatt få egen permanent leveringshistorikk før de kan regnes som fullstendig samkjørt med innboksen.
+
+144 av 144 separate kontroller i scenariodel 12–20 besto med kode hentet fra utviklingsgrenen. Nettlesertester er tilpasset, men full CI og faktisk nettleserverifisering gjenstår.
