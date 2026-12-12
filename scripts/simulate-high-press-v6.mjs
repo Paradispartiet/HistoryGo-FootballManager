@@ -2,6 +2,7 @@ import { createLeagueOpponentReactionCue } from "../src/football-matchday-league
 import { confirmedLeagueWindowClosure, previewHighPressBuildUp } from "../src/football-matchday-high-press-v6.js";
 import { resolveLeagueRetainedRestart } from "../src/football-matchday-retained-restart.js";
 import { createLeaguePassSequence, resolveLeaguePassSequence } from "../src/football-matchday-pass-sequence.js";
+import { intersectsMovingFeedBand, qualifyLeagueFirstFeed } from "../src/football-matchday-first-feed-geometry.js";
 import { advanceMatchClockBlock, currentMatchMinute, logMatchMoment } from "../src/football-matchday-engine.js";
 import { opponentPressWorkload } from "../src/football-matchday-high-press-v6.js";
 import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
@@ -2105,4 +2106,41 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
     assert.equal(b.evidence.meetingForward.passSequence,undefined);
   }
   console.log("OK: league V10 conditional passing chain, no phantom second pass, parity and unchanged scoring");
+}
+
+{
+  const slots={gk:"gk",cb:"cb1",cb2:"cb2",lb:"lb1",rb:"rb1",dm:"cm2",cm:"cm1",am:"cm3",lw:"lw1",rw:"rw1",st:"st1"};
+  const base={...meetingSession,selectedFormationId:"modern_433",causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:8,causalLeaguePassSequenceVersion:1,causalLeagueFirstFeedGeometryVersion:1,timeline:[],
+    lineupSnapshot:meetingXI.map(p=>({...p,slotId:slots[p.playerId],matchScore:p.playerId==="cb"?90:74})),
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(s,roll)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+  const blocked=run(base,0),seq=blocked.evidence.meetingForward.passSequence;
+  assert.equal(seq.firstFeedGeometry.laneState,"covered");
+  assert.equal(seq.firstPassWindowKnown,true);
+  assert.equal(seq.firstFeedGeometry.fromId,"cb");
+  assert.equal(seq.failedLeg,1);
+  assert.equal(seq.legs[1].result,"not_attempted");
+  assert.equal(blocked.probability,0);assert.equal(blocked.status,"turnover");assert.equal(blocked.xgDeltaFor,0);
+  assert.equal(previewHighPressBuildUp(base).choice,null);
+  assert.equal(previewHighPressBuildUp(base).probability,0);
+  const openState={...base,lineupSnapshot:base.lineupSnapshot.map(p=>p.playerId==="cb"?{...p,slotId:"cb2"}:
+    p.playerId==="cb2"?{...p,slotId:"cb1"}:p)};
+  const open=run(openState,0),old=run({...openState,causalLeagueFirstFeedGeometryVersion:undefined},0);
+  assert.equal(open.evidence.meetingForward.passSequence.firstFeedGeometry.laneState,"open");
+  assert.equal(open.status,"breakthrough");assert.equal(open.probability,old.probability);
+  assert.equal(open.xgDeltaFor,old.xgDeltaFor);
+  const unknown=run({...base,lineupSnapshot:base.lineupSnapshot.map(p=>({...p,slotId:undefined}))},0);
+  assert.equal(unknown.evidence.meetingForward.passSequence.firstPassWindowKnown,false);
+  assert.equal(unknown.status,"breakthrough");
+  let draws=0;assert.deepEqual(resolveHighPressBuildUp(base,{rng:()=>{draws++;return 0}}),blocked);assert.equal(draws,1);
+  assert.deepEqual(run(JSON.parse(JSON.stringify(base)),0),blocked);
+  const band={start:{left:10,right:20,y:20},end:{left:10,right:20,y:20},halfDepth:1};
+  assert.equal(intersectsMovingFeedBand({x:15,y:10},{x:15,y:30},band),true);
+  assert.equal(intersectsMovingFeedBand({x:30,y:10},{x:30,y:30},band),false);
+  assert.equal(intersectsMovingFeedBand({x:20,y:10},{x:20,y:30},band),true);
+  console.log("OK: league V11 first feed geometry, blocked exit, open probability parity and unknown fallback");
 }

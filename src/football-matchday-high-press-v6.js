@@ -5,6 +5,7 @@ import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-re
 import { resolveOpponentReactionWindows } from "./football-matchday-opponent-reaction.js";
 import { resolveLeagueRetainedRestart } from "./football-matchday-retained-restart.js";
 import { createLeaguePassSequence, resolveLeaguePassSequence } from "./football-matchday-pass-sequence.js";
+import { qualifyLeagueFirstFeed, applyLeagueFirstFeedGeometry } from "./football-matchday-first-feed-geometry.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
 // All numbers are explicit GAME-MODEL probabilities, not tracked match events.
 // Only existing role fit, available positions, tactical axes and opponent style
@@ -1144,17 +1145,19 @@ function highPressBuildUp(session,rng,preview) {
   const leagueDirectResponse = !flick && !meeting && !secondBallSupport && route.name==="direct_outlet" &&
     (session.activePlanSnapshot?.id || session.tacticSnapshot?.id || session.selectedTacticId)==="direct_second_balls"
     ? supportDecision?.heldCover ?? resolveLeagueDirectResponse(session,players) : null;
-  const probability = flick?.probability ?? (secondBallSupport?.closedByResponse
+  let probability = flick?.probability ?? (secondBallSupport?.closedByResponse
     ? Math.min(previousSupportProbability,buildUpProbability(players,metricValues,pressure,workload,0.2))
     : secondBallSupport?.previousPlayer ? Math.min(previousSupportProbability,supportProbability)
     : leagueDirectResponse ? buildUpProbability(players,metricValues,pressure,workload,leagueDirectResponse.coverPenalty)
     : rotation?.evidence.projected ?? supportProbability);
   const feedActors=meeting?.players.filter(p=>p.playerId!==meeting.receiver.playerId||p.playerId===meeting.retainedRestart?.returnReceiverId||p.playerId===meeting.forward.playerId);
-  const sequence=meeting&&feedActors?.length>=2?createLeaguePassSequence(session,meeting,probability,
+  let sequence=meeting&&feedActors?.length>=2?createLeaguePassSequence(session,meeting,probability,
     buildUpProbability(feedActors,metricValues,pressure,workload,meeting.penalty)):null;
+  const firstFeed=qualifyLeagueFirstFeed(session,meeting,sequence);
+  if(firstFeed){sequence=applyLeagueFirstFeedGeometry(sequence,firstFeed);probability=sequence.sequenceProbability;}
   if (preview) {
     if (!finite(probability) || players.some(p=>!p.roleId || p.matchScore<0 || p.matchScore>100)) return null;
-    return {route:route.name,choice:meeting?.spatialChoice?.executionGate?null:meeting?.choice||null,probability:Math.round(probability*1000)/1000,
+    return {route:route.name,choice:meeting?.spatialChoice?.executionGate||firstFeed?.screened?null:meeting?.choice||null,probability:Math.round(probability*1000)/1000,
       pressure,cover:committed?"direct_outlet":shape?.passingLaneCover||"unknown",
       playerIds:players.map(p=>p.playerId),...(sequence?{passSequence:sequence}:{}),extraRandomDraws:0};
   }
@@ -1207,7 +1210,7 @@ function highPressBuildUp(session,rng,preview) {
     status: retained ? "retained" : succeeded ? "breakthrough" : "turnover",
     side: retained ? null : attacking ? "for" : "against",
     probability: Math.round(probability * 1000) / 1000,
-    cause: gateBlocked ? "Ingen modellert pasningsutvei kvalifiserer. Oppspillet brytes i denne simulerte fasen." : retained ? "Spissen skjermer ballen til støtte er tilgjengelig og spiller tilbake. Laget beholder ballen uten gjennombrudd." : succeeded ? flick ? "Spissen stusser oppspillet videre til bakromsløperen." : meeting
+    cause: firstFeed?.screened ? "Første modellerte pressledd stenger oppspillet til spissen; avlegget forsøkes ikke." : gateBlocked ? "Ingen modellert pasningsutvei kvalifiserer. Oppspillet brytes i denne simulerte fasen." : retained ? "Spissen skjermer ballen til støtte er tilgjengelig og spiller tilbake. Laget beholder ballen uten gjennombrudd." : succeeded ? flick ? "Spissen stusser oppspillet videre til bakromsløperen." : meeting
       ? reshaped ? "Vingen holder bredden, og indreløperen mottar avlegget i halvkorridoren."
         : meeting.choice === "turn_and_release" ? "Møtende spiss vender med ballen og frigjør bakromsspissen."
         : meeting.choice === "wide_layoff" ? "Møtende spiss legger av mot bredde; laget spiller seg forbi presset." : "Møtende spiss legger av til sentral støtte; laget spiller seg forbi presset."
