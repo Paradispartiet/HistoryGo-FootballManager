@@ -8640,6 +8640,7 @@ function renderLineup(teamFit) {
     chip.className = "player-chip";
     chip.dataset.slotId = slot.slotId;
     chip.dataset.line = slot.line;
+    chip.setAttribute("aria-pressed", String(slot.slotId === state.selectedSlotId));
     chip.style.left = `${position.x}%`;
     chip.style.top = `${position.y}%`;
 
@@ -8684,7 +8685,14 @@ function renderLineup(teamFit) {
     );
 
     attachChipDrag(chip, slot.slotId);
-
+    // Native keyboard/assistive activation has no pointer sequence.
+    chip.addEventListener("click", (event) => {
+      if (event.detail !== 0) return;
+      state.selectedSlotId = slot.slotId;
+      renderApp();
+      [...elements.lineupSlots.querySelectorAll(".player-chip")]
+        .find((item) => item.dataset.slotId === slot.slotId)?.focus();
+    });
     elements.lineupSlots.append(chip);
   });
 
@@ -8841,6 +8849,21 @@ function renderDirectLineupEditor(teamFit) {
   const usedPlayerIds = getUsedPlayerIds(slot.slotId);
   const available = getUnlockedPlayers();
   const current = available.find((player) => player.id === slotState.playerId);
+  const selectionTitle = document.getElementById("lineupSelectionTitle");
+  const selectionMeta = document.getElementById("lineupSelectionMeta");
+  const profileButton = document.getElementById("lineupSelectionProfile");
+  if (selectionTitle) selectionTitle.textContent = current?.name || "Ledig plass";
+  if (selectionMeta) {
+    const role = state.roles.find((item) => item.id === slotState.roleId);
+    selectionMeta.textContent = [slot.label, slot.position, role?.name].filter(Boolean).join(" · ");
+  }
+  if (profileButton) {
+    profileButton.hidden = !current;
+    profileButton.onclick = current ? () => window.dispatchEvent(new CustomEvent("hgfm:open-player-profile", {
+      detail: { playerId: current.id, allowLocked: false }
+    })) : null;
+    profileButton.setAttribute("aria-label", current ? "Åpne spillerprofil for " + current.name : "Spillerprofil");
+  }
   const choices = [current, ...available.filter((player) => player.id !== current?.id)]
     .filter(Boolean);
 
