@@ -483,6 +483,11 @@ const returnPool = integrateInboxThreads(integrateInboxThreads(expanded,recruitC
 check("tidligere kjent kandidat gir ingen ny oppdagelsesmail", recruitEvents(returnPool).length === 1);
 check("speiding og administrasjon endrer ikke spillets tropp", JSON.stringify(recruitRoster) === JSON.stringify(recruitContext(1,recruitRoster,recruitRoster).recruitment.squad) && recruitEvents(lost).every(t => t.choices.length === 0));
 
+const editUndo = integrateInboxThreads(lost,recruitContext(2,recruitRoster,recruitRoster));
+check("umiddelbar omgjøring av troppsvalg gir ikke ekstra returmailer", recruitEvents(editUndo).length === recruitEvents(lost).length);
+const editAgain = integrateInboxThreads(editUndo,recruitContext(2,recruitRoster,noCover));
+check("gjentatte troppsendringer samme uke gir ikke nye varsler", recruitEvents(editAgain).length === recruitEvents(lost).length);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
