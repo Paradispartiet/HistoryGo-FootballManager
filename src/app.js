@@ -15876,7 +15876,7 @@ function mapInboxEventToCommunication(thread) {
   const source = { kind: "event", threadId: thread.id };
   return {
     id: thread.id,
-    threadId: thread.id,
+    threadId: thread.conversationId || thread.id,
     dayIndex: thread.deliveredDay || 2,
     deliveredWeek: thread.deliveredWeek,
     senderName: thread.sender || INBOX_EVENT_SENDER_ROLES[thread.type] || "Klubbkontoret",
@@ -15885,7 +15885,9 @@ function mapInboxEventToCommunication(thread) {
     preview: thread.summary,
     body: thread.body,
     priority: thread.priority === "medium" ? "normal" : thread.priority,
-    action: clubCommunicationAction(thread.linkedAction?.kind),
+    action: thread.playerId && thread.type === "medical"
+      ? { label: "Se individuell oppfølging", target: "trening", focusId: "trainingDayChangeIndividual" }
+      : clubCommunicationAction(thread.linkedAction?.kind),
     choices: (thread.choices || []).map((choice) => ({
       id: choice.id,
       label: choice.label,
@@ -16443,6 +16445,7 @@ function refreshInboxEvents(teamFit) {
   const after = integrateInboxThreads(before, {
     week: Number(state.clubWeekState?.week) || 1,
     phase: state.clubWeekState?.phase,
+    playerConditions: getPlayerCondition(),
     offPitchState,
     trainingPrograms,
     matchdayResult,
@@ -16524,6 +16527,12 @@ function createInboxEventThreadCard(thread, options = {}) {
   priorityTag.textContent = INBOX_EVENT_PRIORITY_LABELS[thread.priority] || thread.priority;
 
   meta.append(from, typeTag, priorityTag);
+  if (thread.deliveredWeek && thread.deliveredDay) {
+    const date = document.createElement("span");
+    date.className = "message-tag";
+    date.textContent = `Uke ${thread.deliveredWeek} · ${["", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"][thread.deliveredDay]}`;
+    meta.append(date);
+  }
 
   if (thread.status !== "unread" && INBOX_EVENT_STATUS_LABELS[thread.status]) {
     const statusTag = document.createElement("span");
@@ -16600,7 +16609,7 @@ function createInboxEventThreadCard(thread, options = {}) {
       });
       bodyNodes.push(response);
     }
-  } else if (thread.choices.length) {
+  } else if (thread.choices.length && thread.status !== "archived" && !options.archived) {
     const choiceList = document.createElement("div");
     choiceList.className = "inbox-choice-list";
     thread.choices.forEach((choice) => {
@@ -16752,7 +16761,7 @@ function renderInboxThreads() {
       showReadButton: false,
       archived: candidate.kind === "event"
     }));
-    eventArchived.slice(-12).forEach((thread) => archiveContainer.append(createInboxEventThreadCard(thread, { archived: true, open: thread.id === state.openInboxThreadId })));
+    eventArchived.sort((a, b) => (b.deliveredWeek || 0) - (a.deliveredWeek || 0) || (b.deliveredDay || 0) - (a.deliveredDay || 0)).forEach((thread) => archiveContainer.append(createInboxEventThreadCard(thread, { archived: true, open: thread.id === state.openInboxThreadId })));
     const archivedThreads = getArchivedInboxThreads();
     archivedThreads.slice(0, 12).forEach((threadGroup) => archiveContainer.append(createInboxThreadCard(threadGroup, { showReadButton: false, open: getThreadGroupId(threadGroup) === state.openInboxThreadId })));
     if (!queueCandidates.length && !eventArchived.length && !archivedThreads.length) {
