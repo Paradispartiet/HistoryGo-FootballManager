@@ -1,3 +1,4 @@
+import { prepareLeagueBallPilot } from "./football-matchday-ball-handoff.js";
 import { buildGlimtHistoricalPreview, renderGlimtHistoricalPreview } from "./football-glimt-historical-preview.js";
 import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "./football-manager-choice-register.js";
@@ -4586,7 +4587,8 @@ function prepareFineClockPilot(session){
     !Array.isArray(session.lineupSnapshot)||session.lineupSnapshot.length!==11 ||
     new Set(session.lineupSnapshot.map(p=>p.playerId)).size!==11 ||
     !Array.isArray(session.minuteLog)||session.minuteLog.length!==0)return session;
-  const candidate={...session,matchClockVersion:2};
+  const candidate=prepareLeagueBallPilot({...session,matchClockVersion:2},
+    clockChoice==="2"&&new URLSearchParams(window.location.search).get("ball")==="1");
   return validateFineClockSave(candidate)?candidate:session;
 }
 

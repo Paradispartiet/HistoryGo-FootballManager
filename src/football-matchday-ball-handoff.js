@@ -117,6 +117,47 @@ function resolveContinuousHandoff(session,previous,phase){
     controllerId,rootSegment:verified.rootSegment??verified.sourceSegment,
     chainDepth:(verified.chainDepth??1)+1,extraRandomDraws:0,additionalShot:false};
 }
+// V22: opt-in for new ordinary league fixtures, never old saves or
+// scripted scenarios. Only team control is inferred from executed outcomes;
+// do not generate player timings or replace the league pass engine.
+function ordinaryLeagueBallFixture(session){
+  const o=session?.opponent;
+  return session?.matchClockVersion===2&&o?.isClubProfile===true&&o.isPlayoff!==true&&
+    id(o.matchId)&&["home","away"].includes(o.homeAway)&&
+    Array.isArray(session.events)&&session.events.length===3&&
+    session.events.every(e=>id(e?.id)&&!/scenario|opp_set_piece/.test(e.id))&&
+    !session.autonomousPlanScenario&&
+    !session.causalLeagueReactionPilotVersion&&
+    !session.individualBallScenarios;
+}
+export function prepareLeagueBallPilot(session,enabled){
+  if(enabled!==true||!ordinaryLeagueBallFixture(session)||session.phase!=="pre_match"||
+    !Array.isArray(session.timeline)||session.timeline.length!==0||
+    !Array.isArray(session.minuteLog)||session.minuteLog.length!==0||
+    !Array.isArray(session.decisions)||session.decisions.length!==0||
+    !Array.isArray(session.lineupSnapshot)||session.lineupSnapshot.length!==11||
+    new Set(session.lineupSnapshot.map(p=>p?.playerId)).size!==11||
+    session.lineupSnapshot.some(p=>!fittedPlayer(session,p?.playerId))||
+    session.causalBallContinuationVersion!==undefined||session.causalContinuousBallVersion!==undefined)return session;
+  return {...session,causalBallContinuationVersion:1,causalContinuousBallVersion:1,causalLeagueBallPilotVersion:1};
+}
+function ordinaryLeagueRoot(session,previous,phase){
+  const segment=session.timeline.length;
+  if(session.causalLeagueBallPilotVersion!==1||!ordinaryLeagueBallFixture(session)||
+    segment>=18||previous.chances!==0||previous.range?.to!==segment*5||
+    previous.range?.from!==(segment-1)*5+1||
+    !id(phase?.planId)||!Array.isArray(phase.evidence?.support)||
+    phase.evidence.support.length<2||
+    new Set(phase.evidence.support.map(p=>p?.playerId)).size!==phase.evidence.support.length||
+    phase.evidence.support.some(p=>!fittedPlayer(session,p?.playerId)))return null;
+  const entering=["high_press_vs_build_up","compact_block_vs_attack"].includes(phase.situation)?"for":
+    phase.situation==="our_press_vs_opponent_build_up"?"against":null;
+  const control=entering&&terminalControl(phase,entering);
+  if(!control)return null;
+  return {basis:"simulated_league_terminal_control_not_tracking",source:"ordinary_league",
+    sourceSegment:previous.segment,segment,localState:phase.transition?.outcome||phase.status,
+    control,controllerId:null,extraRandomDraws:0,additionalShot:false};
+}
 export function resolveBallHandoff(session){
   if(session?.causalBallContinuationVersion!==1||!Array.isArray(session.timeline)||!session.timeline.length)return null;
   const segment=session.timeline.length,previous=session.timeline[segment-1],phase=previous?.tacticalPhase,e=phase?.evidence;
@@ -125,7 +166,7 @@ export function resolveBallHandoff(session){
     previous.scoreAfter.against!==session.score.against)return null;
   if(session.causalContinuousBallVersion===1&&session.matchClockVersion===2&&previous.range?.to===45)return null;
   if(e?.ballHandoff)return resolveContinuousHandoff(session,previous,phase);
-  if(!Number.isInteger(e?.period))return null;
+  if(!Number.isInteger(e?.period))return ordinaryLeagueRoot(session,previous,phase);
   const event=session.events?.[e.period];
   if(!event||event.id!==e.eventId)return null;
   if(session.matchClockVersion===2){
