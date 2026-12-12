@@ -6,6 +6,8 @@ on:
       - tests/viking-evidence-queue.test.mjs
       - .github/workflows/viking-evidence-queue.yml
       - scripts/audit-viking-trait-preview.mjs
+      - scripts/preview-viking-strength-match-impact.mjs
+      - docs/research/viking-position-verification-2026-12-12.json
       - docs/research/viking-player-trait-evidence-2026-12-12.json
 permissions:
   contents: read
@@ -28,8 +30,15 @@ jobs:
           test -z "$(git status --porcelain)"
       - name: Check research traits against real attribute engine without writes
         run: node scripts/audit-viking-trait-preview.mjs
+      - name: Compare identical XIs across roles and tactics
+        run: |
+          node scripts/preview-viking-strength-match-impact.mjs > "$RUNNER_TEMP/viking-match-impact.json"
+          cat "$RUNNER_TEMP/viking-match-impact.json"
+          test -z "$(git status --porcelain)"
       - uses: actions/upload-artifact@v4
         with:
           name: viking-evidence-queue
-          path: ${{ runner.temp }}/viking-evidence-queue.json
+          path: |
+            ${{ runner.temp }}/viking-evidence-queue.json
+            ${{ runner.temp }}/viking-match-impact.json
           if-no-files-found: error
