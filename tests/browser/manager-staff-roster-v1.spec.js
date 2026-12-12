@@ -100,13 +100,19 @@ test("engasjer fra Stab og behold ansatte etter oppdatering", async ({ page }) =
   await openStaff(page);
   await expect(page.locator("#managerStaffRosterV1 .staff-roster-total")).toHaveText("0/6 starterstab");
 
-  const candidate = page.locator("#availableStaffList .staff-person-card").first();
-  await expect(candidate).toBeVisible();
-  const name = await candidate.locator(".unlock-card-title").innerText();
-  await candidate.getByRole("button", { name: "Engasjer" }).click();
+  const picker = page.locator("#staffCandidateSelect");
+  await expect(picker).toBeVisible();
+  const option = picker.locator('optgroup option').first();
+  const id = await option.getAttribute("value");
+  const name = await option.innerText();
+  await picker.selectOption(id);
+  await page.getByRole("button", { name: "Info", exact: true }).click();
+  await expect(page.locator(".staff-picker-profile")).toBeVisible();
+  await expect(page.locator(".staff-picker-profile")).toContainText(name);
+  await page.locator(".staff-picker-hire").click();
 
   await expect(page.locator("#managerStaffRosterV1 .staff-roster-total")).toHaveText("1/6 starterstab");
-  await expect(page.locator("#availableStaffList .staff-person-card").filter({ hasText: name })).toHaveCount(0);
+  await expect(picker.locator('option').filter({ hasText: name })).toHaveCount(0);
   await page.locator(".staff-workspace-fold").first().locator("summary").click();
   await expect(page.locator("#hiredStaffList")).toContainText(name);
 
@@ -138,4 +144,14 @@ test("ingen alvorlige WCAG-brudd", async ({ page }) => {
     .analyze();
   const serious = results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact));
   expect(serious, serious.map((violation) => `${violation.id}: ${violation.help}`).join("\n")).toEqual([]);
+});
+
+test("hovedmenyen er integrert i klubbheaderen på iPad og mobil", async ({ page }) => {
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator("#clubIdentityHeader .main-nav")).toBeVisible();
+    await expect(page.locator("#clubIdentityHeader h1")).toHaveText("Bislett FK");
+    await expect(page.locator("#clubIdentityHeader")).not.toContainText("Managerkontoret");
+    await noOverflow(page);
+  }
 });
