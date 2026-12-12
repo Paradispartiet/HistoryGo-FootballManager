@@ -90,3 +90,20 @@ Innboksens eksisterende save-state har nå et passivt observasjonsregister per s
 En skadeepisode har felles samtale-ID og hver mail en egen stabil meldings-ID. En ny skade etter avsluttet skadefravær starter en ny samtale. Manglende spillere eller manglende skadefelt er ikke bevis på friskmelding. Tilstandsbrev under aktiv skade undertrykkes for å redusere støy. Ingen melding for uendret observasjon, og ingen formmail uten faktisk ny kampdeltakelse. Belastningstersklene 50 og 70 samt formgrensene ±2 samsvarer med eksisterende condition-motor.
 
 Den tidligere 40-trådersgrensen er fjernet for leverte hendelsesmailer. Arkivet viser også leste informasjonsmeldinger og besvarte tråder, med registrert leveringsuke og dag. Arkiverte beslutninger kan ikke utføres igjen. Valgloggen er fortsatt en separat, begrenset logg; dette begrenser ikke antall lagrede hendelsesmailer. Kuraterte kalendermailer har fremdeles dynamisk innhold og er ikke omfattet av full historikk ennå.
+
+
+### Kampbasert garderobe og prestasjoner
+
+Ved opprettelse av ligakamp fryses startelleveren, roller, benk og registrert skadetilgjengelighet i `clubMailSelection`. Når oppgjøret faktisk fullføres, følger denne kopien resultatet. Innboksmotoren sammenholder utvalget med faktiske kampminutter og registrerte mål/målgivende. Senere laguttak, forhåndsvisning, avbrutt kamp eller ufullstendig rapport skal ikke skape en spillerhenvendelse.
+
+| Utløser | Mail |
+| --- | --- |
+| Minst to starter på rad, deretter to tilgjengelige kamper uten spilletid | Assistentens råd om å avklare spillerens rolle |
+| Faktiske kampminutter etter en slik periode | Oppfølging av tilbakekomst |
+| Ny spilt startrolle etter minst to starter, med kjent forrige rolle | Assistentens rolleoppfølging |
+| To registrerte mål | Prestasjonsrapport |
+| Tre eller flere registrerte mål | Egen prestasjonsrapport |
+| Ett mål etter innbytte | Rapport om innbytterbidrag |
+| Minst to målgivende (uten høyere prioritert målvariant) | Rapport om skapende bidrag |
+
+Dette er varslingsregler for korrespondanse, ikke sportslige krav om å starte en spiller. Skadefravær, ukjent kampgrunnlag og spillere som ikke finnes i kampens utvalg bryter observasjonsrekken. En navngitt spiller blir ikke tillagt misnøye, holdninger eller ønsker uten individuell evidens. Derfor er dette foreløpig assistentens faglige vurderinger, ikke fiktive klager fra spilleren. Meldings-ID er unik per spiller, kamp og hendelse. Benking og retur deler samtale-ID. Eksisterende save uten snapshot skal ikke retroaktivt produsere disse brevene. Ingen ny kamp-, moral- eller rollemodell er introdusert.
