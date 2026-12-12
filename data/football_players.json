@@ -203836,7 +203836,9 @@
       "naturalPositions": [
         "CB"
       ],
-      "usablePositions": [],
+      "usablePositions": [
+        "DM"
+      ],
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
@@ -203981,7 +203983,9 @@
         "CM",
         "RW"
       ],
-      "usablePositions": [],
+      "usablePositions": [
+        "DM"
+      ],
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
