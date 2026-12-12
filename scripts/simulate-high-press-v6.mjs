@@ -1,5 +1,7 @@
 import { resolveFinishingDuel, createDuelChance } from "../src/football-matchday-finishing-duel.js";
 import { resolveLeagueLinkMarking } from "../src/football-matchday-link-marking.js";
+import { qualifyLinkRestDefence, resolveLinkRestDefence } from "../src/football-matchday-link-rest-defence.js";
+import { resolveTurnoverTransition } from "../src/football-matchday-turnover-v6.js";
 import { resolvePenaltyPhase, createPenaltyChance } from "../src/football-matchday-penalty.js";
 import { createLeagueOpponentReactionCue } from "../src/football-matchday-league-reaction-pilot.js";
 import { confirmedLeagueWindowClosure, previewHighPressBuildUp } from "../src/football-matchday-high-press-v6.js";
@@ -2400,4 +2402,43 @@ assert.deepEqual(run(JSON.parse(JSON.stringify(freed)),0),v16);
 let v16draws=0;assert.deepEqual(resolveHighPressBuildUp(freed,{rng:()=>{v16draws++;return 0}}),v16);assert.equal(v16draws,1);
 assert.equal(previewHighPressBuildUp(freed).probability,v16.probability);
 console.log("OK: league V16 named local marking handoff, central recovery versus fullback follow, no extra draw");
+// V17 uses the actual selected counter and failed pass, not a new phase.
+// Keep the same attack and vary only the local cover arrival time.
+const duty=(id)=>{const p=freed.lineupSnapshot.find(p=>p.playerId===id);return {slotId:p.slotId,roleId:p.roleId};};
+const phasePlan={basis:"authored_phase_plan",evidence:"supported",planId:"patient_build_up",phases:{
+ in_possession:{depth_cover:duty("cb"),screen:duty("dm"),forward_outlet:duty("cm")},
+ defensive_transition:{depth_cover:duty("cb"),screen:duty("dm"),first_pressure:duty("st")},
+ out_of_possession:{depth_cover:duty("cb"),screen:duty("dm"),first_pressure:duty("st")},
+ offensive_transition:{depth_cover:duty("cb"),screen:duty("dm"),forward_outlet:duty("cm")}
+}};
+const restScenario={basis:"authored_local_link_rest_defence",evidence:"supported",fixtureId:opponent.matchId,
+ period:freed.timeline.length,planId:"patient_build_up",backId:"lb",linkId:"st",receiverId:"cm",
+ backReturnSeconds:5,outletDelaySeconds:1,
+ coverArrivals:[{playerId:"cb",corridor:"central",arrivalSeconds:.1},{playerId:"dm",corridor:"left",arrivalSeconds:.8}]};
+const restState={...freed,causalTransitionsVersion:1,causalPhaseResponsibilitiesVersion:1,
+ causalLeagueLinkRestDefenceVersion:1,phaseResponsibilityPlan:phasePlan,leagueLinkRestDefenceScenario:restScenario};
+const v16seq=v16.evidence.meetingForward.passSequence;
+const qualifyRest=(s)=>qualifyLinkRestDefence(s,v16seq,v16seq.firstFeedGeometry,v16seq.linkCounter.markingHandoff);
+const rest=qualifyRest(restState);assert.ok(rest);assert.equal(rest.assignments[1].playerId,"dm");
+const loss=run(freed,.99999);assert.equal(loss.status,"turnover");assert.ok(loss.evidence.meetingForward.passSequence.linkCounter);
+const fixture=(scenario)=>{
+ const s={...restState,leagueLinkRestDefenceScenario:scenario};
+ const local=qualifyRest(s);assert.ok(local);
+ const m=loss.evidence.meetingForward,p=m.passSequence;
+ return {s,phase:{...loss,evidence:{...loss.evidence,meetingForward:{...m,passSequence:{...p,linkCounter:{...p.linkCounter,restDefence:local}}}}}};
+};
+const transition=(f,first=0,cover=()=>0)=>resolveTurnoverTransition(f.s,f.phase,{firstPassRoll:()=>first,coverRoll:cover});
+const early=fixture(restScenario),late=fixture({...restScenario,coverArrivals:[
+ restScenario.coverArrivals[0],{...restScenario.coverArrivals[1],arrivalSeconds:2}]});
+const earlyResult=transition(early),lateResult=transition(late,0,()=>{throw Error("no cover draw with uncovered flank")});
+assert.equal(earlyResult.outcome,"contained");assert.equal(earlyResult.xgDeltaAgainst,.02);
+assert.equal(lateResult.outcome,"counterattack");assert.equal(lateResult.xgDeltaAgainst,.14);
+assert.deepEqual(lateResult.evidence.dynamicRestDefence.exposedAtOutlet,["left"]);
+assert.equal(lateResult.evidence.dynamicRestDefence.exactLossTimeKnown,false);
+assert.equal(transition(late,.99,()=>{throw Error("regain ends chain")}).outcome,"regained");
+assert.deepEqual(transition(JSON.parse(JSON.stringify(early))),earlyResult);
+assert.equal(qualifyRest({...restState,leagueLinkRestDefenceScenario:{...restScenario,period:0}}),null);
+assert.equal(qualifyRest({...restState,leagueLinkRestDefenceScenario:{...restScenario,coverArrivals:[
+ restScenario.coverArrivals[0],{...restScenario.coverArrivals[1],playerId:"lb"}]}}),null);
+console.log("OK: league V17 selected-link loss, local cover deadlines, terminal xG replacement and no extra draw");
 }

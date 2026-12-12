@@ -4,6 +4,7 @@ import { buildMatchClockSchedule } from "./football-match-clock-schedule.js";
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 import { resolveOpponentReactionWindows } from "./football-matchday-opponent-reaction.js";
 import { resolveLeagueRetainedRestart } from "./football-matchday-retained-restart.js";
+import { qualifyLinkRestDefence } from "./football-matchday-link-rest-defence.js";
 import { createLeaguePassSequence, resolveLeaguePassSequence } from "./football-matchday-pass-sequence.js";
 import { qualifyLeagueFirstFeed, applyLeagueFirstFeedGeometry, chooseLeagueAlternateFeed, chooseLeagueLinkMovement } from "./football-matchday-first-feed-geometry.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
@@ -1186,8 +1187,10 @@ function highPressBuildUp(session,rng,preview) {
       const feed=actors.filter(a=>a.playerId!==revised.receiver.playerId);
       const chain=createLeaguePassSequence(trial,candidate,p,buildUpProbability(feed,revised.metricValues,pressure,workload,revised.penalty));
       const geometry=qualifyLeagueFirstFeed(trial,candidate,chain);
-      if(geometry?.counterReaction&&!geometry.screened&&chain.sequenceProbability>alternateFeed.sequence.sequenceProbability)
-        linkCounter={meeting:candidate,sequence:chain,geometry,evidence:{...evidence,
+      const needsRest=session.causalLeagueLinkRestDefenceVersion===1&&!!evidence.markingHandoff?.backMovement;
+      const rest=needsRest?qualifyLinkRestDefence(trial,chain,geometry,evidence.markingHandoff):null;
+      if(geometry?.counterReaction&&!geometry.screened&&chain.sequenceProbability>alternateFeed.sequence.sequenceProbability&&(!needsRest||rest))
+        linkCounter={meeting:candidate,sequence:chain,geometry,evidence:{...evidence,...(rest?{restDefence:rest}:{}),
           previousGeometry:firstFeed,selectedGeometry:geometry,baselineProbability:alternateFeed.sequence.sequenceProbability,
           selectedProbability:chain.sequenceProbability,additionalPasses:0,secondPassRequalified:true}};
     }
