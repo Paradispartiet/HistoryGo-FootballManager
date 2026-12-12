@@ -227,3 +227,49 @@ for(const k of bentReview.strengthReview.strengths)assert.equal(bentAfter.proven
 assert.equal(bentCandidate.classHeight,bent.classHeight);
 assert.equal(JSON.stringify(players),before);
 console.log("HISTORICAL_BENT_PREVIEW "+JSON.stringify({id:bent.id,classHeight:bent.classHeight,careerContext:"Rosenborg 1998",skills:bentReview.strengthReview.strengths.map(k=>({key:k,before:bentBefore.values[k],after:bentAfter.values[k],provenance:bentAfter.provenance[k]})),canonicalDataUnchanged:true}));
+
+// 3.9: separate the effects of class, era priors and individual strengths.
+// Diagnostic counterfactuals only; no new aggregate rating or automatic class correction.
+const eraKeys=["historical","modern"];
+const neutralCatalogue={...catalogue,eraProfiles:{}};
+const mean=xs=>xs.length?Math.round(xs.reduce((a,b)=>a+b,0)/xs.length*100)/100:null;
+const classRows=corrected.map(p=>{
+  const effective=effectiveById.get(p.id);
+  const candidate={...effective,naturalPositions:p.naturalPositions,usablePositions:p.usablePositions};
+  assert.ok(Number.isFinite(candidate.classHeight));
+  const positions=new Set([...candidate.naturalPositions,...candidate.usablePositions]);
+  const validRoles=roles.filter(r=>r.validPositions.some(k=>positions.has(k)));
+  assert.ok(validRoles.length,p.id+": no compatible tactical role");
+  const derive=(overrides={},cat=catalogue)=>baselineEngine.derivePlayerAttributes({...candidate,...overrides},{catalogue:cat,roles,scaling});
+  const actual=derive();
+  const neutralEra=derive({},neutralCatalogue);
+  const historical=derive({era:"historical",classHeight:85});
+  const modern=derive({era:"modern",classHeight:85});
+  const commonEra=derive({classHeight:85},neutralCatalogue);
+  const lower=derive({classHeight:candidate.classHeight-2});
+  const higher=derive({classHeight:candidate.classHeight+2});
+  const eraNeutralHistorical=derive({era:"historical",classHeight:85},neutralCatalogue);
+  const eraNeutralModern=derive({era:"modern",classHeight:85},neutralCatalogue);
+  assert.deepEqual(eraNeutralHistorical.values,eraNeutralModern.values,p.id+": unexpected era dependency outside era priors");
+  for(const k of Object.keys(actual.values)){
+    assert.ok(lower.values[k]<=actual.values[k]&&actual.values[k]<=higher.values[k],p.id+":"+k+" nonmonotone class response");
+    assert.equal(historical.provenance[k],modern.provenance[k],p.id+":"+k+" era must not change evidence status");
+  }
+  const roleRows=validRoles.map(r=>{
+    const fit=q=>attributes.calculateRoleAttributeFit(q,r,catalogue);
+    return {role:r.id,actual:fit(actual),neutralEra:fit(neutralEra),historical85:fit(historical),modern85:fit(modern),neutral85:fit(commonEra),classMinus2:fit(lower),classPlus2:fit(higher)};
+  }).filter(r=>r.actual!==null);
+  const groups=Object.fromEntries(Object.keys(catalogue.groups).map(g=>{
+    const keys=catalogue.attributes.filter(a=>a.group===g).map(a=>a.id);
+    return [g,{eraDelta:mean(keys.map(k=>modern.values[k]-historical.values[k])),classDelta:mean(keys.map(k=>higher.values[k]-lower.values[k]))}];
+  }));
+  const top=field=>[...roleRows].sort((a,b)=>b[field]-a[field]||a.role.localeCompare(b.role))[0]?.role;
+  return {id:p.id,name:p.name,era:p.era,classHeight:p.classHeight,classSource:p.classSource,period:review.players.find(r=>r.playerId===p.id).period,positions:[...positions],roleRows,groups,bestRoleActual:top("actual"),bestRoleNeutralEra:top("neutralEra"),bestRoleHistorical85:top("historical85"),bestRoleModern85:top("modern85"),maxEraRoleDifference:Math.max(0,...roleRows.map(r=>Math.abs(r.modern85-r.historical85))),maxClassRoleDifference:Math.max(0,...roleRows.map(r=>r.classPlus2-r.classMinus2))};
+});
+const eraSummary=Object.fromEntries(eraKeys.map(era=>{
+  const rows=classRows.filter(r=>r.era===era);
+  return [era,{players:rows.length,classMean:mean(rows.map(r=>r.classHeight)),classMin:Math.min(...rows.map(r=>r.classHeight)),classMax:Math.max(...rows.map(r=>r.classHeight)),eraNeutralBestRoleChanges:rows.filter(r=>r.bestRoleActual!==r.bestRoleNeutralEra).length}];
+}));
+assert.equal(eraKeys.reduce((n,k)=>n+eraSummary[k].players,0),selected.length);
+assert.equal(JSON.stringify(players),before);
+console.log("HISTORICAL_ERA_CALIBRATION "+JSON.stringify({players:classRows.length,eraSummary,eraPriors:catalogue.eraProfiles,referenceClass:85,classSensitivityRange:4,eraSwapBestRoleChanges:classRows.filter(r=>r.bestRoleHistorical85!==r.bestRoleModern85).length,largestEraRoleDifference:Math.max(...classRows.map(r=>r.maxEraRoleDifference)),largestClassRoleDifference:Math.max(...classRows.map(r=>r.maxClassRoleDifference)),classMonotonicity:true,neutralEraInvariant:true,canonicalDataUnchanged:true,rows:classRows}));
