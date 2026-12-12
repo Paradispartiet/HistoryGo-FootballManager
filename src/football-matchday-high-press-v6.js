@@ -4,6 +4,7 @@ import { buildMatchClockSchedule } from "./football-match-clock-schedule.js";
 import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 import { resolveOpponentReactionWindows } from "./football-matchday-opponent-reaction.js";
 import { resolveLeagueRetainedRestart } from "./football-matchday-retained-restart.js";
+import { createLeaguePassSequence, resolveLeaguePassSequence } from "./football-matchday-pass-sequence.js";
 // Kampmotor v6: one pre-chance high-press/build-up possession per period.
 // All numbers are explicit GAME-MODEL probabilities, not tracked match events.
 // Only existing role fit, available positions, tactical axes and opponent style
@@ -1148,11 +1149,14 @@ function highPressBuildUp(session,rng,preview) {
     : secondBallSupport?.previousPlayer ? Math.min(previousSupportProbability,supportProbability)
     : leagueDirectResponse ? buildUpProbability(players,metricValues,pressure,workload,leagueDirectResponse.coverPenalty)
     : rotation?.evidence.projected ?? supportProbability);
+  const feedActors=meeting?.players.filter(p=>p.playerId!==meeting.receiver.playerId||p.playerId===meeting.retainedRestart?.returnReceiverId||p.playerId===meeting.forward.playerId);
+  const sequence=meeting&&feedActors?.length>=2?createLeaguePassSequence(session,meeting,probability,
+    buildUpProbability(feedActors,metricValues,pressure,workload,meeting.penalty)):null;
   if (preview) {
     if (!finite(probability) || players.some(p=>!p.roleId || p.matchScore<0 || p.matchScore>100)) return null;
     return {route:route.name,choice:meeting?.spatialChoice?.executionGate?null:meeting?.choice||null,probability:Math.round(probability*1000)/1000,
       pressure,cover:committed?"direct_outlet":shape?.passingLaneCover||"unknown",
-      playerIds:players.map(p=>p.playerId),extraRandomDraws:0};
+      playerIds:players.map(p=>p.playerId),...(sequence?{passSequence:sequence}:{}),extraRandomDraws:0};
   }
   const reshaped = meeting?.spatialChoice?.collectiveAttackShape?.status === "changed";
   const actions = flick ? [
@@ -1183,10 +1187,13 @@ function highPressBuildUp(session,rng,preview) {
   const attacking = succeeded && !retaining;
   const failureStep = flick || retaining || meeting?.choice === "turn_and_release" ? 2 :
     coveredLane ? route.name === "third_man" ? 2 : 1 : actions.length - 1;
+  const passSequence=resolveLeaguePassSequence(sequence,rawRoll);
   const gateBlocked=meeting?.spatialChoice?.executionGate?.status==="blocked";
   const steps = actions.map((action, i) => ({
     action:gateBlocked&&i===2?"Alle modellerte pasningsvinduer er stengt eller for sene":gateBlocked&&i===3?"Ingen kvalifisert utvei fra presset":action,
-    result: succeeded || i < (gateBlocked?2:failureStep) ? "available" : "blocked"
+    result: passSequence?.failedLeg===1?(i<1?"available":i===1?"blocked":"not_attempted"):
+      passSequence?.failedLeg===2?(i<2?"available":i===2?"blocked":"not_attempted"):
+      succeeded || i < (gateBlocked?2:failureStep) ? "available" : "blocked"
   }));
   const xgDeltaFor = attacking ? route.name === "third_man" ? 0.12 : 0.09 : 0;
   const xgDeltaAgainst = retained ? 0 : succeeded ? -0.02
@@ -1250,6 +1257,7 @@ function highPressBuildUp(session,rng,preview) {
         alternatives: meeting.alternatives,
         ...(meeting.spatialChoice?{spatialChoice:meeting.spatialChoice}:{}),
         ...(meeting.retainedRestart?{retainedRestart:meeting.retainedRestart}:{}),
+        ...(passSequence?{passSequence}:{}),
         ...(meeting.receiving ? {receiving:meeting.receiving} : {}),
         basis: "simulated_role_fit_and_documented_collective_cover_not_tracking"
       }} : {}),
