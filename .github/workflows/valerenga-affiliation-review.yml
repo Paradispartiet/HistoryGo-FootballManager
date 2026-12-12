@@ -4,6 +4,8 @@ on:
     paths:
       - scripts/preview-valerenga-existing-affiliations.mjs
       - scripts/preview-valerenga-new-identities.mjs
+      - scripts/preview-valerenga-strength-match-impact.mjs
+      - docs/research/valerenga-class-calibration-2026-12-12.json
       - docs/research/valerenga-new-identity-evidence-2026-12-12.json
       - docs/research/valerenga-existing-affiliation-evidence-2026-12-12.json
       - .github/workflows/valerenga-affiliation-review.yml
@@ -19,3 +21,4 @@ jobs:
           node-version: 22
       - run: node scripts/preview-valerenga-existing-affiliations.mjs
       - run: node scripts/preview-valerenga-new-identities.mjs
+      - run: node scripts/preview-valerenga-strength-match-impact.mjs
