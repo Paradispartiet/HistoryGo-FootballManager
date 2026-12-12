@@ -1,0 +1,21 @@
+name: Brann career level peer review
+on:
+  push:
+    branches: [research/brann-final-class-review-2026-12-12]
+    paths:
+      - 'scripts/review-brann-class-levels.mjs'
+      - '.github/workflows/brann-class-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/review-brann-class-levels.mjs
+      - run: git diff --exit-code

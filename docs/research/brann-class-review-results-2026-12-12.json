@@ -1,0 +1,977 @@
+{
+  "schema": "hgfm.brann.class-review-results.v1",
+  "sourceRun": 48961126702,
+  "sourceCommit": "0324c5d20087f3afca71fd7c013d1588cd96fc4d",
+  "publicationAllowed": false,
+  "approvedNumericRatings": 0,
+  "canonicalWrites": 0,
+  "attributeChecks": 2262,
+  "roleTrials": 228,
+  "corpusScenarios": [
+    {
+      "variant": "low",
+      "alteredExistingProfiles": 0,
+      "alteredExistingValues": 0,
+      "scaling": {
+        "low": -1.6,
+        "high": 15.90857142857143,
+        "sampled": 200738,
+        "classBand": {
+          "low": 77,
+          "high": 99
+        }
+      }
+    },
+    {
+      "variant": "high",
+      "alteredExistingProfiles": 0,
+      "alteredExistingValues": 0,
+      "scaling": {
+        "low": -1.6,
+        "high": 15.90857142857143,
+        "sampled": 200738,
+        "classBand": {
+          "low": 77,
+          "high": 99
+        }
+      }
+    }
+  ],
+  "reviewed": [
+    {
+      "id": "simen_vidtun_nilsen",
+      "currentClass": 81,
+      "interval": [
+        79,
+        82
+      ],
+      "roleCount": 2,
+      "unchangedRoleFitAcrossInterval": 0,
+      "roles": [
+        {
+          "role": "sweeperkeeper",
+          "peers": 6,
+          "median": 57,
+          "low": 55,
+          "current": 57,
+          "high": 57,
+          "peersAboveCurrent": 1,
+          "peersAboveHigh": 1
+        },
+        {
+          "role": "line_keeper",
+          "peers": 6,
+          "median": 55,
+          "low": 54,
+          "current": 54,
+          "high": 56,
+          "peersAboveCurrent": 4,
+          "peersAboveHigh": 2
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "tom_bramel",
+      "currentClass": 80,
+      "interval": [
+        77,
+        82
+      ],
+      "roleCount": 2,
+      "unchangedRoleFitAcrossInterval": 0,
+      "roles": [
+        {
+          "role": "sweeperkeeper",
+          "peers": 6,
+          "median": 57,
+          "low": 55,
+          "current": 57,
+          "high": 57,
+          "peersAboveCurrent": 1,
+          "peersAboveHigh": 1
+        },
+        {
+          "role": "line_keeper",
+          "peers": 6,
+          "median": 55,
+          "low": 54,
+          "current": 56,
+          "high": 56,
+          "peersAboveCurrent": 2,
+          "peersAboveHigh": 2
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "hakon_melas_hellesoy",
+      "currentClass": 78,
+      "interval": [
+        77,
+        78
+      ],
+      "roleCount": 2,
+      "unchangedRoleFitAcrossInterval": 1,
+      "roles": [
+        {
+          "role": "sweeperkeeper",
+          "peers": 6,
+          "median": 57,
+          "low": 53,
+          "current": 55,
+          "high": 55,
+          "peersAboveCurrent": 4,
+          "peersAboveHigh": 4
+        },
+        {
+          "role": "line_keeper",
+          "peers": 6,
+          "median": 55,
+          "low": 54,
+          "current": 54,
+          "high": 54,
+          "peersAboveCurrent": 4,
+          "peersAboveHigh": 4
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "nana_kwame_boakye",
+      "currentClass": 80,
+      "interval": [
+        77,
+        82
+      ],
+      "roleCount": 4,
+      "unchangedRoleFitAcrossInterval": 0,
+      "roles": [
+        {
+          "role": "ball_playing_centre_back",
+          "peers": 33,
+          "median": 54,
+          "low": 51,
+          "current": 53,
+          "high": 53,
+          "peersAboveCurrent": 22,
+          "peersAboveHigh": 22
+        },
+        {
+          "role": "libero",
+          "peers": 47,
+          "median": 56,
+          "low": 51,
+          "current": 53,
+          "high": 53,
+          "peersAboveCurrent": 36,
+          "peersAboveHigh": 36
+        },
+        {
+          "role": "duel_centre_back",
+          "peers": 33,
+          "median": 65,
+          "low": 63,
+          "current": 63,
+          "high": 67,
+          "peersAboveCurrent": 17,
+          "peersAboveHigh": 11
+        },
+        {
+          "role": "stopper",
+          "peers": 33,
+          "median": 65,
+          "low": 63,
+          "current": 63,
+          "high": 67,
+          "peersAboveCurrent": 17,
+          "peersAboveHigh": 11
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "jonas_torsvik",
+      "currentClass": 80,
+      "interval": [
+        77,
+        82
+      ],
+      "roleCount": 8,
+      "unchangedRoleFitAcrossInterval": 2,
+      "roles": [
+        {
+          "role": "deep_playmaker",
+          "peers": 41,
+          "median": 62,
+          "low": 57,
+          "current": 58,
+          "high": 58,
+          "peersAboveCurrent": 23,
+          "peersAboveHigh": 23
+        },
+        {
+          "role": "holding_midfielder",
+          "peers": 41,
+          "median": 62,
+          "low": 57,
+          "current": 57,
+          "high": 57,
+          "peersAboveCurrent": 33,
+          "peersAboveHigh": 33
+        },
+        {
+          "role": "box_to_box",
+          "peers": 26,
+          "median": 61,
+          "low": 54,
+          "current": 55,
+          "high": 55,
+          "peersAboveCurrent": 20,
+          "peersAboveHigh": 20
+        },
+        {
+          "role": "pressing_midfielder",
+          "peers": 50,
+          "median": 55,
+          "low": 55,
+          "current": 57,
+          "high": 57,
+          "peersAboveCurrent": 19,
+          "peersAboveHigh": 19
+        },
+        {
+          "role": "overlapping_fullback",
+          "peers": 17,
+          "median": 70,
+          "low": 60,
+          "current": 65,
+          "high": 65,
+          "peersAboveCurrent": 15,
+          "peersAboveHigh": 15
+        },
+        {
+          "role": "wingback",
+          "peers": 17,
+          "median": 70,
+          "low": 60,
+          "current": 65,
+          "high": 65,
+          "peersAboveCurrent": 15,
+          "peersAboveHigh": 15
+        },
+        {
+          "role": "inverted_fullback",
+          "peers": 17,
+          "median": 57,
+          "low": 55,
+          "current": 55,
+          "high": 55,
+          "peersAboveCurrent": 15,
+          "peersAboveHigh": 15
+        },
+        {
+          "role": "support_fullback",
+          "peers": 17,
+          "median": 62,
+          "low": 57,
+          "current": 58,
+          "high": 58,
+          "peersAboveCurrent": 14,
+          "peersAboveHigh": 14
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "neraysho_kasanwirjo",
+      "currentClass": 83,
+      "interval": [
+        79,
+        86
+      ],
+      "roleCount": 9,
+      "unchangedRoleFitAcrossInterval": 1,
+      "roles": [
+        {
+          "role": "deep_playmaker",
+          "peers": 41,
+          "median": 62,
+          "low": 43,
+          "current": 43,
+          "high": 45,
+          "peersAboveCurrent": 35,
+          "peersAboveHigh": 35
+        },
+        {
+          "role": "regista",
+          "peers": 34,
+          "median": 62.5,
+          "low": 43,
+          "current": 43,
+          "high": 45,
+          "peersAboveCurrent": 28,
+          "peersAboveHigh": 28
+        },
+        {
+          "role": "balancing_six",
+          "peers": 34,
+          "median": 68,
+          "low": 65,
+          "current": 70,
+          "high": 70,
+          "peersAboveCurrent": 8,
+          "peersAboveHigh": 8
+        },
+        {
+          "role": "holding_midfielder",
+          "peers": 41,
+          "median": 62,
+          "low": 62,
+          "current": 65,
+          "high": 67,
+          "peersAboveCurrent": 10,
+          "peersAboveHigh": 9
+        },
+        {
+          "role": "pressing_midfielder",
+          "peers": 50,
+          "median": 55,
+          "low": 48,
+          "current": 48,
+          "high": 48,
+          "peersAboveCurrent": 36,
+          "peersAboveHigh": 36
+        },
+        {
+          "role": "ball_playing_centre_back",
+          "peers": 33,
+          "median": 54,
+          "low": 53,
+          "current": 54,
+          "high": 56,
+          "peersAboveCurrent": 15,
+          "peersAboveHigh": 9
+        },
+        {
+          "role": "libero",
+          "peers": 47,
+          "median": 56,
+          "low": 53,
+          "current": 54,
+          "high": 56,
+          "peersAboveCurrent": 28,
+          "peersAboveHigh": 22
+        },
+        {
+          "role": "duel_centre_back",
+          "peers": 33,
+          "median": 65,
+          "low": 63,
+          "current": 68,
+          "high": 72,
+          "peersAboveCurrent": 6,
+          "peersAboveHigh": 2
+        },
+        {
+          "role": "stopper",
+          "peers": 33,
+          "median": 65,
+          "low": 63,
+          "current": 68,
+          "high": 72,
+          "peersAboveCurrent": 6,
+          "peersAboveHigh": 2
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "kjartan_mar_kjartansson",
+      "currentClass": 80,
+      "interval": [
+        77,
+        82
+      ],
+      "roleCount": 9,
+      "unchangedRoleFitAcrossInterval": 4,
+      "roles": [
+        {
+          "role": "free_creator",
+          "peers": 57,
+          "median": 55,
+          "low": 58,
+          "current": 58,
+          "high": 58,
+          "peersAboveCurrent": 22,
+          "peersAboveHigh": 22
+        },
+        {
+          "role": "classic_ten",
+          "peers": 26,
+          "median": 60,
+          "low": 58,
+          "current": 58,
+          "high": 58,
+          "peersAboveCurrent": 20,
+          "peersAboveHigh": 20
+        },
+        {
+          "role": "deep_playmaker",
+          "peers": 41,
+          "median": 62,
+          "low": 58,
+          "current": 58,
+          "high": 60,
+          "peersAboveCurrent": 23,
+          "peersAboveHigh": 22
+        },
+        {
+          "role": "regista",
+          "peers": 34,
+          "median": 62.5,
+          "low": 58,
+          "current": 58,
+          "high": 60,
+          "peersAboveCurrent": 18,
+          "peersAboveHigh": 18
+        },
+        {
+          "role": "balancing_six",
+          "peers": 34,
+          "median": 68,
+          "low": 60,
+          "current": 60,
+          "high": 60,
+          "peersAboveCurrent": 23,
+          "peersAboveHigh": 23
+        },
+        {
+          "role": "holding_midfielder",
+          "peers": 41,
+          "median": 62,
+          "low": 60,
+          "current": 60,
+          "high": 60,
+          "peersAboveCurrent": 25,
+          "peersAboveHigh": 25
+        },
+        {
+          "role": "box_to_box",
+          "peers": 26,
+          "median": 61,
+          "low": 55,
+          "current": 55,
+          "high": 56,
+          "peersAboveCurrent": 20,
+          "peersAboveHigh": 20
+        },
+        {
+          "role": "pressing_midfielder",
+          "peers": 50,
+          "median": 55,
+          "low": 55,
+          "current": 55,
+          "high": 57,
+          "peersAboveCurrent": 21,
+          "peersAboveHigh": 19
+        },
+        {
+          "role": "libero",
+          "peers": 47,
+          "median": 56,
+          "low": 59,
+          "current": 59,
+          "high": 60,
+          "peersAboveCurrent": 17,
+          "peersAboveHigh": 14
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "jacob_lungi_sorensen",
+      "currentClass": 83,
+      "interval": [
+        79,
+        86
+      ],
+      "roleCount": 6,
+      "unchangedRoleFitAcrossInterval": 0,
+      "roles": [
+        {
+          "role": "deep_playmaker",
+          "peers": 41,
+          "median": 62,
+          "low": 53,
+          "current": 57,
+          "high": 58,
+          "peersAboveCurrent": 23,
+          "peersAboveHigh": 23
+        },
+        {
+          "role": "regista",
+          "peers": 34,
+          "median": 62.5,
+          "low": 53,
+          "current": 57,
+          "high": 58,
+          "peersAboveCurrent": 18,
+          "peersAboveHigh": 18
+        },
+        {
+          "role": "balancing_six",
+          "peers": 34,
+          "median": 68,
+          "low": 65,
+          "current": 70,
+          "high": 70,
+          "peersAboveCurrent": 8,
+          "peersAboveHigh": 8
+        },
+        {
+          "role": "holding_midfielder",
+          "peers": 41,
+          "median": 62,
+          "low": 63,
+          "current": 67,
+          "high": 68,
+          "peersAboveCurrent": 9,
+          "peersAboveHigh": 9
+        },
+        {
+          "role": "pressing_midfielder",
+          "peers": 50,
+          "median": 55,
+          "low": 47,
+          "current": 47,
+          "high": 48,
+          "peersAboveCurrent": 36,
+          "peersAboveHigh": 36
+        },
+        {
+          "role": "libero",
+          "peers": 47,
+          "median": 56,
+          "low": 56,
+          "current": 60,
+          "high": 61,
+          "peersAboveCurrent": 14,
+          "peersAboveHigh": 6
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "eggert_aron_gudmundsson",
+      "currentClass": 80,
+      "interval": [
+        77,
+        82
+      ],
+      "roleCount": 4,
+      "unchangedRoleFitAcrossInterval": 1,
+      "roles": [
+        {
+          "role": "deep_playmaker",
+          "peers": 41,
+          "median": 62,
+          "low": 57,
+          "current": 58,
+          "high": 58,
+          "peersAboveCurrent": 23,
+          "peersAboveHigh": 23
+        },
+        {
+          "role": "holding_midfielder",
+          "peers": 41,
+          "median": 62,
+          "low": 53,
+          "current": 53,
+          "high": 53,
+          "peersAboveCurrent": 37,
+          "peersAboveHigh": 37
+        },
+        {
+          "role": "box_to_box",
+          "peers": 26,
+          "median": 61,
+          "low": 54,
+          "current": 55,
+          "high": 55,
+          "peersAboveCurrent": 20,
+          "peersAboveHigh": 20
+        },
+        {
+          "role": "pressing_midfielder",
+          "peers": 50,
+          "median": 55,
+          "low": 55,
+          "current": 57,
+          "high": 57,
+          "peersAboveCurrent": 19,
+          "peersAboveHigh": 19
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "niklas_jensen_wassberg",
+      "currentClass": 81,
+      "interval": [
+        79,
+        82
+      ],
+      "roleCount": 10,
+      "unchangedRoleFitAcrossInterval": 9,
+      "roles": [
+        {
+          "role": "wide_dribbler",
+          "peers": 25,
+          "median": 60,
+          "low": 63,
+          "current": 63,
+          "high": 63,
+          "peersAboveCurrent": 11,
+          "peersAboveHigh": 11
+        },
+        {
+          "role": "inverted_winger",
+          "peers": 25,
+          "median": 60,
+          "low": 60,
+          "current": 60,
+          "high": 60,
+          "peersAboveCurrent": 12,
+          "peersAboveHigh": 12
+        },
+        {
+          "role": "free_creator",
+          "peers": 57,
+          "median": 55,
+          "low": 57,
+          "current": 57,
+          "high": 57,
+          "peersAboveCurrent": 25,
+          "peersAboveHigh": 25
+        },
+        {
+          "role": "deep_playmaker",
+          "peers": 41,
+          "median": 62,
+          "low": 60,
+          "current": 60,
+          "high": 60,
+          "peersAboveCurrent": 22,
+          "peersAboveHigh": 22
+        },
+        {
+          "role": "regista",
+          "peers": 34,
+          "median": 62.5,
+          "low": 60,
+          "current": 60,
+          "high": 60,
+          "peersAboveCurrent": 18,
+          "peersAboveHigh": 18
+        },
+        {
+          "role": "balancing_six",
+          "peers": 34,
+          "median": 68,
+          "low": 57,
+          "current": 57,
+          "high": 57,
+          "peersAboveCurrent": 23,
+          "peersAboveHigh": 23
+        },
+        {
+          "role": "holding_midfielder",
+          "peers": 41,
+          "median": 62,
+          "low": 58,
+          "current": 58,
+          "high": 58,
+          "peersAboveCurrent": 26,
+          "peersAboveHigh": 26
+        },
+        {
+          "role": "box_to_box",
+          "peers": 26,
+          "median": 61,
+          "low": 57,
+          "current": 57,
+          "high": 57,
+          "peersAboveCurrent": 17,
+          "peersAboveHigh": 17
+        },
+        {
+          "role": "pressing_midfielder",
+          "peers": 50,
+          "median": 55,
+          "low": 58,
+          "current": 58,
+          "high": 58,
+          "peersAboveCurrent": 18,
+          "peersAboveHigh": 18
+        },
+        {
+          "role": "libero",
+          "peers": 47,
+          "median": 56,
+          "low": 57,
+          "current": 59,
+          "high": 59,
+          "peersAboveCurrent": 17,
+          "peersAboveHigh": 17
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "kristall_mani_ingason",
+      "currentClass": 83,
+      "interval": [
+        79,
+        86
+      ],
+      "roleCount": 7,
+      "unchangedRoleFitAcrossInterval": 0,
+      "roles": [
+        {
+          "role": "wide_dribbler",
+          "peers": 25,
+          "median": 60,
+          "low": 63,
+          "current": 66,
+          "high": 66,
+          "peersAboveCurrent": 9,
+          "peersAboveHigh": 9
+        },
+        {
+          "role": "inverted_winger",
+          "peers": 25,
+          "median": 60,
+          "low": 60,
+          "current": 63,
+          "high": 63,
+          "peersAboveCurrent": 10,
+          "peersAboveHigh": 10
+        },
+        {
+          "role": "free_creator",
+          "peers": 57,
+          "median": 55,
+          "low": 57,
+          "current": 60,
+          "high": 60,
+          "peersAboveCurrent": 10,
+          "peersAboveHigh": 10
+        },
+        {
+          "role": "deep_playmaker",
+          "peers": 41,
+          "median": 62,
+          "low": 58,
+          "current": 62,
+          "high": 62,
+          "peersAboveCurrent": 20,
+          "peersAboveHigh": 20
+        },
+        {
+          "role": "holding_midfielder",
+          "peers": 41,
+          "median": 62,
+          "low": 55,
+          "current": 55,
+          "high": 57,
+          "peersAboveCurrent": 36,
+          "peersAboveHigh": 33
+        },
+        {
+          "role": "box_to_box",
+          "peers": 26,
+          "median": 61,
+          "low": 57,
+          "current": 59,
+          "high": 60,
+          "peersAboveCurrent": 17,
+          "peersAboveHigh": 17
+        },
+        {
+          "role": "pressing_midfielder",
+          "peers": 50,
+          "median": 55,
+          "low": 58,
+          "current": 60,
+          "high": 62,
+          "peersAboveCurrent": 17,
+          "peersAboveHigh": 9
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "saevar_atli_magnusson",
+      "currentClass": 83,
+      "interval": [
+        79,
+        86
+      ],
+      "roleCount": 10,
+      "unchangedRoleFitAcrossInterval": 0,
+      "roles": [
+        {
+          "role": "wide_dribbler",
+          "peers": 25,
+          "median": 60,
+          "low": 63,
+          "current": 66,
+          "high": 66,
+          "peersAboveCurrent": 9,
+          "peersAboveHigh": 9
+        },
+        {
+          "role": "inverted_winger",
+          "peers": 25,
+          "median": 60,
+          "low": 60,
+          "current": 63,
+          "high": 63,
+          "peersAboveCurrent": 10,
+          "peersAboveHigh": 10
+        },
+        {
+          "role": "linking_striker",
+          "peers": 28,
+          "median": 58,
+          "low": 58,
+          "current": 62,
+          "high": 62,
+          "peersAboveCurrent": 4,
+          "peersAboveHigh": 4
+        },
+        {
+          "role": "false_nine",
+          "peers": 28,
+          "median": 51.5,
+          "low": 53,
+          "current": 55,
+          "high": 55,
+          "peersAboveCurrent": 13,
+          "peersAboveHigh": 13
+        },
+        {
+          "role": "channel_runner",
+          "peers": 28,
+          "median": 64,
+          "low": 65,
+          "current": 70,
+          "high": 72,
+          "peersAboveCurrent": 1,
+          "peersAboveHigh": 1
+        },
+        {
+          "role": "pressing_forward",
+          "peers": 28,
+          "median": 57,
+          "low": 60,
+          "current": 63,
+          "high": 65,
+          "peersAboveCurrent": 3,
+          "peersAboveHigh": 0
+        },
+        {
+          "role": "advanced_forward",
+          "peers": 28,
+          "median": 62,
+          "low": 63,
+          "current": 66,
+          "high": 69,
+          "peersAboveCurrent": 3,
+          "peersAboveHigh": 1
+        },
+        {
+          "role": "target_striker",
+          "peers": 28,
+          "median": 50.5,
+          "low": 54,
+          "current": 56,
+          "high": 59,
+          "peersAboveCurrent": 7,
+          "peersAboveHigh": 4
+        },
+        {
+          "role": "box_striker",
+          "peers": 28,
+          "median": 57,
+          "low": 57,
+          "current": 60,
+          "high": 64,
+          "peersAboveCurrent": 9,
+          "peersAboveHigh": 2
+        },
+        {
+          "role": "free_creator",
+          "peers": 57,
+          "median": 55,
+          "low": 53,
+          "current": 55,
+          "high": 55,
+          "peersAboveCurrent": 28,
+          "peersAboveHigh": 28
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    },
+    {
+      "id": "chinedu_cyprain_ononogbo",
+      "currentClass": 78,
+      "interval": [
+        77,
+        78
+      ],
+      "roleCount": 3,
+      "unchangedRoleFitAcrossInterval": 3,
+      "roles": [
+        {
+          "role": "wide_dribbler",
+          "peers": 25,
+          "median": 60,
+          "low": 59,
+          "current": 59,
+          "high": 59,
+          "peersAboveCurrent": 14,
+          "peersAboveHigh": 14
+        },
+        {
+          "role": "inverted_winger",
+          "peers": 25,
+          "median": 60,
+          "low": 57,
+          "current": 57,
+          "high": 57,
+          "peersAboveCurrent": 14,
+          "peersAboveHigh": 14
+        },
+        {
+          "role": "free_creator",
+          "peers": 57,
+          "median": 55,
+          "low": 52,
+          "current": 52,
+          "high": 52,
+          "peersAboveCurrent": 39,
+          "peersAboveHigh": 39
+        }
+      ],
+      "decision": "retain_provisional_midpoint_pending_independent_career_evidence"
+    }
+  ],
+  "reviewNotes": [
+    "The comparison uses model-derived role requirements, not independent observations of ability. A high score is not proof of a high career level.",
+    "Magnusson reaches a pressing-forward score of 65 at 86, above all 28 compatible peers; do not raise level based on this simulation alone.",
+    "Kasanwirjo at 83 is more suited to defensive role demands than regista demands. Role-specific strengths should not be replaced by uniform class increases.",
+    "Keep reserve and senior registration distinctions explicit. No numeric approval; retain provisional midpoint in preview only."
+  ]
+}

@@ -1,0 +1,22 @@
+name: Brann season evidence impact
+on:
+  push:
+    branches: [research/brann-season-evidence-2026-12-12]
+    paths:
+      - 'scripts/preview-brann-season-evidence-impact.mjs'
+      - 'docs/research/brann-season-evidence-2026-12-12.json'
+      - '.github/workflows/brann-season-evidence-impact.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/preview-brann-season-evidence-impact.mjs
+      - run: git diff --exit-code

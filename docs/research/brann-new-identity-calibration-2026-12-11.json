@@ -1,0 +1,774 @@
+{
+  "schema": "hgfm.brann.new-identity-calibration-research.v1",
+  "reviewedOn": "2026-12-11",
+  "scope": "13 missing identities; official club profile snapshots not necessarily final season totals; intervals are provisional gameplay hypotheses derived from exposure, not sourced ability ratings. 77 lower bound keeps existing class band in sensitivity trials but does not guarantee unchanged percentile calibration. No production import or approved ratings. Ononogbo name variant Chiprain in NFF should be reconciled before canonical import. Role evidence reviewed on 2026-12-12; supported codes may be inferred from explicit formation order, not preferred roles. Registration and ratings remain unapproved.",
+  "records": [
+    {
+      "id": "simen_vidtun_nilsen",
+      "name": "Simen Vidtun Nilsen",
+      "number": 12,
+      "positions": {
+        "supported": [
+          "GK"
+        ],
+        "conditional": []
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 14,
+        "minutes": 1260,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "senior_regular_exposure",
+      "experienceNote": "2026 top flight, 14 starts; cup and European appearances.",
+      "provisionalClassInterval": [
+        79,
+        82
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "command_of_area",
+        "distribution"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/simen-vidtun-nilsen",
+        "https://www.brann.no/nyheter/ny-keeper-klar-for-brann-",
+        "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
+        "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-Troms%C3%B8"
+      ]
+    },
+    {
+      "id": "tom_bramel",
+      "name": "Tom Bramel",
+      "number": null,
+      "positions": {
+        "supported": [
+          "GK"
+        ],
+        "conditional": []
+      },
+      "rosterStatus": "registration_unresolved",
+      "league2026": {
+        "club": "brann",
+        "appearances": 0,
+        "minutes": 0,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "senior_second_tier_experience",
+      "experienceNote": "2024/25 Vitesse: 27 second-tier appearances, 2395 minutes; one Brann cup appearance 2025/26. 2026 registration unresolved.",
+      "provisionalClassInterval": [
+        77,
+        82
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "shot_stopping",
+        "distribution"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/tom-bramel",
+        "https://www.brann.no/nyheter/nederlandsk-keeper-klar-for-brann"
+      ],
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [
+            "GK"
+          ],
+          "conditional": []
+        },
+        "summary": "Official profile records 90 cup minutes for Brann and 360 minutes for Brann 2 in 2025. Historical affiliation confirmed; 2026 registration unresolved.",
+        "sources": [
+          "https://www.brann.no/lag/tom-bramel"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    },
+    {
+      "id": "hakon_melas_hellesoy",
+      "name": "Håkon Hellesøy",
+      "number": 36,
+      "positions": {
+        "supported": [
+          "GK"
+        ],
+        "conditional": []
+      },
+      "rosterStatus": "reserve_development",
+      "league2026": {
+        "club": "brann",
+        "appearances": 0,
+        "minutes": 0,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "reserve_development",
+      "experienceNote": "Brann 2: 18 matches, 1620 minutes; no senior league minutes.",
+      "provisionalClassInterval": [
+        77,
+        78
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/hakon-melas-hellesoy"
+      ],
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [
+            "GK"
+          ],
+          "conditional": []
+        },
+        "summary": "Club snapshot records 18 starts and 1620 minutes for Brann 2 in 2026, plus senior bench appearances.",
+        "sources": [
+          "https://www.brann.no/lag/hakon-melas-hellesoy"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    },
+    {
+      "id": "nana_kwame_boakye",
+      "name": "Nana Boakye",
+      "number": 4,
+      "positions": {
+        "supported": [
+          "CB"
+        ],
+        "conditional": []
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 2,
+        "minutes": 135,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "limited_recent_top_flight",
+      "experienceNote": "2025 Brann: 6 league games, 284 minutes; European competition with Sheriff and Brann.",
+      "provisionalClassInterval": [
+        77,
+        82
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "pace",
+        "strength",
+        "duels"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/nana-boakye",
+        "https://www.brann.no/nyheter/na-er-overgangen-bekreftet"
+      ]
+    },
+    {
+      "id": "jonas_torsvik",
+      "name": "Jonas Torsvik",
+      "number": 15,
+      "positions": {
+        "supported": [
+          "LB",
+          "CM"
+        ],
+        "conditional": [
+          "RB"
+        ]
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 11,
+        "minutes": 386,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "limited_recent_top_flight",
+      "experienceNote": "Five league starts; European appearances; academy assessment predates senior season.",
+      "provisionalClassInterval": [
+        77,
+        82
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "work_rate",
+        "game_reading",
+        "composure"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/jonas-tviberg-torsvik",
+        "https://www.brann.no/nyheter/har-skrevet-ny-kontrakt-ut-2029",
+        "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
+        "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-kbk-2026h",
+        "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+        "https://www.brann.no/nyheter/se-scoringene-som-sikret-tre-poeng-mot-kfum",
+        "https://www.brann.no/nyheter/tv-se-scoringene-som-senket-molde-pa-stadion"
+      ],
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [
+            "LB"
+          ],
+          "conditional": []
+        },
+        "summary": "Left back against KBK, midfield against KFUM; right-back interpretation against Molde remains conditional.",
+        "sources": [
+          "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+          "https://www.brann.no/nyheter/se-scoringene-som-sikret-tre-poeng-mot-kfum",
+          "https://www.brann.no/nyheter/tv-se-scoringene-som-senket-molde-pa-stadion"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    },
+    {
+      "id": "neraysho_kasanwirjo",
+      "name": "Neraysho Kasanwirjo",
+      "number": 21,
+      "positions": {
+        "supported": [
+          "CB"
+        ],
+        "conditional": [
+          "DM"
+        ]
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 8,
+        "minutes": 591,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "prior_foreign_top_flight",
+      "experienceNote": "Fortuna Sittard 2025/26: 16 Eredivisie matches, 1319 minutes; Rangers 2024/25: 9 league matches.",
+      "provisionalClassInterval": [
+        79,
+        86
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "strength",
+        "work_rate"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/neraysho-kasanwirjo",
+        "https://www.brann.no/nyheter/nederlandsk-forsvarsspiller-klar-for-brann",
+        "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
+        "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+        "https://www.brann.no/nyheter/tap-i-aretes-siste-bortekamp-i-eliteserien",
+        "https://www.brann.no/nyheter/snudde-til-seier-mot-bodo-glimt-pa-stadion"
+      ],
+      "sourceReview20261212": {
+        "reviewedOn": "2026-12-12",
+        "summary": "Club roster classifies him as defender. Starting lineup vs Braga places him between Cornic and Dragsnes in listed order, consistent with central defense but not a formation proof. DM-only supported code requires review; no automatic promotion of CB to confirmed code.",
+        "supportedPositionFamilies": [
+          "defense"
+        ],
+        "supportedExactPositionCodes": [],
+        "conditionalPositionCodes": [
+          "CB",
+          "DM"
+        ],
+        "sources": [
+          "https://www.brann.no/lag",
+          "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga"
+        ],
+        "approvedNumericRatings": 0,
+        "publicationAllowed": false
+      },
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [
+            "DM"
+          ],
+          "conditional": [
+            "CB"
+          ]
+        },
+        "summary": "Ordered 4-3-3 lineups versus KBK 29 Nov, Sarpsborg 6 Dec and Glimt 20 Sep show central defense; DM remains hypothetical.",
+        "sources": [
+          "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+          "https://www.brann.no/nyheter/tap-i-aretes-siste-bortekamp-i-eliteserien",
+          "https://www.brann.no/nyheter/snudde-til-seier-mot-bodo-glimt-pa-stadion"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    },
+    {
+      "id": "kjartan_mar_kjartansson",
+      "name": "Kjartan Már Kjartansson",
+      "number": 7,
+      "positions": {
+        "supported": [],
+        "conditional": [
+          "CM",
+          "DM"
+        ]
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 3,
+        "minutes": 24,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "prior_foreign_top_flight",
+      "experienceNote": "Aberdeen 2025/26: 8 league games, 263 minutes; Stjarnan 2024: 17 games, 1185 minutes.",
+      "provisionalClassInterval": [
+        77,
+        82
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "duels"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/kjartan-mar-kjartansson",
+        "https://www.brann.no/nyheter/islandsk-midtbanespiller-klar-for-brann"
+      ],
+      "sourceReview20261212": {
+        "reviewedOn": "2026-12-12",
+        "summary": "Club profile and U21 national-team report confirm midfield family; neither fixes DM versus CM. Club match report 2026-12-10 lists him unavailable through injury, not a departure.",
+        "supportedPositionFamilies": [
+          "midfield"
+        ],
+        "supportedExactPositionCodes": [],
+        "conditionalPositionCodes": [
+          "CM",
+          "DM"
+        ],
+        "sources": [
+          "https://www.brann.no/lag",
+          "https://www.brann.no/lag/kjartan-mar-kjartansson",
+          "https://www.brann.no/nyheter/landslagsoppsummering-slik-gikk-det-for-brann-spillerne-pa-landslag",
+          "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga"
+        ],
+        "approvedNumericRatings": 0,
+        "publicationAllowed": false
+      },
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [],
+          "conditional": [
+            "CM",
+            "DM"
+          ]
+        },
+        "summary": "Signing confirms several midfield roles and self-described physical duels and quick simple passing; exact role unresolved.",
+        "sources": [
+          "https://www.brann.no/nyheter/islandsk-midtbanespiller-klar-for-brann",
+          "https://www.brann.no/lag/kjartan-mar-kjartansson"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    },
+    {
+      "id": "jacob_lungi_sorensen",
+      "name": "Jacob Lungi Sørensen",
+      "number": 18,
+      "positions": {
+        "supported": [
+          "DM"
+        ],
+        "conditional": [
+          "CM",
+          "CB"
+        ]
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 20,
+        "minutes": 1591,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "senior_regular_exposure",
+      "experienceNote": "17 league starts; European and cup participation. No automatic level from league reputation.",
+      "provisionalClassInterval": [
+        79,
+        86
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "tempo_control"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/jacob-lungi-sorensen",
+        "https://www.brann.no/nyheter/ny-danske-pa-plass",
+        "https://www.brann.no/nyheter/tap-mot-lillestrom"
+      ]
+    },
+    {
+      "id": "eggert_aron_gudmundsson",
+      "name": "Eggert Aron Gudmundsson",
+      "number": 19,
+      "positions": {
+        "supported": [
+          "CM"
+        ],
+        "conditional": [
+          "AM"
+        ]
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 9,
+        "minutes": 565,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "senior_rotation_exposure",
+      "experienceNote": "Eight league starts in source snapshot; European appearances.",
+      "provisionalClassInterval": [
+        77,
+        82
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "aggression"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/eggert-aron-gudmundsson",
+        "https://www.brann.no/nyheter/bekreftet-islending-klar-for-brann",
+        "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+        "https://www.brann.no/nyheter/snudde-til-seier-mot-bodo-glimt-pa-stadion",
+        "https://www.brann.no/nyheter/tap-i-aretes-siste-bortekamp-i-eliteserien"
+      ],
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [
+            "AM"
+          ],
+          "conditional": [
+            "CM"
+          ]
+        },
+        "summary": "Listed in three-man midfield versus Glimt and Sarpsborg; exact AM role remains conditional.",
+        "sources": [
+          "https://www.brann.no/nyheter/snudde-til-seier-mot-bodo-glimt-pa-stadion",
+          "https://www.brann.no/nyheter/tap-i-aretes-siste-bortekamp-i-eliteserien"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    },
+    {
+      "id": "niklas_jensen_wassberg",
+      "name": "Niklas Wassberg",
+      "number": 25,
+      "positions": {
+        "supported": [
+          "CM",
+          "RW"
+        ],
+        "conditional": []
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 18,
+        "minutes": 954,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "senior_rotation_exposure",
+      "experienceNote": "11 league starts in source snapshot; U21 and European participation.",
+      "provisionalClassInterval": [
+        79,
+        82
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "stamina"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/niklas-jensen-wassberg",
+        "https://www.brann.no/nyheter/niklas-16-har-signert-ny-kontrakt--tas-opp-pa-a-laget",
+        "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
+        "https://www.brann.no/nyheter/tap-mot-lillestrom",
+        "https://www.brann.no/nyheter/tap-i-aretes-siste-bortekamp-i-eliteserien",
+        "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+        "https://www.brann.no/nyheter/snudde-til-seier-og-tok-tidenes-forste-seier-i-conference-league"
+      ],
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [
+            "CM"
+          ],
+          "conditional": []
+        },
+        "summary": "Midfield against Sarpsborg and KBK; right-sided attack against Lincoln Red Imps.",
+        "sources": [
+          "https://www.brann.no/nyheter/tap-i-aretes-siste-bortekamp-i-eliteserien",
+          "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+          "https://www.brann.no/nyheter/snudde-til-seier-og-tok-tidenes-forste-seier-i-conference-league"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    },
+    {
+      "id": "kristall_mani_ingason",
+      "name": "Kristall Ingason",
+      "number": 10,
+      "positions": {
+        "supported": [
+          "CM",
+          "RW"
+        ],
+        "conditional": []
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 24,
+        "minutes": 1669,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "senior_regular_exposure",
+      "experienceNote": "19 league starts, 10 goals and 3 assists in source snapshot; previous Danish top-flight matches.",
+      "provisionalClassInterval": [
+        79,
+        86
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "chance_creation"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/kristall-ingason",
+        "https://www.brann.no/nyheter/ny-islending-har-signert-for-brann",
+        "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
+        "https://www.brann.no/nyheter/tap-mot-lillestrom",
+        "https://www.brann.no/nyheter/tap-i-aretes-siste-bortekamp-i-eliteserien",
+        "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+        "https://www.brann.no/nyheter/tv-se-scoringene-som-senket-molde-pa-stadion"
+      ],
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [
+            "CM"
+          ],
+          "conditional": [
+            "RW"
+          ]
+        },
+        "summary": "Midfield against Sarpsborg and KBK; right-sided attack against Molde.",
+        "sources": [
+          "https://www.brann.no/nyheter/tap-i-aretes-siste-bortekamp-i-eliteserien",
+          "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+          "https://www.brann.no/nyheter/tv-se-scoringene-som-senket-molde-pa-stadion"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    },
+    {
+      "id": "saevar_atli_magnusson",
+      "name": "Sævar Atli Magnússon",
+      "number": 22,
+      "positions": {
+        "supported": [
+          "ST",
+          "RW"
+        ],
+        "conditional": [
+          "CM",
+          "LW",
+          "LB",
+          "RB"
+        ]
+      },
+      "rosterStatus": "club_listed",
+      "league2026": {
+        "club": "brann",
+        "appearances": 11,
+        "minutes": 516,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "prior_foreign_top_flight",
+      "experienceNote": "2024/25 Lyngby: 31 games, 2551 minutes; Iceland senior national-team appearances.",
+      "provisionalClassInterval": [
+        79,
+        86
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/lag/saevar-atli-magnusson",
+        "https://www.brann.no/nyheter/ny-islending-klar-for-brann",
+        "https://www.brann.no/nyheter/tap-mot-lillestrom",
+        "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-kbk-2026h",
+        "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+        "https://www.brann.no/nyheter/snudde-til-seier-og-tok-tidenes-forste-seier-i-conference-league",
+        "https://www.brann.no/nyheter/snudde-til-seier-mot-bodo-glimt-pa-stadion",
+        "https://www.brann.no/nyheter/se-scoringene-som-sikret-tre-poeng-mot-kfum"
+      ],
+      "sourceReview20261212": {
+        "reviewedOn": "2026-12-12",
+        "summary": "Club classifies him as attacker; at signing he described most Lyngby experience in midfield with wing and fullback experience, no specified side. Replaced Noah Holm in starting lineup vs KBK 2026-11-29, supporting striker-role hypothesis; listed on bench vs Braga 2026-12-10.",
+        "supportedPositionFamilies": [
+          "midfield",
+          "wing",
+          "fullback",
+          "attack"
+        ],
+        "supportedExactPositionCodes": [],
+        "conditionalPositionCodes": [
+          "CM",
+          "ST",
+          "RW",
+          "LW",
+          "LB",
+          "RB"
+        ],
+        "sources": [
+          "https://www.brann.no/lag",
+          "https://www.brann.no/nyheter/ny-islending-klar-for-brann",
+          "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-kbk-2026h",
+          "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga"
+        ],
+        "approvedNumericRatings": 0,
+        "publicationAllowed": false
+      },
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [],
+          "conditional": [
+            "CM",
+            "ST",
+            "RW",
+            "LW",
+            "LB",
+            "RB"
+          ]
+        },
+        "summary": "Central attacker against KBK and Lincoln Red Imps, right-sided attacker against Glimt. Other positions remain conditional.",
+        "sources": [
+          "https://www.brann.no/nyheter/seier-pa-stadion-kbk",
+          "https://www.brann.no/nyheter/snudde-til-seier-og-tok-tidenes-forste-seier-i-conference-league",
+          "https://www.brann.no/nyheter/snudde-til-seier-mot-bodo-glimt-pa-stadion",
+          "https://www.brann.no/nyheter/se-scoringene-som-sikret-tre-poeng-mot-kfum"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    },
+    {
+      "id": "chinedu_cyprain_ononogbo",
+      "name": "Chinedu Cyprain Ononogbo",
+      "number": 30,
+      "positions": {
+        "supported": [],
+        "conditional": [
+          "LW",
+          "RW"
+        ]
+      },
+      "rosterStatus": "senior_contract_match_status_unresolved",
+      "league2026": {
+        "club": "brann",
+        "appearances": null,
+        "minutes": null,
+        "snapshotNotFinal": true
+      },
+      "experienceCategory": "reserve_development_senior_contract",
+      "experienceNote": "Brann A contract confirmed, reserve appearances in NFF match records. Senior league total not verified; do not encode zero.",
+      "provisionalClassInterval": [
+        77,
+        78
+      ],
+      "classHeight": null,
+      "classSource": "utledet",
+      "candidateStrengths": [
+        "pace"
+      ],
+      "approvedNumericRatings": 0,
+      "publicationAllowed": false,
+      "sources": [
+        "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8992050",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8992013",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=8992020"
+      ],
+      "sourceReview20261212": {
+        "reviewedOn": "2026-12-12",
+        "summary": "Club confirms senior contract through 2029 and describes pace and wing role, without preferred flank. NFF reserve team statistics use Chiprain spelling; club uses Cyprain. Treat as alias candidate pending identity verification; no assumed zero senior minutes.",
+        "supportedPositionFamilies": [
+          "wing"
+        ],
+        "supportedExactPositionCodes": [],
+        "conditionalPositionCodes": [
+          "LW",
+          "RW"
+        ],
+        "aliasCandidates": [
+          "Chinedu Chiprain Ononogbo"
+        ],
+        "sources": [
+          "https://www.brann.no/lag",
+          "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt",
+          "https://www.fotball.no/fotballdata/lag/kamper/?fiksId=345"
+        ],
+        "approvedNumericRatings": 0,
+        "publicationAllowed": false
+      },
+      "matchEvidence20261212": {
+        "reviewedOn": "2026-12-12",
+        "previousPositions": {
+          "supported": [],
+          "conditional": [
+            "LW",
+            "RW"
+          ]
+        },
+        "summary": "Club confirms winger contract; NFF Brann 2–Os lists Chiprain spelling. Alias likely, exact flank and federation identity link unresolved.",
+        "sources": [
+          "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt",
+          "https://www.fotball.no/fotballdata/kamp/?fiksId=8992050"
+        ],
+        "positionInference": "formation order or club profile; not preferred role or approved numerical rating"
+      }
+    }
+  ]
+}

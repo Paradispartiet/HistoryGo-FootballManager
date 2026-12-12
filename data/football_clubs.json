@@ -118,9 +118,9 @@
       "strength": 79,
       "form": 52,
       "homePlaceId": "brann_stadion",
-      "playerPoolSize": 75,
+      "playerPoolSize": 99,
       "playerPoolStatus": "ready",
-      "playablePlayerPoolSize": 75
+      "playablePlayerPoolSize": 99
     },
     {
       "id": "molde",

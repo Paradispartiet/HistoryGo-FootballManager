@@ -290,10 +290,18 @@ function poolSummary(player, clubId) {
     usageWarning: player.warningWhenMisused || "",
     clubRelation: affiliation?.relation || "played_for",
     clubStatus: status,
-    clubStatusLabel: CLUB_STATUS_LABEL[status] || "",
+    clubStatusLabel: affiliation?.relation === "contracted_to" ? "Kontraktstilknytning" : CLUB_STATUS_LABEL[status] || "",
   clubStatusSource: affiliation?.source || "utledet",
   simulationReady: isSimulationReadyPlayer(player)
   };
+}
+
+// Keep legacy names unchanged; explicitly distinguish contract affiliation in the
+// takeover summary. A contract does not establish senior match participation.
+export function describeClubHeritageNames(heritage = []) {
+  return heritage.map(entry => entry.clubRelation === "contracted_to"
+    ? `${entry.name} (kontraktstilknytning; seniorkamp ikke bekreftet)`
+    : entry.name).join(", ");
 }
 
 function asIdSet(value) {

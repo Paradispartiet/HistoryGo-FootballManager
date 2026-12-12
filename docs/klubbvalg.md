@@ -196,7 +196,7 @@ En kildeverifisert krysskobling trenger derfor ikke å få et nytt `sourcePlaceI
 | Arendal Fotball | Norac stadion | 77 |
 | Levanger | Levanger stadion | 76 |
 | Åsane | Myrdal | 76 |
-| Brann | Brann Stadion | 75 |
+| Brann | Brann Stadion | 99 |
 | Sogndal | Fosshaugane Campus | 75 |
 | Stabæk | Nadderud | 75 |
 | Jerv | Levermyr | 72 |

@@ -26439,6 +26439,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "rosenborg",
           "relation": "played_for",
           "status": "squad_profile",
@@ -40749,6 +40755,12 @@
       },
       "eraSource": "utledet",
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "tromso",
           "relation": "played_for",
@@ -80459,6 +80471,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "brann",
+          "relation": "contracted_to",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "haugesund",
           "relation": "played_for",
           "status": "elite_career",
@@ -89797,6 +89815,12 @@
           "source": "belagt"
         },
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "kongsvinger",
           "relation": "played_for",
           "status": "elite_career",
@@ -97101,6 +97125,12 @@
         "haugesund_stadion": "belagt"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "haugesund",
           "relation": "played_for",
@@ -106725,6 +106755,12 @@
         "mellos_stadion": "utledet"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "moss",
           "relation": "played_for",
@@ -120103,6 +120139,12 @@
           "source": "utledet"
         },
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "hamkam",
           "relation": "played_for",
           "status": "club_profile",
@@ -121780,6 +121822,12 @@
         "sarpsborg_stadion": "belagt"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "sarpsborg08",
           "relation": "played_for",
@@ -136516,6 +136564,12 @@
         "jessheim_stadion": "belagt"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "strommen",
           "relation": "played_for",
@@ -164149,6 +164203,12 @@
       },
       "clubAffiliations": [
         {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "kjelsas",
           "relation": "played_for",
           "status": "elite_career",
@@ -173252,6 +173312,12 @@
         "grorud_idrettspark": "belagt"
       },
       "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "grorud",
           "relation": "played_for",
@@ -203580,6 +203646,470 @@
           "clubId": "sotra",
           "relation": "played_for",
           "status": "club_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "simen_vidtun_nilsen",
+      "name": "Simen Vidtun Nilsen",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 81,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "GK"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "command_of_area",
+        "distribution"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "tom_bramel",
+      "name": "Tom Bramel",
+      "nationality": "Nederland",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 80,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "GK"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "shot_stopping",
+        "distribution"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "hakon_melas_hellesoy",
+      "name": "Håkon Hellesøy",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 78,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "GK"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "academy",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "nana_kwame_boakye",
+      "name": "Nana Boakye",
+      "nationality": "Ghana",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 80,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "jonas_torsvik",
+      "name": "Jonas Torsvik",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 80,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "LB",
+        "CM"
+      ],
+      "usablePositions": [
+        "RB"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "neraysho_kasanwirjo",
+      "name": "Neraysho Kasanwirjo",
+      "nationality": "Nederland",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 83,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CB"
+      ],
+      "usablePositions": [
+        "DM"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "strength",
+        "work_rate"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "kjartan_mar_kjartansson",
+      "name": "Kjartan Már Kjartansson",
+      "nationality": "Island",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 80,
+      "classSource": "utledet",
+      "naturalPositions": [],
+      "usablePositions": [
+        "DM",
+        "CM",
+        "AM"
+      ],
+      "positionSource": "gruppe",
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "duels"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "jacob_lungi_sorensen",
+      "name": "Jacob Lungi Sørensen",
+      "nationality": "Danmark",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 83,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "DM"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "tempo_control"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "eggert_aron_gudmundsson",
+      "name": "Eggert Aron Gudmundsson",
+      "nationality": "Island",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 80,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CM"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "aggression"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "niklas_jensen_wassberg",
+      "name": "Niklas Wassberg",
+      "nationality": "Norge",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 81,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CM",
+        "RW"
+      ],
+      "usablePositions": [
+        "DM"
+      ],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "kristall_mani_ingason",
+      "name": "Kristall Ingason",
+      "nationality": "Island",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 83,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "CM",
+        "RW"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "saevar_atli_magnusson",
+      "name": "Sævar Atli Magnússon",
+      "nationality": "Island",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 83,
+      "classSource": "utledet",
+      "naturalPositions": [
+        "ST",
+        "RW"
+      ],
+      "usablePositions": [],
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        }
+      ]
+    },
+    {
+      "id": "chinedu_cyprain_ononogbo",
+      "name": "Chinedu Cyprain Ononogbo",
+      "nationality": "Nigeria",
+      "era": "modern",
+      "eraSource": "belagt",
+      "sourcePlaceIds": [],
+      "classHeight": 78,
+      "classSource": "utledet",
+      "naturalPositions": [],
+      "usablePositions": [
+        "LW",
+        "RW"
+      ],
+      "positionSource": "gruppe",
+      "poorFits": [],
+      "archetypeIds": [],
+      "archetypes": [],
+      "strengths": [
+        "pace"
+      ],
+      "needs": [],
+      "preferredRoles": [],
+      "likesTactics": [],
+      "dislikesTactics": [],
+      "warningWhenMisused": "Foreløpig testprofil: klassehøyde er et simulert intervallmidtpunkt, individuelle styrker er ikke godkjent; se forskningsregisteret.",
+      "clubStatus": {},
+      "clubStatusSource": {},
+      "clubAffiliations": [
+        {
+          "clubId": "brann",
+          "relation": "academy",
+          "status": "squad_profile",
           "source": "belagt"
         }
       ]

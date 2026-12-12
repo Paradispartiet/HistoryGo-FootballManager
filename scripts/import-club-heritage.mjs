@@ -66,7 +66,8 @@ const MIN_POOL = 15;
 const GRUPPEPOSISJONER = Object.freeze({
   forsvar: ["CB", "LB", "RB", "WB"],
   midtbane: ["DM", "CM", "AM"],
-  angrep: ["ST", "LW", "RW"]
+  angrep: ["ST", "LW", "RW"],
+  kant: ["LW", "RW"] // A winger without documented flank is not automatically a striker.
 });
 // Keeper er IKKE en gruppe: «keeper» og `GK` er samme oppløsning, så en
 // troppsliste som sier keeper gir en presis posisjon.

@@ -1,0 +1,25 @@
+name: Brann contract affiliation UI
+on:
+  push:
+    branches: [fix/brann-contract-affiliation-ui-2026-12-12]
+    paths:
+      - 'src/app.js'
+      - 'src/football-club-squad.js'
+      - 'scripts/simulate-brann-contract-affiliation-ui.mjs'
+      - '.github/workflows/brann-contract-ui.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check src/app.js
+      - run: node scripts/simulate-brann-contract-affiliation-ui.mjs
+      - run: node scripts/simulate-club-squad.mjs
+      - run: git diff --exit-code
