@@ -1,11 +1,11 @@
 // Optional historical selection policy, initially exercised only in research CI.
 // Never changes canonical players, club counts, History Go unlocks or saves.
-import {resolveClubSquadAccess,listClubPoolPlayers,isSimulationReadyPlayer} from "./football-club-squad.js";
+import {resolveClubSquadAccess,listClubPoolPlayers} from "./football-club-squad.js";
 
 export const HISTORICAL_SELECTION_VERSION="historygo-football-manager.historical-selection.v1";
 
-export function resolveHistoricalSelection({club,players=[],review,unlockedPlaceIds=[],existingSave=false}={}){
-  const access=resolveClubSquadAccess({club,players,unlockedPlaceIds});
+export function resolveHistoricalSelection({club,players=[],review,unlockedPlaceIds=[],candidateIds=null,squadSize=15,existingSave=false}={}){
+  const access=resolveClubSquadAccess({club,players,unlockedPlaceIds,candidateIds,squadSize});
   if(!access)return null;
   const archive=listClubPoolPlayers({clubId:club.id,players});
   const fullIds=new Set(archive.map(p=>p.id));
@@ -22,7 +22,7 @@ export function resolveHistoricalSelection({club,players=[],review,unlockedPlace
   if(!validReview)return fallback("review_missing_or_stale");
   const eligible=new Set(records.filter(r=>r.decision==="qualifies_in_review").map(r=>r.playerId));
   const selected=archive.filter(p=>eligible.has(p.id));
-  const selectionAccess=resolveClubSquadAccess({club,players:selected,unlockedPlaceIds});
+  const selectionAccess=resolveClubSquadAccess({club,players:selected,unlockedPlaceIds,candidateIds,squadSize});
   if(selectionAccess.mode==="unavailable")return fallback("insufficient_playable_selection");
   const selectedAvailable=selectionAccess.mode==="heritage"?selectionAccess.clubPoolIds:selectionAccess.baseSquad;
   // New, opt-in selection must not bypass the ordinary stadium lock. A
