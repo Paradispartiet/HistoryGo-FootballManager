@@ -1,0 +1,2293 @@
+{
+  "schema": "historygo-football-manager.football-book-mechanism-contracts.v1",
+  "sourceRegisterCommit": "ce87598a0fcdf7efdb4e280797b84d2cf9158bad",
+  "mainInspected": "6ebdf8fbbbbf8a8af01b61bb0cb1bafb9f0821c0",
+  "scope": "Første faglig konsolidering av alle 763 delprinsipper. Én primær ansvarskontrakt per delprinsipp; krysslenker er faglige relasjoner, ikke kjørekø. Kandidatfiler og regresjonsskript er navigasjon, ikke bevis for implementert kontrakt.",
+  "rules": [
+    "Bevar alle kilde-ID-er og individuelle akseptkontraster.",
+    "Én primær mekanisme per delprinsipp. Krysskoblinger gir aldri ekstra effekt.",
+    "Én eier av balltilstand, skudd/xG, fase og tilfeldighet per hendelse; ingen ny RNG eller score fra katalogen.",
+    "Ukjent data er ikke null, fri tilgang eller dårlig ferdighet.",
+    "Ingen statusoppgradering uten konkret kode-, test- og aktiveringsbevis.",
+    "Parallell PR #820 og #823 eier motor/aktivering; denne endringen er dokumentasjon og audit."
+  ],
+  "contracts": [
+    {
+      "id": "signal",
+      "kind": "match",
+      "title": "Informasjon og kommunikasjon",
+      "topics": [
+        "kommunikasjon"
+      ],
+      "inputs": "Avsender, mottaker, informasjonsgrunnlag, tid før beslutning",
+      "decision": "Bekreft relevant, mottatt signal innen beslutningsvindu; ellers bruk kun kjent informasjon.",
+      "output": "Informasjon tilgjengelig for neste valg; ikke endret allerede utført handling.",
+      "acceptanceContrast": "Samme cue før/etter beslutning, motstridende signal, ukjent mottak.",
+      "nonDuplicationGuard": "Ingen bonus bare for rop eller personlighet.",
+      "candidatePaths": [],
+      "candidateRegressionScripts": [],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "information_before_action",
+        "body_language_signal",
+        "auditory_localization",
+        "support_before_call",
+        "signal_before_deadline",
+        "deep_midfielder_support_signal",
+        "far_defender_warning",
+        "keeper_balance_signal",
+        "keeper_step_signal",
+        "eye_contact_confirmation",
+        "defence_cue_semantic_duty",
+        "restart_marking_confirmation",
+        "attack_cue_requires_actual_information"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access",
+        "marking"
+      ]
+    },
+    {
+      "id": "perception",
+      "kind": "match",
+      "title": "Orientering og situasjonsoppdatering",
+      "topics": [
+        "persepsjon"
+      ],
+      "inputs": "Ballkontroll, synlig informasjon, pressretning, mottaksvindu",
+      "decision": "Skill registrert fra antatt informasjon; oppdater før mottak når situasjonen endres.",
+      "output": "Tilgjengelige alternativer og kjent orientering.",
+      "acceptanceContrast": "Samme mottak med åpen/lukket vinkel og ny informasjon etter første blikk.",
+      "nonDuplicationGuard": "Ingen perfekt scanning eller fiktiv blickhistorikk.",
+      "candidatePaths": [
+        "src/football-matchday-high-press-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "scan_press_support_space",
+        "deep_scan_last_line",
+        "body_view_multiple_actors",
+        "half_turn_next_receiver",
+        "update_pre_receive_plan",
+        "lift_eyes_when_ball_safe",
+        "read_carrier_climate",
+        "read_cover_gap_and_far_side",
+        "read_next_receiver",
+        "familiarity_predicts_agreed_run"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "receive",
+        "training_skill"
+      ]
+    },
+    {
+      "id": "access",
+      "kind": "match",
+      "title": "Reell rom- og pasningstilgang",
+      "topics": [
+        "rom",
+        "overtall"
+      ],
+      "inputs": "Ballfører, mottaker, korridor, press, pasningsbane og ankomst",
+      "decision": "Avvis stengt rute; tell bare deltakere som kan nå situasjonen; skill ukjent fra lukket.",
+      "output": "Sett gjennomførbare valg og hvorfor en rute er stengt.",
+      "acceptanceContrast": "Tom men utilgjengelig sone; lik formasjon med ulike ankomsttider; manglende data.",
+      "nonDuplicationGuard": "Ingen bonus fra nominell plassering, antall eller statisk rom.",
+      "candidatePaths": [
+        "src/football-matchday-tactical-possession.js",
+        "src/football-matchday-space-evaluation.js",
+        "src/football-matchday-high-press-v6.js",
+        "src/football-matchday-local-counter.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "relative_to_line",
+        "next_line_can_step",
+        "empty_not_accessible",
+        "arrival_race",
+        "exit_after_entry",
+        "escape_cover_shadow",
+        "split_defensive_gate",
+        "transition_wide_space",
+        "nominal_three_vs_two_not_access",
+        "two_v_one_carrier_commits",
+        "two_v_one_support_creates",
+        "five_lanes_analytic_not_obligation",
+        "halfspace_access_conditional",
+        "count_reachable_participants",
+        "numeric_advantage_requires_choice",
+        "positional_advantage_equal_numbers",
+        "different_height_defender_choice",
+        "qualitative_advantage_context",
+        "double_cover_releases_teammate",
+        "dynamic_advantage_forward_momentum",
+        "defender_reduce_dynamic_window",
+        "receiver_diagonal_out_of_shadow",
+        "support_changes_shadow_angle"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "empty_not_accessible",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveSpaceChoiceBaseline",
+          "limitation": "Kjent authored/generated pasningsvindu krever åpen bane, rettidig mottaker, orientering og press. Gjelder oppspillsalternativer, ikke alle pasninger. Manglende vindu kan fortsatt falle tilbake på grunnvalget; generell tilgjengelighet/aktivering gjenstår."
+        },
+        {
+          "principleId": "arrival_race",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-tactical-possession.js",
+          "symbol": "resolveLocalPassWindow",
+          "limitation": "Scenario sjekker løperens ankomst før frist, ballførers beredskap og bane; beregner ikke faktisk ballreisetid eller forsvarers avskjæringsløp. Full kausal timing gjenstår."
+        },
+        {
+          "principleId": "escape_cover_shadow",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveSpaceChoiceBaseline",
+          "limitation": "Stengt pasningsbane gjør et eksisterende alternativ utilgjengelig i kjent cue. Selve bevegelsen ut av skyggen og generell ordinær aktivering er ikke dokumentert."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "build",
+        "transition"
+      ]
+    },
+    {
+      "id": "passing",
+      "kind": "match",
+      "title": "Pasning og støttevinkel",
+      "topics": [
+        "pasningsspill"
+      ],
+      "inputs": "Kontroll, mottakerens fart og orientering, press og avstand",
+      "decision": "Velg fot, rom eller støtte etter gjennomførbarhet; vurder neste berøring.",
+      "output": "Pasningsalternativ og mottakstilstand.",
+      "acceptanceContrast": "Samme mottaker med ulik fart; vinklet støtte åpner rute mens rett retur er stengt.",
+      "nonDuplicationGuard": "Ikke dobbelttell pasningskvalitet i mottak og sjansescore.",
+      "candidatePaths": [
+        "src/football-matchday-tactical-possession.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "back_support_before_depth",
+        "pass_foot_or_space_choice",
+        "pass_technique_by_pressure",
+        "disguise_without_losing_sync",
+        "outside_pass_in_stride",
+        "toe_pass_short_window",
+        "fb_pass_foot_or_depth_by_winger",
+        "long_pass_break_shift_rest",
+        "pass_rear_foot_next_action",
+        "pass_weight_by_control",
+        "pass_and_move_new_angle",
+        "do_not_pass_first_initiative",
+        "support_behind_carry",
+        "support_count_by_pressure",
+        "angled_return_opens_next",
+        "central_square_pass_loss_risk",
+        "pass_direction_speed_by_receiver_task"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "back_support_before_depth",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-tactical-possession.js",
+          "symbol": "resolveLocalPassWindow",
+          "limitation": "Kjent bakoverorientering/hardt press avviser progressive vinduer mens rettidig åpen støtte kan velges. Avgrenset authored scenario, ikke universell kampfase."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "rest"
+      ]
+    },
+    {
+      "id": "runs",
+      "kind": "match",
+      "title": "Løp, binding og timing",
+      "topics": [
+        "bevegelse"
+      ],
+      "inputs": "Ballførervindu, løpsstart, ankomst, forsvarerreaksjon og oppgave",
+      "decision": "Velg komplementært løp og verifiser om binding, separasjon eller mottak faktisk oppstår.",
+      "output": "Løpsvindu og eventuell endring i forsvarerens ansvar.",
+      "acceptanceContrast": "Tidlig/rettidig/sent løp; stopper følger eller holder; ingen mottak mulig.",
+      "nonDuplicationGuard": "Ingen bonus for løp uten observert effekt.",
+      "candidatePaths": [
+        "src/football-matchday-tactical-possession.js",
+        "src/football-matchday-sequence-v8.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "pin_without_touch",
+        "opposite_meet_depth",
+        "feint_run_change",
+        "curved_run_offside",
+        "shoulder_blindside",
+        "hook_run_displace",
+        "paired_decoy_wide",
+        "cross_run_visibility",
+        "third_runner_during_pass",
+        "sprint_vs_decoy_pace",
+        "running_support_diagonal",
+        "inside_eight_ball_at_cb",
+        "inside_eight_ball_at_fb",
+        "late_arrival_preserves_space",
+        "early_arrival_as_decoy",
+        "run_on_defender_attention",
+        "box_run_on_delivery_readiness",
+        "supporting_forward_attack_vacated_depth",
+        "striker_pin_for_eight_run",
+        "runner_start_by_carrier_window",
+        "unreceived_runs_contribution",
+        "depth_threat_pins_line",
+        "diagonal_run_preserve_speed",
+        "run_early_late_contrast",
+        "pin_release_conditional_response",
+        "run_speed_relative_to_ball_and_defender"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access",
+        "meeting",
+        "transition"
+      ]
+    },
+    {
+      "id": "relational",
+      "kind": "match",
+      "title": "Relasjonell kombinasjon og kreativt avvik",
+      "topics": [
+        "relasjonisme"
+      ],
+      "inputs": "Aktuelle støttepunkter, forventet mønster, nytt rom og sikring",
+      "decision": "Evaluer hvert ledd separat; avvik bare ved bedre gjennomførbar løsning og bevart ansvar.",
+      "output": "Neste valgbare forbindelse, ikke garantert sekvens.",
+      "acceptanceContrast": "Tredje/fjerde spiller tilgjengelig eller stengt; kreativt avvik med og uten støtte.",
+      "nonDuplicationGuard": "Ingen relasjons- eller trenernavnbonus.",
+      "candidatePaths": [
+        "src/football-matchday-high-press-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "dribble_or_combine",
+        "shared_space_without_call",
+        "collective_read_intentions",
+        "structure_makes_skill_usable",
+        "total_role_break_with_replacement",
+        "creative_break_when_better",
+        "structure_break_preserve_support",
+        "ball_near_overload_far_space",
+        "decoy_second_frees_third",
+        "backpass_agreed_signal",
+        "triangle_inside_out_inside",
+        "relationship_patterns_distinct",
+        "two_v_one_wall_overlap_takeover",
+        "fourth_player_next_link",
+        "revalidate_each_combination_link",
+        "creative_action_changes_expectation",
+        "dribbler_release_and_continue"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access",
+        "meeting",
+        "passing",
+        "rest",
+        "runs",
+        "shape",
+        "signal"
+      ]
+    },
+    {
+      "id": "shape",
+      "kind": "match",
+      "title": "Faseform og ansvarsovertakelse",
+      "topics": [
+        "formasjon",
+        "spillerroller",
+        "midtbanespill"
+      ],
+      "inputs": "Ellevers slot/rolle, fase, ballside, oppgaver og faktisk overtakelse",
+      "decision": "Fordel unike oppgaver og kontroller dekning ved rollebytte; skill intensjon fra utført bevegelse.",
+      "output": "Faseansvar, gyldige overtakelser og manglende dekning.",
+      "acceptanceContrast": "Samme 4–3–3 med ulike oppgaver; rollebytte med/uten erstatning; ugyldig slot.",
+      "nonDuplicationGuard": "Ingen formasjonstallbonus eller påstått tracking.",
+      "candidatePaths": [
+        "src/football-matchday-phase-responsibilities.js",
+        "src/football-matchday-space-register.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-league-marking-real-lineups.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "midfield_available_on_flank",
+        "midfield_depth_read",
+        "vacated_role_takeover",
+        "meeting_forward_box_replacement",
+        "organized_role_freedom",
+        "shape_433_staggered_midfield",
+        "shape_433_wide_replacement",
+        "shape_433_defensive_change",
+        "shape_442_forward_pair",
+        "shape_442_central_underload",
+        "shape_442_fullback_balance",
+        "shape_4231_double_pivot_roles",
+        "shape_4231_ten_defensive_role",
+        "shape_4231_wide_overload_safety",
+        "shape_4141_screen_radius",
+        "shape_4141_lone_forward_support",
+        "diamond_fullbacks_width",
+        "diamond_eight_outside_cover",
+        "box_midfield_halfspace",
+        "box_midfield_width_source",
+        "narrow_block_out_then_in",
+        "narrow_block_far_option",
+        "shape_343_five_front",
+        "shape_343_central_coverage",
+        "shape_343_outer_cb_carry",
+        "shape_3421_two_tens",
+        "shape_3421_outside_pivot_risk",
+        "shape_352_three_midfield_tasks",
+        "shape_352_wingback_gap",
+        "shape_541_double_wide_cover",
+        "front_five_different_tasks",
+        "wingback_two_threats",
+        "outer_cb_gap_counterplay",
+        "shape_change_problem_contract",
+        "shape_change_reassign_space",
+        "shape_change_test_counter_response",
+        "cb_complementary_pair",
+        "fb_press_first_touch_timing",
+        "fb_leave_shape_conditions",
+        "fb_overlap_opposite_holds",
+        "eight_meet_or_run_by_fullback",
+        "eight_one_box_other_balance",
+        "supporting_forward_box_or_link",
+        "winger_high_outlet_conditional",
+        "winger_width_or_meet_agreement",
+        "winger_patience_far_side",
+        "director_deep_vs_high",
+        "protector_enables_creator",
+        "complementary_press_screen_outlet",
+        "formation_tradeoff_not_rank",
+        "front_four_midfield_connection",
+        "same_shape_wide_or_inside",
+        "role_transfer_screen_line_decision",
+        "midfielder_forward_threat_with_cover",
+        "inverted_back_width_depth_reassignment",
+        "inverted_winger_defender_dilemma",
+        "link_forward_meet_or_threaten",
+        "asymmetric_width_foot_and_cover"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "shape_433_defensive_change",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Fasefordeling kan uttrykkes, men ikke full dynamisk 4–5–1/4–1–4–1-posisjonsmodell."
+        },
+        {
+          "principleId": "shape_4231_ten_defensive_role",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Fremre press og outlet kan tildeles kvalifiserte slots; tierens faktiske høyde ikke modellert."
+        },
+        {
+          "principleId": "shape_change_reassign_space",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Validerer tre særskilte oppgaver i fire faser mot aktuell ellever og slot/rolle. Rapporterer oppgaveendring, ikke fysisk romovertakelse."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "access",
+        "block",
+        "build",
+        "manager",
+        "marking",
+        "possession",
+        "rest"
+      ]
+    },
+    {
+      "id": "rest",
+      "kind": "match",
+      "title": "Restforsvar og risiko ved balltap",
+      "topics": [
+        "restforsvar"
+      ],
+      "inputs": "Bakre dekning, skjerm, mulig utspiller, ballside og rolleoverlevering",
+      "decision": "Kontroller separat bakrom og første pasning; oppdater dekning ved flytting eller tap.",
+      "output": "Risikovurdering av tilgjengelig kontringsrute.",
+      "acceptanceContrast": "2–3 mot 3–2 med ulik trussel; back går med/uten overtakelse.",
+      "nonDuplicationGuard": "Én eier av tapsrisiko; ikke summer sikringsbonus per prinsipp.",
+      "candidatePaths": [
+        "src/football-matchday-turnover-v6.js",
+        "src/football-matchday-phase-responsibilities.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "return_space_balance",
+        "prevention_over_repair",
+        "screen_then_outlet",
+        "local_global_balance",
+        "rebuild_rest_defence",
+        "high_back_loss_exposure",
+        "carry_support_cover",
+        "rest_32_vs_23_tasks",
+        "chase_goal_preserve_counter_cover",
+        "man_advantage_rest_defence",
+        "cb_carry_with_replacement",
+        "central_screen_stays_when_wide",
+        "counterpress_pre_loss_support",
+        "libero_carry_with_cover",
+        "offensiveness_not_press_height",
+        "risk_by_pitch_phase",
+        "offensive_marking_before_loss",
+        "rest_shape_compare_outlets",
+        "offensive_marking_distance_tradeoff",
+        "rest_screen_outlet_pass_lane",
+        "rest_shift_on_ball_switch",
+        "rest_actual_replacement_over_position",
+        "keeper_restart_opponent_outlet_cover"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "local_global_balance",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-space-evaluation.js",
+          "symbol": "resolvePeriodSpaceEvaluation",
+          "limitation": "Reserverte sikringsoppgaver rapporteres sammen med lokal anbefaling; faktisk dekning er ukjent, anbefalingen utføres ikke automatisk. Full avveining gjenstår."
+        },
+        {
+          "principleId": "rest_32_vs_23_tasks",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Dybdesikring, skjerm og utløp tildeles forskjellige spillere; ingen full 3–2/2–3-geometri."
+        },
+        {
+          "principleId": "central_screen_stays_when_wide",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Skjerm og dybde er forskjellige oppgaver; fysisk dekning ved sidepress er ikke bevist."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "block",
+        "shape"
+      ]
+    },
+    {
+      "id": "build",
+      "kind": "match",
+      "title": "Oppbygging mot motstanderpress",
+      "topics": [
+        "oppbygging"
+      ],
+      "inputs": "Fremre pressere, skjerm, ballkontroll, keeper/stoppere og neste ledd",
+      "decision": "Sammenlign gjennom, rundt, over, føre eller resirkulere etter aktuell tilgang og risiko.",
+      "output": "Én oppspillsbeslutning og neste fase.",
+      "acceptanceContrast": "Samme press med stengt/åpen sekser; fri stopper med stengt neste mottaker; tredje presser endrer tilgang.",
+      "nonDuplicationGuard": "Ingen tvungen kort/lang rute eller dobbel effekt fra formasjon.",
+      "candidatePaths": [
+        "src/football-matchday-high-press-v6.js",
+        "src/football-matchday-opponent-reaction.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "asymmetric_angles",
+        "replace_high_back_width",
+        "pivot_stays_above_press",
+        "pivot_decoy_marker",
+        "pivot_lateral_angle",
+        "man_press_opposite_runs",
+        "direct_over_markers",
+        "retain_against_handoff",
+        "invited_central_trap",
+        "wide_different_heights",
+        "touchline_constraint",
+        "around_then_continue",
+        "over_first_vs_last",
+        "long_depth_keeper_space",
+        "direct_duel_not_clearance",
+        "carry_to_commit_defender",
+        "release_before_pressure_closes",
+        "read_next_defender",
+        "depth_run_on_receivers_control",
+        "reset_changes_angle",
+        "extra_buildout_vs_two_pressers",
+        "buildup_counter_new_angle",
+        "buildup_direct_requires_support",
+        "cb_scan_multiple_outlets",
+        "wb_outer_cb_buildout",
+        "keeper_break_press_orientation",
+        "keeper_forces_press_choice",
+        "build_progress_create_distinct",
+        "long_pass_crosses_multiple_phases",
+        "keeper_plus_one_actual_access",
+        "keeper_buildout_goal_exposure",
+        "free_cb_carry_commits_next",
+        "one_press_return_trap",
+        "two_press_add_third_angle",
+        "third_presser_opens_behind",
+        "three_press_adjust_width_or_behind",
+        "lifted_exit_when_next_line_steps"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access"
+      ]
+    },
+    {
+      "id": "possession",
+      "kind": "match",
+      "title": "Besittelse, tempo og vending",
+      "topics": [
+        "ballbesittelse"
+      ],
+      "inputs": "Kontroll, pressforskyvning, ny vinkel, støtte og tid",
+      "decision": "Velg sirkulasjon, vending eller akselerasjon når nytt vindu finnes; behold hvis stengt.",
+      "output": "Neste angrepsretning og tempo.",
+      "acceptanceContrast": "Samme sidebytte før/etter forsvar ankommer; balltrilling uten åpning.",
+      "nonDuplicationGuard": "Ingen fiktiv energisparing eller besittelsesbonus.",
+      "candidatePaths": [
+        "src/football-matchday-control-v6.js",
+        "src/football-matchday-high-press-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "width_displaces_block",
+        "switch_from_congestion",
+        "far_side_prepares_next",
+        "accelerate_on_displacement",
+        "touch_count_by_window",
+        "rhythm_circulate_accelerate_hold",
+        "short_attract_long_release",
+        "possession_conserve_with_purpose",
+        "possession_passivity_cost",
+        "recreate_width_after_contraction",
+        "stretch_meet_complement",
+        "switch_before_defence_arrives",
+        "abort_switch_if_closed"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "block"
+      ]
+    },
+    {
+      "id": "penetration",
+      "kind": "match",
+      "title": "Gjennombrudd og siste tredjedel",
+      "topics": [
+        "angrep"
+      ],
+      "inputs": "Kompakt blokk, ledige korridorer, mottak, løp, dekning",
+      "decision": "Skill mottak foran ledd fra faktisk gjennombrudd; velg bred/indre rute eller behold.",
+      "output": "Kontrollert progresjon eller avslutningsvindu.",
+      "acceptanceContrast": "Åpen/stengt underlapp, samme pasning med/uten kontrollert neste handling.",
+      "nonDuplicationGuard": "Ikke gi ekstra sjanse bare for leddpassasje.",
+      "candidatePaths": [
+        "src/football-matchday-compact-block-v6.js",
+        "src/football-matchday-high-press-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "isolate_winger_by_distraction",
+        "wing_double_cover_exit",
+        "overlap_inside_space",
+        "underlap_when_back_wide",
+        "avoid_same_corridor",
+        "diagonal_crosses_responsibility",
+        "blindside_counter_visibility",
+        "attack_three_contexts",
+        "penetration_pass_opponent",
+        "penetration_next_action_gate",
+        "far_high_option_during_carry",
+        "winger_move_by_initial_width",
+        "wide_no_depth_fullback_option",
+        "lofted_pass_time_for_support",
+        "width_and_depth_against_low_block",
+        "low_block_shift_recheck_centre",
+        "meeting_or_underlap_by_cb_reaction",
+        "underlap_visible_reachable"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access"
+      ]
+    },
+    {
+      "id": "carry",
+      "kind": "match",
+      "title": "Føring, finte og dribling",
+      "topics": [
+        "teknikk"
+      ],
+      "inputs": "Ballkontroll, rom, forsvareravstand, fart og dokumentert ferdighet",
+      "decision": "Velg føre, utfordre, bremse eller spille etter mulig fordel og støtte.",
+      "output": "Neste kontrollert balltilstand eller duell.",
+      "acceptanceContrast": "Samme dribler med ulik forsvarerreaksjon, tomt rom eller dobbel sikring.",
+      "nonDuplicationGuard": "Ingen isolert trick-score eller sikker duellseier.",
+      "candidatePaths": [],
+      "candidateRegressionScripts": [],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "carry_or_pass_gain",
+        "carry_visual_switch",
+        "touch_length_by_space",
+        "inside_outside_carry",
+        "brake_before_duel",
+        "feint_for_pass_or_progress",
+        "feint_timing_distance",
+        "rhythm_surge_brake_surge",
+        "cut_across_after_beating",
+        "inside_cut_shield_accelerate",
+        "double_cut_two_directions",
+        "sole_turn_stop_rotate",
+        "feint_separation_exploitation",
+        "braking_disrupts_defender",
+        "dribble_followup_collective_value"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access"
+      ]
+    },
+    {
+      "id": "receive",
+      "kind": "match",
+      "title": "Mottak, vending og skjerming",
+      "topics": [],
+      "inputs": "Ballbane, kroppsstilling, press, kontroll og støtte",
+      "decision": "Velg medtak, demping, vending, skjerming eller avlegg etter faktisk tilgang.",
+      "output": "Kontrollert mottak og mulige neste valg.",
+      "acceptanceContrast": "Fri vending mot hardt ryggpress, ball i luft mot langs bakken.",
+      "nonDuplicationGuard": "Ingen automatisk full kontroll fra nominell ferdighet.",
+      "candidatePaths": [
+        "src/football-matchday-high-press-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "first_touch_by_pressure",
+        "meet_and_invite_when_open",
+        "far_foot_directed_touch",
+        "cushion_ground_receive",
+        "outside_touch_escape",
+        "aerial_receive_by_trajectory",
+        "turn_angle_by_space",
+        "shield_before_turn",
+        "weight_shift_turn",
+        "first_touch_three_purposes"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "meeting"
+      ]
+    },
+    {
+      "id": "meeting",
+      "kind": "match",
+      "title": "Møtende spiss og tredjemannsvalg",
+      "topics": [],
+      "inputs": "Møtende spiller, stopperreaksjon, støtte, dybdeløper og kontroll",
+      "decision": "Velg vending, avlegg, stuss eller behold når ruten er tilgjengelig.",
+      "output": "Én neste handling; tredjemann må valideres på nytt.",
+      "acceptanceContrast": "Stopper følger/holder; åpen/stengt støtte; sent løp.",
+      "nonDuplicationGuard": "Ikke automatisk gjennombrudd fra falsk nier.",
+      "candidatePaths": [
+        "src/football-matchday-high-press-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "open_body_to_turn",
+        "touch_away_or_layoff",
+        "meeting_draws_or_blocks",
+        "central_progress_with_exit",
+        "reset_risk_threshold",
+        "meeting_forward_four_exits",
+        "meeting_forward_run_after_layoff",
+        "meeting_forward_side_on_exit",
+        "striker_turn_if_no_cover",
+        "false_nine_read_cb_response",
+        "hold_up_duel_and_outlet_distinct",
+        "penetration_flick_runner",
+        "wide_carry_delayed_meet",
+        "up_back_through_or_switch",
+        "hungary_meeting_forward_dilemma"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "open_body_to_turn",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Vending er et alternativ ved dokumenterte egenskaper og kjent høy linje; resolveSpaceChoiceBaseline kan avvise bakoverorientering/hardt press. Ingen generell kroppsstilling eller mottakssimulering."
+        },
+        {
+          "principleId": "touch_away_or_layoff",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Sentralt/bredt avlegg og betinget skjerming finnes; konkret førsteberøring bort fra motstander er ikke vist."
+        },
+        {
+          "principleId": "central_progress_with_exit",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Avlegg sentralt eller bredt, vending og skjerming kan konkurrere innen samme spesialistfase. Full individuell mottaks- og nesteleddsmodell mangler verifikasjon."
+        },
+        {
+          "principleId": "reset_risk_threshold",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "I tålmodig oppbygging ved kjent ikke-tapende score kan skjerming/resirkulering velges ved dokumentert hold_up_play og beregnet tryggere alternativ. Ikke generell risikobeslutning."
+        },
+        {
+          "principleId": "meeting_forward_four_exits",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Avlegg, betinget vending og skjerming; stuss håndteres separat. Ikke generell resolver for alle fire utveier."
+        },
+        {
+          "principleId": "meeting_forward_side_on_exit",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Bred/sentral støtte og vending sammenlignes med avgrensede vinduer. Ikke faktisk kroppsvinkel."
+        },
+        {
+          "principleId": "striker_turn_if_no_cover",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Vending krever kildebelagte ferdigheter, høy linje og distinkt løper; ingen full duellgeometri."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "access",
+        "receive",
+        "runs"
+      ]
+    },
+    {
+      "id": "delivery",
+      "kind": "match",
+      "title": "Innlegg, tilbakespill og boksløp",
+      "topics": [
+        "innlegg"
+      ],
+      "inputs": "Leveringsvinkel, forsvarslinje, keeper, mottaker og ankomst",
+      "decision": "Velg tidlig, lav, løftet, tilbakespill eller støtte etter målrom og dekning.",
+      "output": "Én levering, faktisk mottak eller avverging.",
+      "acceptanceContrast": "Tidlig innlegg mot returløp/stasjonær blokk; sen mottaker når cutback skjermes.",
+      "nonDuplicationGuard": "Ingen flere sjanser fra samme levering.",
+      "candidatePaths": [
+        "src/football-matchday-sequence-v8.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-v7-opponent-flank-adaptation.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "delivery_to_actual_receiver",
+        "delivery_avoid_invited_zone",
+        "counter_followup_cross_or_cutback",
+        "fb_cross_target_by_defence",
+        "winger_far_post_arrival",
+        "halfspace_delivery_path",
+        "box_arrival_adapts_to_delivery",
+        "cross_pre_delivery_touch",
+        "cross_low_or_lift_by_cover",
+        "cross_box_stagger_not_line",
+        "early_cross_defenders_running_back",
+        "early_cross_or_combine",
+        "cutback_late_receiver_outside_duel",
+        "cutback_closed_choose_alternative",
+        "box_three_layer_runs",
+        "box_early_arrival_marking_cost",
+        "wing_delivery_before_lane_closes",
+        "deep_delivery_before_organization"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access",
+        "runs"
+      ]
+    },
+    {
+      "id": "finish",
+      "kind": "match",
+      "title": "Avslutningsvalg og duell med keeper",
+      "topics": [
+        "avslutning"
+      ],
+      "inputs": "Kontroll, skuddvinkel, avstand, blokkering, keeper og alternativer",
+      "decision": "Velg skudd, mottak, pasning, lob eller behold før utfall trekkes.",
+      "output": "Én lovlig avslutningsbeslutning eller alternativ.",
+      "acceptanceContrast": "Samme skudd med ulik keeper, blokkert vinkel, åpen støtte.",
+      "nonDuplicationGuard": "Én skuddfase og én eier av xG; beslutning skilles fra utfall.",
+      "candidatePaths": [
+        "src/football-matchday-finishing-duel.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-high-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "shot_or_extra_pass",
+        "touch_away_before_shot",
+        "decision_not_outcome",
+        "shot_contact_by_ball_height",
+        "header_timing_contact",
+        "header_purpose_trajectory",
+        "finish_control_or_direct",
+        "shot_feint_keeper_reaction",
+        "hidden_shot_timing",
+        "one_v_one_angle_choices",
+        "preserve_shooting_distance",
+        "keeper_star_vs_lob",
+        "aerial_space_before_jump",
+        "jump_ball_timing_not_power_only",
+        "two_footed_finish_changes_steering",
+        "volley_or_control_expected_quality",
+        "duel_prepares_followup",
+        "quick_finish_contact_window",
+        "edge_shot_threat_moves_blocker",
+        "distance_shot_vs_keep_attack",
+        "creator_pass_or_finish_window",
+        "unexpected_finish_or_progress",
+        "dummy_changes_receiver_shot_window",
+        "finish_choice_after_error"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "shot_or_extra_pass",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-finishing-duel.js",
+          "symbol": "chooseFinishingAction",
+          "limitation": "Kontrollert ball, keepertilstand og skudd-/pasningsadgang avgjør konkret authored valg. Square_pass er eksplisitt ikke ny skuddhendelse. Representativ ligaaktivering og mer generell sammenligning gjenstår."
+        },
+        {
+          "principleId": "one_v_one_angle_choices",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-finishing-duel.js",
+          "symbol": "chooseFinishingAction",
+          "limitation": "Eksplisitt scenario velger lobb, runding, tidlig skudd, pasning eller behold etter kontroll, press og tilgang. Vinkel påvirker skuddets spillprior, ikke et komplett valg av nær-/lengstehjørne."
+        },
+        {
+          "principleId": "keeper_star_vs_lob",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-finishing-duel.js",
+          "symbol": "chooseFinishingAction",
+          "limitation": "Keepertilstand closing/committed åpner lobb/runding ved dokumentert tilgang. Ingen fysisk stjerneblokk eller dynamisk keeperposisjon."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "delivery",
+        "runs"
+      ]
+    },
+    {
+      "id": "keeper",
+      "kind": "match",
+      "title": "Keeperposisjon, redning og distribusjon",
+      "topics": [
+        "keeper"
+      ],
+      "inputs": "Ballbane, vinkel, avstand, trafikk, keeperkontroll og forsvarsansvar",
+      "decision": "Skill posisjonering, redning/retur og kontrollert distribusjon; velg utvei etter kontroll.",
+      "output": "Redning, spillbar retur eller ny besittelse.",
+      "acceptanceContrast": "Samme skudd med ulik vinkel; holde/parere; fri/stengt utvei.",
+      "nonDuplicationGuard": "Ingen ekstra skudd eller besittelse fra ukontrollert retur.",
+      "candidatePaths": [
+        "src/football-matchday-finishing-duel.js",
+        "src/football-matchday-corner-defence.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "keeper_depth_by_ball_distance",
+        "keeper_bisect_goal_angle",
+        "keeper_set_before_shot",
+        "keeper_claim_or_stay",
+        "keeper_catch_or_parry",
+        "keeper_block_body_near",
+        "keeper_parry_away_danger",
+        "keeper_save_surface_height",
+        "keeper_short_or_fast_outlet",
+        "keeper_reorganize_within_rules",
+        "keeper_delivery_technique",
+        "keeper_long_signal",
+        "sweeper_keeper_tradeoff",
+        "keeper_last_move_timing",
+        "save_outcome_distinctions",
+        "distribution_evaluate_next_phase",
+        "keeper_defender_angle_split",
+        "keeper_depth_intercept_or_drop",
+        "keeper_cb_split_on_exit"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "keeper_claim_or_stay",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-corner-defence.js",
+          "symbol": "resolveCornerDefence",
+          "limitation": "KeeperAccess tilgjengelig/utilgjengelig påvirker eksisterende leveringsport, men er scenariodata og ikke autonomt valg gå/bli."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "access",
+        "transition"
+      ]
+    },
+    {
+      "id": "transition",
+      "kind": "match",
+      "title": "Kontrollert gjenvinning og kontring",
+      "topics": [
+        "overgang"
+      ],
+      "inputs": "Ballstatus, retning, støtte, løperankomst og returløp",
+      "decision": "Start kontring kun etter kontrollert gjenvinning; behold når vindu lukkes.",
+      "output": "Én ny angrepsfase eller kontrollert etablering.",
+      "acceptanceContrast": "Løs ball mot kontroll; 3v3/4v2 med ulik tilgang; innhentende forsvar.",
+      "nonDuplicationGuard": "Ingen kontring fra bare blokkert pasning.",
+      "candidatePaths": [
+        "src/football-matchday-local-counter.js",
+        "src/football-matchday-own-press-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-own-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "loose_vs_controlled",
+        "support_after_confirmed_regain",
+        "runner_waits_for_control",
+        "window_closes",
+        "receiver_forward_momentum",
+        "abort_is_active_choice",
+        "counter_signal_forward_control",
+        "counter_relative_width",
+        "counter_3v3_bind_one",
+        "counter_3v3_preserve_width",
+        "counter_4v2_width_depth",
+        "counter_4v2_patience_in_speed",
+        "counter_behind_advanced_backs",
+        "regain_support_better_view",
+        "regain_carry_with_diagonal",
+        "shape_541_escape_from_pressure",
+        "striker_ready_for_clearance",
+        "catenaccio_cover_prepares_attack",
+        "intensity_technical_quality",
+        "regain_next_action_quality",
+        "direct_transition_speed_vs_reorganization",
+        "block_origin_changes_counter_route",
+        "counter_equal_numbers_local_choice",
+        "counter_extra_player_safe_support",
+        "counter_runs_depth_width_return",
+        "counter_late_runner_recovery_gap",
+        "counter_compare_recovery_arrivals",
+        "counter_retain_when_advantage_gone",
+        "blocked_pass_not_regain",
+        "screen_to_connection"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "counter_3v3_bind_one",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-press-v6.js",
+          "symbol": "resolveOwnRegainTransition",
+          "limitation": "Lokalt overtallsvindu og stengte løperutveier kan avvise kontring; aktiv binding i tre mot tre er ikke dokumentert."
+        },
+        {
+          "principleId": "counter_4v2_width_depth",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-press-v6.js",
+          "symbol": "resolveOwnRegainTransition",
+          "limitation": "Versjonert lokalt kontringsovertall kan velge tilgjengelig løper eller behold. Eksakt fire mot to, bredde og dybde må verifiseres separat."
+        },
+        {
+          "principleId": "regain_support_better_view",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-press-v6.js",
+          "symbol": "resolveOwnRegainTransition",
+          "limitation": "Kontrollert gjenvinning med kjent fremovertilgang og støtte kan gi kontring eller behold. Bedre orientering hos støttespiller beregnes ikke."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "access",
+        "perception"
+      ]
+    },
+    {
+      "id": "counterpress",
+      "kind": "match",
+      "title": "Gjenvinningspress og defensiv omstilling",
+      "topics": [],
+      "inputs": "Ny ballfører, nærmeste egnede presser, skjerm, dybde og utvei",
+      "decision": "Fordel komplementære oppgaver; avbryt når motstander bryter ut; oppdater ved nytt tap.",
+      "output": "Gjenvinningsforsøk, forsinkelse eller reorganisering.",
+      "acceptanceContrast": "Samme tap med og uten dekning; kontrollert utvei; dobbelt overgang.",
+      "nonDuplicationGuard": "Ikke gjenbruk gammel sikringsstatus eller ekstra tilfeldig trekk.",
+      "candidatePaths": [
+        "src/football-matchday-turnover-v6.js",
+        "src/football-matchday-own-press-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-own-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "nearest_eligible_on_loss",
+        "counterpress_or_fall_on_quality",
+        "counterpress_near_far_coordination",
+        "high_press_vs_counterpress",
+        "counterpress_three_complementary_duties",
+        "abort_when_opponent_controls_exit",
+        "recovery_run_different_duties",
+        "defend_underload_buy_time",
+        "defend_underload_update_on_arrival",
+        "double_transition_reset_state",
+        "double_transition_spread_risk"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "first_defender",
+      "kind": "match",
+      "title": "Førsteforsvarer, styring og duell",
+      "topics": [
+        "forsvar"
+      ],
+      "inputs": "Avstand, orientering, ballens eksponering, støtte og måltrussel",
+      "decision": "Velg kontrollert tilnærming, styring, forsinkelse eller takling etter faktisk dekning.",
+      "output": "Pressretning og én duellhandling.",
+      "acceptanceContrast": "Med/uten sikring; skjermet/eksponert ball; åpen pasning forbi.",
+      "nonDuplicationGuard": "Ingen ballvinning bare fordi takling velges.",
+      "candidatePaths": [
+        "src/football-matchday-own-press-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-own-press-v6.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "controlled_approach",
+        "side_on_balance",
+        "distance_by_intent",
+        "intercept_direction",
+        "steer_to_cover",
+        "steer_foot_lane",
+        "steer_near_goal",
+        "cover_direction_signal",
+        "body_blocks_shot_lane",
+        "block_delivery_early",
+        "block_feint_balance",
+        "delay_as_success",
+        "tackle_when_ball_exposed",
+        "two_on_one_defender_delay",
+        "three_on_two_steer",
+        "wait_when_ball_shielded",
+        "move_while_ball_travels",
+        "curve_press_preserve_lane",
+        "intercept_reads_both",
+        "defender_feint_long_touch",
+        "legal_rhythm_disruption"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access",
+        "block"
+      ]
+    },
+    {
+      "id": "block",
+      "kind": "match",
+      "title": "Blokk, lagdelsavstand og forsvarslinje",
+      "topics": [
+        "kollektivt",
+        "forsvar"
+      ],
+      "inputs": "Press på ball, lagdelsavstand, dybdeløp, sideforskyvning og dekning",
+      "decision": "Koordiner støt, fall, forskyvning eller hold etter ballens tilgjengelighet.",
+      "output": "Aktuell dekning og neste førsteforsvarer.",
+      "acceptanceContrast": "Åpen/lukket ball, rask/langsom vending, samordnet/usamordnet steg.",
+      "nonDuplicationGuard": "Ingen offside eller dekning fra linjehøyde alene.",
+      "candidatePaths": [
+        "src/football-matchday-own-press-v6.js",
+        "src/football-matchday-sequence-v8.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-own-press-v6.mjs",
+        "scripts/simulate-league-marking-real-lineups.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "cover_depth_by_attacker_speed",
+        "third_defender_next_space",
+        "shift_after_defender_steps",
+        "overlap_split_responsibility",
+        "press_block_independent",
+        "block_then_accelerate",
+        "vertical_compactness",
+        "horizontal_compactness",
+        "compactness_dynamic_limits",
+        "midblock_allow_safe_circulation",
+        "midblock_reset_or_step",
+        "lowblock_protect_central",
+        "lowblock_active_with_cover",
+        "lowblock_keep_outlet",
+        "new_first_defender_after_break",
+        "recover_inside_or_cover",
+        "line_step_on_closed_ball",
+        "line_drop_on_open_depth",
+        "asymmetric_cb_step_cover",
+        "offside_trap_all_defenders",
+        "shift_while_switch_travels",
+        "delay_if_switch_outpaces_block",
+        "cross_defence_distinct_duties",
+        "early_vs_byline_start",
+        "cutback_separate_screen",
+        "cutback_screen_takeover",
+        "pump_when_ball_free",
+        "drop_after_line_break",
+        "far_marking_loosen_with_cover",
+        "cb_cover_fullback_angle",
+        "fb_far_side_inward",
+        "wb_step_and_far_height",
+        "eight_near_cover_far_hold"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "vertical_compactness",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-press-v6.js",
+          "symbol": "resolveTeamLineSpacing",
+          "limitation": "To scenarioøyeblikk kontrollerer forsvar–midtbanegap, midtbane–angrep og laglengde mot eksplisitte grenser; ikke kontinuerlig posisjonsberegning."
+        },
+        {
+          "principleId": "compactness_dynamic_limits",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-press-v6.js",
+          "symbol": "resolveTeamLineSpacing",
+          "limitation": "Scenariospesifikke grenser og endring i laglengde registreres. Ingen autonom optimalisering etter fart og press."
+        },
+        {
+          "principleId": "line_step_on_closed_ball",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-sequence-v8.js",
+          "symbol": "resolveDynamicDefensiveLine",
+          "limitation": "Støt er kandidat ved lukket ballfører og mellomromstrussel; sammenlignes med hold. Spillmodellert scenario, ikke kontinuerlig linje."
+        },
+        {
+          "principleId": "line_drop_on_open_depth",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-sequence-v8.js",
+          "symbol": "resolveDynamicDefensiveLine",
+          "limitation": "Fall vurderes ved åpen ballfører og dybdetrussel; sammenlignes med hold. Keeperens fysiske rekkevidde ikke beregnet."
+        },
+        {
+          "principleId": "shift_while_switch_travels",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-sequence-v8.js",
+          "symbol": "resolveCollectiveSideShift",
+          "limitation": "Kjent ankomsttid hos backer og sekser sammenlignes med leverings- og bakre-stolpefrister. Scenario, ikke faktisk GPS eller kontinuerlig ballbane."
+        },
+        {
+          "principleId": "cross_defence_distinct_duties",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-sequence-v8.js",
+          "symbol": "resolveCollectiveSideShift",
+          "limitation": "Ballnær back og sekser påvirker leveringsport; motsatt back og sentral dekning påvirker boksport. Ikke komplett keeper-/løpermodell."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "keeper",
+        "marking",
+        "press",
+        "second_ball",
+        "signal"
+      ]
+    },
+    {
+      "id": "press",
+      "kind": "match",
+      "title": "Kollektivt press og pressfeller",
+      "topics": [
+        "press"
+      ],
+      "inputs": "Pressignal, pressretning, støtte, dekket utvei, kapasitet og motreaksjon",
+      "decision": "Start bare ved samordnet trigger og sikring; endre eller avbryt ved ny rute.",
+      "output": "Pressvalg og de faktisk berørte utveiene.",
+      "acceptanceContrast": "Samme trigger med/uten støtte; aktiv/passiv blokk; ny motstanderutvei.",
+      "nonDuplicationGuard": "Ikke summer individuelle pressbonus og kollektiv gate for samme effekt.",
+      "candidatePaths": [
+        "src/football-matchday-own-press-v6.js",
+        "src/football-matchday-opponent-reaction.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-own-press-v6.mjs",
+        "scripts/simulate-v7-4-manager-press-counter.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "collective_trigger_readiness",
+        "decline_trigger_third_man",
+        "invite_less_dangerous_lane",
+        "trap_support_and_return",
+        "trap_abort_signal",
+        "curved_press_dual_objective",
+        "shadow_moves_with_ball",
+        "press_waves_capacity",
+        "press_until_opponent_adapts",
+        "high_lock_invite_fullback",
+        "lower_lock_deny_central",
+        "restart_lock_specific_trigger",
+        "trigger_bad_pass_or_touch",
+        "trigger_airball_or_closed_body",
+        "rest_press_reactivation",
+        "false_press_expectation",
+        "diamond_press_chain",
+        "diamond_far_eight_screen",
+        "failed_press_adjust_direction_support",
+        "winger_press_direction_with_plan",
+        "striker_steer_to_known_weakness",
+        "press_lower_when_cover_missing",
+        "selective_press_vacated_space",
+        "restart_press_available_receivers",
+        "scout_short_build_press_opportunity"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "collective_trigger_readiness",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-press-v6.js",
+          "symbol": "resolveCollectivePressTrigger",
+          "limitation": "To verifiserte pressere må rekke kjent tidsvindu; eksisterende sannsynlighet reduseres ved sen reaksjon. Avgrenset midtbane-/tredjemannsscenario."
+        },
+        {
+          "principleId": "invite_less_dangerous_lane",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-press-v6.js",
+          "symbol": "resolveFirstDefenderSteering",
+          "limitation": "Sammenligner to kjente utveier og styrer mot bedre sikring bare ved lavere beregnet risiko. Ikke generell pressbanegeometri."
+        },
+        {
+          "principleId": "press_waves_capacity",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-press-v6.js",
+          "symbol": "resolveCollectiveRestPress",
+          "limitation": "Bruker eksisterende friskhet, spilte minutter og to aktive perioder; midlertidig kompakt alternativ velges ved ikke økt risiko. Ikke full dynamisk pressperiodisering."
+        }
+      ],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "marking",
+      "kind": "match",
+      "title": "Markering, overlevering og sikring",
+      "topics": [
+        "markering"
+      ],
+      "inputs": "Markør, løper, sone, mottakende ansvarlig, tid og bekreftelse",
+      "decision": "Overlever bare hvis mottakende spiller kan overta; ellers hold eller juster sikring.",
+      "output": "Entydig markeringsansvar eller påvist gap.",
+      "acceptanceContrast": "Tidlig/sen overlevering, duplikatansvar, manglende mottaker.",
+      "nonDuplicationGuard": "Ingen dobbeltelling av samme frie løper.",
+      "candidatePaths": [
+        "src/football-matchday-sequence-v8.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-league-marking-real-lineups.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "marking_distance_by_threat",
+        "deny_turn_without_overcommit",
+        "marking_triangle_awareness",
+        "track_after_layoff",
+        "fronting_before_pass",
+        "handoff_requires_receiver_capacity",
+        "handoff_restore_original_space",
+        "follow_longer_if_urgent",
+        "rigid_marking_displacement",
+        "flex_marking_duplicate_risk",
+        "space_oriented_man_cover",
+        "cb_follow_or_hold_line"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "handoff_requires_receiver_capacity",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-sequence-v8.js",
+          "symbol": "resolveDefensiveRunnerHandoff",
+          "limitation": "Krever rettidig ankomst, bekreftelse, spillerfit og kildebelagt forsvarslesing. Avgrenset overgang sentral boks til bakre stolpe; annen samtidig oppgave ikke fullstendig evaluert."
+        }
+      ],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "second_ball",
+      "kind": "match",
+      "title": "Andreball og neste besittelse",
+      "topics": [
+        "andreball"
+      ],
+      "inputs": "Første kontakt, ballbane, ny kontroll, nærmeste spillere og sikring",
+      "decision": "Skill løs ball fra kontroll; vurder ny levering, skudd, gjenvinning eller fall.",
+      "output": "Ny ballstatus og eventuelt én neste fase.",
+      "acceptanceContrast": "Klarering til egen/motstander/ukontrollert ball; stengt ny angrepsbølge.",
+      "nonDuplicationGuard": "Ingen ny angrepsbonus før kontroll.",
+      "candidatePaths": [
+        "src/football-matchday-own-corner.js",
+        "src/football-matchday-corner-defence.js",
+        "src/football-matchday-turnover-v6.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "keeper_recover_for_rebound",
+        "restart_second_ball_trigger",
+        "clearance_role_pattern",
+        "clearance_striker_turn_or_layoff",
+        "clearance_no_fixed_side",
+        "clearance_control_before_step",
+        "clearance_rebound_duty",
+        "midfield_second_ball_recover",
+        "second_wave_control_gate",
+        "second_wave_keep_counter_screen",
+        "repeat_attack_on_new_window",
+        "rebuild_if_repeat_unbalanced",
+        "free_kick_edge_rebound"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "restart_second_ball_trigger",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-corner-defence.js",
+          "symbol": "resolveCornerDefence",
+          "limitation": "ReboundCover påvirker eksisterende nedfallsport; separat kollektivt pressignal og faktisk respons ikke dokumentert."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "keeper",
+        "receive",
+        "rest",
+        "transition"
+      ]
+    },
+    {
+      "id": "corner",
+      "kind": "match",
+      "title": "Corner – angrep og forsvar",
+      "topics": [
+        "dødball"
+      ],
+      "inputs": "Lovlig restart, levering, unike mål- og sikringsoppgaver, keeper og retur",
+      "decision": "Valider roller, velg leveringsvariant, avgjør første kontakt og eventuell ny fase separat.",
+      "output": "Én cornerfase med entydig utfall.",
+      "acceptanceContrast": "Nær/fjern/kort; dobbel dekning; kontrollert eller løs retur.",
+      "nonDuplicationGuard": "Én faseeier og ingen ekstra skudd fra første kontakt alene.",
+      "candidatePaths": [
+        "src/football-matchday-own-corner.js",
+        "src/football-matchday-corner-defence.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "corner_trajectory_by_target",
+        "corner_delivery_run_sync",
+        "corner_disguise_variation",
+        "corner_multiple_threats",
+        "corner_post_roles",
+        "corner_no_duplicate_responsibility",
+        "corner_in_out_flat_choice",
+        "near_flat_flick_receiver",
+        "near_run_creates_far_space",
+        "corner_staggered_arrival",
+        "short_corner_draw_defender",
+        "short_corner_switch_to_direct",
+        "edge_receiver_shot_or_recycle",
+        "edge_rebound_distinct_safety",
+        "zonal_corner_attack_ball",
+        "corner_hybrid_priority",
+        "corner_keeper_traffic_window",
+        "corner_keeper_cb_responsibility",
+        "corner_clearance_target_or_safety",
+        "corner_counter_staggered_exit",
+        "cb_setpiece_attack_and_rest_cover"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "corner_trajectory_by_target",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-corner.js",
+          "symbol": "resolveOwnCorner",
+          "limitation": "Validerer nær/far/kort/stuss, målrom og deliveryAccess; ingen eksplisitt høydekurve eller ballbaneberegning."
+        },
+        {
+          "principleId": "corner_delivery_run_sync",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-corner.js",
+          "symbol": "resolveOwnCorner",
+          "limitation": "Avtalt variant, mottaker-ID, løpsmønster og kjent tilgang inngår; løpsankomst er ikke dynamisk beregnet."
+        },
+        {
+          "principleId": "corner_multiple_threats",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-corner.js",
+          "symbol": "resolveOwnCorner",
+          "limitation": "Førstekontakt, nedfall og kontring er disjunkte terminalutfall av én trekning. Ikke generell modell for samtidige avledningsløp."
+        },
+        {
+          "principleId": "corner_post_roles",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-corner-defence.js",
+          "symbol": "resolveCornerDefence",
+          "limitation": "To stopperes sone-/løperoppgaver og keeper/rebound er eksplisitte i scenario. Stolpespillerens separate oppgave ikke dokumentert."
+        },
+        {
+          "principleId": "corner_no_duplicate_responsibility",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-corner-defence.js",
+          "symbol": "resolveCornerDefence",
+          "limitation": "Avviser duplikat sone eller mål-slot, kontrollerer faktisk markeringssystem og kildebelagt marking. Avgrenset scenario med to stoppere."
+        },
+        {
+          "principleId": "edge_rebound_distinct_safety",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-corner.js",
+          "symbol": "validOwnCornerScenario",
+          "limitation": "Krever unik returspiller og to separate sikringsspillere med lovlige posisjoner; ingen kontinuerlig dekning."
+        },
+        {
+          "principleId": "zonal_corner_attack_ball",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-corner-defence.js",
+          "symbol": "resolveCornerDefence",
+          "limitation": "Soneansvar knyttes til kjent målrom og eksisterende kontaktport. Aktiv bevegelse mot ballen er ikke simulert."
+        },
+        {
+          "principleId": "corner_hybrid_priority",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-corner-defence.js",
+          "symbol": "resolveCornerDefence",
+          "limitation": "Validerer én sone- og én løperoppgave ved hybrid og avviser duplikater; prioritet ved faktisk kryssende løp er ikke modellert."
+        },
+        {
+          "principleId": "corner_counter_staggered_exit",
+          "kind": "code_inspected_partial",
+          "commit": "dd9d232472ddd7338185c0dfa3b6004246f4136c",
+          "path": "src/football-matchday-own-corner.js",
+          "symbol": "resolveOwnCorner",
+          "limitation": "Nedfall og kontringsrisiko er separate utfall av samme trekning; ingen fysisk kollektivt boksløp etter klarering."
+        }
+      ],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "free_kick",
+      "kind": "match",
+      "title": "Frispark og leveringsvindu",
+      "topics": [],
+      "inputs": "Restarttype, avstand, vinkel, mur, keeper, lovlig mål og mottaker",
+      "decision": "Skill direkte/indirekte og kort/bred levering; avklar lovlig berøring før skudd.",
+      "output": "Én lovlig restart og eventuell avslutning.",
+      "acceptanceContrast": "Direkte/indirekte; stengt skuddlinje; avlegg endrer vinkel.",
+      "nonDuplicationGuard": "Ikke gi mål på ulovlig direkte skudd.",
+      "candidatePaths": [
+        "src/football-matchday-own-free-kick.js",
+        "src/football-matchday-restart-rules.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "free_kick_target_by_line",
+        "free_kick_direct_or_combination",
+        "direct_free_kick_geometry",
+        "wall_keeper_complement",
+        "wide_free_kick_target_by_line",
+        "wide_free_short_angle_change",
+        "indirect_pass_changes_shot_window",
+        "free_kick_defend_shot_or_delivery",
+        "free_kick_trajectory_skill_context",
+        "free_kick_direct_or_pass_context"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "penalty",
+      "kind": "match",
+      "title": "Straffespark og lovlig retur",
+      "topics": [],
+      "inputs": "Skytter, keeper, type konkurranse, regeltilstand og ballkontroll",
+      "decision": "Velg plassering/reaksjon og avgjør lovlig utfall; skill ordinær retur fra konkurranse.",
+      "output": "Én straffefase, eventuell separat retur.",
+      "acceptanceContrast": "Ordinært spark mot konkurranse; ulik keeperreaksjon; ulovlig ny berøring.",
+      "nonDuplicationGuard": "Ingen ekstra skudd i konkurranse.",
+      "candidatePaths": [
+        "src/football-matchday-penalty.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "penalty_placement_choice",
+        "penalty_keeper_read_vs_wait",
+        "penalty_choose_or_read"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "restart",
+      "kind": "match",
+      "title": "Innkast, målspark og øvrige igangsettinger",
+      "topics": [],
+      "inputs": "Restarttype, lovlig tilstand, mottaker, dekning og neste kontroll",
+      "decision": "Valider type, direkte særregel og faktisk utvei før ny åpen fase.",
+      "output": "Lovlig igangsetting eller avvist variant.",
+      "acceptanceContrast": "Direkte mottak mot neste pasning, kort/stengt mot direkte/støttet.",
+      "nonDuplicationGuard": "Ingen gjenbruk av restartunntak i ordinært spill.",
+      "candidatePaths": [
+        "src/football-matchday-restart-rules.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "restart_organize_before_delivery",
+        "throw_in_three_distinct_routes",
+        "long_throw_range_and_target",
+        "long_throw_or_short_by_cover",
+        "goal_kick_short_invite_or_direct"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "manager",
+      "kind": "match",
+      "title": "Kampstyring, motgrep og risikomål",
+      "topics": [
+        "kampstyring",
+        "fotballskoler"
+      ],
+      "inputs": "Kampstilling, tid, konkurransemål, aktuell plan, motstanderatferd og problem",
+      "decision": "Endre konkret oppgave etter observert flaskehals; revurder ved motgrep.",
+      "output": "Gyldig managerbeslutning og revidert plan.",
+      "acceptanceContrast": "Ledelse med og uten trygg utvei; ny motstanderreaksjon; reversering.",
+      "nonDuplicationGuard": "Ingen permanent bonus fra planbytte; ingen antatt konkurransemål.",
+      "candidatePaths": [
+        "src/football-live-tactical-exchange.js",
+        "src/football-manager-choice-register.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-v7-4-manager-counter.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "lowblock_adjust_by_bottleneck",
+        "lowblock_counter_width_or_inside",
+        "lower_press_time_tradeoff",
+        "countermeasure_expiry",
+        "countermeasure_restore_duties",
+        "protect_lead_keep_depth_outlet",
+        "protect_lead_direct_under_pressure",
+        "chase_goal_target_bottleneck",
+        "draw_objective_competition",
+        "libero_cover_and_outlet",
+        "phase_priority_periodization",
+        "shape_change_named_problem_case",
+        "failed_dribbles_layoff_then_depth",
+        "match_periodization_conditional_phases",
+        "outer_cb_width_against_deep_block"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "countermeasure_expiry",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-live-tactical-exchange.js",
+          "symbol": "evaluateLiveTacticalExchange",
+          "limitation": "Avgrenset deterministisk vurdering av kjent endret motstanderadferd, ikke full revurdering av alle valg."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "meeting",
+        "press",
+        "shape"
+      ]
+    },
+    {
+      "id": "substitution",
+      "kind": "match",
+      "title": "Spillerbytte og funksjonell omfordeling",
+      "topics": [],
+      "inputs": "Aktuell spiller, reserve, slot, rolle, friskhet, lovlig bytteramme",
+      "decision": "Vurder funksjonell passform og valider ny oppgavefordeling etter bytte.",
+      "output": "Gyldig bytte med oppdatert ellever og ansvar.",
+      "acceptanceContrast": "Høy overall men dårlig rollepassform; to bytter med konkurrerende oppgaver.",
+      "nonDuplicationGuard": "Ingen automatisk dobbelt bonus fra ny spiller og omfordeling.",
+      "candidatePaths": [
+        "src/football-substitutions.js",
+        "src/football-matchday-phase-responsibilities.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-substitutions.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "substitute_function_not_position",
+        "role_change_reallocate_duties",
+        "substitution_timing_by_problem",
+        "multiple_substitutions_joint_roles"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "substitute_function_not_position",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-substitutions.js",
+          "symbol": "evaluateSubstitution",
+          "limitation": "Vurderer faktisk slot og rolle, passform og eksisterende taktiske effekter; ikke full modell av tapte relasjoner."
+        },
+        {
+          "principleId": "role_change_reallocate_duties",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Avviser rolle/slot-mismatch og duplikatoppgaver, men er ikke automatisk omfordeling etter bytte."
+        },
+        {
+          "principleId": "substitution_timing_by_problem",
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-substitutions.js",
+          "symbol": "rankSubstitutionsForSlot",
+          "limitation": "Rangerer reserve for slot med minutt og kampstatus; ikke autonomt optimalt byttetidspunkt."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "shape"
+      ]
+    },
+    {
+      "id": "underload",
+      "kind": "match",
+      "title": "Utvisning og numerisk ubalanse",
+      "topics": [],
+      "inputs": "Faktisk antall lovlige spillere, manglende rolle, fase og mål",
+      "decision": "Omfordel gjenværende oppgaver og vurder reell tilgang på nytt.",
+      "output": "Lovlig redusert form og nye handlingsvinduer.",
+      "acceptanceContrast": "Utvisning av sekser/spiss; overtall med stengte ruter.",
+      "nonDuplicationGuard": "Ingen automatisk målbonus eller ordinært bytte ved utvisning.",
+      "candidatePaths": [],
+      "candidateRegressionScripts": [],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "red_card_reassign_tasks",
+        "red_card_shape_by_missing_role",
+        "man_advantage_create_access",
+        "aggregate_score_underload_risk"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access"
+      ]
+    },
+    {
+      "id": "capacity",
+      "kind": "match",
+      "title": "Fysisk kapasitet i konkret handling",
+      "topics": [
+        "fysisk",
+        "kapasitet"
+      ],
+      "inputs": "Dokumentert kapasitet, belastning, oppgave og tidsvindu",
+      "decision": "Bruk bare relevant kjent kapasitet til ankomst eller utførelse; ukjent forblir ukjent.",
+      "output": "Begrenset handlingsberedskap, ikke generell egenskapsbonus.",
+      "acceptanceContrast": "Samme totaldistanse med ulik akselerasjon; kjent/ukjent friskhet.",
+      "nonDuplicationGuard": "Ikke dobbelttell fatigue i valg og sluttresultat.",
+      "candidatePaths": [
+        "src/football-matchday-readiness.js",
+        "src/football-substitutions.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-substitutions.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "strength_not_duel_outcome",
+        "fatigue_task_specific",
+        "tempo_when_unit_can_follow",
+        "acceleration_quality_not_total_distance",
+        "physical_capacity_role_task_specific"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access"
+      ]
+    },
+    {
+      "id": "training_design",
+      "kind": "training",
+      "title": "Spillnære øvelser og representativitet",
+      "topics": [
+        "trening",
+        "treningsmetodikk",
+        "trenerarbeid",
+        "formasjon"
+      ],
+      "inputs": "Læringsmål, område, antall, regler, aktiv motstand og faktisk eksponering",
+      "decision": "Endre ramme etter ønsket problem; observer reelle muligheter og overføring.",
+      "output": "Øvelsesdesign og observerbart læringsmål.",
+      "acceptanceContrast": "Samme øvelse med/uten relevant motstand; ramme som fjerner ønsket problem.",
+      "nonDuplicationGuard": "Ingen garantert progresjon eller fast dose fra boktekst.",
+      "candidatePaths": [
+        "src/football-training-exercise-design.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-manager-training-exercise-design-v1.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "constraint_changes_options",
+        "constraint_preserves_goal",
+        "small_game_opportunity",
+        "shot_direction_preparation",
+        "volley_trajectory_control",
+        "counter_time_training_not_law",
+        "constraints_create_problem",
+        "constraints_adapt_to_defender",
+        "rondo_scan_and_precision",
+        "rondo_wall_timing",
+        "duel_practice_read_before_feint",
+        "preferential_simulation",
+        "exercise_adjust_if_no_exposure",
+        "technique_contextual_transfer",
+        "choice_execution_separate",
+        "relational_skill_not_sum",
+        "vary_context_for_transfer",
+        "test_transfer_new_context",
+        "godfot_complementary_strength",
+        "godfot_offball_contribution",
+        "training_from_game_idea",
+        "periodize_by_calendar_and_state",
+        "action_quality_under_load",
+        "adjust_recovery_when_quality_falls",
+        "play_preserve_exploration",
+        "practice_target_precision",
+        "guided_question_not_answer",
+        "guided_freedom_structure",
+        "free_play_defined_problem",
+        "free_play_intervene_on_understanding",
+        "wenger_relation_skill_transfer",
+        "compare_wm_metodo_same_players",
+        "cone_gate_unfinished_exercise",
+        "active_waiting_clear_ownership",
+        "possession_constraints_vs_counter_window",
+        "periodize_representative_technique"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "constraint_changes_options",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-training-exercise-design.js",
+          "symbol": "evaluateTrainingExerciseDesign",
+          "limitation": "Valgbare touch/areal/antall/retning med pedagogisk effekt. Eksplisitt ingen effekt på progresjon eller spillerverdier. Faktisk utførelse av restriksjon gjenstår."
+        }
+      ],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "training_skill",
+      "kind": "training",
+      "title": "Individuell teknikk, persepsjon og rolleutvikling",
+      "topics": [
+        "persepsjon",
+        "teknikk",
+        "spillerutvikling",
+        "kommunikasjon",
+        "relasjonisme"
+      ],
+      "inputs": "Spiller, konkret oppgave, kjent utgangspunkt, øvelsesmuligheter og feedback",
+      "decision": "Knytt orientering, utførelse og overføring til observerbar oppgave.",
+      "output": "Individuell treningshypotese og oppfølging.",
+      "acceptanceContrast": "Samme ferdighet i uforstyrret og presset situasjon; rollebytte med nye relasjoner.",
+      "nonDuplicationGuard": "Ingen ferdighetsvekst uten eksisterende validert progresjonsmodell.",
+      "candidatePaths": [
+        "src/football-individual-training.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-individual-training.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "selective_speech",
+        "scan_before_reception",
+        "scan_information_accuracy",
+        "scan_to_technical_choice",
+        "two_footed_feint_options",
+        "inside_pass_stable_contact",
+        "long_instep_ball_path",
+        "receive_follow_or_cushion",
+        "ball_contact_point_observation",
+        "perceive_interpret_execute",
+        "realistic_repetition_speed",
+        "mental_map_moving_teammates",
+        "active_registration_not_glance",
+        "attention_broad_to_narrow",
+        "attention_check_information",
+        "role_transfer_shared_vs_new",
+        "scan_recall_local_test",
+        "relation_practice_active_defence",
+        "versatility_requires_new_relations",
+        "allrounder_role_specific_priorities",
+        "analysis_shared_short_actionable_cues",
+        "adapt_role_to_observed_capacity",
+        "leadership_support_positioning_cues"
+      ],
+      "existingEvidence": [
+        {
+          "principleId": "scan_to_technical_choice",
+          "kind": "code_inspected_partial",
+          "commit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Dokumentert first_touch sammen med vision/game_reading/anticipation gir avgrenset lettelse i sentral mottakskostnad. Ikke observert scanning eller verifisert øvelsesoverføring."
+        }
+      ],
+      "crossMechanismDependencies": [
+        "receive"
+      ]
+    },
+    {
+      "id": "training_physical",
+      "kind": "training",
+      "title": "Belastning, restitusjon og fysisk treningskvalitet",
+      "topics": [
+        "fysisk",
+        "kapasitet"
+      ],
+      "inputs": "Treningsmål, faktisk belastning, kapasitet og individuell tilgjengelighet",
+      "decision": "Skill fart, gjentakelse, styrke og kontroll; tilpass ved svekket kvalitet.",
+      "output": "Treningsprioritet og registrert belastning.",
+      "acceptanceContrast": "Kvalitetssprint mot gjentatt sprint; kjent/ukjent restitusjon.",
+      "nonDuplicationGuard": "Ingen medisinsk prognose eller universell dose.",
+      "candidatePaths": [
+        "src/football-training-week.js",
+        "src/football-training-plan.js"
+      ],
+      "candidateRegressionScripts": [
+        "scripts/simulate-training-week.mjs"
+      ],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "endurance_between_actions",
+        "area_changes_run_exposure",
+        "braking_control_training",
+        "power_and_landing_quality",
+        "external_vs_internal_load",
+        "quality_and_load_log",
+        "recovery_by_minutes_calendar",
+        "low_minutes_different_load",
+        "reaction_sprint_safe_lanes",
+        "react_to_choice_not_preknown_route",
+        "equal_reaction_opportunities",
+        "pair_match_speed_without_contact",
+        "endurance_speed_repeat_distinct",
+        "mobility_control_for_task",
+        "balance_ball_task_progression",
+        "acceleration_top_speed_reaction_distinct",
+        "quality_sprint_pause",
+        "quality_vs_repeated_sprint_load",
+        "prevention_progression_not_guarantee"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "training_mental",
+      "kind": "training",
+      "title": "Mentale prosessmål og refleksjon",
+      "topics": [
+        "psykologi"
+      ],
+      "inputs": "Selvvalgt oppgave, kjent signal og observerbare situasjoner",
+      "decision": "Avtal prosessmål, observer respons, reflekter uten persondiagnose.",
+      "output": "Pedagogisk oppfølging, ikke mentalitetsverdi.",
+      "acceptanceContrast": "Samme feil med ulik neste handling; utfall holdes separat.",
+      "nonDuplicationGuard": "Ingen automatisk psykologisk bonus.",
+      "candidatePaths": [],
+      "candidateRegressionScripts": [],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "pressure_progression_safe",
+        "pressure_signal_evaluation",
+        "reset_practice_realistic_regain",
+        "reset_practice_response_not_result",
+        "pre_action_role_cue",
+        "practice_routine_realistic_pressure",
+        "effort_task_not_intensity",
+        "effort_inquire_before_judgment",
+        "reflection_before_during_after",
+        "reflection_opportunity_denominator",
+        "finish_confidence_decision_calm",
+        "goals_result_performance_process",
+        "relative_success_representative_cases",
+        "efficacy_specific_task",
+        "form_reset_simple_then_pressure",
+        "imagery_include_failed_option",
+        "imagery_compare_real_action",
+        "self_talk_task_word",
+        "motivation_purpose_collective_dialogue"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access",
+        "counterpress",
+        "finish",
+        "first_defender"
+      ]
+    },
+    {
+      "id": "training_analysis",
+      "kind": "training",
+      "title": "Trenings- og kampobservasjon",
+      "topics": [
+        "kampanalyse"
+      ],
+      "inputs": "Avtalt oppgave og representative situasjoner",
+      "decision": "Registrer muligheter, valg og utførelse før og etter.",
+      "output": "Evaluerbar læringssløyfe.",
+      "acceptanceContrast": "Samme utfall med ulik beslutningskvalitet.",
+      "nonDuplicationGuard": "Ingen statistikk eller effekt uten faktiske observasjoner.",
+      "candidatePaths": [],
+      "candidateRegressionScripts": [],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "analysis_agreed_duty_before_after"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "analysis",
+      "kind": "pedagogy",
+      "title": "Kampanalyse, motstanderanalyse og databelegg",
+      "topics": [
+        "kampanalyse",
+        "motstanderanalyse"
+      ],
+      "inputs": "Dokumenterte hendelser, oppgaver og datakrav",
+      "decision": "Skill observasjon, tolkning og hypotese; marker manglende data.",
+      "output": "Forklarbar analyse, ikke ny motorparameter.",
+      "acceptanceContrast": "Samme resultat med ulike årsaker; manglende tracking.",
+      "nonDuplicationGuard": "Ingen fiktiv xT eller konstruerte årsaker.",
+      "candidatePaths": [],
+      "candidateRegressionScripts": [],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "diagnose_low_touches_causes",
+        "diagnose_repeated_sequences",
+        "diagnose_phase_bottleneck",
+        "diagnose_goal_after_loss_chain",
+        "shot_quality_vs_count",
+        "xg_not_causal_proof",
+        "visible_and_enabling_contribution",
+        "creator_first_touch_observation",
+        "celebrity_vs_dribbling_effect",
+        "creative_receive_into_collective_finish",
+        "finish_collective_space_not_power",
+        "goal_count_not_striker_mechanism",
+        "compare_era_conditions_before_skill",
+        "analysis_loss_risk_by_purpose",
+        "analysis_support_available_not_near",
+        "analysis_delay_buys_recovery_time",
+        "analysis_compactness_by_ball_pressure",
+        "analysis_width_actual_switch_option",
+        "analysis_coordinated_runs_and_balance",
+        "analysis_numeric_vs_positional_balance",
+        "scout_attack_risk_and_routes",
+        "scout_defence_by_phase_not_formation",
+        "analysis_xt_tracking_require_data_contract"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "access",
+        "block",
+        "counterpress",
+        "finish",
+        "possession",
+        "rest",
+        "runs"
+      ]
+    },
+    {
+      "id": "pedagogy",
+      "kind": "pedagogy",
+      "title": "Trenerfag, verdier og pedagogisk veiledning",
+      "topics": [
+        "trening",
+        "treningsmetodikk",
+        "trenerarbeid",
+        "kommunikasjon",
+        "persepsjon",
+        "psykologi",
+        "spillerutvikling",
+        "fysisk",
+        "kapasitet",
+        "teknikk",
+        "kampstyring",
+        "kollektivt",
+        "forsvar",
+        "markering",
+        "avslutning",
+        "forsvar",
+        "overgang",
+        "angrep",
+        "formasjon",
+        "relasjonisme",
+        "press",
+        "dødball",
+        "keeper"
+      ],
+      "inputs": "Faglig tekst, oppgave og avgrensning",
+      "decision": "Bevar læringsråd og skille mellom normative ideer og empiriske påstander.",
+      "output": "Veiledning og kildeavgrensning.",
+      "acceptanceContrast": "Samme råd med ulik kontekst; ufullstendig kilde.",
+      "nonDuplicationGuard": "Ingen skjult runtime-bonus.",
+      "candidatePaths": [],
+      "candidateRegressionScripts": [],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "feedback_after_action",
+        "calm_after_concession",
+        "engagement_when_complacent",
+        "private_specific_feedback",
+        "ask_before_attribution",
+        "cut_repertoire_not_magic",
+        "header_adult_safety",
+        "miss_reset_next_attempt",
+        "penalty_decision_reset",
+        "penalty_keeper_legal_start",
+        "offside_at_relevant_touch",
+        "offside_restart_exceptions",
+        "unexplained_marking_labels",
+        "reset_attention_after_error",
+        "shared_perception_verify_not_infer",
+        "throw_in_second_pass_rules",
+        "physical_categories_not_values",
+        "one_change_observable_hypothesis",
+        "hypothesis_revision_after_counter",
+        "error_next_duty",
+        "climate_response_context",
+        "speed_with_composure",
+        "arousal_individual_routine",
+        "method_comparison_shared_problem",
+        "youth_varied_development",
+        "environment_affordances_not_nationality",
+        "access_barriers_training",
+        "balance_theory_gap",
+        "autonomy_with_team_constraints",
+        "motivation_task_feedback",
+        "cohesion_social_vs_task",
+        "cohesion_joint_failure_review",
+        "winning_next_responsibility",
+        "longevity_role_and_load",
+        "indirect_restart_contact_condition",
+        "goal_kick_restart_rule_boundary",
+        "penalty_rebound_vs_shootout",
+        "practice_material_affordances",
+        "style_psychology_hypothesis_only",
+        "injury_history_not_shared_prognosis"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": [
+        "transition"
+      ]
+    },
+    {
+      "id": "culture",
+      "kind": "pedagogy",
+      "title": "Historie, kultur, filosofi og fotballskoler",
+      "topics": [
+        "historie",
+        "kultur",
+        "filosofi",
+        "fotballskoler"
+      ],
+      "inputs": "Historisk kilde, kontekst og fortolkning",
+      "decision": "Skill dokumentert hendelse fra pedagogisk analogi og spillerstereotypi.",
+      "output": "Kunnskap, refleksjon og historisk kontekst.",
+      "acceptanceContrast": "Samme prinsipp fra ulike epoker; uverifisert attribusjon.",
+      "nonDuplicationGuard": "Ingen verdi fra navn, opphav eller berømmelse.",
+      "candidatePaths": [],
+      "candidateRegressionScripts": [],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "schools_distinct_shared_mechanisms",
+        "organized_support_over_ball_chase",
+        "rule_changes_tactical_problem",
+        "tactical_diffusion_local_adaptation",
+        "wm_defence_support_tradeoff",
+        "women_history_distinct_context",
+        "regulated_creative_deviation",
+        "regional_examples_not_player_traits",
+        "institution_vs_player_skill",
+        "metodo_central_support_screen",
+        "extra_defender_transition_tradeoff",
+        "system_changes_skill_demands",
+        "beauty_efficiency_not_opposites",
+        "creative_autonomy_within_structure",
+        "spectator_interpretation_not_outcome",
+        "play_value_beyond_result",
+        "creation_and_purpose_coexist",
+        "manager_style_and_winning_questions",
+        "risk_management_not_inferior_art",
+        "style_identity_not_national_trait",
+        "career_evidence_not_hypothetical_peak",
+        "experience_environment_institution",
+        "visibility_not_sporting_utility",
+        "material_access_training_opportunity",
+        "historical_potential_not_counterfactual",
+        "career_turning_point_not_single_cause",
+        "collective_responsibility_civic_context",
+        "public_role_not_sporting_competence",
+        "pop_identity_not_match_effect"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": []
+    },
+    {
+      "id": "source_gap",
+      "kind": "pedagogy",
+      "title": "Uavklarte kilder og disposisjoner",
+      "topics": [
+        "kildehull"
+      ],
+      "inputs": "Fragment, referanse, manglende måleenhet eller råkilde",
+      "decision": "Bevar kildepeker; ikke rekonstruer uten belegg.",
+      "output": "Eksplisitt ubesvart fagspørsmål.",
+      "acceptanceContrast": "Ufullstendig mot komplett kilde.",
+      "nonDuplicationGuard": "Ingen regel, dose eller mekanikk fra uavklart fragment.",
+      "candidatePaths": [],
+      "candidateRegressionScripts": [],
+      "status": "proposed_contract_not_runtime_verified",
+      "principleIds": [
+        "mental_outline_preserve_unresolved",
+        "goals_outline_not_named_method",
+        "team_spirit_evidence_gap",
+        "speed_recovery_percentage_unresolved",
+        "named_speed_games_not_full_rules"
+      ],
+      "existingEvidence": [],
+      "crossMechanismDependencies": []
+    }
+  ]
+}

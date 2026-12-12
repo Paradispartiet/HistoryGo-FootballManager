@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { auditFootballBookMechanisms } from "./audit-football-book-mechanisms.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
@@ -105,6 +106,7 @@ if (atomic) {
   }
   for (const id of declared.keys()) if (!principleIds.has(id)) errors.push("atomic: dangling principle "+id);
   for (const p of atomic.entries || []) for (const id of p.dependencies || []) if (id===p.id||!principleIds.has(id)) errors.push("atomic: invalid dependency "+p.id+" -> "+id);
+  auditFootballBookMechanisms(root, atomic, errors);
   console.log("Atomic football principles:", principleIds.size, "from", sourceIds.size, "published passages; no motor coverage claim");
 }
 
