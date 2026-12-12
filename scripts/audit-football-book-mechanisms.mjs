@@ -14,6 +14,7 @@ export function auditFootballBookMechanisms(root, atomic, errors) {
     if(!Array.isArray(m.principleIds)||!m.principleIds.length)errors.push("mechanisms: empty principles "+m.id);
     for(const id of m.principleIds||[]){const e=entries.get(id);if(!e||e.kind!==m.kind||seen.has(id))errors.push("mechanisms: unknown, wrong kind or duplicate "+id);seen.set(id,m.id);owner.set(id,m.id);}
     for(const path of [...(m.candidatePaths||[]),...(m.candidateRegressionScripts||[])])if(!/^(src|scripts)\/[a-zA-Z0-9_.-]+$/.test(path)||!existsSync(join(root,path)))errors.push("mechanisms: missing candidate "+path);
+    for(const path of m.mainOnlyRegressionScripts||[])if(!/^scripts\/[a-zA-Z0-9_.-]+$/.test(path)||m.candidateRegressionScripts.includes(path))errors.push("mechanisms: invalid main-only candidate "+path);
     const expected=(m.principleIds||[]).flatMap(id=>(entries.get(id)?.implementationEvidence||[]).map(ev=>({principleId:id,...ev})));
     if(JSON.stringify(m.existingEvidence)!==JSON.stringify(expected))errors.push("mechanisms: evidence drift "+m.id);
   }

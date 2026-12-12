@@ -46,7 +46,8 @@
       "crossMechanismDependencies": [
         "access",
         "marking"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "perception",
@@ -83,7 +84,8 @@
       "crossMechanismDependencies": [
         "receive",
         "training_skill"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "access",
@@ -162,7 +164,8 @@
       "crossMechanismDependencies": [
         "build",
         "transition"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "passing",
@@ -214,7 +217,8 @@
       ],
       "crossMechanismDependencies": [
         "rest"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "runs",
@@ -269,7 +273,8 @@
         "access",
         "meeting",
         "transition"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "relational",
@@ -318,7 +323,8 @@
         "runs",
         "shape",
         "signal"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "shape",
@@ -436,7 +442,8 @@
         "marking",
         "possession",
         "rest"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "rest",
@@ -512,7 +519,8 @@
       "crossMechanismDependencies": [
         "block",
         "shape"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "build",
@@ -576,7 +584,8 @@
       "existingEvidence": [],
       "crossMechanismDependencies": [
         "access"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "possession",
@@ -616,7 +625,8 @@
       "existingEvidence": [],
       "crossMechanismDependencies": [
         "block"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "penetration",
@@ -661,7 +671,8 @@
       "existingEvidence": [],
       "crossMechanismDependencies": [
         "access"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "carry",
@@ -698,7 +709,8 @@
       "existingEvidence": [],
       "crossMechanismDependencies": [
         "access"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "receive",
@@ -732,7 +744,8 @@
       "existingEvidence": [],
       "crossMechanismDependencies": [
         "meeting"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "meeting",
@@ -830,7 +843,8 @@
         "access",
         "receive",
         "runs"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "delivery",
@@ -875,7 +889,8 @@
       "crossMechanismDependencies": [
         "access",
         "runs"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "finish",
@@ -951,7 +966,8 @@
       "crossMechanismDependencies": [
         "delivery",
         "runs"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "keeper",
@@ -969,9 +985,7 @@
         "src/football-matchday-finishing-duel.js",
         "src/football-matchday-corner-defence.js"
       ],
-      "candidateRegressionScripts": [
-        "scripts/simulate-fine-clock-league-set-pieces.mjs"
-      ],
+      "candidateRegressionScripts": [],
       "status": "proposed_contract_not_runtime_verified",
       "principleIds": [
         "keeper_depth_by_ball_distance",
@@ -1007,6 +1021,9 @@
       "crossMechanismDependencies": [
         "access",
         "transition"
+      ],
+      "mainOnlyRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
       ]
     },
     {
@@ -1090,7 +1107,8 @@
       "crossMechanismDependencies": [
         "access",
         "perception"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "counterpress",
@@ -1124,7 +1142,8 @@
         "double_transition_spread_risk"
       ],
       "existingEvidence": [],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "first_defender",
@@ -1172,7 +1191,8 @@
       "crossMechanismDependencies": [
         "access",
         "block"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "block",
@@ -1287,7 +1307,8 @@
         "press",
         "second_ball",
         "signal"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "press",
@@ -1363,7 +1384,8 @@
           "limitation": "Bruker eksisterende friskhet, spilte minutter og to aktive perioder; midlertidig kompakt alternativ velges ved ikke økt risiko. Ikke full dynamisk pressperiodisering."
         }
       ],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "marking",
@@ -1408,7 +1430,8 @@
           "limitation": "Krever rettidig ankomst, bekreftelse, spillerfit og kildebelagt forsvarslesing. Avgrenset overgang sentral boks til bakre stolpe; annen samtidig oppgave ikke fullstendig evaluert."
         }
       ],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "second_ball",
@@ -1427,9 +1450,7 @@
         "src/football-matchday-corner-defence.js",
         "src/football-matchday-turnover-v6.js"
       ],
-      "candidateRegressionScripts": [
-        "scripts/simulate-fine-clock-league-set-pieces.mjs"
-      ],
+      "candidateRegressionScripts": [],
       "status": "proposed_contract_not_runtime_verified",
       "principleIds": [
         "keeper_recover_for_rebound",
@@ -1461,6 +1482,9 @@
         "receive",
         "rest",
         "transition"
+      ],
+      "mainOnlyRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
       ]
     },
     {
@@ -1479,9 +1503,7 @@
         "src/football-matchday-own-corner.js",
         "src/football-matchday-corner-defence.js"
       ],
-      "candidateRegressionScripts": [
-        "scripts/simulate-fine-clock-league-set-pieces.mjs"
-      ],
+      "candidateRegressionScripts": [],
       "status": "proposed_contract_not_runtime_verified",
       "principleIds": [
         "corner_trajectory_by_target",
@@ -1580,7 +1602,10 @@
           "limitation": "Nedfall og kontringsrisiko er separate utfall av samme trekning; ingen fysisk kollektivt boksløp etter klarering."
         }
       ],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ]
     },
     {
       "id": "free_kick",
@@ -1596,9 +1621,7 @@
         "src/football-matchday-own-free-kick.js",
         "src/football-matchday-restart-rules.js"
       ],
-      "candidateRegressionScripts": [
-        "scripts/simulate-fine-clock-league-set-pieces.mjs"
-      ],
+      "candidateRegressionScripts": [],
       "status": "proposed_contract_not_runtime_verified",
       "principleIds": [
         "free_kick_target_by_line",
@@ -1613,7 +1636,10 @@
         "free_kick_direct_or_pass_context"
       ],
       "existingEvidence": [],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ]
     },
     {
       "id": "penalty",
@@ -1628,9 +1654,7 @@
       "candidatePaths": [
         "src/football-matchday-penalty.js"
       ],
-      "candidateRegressionScripts": [
-        "scripts/simulate-fine-clock-league-set-pieces.mjs"
-      ],
+      "candidateRegressionScripts": [],
       "status": "proposed_contract_not_runtime_verified",
       "principleIds": [
         "penalty_placement_choice",
@@ -1638,7 +1662,10 @@
         "penalty_choose_or_read"
       ],
       "existingEvidence": [],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ]
     },
     {
       "id": "restart",
@@ -1653,9 +1680,7 @@
       "candidatePaths": [
         "src/football-matchday-restart-rules.js"
       ],
-      "candidateRegressionScripts": [
-        "scripts/simulate-fine-clock-league-set-pieces.mjs"
-      ],
+      "candidateRegressionScripts": [],
       "status": "proposed_contract_not_runtime_verified",
       "principleIds": [
         "restart_organize_before_delivery",
@@ -1665,7 +1690,10 @@
         "goal_kick_short_invite_or_direct"
       ],
       "existingEvidence": [],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": [
+        "scripts/simulate-fine-clock-league-set-pieces.mjs"
+      ]
     },
     {
       "id": "manager",
@@ -1719,7 +1747,8 @@
         "meeting",
         "press",
         "shape"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "substitution",
@@ -1773,7 +1802,8 @@
       ],
       "crossMechanismDependencies": [
         "shape"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "underload",
@@ -1797,7 +1827,8 @@
       "existingEvidence": [],
       "crossMechanismDependencies": [
         "access"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "capacity",
@@ -1830,7 +1861,8 @@
       "existingEvidence": [],
       "crossMechanismDependencies": [
         "access"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "training_design",
@@ -1902,7 +1934,8 @@
           "limitation": "Valgbare touch/areal/antall/retning med pedagogisk effekt. Eksplisitt ingen effekt på progresjon eller spillerverdier. Faktisk utførelse av restriksjon gjenstår."
         }
       ],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "training_skill",
@@ -1964,7 +1997,8 @@
       ],
       "crossMechanismDependencies": [
         "receive"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "training_physical",
@@ -2009,7 +2043,8 @@
         "prevention_progression_not_guarantee"
       ],
       "existingEvidence": [],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "training_mental",
@@ -2053,7 +2088,8 @@
         "counterpress",
         "finish",
         "first_defender"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "training_analysis",
@@ -2074,7 +2110,8 @@
         "analysis_agreed_duty_before_after"
       ],
       "existingEvidence": [],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "analysis",
@@ -2126,7 +2163,8 @@
         "possession",
         "rest",
         "runs"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "pedagogy",
@@ -2210,7 +2248,8 @@
       "existingEvidence": [],
       "crossMechanismDependencies": [
         "transition"
-      ]
+      ],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "culture",
@@ -2262,7 +2301,8 @@
         "pop_identity_not_match_effect"
       ],
       "existingEvidence": [],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": []
     },
     {
       "id": "source_gap",
@@ -2287,7 +2327,8 @@
         "named_speed_games_not_full_rules"
       ],
       "existingEvidence": [],
-      "crossMechanismDependencies": []
+      "crossMechanismDependencies": [],
+      "mainOnlyRegressionScripts": []
     }
   ]
 }
