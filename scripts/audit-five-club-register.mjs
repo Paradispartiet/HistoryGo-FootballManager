@@ -2,7 +2,9 @@
 // Usage: node scripts/audit-combined-club-register.mjs clubId=commit [clubId=commit ...]
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {readFileSync} from "node:fs";
+import {readFileSync,writeFileSync,realpathSync} from "node:fs";
+import {dirname,resolve,relative,isAbsolute} from "node:path";
+import {buildReceipt} from "./five-club-import-receipt.mjs";
 import {isDeepStrictEqual as eq} from "node:util";
 import {listClubPoolPlayers,isSimulationReadyPlayer} from "../src/football-club-squad.js";
 import {normalizeAttributeCatalogue,derivePlayerAttributeIndex} from "../src/football-player-attributes.js";
@@ -334,5 +336,30 @@ const finalReview={mode:"research_only",totalIdentities:finalPlayers.length,club
  allNewCandidatesPlayable:newPlayers.every(isSimulationReadyPlayer),
  canonicalWrite:false,publicationAllowed:false};
 console.log("VIKING_COMBINED_RESEARCH_PREVIEW",JSON.stringify(finalReview));
+// Optional research artifact, exclusively outside checkout. Never materialize
+// these unapproved records into the canonical data files.
+if(process.env.FIVE_CLUB_RECEIPT_OUTPUT){
+ const output=resolve(process.env.FIVE_CLUB_RECEIPT_OUTPUT);
+ const root=realpathSync(git("rev-parse","--show-toplevel"));
+ const dest=resolve(realpathSync(dirname(output)),output.split("/").at(-1));
+ const rel=relative(root,dest);
+ assert.ok(rel.startsWith(".."+"/")||isAbsolute(rel),"receipt cannot be written inside checkout");
+ const recounted=originalClubs.clubs.map(c=>{
+  const old=listClubPoolPlayers({clubId:c.id,players:original.players});
+  const next=listClubPoolPlayers({clubId:c.id,players:finalPlayers});
+  const oldPlayable=old.filter(isSimulationReadyPlayer).length,nextPlayable=next.filter(isSimulationReadyPlayer).length;
+  assert.equal(c.playerPoolSize,old.length,"stale original pool count "+c.id);
+  assert.equal(c.playablePlayerPoolSize,oldPlayable,"stale original playable count "+c.id);
+  return {...c,playerPoolSize:next.length,playablePlayerPoolSize:nextPlayable};
+ });
+ const receipt=buildReceipt({baseRevision:head,originalPlayers:original.players,finalPlayers,
+  originalClubs:originalClubs.clubs,finalClubs:recounted,inputs:{snapshots:summaries,vif:vifReport.ref,
+  researchFiles:["viking-existing-affiliation-evidence","viking-new-identity-evidence","viking-class-calibration","viking-player-trait-evidence","viking-position-verification"]}});
+ writeFileSync(dest,JSON.stringify(receipt,null,2)+"\n",{flag:"wx"});
+ console.log("FIVE_CLUB_IMPORT_RECEIPT",JSON.stringify({baseRevision:head,receiptHash:receipt.receiptHash,
+  playerChanges:receipt.players.changes.length,newIdentities:receipt.players.targetCount-receipt.players.baseCount,
+  changedClubs:receipt.clubs.changes.map(c=>c.id),baseCount:receipt.players.baseCount,targetCount:receipt.players.targetCount,
+  roundTripVerified:receipt.roundTripVerified,publicationAllowed:false}));
+}
 assert.equal(git("status","--porcelain"),"","audit must not modify checkout");
 console.log(JSON.stringify({mode:"read-only",base:head,baseline:baseline.size,total:players.length,newIdentities:added.size,updatedExisting:touched.size,unchangedProfilesChecked:checked,inputs:summaries,vifReport,vikingReport,vikingIdentityReport,clubs:counts.filter(c=>expected[c.clubId]||c.delta!==0||c.clubId==="valerenga"),provisional:true},null,2));
