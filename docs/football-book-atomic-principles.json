@@ -1,7 +1,7 @@
 {
   "schema": "historygo-football-manager.atomic-football-principles.v1",
   "baselineCommit": "3fc493d43abb77b4a454a9329554a9d49c3cb1f3",
-  "scope": "Løpende utvinning fra publiserte fagavsnitt (131); supplement til avsnittsregisteret og det redaksjonelle kapittelregisteret (#669–#672). Ikke uttømmende.",
+  "scope": "Løpende utvinning fra publiserte fagavsnitt (177); supplement til avsnittsregisteret og det redaksjonelle kapittelregisteret (#669–#672). Ikke uttømmende.",
   "statusDefinitions": {
     "extracted": "Faglig utledet; motorstatus ikke vurdert.",
     "mapped": "Eksisterende kode og gap kontrollert; ingen påstand om aktivering.",
@@ -1659,6 +1659,566 @@
       "principleIds": [
         "recovery_by_minutes_calendar",
         "low_minutes_different_load"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_433",
+      "title": "4–3–3 – trekanter, indreløpere og bredde",
+      "text": "En sekser og to indreløpere kan gi støtte i ulike høyder. Tre fremre spillere kan holde bredde og true dybde, eller en kant kan trekke inn mens backen overtar bredden. Uten ball kan kantene falle til en 4–5–1 eller indreløperne støte i en 4–1–4–1. Styrken er muligheten for trekanter og flere korridorer; risikoen er isolert sekser og bakrom bak offensive backer. Mot to spisser må første oppspill og sikring tilpasses. Mot en tett midtbane kan bredde og diagonale løp gi nye utveier.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – bevegelse i fremre treer – https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/movement_of_the_front-three_johnson.php; UEFA – Manchester City mot Bayern, 2023 – https://www.uefa.com/uefachampionsleague/news/0280-17c6b1ac9a53-0dc7fbd642da-1000--in-the-zone-city-slickers/; FIFA – 4–3–3 mot 5–3–2 – https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/attacking-in-a-4-3-3-formation-v-5-3-2-defensive-set-up.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shape_433_staggered_midfield",
+        "shape_433_wide_replacement",
+        "shape_433_defensive_change"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_442",
+      "title": "4–4–2 – to fremre mottakere og to organiserte ledd",
+      "text": "To spisser kan dele press og skjerme sentrale pasninger, eller én kan møte mens den andre truer bakrommet. Kantene må velge mellom bredde i angrep og nærhet til sentral midtbane. En kompakt 4–4–2 gir tydelig leddansvar uten ball, men mot tre sentrale midtbanespillere kan én spiss måtte falle eller en kant trekke inn. Med ball kan en back gå frem mens motsatt side sikrer. Hvis begge spissene står høyt og midtbanen blir isolert, mangler forbindelsen mellom leddene.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – kompakthet i 4–4–2 – https://www.fifatrainingcentre.com/en/practice/elite-sessions/out-of-possession/keeping-the-centre-compact-in-a-4-4-2-mid-press.php; FIFA – organisert midtblokk – https://www.fifatrainingcentre.com/en/fwc2022/technical-and-tactical-analysis/controlling-the-game-without-the-ball--the-mid-block-and-compactness.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shape_442_forward_pair",
+        "shape_442_central_underload",
+        "shape_442_fullback_balance"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_4231",
+      "title": "4–2–3–1 – dobbelt anker og tier mellom leddene",
+      "text": "To dype midtbanespillere kan fordele oppspill og sikring, mens en tier tilbyr mottak bak motstanderens midtbane. Kantene kan holde bredde eller trekke inn når backene går frem. Uten ball kan tieren gå opp ved siden av spissen i 4–4–2 eller falle til en 4–5–1. Risikoen er at begge ankerne møter på samme høyde og tieren isoleres. Mot femmerbakke kan kant og back skape lokalt overtall, men må beskytte rommet som åpnes ved tap.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – Colombia mellom leddene – https://www.fifatrainingcentre.com/en/game/tournaments/fifa-womens-world-cup/2023/team-analyses/colombia-playing-between-the-lines-and-ball-progressions.php; UEFA – Manchester City mot Bayern, 2023 – https://www.uefa.com/uefachampionsleague/news/0280-17c6b1ac9a53-0dc7fbd642da-1000--in-the-zone-city-slickers/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shape_4231_double_pivot_roles",
+        "shape_4231_ten_defensive_role",
+        "shape_4231_wide_overload_safety"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_4141",
+      "title": "4–1–4–1 – skjerm foran stopperne og aktivt mellomledd",
+      "text": "En dedikert sekser kan beskytte rom foran stopperne, mens fire midtbanespillere fordeler press og sideforskyvning. Med ball kan de sentrale spillerne tre frem i ulike høyder og danne en 4–3–3-lignende struktur. Uten ball må kantene ha kontakt med backene og de sentrale spillerne. Ensom spiss kan bli isolert ved ballvinning, og sekseren kan få for stort dekningsområde hvis begge indreløperne støter. Mot en diamant kan laget bruke bredde og justere høyden på de sentrale spillerne.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Chelsea mot København – https://www.uefa.com/uefaconferenceleague/news/0297-1d38aeb04e99-aa5b1cdc20d2-1000--uefa-conference-league-tactical-analysis-how-chelsea-gai/; FIFA – organisert midtblokk – https://www.fifatrainingcentre.com/en/fwc2022/technical-and-tactical-analysis/controlling-the-game-without-the-ball--the-mid-block-and-compactness.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shape_4141_screen_radius",
+        "shape_4141_lone_forward_support"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_diamond",
+      "title": "4–4–2 diamant / 4–3–1–2 – sentral kjede",
+      "text": "En dyp midtbanespiller, to indreløpere og en tier gir en diamant foran bakre firer. To spisser kan dele møte- og dybdeoppgaver. Backene gir ofte bredde med ball; uten ball må indreløperne kunne støte ut mot kant uten å åpne sentrum. Mot et bredt lag kan motstanderens kant og back skape overtall på siden. Begrepet 4–3–1–2 beskriver ofte samme grunnfordeling som diamant, men oppgavene kan variere.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Lausanne-Sports diamant – https://www.uefa.com/uefaconferenceleague/news/02a2-1ff8c0b73c0b-8ef646d40c9b-1000--conference-league-tactical-analysis-lausanne-sport-s-diamon/; UEFA – Chelsea mot København – https://www.uefa.com/uefaconferenceleague/news/0297-1d38aeb04e99-aa5b1cdc20d2-1000--uefa-conference-league-tactical-analysis-how-chelsea-gai/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "diamond_fullbacks_width",
+        "diamond_eight_outside_cover"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_4222",
+      "title": "4–2–2–2 – boks i midtbanen og to spisser",
+      "text": "To dype og to høyere sentrale spillere kan danne en firkant, med to spisser foran. De høyere spillerne kan motta i halvrom og kombinere med spissene. Bredden kan komme fra én eller begge backer, eller fra en angriper som flytter ut. Uten ball kan de høyere spillerne falle til en 4–4–2. Mot en smal blokk må laget endre vinkler eller bruke bredde; mot raske kantspillere er restforsvaret bak backene avgjørende.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Aston Villas 4–2–2–2 – https://www.uefa.com/uefaeuropaleague/news/02a3-20291280a06c-c7f7e5e3f522-1000--europa-league-performance-insights-how-box-midfield-gave-a/; FIFA – kompakthet i 4–4–2 – https://www.fifatrainingcentre.com/en/practice/elite-sessions/out-of-possession/keeping-the-centre-compact-in-a-4-4-2-mid-press.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "box_midfield_halfspace",
+        "box_midfield_width_source"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_diamond_press",
+      "title": "Diamantpress – sentral skjerm og sidefelle",
+      "text": "To spisser kan styre oppbyggingen, mens tieren skjermer den dype midtbanespilleren. Når ballen går til en back, kan ballnær indreløper støte. Sekser og motsatt indreløper må samtidig dekke sentrale utveier og være klare for spillvending. Hvis den ballnære indreløperen trekkes for langt ut uten kompensasjon, kan motstanderen spille inn bak ham.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Lausanne-Sports diamant – https://www.uefa.com/uefaconferenceleague/news/02a2-1ff8c0b73c0b-8ef646d40c9b-1000--conference-league-tactical-analysis-lausanne-sport-s-diamon/; FIFA – organisert midtblokk – https://www.fifatrainingcentre.com/en/fwc2022/technical-and-tactical-analysis/controlling-the-game-without-the-ball--the-mid-block-and-compactness.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "diamond_press_chain",
+        "diamond_far_eight_screen"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_narrow_counterplay",
+      "title": "Motgrep mot smale strukturer – bredde og diagonal tilgang",
+      "text": "Et lag som møter en smal midtbane kan flytte ballen raskt til utsiden og tvinge en sentral spiller til å dekke bredt. Deretter undersøkes den åpne diagonalen inn mot neste ledd. Dersom motstanderen forskyver seg tidlig, kan motsatt side bli tilgjengelig. Et rent sidebytte uten mottakerstøtte eller sentral trussel er ikke tilstrekkelig.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Lausanne-Sports diamant – https://www.uefa.com/uefaconferenceleague/news/02a2-1ff8c0b73c0b-8ef646d40c9b-1000--conference-league-tactical-analysis-lausanne-sport-s-diamon/; UEFA – Chelsea mot København – https://www.uefa.com/uefaconferenceleague/news/0297-1d38aeb04e99-aa5b1cdc20d2-1000--uefa-conference-league-tactical-analysis-how-chelsea-gai/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "narrow_block_out_then_in",
+        "narrow_block_far_option"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_343",
+      "title": "3–4–3 – vingbackbredde og fremre treer",
+      "text": "Tre stoppere og to sentrale midtbanespillere kan gi et 3–2-grunnlag. Vingbackene kan bli de ytre spillerne i en fremre femmer mens tre angripere fordeler de indre korridorene. Uten ball kan laget falle til 5–2–3 eller 5–4–1. Risikoen er undertall sentralt dersom bare to midtbanespillere dekker et stort rom. Mot bredt press kan ytre stopper føre frem eller kombinere med vingback, men må ha sikring.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – Chelsea i 3–4–3 – https://www.fifatrainingcentre.com/en/game/game-insights/chelsea_principles_of_attack_in_3_4_3_system.php; FIFA – Juventus, stopperroller – https://www.fifatrainingcentre.com/en/game/tournaments/fcwc/2025/team-analyses/juventus-fc-innovation-of-centre-back-roles-in-open-play.php; UEFA – Five at the back … and the front too – https://www.uefa.com/news/0278-15f13230f46c-f5746795e8f3-1000--five-at-the-back-and-the-front-too/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shape_343_five_front",
+        "shape_343_central_coverage",
+        "shape_343_outer_cb_carry"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_3421",
+      "title": "3–4–2–1 – to tiere bak en spiss",
+      "text": "To offensive midtbanespillere kan søke halvrom bak motstanderens midtbane, mens spissen binder stopperne. Vingbackene kan holde bredden og skape 3–2–5 med ball. Uten ball kan de to tierne skjerme sentrale pasninger ved siden av spissen eller falle til et midtbaneledd. Mot en smal blokk må laget bruke bredde; ved balltap kan rommet på utsiden av de to sentrale midtbanespillerne bli farlig.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – Chelsea i 3–4–3 – https://www.fifatrainingcentre.com/en/game/game-insights/chelsea_principles_of_attack_in_3_4_3_system.php; UEFA – Chelsea mot Real Madrid – https://www.uefa.com/uefachampionsleague/news/0280-17d4595ccc09-e7193aa4db9d-1000--in-the-zone-madrid-s-in-game-tweaks/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shape_3421_two_tens",
+        "shape_3421_outside_pivot_risk"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_352",
+      "title": "3–5–2 / 5–3–2 – tre sentrale midtbanespillere og to spisser",
+      "text": "Tre sentrale midtbanespillere kan fordele skjerm, fremdrift og støtte; to spisser gir mulighet for motsatte bevegelser. Vingbackene gir ofte bredde med ball og danner bakre femmer uten ball. Mot en bred 4–3–3 må laget avklare hvem som møter motstanderens back, kant og indreløper. Hvis vingbacken trekkes ut, må ytre stopper eller midtbane dekke gapet. Ved ballvinning kan en spiss tilby avlegg mens den andre truer bakrom.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – 4–3–3 mot 5–3–2 – https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/attacking-in-a-4-3-3-formation-v-5-3-2-defensive-set-up.php; FIFA – Japan, kombinasjoner i bredde – https://www.fifatrainingcentre.com/en/game/tournaments/fifa-womens-world-cup/2023/team-analyses/japan_wide_area_combination_play.php; FIFA – Colombia mellom leddene – https://www.fifatrainingcentre.com/en/game/tournaments/fifa-womens-world-cup/2023/team-analyses/colombia-playing-between-the-lines-and-ball-progressions.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shape_352_three_midfield_tasks",
+        "shape_352_wingback_gap"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_formation_541",
+      "title": "5–4–1 – bred beskyttelse og ensom utspiller",
+      "text": "Fem forsvarere og fire midtbanespillere kan fordele bredde og beskytte sentrale avslutningsrom. Ballnær kant og vingback kan sammen stenge leveringsvinkelen, mens resten forskyver seg. Med ball må laget ha en plan for at vingback eller midtbanespiller kommer frem og støtter spissen. Dersom alle faller dypt uten utvei, kan motstanderen gjenvinne klareringer og starte nye angrepsbølger. En høyere blokk eller kontrollert ballbesittelse kan være alternativ når laget har tilgang.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Five at the back … and the front too – https://www.uefa.com/news/0278-15f13230f46c-f5746795e8f3-1000--five-at-the-back-and-the-front-too/; FIFA – organisert midtblokk – https://www.fifatrainingcentre.com/en/fwc2022/technical-and-tactical-analysis/controlling-the-game-without-the-ball--the-mid-block-and-compactness.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shape_541_double_wide_cover",
+        "shape_541_escape_from_pressure"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_shape_325",
+      "title": "3–2–5 og 2–3–5 – angrepsstruktur, ikke startformasjon",
+      "text": "Fem fremre spillere kan true flere korridorer når de har forskjellige høyder og oppgaver. Bak dem kan tre pluss to eller to pluss tre gi støtte og restforsvar. Manchester Citys 4–3–3 mot Bayern i 2023 illustrerer en overgang til 3–2–5 med en stopper i hybridrolle; UEFA har også dokumentert 2–3–5 med en annen rollefordeling. Samme tall kan skjule forskjellige oppgaver. Vurder hvem som sikrer dybden dersom en fremre spiller mister ballen.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Manchester City mot Bayern, 2023 – https://www.uefa.com/uefachampionsleague/news/0280-17c6b1ac9a53-0dc7fbd642da-1000--in-the-zone-city-slickers/; UEFA – Five at the back … and the front too – https://www.uefa.com/news/0278-15f13230f46c-f5746795e8f3-1000--five-at-the-back-and-the-front-too/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "front_five_different_tasks",
+        "rest_32_vs_23_tasks"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_shape_433_532",
+      "title": "4–3–3 mot 5–3–2 – strekke femmerlinjen",
+      "text": "En femmerlinje kan dekke bredde, men vingbacken kan bli stilt overfor en kant og en back. Dersom ytre stopper støter ut, kan rom åpnes mellom stopperne. Tre sentrale midtbanespillere kan på sin side skjerme indre pasninger. Angrepet bør vurdere vending, kombinasjon og mottak bak midtbanen etter faktisk dekning. Forsvaret kan svare med støtte fra midtbane eller tidligere forskyvning.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – 4–3–3 mot 5–3–2 – https://www.fifatrainingcentre.com/en/practice/elite-sessions/in-possession/attacking-in-a-4-3-3-formation-v-5-3-2-defensive-set-up.php; FIFA – Colombia mellom leddene – https://www.fifatrainingcentre.com/en/game/tournaments/fifa-womens-world-cup/2023/team-analyses/colombia-playing-between-the-lines-and-ball-progressions.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "wingback_two_threats",
+        "outer_cb_gap_counterplay"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_shape_433_442",
+      "title": "4–3–3 mot 4–4–2 – fri spiller og pressretning",
+      "text": "To stoppere møter ofte to fremre pressere, mens tre sentrale midtbanespillere kan ha en potensiell fordel mot to. Hvis sekseren er skjermet, er fordelen ikke nødvendigvis tilgjengelig. Keeper eller en lav back kan skape en ekstra oppspillsvinkel. 4–4–2-laget kan la en spiss skjerme, en midtbanespiller støte og kantene forskyve seg. Vurder hvilke utveier som faktisk blir stengt før laget endrer system.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – kompakthet i 4–4–2 – https://www.fifatrainingcentre.com/en/practice/elite-sessions/out-of-possession/keeping-the-centre-compact-in-a-4-4-2-mid-press.php; UEFA – taktiske justeringer under kamp – https://www.uefa.com/uefachampionsleague/news/028c-1ab88d1dbff7-a3a7970115ff-1000--performance-insights-the-importance-of-in-/; UEFA – Manchester City mot Bayern, 2023 – https://www.uefa.com/uefachampionsleague/news/0280-17c6b1ac9a53-0dc7fbd642da-1000--in-the-zone-city-slickers/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "nominal_three_vs_two_not_access",
+        "extra_buildout_vs_two_pressers"
+      ]
+    },
+    {
+      "path": "src/football-book-formations-v2.js",
+      "id": "v2_shape_change_contract",
+      "title": "Strukturskifte – rolleoverføring og kontrollspørsmål",
+      "text": "Før en formasjon endres bør treneren identifisere hvilket problem som skal løses: pressdekning, sentral tilgang, bredde, dybde eller sikring. Avklar hvem som skifter posisjon, hvem som overtar rommet og hvordan den nye strukturen forsvares ved balltap. Etter endringen vurderes konkrete observasjoner, ikke bare resultatet. Hvis motstanderen justerer seg, kan den opprinnelige fordelen forsvinne og et nytt valg være nødvendig.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – taktiske justeringer under kamp – https://www.uefa.com/uefachampionsleague/news/028c-1ab88d1dbff7-a3a7970115ff-1000--performance-insights-the-importance-of-in-/; UEFA – Chelsea mot København – https://www.uefa.com/uefaconferenceleague/news/0297-1d38aeb04e99-aa5b1cdc20d2-1000--uefa-conference-league-tactical-analysis-how-chelsea-gai/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shape_change_problem_contract",
+        "shape_change_reassign_space",
+        "shape_change_test_counter_response"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_diagnosis_signal",
+      "title": "Symptom, årsak og gjentakelse",
+      "text": "En spiss med få berøringer kan være isolert fordi pasningsbanen er stengt, fordi han ikke møter i riktig øyeblikk, eller fordi laget bevisst bruker ham til å binde stoppere. Undersøk om problemet gjentar seg og hva som skjer før og etter den synlige hendelsen. Ikke trekk konklusjon fra én scoring eller en enkelt mislykket pasning. Beskriv hvilke observasjoner som støtter diagnosen og hvilke som fortsatt mangler.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Performance analysis – https://www.uefa.com/development/performance-analysis/; FIFA – Scales of the game – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/training-framework/scales-of-the-game.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "diagnose_low_touches_causes",
+        "diagnose_repeated_sequences"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_diagnosis_phase",
+      "title": "Diagnose etter fase og banedel",
+      "text": "Skill mellom oppbygging, progresjon, avslutning, etablert forsvar og overgang. Et lag kan passere første pressledd, men mangle tilgang til neste mottaker. Det problemet krever et annet tiltak enn et mislykket første oppspill. Ved baklengsmål etter eget angrep bør treneren undersøke både tapssituasjon, gjenvinningspress og restforsvar før forsvarslinjen får skylden.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – Core principles of play – https://www.fifatrainingcentre.com/en/game/game-analysis/landing-page-core-principles.php; FIFA – Scales of the game – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/training-framework/scales-of-the-game.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "diagnose_phase_bottleneck",
+        "diagnose_goal_after_loss_chain"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_diagnosis_outcome",
+      "title": "Resultat, sjansekvalitet og kontroll",
+      "text": "Ballbesittelse, skudd og mål gir ulike typer informasjon. Mange skudd kan komme fra dårlig vinkel, mens få angrep kan gi store sjanser. Kontroll bør også vurderes ut fra tilgang til farlige rom og evnen til å begrense motstanderens overganger. Modellerte xG-verdier er estimater, ikke bevis for hvilken taktisk handling som forårsaket utfallet. Suppler tall med konkrete kampsekvenser.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Performance analysis – https://www.uefa.com/development/performance-analysis/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "shot_quality_vs_count",
+        "xg_not_causal_proof"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_diagnosis_hypothesis",
+      "title": "Fra hypotese til kontrollert justering",
+      "text": "Formuler et problem, en mulig årsak, én konkret endring og et observerbart forventet svar. Eksempel: hvis sekseren er skjermet, kan en stopper føre frem for å binde presseren; deretter undersøkes om en ny sentral pasningsvei faktisk åpnes. Hvis motstanderen tilpasser seg, registreres dette som en ny situasjon. Endre ikke flere uavhengige oppgaver samtidig uten å avklare hva man forsøker å løse.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Impact of in-game changes – https://www.uefa.com/uefachampionsleague/news/02a1-1fc81c307d81-55bfc5158e70-1000--champions-league-performance-insights-impact-of-in-game-ch/; UEFA – Slots justering mot Real Madrid – https://www.uefa.com/uefachampionsleague/news/0294-1c79b72fe1f7-4b0db84ca9ea-1000--champions-league-performance-insights-how-liverpool-coach-/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "one_change_observable_hypothesis",
+        "hypothesis_revision_after_counter"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_countermeasure_buildup",
+      "title": "Motgrep ved låst oppspill",
+      "text": "Hvis motstanderen stenger den dype midtbanen, undersøk om keeper, lav back eller en førende stopper kan skape en ny vinkel. Dersom frontpresset følger opp, kan rommet bak det neste leddet bli tilgjengelig. Et direkte oppspill krever mottaker og andreballstøtte. Velg den ruten som faktisk er åpen; ikke legg inn flere korte pasninger bare fordi planen heter ballbesittelse.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – Core principles of play – https://www.fifatrainingcentre.com/en/game/game-analysis/landing-page-core-principles.php; UEFA – Impact of in-game changes – https://www.uefa.com/uefachampionsleague/news/02a1-1fc81c307d81-55bfc5158e70-1000--champions-league-performance-insights-impact-of-in-game-ch/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "buildup_counter_new_angle",
+        "buildup_direct_requires_support"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_countermeasure_low_block",
+      "title": "Motgrep mot lav blokk og sviktende sjanseskaping",
+      "text": "Hvis laget kommer bredt uten å finne mottakere i boksen, kan et sent løp eller underlapp gi en ny avslutningsvinkel. Hvis sentrale kombinasjoner er stengt, kan bredde eller spillvending tvinge forsvaret til å flytte. Avklar om problemet er tilgang, levering eller avslutningsvalg. Ekstra angriper er ikke nødvendigvis riktig dersom laget ikke får ballen frem.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – Core principles of play – https://www.fifatrainingcentre.com/en/game/game-analysis/landing-page-core-principles.php; UEFA – Lausanne-Sports diamant og Sigmas motgrep – https://www.uefa.com/uefaconferenceleague/news/02a2-1ff8c0b73c0b-8ef646d40c9b-1000--conference-league-tactical-analysis-lausanne-sport-s-diamon/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "lowblock_adjust_by_bottleneck",
+        "lowblock_counter_width_or_inside"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_countermeasure_press",
+      "title": "Motgrep ved brutt press og åpne mellomrom",
+      "text": "Hvis første pressledd blir passert gjentatte ganger, kan laget endre skjermretning, vente i en kompakt blokk eller flytte en støtte nærmere. Kontroller om siste linje må justere dybden når pasningsspilleren får mer tid. Et lavere press kan beskytte rom, men også gi motstanderen mer tid til å bygge. Treneren må observere både oppspill og defensiv overgang etter endringen.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Slots justering mot Real Madrid – https://www.uefa.com/uefachampionsleague/news/0294-1c79b72fe1f7-4b0db84ca9ea-1000--champions-league-performance-insights-how-liverpool-coach-/; UEFA – Manchester Citys justeringer mot Dortmund – https://www.uefa.com/uefachampionsleague/news/029f-1f4746896125-bc1318b86591-1000--champions-league-performance-insights-how-tactical-tweak/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "failed_press_adjust_direction_support",
+        "lower_press_time_tradeoff"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_countermeasure_opponent",
+      "title": "Motstanderens motsvar og reversering",
+      "text": "Et vellykket grep kan bli nøytralisert når motstanderen flytter en spiller, bytter pressretning eller endrer utgangsposisjon. Vurder den nye strukturen på nytt i stedet for å anta at første løsning fortsatt er best. Treneren kan bevare en endring, justere en detalj eller reversere den. Registrer hvilke oppgaver som må gjenopprettes ved reversering.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Impact of in-game changes – https://www.uefa.com/uefachampionsleague/news/02a1-1fc81c307d81-55bfc5158e70-1000--champions-league-performance-insights-impact-of-in-game-ch/; UEFA – Thinking on your feet at EURO 2020 – https://www.uefa.com/news/026e-1379ebfd7b24-893cdb5efd84-1000--thinking-on-your-feet-at-uefaeuro2020/; UEFA – Lausanne-Sports diamant og Sigmas motgrep – https://www.uefa.com/uefaconferenceleague/news/02a2-1ff8c0b73c0b-8ef646d40c9b-1000--conference-league-tactical-analysis-lausanne-sport-s-diamon/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "countermeasure_expiry",
+        "countermeasure_restore_duties"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_protect_lead",
+      "title": "Lede kampen – kontroll uten automatisk tilbaketrekning",
+      "text": "Et lag som leder kan prioritere trygg ballbesittelse, færre isolerte gjennomspill og bedre balanse ved tap, samtidig som det beholder dybdetrussel og en realistisk angrepsutgang. Hvis motstanderen øker presset, kan en direkte utvei være tryggere enn kortspill nær eget mål. Blokkhøyde velges etter trusselen; en lavere blokk er ikke automatisk den beste måten å beskytte en ledelse på.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Manchester Citys justeringer mot Dortmund – https://www.uefa.com/uefachampionsleague/news/029f-1f4746896125-bc1318b86591-1000--champions-league-performance-insights-how-tactical-tweak/; FIFA – Scales of the game – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/training-framework/scales-of-the-game.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "protect_lead_keep_depth_outlet",
+        "protect_lead_direct_under_pressure"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_chase_goal",
+      "title": "Jage mål – øke angrepstrusselen med en plan for tap",
+      "text": "Når laget trenger scoring, kan det øke antall løpere i siste tredjedel, gi backer høyere posisjoner eller velge mer direkte progresjon. Endringen bør løse den faktiske flaskehalsen: tilgang til feltet, mottak eller avslutning. Avtal hvem som beskytter første kontringspasning og dybden. En ekstra angriper uten leveringsmulighet gir ikke nødvendigvis bedre sjanser.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Impact of in-game changes – https://www.uefa.com/uefachampionsleague/news/02a1-1fc81c307d81-55bfc5158e70-1000--champions-league-performance-insights-impact-of-in-game-ch/; FIFA – Core principles of play – https://www.fifatrainingcentre.com/en/game/game-analysis/landing-page-core-principles.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "chase_goal_target_bottleneck",
+        "chase_goal_preserve_counter_cover"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_draw_objective",
+      "title": "Uavgjort, turneringssituasjon og kampmål",
+      "text": "Uavgjort kan ha ulik verdi i serie, cup eller en kamp over to oppgjør. Treneren må kjenne konkurransens regler og lagets faktiske mål før risikoen endres. Et lag kan ønske å vinne og likevel beholde tålmodighet når kampbildet gir gode muligheter senere. Valg av risiko må bygge på relevant kontekst, ikke en universell instruks om å angripe ved uavgjort.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Thinking on your feet at EURO 2020 – https://www.uefa.com/news/026e-1379ebfd7b24-893cdb5efd84-1000--thinking-on-your-feet-at-uefaeuro2020/; UEFA – Impact of in-game changes – https://www.uefa.com/uefachampionsleague/news/02a1-1fc81c307d81-55bfc5158e70-1000--champions-league-performance-insights-impact-of-in-game-ch/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "draw_objective_competition"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_tempo_fatigue",
+      "title": "Tid, tempo og kapasitet – når intensiteten må endres",
+      "text": "Et lag kan variere intensitet mellom pressperioder og kontrollert organisering. Vurder om spillerne faktisk rekker å opprettholde avstander og støtte; tretthet påvirker ikke alle oppgaver likt. Øk tempo ved tilgjengelig gjennombrudd og behold kontroll dersom laget ikke kan følge etter. Bruk observerte handlingsproblemer, belastning og tilgjengelige bytter fremfor å anta at et bestemt minutt alltid krever samme grep.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – Scales of the game – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/training-framework/scales-of-the-game.php; UEFA – Thinking on your feet at EURO 2020 – https://www.uefa.com/news/026e-1379ebfd7b24-893cdb5efd84-1000--thinking-on-your-feet-at-uefaeuro2020/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "fatigue_task_specific",
+        "tempo_when_unit_can_follow"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_substitution_function",
+      "title": "Spillerbytte – funksjon før posisjonsnavn",
+      "text": "En frisk kant kan gi fart og press, men laget må vurdere om den erstattede spilleren også ga innvendig støtte eller dekket backen. Et rollelikt bytte kan bevare strukturen; et rolleendret bytte krever nye arbeidsoppgaver for flere spillere. Velg ut fra kampproblem og tilgjengelig kapasitet, ikke bare nominell posisjon eller generell spillerverdi. Antall bytter og byttemuligheter følger konkurransens regler.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Thinking on your feet at EURO 2020 – https://www.uefa.com/news/026e-1379ebfd7b24-893cdb5efd84-1000--thinking-on-your-feet-at-uefaeuro2020/; UEFA – Impact of in-game changes – https://www.uefa.com/uefachampionsleague/news/02a1-1fc81c307d81-55bfc5158e70-1000--champions-league-performance-insights-impact-of-in-game-ch/; IFAB – Regel 3: spillerne – https://www.theifab.com/laws/latest/the-players/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "substitute_function_not_position",
+        "role_change_reallocate_duties"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_substitution_timing",
+      "title": "Tidspunkt, byttevindu og kommunikasjon",
+      "text": "Et tidlig bytte kan gi mer tid til å påvirke kampen, mens et senere bytte kan svare på motstanderens endring eller fallende kapasitet. Ta hensyn til risiko for skade, tilgjengelige reserver og gjenværende lovlige byttemuligheter. Kommuniser hvilke oppgaver som endres med og uten ball. Når flere bytter gjøres samtidig, bør treneren avklare den samlede rollefordelingen fremfor å vurdere hvert bytte isolert.",
+      "source": "Faglig tillegg – redaksjonell syntese. UEFA – Thinking on your feet at EURO 2020 – https://www.uefa.com/news/026e-1379ebfd7b24-893cdb5efd84-1000--thinking-on-your-feet-at-uefaeuro2020/; UEFA – Manchester Citys justeringer mot Dortmund – https://www.uefa.com/uefachampionsleague/news/029f-1f4746896125-bc1318b86591-1000--champions-league-performance-insights-how-tactical-tweak/; IFAB – Regel 3: spillerne – https://www.theifab.com/laws/latest/the-players/",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "substitution_timing_by_problem",
+        "multiple_substitutions_joint_roles"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_red_card_underload",
+      "title": "Permanent utvisning – omorganisering med ti spillere",
+      "text": "En spiller som utvises etter avspark kan ikke erstattes. Laget må avgjøre hvilke oppgaver som skal beholdes, hvem som overtar ansvar og hvilke mindre farlige rom motstanderen kan få. En 4–4–1 eller 5–3–1 kan være mulige rammer med ni utespillere, men valget avhenger av hvem som er utvist og kampmålet. Behold keeper og en realistisk utvei ved ballvinning. Ikke forveksle permanent utvisning med midlertidige fravær.",
+      "source": "Faglig tillegg – redaksjonell syntese. IFAB – Regel 3: spillerne – https://www.theifab.com/laws/latest/the-players/; FIFA – The role of player numbers and space – https://www.fifatrainingcentre.com/en/practice/training-perspectives/designing-games-for-development/the-role-of-player-numbers-and-space.php; FIFA – Pressing when outnumbered – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/block-and-prevent/3v3-plus-2-possession-game-pressing-when-outnumbered.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "red_card_reassign_tasks",
+        "red_card_shape_by_missing_role"
+      ]
+    },
+    {
+      "path": "src/football-book-match-management-v2.js",
+      "id": "v2_man_advantage",
+      "title": "Spille i overtall – gjøre den ekstra spilleren relevant",
+      "text": "Numerisk overtall gir ikke automatisk gjennombrudd dersom motstanderen samler seg i farlige rom. Flytt ballen og bruk bredde eller en fri spiller mellom ledd for å tvinge frem et valg. Dersom en spiller går ut av blokken for å presse, undersøk rommet bak ham. Ved eget tap må laget fortsatt dekke kontringsmottakere; overmodig fremrykning kan gi motstanderen en farlig overgang.",
+      "source": "Faglig tillegg – redaksjonell syntese. FIFA – The role of player numbers and space – https://www.fifatrainingcentre.com/en/practice/training-perspectives/designing-games-for-development/the-role-of-player-numbers-and-space.php; FIFA – Recognising opportunities for attacking transitions – https://www.fifatrainingcentre.com/en/practice/elite-sessions/transition-to-attacking/recognising-opportunities-for-attacking-transitions.php; FIFA – Pressing when outnumbered – https://www.fifatrainingcentre.com/en/practice/talent-coach-programme/block-and-prevent/3v3-plus-2-possession-game-pressing-when-outnumbered.php",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "man_advantage_create_access",
+        "man_advantage_rest_defence"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "centre_back_defence",
+      "title": "Stopper – defensive arbeidsoppgaver",
+      "text": "Orienter deg kontinuerlig rundt deg, avgjør når en mottaker skal følges og når linjen må holdes. Sikre sidebacken med riktig vinkel, sentrer når backen følger motstanderen mot linjen, og angrip luftballer med timing og retning. Når én stopper støter frem, må backene eller en midtbanespiller ivareta balansen. Diriger leddet med beskjeder om fall, støt, push og linje. Ved innlegg: plasser deg foran mål, sidestilt med oversikt over angriperne; bryt foran mottakeren når timingen og sikringen tillater det. Manusets 4-3-3-ideal er et komplementært par: én rask og ballspillende, én sterk i dueller, begge med kommunikasjon og sikringsferdigheter. Høyrefotet høyrestopper og motsatt på venstre er en preferanse, ikke et krav.",
+      "source": "Fotballdokumentet v1.pdf – Posisjonelle oppgaver/valg i forsvar – Stopper / 5.5 4-3-3",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "cb_follow_or_hold_line",
+        "cb_cover_fullback_angle",
+        "cb_complementary_pair"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "centre_back_attack",
+      "title": "Stopper – oppbygging og pasningsvalg",
+      "text": "I manusets oppbygging står stopperen gjerne ved hjørnet av sekstenmeteren, sidestilt for å kunne se flere alternativer. Han styrer rytmen og kan føre gjennom et ledd for å skape overtall. Vurder ni utveier: spiss i bakrom, møtende spiss, kant i bakrom, møtende kant, indreløper i medløp, direkte gjennombrudd, sentral midtbane, back eller stopper i støtte. Søk øyekontakt, bruk blikket aktivt og vurder hvilket rom pasningen åpner. Når ballen føres frem, må andre ivareta sikringen.",
+      "source": "Fotballdokumentet v1.pdf – 3.3 Posisjonelle oppgaver og valg i angrep – Stopper",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "cb_scan_multiple_outlets",
+        "cb_carry_with_replacement"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "fullback_defence",
+      "title": "Back – timing av støt, sikring og sideforskyvning",
+      "text": "Følg stopperen innenfor deg og hold riktig side mellom motstander og mål. Led motstanderen utover i manusets backinstruks. Støt slik at du kan presse kantens førsteberøring, men ikke så tidlig at ballen kan spilles i rommet bak. Unngå å stå og markere en ving som befinner seg i midtbanens sone før pasningen er aktuell. Sikre stopperen i duell, orienter deg kontinuerlig og gjenvinn ved balltap dersom laget har dekning. Manuset bruker to holdepunkter for å forlate formasjonen: en realistisk mulighet til å vinne ballen, eller en mottaker uten støttepasning. Ved sideforskyvning trekker backen inn mot nærmeste stolpe etter situasjonen; uten en motspiller mellom deg og sidelinjen kan du være unødvendig bred. Når eget lag angriper på motsatt side, beskrives en posisjon bak ballfører.",
+      "source": "Fotballdokumentet v1.pdf – Posisjonelle oppgaver/valg i forsvar – Back",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "fb_press_first_touch_timing",
+        "fb_leave_shape_conditions",
+        "fb_far_side_inward"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "fullback_attack",
+      "title": "Back – bredde, overlapp og pasningsvalg",
+      "text": "Når keeper har ball, går backen opp og ut med riktig timing. Bruk veggspill og overlapp, men hold igjen når motsatt back går. Er kanten tett markert, vurder bakrom; er kanten fri, spill på fot. Pasningsalternativene omfatter møtende eller stikkende spiss, kant, indreløper i medløp, sentral midtbane og stopper i støtte. Spill fremover hvis mulig, støtte hvis nødvendig. Manuset skiller tidlige innlegg mot første stolpe ved høyt forsvar fra levering mot bakre stolpe eller 45-gradersinnlegg mot etablert forsvar. I 4-3-3 skal backen kunne ta ned lange spillvendinger, slå innlegg, ha hurtighet og mestre én-mot-én uten å selge seg.",
+      "source": "Fotballdokumentet v1.pdf – 3.3 Posisjonelle oppgaver og valg i angrep – Back / 5.5 4-3-3",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "fb_overlap_opposite_holds",
+        "fb_pass_foot_or_depth_by_winger",
+        "fb_cross_target_by_defence"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "wingback_corridor",
+      "title": "Vingback – korridoransvar med tre stoppere",
+      "text": "I manusets 3-4-2-1 har vingbackene ansvar for sidekorridoren. Når laget forsvarer i en femmer, kan ballnær vingback støte tidlig ut for å hindre kant eller back i å vende opp. Motsatt vingback kan da ligge noe høyere enn de tre stopperne, slik at bakre ledd ser ut som tre eller fire. Tre stoppere kan dekke innlegg og sentrale rom, men laget kan bli baktungt og få lave ballbrudd. Dersom sidestopperne ikke bidrar i ballfordelingen, blir det færre oppspillspunkter. Fordelingen av bredde og sikring må derfor avtales; tre stoppere alene betyr ikke nødvendigvis en defensiv spillestil.",
+      "source": "Fotballdokumentet v1.pdf – 5.7 3-4-2-1 / Spill med tre bak",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "wb_step_and_far_height",
+        "wb_outer_cb_buildout"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "central_midfield_defence",
+      "title": "Sentral midtbane – skjerming, andreball og balanse",
+      "text": "Behersk førsteforsvareroppgavene, vinn luftdueller, fall ned for å plukke opp andreballer og skjerm pasninger til motstanderens spiss. I manusets 4-3-3 skal én spiller alltid dekke hullet foran stopperne, og de tre sentrale skal ikke trekkes helt ut mot kanten samtidig. Midtbanen må være løpssterk og omstille fordi formen i angrep kan avvike fra forsvarsformen. Tidlig gjenvinning er en prioritert mulighet, men dekningen foran stopperne må ivaretas.",
+      "source": "Fotballdokumentet v1.pdf – Posisjonelle oppgaver/valg i forsvar – Midtbane / 5.5 4-3-3",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "central_screen_stays_when_wide",
+        "midfield_second_ball_recover"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "eight_defence",
+      "title": "Indreløper – sikring ved sideangrep",
+      "text": "Når egen back utfordres bredt, skal en indreløper i manusets modell gå i sikring, mens motsatt indreløper holder igjen. Midtbanens relasjon til stopperne må bevares når spillere støter. Dette beskriver et kollektivt ansvar: ballnær spiller hjelper ved duellen, mens spilleren på motsatt side bidrar til balanse og dekning av neste rom.",
+      "source": "Fotballdokumentet v1.pdf – Posisjonelle oppgaver/valg i forsvar – Indreløper / Spillmodell – Back blir utfordret",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "eight_near_cover_far_hold"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "eight_attack",
+      "title": "Indreløper – møte, stikke og fylle feltet",
+      "text": "Tilpass bevegelsen til backen på samme side: noen ganger møte, andre ganger stikke. Når stopper har ball, kan indreløper gå bredt for å gi vinkel; når back har ball, kan indreløper trekke smalere for å åpne kantrommet. Ikke bruk opp mellomrommet før pasningen kan slås. I siste tredjedel beskriver manuset at minst én indreløper tar dypt løp inn i feltet, mens den andre må vurdere balansen. Dette gir vertikal trussel uten at begge nødvendigvis forlater samme rom.",
+      "source": "Fotballdokumentet v1.pdf – 3.3 Posisjonelle oppgaver og valg i angrep – Indreløper / Bevegelser uten ball",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "eight_meet_or_run_by_fullback",
+        "eight_one_box_other_balance"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "supporting_forward",
+      "title": "Hengende spiss – mellomrom, støtte og overgangsspill",
+      "text": "Manuset beskriver den hengende spissen som en mobil, teknisk og taktisk sterk spiller som lever mellom motstanderens midtbane og forsvar. Når midtspissen møter og trekker en stopper ut, kan den hengende spissen angripe bakrommet; han skal gi støtte på siden, ta bakromsløp og være en ekstra avslutter på innlegg. I en omvendt diamant vektlegges løpskapasitet, oversikt, kommunikasjon og evne til å orkestrere overgangsspillet ut fra medangripernes bevegelser. Denne posisjonsbeskrivelsen utdyper tierkapitlet, men er ikke identisk med enhver klassisk tier eller fri skaper.",
+      "source": "Fotballdokumentet v1.pdf – 3.3 Posisjonelle oppgaver og valg i angrep – Hengende spiss / 5.5 4-3-3",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "supporting_forward_attack_vacated_depth",
+        "supporting_forward_box_or_link"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "winger_defence",
+      "title": "Ving – pressretning og ansvar for motstanderens back",
+      "text": "Følg motstanderbackens løp, legg press på backen og velg pressretning etter lagets plan. Ved ballnært sideangrep kan manusets spillmodell la vingen bli noe høyere mens midtbanespilleren sikrer egen back og stopperne beholder sentral dekning. Motsatt ving faller inn. Dette er en situasjonsavhengig kontringsberedskap, ikke en generell tillatelse til å unnlate defensivt arbeid. Ved gjenvinning beskrives møtende spiss og ving som buer løpet ut.",
+      "source": "Fotballdokumentet v1.pdf – Posisjonelle oppgaver/valg i forsvar – Ving / Spillmodell – Back blir utfordret",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "winger_high_outlet_conditional",
+        "winger_press_direction_with_plan"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "winger_attack",
+      "title": "Ving – bredde, bakrom og avslutning på motsatt side",
+      "text": "Hold høy bredde på ballside i manusets etablerte angrep; den konkrete instruksen er å ikke møte når egen back har ball i denne varianten. I 4-3-3 beskrives samtidig en annen avtalt bevegelse der vingen møter og backen går forbi. Begge er mulige mønstre, og må avtales. Rettvendt utfordres én-mot-én med fart når rom og sikring tillater det. På overgang kan vingen skjære inn motsatt; ved innlegg fra andre siden angripes bakre stolpe eller målrommet. Vingen skal true bakrom, kunne bytte side ved behov og være tålmodig når ballen er på motsatt side. Profilen vektlegger fart, dribling, avslutning og kombinasjoner med spiss, back og midtbane.",
+      "source": "Fotballdokumentet v1.pdf – 3.3 Posisjonelle oppgaver og valg i angrep – Ving / 5.5 4-3-3",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "winger_width_or_meet_agreement",
+        "winger_far_post_arrival",
+        "winger_patience_far_side"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "meeting_forward",
+      "title": "Møtende spiss – oppspill og bevegelse etter avlegg",
+      "text": "Når en spiss møter ballfører, kan sidevendt mottak gi mulighet for direkte spill mot ving eller fremover. Ved feilvendt mottak beskriver manuset fire konkrete utveier: legge igjen eller vinkle til siden og starte ny bevegelse, vende opp og utfordre, fungere som vegg eller stusse videre til en gjennomløpende medspiller. Ved klarering beskrives møte mot ballside fra lengste stopper mot nærmeste. Støtte til midtbane kan åpne ny pasning i rom; dersom stopperen følger spissen ut, kan spissen selv angripe rommet etter avlegget. Dette er oppgaven til møtende spiss i manusets spillmodell, ikke en definisjon av alle falske niere.",
+      "source": "Fotballdokumentet v1.pdf – Oppspill / Spillmodell – Klarering / Spill opp – på! / Åpen kropp",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "meeting_forward_four_exits",
+        "meeting_forward_run_after_layoff",
+        "meeting_forward_side_on_exit"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "striker_defence",
+      "title": "Midtspiss – lede press og gjøre laget kontringsklart",
+      "text": "Midtspissen leder i manusets pressplan mot den svakeste stopperen hos motstanderen. Han må lese når presset kan styre mot en bestemt mottaker, og samarbeide med de øvrige fremre spillerne. Etter gjenvinning skal han være spillbar tidlig og ta ansvar for klareringer som går over midtbanen. Manusets eksempel på kontringsberedskap plasserer spiss og ving rundt ti meter inn på motstanders halvdel. Dette er en avtalt utgangsposisjon, ikke et universelt krav uavhengig av forsvarshøyde og kampbilde.",
+      "source": "Fotballdokumentet v1.pdf – 3.3 Posisjonelle oppgaver og valg i angrep – Midtspiss",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "striker_steer_to_known_weakness",
+        "striker_ready_for_clearance"
+      ]
+    },
+    {
+      "path": "src/football-book-roles.js",
+      "id": "striker_attack",
+      "title": "Midtspiss – sentral strekk, første stolpe og rom for andre",
+      "text": "Strekk sentralt når ballen går på kant, angrip første stolpe ved innlegg og skap rom for indreløpernes dype løp. Identifiser om motstanderen har sikring: dersom den mangler, kan spissen vende opp og utfordre direkte. Manusets 4-3-3-profil vektlegger evnen til å spille feilvendt, luftstyrke, fysisk kapasitet og mobilitet. En av de tre fremste kan gjøre møtebevegelse, mens andre opprettholder strekk og bakromstrussel. Oppgavene må samordnes med kant, hengende spiss og indreløper, slik at alle ikke søker samme rom.",
+      "source": "Fotballdokumentet v1.pdf – 3.3 Posisjonelle oppgaver og valg i angrep – Midtspiss / 5.5 4-3-3",
+      "review": "published_passage_first_pass",
+      "principleIds": [
+        "striker_pin_for_eight_run",
+        "striker_turn_if_no_cover"
       ]
     }
   ],
@@ -7162,6 +7722,2120 @@
       "implementationEvidence": [],
       "dependencies": [],
       "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_433_staggered_midfield",
+      "title": "4–3–3: ulik høyde mellom sekser og indreløpere",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_433",
+      "kind": "match",
+      "condition": "Tre sentrale bygger opp",
+      "action": "Fordel støtte og progresjon i ulike høyder",
+      "consequence": "Flere trekanter og utveier",
+      "acceptanceContrast": "Tre sentrale spillere alene gir ikke tilgjengelig overtall",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_433_wide_replacement",
+      "title": "4–3–3: erstatt bredde når kant trekker inn",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_433",
+      "kind": "match",
+      "condition": "Kant søker indre rom",
+      "action": "Avklar backens bredde og restforsvar",
+      "consequence": "Indre og ytre trussel kan kombineres",
+      "acceptanceContrast": "Ingen fordel ved tom ytre korridor",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "replace_high_back_width"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_433_defensive_change",
+      "title": "4–3–3: forsvarsform etter oppgave",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_433",
+      "kind": "match",
+      "condition": "Laget går uten ball",
+      "action": "Fordel kantfall og indreløperstøt etter 4–5–1 eller 4–1–4–1",
+      "consequence": "Press og sekserens skjerming samordnes",
+      "acceptanceContrast": "Formasjonsetikett beviser ikke utført bevegelse",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Fasefordeling kan uttrykkes, men ikke full dynamisk 4–5–1/4–1–4–1-posisjonsmodell."
+        }
+      ],
+      "dependencies": [
+        "press_block_independent"
+      ],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "shape_442_forward_pair",
+      "title": "4–4–2: spisspar deler skjerm, møte og dybde",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_442",
+      "kind": "match",
+      "condition": "To spisser har ulike oppgaver",
+      "action": "Fordel press eller motsatte angrepsbevegelser",
+      "consequence": "Forbindelse og dybde opprettholdes",
+      "acceptanceContrast": "To høye spisser uten støtte er ikke dobbel trussel",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_442_central_underload",
+      "title": "4–4–2: kompensasjon mot tre sentrale",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_442",
+      "kind": "match",
+      "condition": "Motstander har potensiell sentral overvekt",
+      "action": "Vurder spissfall eller innvendig kantstøtte",
+      "consequence": "Sentral dekning kan bevares",
+      "acceptanceContrast": "Ikke anta underlegenhet dersom pasningsbaner er stengt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "nominal_three_vs_two_not_access"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_442_fullback_balance",
+      "title": "4–4–2: motsatt side sikrer",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_442",
+      "kind": "match",
+      "condition": "Én back går frem",
+      "action": "Avklar dypere oppgave på motsatt side",
+      "consequence": "Bredde med restforsvar",
+      "acceptanceContrast": "Begge backer høyt uten dekning skal kunne øke risiko",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_4231_double_pivot_roles",
+      "title": "4–2–3–1: ankerparet deler oppspill og sikring",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_4231",
+      "kind": "match",
+      "condition": "To dype midtbanespillere tilbyr støtte",
+      "action": "Fordel ulik høyde og skjerming",
+      "consequence": "Tier kan nås bak pressledd",
+      "acceptanceContrast": "Begge ankere på samme høyde kan isolere tier",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "pivot_stays_above_press"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_4231_ten_defensive_role",
+      "title": "4–2–3–1: tierens defensive valg",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_4231",
+      "kind": "match",
+      "condition": "Laget går uten ball",
+      "action": "Velg tierens pressstøtte eller fall",
+      "consequence": "Forsvarsform kan bli 4–4–2 eller 4–5–1",
+      "acceptanceContrast": "Ikke anta bevegelse fra utgangsposisjon",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Fremre press og outlet kan tildeles kvalifiserte slots; tierens faktiske høyde ikke modellert."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "shape_4231_wide_overload_safety",
+      "title": "4–2–3–1: kant/back-overtall med sikring",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_4231",
+      "kind": "match",
+      "condition": "Laget angriper femmerlinje bredt",
+      "action": "Samordne kant og back, sikre bakrom",
+      "consequence": "Lokal fordel med balanse",
+      "acceptanceContrast": "Overtall uten tilgjengelig pasning gir ingen gevinst",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_4141_screen_radius",
+      "title": "4–1–4–1: sekserens dekningsområde",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_4141",
+      "kind": "match",
+      "condition": "Indreløpere vurderer samtidig støt",
+      "action": "Bevar forbindelse til sekser og stoppere",
+      "consequence": "Sentral skjerm bevares",
+      "acceptanceContrast": "To samtidige støt kan isolere sekser",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_4141_lone_forward_support",
+      "title": "4–1–4–1: støtte til enslig spiss",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_4141",
+      "kind": "match",
+      "condition": "Laget vinner ball fra blokk",
+      "action": "Fordel første utvei og rettidig støtte",
+      "consequence": "Spissen kan bidra til kontrollert overgang",
+      "acceptanceContrast": "Ensom spiss er ikke automatisk trygg kontring",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "diamond_fullbacks_width",
+      "title": "Diamant: backbredde og sentral struktur",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_diamond",
+      "kind": "match",
+      "condition": "Smal midtbane bygger opp",
+      "action": "Tilby ytre ruter og komplementære spissløp",
+      "consequence": "Sentral styrke suppleres med bredde",
+      "acceptanceContrast": "Ikke anta bredde fra formasjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "diamond_eight_outside_cover",
+      "title": "Diamant: indreløper ut med sentral kompensasjon",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_diamond",
+      "kind": "match",
+      "condition": "Motstander angriper ytre korridor",
+      "action": "La indreløper støte mens sentrum sikres",
+      "consequence": "Bred trussel møtes uten å åpne tierrom",
+      "acceptanceContrast": "Isolert sidestøt kan gi sentral åpning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "box_midfield_halfspace",
+      "title": "4–2–2–2: firkant og halvromsforbindelser",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_4222",
+      "kind": "match",
+      "condition": "To dype og to høyere sentrale spillere",
+      "action": "Fordel mottaksvinkler mot spisspar",
+      "consequence": "Halvromskombinasjoner kan oppstå",
+      "acceptanceContrast": "Fire sentrale i samme linje gir ikke nødvendigvis progresjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "box_midfield_width_source",
+      "title": "4–2–2–2: avklar hvem gir bredde",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_4222",
+      "kind": "match",
+      "condition": "Sentrale korridorer er stengt",
+      "action": "Flytt back eller angriper ut med dekning bak",
+      "consequence": "Nye vinkler kan åpne blokk",
+      "acceptanceContrast": "Høye backer uten sikring kan gi overgangsrisiko",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "diamond_press_chain",
+      "title": "Diamantpress: spisser, tier og indreløper",
+      "topic": "formasjon",
+      "sourceId": "v2_diamond_press",
+      "kind": "match",
+      "condition": "Motstander spiller mot back",
+      "action": "Spisser styrer, tier skjermer anker, ballnær åtter støter",
+      "consequence": "Press og skjerm virker sammen",
+      "acceptanceContrast": "Ingen felle dersom anker eller rom bak åtter er åpent",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "diamond_far_eight_screen",
+      "title": "Diamantpress: motsatt åtter sikrer vending",
+      "topic": "formasjon",
+      "sourceId": "v2_diamond_press",
+      "kind": "match",
+      "condition": "Ballnær åtter trekkes bredt",
+      "action": "Sekser og motsatt åtter dekker sentrale utveier",
+      "consequence": "Forsvar kan håndtere ny side",
+      "acceptanceContrast": "Ikke flytt begge åttere etter ballen uten kompensasjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "diamond_press_chain"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "narrow_block_out_then_in",
+      "title": "Mot smal blokk: ut og inn igjen",
+      "topic": "formasjon",
+      "sourceId": "v2_narrow_counterplay",
+      "kind": "match",
+      "condition": "Sentralt rom er lukket",
+      "action": "Flytt ball ut, les forskyvning og ny diagonal inn",
+      "consequence": "Sentral mottaker kan frigjøres",
+      "acceptanceContrast": "Sidebytte uten neste utvei er ikke gjennombrudd",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "switch_from_congestion"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "narrow_block_far_option",
+      "title": "Motsatt side ved tidlig forskyvning",
+      "topic": "formasjon",
+      "sourceId": "v2_narrow_counterplay",
+      "kind": "match",
+      "condition": "Smal blokk trekker mot ballside",
+      "action": "Vurder rettidig spillvending med støtte",
+      "consequence": "Ny ytre tilgang kan oppstå",
+      "acceptanceContrast": "Ikke anta motsatt side er fri uten pasningsbane",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_343_five_front",
+      "title": "3–4–3: ytre vingbacker og indre angripere",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_343",
+      "kind": "match",
+      "condition": "Laget bygger fra tre pluss to",
+      "action": "Fordel fremre femmer med bredde og indre trusler",
+      "consequence": "Flere korridorer kan nås",
+      "acceptanceContrast": "Fem fremre plasser er ikke fem spillbare mottakere",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_343_central_coverage",
+      "title": "3–4–3: to sentrale kan overbelastes",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_343",
+      "kind": "match",
+      "condition": "Motstander truer stort sentralt område",
+      "action": "Tilpass fremre skjerm eller midtbanestøtte",
+      "consequence": "Reduser sentral isolasjon",
+      "acceptanceContrast": "Ikke la vingbackhøyde erstatte sentral dekning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_343_outer_cb_carry",
+      "title": "3–4–3: førende ytre stopper med sikring",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_343",
+      "kind": "match",
+      "condition": "Bredt press åpner føringsvei",
+      "action": "Før eller kombiner med vingback, avklar rom bak",
+      "consequence": "Oppspill kan passere ledd",
+      "acceptanceContrast": "Føring uten overtakelse kan åpne bakrom",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "carry_support_cover"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_3421_two_tens",
+      "title": "3–4–2–1: to tiere i halvrom",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_3421",
+      "kind": "match",
+      "condition": "Spiss binder stoppere og vingbacker gir bredde",
+      "action": "Fordel tiernes mottaksrom og høyder",
+      "consequence": "Mellomrom kan nås",
+      "acceptanceContrast": "Ikke anta fri tier når banen er skjermet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_3421_outside_pivot_risk",
+      "title": "3–4–2–1: risiko utenfor midtbanepar",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_3421",
+      "kind": "match",
+      "condition": "Laget mister ball med høye vingbacker",
+      "action": "Vurder ytre korridorer og bakre sikring",
+      "consequence": "Kontringstilgang kan begrenses",
+      "acceptanceContrast": "Tre stoppere garanterer ikke ytre dekning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_352_three_midfield_tasks",
+      "title": "3–5–2: skjerm, fremdrift og støtte",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_352",
+      "kind": "match",
+      "condition": "Tre sentrale med spisspar",
+      "action": "Fordel komplementære oppgaver og motsatte spissløp",
+      "consequence": "Balansert sentral progresjon",
+      "acceptanceContrast": "Ikke gi alle samme fremdriftsoppgave",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_352_wingback_gap",
+      "title": "3–5–2: kompensasjon bak utstøtende vingback",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_352",
+      "kind": "match",
+      "condition": "Motstander angriper med back, kant og åtter",
+      "action": "Avklar ytre stopper eller midtbane som dekker gap",
+      "consequence": "Bredt press uten fri indre rute",
+      "acceptanceContrast": "Vingbackstøt alene lukker ikke alle trusler",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "asymmetric_cb_step_cover"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_541_double_wide_cover",
+      "title": "5–4–1: kant og vingback stenger levering",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_541",
+      "kind": "match",
+      "condition": "Motstander får ball bredt",
+      "action": "Samordne kantpress og vingbackdekning",
+      "consequence": "Leveringsvinkel kan begrenses",
+      "acceptanceContrast": "Femmerlinjen garanterer ikke blokkert innlegg",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_541_escape_from_pressure",
+      "title": "5–4–1: utvei bryter angrepsbølge",
+      "topic": "formasjon",
+      "sourceId": "v2_formation_541",
+      "kind": "match",
+      "condition": "Laget klarerer gjentatte ganger uten kontroll",
+      "action": "Avklar hvem støtter spiss eller beholder ball",
+      "consequence": "Laget kan flytte høyere ved reell tilgang",
+      "acceptanceContrast": "Klarering uten mottaker er ikke kontrollert kontring",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "front_five_different_tasks",
+      "title": "Fremre femmer med ulike oppgaver",
+      "topic": "formasjon",
+      "sourceId": "v2_shape_325",
+      "kind": "match",
+      "condition": "Fem fremre spillere fordeles over korridorer",
+      "action": "Skap ulike høyder, løp og mottaksretninger",
+      "consequence": "Alternative pasningsveier",
+      "acceptanceContrast": "Lik tallformasjon gir ikke lik handlingsmulighet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "rest_32_vs_23_tasks",
+      "title": "3–2 eller 2–3 bak fremre femmer",
+      "topic": "formasjon",
+      "sourceId": "v2_shape_325",
+      "kind": "match",
+      "condition": "Laget velger offensiv struktur",
+      "action": "Fordel støtte, skjerm og dybde etter faktiske roller",
+      "consequence": "Restforsvar tilpasses balltap",
+      "acceptanceContrast": "Ikke utled identisk sikring fra antall spillere",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Dybdesikring, skjerm og utløp tildeles forskjellige spillere; ingen full 3–2/2–3-geometri."
+        }
+      ],
+      "dependencies": [
+        "local_global_balance"
+      ],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "wingback_two_threats",
+      "title": "4–3–3 mot 5–3–2: to trusler mot vingback",
+      "topic": "formasjon",
+      "sourceId": "v2_shape_433_532",
+      "kind": "match",
+      "condition": "Kant og back angriper samme side",
+      "action": "Les vingback, ytre stopper og midtbanestøtte",
+      "consequence": "Ytre eller indre åpning kan oppstå",
+      "acceptanceContrast": "Ikke anta overtall hvis midtbane kompenserer",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "outer_cb_gap_counterplay",
+      "title": "Ytre stopperstøt åpner mulig indre gap",
+      "topic": "formasjon",
+      "sourceId": "v2_shape_433_532",
+      "kind": "match",
+      "condition": "Ytre stopper dekker bred trussel",
+      "action": "Vurder diagonal inn, vending eller mellomromsmottak",
+      "consequence": "Gap mellom stoppere kan utnyttes",
+      "acceptanceContrast": "Ingen fri rute når neste stopper dekker",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "nominal_three_vs_two_not_access",
+      "title": "Tre mot to sentralt er potensiell fordel",
+      "topic": "formasjon",
+      "sourceId": "v2_shape_433_442",
+      "kind": "match",
+      "condition": "4–3–3 møter 4–4–2",
+      "action": "Kontroller skjerm av sekser og pasningsvinkler",
+      "consequence": "Overtall er relevant bare når tilgjengelig",
+      "acceptanceContrast": "Ikke gi bonus fra formasjonstall",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "extra_buildout_vs_two_pressers",
+      "title": "Ekstra oppspillsvinkel mot to pressere",
+      "topic": "formasjon",
+      "sourceId": "v2_shape_433_442",
+      "kind": "match",
+      "condition": "To stoppere møter to spisser",
+      "action": "Vurder keeper eller lav back som ekstra spiller",
+      "consequence": "Første ledd kan passeres",
+      "acceptanceContrast": "Ikke anta rute dersom ekstra spiller er stengt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_change_problem_contract",
+      "title": "Formasjonsskifte må løse navngitt problem",
+      "topic": "formasjon",
+      "sourceId": "v2_shape_change_contract",
+      "kind": "match",
+      "condition": "Manager vurderer ny struktur",
+      "action": "Identifiser flaskehals og avtal faseoppgaver",
+      "consequence": "Endringen har observasjonsmål",
+      "acceptanceContrast": "Ikke anta forbedring fra tallskifte",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shape_change_reassign_space",
+      "title": "Formasjonsskifte krever ny romeier",
+      "topic": "formasjon",
+      "sourceId": "v2_shape_change_contract",
+      "kind": "match",
+      "condition": "Spiller endrer posisjon eller oppgave",
+      "action": "Avklar overtakelse av rom og sikring",
+      "consequence": "Ny form kan være balansert",
+      "acceptanceContrast": "Ikke anta forlatt rom er dekket",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Validerer tre særskilte oppgaver i fire faser mot aktuell ellever og slot/rolle. Rapporterer oppgaveendring, ikke fysisk romovertakelse."
+        }
+      ],
+      "dependencies": [
+        "vacated_role_takeover"
+      ],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "shape_change_test_counter_response",
+      "title": "Test formasjonsskifte mot motgrep",
+      "topic": "formasjon",
+      "sourceId": "v2_shape_change_contract",
+      "kind": "match",
+      "condition": "Motstander reagerer på ny struktur",
+      "action": "Revurder faktisk tilgang og risiko",
+      "consequence": "Endring kan beholdes, justeres eller reverseres",
+      "acceptanceContrast": "Ikke evaluer bare sluttresultat",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "countermeasure_expiry"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "diagnose_low_touches_causes",
+      "title": "Få berøringer kan ha flere årsaker",
+      "topic": "kampanalyse",
+      "sourceId": "v2_diagnosis_signal",
+      "kind": "pedagogy",
+      "condition": "Spiss får lite ball",
+      "action": "Skill stengt bane, feil timing og bevisst binding",
+      "consequence": "Tiltak kan rette årsak",
+      "acceptanceContrast": "Få berøringer er ikke nødvendigvis svak prestasjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "diagnose_repeated_sequences",
+      "title": "Diagnose bygger på gjentatte sekvenser",
+      "topic": "kampanalyse",
+      "sourceId": "v2_diagnosis_signal",
+      "kind": "pedagogy",
+      "condition": "Hendelse ser problematisk ut",
+      "action": "Undersøk forløp, neste handling og manglende data",
+      "consequence": "Skill mønster fra enkelthendelse",
+      "acceptanceContrast": "Én scoring eller feilpasning beviser ikke årsak",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "diagnose_phase_bottleneck",
+      "title": "Lokaliser flaskehals i riktig fase",
+      "topic": "kampanalyse",
+      "sourceId": "v2_diagnosis_phase",
+      "kind": "pedagogy",
+      "condition": "Laget har svak fremdrift eller avslutning",
+      "action": "Skill første oppspill, progresjon og siste handling",
+      "consequence": "Tiltak rettes mot faktisk problem",
+      "acceptanceContrast": "Ikke reparer første oppspill hvis neste mottak er problemet",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "diagnose_goal_after_loss_chain",
+      "title": "Baklengsmål etter eget angrep har flere årsaker",
+      "topic": "kampanalyse",
+      "sourceId": "v2_diagnosis_phase",
+      "kind": "pedagogy",
+      "condition": "Laget slipper inn etter tap",
+      "action": "Undersøk tap, gjenvinningspress og restforsvar",
+      "consequence": "Ansvar vurderes i årsakskjede",
+      "acceptanceContrast": "Ikke skyld automatisk på linjehøyden",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "counterpress_or_fall_on_quality"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "shot_quality_vs_count",
+      "title": "Skuddmengde er ikke sjansekvalitet",
+      "topic": "kampanalyse",
+      "sourceId": "v2_diagnosis_outcome",
+      "kind": "pedagogy",
+      "condition": "Statistikk viser ulik skuddmengde",
+      "action": "Vurder vinkel, tilgang og sekvenser",
+      "consequence": "Skill kontroll og trussel fra volum",
+      "acceptanceContrast": "Mange skudd beviser ikke god progresjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "xg_not_causal_proof",
+      "title": "Modellert xG er ikke årsaksbevis",
+      "topic": "kampanalyse",
+      "sourceId": "v2_diagnosis_outcome",
+      "kind": "pedagogy",
+      "condition": "Motor rapporterer xG og utfall",
+      "action": "Knytt påstand til sekvens og beslutning",
+      "consequence": "Skill estimat fra mekanisme",
+      "acceptanceContrast": "Ingen kausal forklaring fra xG alene",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "decision_not_outcome"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "one_change_observable_hypothesis",
+      "title": "Én endring med observerbar hypotese",
+      "topic": "kampstyring",
+      "sourceId": "v2_diagnosis_hypothesis",
+      "kind": "pedagogy",
+      "condition": "Manager har identifisert gjentatt problem",
+      "action": "Beskriv årsak, grep og forventet observasjon",
+      "consequence": "Effekt kan undersøkes i neste sekvens",
+      "acceptanceContrast": "Ikke endre uavhengige oppgaver uten avklart formål",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "hypothesis_revision_after_counter",
+      "title": "Revurder hypotesen ved motgrep",
+      "topic": "kampstyring",
+      "sourceId": "v2_diagnosis_hypothesis",
+      "kind": "pedagogy",
+      "condition": "Motstander reagerer på endring",
+      "action": "Registrer ny struktur og revurder forventning",
+      "consequence": "Taktisk evaluering blir dynamisk",
+      "acceptanceContrast": "Ikke tilskriv senere utfall uendret hypotese",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "one_change_observable_hypothesis"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "buildup_counter_new_angle",
+      "title": "Ny oppspillsvinkel når sekser skjermes",
+      "topic": "kampstyring",
+      "sourceId": "v2_countermeasure_buildup",
+      "kind": "match",
+      "condition": "Motstander stenger dyp midtbane",
+      "action": "Vurder keeper, lav back eller førende stopper",
+      "consequence": "Ny rute kan åpne neste ledd",
+      "acceptanceContrast": "Ikke velg kortspill bare fra plannavn",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "buildup_direct_requires_support",
+      "title": "Direkte motgrep krever mottak og nedfall",
+      "topic": "kampstyring",
+      "sourceId": "v2_countermeasure_buildup",
+      "kind": "match",
+      "condition": "Kort oppspill er stengt",
+      "action": "Vurder mottaker og andreballstøtte",
+      "consequence": "Direkte rute kan gi kontrollert progresjon",
+      "acceptanceContrast": "Lang pasning alene er ikke vellykket motgrep",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "lowblock_adjust_by_bottleneck",
+      "title": "Tiltak mot lav blokk etter flaskehals",
+      "topic": "kampstyring",
+      "sourceId": "v2_countermeasure_low_block",
+      "kind": "match",
+      "condition": "Laget kommer bredt uten farlig mottak",
+      "action": "Skill tilgang, levering og avslutningsvalg",
+      "consequence": "Sent løp, underlapp eller vending kan velges",
+      "acceptanceContrast": "Ekstra spiss løser ikke stengt oppspill",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "lowblock_counter_width_or_inside",
+      "title": "Bredde eller indre løp som motgrep",
+      "topic": "kampstyring",
+      "sourceId": "v2_countermeasure_low_block",
+      "kind": "match",
+      "condition": "Sentrum eller bokslevering er låst",
+      "action": "Velg rute etter faktisk dekning og mottaker",
+      "consequence": "Forsvaret må tilpasse seg",
+      "acceptanceContrast": "Ingen bedre sjanse fra rute uten mottaker",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "failed_press_adjust_direction_support",
+      "title": "Gjentatt brutt press krever ny skjerm eller støtte",
+      "topic": "kampstyring",
+      "sourceId": "v2_countermeasure_press",
+      "kind": "match",
+      "condition": "Motstander passerer første ledd gjentatte ganger",
+      "action": "Endre retning, vent i blokk eller flytt støtte",
+      "consequence": "Neste press kan beskytte bedre",
+      "acceptanceContrast": "Ikke øk intensitet blindt etter brudd",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "lower_press_time_tradeoff",
+      "title": "Lavere press kan gi mer oppbyggingstid",
+      "topic": "kampstyring",
+      "sourceId": "v2_countermeasure_press",
+      "kind": "match",
+      "condition": "Manager senker press for å beskytte rom",
+      "action": "Vurder dybde og motstanders nye tid",
+      "consequence": "Avveier to trusler",
+      "acceptanceContrast": "Lavere press er ikke universell risikoreduksjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "countermeasure_expiry",
+      "title": "Motgrep kan miste effekt ved ny struktur",
+      "topic": "kampstyring",
+      "sourceId": "v2_countermeasure_opponent",
+      "kind": "match",
+      "condition": "Tidligere vellykket grep blir møtt",
+      "action": "Revurder rom, retning og tilgjengelige ruter",
+      "consequence": "Tiltak kan endres igjen",
+      "acceptanceContrast": "Ingen permanent bonus fra første justering",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-live-tactical-exchange.js",
+          "symbol": "evaluateLiveTacticalExchange",
+          "limitation": "Avgrenset deterministisk vurdering av kjent endret motstanderadferd, ikke full revurdering av alle valg."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "countermeasure_restore_duties",
+      "title": "Reversering gjenoppretter oppgaver",
+      "topic": "kampstyring",
+      "sourceId": "v2_countermeasure_opponent",
+      "kind": "match",
+      "condition": "Manager trekker tilbake endring",
+      "action": "Avklar rolle- og sikringsansvar etter reversering",
+      "consequence": "Laget kan gjenopprette struktur",
+      "acceptanceContrast": "Ikke behold utdaterte oppgaver",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "protect_lead_keep_depth_outlet",
+      "title": "Bevar dybdetrussel ved ledelse",
+      "topic": "kampstyring",
+      "sourceId": "v2_protect_lead",
+      "kind": "match",
+      "condition": "Laget leder og vurderer lavere risiko",
+      "action": "Velg tryggere besittelse med realistisk utvei",
+      "consequence": "Motstander må fortsatt sikre seg",
+      "acceptanceContrast": "Ingen automatisk fall i lav blokk",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "protect_lead_direct_under_pressure",
+      "title": "Direkte utvei kan være tryggere ved ledelse",
+      "topic": "kampstyring",
+      "sourceId": "v2_protect_lead",
+      "kind": "match",
+      "condition": "Motstander presser kort oppspill nær eget mål",
+      "action": "Vurder målrettet direkte spill med støtte",
+      "consequence": "Reduser lokal tapsrisiko",
+      "acceptanceContrast": "Kortpasning er ikke automatisk tryggest",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "chase_goal_target_bottleneck",
+      "title": "Jakt på mål løser faktisk flaskehals",
+      "topic": "kampstyring",
+      "sourceId": "v2_chase_goal",
+      "kind": "match",
+      "condition": "Laget trenger scoring",
+      "action": "Øk løp, bredde eller direkte progresjon etter problem",
+      "consequence": "Angrepskapasitet kan forbedres",
+      "acceptanceContrast": "Ekstra angriper uten levering gir ikke sjanse",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "chase_goal_preserve_counter_cover",
+      "title": "Sikring når laget jager scoring",
+      "topic": "kampstyring",
+      "sourceId": "v2_chase_goal",
+      "kind": "match",
+      "condition": "Flere spillere flyttes frem",
+      "action": "Fordel skjerm for første kontringspasning og dybde",
+      "consequence": "Økt risiko får eksplisitt motvekt",
+      "acceptanceContrast": "Ikke fjern restforsvar uten vurdering",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "local_global_balance"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "draw_objective_competition",
+      "title": "Uavgjort vurderes etter konkurransens mål",
+      "topic": "kampstyring",
+      "sourceId": "v2_draw_objective",
+      "kind": "match",
+      "condition": "Kamp står likt",
+      "action": "Les kjent turneringskontekst og lagmål før risikovalg",
+      "consequence": "Uavgjort kan ha ulik verdi",
+      "acceptanceContrast": "Ikke tving offensiv plan ved lik stilling",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "fatigue_task_specific",
+      "title": "Tretthet påvirker ulike oppgaver ulikt",
+      "topic": "kampstyring",
+      "sourceId": "v2_tempo_fatigue",
+      "kind": "match",
+      "condition": "Spillerne har registrert belastning og friskhet",
+      "action": "Vurder evne til å rekke støtte og avstander",
+      "consequence": "Tempo tilpasses beredskap",
+      "acceptanceContrast": "Ikke bruk samme minuttregel på alle oppgaver",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "tempo_when_unit_can_follow",
+      "title": "Akselerer bare når laget kan følge opp",
+      "topic": "kampstyring",
+      "sourceId": "v2_tempo_fatigue",
+      "kind": "match",
+      "condition": "Gjennombruddsvindu med varierende kapasitet",
+      "action": "Avvei mottaker, støtte og sikring",
+      "consequence": "Tempoøkning kan gi kontrollert progresjon",
+      "acceptanceContrast": "Ingen gevinst fra tempo uten støtte",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "fatigue_task_specific"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "substitute_function_not_position",
+      "title": "Bytte vurderes etter faktisk funksjon",
+      "topic": "kampstyring",
+      "sourceId": "v2_substitution_function",
+      "kind": "match",
+      "condition": "Frisk reserve kan overta slot",
+      "action": "Sammenlign press, støtte, skjerming og rollepassform",
+      "consequence": "Manager kan bevare eller endre funksjoner",
+      "acceptanceContrast": "Nominell posisjon beviser ikke riktig bytte",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-substitutions.js",
+          "symbol": "evaluateSubstitution",
+          "limitation": "Vurderer faktisk slot og rolle, passform og eksisterende taktiske effekter; ikke full modell av tapte relasjoner."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "role_change_reallocate_duties",
+      "title": "Rolleendret bytte krever ny fordeling",
+      "topic": "kampstyring",
+      "sourceId": "v2_substitution_function",
+      "kind": "match",
+      "condition": "Innbytter får annen oppgave",
+      "action": "Avklar øvriges støtte- og sikringsansvar",
+      "consequence": "Strukturen endres kontrollert",
+      "acceptanceContrast": "Ikke anta gamle oppgaver automatisk dekket",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Avviser rolle/slot-mismatch og duplikatoppgaver, men er ikke automatisk omfordeling etter bytte."
+        }
+      ],
+      "dependencies": [
+        "shape_change_reassign_space"
+      ],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "substitution_timing_by_problem",
+      "title": "Byttetidspunkt etter kampbilde og kapasitet",
+      "topic": "kampstyring",
+      "sourceId": "v2_substitution_timing",
+      "kind": "match",
+      "condition": "Oppgave svekkes eller motstander endres",
+      "action": "Vurder reserve, tid og lovlige byttemuligheter",
+      "consequence": "Byttet kan påvirke relevant problem",
+      "acceptanceContrast": "Ikke tving bytte ved fast minutt",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-substitutions.js",
+          "symbol": "rankSubstitutionsForSlot",
+          "limitation": "Rangerer reserve for slot med minutt og kampstatus; ikke autonomt optimalt byttetidspunkt."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "multiple_substitutions_joint_roles",
+      "title": "Flere bytter vurderes samlet",
+      "topic": "kampstyring",
+      "sourceId": "v2_substitution_timing",
+      "kind": "match",
+      "condition": "Manager bytter flere spillere",
+      "action": "Kontroller samlet rolle- og oppgavefordeling",
+      "consequence": "Unngå uforenlige endringer",
+      "acceptanceContrast": "Ikke summer byttebonuser uten strukturkontroll",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "role_change_reallocate_duties"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "red_card_reassign_tasks",
+      "title": "Undertall etter utvisning krever ny oppgavefordeling",
+      "topic": "kampstyring",
+      "sourceId": "v2_red_card_underload",
+      "kind": "match",
+      "condition": "Egen spiller er utvist",
+      "action": "Fordel gjenværende dekning og realistisk utvei",
+      "consequence": "Laget prioriterer farlige rom",
+      "acceptanceContrast": "Utvisning er ikke ordinært bytte",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "red_card_shape_by_missing_role",
+      "title": "Ny struktur avhenger av utvist spiller og kampmål",
+      "topic": "kampstyring",
+      "sourceId": "v2_red_card_underload",
+      "kind": "match",
+      "condition": "Laget har ni utespillere",
+      "action": "Velg struktur etter manglende oppgaver",
+      "consequence": "Kompensasjon tilpasses situasjon",
+      "acceptanceContrast": "Ikke tving samme 4–4–1 eller 5–3–1",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "man_advantage_create_access",
+      "title": "Overtall må omsettes til faktisk tilgang",
+      "topic": "kampstyring",
+      "sourceId": "v2_man_advantage",
+      "kind": "match",
+      "condition": "Motstander forsvarer med færre spillere",
+      "action": "Bruk bredde eller fri mellomromsspiller for å fremtvinge valg",
+      "consequence": "Åpen bane kan oppstå",
+      "acceptanceContrast": "Overtall alene er ikke gjennombrudd",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "empty_not_accessible"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "man_advantage_rest_defence",
+      "title": "Sikring også i numerisk overtall",
+      "topic": "kampstyring",
+      "sourceId": "v2_man_advantage",
+      "kind": "match",
+      "condition": "Flere egne kan flyttes frem",
+      "action": "Bevar kontrings- og dybdedekning",
+      "consequence": "Angrep kan fortsette med kontroll",
+      "acceptanceContrast": "Ikke anta undertallig motstander ikke kan kontre",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "cb_follow_or_hold_line",
+      "title": "Stopper følger eller holder linje",
+      "topic": "spillerroller",
+      "sourceId": "centre_back_defence",
+      "kind": "match",
+      "condition": "Mottaker beveger seg ut av stopperrom",
+      "action": "Vurder trussel, sikring og overtakelse",
+      "consequence": "Unngå å trekkes ut uten dekning",
+      "acceptanceContrast": "Ikke tving mannsfølging ved alle mottak",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "cb_cover_fullback_angle",
+      "title": "Stopper sikrer back innvendig",
+      "topic": "spillerroller",
+      "sourceId": "centre_back_defence",
+      "kind": "match",
+      "condition": "Back utfordres eller følger ut",
+      "action": "Flytt for å dekke indre rom og neste mottaker",
+      "consequence": "Sentral sikring bevares",
+      "acceptanceContrast": "Ikke trekk stopper ut uten erstatning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "cb_complementary_pair",
+      "title": "Komplementært stopperpar",
+      "topic": "spillerroller",
+      "sourceId": "centre_back_defence",
+      "kind": "match",
+      "condition": "Stoppere har dokumenterte ulike styrker",
+      "action": "Fordel dybde, duell og oppspill",
+      "consequence": "Styrker kan utfylle hverandre",
+      "acceptanceContrast": "Ingen bonus fra fotpreferanse eller stereotyp",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "cb_scan_multiple_outlets",
+      "title": "Stopper velger mellom konkrete utveier",
+      "topic": "spillerroller",
+      "sourceId": "centre_back_attack",
+      "kind": "match",
+      "condition": "Stopper har kontroll i oppbygging",
+      "action": "Les møtende, stikkende, bred og sentral støtte",
+      "consequence": "Valg følger tilgjengelig rom",
+      "acceptanceContrast": "Ikke velg fast oppspill fra rolle",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "cb_carry_with_replacement",
+      "title": "Stopper fører ut av ledd med dekning",
+      "topic": "spillerroller",
+      "sourceId": "centre_back_attack",
+      "kind": "match",
+      "condition": "Stopper kan passere pressledd med føring",
+      "action": "Avklar hvem overtar sikring",
+      "consequence": "Progresjon uten ubeskyttet dybde",
+      "acceptanceContrast": "Føring alene er ikke overtall",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "carry_support_cover"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "fb_press_first_touch_timing",
+      "title": "Back støter til kantens førsteberøring",
+      "topic": "spillerroller",
+      "sourceId": "fullback_defence",
+      "kind": "match",
+      "condition": "Pasning går mot kant",
+      "action": "Tilpass støt til ankomst og bakromsdekning",
+      "consequence": "Mottaker presses tidlig",
+      "acceptanceContrast": "For tidlig støt kan åpne rom bak",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "fb_leave_shape_conditions",
+      "title": "Back forlater formasjon ved reell gevinst",
+      "topic": "spillerroller",
+      "sourceId": "fullback_defence",
+      "kind": "match",
+      "condition": "Back vurderer støt ut av ledd",
+      "action": "Kontroller ballvinningsmulighet eller isolert mottaker",
+      "consequence": "Press kan være riktig",
+      "acceptanceContrast": "Ikke tving støt ved åpen støttepasning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "fb_far_side_inward",
+      "title": "Motsatt back justerer innover og bak ball",
+      "topic": "spillerroller",
+      "sourceId": "fullback_defence",
+      "kind": "match",
+      "condition": "Laget forskyves eller angriper motsatt side",
+      "action": "Bevar sentral dybde og avstand til neste trussel",
+      "consequence": "Restforsvar kan opprettholdes",
+      "acceptanceContrast": "Ikke stå unødvendig bredt uten ytre trussel",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "fb_overlap_opposite_holds",
+      "title": "Overlapp med motsatt back i sikring",
+      "topic": "spillerroller",
+      "sourceId": "fullback_attack",
+      "kind": "match",
+      "condition": "Ballnær back går frem",
+      "action": "Avklar motsatt sides dypere oppgave",
+      "consequence": "Bredde uten dobbel eksponering",
+      "acceptanceContrast": "Ikke gi samme fordel når begge går uten dekning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "vacated_role_takeover"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "fb_pass_foot_or_depth_by_winger",
+      "title": "Back velger fot eller bakrom etter kantens situasjon",
+      "topic": "spillerroller",
+      "sourceId": "fullback_attack",
+      "kind": "match",
+      "condition": "Kant er fri eller tett markert",
+      "action": "Velg gjennomførbar pasning på fot eller i rom",
+      "consequence": "Rute tilpasses mottak",
+      "acceptanceContrast": "Tett markering betyr ikke automatisk åpent bakrom",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "fb_cross_target_by_defence",
+      "title": "Back velger innlegg etter forsvarshøyde",
+      "topic": "spillerroller",
+      "sourceId": "fullback_attack",
+      "kind": "match",
+      "condition": "Innlegg mulig fra ulik høyde",
+      "action": "Vurder nærstolpe, bakre sone eller tilbakespill",
+      "consequence": "Levering passer forsvarsstruktur",
+      "acceptanceContrast": "Ikke tving fast målområde",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "wb_step_and_far_height",
+      "title": "Vingbackstøt med motsatt sides justerte høyde",
+      "topic": "spillerroller",
+      "sourceId": "wingback_corridor",
+      "kind": "match",
+      "condition": "Laget forsvarer i femmer",
+      "action": "Ballnær vingback støter hvis støtte dekker gap",
+      "consequence": "Motsatt side kan bevare utvei og sikring",
+      "acceptanceContrast": "Femmerlinje beviser ikke dynamisk dekning",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "wb_outer_cb_buildout",
+      "title": "Ytre stopper deltar i ballfordeling",
+      "topic": "spillerroller",
+      "sourceId": "wingback_corridor",
+      "kind": "match",
+      "condition": "Tre stoppere bygger opp",
+      "action": "Fordel oppspillsvinkler med ytre stopper",
+      "consequence": "Unngå unødvendig baktung struktur",
+      "acceptanceContrast": "Tre stoppere er ikke automatisk defensivt",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "central_screen_stays_when_wide",
+      "title": "Sentral skjerm beholdes ved sidepress",
+      "topic": "spillerroller",
+      "sourceId": "central_midfield_defence",
+      "kind": "match",
+      "condition": "Midtbane forskyves mot kanten",
+      "action": "Én dekker rom foran stoppere",
+      "consequence": "Spissrute kan skjermes",
+      "acceptanceContrast": "Alle tre skal ikke følge ballen ut",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-phase-responsibilities.js",
+          "symbol": "resolvePhaseResponsibilities",
+          "limitation": "Skjerm og dybde er forskjellige oppgaver; fysisk dekning ved sidepress er ikke bevist."
+        }
+      ],
+      "dependencies": [
+        "horizontal_compactness"
+      ],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "midfield_second_ball_recover",
+      "title": "Midtbane har egen andreballoppgave",
+      "topic": "spillerroller",
+      "sourceId": "central_midfield_defence",
+      "kind": "match",
+      "condition": "Duell eller klarering gir nedfall",
+      "action": "Avklar hvem samler nedfall og hvem sikrer",
+      "consequence": "Første kontakt kan følges av kontroll",
+      "acceptanceContrast": "Vunnet luftduell er ikke besittelse",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "eight_near_cover_far_hold",
+      "title": "Ballnær åtter sikrer, motsatt holder",
+      "topic": "spillerroller",
+      "sourceId": "eight_defence",
+      "kind": "match",
+      "condition": "Egen back utfordres bredt",
+      "action": "Fordel lokal sikring og motsatt balanse",
+      "consequence": "Forbindelse til stoppere bevares",
+      "acceptanceContrast": "Begge åttere ut kan åpne sentrum",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "eight_meet_or_run_by_fullback",
+      "title": "Åtter tilpasser møte og stikk til back",
+      "topic": "spillerroller",
+      "sourceId": "eight_attack",
+      "kind": "match",
+      "condition": "Back eller stopper har ball",
+      "action": "Velg komplementær bevegelse og timing",
+      "consequence": "Ytre og indre vinkler kan åpnes",
+      "acceptanceContrast": "Ikke okkuper mellomrom for tidlig",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "eight_one_box_other_balance",
+      "title": "Én åtter truer boks, annen vurderer balanse",
+      "topic": "spillerroller",
+      "sourceId": "eight_attack",
+      "kind": "match",
+      "condition": "Laget angriper siste tredjedel",
+      "action": "Fordel dybdeløp og gjenvinningssikring",
+      "consequence": "Vertikal trussel med restforsvar",
+      "acceptanceContrast": "Ikke tving begge inn i samme rom",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "central_screen_stays_when_wide"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "supporting_forward_attack_vacated_depth",
+      "title": "Hengende spiss angriper rom etter møtende nier",
+      "topic": "spillerroller",
+      "sourceId": "supporting_forward",
+      "kind": "match",
+      "condition": "Midtspiss trekker stopper ut",
+      "action": "Angrip frigjort dybde ved pasningsadgang",
+      "consequence": "Møte gir tredjespiller trussel",
+      "acceptanceContrast": "Ingen automatisk bakrom hvis stopper holder",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "supporting_forward_box_or_link",
+      "title": "Hengende spiss som forbindelse eller ekstra avslutter",
+      "topic": "spillerroller",
+      "sourceId": "supporting_forward",
+      "kind": "match",
+      "condition": "Laget angriper fra side eller overgang",
+      "action": "Velg støtte, bakrom eller boksinnløp",
+      "consequence": "Tilpasses medangripere",
+      "acceptanceContrast": "Ikke anta identisk funksjon med enhver tier",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "winger_high_outlet_conditional",
+      "title": "Ving kan holde høyere med avtalt dekning",
+      "topic": "spillerroller",
+      "sourceId": "winger_defence",
+      "kind": "match",
+      "condition": "Ballnært sideangrep og overgangsplan",
+      "action": "Midtbane sikrer back mens motsatt ving faller inn",
+      "consequence": "Behold kontringsutvei",
+      "acceptanceContrast": "Ingen generell fritakelse fra forsvarsarbeid",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "winger_press_direction_with_plan",
+      "title": "Ving presser back etter kollektiv retning",
+      "topic": "spillerroller",
+      "sourceId": "winger_defence",
+      "kind": "match",
+      "condition": "Motstanderback har ball eller løp",
+      "action": "Avklar pressvinkel og støtte",
+      "consequence": "Press kan styre neste handling",
+      "acceptanceContrast": "Ikke anta samme retning i alle planer",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "winger_width_or_meet_agreement",
+      "title": "Ving holder bredde eller møter etter variant",
+      "topic": "spillerroller",
+      "sourceId": "winger_attack",
+      "kind": "match",
+      "condition": "Egen back har ball",
+      "action": "Velg bred trussel eller møte med overlapp",
+      "consequence": "Rollene utfyller hverandre",
+      "acceptanceContrast": "Motstridende instruksjoner skal ikke gjøres samtidige",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "winger_far_post_arrival",
+      "title": "Motsatt ving angriper bakre stolpe",
+      "topic": "spillerroller",
+      "sourceId": "winger_attack",
+      "kind": "match",
+      "condition": "Innlegg fra andre siden er mulig",
+      "action": "Tilpass ankomst etter bane og dekning",
+      "consequence": "Motsatt sone kan fylles",
+      "acceptanceContrast": "Ikke tving tidlig innløp uten levering",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "winger_patience_far_side",
+      "title": "Tålmodighet på motsatt side",
+      "topic": "spillerroller",
+      "sourceId": "winger_attack",
+      "kind": "match",
+      "condition": "Ball langt fra vingen",
+      "action": "Bevar vending eller bakromstrussel",
+      "consequence": "Nyttig uten ballberøring",
+      "acceptanceContrast": "Ikke vurder aktivitet bare etter touch",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "meeting_forward_four_exits",
+      "title": "Møtende spiss har avlegg, vending, vegg eller stuss",
+      "topic": "spillerroller",
+      "sourceId": "meeting_forward",
+      "kind": "match",
+      "condition": "Spiss mottar feilvendt med støtte",
+      "action": "Velg utvei etter press og ballbane",
+      "consequence": "Neste handling kan frigjøre annen spiller",
+      "acceptanceContrast": "Ikke tving avlegg uansett situasjon",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Avlegg, betinget vending og skjerming; stuss håndteres separat. Ikke generell resolver for alle fire utveier."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "meeting_forward_run_after_layoff",
+      "title": "Nytt løp etter avlegg",
+      "topic": "spillerroller",
+      "sourceId": "meeting_forward",
+      "kind": "match",
+      "condition": "Spiss har lagt ball tilbake",
+      "action": "Les stopperreaksjon og angrip frigjort rom",
+      "consequence": "Samme spiss kan bli dybdeløper",
+      "acceptanceContrast": "Ingen fri dybde hvis stopper holder",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "opposite_meet_depth"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "meeting_forward_side_on_exit",
+      "title": "Sidevendt spiss åpner fremre eller brede ruter",
+      "topic": "spillerroller",
+      "sourceId": "meeting_forward",
+      "kind": "match",
+      "condition": "Spiss kan orientere mottak",
+      "action": "Vurder direkte pasning ut eller frem",
+      "consequence": "Kombinasjon uten full vending",
+      "acceptanceContrast": "Ikke anta åpen vinkel uten tilgang",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Bred/sentral støtte og vending sammenlignes med avgrensede vinduer. Ikke faktisk kroppsvinkel."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
+    },
+    {
+      "id": "striker_steer_to_known_weakness",
+      "title": "Spiss styrer press mot dokumentert svakere utvei",
+      "topic": "spillerroller",
+      "sourceId": "striker_defence",
+      "kind": "match",
+      "condition": "Motstanders oppspill har kjent sårbarhet",
+      "action": "Samordne press med fremre enhet",
+      "consequence": "Utfordre bestemt mottaker",
+      "acceptanceContrast": "Ikke dikt opp svak stopper fra navn",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "striker_ready_for_clearance",
+      "title": "Spiss blir spillbar for klarering",
+      "topic": "spillerroller",
+      "sourceId": "striker_defence",
+      "kind": "match",
+      "condition": "Laget forsvarer og kan vinne ball",
+      "action": "Avklar realistisk utvei",
+      "consequence": "Kontrollert overgang kan oppstå",
+      "acceptanceContrast": "Ikke fastsett universell startposisjon",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "striker_pin_for_eight_run",
+      "title": "Spiss strekker sentralt for indreløper",
+      "topic": "spillerroller",
+      "sourceId": "striker_attack",
+      "kind": "match",
+      "condition": "Ball går bredt og stopper kan bindes",
+      "action": "Oppretthold dybde eller angrip første stolpe",
+      "consequence": "Rom for annen løper kan oppstå",
+      "acceptanceContrast": "Ingen automatisk assist for binding",
+      "status": "extracted",
+      "implementationEvidence": [],
+      "dependencies": [
+        "pin_without_touch"
+      ],
+      "note": "Redaksjonell utledning fra publisert avsnitt; originalmanus, eksterne kilder og motorstatus ikke verifisert."
+    },
+    {
+      "id": "striker_turn_if_no_cover",
+      "title": "Spiss vurderer vending når sikring mangler",
+      "topic": "spillerroller",
+      "sourceId": "striker_attack",
+      "kind": "match",
+      "condition": "Kontrollert mottak og forsvarer uten dekning",
+      "action": "Vurder direkte utfordring fremfor avlegg",
+      "consequence": "Individuell progresjon mulig",
+      "acceptanceContrast": "Ikke tving vending når ny sikring rekker frem",
+      "status": "mapped",
+      "implementationEvidence": [
+        {
+          "kind": "code_inspected_partial",
+          "commit": "ddb72e481ba870401381b06dcf357f6e0fdc3eb2",
+          "path": "src/football-matchday-high-press-v6.js",
+          "symbol": "resolveMeetingForwardChoice",
+          "limitation": "Vending krever kildebelagte ferdigheter, høy linje og distinkt løper; ingen full duellgeometri."
+        }
+      ],
+      "dependencies": [],
+      "note": "Kode inspisert, delstøtte og avgrensning dokumentert; ikke verifisert full mekanisme, test eller ligaaktivering."
     }
-  ]
+  ],
+  "inventory": {
+    "basis": "existing_tactical_coverage_register_not_whole_book",
+    "total": 409,
+    "reviewed": 177,
+    "remaining": 232,
+    "remainingByChapter": [
+      {
+        "chapterId": "rest_defence",
+        "ids": [
+          "risk_balance"
+        ]
+      },
+      {
+        "chapterId": "third_man",
+        "ids": [
+          "support_angles",
+          "build_up_patterns",
+          "portrait_bergkamp_henry_debruyne_haaland",
+          "portrait_wenger"
+        ]
+      },
+      {
+        "chapterId": "overloads_space",
+        "ids": [
+          "two_against_one"
+        ]
+      },
+      {
+        "chapterId": "formations",
+        "ids": [
+          "proactive_reactive",
+          "formation_choices",
+          "history_chaos",
+          "history_rules",
+          "history_continent",
+          "history_wm",
+          "history_brazil",
+          "history_women",
+          "culture_elias",
+          "culture_regional_examples",
+          "portrait_meredith_mcgregor",
+          "portrait_pozzo",
+          "portrait_chapman",
+          "portrait_tuchel",
+          "portrait_ferguson",
+          "onenote_history_wm_space",
+          "onenote_history_skill_collective"
+        ]
+      },
+      {
+        "chapterId": "false_nine_inverted_back",
+        "ids": [
+          "history_hungary"
+        ]
+      },
+      {
+        "chapterId": "total_football",
+        "ids": [
+          "history_collective_cognition",
+          "culture_art_results",
+          "culture_adorno",
+          "culture_eco",
+          "culture_gadamer",
+          "culture_aristotle",
+          "culture_synthesis",
+          "portrait_cruyff_michels"
+        ]
+      },
+      {
+        "chapterId": "catenaccio",
+        "ids": [
+          "history_catenaccio",
+          "culture_pragmatism",
+          "portrait_herrera",
+          "portrait_mourinho"
+        ]
+      },
+      {
+        "chapterId": "gegenpress",
+        "ids": [
+          "history_intensity",
+          "portrait_klopp",
+          "portrait_rangnick",
+          "onenote_selective_press"
+        ]
+      },
+      {
+        "chapterId": "positional_play",
+        "ids": [
+          "history_cruyff_barca",
+          "history_keeper",
+          "portrait_guardiola_ederson",
+          "onenote_structure_break",
+          "onenote_rhythm_space"
+        ]
+      },
+      {
+        "chapterId": "relationism",
+        "ids": [
+          "culture_identity"
+        ]
+      },
+      {
+        "chapterId": "centre_backs",
+        "ids": [
+          "portrait_maldini",
+          "portrait_beckenbauer",
+          "onenote_desailly_rijkaard_mascherano"
+        ]
+      },
+      {
+        "chapterId": "fullbacks",
+        "ids": [
+          "portrait_lahm",
+          "onenote_zambrotta_luis_enrique"
+        ]
+      },
+      {
+        "chapterId": "six_regista",
+        "ids": [
+          "onenote_directors",
+          "onenote_pirlo_architect",
+          "onenote_workers_protectors",
+          "onenote_gattuso_pirlo",
+          "onenote_van_bommel_jeremies"
+        ]
+      },
+      {
+        "chapterId": "eight_press",
+        "ids": [
+          "portrait_leonhardsen",
+          "portrait_kante",
+          "portrait_matthaus",
+          "portrait_modric",
+          "portrait_yaya_toure",
+          "portrait_nakata_park",
+          "onenote_xavi_modric",
+          "onenote_cambiasso_vieira_redondo",
+          "onenote_essien_bridge"
+        ]
+      },
+      {
+        "chapterId": "ten_creator",
+        "ids": [
+          "portrait_creative",
+          "portrait_tom_lund",
+          "portrait_de_bruyne",
+          "portrait_messi",
+          "portrait_zico_baggio_zola",
+          "onenote_savicevic_kaka"
+        ]
+      },
+      {
+        "chapterId": "wingers",
+        "ids": [
+          "portrait_mathews_garrincha",
+          "portrait_neymar",
+          "portrait_mbappe",
+          "portrait_son",
+          "portrait_gamst_gronkjaer",
+          "onenote_waddle_pop",
+          "onenote_beckham_deep_cross",
+          "onenote_best_icon"
+        ]
+      },
+      {
+        "chapterId": "link_strikers",
+        "ids": [
+          "portrait_hidegkuti",
+          "portrait_pele",
+          "portrait_drogba_lukaku",
+          "portrait_di_stefano"
+        ]
+      },
+      {
+        "chapterId": "finishing_press",
+        "ids": [
+          "portrait_puskas",
+          "portrait_strandli",
+          "portrait_meazza_eusebio",
+          "portrait_van_basten",
+          "portrait_shearer",
+          "portrait_haaland",
+          "portrait_henry",
+          "portrait_ronaldo_nazario",
+          "portrait_romario",
+          "portrait_kanu_ravanelli",
+          "onenote_owen_torres",
+          "onenote_rossi_shevchenko_adriano"
+        ]
+      },
+      {
+        "chapterId": "in_possession",
+        "ids": [
+          "attack_principles",
+          "perception",
+          "reading_game",
+          "passing_timing",
+          "penetration",
+          "crossing",
+          "possession_cycle",
+          "established_model",
+          "corridor_to_centre",
+          "centre_to_corridor",
+          "signal_triangle"
+        ]
+      },
+      {
+        "chapterId": "transition_attack",
+        "ids": [
+          "portrait_drillo",
+          "portrait_ranieri"
+        ]
+      },
+      {
+        "chapterId": "free_kicks",
+        "ids": [
+          "portrait_juninho_beckham_pirlo",
+          "portrait_rivelino"
+        ]
+      },
+      {
+        "chapterId": "throw_ins",
+        "ids": [
+          "restart_lock"
+        ]
+      },
+      {
+        "chapterId": "marking_blocks",
+        "ids": [
+          "portrait_ramos"
+        ]
+      },
+      {
+        "chapterId": "second_ball_security",
+        "ids": [
+          "offensive_marking_restart"
+        ]
+      },
+      {
+        "chapterId": "training_problem",
+        "ids": [
+          "analysis_before_after",
+          "analysis_01_possession",
+          "analysis_02_support",
+          "analysis_03_communication",
+          "analysis_04_delay",
+          "analysis_05_penetration",
+          "analysis_06_concentration",
+          "analysis_07_width",
+          "analysis_08_movement",
+          "analysis_09_balance",
+          "opponent_attack",
+          "opponent_defence",
+          "onenote_data_analysis"
+        ]
+      },
+      {
+        "chapterId": "exercise_constraints",
+        "ids": [
+          "phys_play_snipp",
+          "phys_play_soldat",
+          "phys_play_number",
+          "phys_play_pair",
+          "mental_pressure_practice",
+          "mental_reset_practice",
+          "culture_material_conditions",
+          "onenote_cone_gate",
+          "onenote_waiting_groups"
+        ]
+      },
+      {
+        "chapterId": "coaching_transfer",
+        "ids": [
+          "match_periodization",
+          "match_balance_choices",
+          "match_adjustments",
+          "play_practice",
+          "guided_discovery",
+          "mental_reset",
+          "mental_match_climate",
+          "style_psychology",
+          "mental_arousal",
+          "mental_preparation",
+          "mental_effort",
+          "mental_reflection",
+          "onenote_ball_path",
+          "onenote_free_play",
+          "method_comparison"
+        ]
+      },
+      {
+        "chapterId": "individual_development",
+        "ids": [
+          "early_specialization",
+          "learning_environment",
+          "neuromuscular_control",
+          "balance_proprioception",
+          "mental_development_outline",
+          "confidence_finishing",
+          "mental_images",
+          "goals_effort_outline",
+          "phys_energy",
+          "phys_mobility",
+          "phys_proprio",
+          "mental_motivation",
+          "mental_relative_success",
+          "mental_self_efficacy",
+          "mental_imagery_practice",
+          "mental_attention",
+          "mental_self_talk",
+          "culture_habitus_field",
+          "culture_symbolic_capital",
+          "culture_access_class",
+          "portrait_zlatan_longevity",
+          "portrait_physical_role_comparison",
+          "onenote_motivation_conversation",
+          "onenote_duncan_edwards",
+          "onenote_peak_narratives"
+        ]
+      },
+      {
+        "chapterId": "collective_training",
+        "ids": [
+          "defensive_language",
+          "offensive_language",
+          "possession_counter_practice",
+          "team_spirit_outline",
+          "mental_team_cohesion",
+          "mental_winning",
+          "culture_socrates",
+          "portrait_keane_deschamps",
+          "portrait_weah_romario_civic",
+          "onenote_pop_icons"
+        ]
+      },
+      {
+        "chapterId": "load_recovery",
+        "ids": [
+          "training_periodization",
+          "speed_training_outline",
+          "speed_play_outline",
+          "phys_acceleration",
+          "phys_speed_session",
+          "phys_injury_prevention",
+          "onenote_injury_interruptions"
+        ]
+      },
+      {
+        "chapterId": "v2_space_geometry",
+        "ids": [
+          "v2_five_lanes"
+        ]
+      },
+      {
+        "chapterId": "v2_superiority",
+        "ids": [
+          "v2_numerical_superiority",
+          "v2_positional_superiority",
+          "v2_qualitative_superiority",
+          "v2_dynamic_superiority"
+        ]
+      },
+      {
+        "chapterId": "v2_passing_access",
+        "ids": [
+          "v2_cover_shadow"
+        ]
+      },
+      {
+        "chapterId": "v2_coordinated_space",
+        "ids": [
+          "v2_pin_and_release",
+          "v2_fourth_player",
+          "v2_attract_switch"
+        ]
+      },
+      {
+        "chapterId": "v2_build_structure",
+        "ids": [
+          "v2_build_phases",
+          "v2_keeper_plus_one"
+        ]
+      },
+      {
+        "chapterId": "v2_press_matchups",
+        "ids": [
+          "v2_press_one",
+          "v2_press_two",
+          "v2_press_three"
+        ]
+      },
+      {
+        "chapterId": "v2_low_block_attack",
+        "ids": [
+          "v2_low_block_width",
+          "v2_low_block_entry",
+          "v2_low_block_shot"
+        ]
+      },
+      {
+        "chapterId": "v2_delivery_and_box",
+        "ids": [
+          "v2_early_cross",
+          "v2_byline_cutback",
+          "v2_box_runs"
+        ]
+      },
+      {
+        "chapterId": "v2_second_waves",
+        "ids": [
+          "v2_second_wave_control",
+          "v2_repeat_attack"
+        ]
+      },
+      {
+        "chapterId": "v2_counter_attack_patterns",
+        "ids": [
+          "v2_counter_3v3",
+          "v2_counter_4v2",
+          "v2_counter_runs",
+          "v2_counter_recovering"
+        ]
+      },
+      {
+        "chapterId": "v2_defensive_transition",
+        "ids": [
+          "v2_counterpress_roles",
+          "v2_counterpress_abort",
+          "v2_recovery_runs",
+          "v2_defend_counter_overload"
+        ]
+      },
+      {
+        "chapterId": "v2_rest_defence_structures",
+        "ids": [
+          "v2_rest_23_32",
+          "v2_rest_offensive_marking",
+          "v2_rest_ball_side",
+          "v2_double_transition"
+        ]
+      },
+      {
+        "chapterId": "v2_free_kick_variants",
+        "ids": [
+          "v2_free_direct",
+          "v2_free_wide",
+          "v2_free_indirect",
+          "v2_free_defensive_line"
+        ]
+      },
+      {
+        "chapterId": "v2_restarts_penalty",
+        "ids": [
+          "v2_goal_kick_restart",
+          "v2_penalty_decisions"
+        ]
+      }
+    ],
+    "reviewedOutsideRegister": [],
+    "excluded": [
+      "Klubbkapitler generert fra klubbprofiler",
+      "Kapitlenes grunntekst, rollebeskrivelser og illustrasjonsnotater",
+      "16 kanoniske grunnprinsipper",
+      "Originalmanus og øvrige råkilder",
+      "Umergede utvidelser #669–#672"
+    ]
+  }
 }

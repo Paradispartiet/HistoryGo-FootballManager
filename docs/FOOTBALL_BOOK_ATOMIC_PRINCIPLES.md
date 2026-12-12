@@ -25,3 +25,11 @@ Utvid de valgte avsnittene ved behov; kartlegg prinsippene mot nåværende motor
 ## Bolk 4 – kollektivt forsvar, overganger, treningsmetodikk og dødball
 
 117 nye delprinsipper fra 54 fagavsnitt, totalt 340/131. Alle 16 publiserte avsnitt i defence-v2 er nå gjennomgått på delprinsippnivå. Skiller presshøyde fra blokk, pressignal fra faktisk koordinert handling, og markeringsbytte fra romovertakelse. Gjenvinning vurderes før kontring; konkrete 3v3-/4v2-mønstre er situasjonskontrakter, ikke universelle bonuser. Treningsmetodikk får egne observasjons- og overføringskrav; ingen målt læringsrate, fiktiv fysiologi eller nye medisinske terskler. 17 nye foreløpige motorkoblinger mot dd9d232472ddd7338185c0dfa3b6004246f4136c; 20 nye avhengighetskoblinger. Eksisterende motor og spillerdata uendret. Originalmanus og eksterne kilder fortsatt ikke fullstendig kontrollert. V3 CI var kølagt ved oppstart; ny kjøring må kontrollere denne versjonen.
+
+## Bolk 5 – formasjoner, rollefordeling og kampstyring
+
+100 nye delprinsipper fra 46 fagavsnitt, totalt 440/177. Alle 16 formation-v2- og 16 match-management-v2-avsnitt, samt 14 konkrete rolleavsnitt gjennomgått. 12 nye foreløpige kodekoblinger og 25 nye avhengigheter. Skiller nominell formasjon fra faktisk oppgave og tilgang, og kampresultat fra kausal diagnose.
+
+### Restliste
+
+177/409 ID-er i eksisterende taktisk dekningsregister gjennomgått på delprinsippnivå. 232 står igjen i dette registeret; 0 gjennomgåtte avsnitt utenfor det. Maskinlesbar restliste per kapittel. Dette er avsnittsdekning, ikke motordekning eller full bokdekning. Klubbkapitler genereres fra klubbprofiler og må vurderes separat sammen med grunntekst, rollebeskrivelser, diagramnotater, 16 grunnprinsipper og umergede utvidelser. Originalmanuset Fotballdokumentet v1.pdf er lokalisert i brukerens filbibliotek, ikke gjennomgått systematisk. Ingen runtime- eller spillerdataendring.
