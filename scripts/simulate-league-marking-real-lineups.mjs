@@ -1045,3 +1045,69 @@ assert.ok(spatialMatrix.baselinePairs>0&&spatialMatrix.manualPlanSwitches>0);
 assert.ok(spatialMatrix.clocks["1"]>0&&spatialMatrix.clocks["2"]>0);
 assert.equal(spatialCoverage.combined.playerReplacements,2);
 console.log("LEAGUE_SPACE_FULL_MATCHES "+JSON.stringify({matrix:spatialMatrix,coverage:spatialCoverage}));
+
+// Explicit experimental flag only; never enable the pilot in existing saves.
+// No authored cue or generated timings are written to the opponent catalogue.
+const leagueReactionPilot={attempted:0,legalXI:0,fullMatches:0,restorePairs:0,
+  activeMatches:0,activePeriods:0,openWide:0,coveredCentral:0,changedChoices:0,
+  unsupported:0,byOpponent:{},byClock:{},byFormation:{},baselineActivePeriods:0};
+const pilotPlan=runtimePlans.find(p=>p.id==="patient_build_up");
+assert.ok(pilotPlan);
+for(const f of runtimeFormations)for(const club of topClubs){
+  const roster=listPlayableClubPoolPlayers({clubId:club.id,players}).map(p=>byId.get(p.id)).filter(Boolean);
+  const xi=assign(f,roster,pilotPlan);
+  leagueReactionPilot.attempted++;
+  if(!xi)continue;
+  leagueReactionPilot.legalXI++;
+  const fit=calculateTeamFit({lineup:xi,formation:f,tactic:pilotPlan,players:roster,roles});
+  assert.equal(fit.completeCount,11);
+  const targetId=club.id==="brann"?"rosenborg":"brann",target=clubById.get(targetId);
+  for(const homeAway of ["home","away"]){
+    const key="league-reaction-pilot:"+club.id+":"+f.id+":"+homeAway;
+    const opponent=opponentForFixture({id:targetId,name:target.name,strength:target.strength,
+      homeAway,round:2,matchId:key});
+    const session=createMatchdaySession({teamFit:fit,formation:f,tactic:pilotPlan,opponent,roles,
+      activeClassifications:[],opponentIdentityContext:{formations:legacyFormations,players}});
+    assert.equal(session.opponent.tacticalBehaviour.ownOpponentReaction,undefined);
+    assert.equal(session.causalLeagueReactionPilotVersion,undefined);
+    const pilot={...session,causalLeagueReactionPilotVersion:1};
+    for(const clock of [1,2]){
+      if(clock===2&&(session.events.length!==3||session.events.some(e=>/scenario|opp_set_piece/.test(e.id))))continue;
+      const seed=key+":"+clock;
+      const ordinary=namedFullMatch(session,clock,seed,false);
+      const played=namedFullMatch(pilot,clock,seed,false);
+      const restored=namedFullMatch(pilot,clock,seed,true);
+      assert.deepEqual(JSON.parse(JSON.stringify(played)),JSON.parse(JSON.stringify(restored)));
+      leagueReactionPilot.fullMatches++;leagueReactionPilot.restorePairs++;
+      let active=0;
+      for(const p of ordinary.timeline){
+        if(p.tacticalPhase?.evidence?.meetingForward?.spatialChoice?.opponentReaction)leagueReactionPilot.baselineActivePeriods++;
+      }
+      for(const p of played.timeline){
+        const phase=p.tacticalPhase,m=phase?.evidence?.meetingForward,spatial=m?.spatialChoice;
+        const reaction=spatial?.opponentReaction;
+        if(!reaction)continue;
+        assert.equal(reaction.scenarioOrigin?.basis,"simulated_league_collective_cover_v1_not_tracking");
+        assert.equal(reaction.scenarioOrigin.profileId,targetId);
+        assert.equal(reaction.period,p.segment);
+        assert.equal(reaction.carrierId,m.forwardId);
+        assert.ok(Object.values(xi).some(x=>x.playerId===m.forwardId));
+        assert.ok(reaction.options.every(o=>Object.values(xi).some(x=>x.playerId===o.receiverId)));
+        assert.equal(reaction.extraRandomDraws,0);
+        assert.equal(p.tacticalXg,undefined);
+        if(reaction.options.some(o=>o.choice==="wide_layoff"&&o.laneState==="open"))leagueReactionPilot.openWide++;
+        if(reaction.options.some(o=>o.choice==="central_layoff"&&o.laneState==="covered"))leagueReactionPilot.coveredCentral++;
+        if(spatial.status==="changed")leagueReactionPilot.changedChoices++;
+        if(spatial.status==="no_supported_option")leagueReactionPilot.unsupported++;
+        active++;
+      }
+      if(active){leagueReactionPilot.activeMatches++;leagueReactionPilot.activePeriods+=active;
+        add(leagueReactionPilot.byOpponent,targetId);add(leagueReactionPilot.byClock,String(clock));add(leagueReactionPilot.byFormation,f.id);}
+    }
+  }
+}
+assert.equal(leagueReactionPilot.baselineActivePeriods,0);
+assert.equal(leagueReactionPilot.fullMatches,leagueReactionPilot.restorePairs);
+assert.ok(leagueReactionPilot.activeMatches>0&&leagueReactionPilot.activePeriods>0,"Pilot must actually reach league periods");
+assert.ok(leagueReactionPilot.byClock["1"]>0&&leagueReactionPilot.byClock["2"]>0);
+console.log("LEAGUE_REACTION_PILOT "+JSON.stringify(leagueReactionPilot));

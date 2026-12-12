@@ -1,3 +1,4 @@
+import { createLeagueOpponentReactionCue } from "../src/football-matchday-league-reaction-pilot.js";
 import { advanceMatchClockBlock, currentMatchMinute, logMatchMoment } from "../src/football-matchday-engine.js";
 import { opponentPressWorkload } from "../src/football-matchday-high-press-v6.js";
 import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
@@ -1709,4 +1710,60 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
     assert.equal(finalizeMatchdaySession(wrong),null);
   }finally{Math.random=oldRandom;}
   console.log("OK: fine clock penalty/duel integration, once-only dedicated shots, retake, full-time ledger, save and corruption checks");
+}
+
+{
+  // A sourced collective-cover profile qualifies a generic model, not a
+  // claim about observed timings. Actual lineup IDs are used each period.
+  const baseline={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    timeline:[],opponent:{...meetingSession.opponent,id:"rosenborg",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const pilot={...baseline,causalLeagueReactionPilotVersion:1};
+  const run=(s,roll=.01)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+  const legacy=run(baseline),played=run(pilot);
+  const spatial=played.evidence.meetingForward.spatialChoice;
+  const reaction=spatial.opponentReaction;
+  assert.equal(reaction.version,2);
+  assert.equal(reaction.scenarioOrigin.basis,"simulated_league_collective_cover_v1_not_tracking");
+  assert.equal(reaction.scenarioOrigin.timingBasis,"provisional_model_constants_not_observed");
+  assert.equal(reaction.options.find(o=>o.choice==="central_layoff").laneState,"covered");
+  assert.equal(reaction.options.find(o=>o.choice==="wide_layoff").laneState,"open");
+  assert.equal(spatial.selectedChoice,"wide_layoff");
+  assert.equal(played.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(reaction.extraRandomDraws,0);
+  assert.equal(legacy.evidence.meetingForward.spatialChoice,undefined);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(pilot,{rng:()=>{draws++;return .01}}),played);
+  assert.equal(draws,1);
+  assert.deepEqual(run(JSON.parse(JSON.stringify(pilot))),played);
+  const forward=pilot.lineupSnapshot.find(p=>p.playerId===played.evidence.meetingForward.forwardId);
+  const alternatives=played.evidence.meetingForward.alternatives.map(a=>({choice:a.choice,
+    receiver:pilot.lineupSnapshot.find(p=>p.playerId===a.receiverId)}));
+  const authored=createLeagueOpponentReactionCue(pilot,forward,alternatives);
+  assert.ok(authored);
+  const withHistory={...pilot,timeline:[{segment:0}]};
+  assert.equal(createLeagueOpponentReactionCue(withHistory,forward,alternatives).cue.period,1);
+  const malformed=[{...pilot,causalLeagueReactionPilotVersion:undefined},
+    {...pilot,causalCollectiveOpponentCoverVersion:undefined},
+    {...pilot,opponent:{...pilot.opponent,isClubProfile:false}},
+    {...pilot,opponent:{...pilot.opponent,isPlayoff:true}},
+    {...pilot,opponent:{...pilot.opponent,tacticalBehaviourEvidence:undefined}},
+    {...pilot,opponent:{...pilot.opponent,tacticalBehaviour:{...pilot.opponent.tacticalBehaviour,passingLaneCover:"wide"}}},
+    {...pilot,opponent:{...pilot.opponent,tacticalBehaviour:{...pilot.opponent.tacticalBehaviour,ownOpponentReaction:{bad:true}}}},
+    {...pilot,lineupSnapshot:pilot.lineupSnapshot.slice(0,10)}];
+  for(const s of malformed)assert.equal(createLeagueOpponentReactionCue(s,forward,alternatives),null);
+  const explicit={...pilot,opponent:{...pilot.opponent,tacticalBehaviour:{
+    ...pilot.opponent.tacticalBehaviour,ownOpponentReaction:authored.cue}}};
+  const explicitReaction=run(explicit).evidence.meetingForward.spatialChoice.opponentReaction;
+  assert.equal(explicitReaction.scenarioOrigin,undefined);
+  assert.deepEqual(explicitReaction.options,reaction.options);
+  const late={...explicit,opponent:{...explicit.opponent,tacticalBehaviour:{
+    ...explicit.opponent.tacticalBehaviour,ownOpponentReaction:{...authored.cue,
+      movements:authored.cue.movements.map(m=>m.choice==="wide_layoff"?{...m,readySeconds:4}:m)}}}};
+  const lateSpatial=run(late).evidence.meetingForward.spatialChoice;
+  assert.equal(lateSpatial.opponentReaction.options.find(o=>o.choice==="wide_layoff").laneState,"covered");
+  assert.equal(lateSpatial.status,"no_supported_option");
+  assert.equal(lateSpatial.selectedChoice,null);
+  console.log("OK: league collective reaction pilot, actual actors, explicit provenance, legacy and one draw");
 }

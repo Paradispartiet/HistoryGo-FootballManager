@@ -1,3 +1,4 @@
+import { createLeagueOpponentReactionCue } from "./football-matchday-league-reaction-pilot.js";
 // One abstract opposing cover unit, not a named or tracked footballer.
 // The unit reacts to an explicitly timed movement, using authored response
 // times. Generate candidate windows, never new opponent skills or xG.
@@ -202,7 +203,10 @@ function adaptOpponentFormation(session,c,options,baseline){
 }
 
 export function resolveOpponentReactionWindows(session,forward,alternatives){
-  const shape=session?.opponent?.tacticalBehaviour,c=shape?.ownOpponentReaction;
+  const shape=session?.opponent?.tacticalBehaviour;
+  const generated=shape?.ownOpponentReaction==null&&shape?.ownSpaceChoice==null
+    ?createLeagueOpponentReactionCue(session,forward,alternatives):null;
+  const c=shape?.ownOpponentReaction??generated?.cue;
   const period=Array.isArray(session?.timeline)?session.timeline.length:0;
   const planId=session?.activePlanSnapshot?.id||session?.tacticSnapshot?.id||session?.selectedTacticId;
   const collective=session?.causalCollectiveOpponentCoverVersion===1&&c?.coverUnits!=null;
@@ -250,6 +254,7 @@ export function resolveOpponentReactionWindows(session,forward,alternatives){
       windows:result.resolved.map(o=>({choice:o.choice,receiverId:o.receiverId,lane:o.laneState,
         arrivalSeconds:o.receptionSeconds,deadlineSeconds:o.deadlineSeconds}))},
       evidence:{basis:"simulated_collective_cover_reaction_not_tracking",version:adaptation?4:geometry?3:2,period,planId,
+        ...(generated?{scenarioOrigin:generated.origin}:{}),
         ...(adaptation?{tacticalMemory:adaptation.evidence}:{}),
         ...(geometry?{formationGeometry:geometry}:{}),
         carrierId:c.carrierId,units:result.units,handoffs:result.handoffs,
