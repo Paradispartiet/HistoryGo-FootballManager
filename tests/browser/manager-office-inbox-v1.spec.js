@@ -187,8 +187,8 @@ test("Innboks har diskrete skillelinjer uten innrammede kort", async ({ page }) 
   });
   expect(styles.topWidth).toBe("0px");
   expect(styles.bottomWidth).toBe("1px");
-  expect(styles.borderColor).toMatch(/^rgba?\\(/);
-  expect(styles.textColor).toMatch(/^rgb\\(/);
+  expect(styles.borderColor).toMatch(/^rgba?\(/);
+  expect(styles.textColor).toMatch(/^rgb\(/);
   await page.locator('.app-subtab[data-tab-target="calendar"]').click();
   await expect(page.locator('[data-tab-section="calendar"]')).toBeVisible();
   await page.locator('.app-subtab[data-tab-target="inbox"]').click();
