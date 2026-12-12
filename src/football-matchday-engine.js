@@ -17,7 +17,7 @@ import { evaluateTrainingDecisionSupport } from "./football-training-week.js";
 import { buildMatchExplanation } from "./football-match-explanation-engine.js";
 import { evaluateHistoricalOpponentMatchup } from "./football-historical-opponent-profiles.js";
 import { annotatePeriodTacticalChances } from "./football-tactical-match-moments.js";
-import { resolveHighPressBuildUp, annotateHighPressBuildUpChances, highPressPhaseRoll, previewLeagueReturn, previewCentralBuildUpWindow } from "./football-matchday-high-press-v6.js";
+import { previewHighPressBuildUp, resolveHighPressBuildUp, annotateHighPressBuildUpChances, highPressPhaseRoll, previewLeagueReturn, previewCentralBuildUpWindow } from "./football-matchday-high-press-v6.js";
 import { resolveTurnoverTransition } from "./football-matchday-turnover-v6.js";
 import { resolveCompactBlockAttack, annotateCompactBlockChances } from "./football-matchday-compact-block-v6.js";
 import { resolveOwnPressAgainstOpponent, annotateOwnPressChances, getManagerPressCounterOptions } from "./football-matchday-own-press-v6.js";
@@ -1868,13 +1868,18 @@ function isLeaguePressEscapePolicy(policy) {
   return ["league_home_press_escape", "league_brann_home_press_escape"].includes(policy?.basis);
 }
 
-export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan) {
+export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan, catalogue) {
   if (!leaguePressEscapeOpponents.has(opponent?.id) || opponent.isClubProfile !== true || opponent.isPlayoff ||
       opponent.homeAway !== "home" || !opponent.matchId || !opponent.matchupStyles?.includes("high_press") ||
       opponent.tacticalBehaviour?.pressCoordination !== "collective" ||
       opponent.tacticalBehaviour?.passingLaneCover !== "central" ||
       !["patient_build_up","direct_second_balls"].includes(initialPlan?.id) || nextPlan?.id !== "direct_second_balls") return null;
-  return {basis:"league_home_press_escape", nextPlan, directResponseVersion:1, returnVersion:1, rotationVersion:1};
+  const ids=["patient_build_up","direct_second_balls","wide_fast_433"];
+  const plans=ids.map(id=>asArray(catalogue).find(p=>p?.id===id));
+  const complete=plans.every(p=>p?.name && Array.isArray(p.gameStates));
+  const decisionPlans=complete?plans.map(({id,name,family,intent,gameStates,pressing,tempo,width,buildUp,defensiveLine})=>
+    ({id,name,family,intent,gameStates:[...gameStates],pressing,tempo,width,buildUp,defensiveLine})):null;
+  return {basis:"league_home_press_escape", ...(decisionPlans?{decisionPlans}:{}), nextPlan, directResponseVersion:1, returnVersion:1, rotationVersion:1};
 }
 
 export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario, opponentIdentityContext } = {}) {
@@ -2190,6 +2195,8 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     planChanges: [],
     ...((autonomousPlanScenario?.basis === "authored_press_escape_plan" || isLeaguePressEscapePolicy(autonomousPlanScenario)) && autonomousPlanScenario.nextPlan
       ? {autonomousPlanScenario:{basis:autonomousPlanScenario.basis,
+        ...(["modern_433","4-3-3"].includes(formation?.id) && Array.isArray(autonomousPlanScenario.decisionPlans)
+          ?{decisionPlans:JSON.parse(JSON.stringify(autonomousPlanScenario.decisionPlans))}:{}),
         ...(autonomousPlanScenario.rotationVersion===1 ? {rotationVersion:1} : {}),
         ...(autonomousPlanScenario.returnVersion===1 ? {returnVersion:1} : {}),
         nextPlan:{...autonomousPlanScenario.nextPlan,
@@ -2351,7 +2358,7 @@ export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamF
 
   const next = { ...session };
   const previousChanges = asArray(session.planChanges).map(previous =>
-    (isEvaluatedPressEscapeTrigger(previous.trigger) || previous.trigger?.basis==="league_controlled_return") &&
+    (isEvaluatedPressEscapeTrigger(previous.trigger) || ["league_controlled_return","league_route_choice"].includes(previous.trigger?.basis)) &&
       previous.evaluation?.status === "pending"
       ? {...previous, evaluation:{...previous.evaluation, status:"interrupted"}}
       : previous);
@@ -2508,6 +2515,94 @@ function currentExpectedGoalRate(session) {
 }
 
 // Spill ferdig neste periode. Returnerer en NY sesjon med stillingen oppdatert.
+// Samme oppspillsmodell for vurdering og utførelse. Ingen informasjon fra
+// kommende trekk, skudd eller senere managerpauser går inn i beslutningen.
+function analyseBuildUp(session,played) {
+  const policy=session.autonomousPlanScenario;
+  const current=session.activePlanSnapshot||session.tacticSnapshot;
+  const plans=policy?.decisionPlans;
+  if (session.matchClockVersion!==2 || policy?.basis!=="league_home_press_escape" ||
+      !Array.isArray(plans) || plans.length!==3 || !plans.some(p=>p?.id===current?.id)) return null;
+  const history=asArray(session.timeline), changes=asArray(session.planChanges);
+  const pair=history.slice(-2);
+  const observations=pair.map(p=>({segment:p.segment,plan:p.tacticalPhase?.planId||null,
+    route:p.tacticalPhase?.route||null,outcome:p.tacticalPhase?.status||null}));
+  const state=session.score.for===session.score.against?"level":session.score.for>session.score.against?"leading":"behind";
+  const report={period:played,state,remaining:90-5*played,observations,current:current.id,
+    selected:current.id,options:[],reason:"observing"};
+  const stop=reason=>({...report,reason});
+  const last=changes.at(-1);
+  if (!["patient_build_up","direct_second_balls","wide_fast_433"].every(id=>plans.some(p=>
+      p?.id===id && p.name && Array.isArray(p.gameStates)))) return stop("unsupported");
+  if (session.managerPlanLock || session.managerPlanPreference || session.managerMarkingPreference || session.individualMarking ||
+      changes.some(c=>!c.trigger)) return stop("manager_control");
+  if (played>16 || changes.length>=3) return stop("limit");
+  if (last && (!Number.isInteger(last.atSegment)||played-last.atSegment<3)) return stop("settling");
+  const shape=session.opponent?.tacticalBehaviour;
+  if (shape?.pressCoordination!=="collective" || !["central","wide"].includes(shape.passingLaneCover) ||
+      !session.opponent.matchupStyles?.includes("high_press")) return stop("press_changed");
+  if (pair.length!==2) return report;
+  const prior=pair[0].tacticalPhase;
+  if (!pair.every((entry,i)=>{
+    const p=entry.tacticalPhase,e=p?.evidence;
+    return entry.segment===played-2+i && p?.situation==="high_press_vs_build_up" &&
+      p.planId===current.id && p.route===prior.route && p.status==="turnover" &&
+      e?.coordination==="collective" && e.laneCover===shape.passingLaneCover &&
+      Number.isFinite(e.pressIntensity) && e.pressIntensity===prior.evidence.pressIntensity &&
+      !e.supportRotation && !e.leagueFlankCover && !e.leagueDirectResponse &&
+      Array.isArray(e.support) && e.support.length>=3 && e.support.length===prior.evidence.support.length &&
+      e.support.every((a,j)=>a?.playerId && a.roleId && a.playerId===prior.evidence.support[j].playerId &&
+        a.roleId===prior.evidence.support[j].roleId && session.lineupSnapshot.some(p=>
+          p.playerId===a.playerId && p.roleId===a.roleId && p.position===a.position));
+  })) return report;
+  report.weakness=prior.route;
+  const options=[];
+  for (const plan of plans) {
+    if (!plan?.id || !Array.isArray(plan.gameStates)) continue;
+    const keep=plan.id===current.id;
+    if (!keep && (!plan.gameStates.includes(state) || plan.id===last?.fromPlanId)) continue;
+    const input=keep?session:applyMatchPlanChange(session,plan);
+    if (!keep && input===session) continue;
+    const option=previewHighPressBuildUp(input);
+    if (!option || option.pressure!==prior.evidence.pressIntensity || option.cover!==shape.passingLaneCover) continue;
+    if (!keep && option.route==="third_man" && option.cover==="central" &&
+        option.choice!=="wide_layoff") continue;
+    if (!keep && option.route==="switch_play" && option.cover==="wide") continue;
+    options.push({...option,planId:plan.id,pressing:plan.pressing});
+  }
+  report.options=options;
+  const baseline=options.find(o=>o.planId===current.id);
+  if (!baseline) return stop("unsupported");
+  const best=options.reduce((a,b)=>b.probability>a.probability?b:a,baseline);
+  // Tre prosentpoeng er en stabilitetsgrense i simuleringen, ikke et
+  // tillegg i sjanseberegningen. Unngå marginale bytter.
+  if (best.probability-baseline.probability<0.03) return stop("keep");
+  // Ved jevn kamp og nesten like gode alternativer unngår vi å
+  // forplikte laget til høyt press hvis middels press er tilstrekkelig.
+  const moderate=state==="level" && best.pressing==="high" && options.find(o=>
+    o.pressing==="medium" && best.probability-o.probability<0.03 && o.probability-baseline.probability>=0.03);
+  return {...report,selected:moderate?moderate.planId:best.planId,reason:"repeated_losses",
+    preferModeratePress:!!moderate};
+}
+
+function applyBuildUpDecision(session,decision) {
+  if (decision.reason!=="repeated_losses") return session;
+  const plan=session.autonomousPlanScenario.decisionPlans.find(p=>p.id===decision.selected);
+  const next=applyMatchPlanChange(session,plan);
+  if (next===session) return session;
+  const change=next.planChanges.at(-1);
+  const expected={direct_second_balls:"Spille forbi presset med støtte rundt spissen.",
+    wide_fast_433:"Vende spillet til en bred mottaker utenfor sentral dekning.",
+    patient_build_up:"Frigjøre en tredjemann gjennom et kontrollert oppspill."}[plan.id];
+  const explanation=`To balltap på rad med samme oppspillsrute. Laget velger ${plan.name}.`+
+    (decision.preferModeratePress?" Jevne alternativer ved uavgjort gjør at laget foretrekker middels press.":"");
+  const trigger={basis:plan.id==="direct_second_balls"?"repeated_league_build_up_losses":"league_route_choice",
+    observedSegments:decision.observations.map(o=>o.segment),explanation,expected,
+    route:decision.options.find(o=>o.planId===plan.id).route};
+  return {...next,planChanges:[...next.planChanges.slice(0,-1),
+    {...change,trigger,feedback:explanation+" "+expected+" "+change.feedback}]};
+}
+
 function applyAutonomousPressEscapePlan(session, played) {
   const scenario = session.autonomousPlanScenario;
   const currentPlan = session.activePlanSnapshot || session.tacticSnapshot;
@@ -2584,7 +2679,15 @@ export function evaluateAutonomousPressEscapePlan(change, timeline, complete = f
 
 function leagueBuildUpReview(session,changes) {
   if (!isLeaguePressEscapePolicy(session.autonomousPlanScenario)) return null;
-  const plan=session.tacticSnapshot?.id!=="direct_second_balls"?leaguePressEscapeReview(changes):null;
+  const decisions=changes.filter(c=>c.trigger?.basis==="league_route_choice");
+  const held=asArray(session.timeline).some(p=>p.buildUpAnalysis?.reason==="keep");
+  const analysed=asArray(session.timeline).some(p=>p.buildUpAnalysis);
+  const plan=analysed && !changes.length && !held?"Ingen automatisk endring av kampplanen.":held && !changes.length?"Laget beholdt planen etter to balltap. Ingen tilgjengelig rute ga minst tre prosentpoeng bedre beregnet sjanse for gjennombrudd.":decisions.length?changes.filter(c=>c.trigger).map(c=>{
+    const e=c.evaluation;
+    const result=e && e.breakthroughs+e.turnovers===2?
+      `${e.breakthroughs} gjennombrudd og ${e.turnovers} balltap.`:"For få sammenlignbare perioder.";
+    return c.toPlanName+" – "+result;
+  }).join(" "):session.tacticSnapshot?.id!=="direct_second_balls"?leaguePressEscapeReview(changes):null;
   const attempts=asArray(session.timeline).filter(p=>
     p?.tacticalPhase?.evidence?.supportRotation?.basis==="simulated_opposite_midfielder");
   if (!attempts.length) return plan;
@@ -2727,8 +2830,15 @@ export function advanceMatchClock(session) {
   const totalSegments = fineClock?18:asArray(session.events).length + 1;
   const played = asArray(session.timeline).length;
   if (played >= totalSegments) return session;
-  session = applyAutonomousPressEscapePlan(session, played);
-  session = applyControlledBuildUpReturn(session, played);
+  const analysis=analyseBuildUp(session,played);
+  if (analysis) {
+    session=applyBuildUpDecision(session,analysis);
+    if (["observing","keep"].includes(analysis.reason))
+      session=applyControlledBuildUpReturn(session,played);
+  } else {
+    session=applyAutonomousPressEscapePlan(session,played);
+    session=applyControlledBuildUpReturn(session,played);
+  }
 
   // v6 resolves the high-press/build-up chain BEFORE producing chances.
   // While v6 owns this situation, remove the old static plan-edge projection
@@ -2993,6 +3103,9 @@ export function advanceMatchClock(session) {
           sampledShotXg:{for:chances.filter(c=>c.side==="for").reduce((n,c)=>n+c.quality,0),
             against:chances.filter(c=>c.side==="against").reduce((n,c)=>n+c.quality,0)}}:{}),
         ...(tacticalXg ? { tacticalXg } : {}),
+        ...(analysis?{buildUpAnalysis:{...analysis,selected:session.activePlanSnapshot?.id||analysis.current,
+          ...(session.planChanges?.at(-1)?.atSegment===played && session.planChanges.at(-1)?.trigger?.basis==="league_controlled_return"
+            ?{reason:"validated_return"}:{})}}:{}),
         ...(tacticalSpace?{tacticalSpace}:{}),
         ...(spaceRegister?{spaceRegister}:{}),
         ...(spaceEvaluation?{spaceEvaluation}:{}),
@@ -3019,21 +3132,22 @@ export function advanceMatchClock(session) {
   }
   const changes = asArray(nextSession.planChanges);
   const last = changes.at(-1);
-  if (last?.trigger?.basis==="league_controlled_return" &&
+  const routeChoice=last?.trigger?.basis==="league_route_choice";
+  if ((routeChoice || last?.trigger?.basis==="league_controlled_return") &&
       (!last.evaluation || last.evaluation.status==="pending")) {
-    const start=last.trigger.preview.period;
+    const start=routeChoice?last.atSegment:last.trigger.preview.period;
     const observations=nextSession.timeline.slice(start,start+2).map((entry,i)=>{
       const phase=entry.tacticalPhase;
       const comparable=entry.segment===start+i && phase?.situation==="high_press_vs_build_up" &&
-        phase.planId==="patient_build_up" && phase.route==="third_man" &&
-        phase.evidence?.laneCover==="direct_outlet" && ["breakthrough","turnover"].includes(phase.status);
+        phase.planId===last.toPlanId && phase.route===(routeChoice?last.trigger.route:"third_man") &&
+        (routeChoice?phase.evidence?.coordination==="collective":phase.evidence?.laneCover==="direct_outlet") && ["breakthrough","turnover"].includes(phase.status);
       return {segment:start+i,outcome:comparable?phase.status:"not_comparable"};
     });
     const breakthroughs=observations.filter(o=>o.outcome==="breakthrough").length;
     const turnovers=observations.filter(o=>o.outcome==="turnover").length;
     const status=observations.length<2?"pending":breakthroughs+turnovers!==2?"insufficient_evidence":
       breakthroughs===2?"improvement_observed":turnovers===2?"no_improvement_observed":"mixed_observed";
-    const evaluation={basis:"observed_third_man_after_return",observations,status,breakthroughs,turnovers,retained:0};
+    const evaluation={basis:routeChoice?"observed_route_choice":"observed_third_man_after_return",observations,status,breakthroughs,turnovers,retained:0};
     nextSession.planChanges=[...changes.slice(0,-1),{...last,evaluation}];
   }
   if (isEvaluatedPressEscapeTrigger(last?.trigger) &&
