@@ -1879,3 +1879,47 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(draws,1);
   console.log("OK: league reaction V3 mirrored aggregate geometry, compactness, line height, causal closure and one draw");
 }
+
+{
+  // V4: a short wide support angle is only tried after two qualified exits
+  // have been closed. Both timing and the same screening geometry must pass.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    causalOpponentFormationGeometryVersion:1,causalLeagueReactionPilotVersion:4,timeline:[],
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const spatial=p=>p.evidence.meetingForward.spatialChoice;
+  const run=(s,roll=.01)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  for(const mirrored of [false,true]){
+    const lineupSnapshot=mirrored?base.lineupSnapshot.map(p=>p.playerId==="lw"?{...p,position:"RW"}:
+      p.playerId==="rw"?{...p,position:"LW"}:p):base.lineupSnapshot;
+    const session={...base,lineupSnapshot};
+    const first=run(session),second=run({...session,timeline:[entry(0,first)]});
+    assert.equal(spatial(first).opponentReaction.ownLeagueCounter,undefined);
+    assert.equal(spatial(second).opponentReaction.ownLeagueCounter,undefined);
+    const history=[entry(0,first),entry(1,second)],snapshot=JSON.stringify(history);
+    const state={...session,timeline:history};
+    const adapted=run(state),s=spatial(adapted),r=s.opponentReaction,c=r.ownLeagueCounter;
+    assert.equal(r.scenarioOrigin.version,4);
+    assert.equal(c.action,"short_wide_support_and_late_check");
+    assert.equal(c.baselineOptions.find(o=>o.choice==="wide_layoff").laneState,"covered");
+    const wide=r.options.find(o=>o.choice==="wide_layoff");
+    assert.equal(wide.laneState,"open");
+    assert.equal(wide.formationScreened,false);
+    assert.equal(s.selectedChoice,"wide_layoff");
+    assert.equal(c.receiverId,adapted.evidence.meetingForward.receiverId);
+    assert.ok(c.receptionSeconds<r.units.find(u=>u.policy==="follow").responseStart);
+    assert.ok(Math.abs(c.target.x-(mirrored?53:13))<1e-9);
+    assert.equal(adapted.xgDeltaFor,first.xgDeltaFor);
+    assert.equal(run(state,.99999).status,"turnover");
+    let draws=0;
+    assert.deepEqual(resolveHighPressBuildUp(state,{rng:()=>{draws++;return .01}}),adapted);
+    assert.equal(draws,1);
+    assert.deepEqual(run({...state,timeline:JSON.parse(snapshot)}),adapted);
+    assert.equal(JSON.stringify(history),snapshot);
+    assert.equal(spatial(run({...state,causalLeagueReactionPilotVersion:3})).opponentReaction.ownLeagueCounter,undefined);
+    assert.equal(spatial(run({...state,timeline:[entry(0,first),entry(1,{...second,status:"turnover"})]})).opponentReaction.ownLeagueCounter,undefined);
+  }
+  console.log("OK: league reaction V4 short support counter, mirror, actual receiver, no free success and one draw");
+}

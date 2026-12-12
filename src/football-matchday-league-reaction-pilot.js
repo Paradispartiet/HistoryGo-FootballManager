@@ -69,7 +69,7 @@ function leagueScreeningBands(session,alternatives,wideLane,memory){
 }
 export function createLeagueOpponentReactionCue(session,forward,alternatives){
   const opponent=session?.opponent,shape=opponent?.tacticalBehaviour;
-  if(![1,2,3].includes(session?.causalLeagueReactionPilotVersion)||
+  if(![1,2,3,4].includes(session?.causalLeagueReactionPilotVersion)||
     session.causalCollectiveOpponentCoverVersion!==1||
     session.causalOpponentReactionWindowsVersion!==1||
     session.causalAutonomousSpaceChoiceVersion!==1||
@@ -105,8 +105,8 @@ export function createLeagueOpponentReactionCue(session,forward,alternatives){
   const version=session.causalLeagueReactionPilotVersion;
   const wideLane=wide.receiver.position==="LW"?"left_wide":"right_wide";
   const memory=version>=2?recentWideBreakthroughs(session,planId,wideLane,version):null;
-  const formationGeometry=version===3?leagueScreeningBands(session,alternatives,wideLane,memory):null;
-  if(version===3&&!formationGeometry)return null;
+  const formationGeometry=version>=3?leagueScreeningBands(session,alternatives,wideLane,memory):null;
+  if(version>=3&&!formationGeometry)return null;
   const reactionSeconds=memory?.adjustedReactionSeconds??model.reactionSeconds;
   const origin={basis:version===1?BASIS:`simulated_league_collective_cover_v${version}_not_tracking`,
     version,profileId:opponent.id??null,

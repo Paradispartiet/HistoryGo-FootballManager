@@ -202,6 +202,44 @@ function adaptOpponentFormation(session,c,options,baseline){
     extraRandomDraws:0,scoring:"existing_execution_only"}};
 }
 
+// V4 league-only: after documented repeated wide exits have been closed,
+// evaluate a short, pre-positioned wide support angle and a late half-metre
+// checking movement. This is an authored counterfactual, not a player-speed
+// estimate or observed positioning. The same collective cover and continuous
+// screening checks must both approve it. No new pass candidate or RNG.
+function leagueShortSupport(c,options,baseline,generated){
+  if(generated?.origin.version!==4||!generated.origin.memory||!c.formationGeometry||
+    c.orientation==="backwards"||c.pressure==="hard"||
+    baseline.resolved.some(o=>o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
+  const g=c.formationGeometry,wide=options.find(o=>o.choice==="wide_layoff");
+  if(!wide||!["left_wide","right_wide"].includes(wide.lane))return null;
+  const x=wide.lane==="left_wide"?g.pitchWidth/5-.2:g.pitchWidth*4/5+.2;
+  const target={x,y:g.carrier.y+3},origin={x:x+(wide.lane==="left_wide"?-.5:.5),y:target.y};
+  const startSeconds=c.releaseSeconds,readySeconds=startSeconds+.1;
+  const assumedBallSpeed=26;
+  const flightSeconds=Math.hypot(target.x-g.carrier.x,target.y-g.carrier.y)/assumedBallSpeed;
+  const receptionSeconds=readySeconds+flightSeconds;
+  if(receptionSeconds>wide.deadlineSeconds||receptionSeconds>20)return null;
+  const trialOptions=options.map(o=>o===wide?{...o,startSeconds,readySeconds,flightSeconds,receptionSeconds}:o);
+  const trialCue={...c,formationGeometry:{...g,targets:g.targets.map(t=>t.choice===wide.choice?{...t,...target}:t)}};
+  const trial=collectiveCover(trialCue,trialOptions);
+  const geometry=trial&&resolveOpponentFormationGeometry(trialCue,trialOptions);
+  if(!geometry)return null;
+  trial.resolved=trial.resolved.map(o=>{
+    const v=geometry.options.find(g=>g.choice===o.choice);
+    return {...o,screeningLineIds:v.screeningLineIds,formationScreened:v.screened,
+      laneState:v.screened?"covered":o.laneState};
+  });
+  const candidate=trial.resolved.find(o=>o.choice===wide.choice);
+  if(candidate.laneState!=="open"||candidate.receptionSeconds>candidate.deadlineSeconds||
+    trial.resolved.some(o=>o.choice!==wide.choice&&o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
+  return {result:trial,geometry,evidence:{basis:"authored_short_support_counterfactual_not_tracking",
+    action:"short_wide_support_and_late_check",receiverId:wide.receiverId,
+    origin,target,assumedBallSpeedMetersPerSecond:assumedBallSpeed,
+    assumedMovementMetersPerSecond:5,startSeconds,readySeconds,flightSeconds,receptionSeconds,
+    baselineOptions:baseline.resolved,extraRandomDraws:0,scoring:"existing_execution_only"}};
+}
+
 export function resolveOpponentReactionWindows(session,forward,alternatives){
   const shape=session?.opponent?.tacticalBehaviour;
   const generated=shape?.ownOpponentReaction==null&&shape?.ownSpaceChoice==null
@@ -238,17 +276,19 @@ export function resolveOpponentReactionWindows(session,forward,alternatives){
       readySeconds:m.readySeconds,flightSeconds:m.flightSeconds,deadlineSeconds:m.deadlineSeconds,receptionSeconds});
   }
   if(collective){
-    const result=collectiveCover(c,options);
+    let result=collectiveCover(c,options);
     if(!result)return null;
     const baselineGeometry=session.causalOpponentFormationGeometryVersion===1&&c.formationGeometry!=null
       ?resolveOpponentFormationGeometry(c,options):null;
     const adaptation=adaptOpponentFormation(session,c,options,baselineGeometry);
-    const geometry=adaptation?.geometry??baselineGeometry;
+    let geometry=adaptation?.geometry??baselineGeometry;
     if(geometry)result.resolved=result.resolved.map(o=>{
       const g=geometry.options.find(v=>v.choice===o.choice);
       return {...o,screeningLineIds:g.screeningLineIds,formationScreened:g.screened,
         laneState:g.screened?"covered":o.laneState};
     });
+    const counter=geometry&&!adaptation?leagueShortSupport(c,options,result,generated):null;
+    if(counter){result=counter.result;geometry=counter.geometry;}
     return {cue:{basis:"authored_scenario",evidence:"supported",period,planId,
       carrierId:c.carrierId,orientation:c.orientation,pressure:c.pressure,releaseSeconds:c.releaseSeconds,
       windows:result.resolved.map(o=>({choice:o.choice,receiverId:o.receiverId,lane:o.laneState,
@@ -256,6 +296,7 @@ export function resolveOpponentReactionWindows(session,forward,alternatives){
       evidence:{basis:"simulated_collective_cover_reaction_not_tracking",version:adaptation?4:geometry?3:2,period,planId,
         ...(generated?{scenarioOrigin:generated.origin}:{}),
         ...(adaptation?{tacticalMemory:adaptation.evidence}:{}),
+        ...(counter?{ownLeagueCounter:counter.evidence}:{}),
         ...(geometry?{formationGeometry:geometry}:{}),
         carrierId:c.carrierId,units:result.units,handoffs:result.handoffs,
         staticCoveredLanes:c.staticCoveredLanes.slice(),options:result.resolved,
