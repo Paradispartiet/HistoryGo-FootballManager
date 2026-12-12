@@ -5,8 +5,14 @@ import {normalizeAttributeCatalogue,derivePlayerAttributeIndex} from "../src/foo
 import {derivePlayerAttributes} from "../src/football-player-attributes-base.js";
 import {listClubPoolPlayers,isSimulationReadyPlayer} from "../src/football-club-squad.js";
 const read=p=>JSON.parse(fs.readFileSync(new URL("../"+p,import.meta.url),"utf8"));
-const raw=read("data/football_players.json").players;
+const stored=read("data/football_players.json").players;
 const research=read("docs/research/brann-new-identity-calibration-2026-12-11.json").records;
+const candidateIds=new Set(research.map(r=>r.id));
+const imported=stored.filter(p=>candidateIds.has(p.id));
+assert.ok(imported.length===0||imported.length===13,"partial identity import");
+for(const p of imported){assert.equal(p.name,research.find(r=>r.id===p.id).name);assert.ok(p.clubAffiliations.some(a=>a.clubId==="brann"));}
+const raw=stored.filter(p=>!candidateIds.has(p.id));
+const storedSnapshot=JSON.stringify(stored);
 const catalogue=normalizeAttributeCatalogue(read("data/football_attributes.json"));
 const roles=read("data/football_roles.json").roles;
 const snapshot=JSON.stringify(raw);
@@ -121,5 +127,6 @@ for(const r of research){
 assert.ok(scenarios.every(s=>s.existingProfilesChanged===0&&s.existingAttributeValuesChanged===0),
  "dynamic calibration changes existing player profiles; import must be reviewed");
 assert.equal(JSON.stringify(raw),snapshot);
-assert.equal(JSON.stringify(read("data/football_players.json").players),snapshot);
+assert.equal(JSON.stringify(stored),storedSnapshot);
+assert.equal(JSON.stringify(read("data/football_players.json").players),storedSnapshot);
 console.log(JSON.stringify({researchOnly:true,canonicalWrites:0,approvedNumericRatings:0,scenarios,roleSensitivity,roleVariantCount:roleSensitivity.reduce((sum,r)=>sum+r.variants.length,0),isolatedPositionSensitivity,isolatedPositionCount:isolatedPositionSensitivity.reduce((sum,r)=>sum+r.variants.length,0),individualStrengthSensitivity,strengthHypothesisCount:individualStrengthSensitivity.length,strengthPositionTrialCount:individualStrengthSensitivity.reduce((sum,r)=>sum+r.trials.length,0)},null,2));
