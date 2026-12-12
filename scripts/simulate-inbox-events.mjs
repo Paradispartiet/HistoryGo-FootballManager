@@ -554,6 +554,49 @@ check("ny variant etter sperren kan sendes",tacticalEvents(integrateInboxThreads
 check("samme kamp etter reload gir ikke ny analyse",tacticalEvents(integrateInboxThreads(normalizeInboxState(JSON.parse(JSON.stringify(planMail))),tacticalContext(1,{planChanges:[betterPlan]}))).length===1);
 check("samme variant gjentas ikke samme sesong",tacticalEvents(integrateInboxThreads(planMail,tacticalContext(7,{planChanges:[betterPlan]}))).length===1);
 
+// === 19. Meldingsøkonomi: 30 uker, seks faser per uke =======================
+function simulateDeliveryEconomy(mode, policy, respond = false) {
+  let inbox = createInboxState();
+  const results = [], weekly = [];
+  for (let week = 1; week <= 30; week++) {
+    const before = inbox.threads.length;
+    for (const phase of ["analysis","inbox","training","match_prep","matchday","review"]) {
+      const crisis = mode === "crisis", swing = mode === "volatile";
+      const high = crisis || swing && (phase === "training" || phase === "review");
+      const critical = crisis && (phase === "training" || phase === "review");
+      const team = high ? {fatigue:critical?78:63,wear:critical?75:58,injuryRisk:critical?68:50,boardPressure:critical?73:59,mediaPressure:critical?70:55,morale:critical?30:39} : {};
+      const squad = high ? {tacticalClarity:critical?30:43,roleFrustration:critical?65:56} : {};
+      if (phase === "matchday") results.push(crisis?"loss":mode==="strong"?"win":week%3===0?"draw":week%3===1?"win":"loss");
+      const outcome = results.at(-1), played = results.length;
+      const match = played ? {matchId:"m"+played,week:played,leagueRound:played,leagueSeasonKey:mode,opponentName:"Test FK",outcome,goalsFor:outcome==="win"?2:outcome==="draw"?1:0,goalsAgainst:outcome==="loss"?2:1} : null;
+      inbox = integrateInboxThreads(inbox,{mailEconomy:policy,week,phase,matchdayResult:match,offPitchState:{team,squad},staffIdentity:{staffVoices:{assistant:true,physio:true}},formation:{name:"4-3-3"},trainingPrograms:high?[{id:"recovery_prevention",title:"Restitusjon",sourceSignals:["offPitch"]}]:[],boardSeason:{key:mode,status:"active",row:{played,position:crisis?14:mode==="strong"?1:6,points:played},target:{targetPosition:6},clubCount:16,totalMatches:30,results:[...results]}});
+      if (respond) for (const t of inbox.threads.filter(t=>t.choices.length&&(t.status==="unread"||t.status==="read"))) inbox=applyInboxChoice(inbox,t.id,t.choices[0].id,{}).inboxState;
+      if (phase === "review") inbox=normalizeInboxState(JSON.parse(JSON.stringify(inbox)));
+    }
+    weekly.push(inbox.threads.length-before);
+  }
+  return {total:inbox.threads.length,decisions:inbox.threads.filter(t=>t.choices.length).length,peak:Math.max(...weekly)};
+}
+const deliveryModes=["quiet","strong","volatile","crisis"];
+const deliveryResults=deliveryModes.map(mode=>({mode,before:simulateDeliveryEconomy(mode,false),after:simulateDeliveryEconomy(mode,true),answered:simulateDeliveryEconomy(mode,true,true)}));
+for (const row of deliveryResults) {
+  console.log("Meldingsøkonomi",row.mode,JSON.stringify(row));
+  check("sparsommelig ligapolicy reduserer meldingene: "+row.mode,row.after.total<row.before.total);
+}
+check("rolig sesong har ingen generiske reaksjonsmailer",deliveryResults[0].after.total===0);
+check("sterk sesong har bare sjeldne milepælsbrev",deliveryResults[1].after.total<=4);
+check("svingende tilstand gir ikke en ny kø hver fase",deliveryResults[2].after.total<=10);
+check("besvarte svingende tilstander respekterer sperrene",deliveryResults[2].answered.total<=50);
+check("vedvarende krise bevarer viktige beslutninger uten gjentakelse",deliveryResults[3].after.total<=15&&deliveryResults[3].after.decisions>=5);
+const economyWatch={mailEconomy:true,week:3,phase:"training",offPitchState:{team:{fatigue:55}}};
+const economyCritical={...economyWatch,offPitchState:{team:{fatigue:80}}};
+const watchMail=integrateInboxThreads(createInboxState(),economyWatch);
+const escalated=integrateInboxThreads(watchMail,economyCritical);
+check("kritisk medisinsk eskalering leveres samme uke",escalated.threads.some(t=>t.priority==="urgent"));
+check("foreldet lavere beslutning bevares, men arkiveres",escalated.threads.some(t=>t.id===watchMail.threads[0].id&&t.status==="archived"));
+check("arkivert beslutning kan ikke gi nye spilleffekter",applyInboxChoice(escalated,watchMail.threads[0].id,watchMail.threads[0].choices[0].id,{}).offPitchEvent===null);
+check("samme kritiske tilstand gir ikke flere varsler",integrateInboxThreads(escalated,economyCritical).threads.length===escalated.threads.length);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
