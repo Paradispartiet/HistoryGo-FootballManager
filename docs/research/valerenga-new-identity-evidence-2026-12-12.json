@@ -82,24 +82,31 @@
       "id": "mario_gomes",
       "name": "Mario Gomes",
       "nationality": "Guinea-Bissau",
-      "naturalPositions": [],
+      "naturalPositions": [
+        "CB"
+      ],
       "provisionalPositionGroup": [],
       "league2026Snapshot": {
         "appearances": null,
         "minutes": null
       },
-      "affiliationStatus": "reserve_development",
+      "affiliationStatus": "loaned_to",
       "sources": [
-        "https://www.vif-fotball.no/lag/a-laget/spillere/mario-gomes"
+        "https://www.vif-fotball.no/lag/a-laget/spillere/mario-gomes",
+        "https://www.vif-fotball.no/nyheter/mario-gomes-er-kongebla"
       ],
-      "strengthCandidates": [],
+      "strengthCandidates": [
+        "pace",
+        "duels"
+      ],
       "notes": [
-        "18 reserve league appearances; no first-team appearances in profile. Exact defensive role unresolved."
+        "18 reserve league appearances; no first-team appearances in profile. Exact defensive role unresolved.",
+        "Club explicitly describes centre-back on loan through 2026; club and player identify speed, player identifies duels."
       ],
       "classHeight": null,
       "approvedNumericRatings": 0,
       "publicationAllowed": false,
-      "positionStatus": "unresolved"
+      "positionStatus": "source_supported_candidate"
     },
     {
       "id": "kolbeinn_finnsson",
@@ -166,16 +173,19 @@
       "affiliationStatus": "played_for",
       "sources": [
         "https://www.vif-fotball.no/lag/a-laget/spillere/hakon-sjatil",
-        "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start"
+        "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start",
+        "https://www.vif-fotball.no/nyheter/hakon-sjatil-er-kongebla",
+        "https://www.vif-fotball.no/nyheter/sjatil-far-sin-forste-kamp-fra-start"
       ],
       "strengthCandidates": [],
       "notes": [
-        "RB inferred from club report that Strand fills in at RB during Sjåtil suspension; verify direct position evidence."
+        "RB inferred from club report that Strand fills in at RB during Sjåtil suspension; verify direct position evidence.",
+        "Signing and starting XI explicitly identify right back."
       ],
       "classHeight": null,
       "approvedNumericRatings": 0,
       "publicationAllowed": false,
-      "positionStatus": "inferred_review"
+      "positionStatus": "source_supported_candidate"
     },
     {
       "id": "aaron_kiil_olsen",
@@ -218,14 +228,16 @@
       "affiliationStatus": "contracted_to",
       "sources": [
         "https://www.vif-fotball.no/lag/a-laget/spillere/alie-ramadan-kabia",
-        "https://www.vif-fotball.no/nyheter/kabia-er-klar-for-valerenga"
+        "https://www.vif-fotball.no/nyheter/kabia-er-klar-for-valerenga",
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=4173326"
       ],
       "strengthCandidates": [
         "pace",
         "work_rate"
       ],
       "notes": [
-        "Club describes pace and work rate; multiple midfield positions without specific role. Two reserve games."
+        "Club describes pace and work rate; multiple midfield positions without specific role. Two reserve games.",
+        "Primary source specifies multiple midfield positions but not a precise role. No invented DM/CM."
       ],
       "classHeight": null,
       "approvedNumericRatings": 0,
@@ -288,11 +300,11 @@
       "id": "carl_lange",
       "name": "Carl Lange",
       "nationality": "Danmark",
-      "naturalPositions": [],
-      "provisionalPositionGroup": [
-        "LW",
-        "RW"
+      "naturalPositions": [
+        "CM",
+        "AM"
       ],
+      "provisionalPositionGroup": [],
       "league2026Snapshot": {
         "appearances": 25,
         "minutes": 2117
@@ -300,16 +312,20 @@
       "affiliationStatus": "played_for",
       "sources": [
         "https://www.vif-fotball.no/lag/a-laget/spillere/carl-lange",
-        "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start"
+        "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start",
+        "https://www.vif-fotball.no/nyheter/carl-lange-er-kongebla"
       ],
-      "strengthCandidates": [],
+      "strengthCandidates": [
+        "game_reading"
+      ],
       "notes": [
-        "Wide role observed; side not specified, group is provisional, not evidence of both sides."
+        "Wide role observed; side not specified, group is provisional, not evidence of both sides.",
+        "Coach confirms interior midfielder and inverted winger; club identifies attacking midfielder; player describes game understanding."
       ],
       "classHeight": null,
       "approvedNumericRatings": 0,
       "publicationAllowed": false,
-      "positionStatus": "wide_group_only"
+      "positionStatus": "source_supported_candidate"
     },
     {
       "id": "petter_dahle_strand",
@@ -374,7 +390,9 @@
       "name": "Abdoulie Jatta",
       "nationality": "Norge",
       "naturalPositions": [],
-      "provisionalPositionGroup": [],
+      "provisionalPositionGroup": [
+        "LW"
+      ],
       "league2026Snapshot": {
         "appearances": null,
         "minutes": null
@@ -382,22 +400,27 @@
       "affiliationStatus": "played_for",
       "sources": [
         "https://www.vif-fotball.no/lag/a-laget/spillere/abdoulie-jatta",
-        "https://www.vif-fotball.no/nyheter/eliteseriedebut-for-17-ar-gamle-jatta"
+        "https://www.vif-fotball.no/nyheter/eliteseriedebut-for-17-ar-gamle-jatta",
+        "https://www.transfermarkt.com/abdoulie-jatta/profil/spieler/1259995",
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3742404"
       ],
       "strengthCandidates": [],
       "notes": [
-        "Cup and league debuts confirmed; older profile league count zero is stale. Exact role unresolved."
+        "Cup and league debuts confirmed; older profile league count zero is stale. Exact role unresolved.",
+        "Secondary source lists LW primary and RW secondary. Test LW only; senior cup participation confirmed."
       ],
       "classHeight": null,
       "approvedNumericRatings": 0,
       "publicationAllowed": false,
-      "positionStatus": "unresolved"
+      "positionStatus": "secondary_position_candidate"
     },
     {
       "id": "gabriel_larsen_rajkovic",
       "name": "Gabriel Rajkovic",
       "nationality": "Norge",
-      "naturalPositions": [],
+      "naturalPositions": [
+        "ST"
+      ],
       "provisionalPositionGroup": [],
       "league2026Snapshot": {
         "appearances": 20,
@@ -406,19 +429,23 @@
       "affiliationStatus": "played_for",
       "sources": [
         "https://www.vif-fotball.no/lag/a-laget/spillere/gabriel-rajkovic",
-        "https://www.vif-fotball.no/nyheter/rajkovic-2029"
+        "https://www.vif-fotball.no/nyheter/rajkovic-2029",
+        "https://www.fotmob.com/nb/players/1921309/gabriel-larsen-rajkovic",
+        "https://www.aftenposten.no/sport/i/3pMznX/alle-ville-ha-gabriel-14-stolt",
+        "https://www.transfermarkt.co.uk/gabriel-rajkovic/profil/spieler/1470255"
       ],
       "strengthCandidates": [
         "work_rate",
         "game_reading"
       ],
       "notes": [
-        "Coach describes game understanding and effort both ways; exact attacking role unresolved."
+        "Coach describes game understanding and effort both ways; exact attacking role unresolved.",
+        "Recent match logs show ST starts; interview documents development from wing to striker; Transfermarkt lists LW primary, so do not approve secondary positions."
       ],
       "classHeight": null,
       "approvedNumericRatings": 0,
       "publicationAllowed": false,
-      "positionStatus": "unresolved"
+      "positionStatus": "source_supported_candidate"
     },
     {
       "id": "lucas_janus_ravn_haren",
@@ -426,7 +453,6 @@
       "nationality": "Danmark",
       "naturalPositions": [],
       "provisionalPositionGroup": [
-        "LW",
         "RW"
       ],
       "league2026Snapshot": {
@@ -437,16 +463,18 @@
       "sources": [
         "https://www.vif-fotball.no/lag/a-laget/spillere/lucas-haren",
         "https://www.vif-fotball.no/nyheter/ambina-tilbake-fra-start",
-        "https://www.vif-fotball.no/nyheter/det-er-et-utrolig-godt-lag"
+        "https://www.vif-fotball.no/nyheter/det-er-et-utrolig-godt-lag",
+        "https://www.transfermarkt.co.uk/lucas-haren/profil/spieler/355516"
       ],
       "strengthCandidates": [],
       "notes": [
-        "Wide deployment observed, side unspecified. 12 league goals in snapshot are not finishing rating."
+        "Wide deployment observed, side unspecified. 12 league goals in snapshot are not finishing rating.",
+        "Secondary source lists RW primary, ST and LW secondary. Test RW only."
       ],
       "classHeight": null,
       "approvedNumericRatings": 0,
       "publicationAllowed": false,
-      "positionStatus": "wide_group_only"
+      "positionStatus": "secondary_position_candidate"
     }
   ]
 }
