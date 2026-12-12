@@ -1556,7 +1556,18 @@ export function generateMatchdayEvents({ formation, tacticalProfile, opponent, o
   // stil-familie via baseStyleId for å gjenbruke hendelsesbiblioteket.
   const opponentStyle = opponent?.baseStyleId || opponent?.id;
   const defaultOpponentEvent = (opponent?.homeAway === "away" && OPPONENT_AWAY_EVENTS[opponentStyle])
-    || OPPONENT_EVENTS[opponent?.id] || OPPONENT_EVENTS[opponentStyle] || null;
+    || OPPONENT_EVENTS[opponent?.id] || OPPONENT_EVENTS[opponentStyle]
+    || (opponent?.historicalExhibitionDecision === true ? {
+      id: "opp_exhibition_balance",
+      title: "Balansen i kampen",
+      text: "Vurder om laget skal beholde kampplanen, øke angrepstrykket eller sikre rommene bak ballen. Dette er en generell spillsituasjon, ikke en historisk observert hendelse.",
+      pressure: "medium",
+      options: [
+        opt("exhibition_hold", "Behold kampplanen", [m("roleFitAverage", 60)], IMPACTS.holdPlan, 0),
+        opt("exhibition_attack", "Øk angrepstrykket", [m("depthScore", 62)], IMPACTS.aggressive, 1),
+        opt("exhibition_protect", "Sikre restforsvaret", [m("restDefenseScore", 56)], IMPACTS.defensive, 0)
+      ]
+    } : null);
   // A documented set-piece focus can replace, not add to, the normal
   // opponent scenario. Fixture selection is a game assumption, not a rate
   // of historical corners/free kicks; no extra events or historical formation.

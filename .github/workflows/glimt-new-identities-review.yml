@@ -1,0 +1,79 @@
+name: Glimt new identities review
+on:
+  push:
+    branches: ['research/bodo-glimt-new-identities']
+  pull_request:
+    paths:
+      - 'docs/research/bodo-glimt-new-identities-2026-12-10.json'
+      - 'scripts/preview-bodo-glimt-new-identities.mjs'
+      - '.github/workflows/glimt-new-identities-review.yml'
+      - 'scripts/import-bodo-glimt-new-identities.mjs'
+      - 'data/football_players.json'
+      - 'data/football_clubs.json'
+      - 'docs/klubbvalg.md'
+      - 'docs/research/bodo-glimt-historical-selection-v1.json'
+      - 'scripts/audit-glimt-historical-selection.mjs'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/preview-bodo-glimt-new-identities.mjs
+      - run: git diff --exit-code
+      - name: Rehearse materialization and validate canonical data
+        run: |
+          node scripts/import-bodo-glimt-new-identities.mjs --write
+          node scripts/sync-club-affiliations.mjs
+          node scripts/import-bodo-glimt-new-identities.mjs
+          node scripts/simulate-club-squad.mjs
+          git diff --check
+          git restore data/football_players.json data/football_clubs.json docs/klubbvalg.md
+          git diff --exit-code
+      - name: Historical selection audit
+        run: node scripts/audit-glimt-historical-selection.mjs
+      - name: Glimt strength research queue
+        run: |
+          node scripts/audit-eliteserien-player-strength-coverage.mjs --json > /tmp/eliteserien-coverage.json
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import assert from "node:assert/strict";
+            const report=JSON.parse(fs.readFileSync("/tmp/eliteserien-coverage.json","utf8"));
+            const club=report.clubs.find(c=>c.clubId==="bodo_glimt");
+            const rows=report.players.filter(p=>p.clubId==="bodo_glimt");
+            assert.equal(rows.length,club.documentedPool);
+            const missing=rows.filter(p=>!p.effectiveStrengths.length);
+            assert.equal(missing.length,club.withoutStrengths);
+            const selection=JSON.parse(fs.readFileSync("docs/research/bodo-glimt-historical-selection-v1.json","utf8"));
+            const qualified=new Set(selection.players.filter(p=>p.decision==="qualifies_in_review").map(p=>p.playerId));
+            const selected=rows.filter(p=>qualified.has(p.playerId));
+            assert.equal(selected.length,qualified.size);
+            const historicalCoverage={qualified:selected.length,withStrengths:selected.filter(p=>p.effectiveStrengths.length).length,withoutStrengths:selected.filter(p=>!p.effectiveStrengths.length).length};
+            const canonical=JSON.parse(fs.readFileSync("data/football_players.json","utf8")).players;
+            const canonicalClub=JSON.parse(fs.readFileSync("data/football_clubs.json","utf8")).clubs.find(c=>c.id==="bodo_glimt");
+            const {resolveClubSquadAccess}=await import("./src/football-club-squad.js");
+            const roleReviews=new Map(selection.players.filter(p=>p.positionReview?.status==="preview_only").map(p=>[p.playerId,p.positionReview]));
+            const previewPlayers=canonical.filter(p=>qualified.has(p.id)).map(p=>{
+              const role=roleReviews.get(p.id);
+              return role?{...p,naturalPositions:role.naturalPositions,usablePositions:role.usablePositions}:p;
+            });
+            const access=resolveClubSquadAccess({club:canonicalClub,players:previewPlayers,unlockedPlaceIds:[]});
+            const baseIds=new Set(access.baseSquad);
+            const playableIds=new Set(access.clubPoolIds);
+            const evidence=new Map(selection.players.map(p=>[p.playerId,p.strengthReview||null]));
+            assert.ok([...baseIds].every(id=>qualified.has(id)));
+            const queue=missing.filter(p=>qualified.has(p.playerId)).map(p=>({...p,inNoVisitBaseSquad:baseIds.has(p.playerId),playable:playableIds.has(p.playerId),priority:baseIds.has(p.playerId)?"high_historical_base_squad":playableIds.has(p.playerId)?"medium_historical_pool":"needs_position_evidence",strengthReview:evidence.get(p.playerId)})).sort((a,b)=>Number(b.inNoVisitBaseSquad)-Number(a.inNoVisitBaseSquad)||Number(b.playable)-Number(a.playable)||a.playerName.localeCompare(b.playerName,"nb"));
+            const output={club,historicalCoverage,queue,policy:"Only historically qualified candidates enter strength research; no numerical quota or invented claims."};
+            fs.writeFileSync("/tmp/glimt-strength-research-queue.json",JSON.stringify(output,null,2)+"\n");
+            console.log(JSON.stringify({club,historicalCoverage,queue:queue.map(p=>({id:p.playerId,name:p.playerName,priority:p.priority,positions:p.positions,lane:p.researchLane}))},null,2));
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glimt-strength-research-queue
+          path: /tmp/glimt-strength-research-queue.json
+      - run: git diff --exit-code

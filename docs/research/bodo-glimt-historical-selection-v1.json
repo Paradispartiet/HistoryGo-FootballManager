@@ -1,0 +1,1220 @@
+{
+  "schema": "historygo-football-manager.historical-selection-review.v1",
+  "clubId": "bodo_glimt",
+  "baseline": "8d60ba9f3a46c1db5f2992c20c730627bf3e8ddc",
+  "policy": {
+    "purpose": "Historisk legendespill, ikke fullstendig spillerarkiv. Ingen klubbkvote.",
+    "eligible": [
+      "club_legend",
+      "elite_player",
+      "historical_key_player"
+    ],
+    "rules": [
+      "Kildebelagt individuell sportslig betydning, ikke bare klubbtilhørighet, antall kamper, akademi, klassehøyde eller deltagelse i en mesterskapstropp.",
+      "Historiske nøkkelspillere kan kvalifisere med dokumentert betydelig bidrag over flere sesonger eller til et historisk lag.",
+      "Aktive spillere kan kvalifisere ut fra allerede oppnådde prestasjoner.",
+      "Ved manglende belegg: avvent, ikke konkluder at spilleren er dårlig.",
+      "Utvalg er klubbspesifikt; behold identiteter, lagringer og opplåsinger uendret til migrering er testet.",
+      "Kildebelegg for historisk utvalg er separat fra kildebelegg for konkrete ferdigheter og numerisk rating."
+    ],
+    "runtime": "Research only. Do not apply automatic pool filtering until positional coverage, new saves, existing saves and stadium unlocks are tested."
+  },
+  "players": [
+    {
+      "playerId": "erik_hoftun",
+      "name": "Erik Hoftun",
+      "decision": "needs_review",
+      "reason": "NFF dokumenterer 53 Glimt-kamper, 13 på øverste nivå. Rosenborg-meritter kvalifiserer ikke automatisk i Glimt.",
+      "sources": [
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3791018"
+      ]
+    },
+    {
+      "playerId": "harald_brattbakk",
+      "name": "Harald Brattbakk",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Navngitt i klubbens historiske gullgenerasjon.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "marius_lode",
+      "name": "Marius Lode",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2021",
+      "reason": "142 klubbkamper ved utgangen av 2021 og 35 kamper i seriesesongen med gull, inkludert Europa og cup.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "patrick_berg",
+      "name": "Patrick Berg",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2021",
+      "reason": "Årets spiller i Eliteserien 2021.",
+      "sources": [
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ],
+      "calibrationReview": {
+        "status": "role_hypothesis_only",
+        "period": "2025",
+        "reason": "UEFAs tekniske observatør Jan Peder Jalland beskriver timing i bevegelsene, romforståelse og posisjonering i oppbyggingen mot Lazio. NTB dokumenterer kreativ betydning over 2025-sesongen. Eksisterende spilleforståelse og posisjonering støttes; ny tallrating krever sammenligningsgrunnlag.",
+        "confirmedStrengths": [
+          "game_reading",
+          "positioning"
+        ],
+        "roleHypotheses": [
+          "deep_playmaker",
+          "balancing_six",
+          "holding_midfielder"
+        ],
+        "sources": [
+          "https://www.uefa.com/uefaeuropaleague/news/0298-1d7f1e769197-ff3c8d7f204a-1000--uefa-europa-league-tactical-analysis-how-berg-set-the-tone/",
+          "https://kommunikasjon.ntb.no/pressemelding/18740611/patrick-berg-til-topps-pa-ntb-borsen-for-eliteserien?lang=no&publisherId=7"
+        ]
+      },
+      "strengthReview": {
+        "status": "existing_strength_evidence",
+        "strengths": [
+          "game_reading",
+          "positioning"
+        ],
+        "reason": "Eliteseriens nominasjonsomtale i 2020, gjengitt av Glimt, beskriver Berg som orientert, klok og en fremragende pasningsspiller. Dette underbygger eksisterende game_reading; generell pasningskvalitet er ikke særskilt langpasningsbelegg. UEFA-analysen fra 2025 underbygger også eksisterende positioning.",
+        "sources": [
+          "https://www.glimt.no/nyheter/arets-nominasjoner-i-eliteserien",
+          "https://www.uefa.com/uefaeuropaleague/news/0298-1d7f1e769197-ff3c8d7f204a-1000--uefa-europa-league-tactical-analysis-how-berg-set-the-tone/"
+        ]
+      }
+    },
+    {
+      "playerId": "hugo_vetlesen",
+      "name": "Hugo Vetlesen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "amahl_pellegrino",
+      "name": "Amahl Pellegrino",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2023",
+      "reason": "Klubben dokumenterer at han overtok Zinckernagels poengrekord.",
+      "sources": [
+        "https://www.glimt.no/nyheter/poengkongen-er-tilbake--jeg-har-ikke-tenkt-pa-annet"
+      ]
+    },
+    {
+      "playerId": "ulrik_saltnes",
+      "name": "Ulrik Saltnes",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2011–2025",
+      "reason": "Lang klubbkarriere og 248 kamper allerede ved utgangen av 2021.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/lag/ulrik-saltnes"
+      ]
+    },
+    {
+      "playerId": "alfons_sampsted",
+      "name": "Alfons Sampsted",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2021",
+      "reason": "29 seriekamper og 14 europakamper i gullsesongen, totalt 78 klubbkamper ved utgangen av året.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "stefan_johansen",
+      "name": "Stefan Johansen",
+      "decision": "needs_review",
+      "reason": "SNL plasserer det store gjennombruddet i Strømsgodset. Glimt-spesifikk betydning må dokumenteres.",
+      "sources": [
+        "https://snl.no/Stefan_Johansen"
+      ]
+    },
+    {
+      "playerId": "jan_derek_sorensen",
+      "name": "Jan-Derek Sørensen",
+      "decision": "qualifies_in_review",
+      "reason": "Fremhevet blant klubbens kjente spillere i SNL og scoret i begge europacupkampene mot Beitar Jerusalem 1996.",
+      "sources": [
+        "https://snl.no/Bod%C3%B8/Glimt",
+        "https://www.glimt.no/om-klubben/historie/bodo-glimt-i-europa/statistikk-i-europa"
+      ],
+      "category": "historical_key_player",
+      "period": "1996"
+    },
+    {
+      "playerId": "bengt_saeternes",
+      "name": "Bengt Sæternes",
+      "decision": "qualifies_in_review",
+      "reason": "Ledet toppscorerlisten ved salget sommeren 2002 og endte på tredjeplass tross bare en halv sesong.",
+      "sources": [
+        "https://www.glimt.no/nyheter/fra-bodo-til-utlandet"
+      ],
+      "category": "elite_player",
+      "period": "2002"
+    },
+    {
+      "playerId": "mini_jakobsen",
+      "name": "Jahn Ivar «Mini» Jakobsen",
+      "decision": "qualifies_in_review",
+      "reason": "SNL fremhever betydningen i Glimts opprykk 1986 og nedgangen etter avgangen; senere 65 landskamper.",
+      "sources": [
+        "https://snl.no/Bod%C3%B8/Glimt",
+        "https://snl.no/Jahn_Ivar_Jakobsen"
+      ],
+      "category": "elite_player",
+      "period": "1984–1987"
+    },
+    {
+      "playerId": "arne_hanssen",
+      "name": "Arne Hanssen",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1975",
+      "reason": "Målscorer i klubbens første nasjonale cupfinaleseier.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale"
+      ]
+    },
+    {
+      "playerId": "terje_morkved",
+      "name": "Terje Mørkved",
+      "decision": "qualifies_in_review",
+      "reason": "Fremhevet i klubbhistorien og SNL; startet cupfinalen 1975 og spilte finalen 1977.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://snl.no/Bod%C3%B8/Glimt"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977"
+    },
+    {
+      "playerId": "orjan_berg",
+      "name": "Ørjan Berg",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "1980–2000",
+      "reason": "Klubben fremhever hans mange sesonger og betydning; del av familien som mottok Kniksens hederspris.",
+      "sources": [
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ],
+      "calibrationReview": {
+        "status": "role_hypothesis_only",
+        "period": "1984–2006",
+        "reason": "Arbeidsom teknisk midtbanespiller. SNL dokumenterer teknisk repertoar og arbeidsinnsats; ikke automatisk samme kreative spesialiteter som faren.",
+        "confirmedStrengths": [
+          "work_rate",
+          "first_touch"
+        ],
+        "roleHypotheses": [
+          "deep_playmaker",
+          "box_to_box"
+        ],
+        "sources": [
+          "https://snl.no/%C3%98rjan_Berg"
+        ]
+      }
+    },
+    {
+      "playerId": "runar_berg",
+      "name": "Runar Berg",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "1993",
+      "reason": "Klubbens rekordholder i kamper ifølge klubbportrettet i 2021; cupmester.",
+      "sources": [
+        "https://www.glimt.no/nyheter/4-3-3-runar-berg",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "trond_sollied",
+      "name": "Trond Sollied",
+      "decision": "qualifies_in_review",
+      "reason": "Spillende trener og stopper ved cupgull og seriesølv; fem tidligere seriemesterskap som spiller.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://snl.no/Trond_Johan_Sollied",
+        "https://snl.no/Bod%C3%B8/Glimt"
+      ],
+      "category": "historical_key_player",
+      "period": "1993"
+    },
+    {
+      "playerId": "tom_kare_staurvik",
+      "name": "Tom Kåre Staurvik",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Scoret i cupfinalen og navngis i gullgenerasjonen.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "CM"
+        ],
+        "usablePositions": [
+          "CB"
+        ],
+        "reason": "VGs spillerportrett oppgir at han ble hentet til RBK etter gode sesonger på Glimts midtbane og også kunne spille stopper. NFFs cupfinaleoppstilling 1993 plasserer ham sentralt på midtbanen.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+          "https://www.vg.no/sport/i/QlAMg8/hva-gjoer-du-naa-tom-kaare-staurvik"
+        ]
+      }
+    },
+    {
+      "playerId": "anders_konradsen",
+      "name": "Anders Konradsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "trond_olsen",
+      "name": "Trond Olsen",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "2001–2018",
+      "reason": "Klubben omtaler ham som legende og oppgir 293 kamper.",
+      "sources": [
+        "https://www.glimt.no/nyheter/glimtlegende-takker-av"
+      ]
+    },
+    {
+      "playerId": "erik_botheim",
+      "name": "Erik Botheim",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "birkir_bjarnason",
+      "name": "Birkir Bjarnason",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "runar_espejord",
+      "name": "Runar Espejord",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "jostein_gundersen",
+      "name": "Jostein Gundersen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "august_mikkelsen",
+      "name": "August Mikkelsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "ola_brynhildsen",
+      "name": "Ola Brynhildsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "alexander_sorloth",
+      "name": "Alexander Sørloth",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "harald_dutte_berg",
+      "name": "Harald «Dutte» Berg",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "1975",
+      "reason": "Klubben omtaler ham som sin største historiske spiller og har hedret ham med statue.",
+      "sources": [
+        "https://www.glimt.no/nyheter/statue-av-dutte-pa-aspmyra",
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale"
+      ],
+      "calibrationReview": {
+        "status": "role_hypothesis_only",
+        "period": "1964–1981",
+        "reason": "Kreativ offensiv playmaker. Teknisk repertoar, dribling, skapende pasninger og lagspill; klassehøyde skal ikke behandles som målt historisk ferdighet.",
+        "confirmedStrengths": [
+          "dribbling",
+          "game_reading",
+          "vision",
+          "final_pass",
+          "teamwork"
+        ],
+        "roleHypotheses": [
+          "classic_ten",
+          "free_creator"
+        ],
+        "sources": [
+          "https://snl.no/Harald_Berg"
+        ]
+      }
+    },
+    {
+      "playerId": "victor_boniface",
+      "name": "Victor Boniface",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "jens_petter_hauge",
+      "name": "Jens Petter Hauge",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2020",
+      "reason": "Årets unge spiller i Eliteserien i klubbens første gullsesong.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsrapport-2020/arsberetninger-2020/a-laget/rekorder/"
+      ],
+      "strengthReview": {
+        "status": "existing_strength_evidence",
+        "strengths": [
+          "acceleration",
+          "finishing"
+        ],
+        "reason": "Nominasjonsomtalen fra 2020 fremhever rykk og avslutninger, som underbygger de eksisterende acceleration- og finishing-tokenene. Generell teknikk brukes ikke som særskilt first_touch-belegg.",
+        "sources": [
+          "https://www.glimt.no/nyheter/arets-nominasjoner-i-eliteserien"
+        ]
+      }
+    },
+    {
+      "playerId": "fredrik_andre_bjorkan",
+      "name": "Fredrik André Bjørkan",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2021",
+      "reason": "139 klubbkamper ved utgangen av 2021, 28 seriekamper og åtte europakamper i gullsesongen.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "nikita_haikin",
+      "name": "Nikita Haikin",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2021",
+      "reason": "29 seriekamper og 14 europakamper i gullsesongen, totalt 70 klubbkamper ved utgangen av året.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsberetninger-2020-2/a-laget-2/kampstatistikk-2020-2/",
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "hakon_evjen",
+      "name": "Håkon Evjen",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2019",
+      "reason": "Årets spiller i Eliteserien 2019.",
+      "sources": [
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "philip_zinckernagel",
+      "name": "Philip Zinckernagel",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2020",
+      "reason": "Årets spiller i Eliteserien og historisk poengrekord i klubbens første gullsesong.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsrapport-2020/arsberetninger-2020/a-laget/rekorder/",
+        "https://www.glimt.no/nyheter/poengkongen-er-tilbake--jeg-har-ikke-tenkt-pa-annet"
+      ],
+      "strengthReview": {
+        "status": "existing_strength_evidence",
+        "strengths": [
+          "dribbling",
+          "chance_creation"
+        ],
+        "reason": "Nominasjonsomtalen fra 2020 fremhever driblinger og evnen til å skape muligheter for medspillere; underbygger eksisterende dribbling og chance_creation. Generell skuddevne brukes ikke som særskilt belegg for avslutningspresisjon.",
+        "sources": [
+          "https://www.glimt.no/nyheter/arets-nominasjoner-i-eliteserien"
+        ]
+      }
+    },
+    {
+      "playerId": "stig_johansen",
+      "name": "Stig Johansen",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "1995–2000",
+      "reason": "Klubbportrett beskriver ham som legende og oppgir over 200 kamper og over 90 mål.",
+      "sources": [
+        "https://www.glimt.no/nyheter/luke-4-stig-johansen"
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "ST"
+        ],
+        "usablePositions": [
+          "RB"
+        ],
+        "reason": "Klubbens retrospektiv dokumenterer høyreback i begge kvalifiseringskamper mot Odd i 2007; spiss er den historiske hovedrollen. Alternativet gjelder den senere Glimt-perioden.",
+        "sources": [
+          "https://www.glimt.no/nyheter/det-var-en-magisk-kveld",
+          "https://www.glimt.no/nyheter/luke-4-stig-johansen"
+        ]
+      }
+    },
+    {
+      "playerId": "papa_alioune_ndiaye",
+      "name": "Papa Alioune Ndiaye",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "mathias_normann",
+      "name": "Mathias Normann",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "ola_solbakken",
+      "name": "Ola Solbakken",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "albert_gronbaek",
+      "name": "Albert Grønbæk",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "brede_moe",
+      "name": "Brede Moe",
+      "decision": "qualifies_in_review",
+      "category": "club_legend",
+      "period": "2014–2025",
+      "reason": "Klubben omtaler ham som kaptein og legende etter tolv sammenhengende sesonger.",
+      "sources": [
+        "https://www.glimt.no/nyheter/brede-moe-setter-punktum--vil-prege-meg-som-person-resten-av-livet"
+      ],
+      "strengthReview": {
+        "status": "pending_affiliation_validation",
+        "strengths": [
+          "pace"
+        ],
+        "reason": "Kjetil Knutsen fremhever hurtighet som spillerens store X-faktor i avskjedsintervjuet 1. januar 2026. Klubbkilden bekrefter også nesten 300 kamper. Styrken holdes i forskningsregisteret inntil canonical klubbtilknytning er kildevalidert.",
+        "sources": [
+          "https://www.glimt.no/nyheter/brede-moe-setter-punktum--vil-prege-meg-som-person-resten-av-livet"
+        ]
+      }
+    },
+    {
+      "playerId": "haitam_aleesami",
+      "name": "Haitam Aleesami",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "marius_hoibraten",
+      "name": "Marius Høibråten",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "aasmund_bjorkan",
+      "name": "Aasmund Bjørkan",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Cupmester i 1993 og 242 eliteseriekamper for Glimt; langvarig sportslig betydning.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle",
+        "https://www.glimt.no/nyheter/aasmund-bjorkan-gir-seg-i-glimt"
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "RW"
+        ],
+        "usablePositions": [],
+        "reason": "Glimts klubbportrett fra 2021 beskriver Bjørkan uttrykkelig som høyrekant i 1990-tallets 4-3-3. NFFs cupfinaleoppstilling fra 1993 støtter høyresiden i angrepstrioen. Dette erstatter tidligere feilaktig venstrekanthypotese; øvrige posisjoner krever eget belegg.",
+        "sources": [
+          "https://www.glimt.no/nyheter/4-3-3-en-ekte-bodogutt",
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+        ]
+      }
+    },
+    {
+      "playerId": "pavel_londak",
+      "name": "Pavel Londak",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "2007–2015",
+      "reason": "Ni sesonger i Glimt og estisk landslagskeeper; langvarig klubbkarriere.",
+      "sources": [
+        "https://www.glimt.no/nyheter/fra-bodo-til-utlandet"
+      ],
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "VG-lupen 2014 beskriver en solid og stabil førstekeeper over tid, men uten eksplisitte tekniske keeperferdigheter. Aftenbladets kampomtale i 2015 dokumenterer én redning, ikke en varig særstyrke.",
+        "sources": [
+          "https://www.vg.no/spesial/2014/vglupen/viewteam/?lag=Bod%C3%B8%2FGlimt&plassering=10",
+          "https://www.aftenbladet.no/sport/i/wP6GdM/rosenborg-gikk-paa-sjokktap-mot-bunnlaget-bodoe-glimt"
+        ]
+      }
+    },
+    {
+      "playerId": "randall_brenes",
+      "name": "Randall Brenes",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "ola_haldorsen",
+      "name": "Ola Haldorsen",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Navngitt i klubbens historiske gullgenerasjon.",
+      "sources": [
+        "https://www.glimt.no/nyheter/nordnorsk-cuphistorie-glimt-jakter-cupfinale",
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ],
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Klubbportrett dokumenterer karrierevalg og lang tilknytning. Kapteinsstatus og historiske meritter er ikke alene tilstrekkelig til å tildele leadership eller andre ferdigheter.",
+        "sources": [
+          "https://www.glimt.no/nyheter/4-3-3--det-var-en-sinnsykt-moro-tid"
+        ]
+      }
+    },
+    {
+      "playerId": "bent_inge_johnsen",
+      "name": "Bent Inge Johnsen",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1993",
+      "reason": "Scoret i cupfinalen i klubbens sølv- og gullsesong.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "ST",
+          "CB"
+        ],
+        "usablePositions": [
+          "CM",
+          "RB"
+        ],
+        "reason": "NFF dokumenterer spiss i Glimts cupfinale i 1993, mens Dagbladet i 1997 beskriver ham som midtstopper i Glimt. RBKweb dokumenterer dessuten spiss, midtstopper, midtbane og høyreback i Rosenborg-perioden. Karriereprofil med to belagte Glimt-roller; de øvrige to rollene er fra RBK.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+          "https://www.dagbladet.no/sport/europa-jakter-pa-johnsen/65422486",
+          "https://www.rbkweb.no/spiller/johnsen"
+        ]
+      },
+      "strengthReview": {
+        "status": "pending_affiliation_validation",
+        "strengths": [
+          "strength",
+          "game_reading"
+        ],
+        "reason": "Dagbladets samtidige spilleranalyse fra 1998 beskriver Johnsen i Rosenborg som sterk, klok og ballsikker. Fysisk styrke og spilleforståelse føres som avgrenset karrierebelegg fra RBK-perioden, ikke som måling av Glimt 1993. Ingen posisjons- eller klasseendring.",
+        "sources": [
+          "https://www.dagbladet.no/sport/11-grunner-til-seier/65493302"
+        ]
+      }
+    },
+    {
+      "playerId": "sturla_solhaug",
+      "name": "Sturla Solhaug",
+      "decision": "qualifies_in_review",
+      "reason": "Scoret åpningsmålet i klubbens første nasjonale cupfinaleseier.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://www.glimt.no/om-klubben/historie/bodo-glimt-superlag"
+      ],
+      "category": "historical_key_player",
+      "period": "1975",
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "ST"
+        ],
+        "usablePositions": [
+          "RW"
+        ],
+        "reason": "Tromsøs spillerarkiv oppgir spiss som posisjon, mens NFFs cupfinaleoppstilling 1975 dokumenterer at Solhaug erstattet høyrekant Ove Andreassen. Hovedposisjonen er dokumentert i TIL-perioden; høyrekant gjelder Glimt-kampen. Ingen belegg for de tidligere midtbaneposisjonene i disse kildene.",
+        "sources": [
+          "https://statistikk.til.no/spiller/sturla-solhaug?order=field_hjemmelag&sort=desc",
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+        ]
+      }
+    },
+    {
+      "playerId": "jacob_klette",
+      "name": "Jacob Klette",
+      "decision": "qualifies_in_review",
+      "reason": "Startet begge cupfinalene i klubbens gjennombruddsepoke.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977",
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "CM"
+        ],
+        "usablePositions": [
+          "LW"
+        ],
+        "reason": "NFFs 4-3-3-oppstillinger plasserer Jakob Klette i midtbaneleddet 1975 og på venstresiden i angrep 1977. DM/AM utledes ikke automatisk fra disse oppstillingene.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+        ]
+      },
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Glimts 2026-artikkel og Arkiv i Nordland bekrefter cupmesteridentiteten, men gir ikke konkrete individuelle kvaliteter som spiller i 1975.",
+        "sources": [
+          "https://www.glimt.no/nyheter-uten-push/bodo-glimt-etablerer-gafotball-tilbud",
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
+        ]
+      }
+    },
+    {
+      "playerId": "kasper_junker",
+      "name": "Kasper Junker",
+      "decision": "qualifies_in_review",
+      "category": "elite_player",
+      "period": "2020",
+      "reason": "Toppscorer med 27 seriemål i klubbens første gullsesong.",
+      "sources": [
+        "https://arsrapport.glimt.no/arsrapport-2020/arsberetninger-2020/a-laget/rekorder/"
+      ]
+    },
+    {
+      "playerId": "kasper_hogh",
+      "name": "Kasper Høgh",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "sondre_fet",
+      "name": "Sondre Fet",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "odin_bjortuft",
+      "name": "Odin Bjørtuft",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "brice_wembangomo",
+      "name": "Brice Wembangomo",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "morten_konradsen",
+      "name": "Morten Konradsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "kristian_fardal_opseth",
+      "name": "Kristian Fardal Opseth",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "faris_pemi_moumbagna",
+      "name": "Faris Pemi Moumbagna",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "nino_zugelj",
+      "name": "Nino Žugelj",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "fredrik_sjovold",
+      "name": "Fredrik Sjøvold",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "elias_hagen",
+      "name": "Elias Hagen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "isak_dybvik_maatta",
+      "name": "Isak Dybvik Määttä",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "joel_mvuka",
+      "name": "Joel Mvuka",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "tobias_gulliksen",
+      "name": "Tobias Gulliksen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "sondre_sorli",
+      "name": "Sondre Sørli",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "christian_berg",
+      "name": "Christian Berg",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "arild_berg",
+      "name": "Arild Berg",
+      "decision": "qualifies_in_review",
+      "category": "historical_key_player",
+      "period": "1990–2000",
+      "reason": "Klubben fremhever hans bidrag gjennom flere sesonger; familieprisen er støttebelegg, ikke en ferdighetsrating.",
+      "sources": [
+        "https://www.glimt.no/nyheter/prisdryss-over-glimt-pa-fotballfesten"
+      ]
+    },
+    {
+      "playerId": "trond_fredrik_ludvigsen",
+      "name": "Trond Fredrik Ludvigsen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "thiago_martins",
+      "name": "Thiago Martins",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "mounir_hamoud",
+      "name": "Mounir Hamoud",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "per_verner_ronning",
+      "name": "Per Verner Rønning",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "ruben_imingen",
+      "name": "Ruben Imingen",
+      "decision": "qualifies_in_review",
+      "reason": "Elleve år i klubben, kaptein ved tilbakekomsten til Eliteserien 2014 og uttak til U21-landslaget.",
+      "sources": [
+        "https://www.glimt.no/nyheter/ruben-takker-for-seg",
+        "https://www.glimt.no/nyheter/4-3-3-rubens-drom"
+      ],
+      "category": "historical_key_player",
+      "period": "2005–2016",
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "LB"
+        ],
+        "usablePositions": [],
+        "reason": "Glimts avskjedsintervju i 2017 identifiserer ham som venstreback. Ingen kilde for venstrekant eller midtstopper i denne undersøkelsen.",
+        "sources": [
+          "https://www.glimt.no/nyheter/ruben-takker-for-seg"
+        ]
+      },
+      "strengthReview": {
+        "status": "candidate_only",
+        "strengths": [
+          "overlapping_runs"
+        ],
+        "reason": "En samtidige supporterredaksjons forhåndsvurdering fra 2010 beskriver ham som offensivt frisk back før skadeperiodene, men oppgir ikke eksplisitt overlappende løp. Kandidaten er derfor ikke godkjent; klubbens 2017-portrett dokumenterer lang karriere og venstrebackrollen.",
+        "sources": [
+          "https://ffksupporter.net/nyheter/1910-2-plass-bodoe-glimt/",
+          "https://www.glimt.no/nyheter/ruben-takker-for-seg"
+        ]
+      }
+    },
+    {
+      "playerId": "rohnny_westad",
+      "name": "Rohnny Westad",
+      "decision": "qualifies_in_review",
+      "reason": "Startet i cupfinaleseieren 1993 og har 145 registrerte Glimt-kamper på øverste nivå.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3729796"
+      ],
+      "category": "historical_key_player",
+      "period": "1993–2001",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Branns offisielle historikk bekrefter keeperposisjon, førstelagsstatus og retur til Glimt, men inneholder ingen spesifikk ferdighetsvurdering.",
+        "sources": [
+          "https://historie.brann.no/spillere/rohnny-westad/"
+        ]
+      }
+    },
+    {
+      "playerId": "charles_berstad",
+      "name": "Charles Berstad",
+      "decision": "qualifies_in_review",
+      "reason": "Startet som stopper i cupfinaleseieren og scoret i europacupseieren mot Olimpia Riga 1994.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://www.glimt.no/om-klubben/historie/bodo-glimt-i-europa/statistikk-i-europa"
+      ],
+      "category": "historical_key_player",
+      "period": "1993–1994"
+    },
+    {
+      "playerId": "andreas_evjen",
+      "name": "Andreas Evjen",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "LB"
+        ],
+        "usablePositions": [],
+        "reason": "NFFs 4-3-3-oppstilling i 1993 plasserer Evjen som venstreback. Andre roller må dokumenteres separat.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+        ]
+      }
+    },
+    {
+      "playerId": "tommy_hansen",
+      "name": "Tommy Hansen",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "tor_arne_aga",
+      "name": "Tor Arne Aga",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ],
+      "positionReview": {
+        "status": "preview_only",
+        "naturalPositions": [
+          "GK"
+        ],
+        "usablePositions": [],
+        "reason": "NFFs finalerapport 1993 viser at han erstattet keeper Rohnny Westad. Aftenposten omtaler ham uttrykkelig som tidligere Glimt-keeper.",
+        "sources": [
+          "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+          "https://www.aftenposten.no/sport/fotball/i/naGPga/londak-staar-mot-viking"
+        ]
+      }
+    },
+    {
+      "playerId": "petter_solli",
+      "name": "Petter Solli",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "thor_mikalsen",
+      "name": "Thor Mikalsen",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "ivar_morten_normark",
+      "name": "Ivar Morten Normark",
+      "decision": "needs_review",
+      "reason": "Navngitt i NM-troppen 1993; individuelt bidrag og øvrig karriere må undersøkes.",
+      "sources": [
+        "https://www.glimt.no/om-klubben/historie/1993-da-nyopprykkede-bodo-glimt-overrasket-alle"
+      ]
+    },
+    {
+      "playerId": "jon_arne_abrahamsen",
+      "name": "Jon Arne Abrahamsen",
+      "decision": "qualifies_in_review",
+      "reason": "Førstekeeper i begge cupfinaler på 1970-tallet, tre A-landskamper og omtalt som legende i klubbintervju.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/",
+        "https://www.glimt.no/nyheter/luke-22-jonas-kolstad"
+      ],
+      "category": "club_legend",
+      "period": "1975–1980",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Arkiv i Nordland bekrefter spillerens deltagelse i Glimts første nasjonale cupfinaleseier. Lagoppstilling er karrierebelegg, men gir ikke individuell ferdighetsbeskrivelse.",
+        "sources": [
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
+        ]
+      }
+    },
+    {
+      "playerId": "tor_eriksen",
+      "name": "Tor Eriksen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "einar_kolstad",
+      "name": "Einar Kolstad",
+      "decision": "needs_review",
+      "reason": "Hedret av klubben, også for innsats etter spillerkarrieren; sportslig betydning må dokumenteres separat.",
+      "sources": [
+        "https://www.glimt.no/nyheter/sju-klubblegender-mottok-aeresmedlemsskap"
+      ]
+    },
+    {
+      "playerId": "odd_bjorn_kristoffersen",
+      "name": "Odd Bjørn Kristoffersen",
+      "decision": "needs_review",
+      "reason": "Hedret av klubben, også for innsats etter spillerkarrieren; sportslig betydning må dokumenteres separat.",
+      "sources": [
+        "https://www.glimt.no/nyheter/sju-klubblegender-mottok-aeresmedlemsskap"
+      ]
+    },
+    {
+      "playerId": "trond_tidemann",
+      "name": "Trond Tidemann",
+      "decision": "qualifies_in_review",
+      "reason": "Startet på høyreback i cupgullet 1975 og deltok i finalen 1977.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Arkiv i Nordland bekrefter spillerens deltagelse i Glimts første nasjonale cupfinaleseier. Lagoppstilling er karrierebelegg, men gir ikke individuell ferdighetsbeskrivelse.",
+        "sources": [
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
+        ]
+      }
+    },
+    {
+      "playerId": "arild_olsen",
+      "name": "Arild Olsen",
+      "decision": "qualifies_in_review",
+      "reason": "Startet på midtbanen i begge historiske cupfinaler.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "Arkiv i Nordland bekrefter spillerens deltagelse i Glimts første nasjonale cupfinaleseier. Lagoppstilling er karrierebelegg, men gir ikke individuell ferdighetsbeskrivelse.",
+        "sources": [
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
+        ]
+      }
+    },
+    {
+      "playerId": "ove_andreassen",
+      "name": "Ove Andreassen",
+      "decision": "qualifies_in_review",
+      "reason": "Startet i angrepet i begge historiske cupfinaler.",
+      "sources": [
+        "https://www.fotball.no/turneringer/nm-menn/2026/bodoglimts-cuphistorie/"
+      ],
+      "category": "historical_key_player",
+      "period": "1975–1977",
+      "strengthReview": {
+        "status": "insufficient_skill_evidence",
+        "strengths": [],
+        "reason": "BTs intervju i 2003 identifiserer Andreassen som ving i 1970-årene. Anekdoten om pasningspresisjon beskriver Harald Berg, ikke Andreassens egne ferdigheter.",
+        "sources": [
+          "https://www.bt.no/sport/i/rAWRQR/paa-ball-med-broedrene-berg",
+          "https://arkivinordland.no/fylkesleksikon/innhold/idrett/bodo-glimt-cupmester-1975.37634.aspx"
+        ]
+      }
+    },
+    {
+      "playerId": "trygve_nygard",
+      "name": "Trygve Nygård",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "per_kristian_storkersen",
+      "name": "Per Kristian Størkersen",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "knut_helge_neras",
+      "name": "Knut Helge Nerås",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "knut_berg",
+      "name": "Knut Berg",
+      "decision": "needs_review",
+      "reason": "Individuell historisk betydning må dokumenteres før utvalgsbeslutning.",
+      "sources": []
+    },
+    {
+      "playerId": "joshua_kitolano",
+      "name": "Joshua Kitolano",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "andreas_helmersen",
+      "name": "Andreas Helmersen",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "ole_didrik_blomberg",
+      "name": "Ole Didrik Blomberg",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "sondre_auklend",
+      "name": "Sondre Auklend",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "julian_rekdahl_faye_lund",
+      "name": "Julian Rekdahl Faye Lund",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "isak_aron_sjong",
+      "name": "Isak Aron Sjong",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "villads_schmidt_nielsen",
+      "name": "Villads Schmidt Nielsen",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "assan_sanyang",
+      "name": "Assan Sanyang",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    },
+    {
+      "playerId": "magnus_bech_riisnaes",
+      "name": "Magnus Bech Riisnæs",
+      "decision": "defer",
+      "reason": "Tidligere prioritert som aktuell troppsprofil; historisk sportslig betydning er ikke dokumentert i denne gjennomgangen.",
+      "sources": []
+    }
+  ]
+}

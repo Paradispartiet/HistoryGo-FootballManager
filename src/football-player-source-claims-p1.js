@@ -9,7 +9,7 @@ export const P1_SOURCE_CLAIMS_VERSION = "historygo-football-manager.p1-source-cl
 export const P1_HERITAGES = Object.freeze([
   { key: "valerenga", placeId: "intility_arena", expectedExclusive: 66, generation: "existing", expectedDocumented: 16, expectedPartial: 5, expectedThin: 45, sourcePass: "Valerenga_66_eksklusive_spillerprofiler_dokumenterte_kvaliteter_HGFM_v1.md" },
   { key: "brann", placeId: "brann_stadion", expectedExclusive: 47, generation: "existing", expectedDocumented: 40, expectedPartial: 2, expectedThin: 5, sourcePass: "SK_Brann_47_eksklusive_spillerprofiler_dokumenterte_kvaliteter_HGFM_v1.md" },
-  { key: "bodo_glimt", placeId: "aspmyra_stadion", expectedExclusive: 47, generation: "existing", expectedDocumented: 16, expectedPartial: 3, expectedThin: 28, sourcePass: "Bodo_Glimt_47_eksklusive_spillerprofiler_dokumenterte_kvaliteter_HGFM_v1.md" },
+  { key: "bodo_glimt", placeId: "aspmyra_stadion", expectedExclusive: 47, generation: "existing", expectedDocumented: 20, expectedPartial: 3, expectedThin: 24, sourcePass: "Bodo_Glimt_47_eksklusive_spillerprofiler_dokumenterte_kvaliteter_HGFM_v1.md" },
   { key: "viking", placeId: "lyse_arena", expectedExclusive: 51, generation: "existing", expectedDocumented: 21, expectedPartial: 2, expectedThin: 28, sourcePass: "Viking_FK_51_eksklusive_spillerprofiler_dokumenterte_kvaliteter_HGFM_v1.md" },
   { key: "lillestrom", placeId: "araasen_stadion", expectedExclusive: 24, generation: "existing", expectedDocumented: 22, expectedPartial: 2, expectedThin: 0, sourcePass: "Lillestrom_SK_24_eksklusive_spillerprofiler_dokumenterte_kvaliteter_HGFM_v1.md" },
 
@@ -1577,6 +1577,56 @@ export const P1_NEW_PARTIAL = Object.freeze([
 ].map((entry) => Object.freeze({ ...entry, strengths: Object.freeze([...entry.strengths]) })));
 
 const existingSupplements = [
+  {
+    "playerId": "aasmund_bjorkan",
+    "placeId": "aspmyra_stadion",
+    "strengths": [
+      "pace"
+    ],
+    "evidenceKind": "historical_appraisal",
+    "playingStyle": "Hurtig kantspiller i Glimts 4-3-3 på 1990-tallet.",
+    "claim": "Glimts eget klubbportrett 4-3-3: En ekte bodøgutt (2021) beskriver Bjørkan som «en lynrask høyrekant». Det underbygger pace i Glimt-perioden, ikke en tallfestet toppfart eller uavhengig dokumenterte dribleferdigheter.",
+    "source": "https://www.glimt.no/nyheter/4-3-3-en-ekte-bodogutt"
+  },
+  {
+    "playerId": "sturla_solhaug",
+    "placeId": "aspmyra_stadion",
+    "strengths": [
+      "aggression",
+      "stamina"
+    ],
+    "evidenceKind": "historical_appraisal",
+    "playingStyle": "Aggressiv og løpssterk spiller med uortodoks spillestil.",
+    "claim": "Tromsøs historiske spillerarkiv, utarbeidet av Per Salomonsen og Hugo Anthonsen i 2009, beskriver Solhaugs aggressive spillestil og løpsstyrke. Registrerer aggression og stamina som karriereegenskaper; arkivet gjelder også hans TIL-periode i 1984. Ingen tallfesting eller hodespillstyrke utledes fra cupfinalemålet alene.",
+    "source": "https://statistikk.til.no/spiller/sturla-solhaug?order=field_hjemmelag&sort=desc"
+  },
+  {
+    "playerId": "arild_berg",
+    "placeId": "aspmyra_stadion",
+    "strengths": [
+      "vision",
+      "ball_carrying",
+      "simple_passing"
+    ],
+    "evidenceKind": "historical_appraisal",
+    "playingStyle": "Kreativ og teknisk midtbanespiller med overblikk, pasningsfot og fremdrift med ball.",
+    "claim": "Trond Olsen fremhevet i Dagbladets minneartikkel 2019 Arild Bergs «Blikket, pasningsfoten, drivet med ball». Stian Høgland understøtter overblikket i The Guardian 2019. Registrerer vision, ball_carrying og enkel pasningskvalitet; ingen tallrating eller påstand om defensiv kvalitet.",
+    "source": "https://www.dagbladet.no/sport/arild-berg-begravet---han-kjempet-mange-kamper/71368628",
+    "supportingSources": [
+      "https://www.theguardian.com/football/2019/jul/27/arild-berg-norway-bodo-glimt"
+    ]
+  },
+  {
+    "playerId": "stig_johansen",
+    "placeId": "aspmyra_stadion",
+    "strengths": [
+      "finishing"
+    ],
+    "evidenceKind": "historical_appraisal",
+    "playingStyle": "Utpreget målfarlig spiss i Glimts 1990-tallsgenerasjon.",
+    "claim": "Glimts klubbportrett fra 2017 omtaler Johansen som en av «90-tallets mest giftige spisser» i norsk fotball og dokumenterer over 90 klubbmål. Det støtter finishing som bred avslutningsstyrke, ikke hodespill fra ett enkelt mål eller en numerisk rating.",
+    "source": "https://www.glimt.no/nyheter/luke-4-stig-johansen"
+  },
   // Vålerenga 2026-10-21: individually described playing strengths; one source
   // describes a later club period and is therefore explicitly era-qualified.
   {
