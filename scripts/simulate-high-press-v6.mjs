@@ -1,6 +1,7 @@
 import { resolveFinishingDuel, createDuelChance } from "../src/football-matchday-finishing-duel.js";
 import { resolveLeagueLinkMarking } from "../src/football-matchday-link-marking.js";
 import { qualifyLinkRestDefence, resolveLinkRestDefence } from "../src/football-matchday-link-rest-defence.js";
+import { resolveLinkTransitionChoice } from "../src/football-matchday-link-transition-choice.js";
 import { resolveTurnoverTransition } from "../src/football-matchday-turnover-v6.js";
 import { resolvePenaltyPhase, createPenaltyChance } from "../src/football-matchday-penalty.js";
 import { createLeagueOpponentReactionCue } from "../src/football-matchday-league-reaction-pilot.js";
@@ -2441,4 +2442,47 @@ assert.equal(qualifyRest({...restState,leagueLinkRestDefenceScenario:{...restSce
 assert.equal(qualifyRest({...restState,leagueLinkRestDefenceScenario:{...restScenario,coverArrivals:[
  restScenario.coverArrivals[0],{...restScenario.coverArrivals[1],playerId:"lb"}]}}),null);
 console.log("OK: league V17 selected-link loss, local cover deadlines, terminal xG replacement and no extra draw");
+// V18: explicit local reach bounds, identical failed pass and existing
+// two-gate transition. Long first-pass segments cannot grant immediate
+// pressure merely because one endpoint is close.
+const secondFailure=()=>{
+ const p=early.phase.evidence.meetingForward.passSequence;
+ const m=early.phase.evidence.meetingForward;
+ return {...early.phase,evidence:{...early.phase.evidence,meetingForward:{...m,passSequence:{...p,failedLeg:2,
+  legs:[{...p.legs[0],result:"completed"},{...p.legs[1],result:"failed"}]}}}};
+};
+const second=secondFailure(),q=second.evidence.meetingForward.passSequence;
+const mid={x:(q.firstFeedGeometry.end.x+q.linkCounter.target.x)/2,y:(q.firstFeedGeometry.end.y+q.linkCounter.target.y)/2};
+// A longer authored outlet interval allows the bounded reach test to be
+// exercised without treating the actual loss as a known point.
+const longScenario={...restScenario,outletDelaySeconds:2.5,backReturnSeconds:5.5};
+const localFixture=fixture(longScenario);
+const localSecond={...second,evidence:{...second.evidence,meetingForward:{...second.evidence.meetingForward,
+ passSequence:{...second.evidence.meetingForward.passSequence,linkCounter:{...q.linkCounter,
+ restDefence:localFixture.phase.evidence.meetingForward.passSequence.linkCounter.restDefence}}}}};
+const reach={basis:"authored_local_loss_reach",evidence:"supported",fixtureId:opponent.matchId,period:freed.timeline.length,
+ planId:"patient_build_up",failedLeg:2,firstDefenderId:"st",supportId:"lw",outletId:"opp-am",
+ firstPosition:mid,supportPosition:{x:12,y:50},outletPosition:{x:12,y:51},
+ assumedSpeedMetersPerSecond:7,reactionSeconds:.1};
+const local=(patch={},extra={})=>({...localFixture.s,causalLeagueLinkTransitionChoiceVersion:1,
+ leagueLinkTransitionScenario:{...reach,...patch},...extra});
+const evalChoice=(state,first=0,cover=()=>0)=>resolveTurnoverTransition(state,localSecond,{firstPassRoll:()=>first,coverRoll:cover});
+const press18=evalChoice(local(),.99,()=>{throw Error("regain ends chain")});
+assert.equal(press18.evidence.defensiveTransitionChoice.choice,"counterpress");
+assert.equal(press18.outcome,"regained");
+assert.equal(press18.evidence.defensiveTransitionChoice.randomDraws,1);
+const delay18=resolveTurnoverTransition(local({supportPosition:{x:60,y:100}}),localSecond,
+ {firstPassRoll:()=>{throw Error("delay must not draw interception")},coverRoll:()=>0});
+assert.equal(delay18.evidence.defensiveTransitionChoice.choice,"delay");
+assert.equal(delay18.outcome,"contained");assert.equal(delay18.xgDeltaAgainst,.02);
+const fall18=resolveTurnoverTransition(local({firstPosition:{x:0,y:0}}),localSecond,
+ {firstPassRoll:()=>{throw Error("fall must not draw interception")},coverRoll:()=>.99});
+assert.equal(fall18.evidence.defensiveTransitionChoice.choice,"fall");
+assert.equal(fall18.outcome,"counterattack");assert.equal(fall18.xgDeltaAgainst,.14);
+for(const patch of [{failedLeg:1},{supportId:"dm"},{supportId:"st"},{outletId:"unknown"},{assumedSpeedMetersPerSecond:20},{fixtureId:"wrong"}]){
+ assert.equal(evalChoice(local(patch)).evidence.defensiveTransitionChoice,undefined);
+}
+assert.deepEqual(evalChoice(JSON.parse(JSON.stringify(local())),.99),press18);
+assert.equal(evalChoice(local({}, {causalLeagueLinkTransitionChoiceVersion:undefined})).evidence.defensiveTransitionChoice,undefined);
+console.log("OK: league V18 bounded local reach, counterpress/delay/fall, existing draws and terminal risk");
 }
