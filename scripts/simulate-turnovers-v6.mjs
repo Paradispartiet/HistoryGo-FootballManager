@@ -671,3 +671,42 @@ try{
   }
 }finally{Math.random=dynamicRandom}
 console.log("OK: dynamic rest defence, attacking departure, central and flank cover, clock and single risk");
+
+
+// Fotballboka V16: the existing transition cover gate uses the active
+// reduced unit, not a fictitious replacement or an extra goal modifier.
+{
+  const reduced=(dismissedIds,extra={})=>({...phaseApplied,causalUnderloadDutiesVersion:1,
+    lineupSnapshot:phaseXI.filter(p=>!dismissedIds.includes(p.playerId)),
+    underloadScenario:{basis:"authored_scenario",evidence:"supported",dismissalConfirmed:true,
+      fromSegment:0,priorLineup:phaseXI,dismissedIds},...extra});
+  const six=reduced(["dm"]),forward=reduced(["st"]),stopper=reduced(["cb2"]);
+  const a=resolveActivePhaseResponsibilities(six),b=resolveActivePhaseResponsibilities(forward);
+  assert.equal(a.underload.activeCount,10);
+  assert.equal(a.phases.defensive_transition.screen.playerId,"cm");
+  assert.equal(a.phases.defensive_transition.first_pressure.playerId,"st");
+  assert.equal(b.phases.defensive_transition.screen.playerId,"dm");
+  assert.notEqual(b.phases.defensive_transition.first_pressure.playerId,"st");
+  assert.notEqual(resolveActivePhaseResponsibilities(stopper).phases.defensive_transition.depth_cover.playerId,"cb2");
+  for(const [s,p] of [[six,a],[forward,b]]){
+    for(const phase of Object.values(p.phases)){
+      const ids=Object.values(phase).map(x=>x.playerId);
+      assert.equal(new Set(ids).size,3);
+      assert.ok(ids.every(id=>s.lineupSnapshot.some(x=>x.playerId===id)));
+    }
+    assert.deepEqual(resolveActivePhaseResponsibilities(JSON.parse(JSON.stringify(s))),p);
+  }
+  const actual=phaseRun(six);
+  assert.equal(actual.evidence.phaseResponsibility.cover[1].playerId,"cm");
+  assert.equal(actual.evidence.phaseResponsibility.firstPressureId,"st");
+  assert.equal(actual.xgDeltaAgainst,.02);
+  assert.equal(phaseRun(forward).evidence.phaseResponsibility.cover[1].playerId,"dm");
+  assert.equal(resolveActivePhaseResponsibilities({...six,causalUnderloadDutiesVersion:undefined}),null);
+  assert.equal(resolveActivePhaseResponsibilities({...six,underloadScenario:{...six.underloadScenario,dismissalConfirmed:false}}),null);
+  assert.equal(resolveActivePhaseResponsibilities({...six,underloadScenario:{...six.underloadScenario,fromSegment:1}}),null);
+  assert.equal(resolveActivePhaseResponsibilities({...six,underloadScenario:{...six.underloadScenario,dismissedIds:["st"]}}),null);
+  assert.equal(resolveActivePhaseResponsibilities(reduced(["dm","cm"])),null);
+  assert.equal(resolveActivePhaseResponsibilities(reduced(["gk"])),null);
+  assert.deepEqual(resolveActivePhaseResponsibilities(phaseApplied),phaseResolved);
+  console.log("OK: Fotballboka V16 reduced phase duties, active IDs, no replacement, existing transition");
+}

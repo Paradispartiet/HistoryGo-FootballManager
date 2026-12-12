@@ -1,3 +1,4 @@
+import { resolveRestartPhase, resolveRestartContinuation } from "../src/football-matchday-restart-rules.js";
 // Permanent regression for ordinary league fixtures with opponent set pieces.
 // Constructed legal XIs and seeded game draws, not historical results.
 import assert from "node:assert/strict";
@@ -186,3 +187,59 @@ assert.ok(rows.some(r=>r.documentedPattern&&r.fine.events.length>0),"documented 
 assert.ok(rows.some(r=>!r.documentedPattern&&r.fine.events.length===0),"generic fallback control missing");
 console.log("FINE_CLOCK_ELITESERIEN_SET_PIECES "+JSON.stringify({pairedMatches:rows.length,fullMatchExecutions:rows.length*3,rows,
   basis:"seeded_gameplay_regression_not_empirical_calibration"}));
+
+
+// Fotballboka V15: the first legal receipt owns the next pass decision.
+{
+  const xi=["GK","CB","DM","CM","LW","ST","RW","LB","RB","CB","AM"].map((position,i)=>({
+    playerId:"r"+i,roleId:"test_"+position,position,matchFitKnown:true,matchScore:75}));
+  const continuation={version:1,basis:"authored_scenario",evidence:"supported",delivery:"short",
+    takerId:"r7",receiverId:"r2",nextReceiverId:"r5",deliveryLane:"open",nextLane:"open",
+    directOffside:"offside",nextOffside:"clear",deliverySeconds:1,receiverArrivalSeconds:2,
+    firstOpponentArrivalSeconds:5,nextReleaseSeconds:3,nextReceiverArrivalSeconds:4,nextOpponentArrivalSeconds:6};
+  const c={lawVersion:"2026/27",basis:"authored_scenario",evidence:"supported",kind:"throw_in",side:"for",
+    case:"legal_play_on",ballInPlay:true,procedureConfirmed:true,otherOffenceExcluded:true,period:0};
+  const scenario=(patch={},rulePatch={})=>({...c,...rulePatch,continuation:{...continuation,...patch}});
+  const resolve=(patch={},rulePatch={})=>resolveRestartContinuation(scenario(patch,rulePatch),xi);
+  const good=resolve();
+  assert.equal(good.directOffsideException,true);
+  assert.equal(good.firstControl,"own_control");
+  assert.equal(good.nextAttempted,true);
+  assert.equal(good.nextState,"own_control");
+  assert.equal(good.controllingPlayerId,"r5");
+  assert.equal(resolve({nextOffside:"offside"}).nextState,"offside_blocked");
+  assert.equal(resolve({nextOffside:"unknown"}).nextState,"unresolved_offside");
+  assert.equal(resolve({deliveryLane:"covered"}).nextAttempted,false);
+  assert.equal(resolve({receiverArrivalSeconds:6}).firstControl,"opponent_control");
+  assert.equal(resolve({receiverArrivalSeconds:5}).firstControl,"contested");
+  assert.equal(resolve({nextReleaseSeconds:5}).nextAttempted,false);
+  assert.equal(resolve({nextReleaseSeconds:5}).controllingPlayerId,"r2");
+  assert.equal(resolve({nextReceiverArrivalSeconds:6}).nextState,"contested");
+  assert.equal(resolve({nextReceiverArrivalSeconds:7}).nextState,"opponent_control");
+  assert.equal(resolve({nextLane:"covered"}).nextState,"contested");
+  assert.equal(resolve({}, {kind:"goal_kick"}).directOffsideException,true);
+  assert.equal(resolve({}, {kind:"indirect_free_kick"}).firstControl,"unresolved_offside");
+  assert.equal(resolve({directOffside:"clear"},{kind:"indirect_free_kick"}).nextState,"own_control");
+  assert.equal(resolve({}, {case:"retake",refereeRetakeConfirmed:true}),null);
+  assert.equal(resolve({}, {side:"against"}),null);
+  assert.equal(resolve({nextReceiverId:"unknown"}),null);
+  assert.equal(resolve({nextReceiverId:"r2"}),null);
+  assert.equal(resolve({evidence:"unknown"}),null);
+  const fixture={causalRestartRulesVersion:1,selectedTacticId:"patient_build_up",lineupSnapshot:xi,
+    timeline:[],events:[{id:"restart_rule_scenario",restartScenario:scenario()}]};
+  const phase=resolveRestartPhase(fixture);
+  assert.deepEqual(phase.evidence.continuation,good);
+  assert.equal(phase.steps[3].result,"own_control");
+  assert.equal(phase.xgDeltaFor,0);
+  assert.equal(phase.xgDeltaAgainst,0);
+  assert.equal(phase.evidence.randomDraws,0);
+  assert.deepEqual(resolveRestartPhase(canonical(fixture)),phase);
+  const old=resolveRestartPhase({...fixture,events:[{id:"restart_rule_scenario",restartScenario:c}]});
+  assert.equal(old.evidence.continuation,undefined);
+  assert.equal(old.steps.length,2);
+  const retake=resolveRestartPhase({...fixture,events:[{id:"restart_rule_scenario",
+    restartScenario:scenario({}, {case:"retake",refereeRetakeConfirmed:true})}]});
+  assert.equal(retake.evidence.continuation,undefined);
+  assert.equal(retake.status,"retake");
+  console.log("OK: Fotballboka V15 restart direct receipt, next pass, offside scope, no extra scoring");
+}

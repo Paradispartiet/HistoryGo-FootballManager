@@ -1,3 +1,4 @@
+import { resolveTaskArrival } from "../src/football-matchday-local-counter.js";
 import { validFinishingDuel, resolveFinishingDuel, createDuelChance } from "../src/football-matchday-finishing-duel.js";
 import { resolvePenaltyRule, validPenaltyScenario, resolvePenaltyPhase, createPenaltyChance } from "../src/football-matchday-penalty.js";
 import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChances } from "../src/football-matchday-own-free-kick.js";
@@ -4110,4 +4111,56 @@ console.log("OK: team line spacing, compacting and stretching, existing cover te
   assert.equal(played.timeline[0].tacticalXg,undefined);
   assert.equal(Math.round((played.timeline[0].expectedGoals.against-played.timeline[0].baselineExpectedGoals.against)*100)/100,played.timeline[0].tacticalPhase.xgDeltaAgainst);
   console.log("OK: collective shift geometry, central protection, mirrored flanks, existing gates and clock");
+}
+
+
+// Fotballboka V17: same distance and speed cap, different effective
+// acceleration. The local decision changes, not the original press roll.
+{
+  const task={basis:"authored_task_capacity",evidence:"supported",playerId:"press-5",
+    distanceMetres:10,reactionSeconds:.3,acceleration:4,speedCap:8};
+  const slow={...task,acceleration:1.5};
+  const fastArrival=resolveTaskArrival(task,3),slowArrival=resolveTaskArrival(slow,3);
+  assert.equal(fastArrival.ready,true);
+  assert.equal(slowArrival.ready,false);
+  assert.equal(resolveTaskArrival({...task,distanceMetres:0},.3).ready,true);
+  assert.equal(resolveTaskArrival({...task,reactionSeconds:1.5},3).ready,false);
+  assert.equal(resolveTaskArrival({...task,evidence:"unknown"},3).ready,null);
+  assert.equal(resolveTaskArrival({...task,acceleration:0},3),null);
+  const withCapacity=(local,runners,deadlineSeconds=3)=>({...local,taskCapacity:{
+    version:1,basis:"authored_scenario",evidence:"supported",deadlineSeconds,runners}});
+  const fast=withCapacity(localThree,[task]),late=withCapacity(localThree,[slow]);
+  const a=localPhase(fast),b=localPhase(late);
+  const chain=p=>p.evidence.ownRegainTransition.localCounter;
+  assert.equal(chain(a).decision,"counterattack");
+  assert.equal(chain(b).decision,"retain");
+  assert.equal(chain(a).candidates[0].taskArrival.ready,true);
+  assert.equal(chain(b).candidates[0].taskArrival.ready,false);
+  assert.equal(a.probability,b.probability);
+  assert.ok(a.xgDeltaFor>b.xgDeltaFor);
+  assert.equal(a.xgDeltaAgainst,b.xgDeltaAgainst);
+  assert.equal(chain(localPhase(withCapacity(localThree,[{...task,evidence:"unknown"}]))).decision,"retain");
+  assert.equal(chain(localPhase(withCapacity(localThree,[slow],5))).decision,"counterattack");
+  const alternate=withCapacity(localSeparated,[slow,{...task,playerId:"press-6"}]);
+  assert.equal(chain(localPhase(alternate)).selectedRunnerPlayerId,"press-6");
+  const marked=withCapacity(localFourEarly,[task,{...task,playerId:"press-6"}]);
+  assert.equal(chain(localPhase(marked)).decision,"retain");
+  assert.equal(chain(localPhase(localThree)).candidates[0].taskArrival,undefined);
+  let draws=0;
+  const counted=resolveOwnPressAgainstOpponent(localFixture(late),{
+    pressureRoll:()=>{draws++;return 0},protectionRoll:()=>{throw Error("unexpected second draw")}});
+  assert.equal(draws,1);
+  assert.equal(chain(counted).decision,"retain");
+  assert.deepEqual(resolve(JSON.parse(JSON.stringify(localFixture(fast))),0,.99),a);
+  const oldRandom=Math.random;
+  try{
+    Math.random=()=>.99;
+    const good=advanceMatchClock(localClockFixture(fast)).timeline[0];
+    const bad=advanceMatchClock(localClockFixture(late)).timeline[0];
+    assert.equal(chain(good.tacticalPhase).decision,"counterattack");
+    assert.equal(chain(bad.tacticalPhase).decision,"retain");
+    assert.ok(good.expectedGoals.for>bad.expectedGoals.for);
+    assert.equal(good.expectedGoals.against,bad.expectedGoals.against);
+  }finally{Math.random=oldRandom}
+  console.log("OK: Fotballboka V17 task-specific acceleration, arrival, unknown capacity, clock and single price");
 }
