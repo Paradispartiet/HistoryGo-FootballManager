@@ -35,7 +35,7 @@ const results=[];
 const summaries=[];
 for(const item of tests){
  const p=raw.find(p=>p.id===item.id);assert.ok(p);
- const before={...p,strengths:p.strengths.filter(s=>s!==item.token)};
+ const before={...p,strengths:p.strengths.filter(s=>s!==item.token),...(item.kind==="position"?{usablePositions:p.usablePositions.filter(pos=>pos!==item.token)}:{})};
  const after=item.kind==="position"?{...before,usablePositions:[...new Set([...before.usablePositions,item.token])]}:{...before,strengths:[...before.strengths,item.token]};
  const profile=q=>derivePlayerAttributes(q,{catalogue,roles,scaling:baseline.scaling});
  const b=profile(before),a=profile(after);
