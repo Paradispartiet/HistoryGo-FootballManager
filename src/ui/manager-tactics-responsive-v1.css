@@ -520,3 +520,72 @@ body:has([data-tab-section="tactics"]:not([hidden])) .site-header {
     content: none;
   }
 }
+
+
+/* Pitch-first presentation. Keep the tested formation geometry, chip sizing,
+   comparison mode and reserve layout. Only the visual hierarchy changes. */
+.fm-tactics-grid > .pitch-stage,
+.fm-tactics-grid > .fm-phase-panel,
+.fm-tactics-grid > .fm-squad-panel,
+.fm-tactics-grid > .fm-tactics-bench,
+.fm-tactics-grid > #sidePanel {
+  border: 0;
+  border-bottom: 1px solid var(--fm-edge);
+  border-radius: 0;
+  background: #0b1823;
+  box-shadow: none;
+}
+.fm-tactics-grid > .pitch-stage #lineupSlots {
+  border-radius: 8px;
+  box-shadow: inset 0 0 40px rgba(0,0,0,.22);
+}
+.fm-tactics-grid #lineupSlots .player-chip {
+  box-shadow: 0 2px 5px #03101b70;
+  border-color: #779aab;
+  background: #102635;
+}
+.fm-tactics-grid #lineupSlots .player-chip.is-selected {
+  border-color: #fff;
+  background: #f2f8f5;
+  color: #102635;
+  box-shadow: 0 0 0 2px #61dca8, 0 2px 6px #0008;
+}
+.fm-tactics-grid #lineupSlots .chip-name { font-weight: 650; }
+.fm-tactics-grid .fm-player-name { font-weight: 600; }
+.fm-tactics-grid .fm-position { border: 0; background: #223c4e; }
+.fm-tactics-grid .lineup-direct-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fm-tactics-grid .lineup-direct-head > div { min-width: 0; }
+#lineupSelectionTitle {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(.95rem, 1.9vw, 1.3rem);
+}
+#lineupSelectionMeta { margin: 3px 0 0; font-size: .76rem; }
+.lineup-selection-profile {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #658a9c;
+  border-radius: 7px;
+  background: #1b3747;
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 600;
+}
+.lineup-selection-profile:hover { background: #294b5b; }
+@media (max-width: 430px) {
+  .lineup-selection-profile { padding: 6px 8px; }
+}
+
+/* Give the active pitch priority only while editing a selected slot.
+   The original comparison view remains unchanged. */
+@media (min-width: 1100px) and (orientation: landscape) {
+  .fm-tactics-grid[data-layout="edit"]:has(> .manager-lineup-slot-inspector[data-presentation="docked"]:not([hidden])) {
+    grid-template-columns: minmax(0,1.28fr) minmax(0,.92fr) minmax(300px,1.05fr) !important;
+  }
+}

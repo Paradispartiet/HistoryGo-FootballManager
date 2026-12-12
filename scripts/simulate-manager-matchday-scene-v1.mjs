@@ -2,7 +2,7 @@ import { validateFineClockSave } from "../src/football-match-clock-save.js";
 import { buildMatchClockSchedule } from "../src/football-match-clock-schedule.js";
 import assert from "node:assert/strict";
 import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState } from "../src/ui/manager-matchday-presentation.js";
-import { createMatchdaySceneModel } from "../src/ui/manager-matchday-presentation.js";
+import { createMatchdaySceneModel, createMatchdayScoreboard } from "../src/ui/manager-matchday-presentation.js";
 
 let failures = 0;
 let checks = 0;
@@ -183,6 +183,19 @@ check(
 check("formasjon og kampplan er samlet", ready.planLabel.includes("Modern 4-2-3-1") && ready.planLabel.includes("Balansert"));
 check("treningsuka er synlig", ready.trainingLabel.includes("Pressmotstand"));
 check("assistentens signal er synlig", ready.signalLabel.includes("første fase"));
+
+// The top scoreboard must obey the same reveal cursor as the detailed board.
+for (let minute = 0; minute <= 90; minute++) {
+  const session = { ...replay, liveMinute: minute };
+  const expected = visibleMatchScore(session);
+  const board = createMatchdayScoreboard("live", session);
+  check("Resultattavle ved " + minute, board.scoreText === expected.for + "–" + expected.against && board.clockText === minute + "′");
+}
+check("Før kamp vises ikke et resultat", ready.scoreboard.scoreText === "VS");
+check("Før avspark vises kampstart", preMatch.scoreboard.clockText === "Avspark");
+check("Etter kamp vises faktisk resultat", report.scoreboard.scoreText === "2–1" && report.scoreboard.clockText === "Full tid");
+check("Manglende sluttresultat oppdiktes ikke", createMatchdayScoreboard("report", null, {}).scoreText === "–");
+check("Manglende klokke oppdiktes ikke", createMatchdayScoreboard("live", {phase:"event_1"}).clockText === "Live");
 
 console.log(`\nManager Matchday Scene v1 simulation: ${checks - failures}/${checks} bestått.`);
 if (failures > 0) process.exitCode = 1;

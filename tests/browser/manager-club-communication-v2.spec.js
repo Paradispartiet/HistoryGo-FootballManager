@@ -130,6 +130,11 @@ test("mailen gjør situasjon til managerspørsmål og presise arbeidslenker", as
   await page.locator('[data-event-id="club-mail:w8:medical"]').click();
 
   const mail = page.locator(".manager-club-mail");
+  await expect(mail).toHaveAttribute("data-category", "advice");
+  const guidance = mail.locator("details.manager-club-mail-guidance");
+  await expect(guidance).not.toHaveAttribute("open", "");
+  await guidance.locator("summary").click();
+  await expect(guidance).toHaveAttribute("open", "");
   await expect(mail.locator(".manager-club-mail-guidance")).toContainText("Situasjonen");
   await expect(mail.locator(".manager-club-mail-guidance")).toContainText("Hva det betyr");
   await expect(mail.locator(".manager-club-mail-guidance")).toContainText("Managerspørsmålet");

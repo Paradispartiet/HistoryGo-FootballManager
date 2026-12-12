@@ -317,3 +317,52 @@
     padding-inline: 12px;
   }
 }
+
+
+/* Continuous training workspace, using the same visual vocabulary as the club. */
+body[data-manager-area="team"] .manager-surface.training-command-panel {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #16212e;
+}
+body[data-manager-area="team"] .training-command-head { border-color: rgba(195,213,231,.13); }
+body[data-manager-area="team"] :is(.training-opponent-brief,.training-assistant-signal,.training-load-brief,.training-command-status) {
+  border: 0;
+  border-bottom: 1px solid rgba(195,213,231,.13);
+  border-radius: 0;
+  background: transparent;
+}
+body[data-manager-area="team"] .training-command-status::before { height: 2px; width: 20px; }
+body[data-manager-area="team"] .training-command-status:hover { background: #202f40; }
+body[data-manager-area="team"] :is(.training-opponent-brief span,.training-assistant-signal > span,.training-load-brief > span,.training-command-next span,.training-command-status-label) {
+  font-weight: 550;
+  letter-spacing: .015em;
+  text-transform: none;
+  color: #b5c1cf;
+}
+body[data-manager-area="team"] :is(.training-opponent-brief strong,.training-assistant-signal strong,.training-load-brief strong,.training-command-status-value,.training-command-next strong) {
+  font-weight: 600;
+  line-height: 1.35;
+}
+body[data-manager-area="team"] .training-command-next {
+  border: 0;
+  border-top: 1px solid rgba(195,213,231,.13);
+  border-radius: 0;
+  background: transparent;
+}
+body[data-manager-area="team"] .training-command-action {
+  border: 1px solid #699b85;
+  border-radius: 6px;
+  background: #234b3e;
+  color: #fff;
+  font-weight: 600;
+}
+body[data-manager-area="team"] .training-command-action:hover { background: #2f5b4b; }
+body[data-manager-area="team"] .training-depth {
+  border: 0;
+  border-bottom: 1px solid rgba(195,213,231,.13);
+  border-radius: 0;
+  background: transparent;
+}
+body[data-manager-area="team"] .training-depth > summary { font-weight: 600; }

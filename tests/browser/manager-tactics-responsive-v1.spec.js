@@ -460,3 +460,83 @@ test("faseansvar er kompakt og viser bare tre oppgaver om gangen", async ({page}
   await expect(editor.locator("#phaseResponsibilityPhase")).toBeHidden();
   await expect(page.locator("#lineupSlots .player-chip")).toHaveCount(11);
 });
+
+
+test("spillbar bane viser valgt spiller og åpner den eksisterende spillerprofilen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const pitch = page.locator("#lineupSlots");
+  const chip = pitch.locator('.player-chip[data-player-id]:not([data-player-id=""]):not(.is-selected)').first();
+  await expect(chip).toBeVisible();
+  const name = await chip.getAttribute("data-player-name");
+  const slotId = await chip.getAttribute("data-slot-id");
+  const stableChip = pitch.locator(`.player-chip[data-slot-id="${slotId}"]`);
+  await stableChip.focus();
+  await stableChip.press("Enter");
+  await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveCount(1);
+  await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveAttribute("data-slot-id", slotId);
+  await expect(page.locator("#lineupSelectionTitle")).toHaveText(name);
+  const inspector = page.locator("#managerLineupSlotInspector");
+  await expect(inspector).toBeVisible();
+  await expect(inspector).toHaveAttribute("data-slot-id", slotId);
+  await expect(inspector.locator("#managerLineupSlotPlayer")).toContainText(name);
+  const profile = inspector.locator('[data-slot-action="profile"]');
+  await expect(profile).toBeVisible();
+  await expect(profile).toBeEnabled();
+  expect(await profile.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await profile.click();
+  await expect(inspector).toBeHidden();
+  await expect(page.locator("#managerPlayerProfileDialog")).toBeVisible();
+  await page.locator(".manager-player-profile-close").click();
+  await expect(page.locator("#managerPlayerProfileDialog")).toBeHidden();
+  await expect(pitch.locator(".player-chip")).toHaveCount(11);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("bredt taktikkrom lar spilleren velge flere plasser uten modal over banen", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 1024 });
+  const pitch = page.locator("#lineupSlots");
+  const inspector = page.locator("#managerLineupSlotInspector");
+  const chips = pitch.locator('.player-chip[data-player-id]:not([data-player-id=""])');
+  await expect(chips.first()).toBeVisible();
+  const ids = await chips.evaluateAll(nodes => nodes.slice(0, 2).map(node => node.dataset.slotId));
+  expect(ids).toHaveLength(2);
+  for (const id of ids) {
+    const chip = pitch.locator(`.player-chip[data-slot-id="${id}"]`);
+    await chip.click();
+    await expect(inspector).toBeVisible();
+    await expect(inspector).toHaveAttribute("data-presentation", "docked");
+    await expect(inspector).toHaveAttribute("role", "region");
+    await expect(inspector).not.toHaveAttribute("aria-modal", "true");
+    await expect(inspector).toHaveAttribute("data-slot-id", id);
+    await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveAttribute("data-slot-id", id);
+    await expect(page.locator(".fm-phase-panel")).toBeHidden();
+    await expect(inspector.locator(".lineup-slot-inspector-backdrop")).toBeHidden();
+    await expect(page.locator("#fmTacticsSquad")).toBeVisible();
+  }
+  await inspector.locator(".lineup-slot-inspector-close").click();
+  await expect(inspector).toBeHidden();
+  await expect(page.locator(".fm-phase-panel")).toBeVisible();
+  await expect(pitch.locator(".player-chip")).toHaveCount(11);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("rotasjon lukker bred inspektor og gjenbruker mobilens dialog", async ({ page }) => {
+  await page.setViewportSize({ width: 1194, height: 834 });
+  const pitch = page.locator("#lineupSlots");
+  const inspector = page.locator("#managerLineupSlotInspector");
+  const chip = pitch.locator('.player-chip[data-player-id]:not([data-player-id=""])').first();
+  const id = await chip.getAttribute("data-slot-id");
+  await chip.click();
+  await expect(inspector).toHaveAttribute("data-presentation", "docked");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(inspector).toBeHidden();
+  await expect(pitch.locator('.player-chip[aria-pressed="true"]')).toHaveAttribute("data-slot-id", id);
+  await pitch.locator(`.player-chip[data-slot-id="${id}"]`).click();
+  await expect(inspector).toBeVisible();
+  await expect(inspector).toHaveAttribute("role", "dialog");
+  await expect(inspector).toHaveAttribute("aria-modal", "true");
+  await expect(inspector).toHaveAttribute("data-presentation", "modal");
+  await inspector.locator(".lineup-slot-inspector-close").click();
+  await expect(inspector).toBeHidden();
+  await expect(pitch.locator(".player-chip")).toHaveCount(11);
+});

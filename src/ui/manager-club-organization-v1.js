@@ -376,6 +376,37 @@ function ensureSurface() {
   return surface;
 }
 
+// These icons describe the functional workspaces, not documented facilities.
+const ROOM_ICON_PATHS = Object.freeze({
+  coaches: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M22 21v-2a4 4 0 0 0-3-3.9", "M13 3.2a4 4 0 0 1 0 7.6", "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"],
+  "training-ground": ["M3 4h18v16H3z", "M12 4v16", "M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0", "M3 8h3v8H3m18-8h-3v8h3"],
+  medical: ["M3 5h18v14H3z", "M9 5V3h6v2", "M12 9v6m-3-3h6"],
+  analysis: ["M3 3v18h18", "M6 16l4-5 4 2 6-7", "M16 6h4v4"],
+  board: ["M3 10h18L12 3 3 10Z", "M5 10v8m5-8v8m4-8v8m5-8v8M3 21h18"],
+  administration: ["M6 3h12v18H6z", "M9 7h6M9 11h6M9 15h4"],
+  stadium: ["M3 7h18v10H3z", "M3 10h18m-9-3v10M1 5l2 2m20-2-2 2M1 19l2-2m20 2-2-2"],
+  development: ["M3 20h18M6 17v-4m6 4V9m6 8V5", "M5 10l6-5 5 1 5-4"],
+  academy: ["M2 8l10-5 10 5-10 5L2 8Z", "M6 10v6c4 3 8 3 12 0v-6", "M22 8v7"]
+});
+function roomIcon(id) {
+  const ns = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(ns, "svg");
+  icon.setAttribute("class", "club-room-icon");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("fill", "none");
+  icon.setAttribute("stroke", "currentColor");
+  icon.setAttribute("stroke-width", "1.35");
+  icon.setAttribute("stroke-linecap", "round");
+  icon.setAttribute("stroke-linejoin", "round");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  for (const d of ROOM_ICON_PATHS[id] || ROOM_ICON_PATHS.administration) {
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    icon.append(path);
+  }
+  return icon;
+}
 function roomRow(roomModel) {
   const button = node("button", "club-organization-room");
   button.type = "button";
@@ -383,7 +414,7 @@ function roomRow(roomModel) {
   button.setAttribute("aria-label", `${roomModel.label}: ${roomModel.summary}`);
   const copy = node("span", "club-organization-room-copy");
   copy.append(node("strong", "", roomModel.label), node("small", "", roomModel.summary));
-  button.append(node("span", "club-organization-room-group", roomModel.group), copy, node("span", "club-organization-room-arrow", "→"));
+  button.append(roomIcon(roomModel.id), copy, node("span", "club-organization-room-arrow", "→"));
   button.addEventListener("click", () => openRoom(roomModel.id, button));
   return button;
 }
@@ -400,10 +431,10 @@ function renderOrganization() {
   copy.append(
     node("p", "eyebrow", "Kontor · Klubben"),
     node("h2", "", model.clubName),
-    node("p", "club-organization-lede", model.ground !== "Ikke dokumentert" ? `${model.ground}${model.city ? ` · ${model.city}` : ""}` : "Utforsk menneskene, fagrommene og stedene som faktisk finnes i klubben.")
+    node("p", "club-organization-lede", model.ground !== "Ikke dokumentert" ? `${model.ground}${model.city ? ` · ${model.city}` : ""}` : "Klubbens avdelinger")
   );
   const rule = node("aside", "club-organization-rule");
-  rule.append(node("span", "", "Klubbregel"), node("strong", "", "Mennesker og rom før målere"), node("small", "", "Ingen fasilitetsnivåer, fiktive spillerkontrakter eller overgangsmarked på denne flaten."));
+  rule.append(node("span", "", "Neste kamp"), node("strong", "", model.rooms.find(entry => entry.id === "analysis")?.facts.find(fact => fact.label === "Neste motstander")?.value || "Ikke terminfestet"));
   head.append(copy, rule);
 
   const directory = node("div", "club-organization-directory");
