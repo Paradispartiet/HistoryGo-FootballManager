@@ -290,7 +290,7 @@ function poolSummary(player, clubId) {
     usageWarning: player.warningWhenMisused || "",
     clubRelation: affiliation?.relation || "played_for",
     clubStatus: status,
-    clubStatusLabel: CLUB_STATUS_LABEL[status] || "",
+    clubStatusLabel: affiliation?.relation === "contracted_to" ? "Kontraktstilknytning" : CLUB_STATUS_LABEL[status] || "",
   clubStatusSource: affiliation?.source || "utledet",
   simulationReady: isSimulationReadyPlayer(player)
   };

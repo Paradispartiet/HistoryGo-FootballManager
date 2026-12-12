@@ -80472,7 +80472,7 @@
       "clubAffiliations": [
         {
           "clubId": "brann",
-          "relation": "played_for",
+          "relation": "contracted_to",
           "status": "squad_profile",
           "source": "belagt"
         },
