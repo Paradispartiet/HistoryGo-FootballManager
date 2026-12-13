@@ -1,3 +1,4 @@
+import {validFatiguePolicy,initialFatigue,fatigueStep,fatigueMeters,fatigueSnapshot,applyFatigue} from "./football-matchday-local-fatigue.js";
 import {validPenaltyPolicy,prepareLocalPenalty} from "./football-matchday-local-penalty.js";
 import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-foul.js";
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
@@ -241,7 +242,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.throwPolicy!==undefined&&!validThrowPolicy(config))||
     (config.goalLinePolicy!==undefined&&!validGoalLinePolicy(config))||
     (config.foulPolicy!==undefined&&!validFoulPolicy(config))||
-    (config.penaltyPolicy!==undefined&&!validPenaltyPolicy(config)))return null;
+    (config.penaltyPolicy!==undefined&&!validPenaltyPolicy(config))||
+    (config.fatiguePolicy!==undefined&&!validFatiguePolicy(config)))return null;
   const resumable=config.continuationPolicy==="resumable_live_play_v1";
   const key=resumable?continuityKey(config,xi,initial,end,context):null;
   if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
@@ -249,6 +251,9 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   if(!Number.isInteger(budget)||budget<1||budget>120)return null;
   const saved=context.checkpoint?readCheckpoint(key,context.checkpoint,config,initial,end):null;
   if(context.checkpoint&&!saved)return null;
+  const baseConfig=config;
+  let fatigue=saved?.fatigue??initialFatigue(config);
+  if(fatigue)config=applyFatigue(baseConfig,fatigue);
   let state=saved?.state??{...initial};
   const previousSnapshot=saved?{pos:id=>{const p=saved.positions.find(p=>p.id===id);return p?{x:p.x,y:p.y}:null;}}:null;
   let loss=saved?.loss??null,lastControlledSide=saved?.lastControlledSide??initial.control;
@@ -258,7 +263,19 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   const multi=config.shotLedgerPolicy==="ordered_local_shots_v1";
   let stop="action_limit",finish=saved?.finish??null,steps=saved?.steps??0;
   const transitions=saved?.transitions??[];
+  let loadPositions=fatigue?fatigueSnapshot(config,space,state.seconds):null;
+  function pushAction(action,nextSpace){
+    if(fatigue){
+      const dt=action.after.seconds-action.before.seconds;
+      const positions=fatigueSnapshot(config,nextSpace,action.after.seconds);
+      action.fatigueMeters=fatigueMeters(config,loadPositions,positions,dt);
+      fatigue=fatigueStep(fatigue,action.fatigueMeters,dt);
+      loadPositions=positions;
+    }
+    actions.push(action);
+  }
   function replan(){
+    if(fatigue)config=applyFatigue(baseConfig,fatigue);
     if(["for","against"].includes(state.control)&&state.control!==lastControlledSide){
       loss={seconds:state.seconds,winner:state.control};lastControlledSide=state.control;
     }
@@ -281,17 +298,17 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       state=response?{control:response.control==="controlled"?defending:"loose",
         playerId:response.control==="controlled"?response.keeperId:null,seconds:finish.resolvedSeconds}:
         {control:block?"loose":"unknown",playerId:null,seconds:finish.resolvedSeconds};
-      actions.push({kind:"finish",before,after:{...state},result:finish.status,geometry:finish.evidence.geometry,
+      pushAction({kind:"finish",before,after:{...state},result:finish.status,geometry:finish.evidence.geometry,
         ...(multi?{localShotOrdinal:ordinal}:{}),
-        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}},response?{pos:(id,t)=>id===response.keeperId?response.keeperPosition:space.pos(id,t)}:space);
       if(!response&&!block){
         if(finish.status==="goal"&&validGoalRestart(config)){
           const restarted=resolveGoalKickoff(config,space,state,finish,end);
           if(!restarted){stop="goal_restart_unavailable";return false;}
           const beforeKick={...state};
           state=restarted.terminal;space=restarted.space;
-          actions.push({kind:"restart",before:beforeKick,after:{...state},result:"kickoff_received",
-            sourceShotOrdinal:ordinal,geometry:restarted.geometry});
+          pushAction({kind:"restart",before:beforeKick,after:{...state},result:"kickoff_received",
+            sourceShotOrdinal:ordinal,geometry:restarted.geometry},space);
           loss=null;lastControlledSide=state.control;
           const next=replan();
           if(!next){stop="invalid_reactive_state";return false;}
@@ -311,8 +328,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         const race=resolveLooseBallRace(config,xi,space,state,contactPoint,{x:0,y:0},end);
         if(!race){stop="unresolved_keeper_rebound";return false;}
         state=race.terminal;
-        actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),source:response?"keeper_parry":"shot_block"});
+        pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),source:response?"keeper_parry":"shot_block"},race.space);
         if(state.control==="loose"){stop=race.result;return false;}
         space=race.space;
       }
@@ -337,21 +354,21 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       const before={...state},move=executeLocalCarry(space,config,carry);
       const duel=move.contact&&validLocalDuel(config)?resolveLocalDefensiveDuel(space,config,move,before,end):null;
       state=duel?{...before,seconds:move.terminal.seconds}:move.terminal;
-      actions.push({kind:"carry",before,after:{...state},result:duel?"carry_under_pressure":move.result,
+      pushAction({kind:"carry",before,after:{...state},result:duel?"carry_under_pressure":move.result,
         geometry:{...carry,actualPoint:move.point,firstContact:move.contact},
-        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}},move.space);
       space=move.space;
       let loosePoint=move.point;
       if(duel){
         const duelBefore={...state},{space:duelSpace,terminal,result,...geometry}=duel;
         state=terminal;space=duelSpace;loosePoint=duel.point;
-        actions.push({kind:"defensive_duel",before:duelBefore,after:{...state},result,geometry});
+        pushAction({kind:"defensive_duel",before:duelBefore,after:{...state},result,geometry},space);
         if(duel.foul){
           if(duel.foul.kind==="penalty_awarded"){
             const penalty=shots.length<4?prepareLocalPenalty(config,xi,space,state,duel.foul,end):null;
             if(!penalty){stop="penalty_awarded";break;}
             const dead={...state};state=penalty.terminal;space=penalty.space;
-            actions.push({kind:"penalty_setup",before:dead,after:{...state},result:"penalty_ready",geometry:penalty.geometry});
+            pushAction({kind:"penalty_setup",before:dead,after:{...state},result:"penalty_ready",geometry:penalty.geometry},space);
             loss=null;lastControlledSide=state.control;
             if(!processShot(penalty.shot))break;
             continue;
@@ -359,7 +376,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
           const free=resolveHoldingRestart(config,xi,space,state,duel.foul,end);
           if(!free){stop="free_kick_awarded";break;}
           const dead={...state};state=free.terminal;space=free.space;
-          actions.push({kind:"free_kick",before:dead,after:{...state},result:"kick_received",geometry:free.geometry});
+          pushAction({kind:"free_kick",before:dead,after:{...state},result:"kick_received",geometry:free.geometry},space);
           loss=null;lastControlledSide=state.control;
         }
       }
@@ -367,8 +384,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,loosePoint,{x:0,y:0},end);
         if(!race){stop="unresolved_carry_contact";break;}
         state=race.terminal;
-        actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),source:duel?"defensive_duel":"carry_challenge"});
+        pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),source:duel?"defensive_duel":"carry_challenge"},race.space);
         if(state.control==="loose"){stop=race.result;break;}
         space=race.space;
       }
@@ -399,9 +416,9 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     }else{
       state={control:"loose",playerId:null,seconds:arrival};result="unresolved_receipt";ballPosition=geometry.target;
     }
-    actions.push({kind:"pass",route:chosen===a.forward?"forward":"support",before,after:{...state},
+    pushAction({kind:"pass",route:chosen===a.forward?"forward":"support",before,after:{...state},
       result,ballPosition,geometry,pressureSeconds:pressure,
-      movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
+      movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}},space);
     if(state.control==="loose"){
       if(config.looseBallPolicy!=="bounded_ground_roll_v1"){stop="unresolved_ball_contact";break;}
       const looseBefore={...state},velocity=hit?{x:0,y:0}:{x:geometry.target.x-geometry.start.x,y:geometry.target.y-geometry.start.y};
@@ -409,13 +426,13 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       const race=resolveLooseBallRace(config,xi,space,state,ballPosition,velocity,end,lastTouch);
       if(!race){stop="unresolved_ball_contact";break;}
       state=race.terminal;
-      actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-        ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.boundary?{boundary:race.boundary}:{})});
+      pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
+        ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.boundary?{boundary:race.boundary}:{})},race.space);
       if(state.control==="loose"){
         const thrown=race.boundary?(resolveShortThrow(config,xi,race,end)??resolveGoalLineRestart(config,xi,race,end)):null;
         if(!thrown){stop=race.result;break;}
         const beforeThrow={...state};state=thrown.terminal;space=thrown.space;
-        actions.push({kind:thrown.kind??"throw_in",before:beforeThrow,after:{...state},result:thrown.kind?"kick_received":"throw_received",geometry:thrown.geometry});
+        pushAction({kind:thrown.kind??"throw_in",before:beforeThrow,after:{...state},result:thrown.kind?"kick_received":"throw_received",geometry:thrown.geometry},space);
         loss=null;lastControlledSide=state.control;
       }else space=race.space;
     }
@@ -427,11 +444,11 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   let checkpoint=null;
   if(resumable&&stop==="action_limit"&&steps<120&&state.seconds<end&&["for","against"].includes(state.control)){
     const positions=config.players.map(p=>({id:p.id,...space.pos(p.id,state.seconds)}));
-    checkpoint=sealCheckpoint(key,{steps,state,positions,lastControlledSide,loss,actions,shots,finish,transitions});
+    checkpoint=sealCheckpoint(key,{steps,state,positions,lastControlledSide,loss,actions,shots,finish,transitions,...(fatigue?{fatigue}:{})});
     stop="checkpoint";
   }else if(resumable&&stop==="action_limit"&&steps>=120)stop="continuity_step_limit";
   return {actions,terminal:state,stop,...(finish?{finish}:{}) ,...(multi?{shots}:{}),...(validTransitionPolicy(config)?{transitions}:{}),
-    ...(resumable?{continuity:{steps,coveredSeconds:state.seconds-initial.seconds,checkpoint}}:{})};
+    ...(fatigue?{fatigue}:{}),...(resumable?{continuity:{steps,coveredSeconds:state.seconds-initial.seconds,checkpoint}}:{})};
 }
 // Consume only verified controlled-play checkpoints. A goal, miss or
 // unresolved ball is not a new kickoff.

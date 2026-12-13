@@ -1,3 +1,4 @@
+import {validateFatigueSummary} from "./football-matchday-local-fatigue.js";
 import { buildMatchClockSchedule } from "./football-match-clock-schedule.js";
 
 // Validate the complete manager-block snapshots persisted by the app.
@@ -57,7 +58,7 @@ export function validateFineClockSave(session) {
   return session.timeline.every((p,i)=>{
     if(!["for","against"].every(k=>Math.abs(p.sampledShotXg[k]-shotXg[i][k])<1e-9))return false;
     const ep=p.tacticalPhase?.evidence?.localBallEpisode,rows=localLogs[i];
-    if(![10,11,12,13,14,15,16,17,18,19,20,21].includes(ep?.policyVersion))return rows.length===0;
+    if(![10,11,12,13,14,15,16,17,18,19,20,21,22].includes(ep?.policyVersion))return rows.length===0;
     if(!specialist||!Array.isArray(ep.shots)||ep.shots.length>4||rows.length!==ep.shots.length||
       !Array.isArray(ep.actions)||ep.actions.filter(a=>a.kind==="finish").length!==rows.length)return false;
     if(ep.policyVersion>=15&&(!ep.continuity||ep.continuity.checkpoint!==null||
@@ -144,7 +145,7 @@ export function validateFineClockSave(session) {
             f.holdContact.seconds!==f.seconds||f.seconds!==a.after.seconds||f.seconds<a.before.seconds||
             a.after.control!=="unknown"||a.after.playerId!==null||f.ballContactBeforeHold!==false||f.randomDraws!==0)return false;
           const next=ep.actions[i+1];
-          if(f.kind==="penalty_awarded"?(next?(ep.policyVersion!==21||next.kind!=="penalty_setup"):ep.stop!=="penalty_awarded"):
+          if(f.kind==="penalty_awarded"?(next?(ep.policyVersion<21||next.kind!=="penalty_setup"):ep.stop!=="penalty_awarded"):
             (next?next.kind!=="free_kick":ep.stop!=="free_kick_awarded"))return false;
         }else if(a.kind==="free_kick"){
           const p=ep.actions[i-1],z=a.geometry;
@@ -157,7 +158,7 @@ export function validateFineClockSave(session) {
             !Array.isArray(z.clearance)||z.clearance.some(q=>!(q.margin>0)))return false;
         }else if(a.kind==="penalty_setup"){
           const prior=ep.actions[i-1],next=ep.actions[i+1],z=a.geometry,b=prior?.geometry?.foul;
-          if(ep.policyVersion!==21||prior?.result!=="holding_foul"||b?.kind!=="penalty_awarded"||
+          if(ep.policyVersion<21||prior?.result!=="holding_foul"||b?.kind!=="penalty_awarded"||
             z?.basis!=="nominal_law14_penalty_setup"||JSON.stringify(z.award)!==JSON.stringify(b)||
             a.before.control!=="unknown"||a.before.seconds!==b.seconds||a.after.control!==b.awardedSide||
             z.side!==b.awardedSide||z.kickerId!==b.victimId||a.after.playerId!==z.kickerId||
@@ -169,10 +170,11 @@ export function validateFineClockSave(session) {
             JSON.stringify(next.geometry.penaltyAward)!==JSON.stringify(b)||
             next.geometry.releaseSeconds!==z.releaseSeconds||next.geometry.quality!==.75)return false;
         }else if(a.kind==="finish"&&a.geometry?.penaltyAward){
-          if(ep.policyVersion!==21||ep.actions[i-1]?.kind!=="penalty_setup")return false;
+          if(ep.policyVersion<21||ep.actions[i-1]?.kind!=="penalty_setup")return false;
         }else if(f)return false;
       }
     }
+    if(ep.policyVersion===22&&!validateFatigueSummary(ep.fatigue,ep.actions,ep.initial?.seconds,ep.terminal?.seconds))return false;
     const source=p.tacticalPhase?.evidence?.penaltyShot||p.tacticalPhase?.evidence?.duelShot;
     const total={for:0,against:0};
     if(source){if(!["for","against"].includes(source.side)||!Number.isFinite(source.quality))return false;
