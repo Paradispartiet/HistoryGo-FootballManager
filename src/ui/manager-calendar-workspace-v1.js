@@ -516,7 +516,7 @@ function initials(value) {
 }
 
 function dispatchCommunicationRead(message) {
-  if (!message || message.isRead) return;
+  if (!message || message.isRead || message.archived) return;
   message.isRead = true;
   window.dispatchEvent(new CustomEvent("hgfm:club-communication-read", {
     detail: { messageId: message.id, threadId: message.threadId, source: message.source || null }
@@ -558,7 +558,7 @@ function renderMailMessage(body, message) {
   sender.append(identity, time);
 
   const heading = node("div", "manager-club-mail-heading");
-  const categoryLabel = { decision: "Beslutning kreves", advice: "Faglig råd", information: "Til informasjon" }[message.category] || "Til informasjon";
+  const categoryLabel = message.archived ? "Arkivert" : ({ decision: "Beslutning kreves", advice: "Faglig råd", information: "Til informasjon" }[message.category] || "Til informasjon");
   heading.append(node("small", "manager-club-mail-category", categoryLabel), node("h4", "", message.subject));
   article.append(sender, heading);
 
@@ -633,6 +633,15 @@ function renderMailMessage(body, message) {
     article.append(links);
   }
 
+  if (message.source?.kind === "event" || message.source?.kind === "static") {
+    const open = node("button", "manager-club-mail-action", "Åpne i innboksen");
+    open.type = "button";
+    open.addEventListener("click", () => {
+      closeInboxDrawer();
+      window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message", { detail: { messageId: message.id, source: message.source } }));
+    });
+    article.append(open);
+  }
   body.append(article);
 }
 

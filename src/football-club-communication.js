@@ -552,7 +552,7 @@ function existingSignalMessage(signal, context, readIds, index) {
   const dayIndex = Math.max(1, Math.min(currentDayIndex(context), Math.round(number(signal?.dayIndex, 2))));
   const selectedChoice = asArray(signal?.choices).find((choice) => choice?.selected);
   const body = asArray(signal?.body).length ? signal.body : [signal?.preview];
-  return stableMessage({
+  const message = stableMessage({
     id: text(signal?.id, `club-mail:w${week}:signal:${index + 1}`),
     threadId: text(signal?.threadId, text(signal?.id)),
     dayIndex,
@@ -583,6 +583,7 @@ function existingSignalMessage(signal, context, readIds, index) {
     source: signal?.source || null,
     readIds
   });
+  return { ...message, isRead: typeof signal?.isRead === "boolean" ? signal.isRead : message.isRead, archived: Boolean(signal?.archived), deliveredWeek: signal?.deliveredWeek || null };
 }
 
 export function createClubCommunicationTimeline(context = {}) {

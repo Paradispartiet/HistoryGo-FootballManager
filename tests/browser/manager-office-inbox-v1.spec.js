@@ -387,3 +387,16 @@ test("mobilflyt Kontor → Trening → Oppstilling → Kampdag uten bortgjemte h
     await expectNoHorizontalOverflow(page);
   }
 });
+
+
+test("Kalenderens eksakte meldings-ID åpner riktig korrespondanse i innboksen", async ({page}) => {
+  await openOffice(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message", {detail:{messageId:"fixture-mail-a",source:{kind:"event"}}})));
+  await expect(page.locator('[data-mail-folder="all"]')).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator('#inboxQueueList [data-mail-row-id="event:fixture-injury"]')).toHaveAttribute("aria-current","true");
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-a"]')).toContainText("Testspilleren har registrert skadefravær.");
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-b"]')).toContainText("Oppdatert fraværsstatus.");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message", {detail:{messageId:"fixture-mail-c",source:{kind:"event"}}})));
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-c"]')).toContainText("Tidligere korrespondanse.");
+  await expect(page.locator('#inboxThreadList .inbox-choice-button')).toHaveCount(0);
+});
