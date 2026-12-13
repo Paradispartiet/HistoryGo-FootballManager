@@ -19,7 +19,7 @@
 // app-state, ingen sideeffekter. Alle funksjoner er deterministiske: lik input
 // gir byte-identisk output. State muteres aldri — funksjonene returnerer ny.
 
-import { isInjured, describeCondition } from "./football-player-condition.js";
+import { isInjured, describeCondition, workloadReaction } from "./football-player-condition.js";
 
 const VERSION = "historygo-football-manager.inbox.v1";
 
@@ -315,10 +315,11 @@ export function buildSquadMedicalThread(context={}) {
     const injured=isInjured(c);
     const returning=!injured && num(c.returnWeeks)>0;
     const overloaded=!injured && num(c.load)>=70;
-    if(!injured&&!returning&&!overloaded)return null;
-    const level=injured?"injured":returning?"returning":"overloaded";
-    return {c,level,urgent:injured||num(c.load)>=90,
-      signature:JSON.stringify([c.playerId,level,injured?num(c.injury.weeksOut):returning?num(c.returnWeeks):num(c.load)>=90?2:1])};
+    const reaction=workloadReaction(c);
+    if(!injured&&!returning&&!overloaded&&!reaction.requestsRest)return null;
+    const level=injured?"injured":returning?"returning":overloaded?"overloaded":"rest-request";
+    return {c,level,reaction,urgent:injured||num(c.load)>=90,
+      signature:JSON.stringify([c.playerId,level,injured?num(c.injury.weeksOut):returning?num(c.returnWeeks):num(c.load)>=90?2:1,reaction.requestsRest])};
   }).filter(Boolean).sort((a,b)=>a.c.playerId.localeCompare(b.c.playerId));
   if(!cases.length)return null;
   const week=Math.max(1,Math.trunc(num(context.clubWeek,1)));
@@ -327,13 +328,14 @@ export function buildSquadMedicalThread(context={}) {
   const injured=cases.filter(x=>x.level==="injured").length;
   const returning=cases.filter(x=>x.level==="returning").length;
   const overloaded=cases.filter(x=>x.level==="overloaded").length;
-  const summary=[injured?injured+" ute med skade":null,returning?returning+" nylig tilbake":null,overloaded?overloaded+" med høy belastning":null].filter(Boolean).join(" · ");
+  const requests=cases.filter(x=>x.reaction.requestsRest).length;
+  const summary=[injured?injured+" ute med skade":null,returning?returning+" nylig tilbake":null,overloaded?overloaded+" med høy belastning":null,requests?requests+" ber om avlastning":null].filter(Boolean).join(" · ");
   return makeThread({
     id,type:"medical",priority:cases.some(x=>x.urgent)?"urgent":"high",
     title:"Medisinsk rapport – troppen",sender:"Medisinsk apparat",
     summary,createdAtLabel:"Uke "+week,
-    body:[...sorted.map(({c,level})=>(c.name||c.playerId)+": "+(level==="injured"?
-      "Ute i "+num(c.injury.weeksOut)+" uker. "+(c.injury.reason||"Skade")+".":describeCondition(c))),
+    body:[...sorted.map(({c,level,reaction})=>(c.name||c.playerId)+": "+(level==="injured"?
+      "Ute i "+num(c.injury.weeksOut)+" uker. "+(c.injury.reason||"Skade")+".":describeCondition(c))+(reaction.requestsRest?" Spilleren ber om avlastning.":"")),
       "Vurder individuell restitusjon, opptrening og rotasjon før neste kamp. Å lese rapporten endrer ikke belastningen."],
     tags:["Medisinsk","Spilleroppfølging"],sourceSignals:["physical"],
     linkedAction:{kind:"rest",label:"Åpne trening"},choices:[]
