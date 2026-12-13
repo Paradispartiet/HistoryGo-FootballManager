@@ -385,6 +385,29 @@ check("ukjent oppgjør bryter spilletidsrekken", selectEvents(integrateInboxThre
 const noSnapshot = integrateInboxThreads(createInboxState(), { matchdayResult: { matchId: "legacy-selection", outcome: "win", goals: [goal, goal, goal] } });
 check("gammel kamp uten utvalgssnapshot gir ingen prestasjonsmail", selectEvents(noSnapshot).length === 0);
 
+// Optional individual planning replies record a real decision without
+// altering selection, player morale or minutes. Only actual later games
+// may trigger follow-up, with dated evidence in the same player thread.
+const rolePlanContext=(id,overrides={},minutes=90,week=5)=>({...selectionMatch(id,overrides,minutes),season:1,week});
+const datedBench=integrateInboxThreads(fiveBench,rolePlanContext("dated-bench",{started:false},0));
+const datedWarning=selectEvents(datedBench).at(-1);
+check("spilletidsråd har to frivillige planvalg",datedWarning.choices.length===2&&datedWarning.priority==="low");
+const recordedPlan=applyInboxChoice(datedBench,datedWarning.id,"review_minutes",{decisionDate:{season:1,week:5,day:7}});
+check("individuelt planvalg gir ingen kunstig effekt",recordedPlan.offPitchEvent===null);
+const reloadedPlan=normalizeInboxState(JSON.parse(JSON.stringify(recordedPlan.inboxState)));
+check("individuelt planvalg lagres",reloadedPlan.threads.find(t=>t.id===datedWarning.id)?.resolvedChoiceId==="review_minutes");
+const planReturn=integrateInboxThreads(reloadedPlan,rolePlanContext("dated-return",{started:false},35,6));
+const planFollow=selectEvents(planReturn).at(-1);
+check("reell returmail følger opp samme spillers valg",planFollow.eventKind==="playing_return"&&planFollow.body.some(p=>p.includes("Vurder spilletid etter kampanalysen")));
+check("oppfølging refererer eksakt melding",planFollow.sourceSignals.includes("prior-decision:"+datedWarning.id));
+check("ingen antatt spillermisnøye eller kausalitet",planFollow.body.some(p=>p.includes("viser ikke hva spilleren tenker")));
+check("ny kamp uten spilletid gir ikke ekstra oppfølging",selectEvents(integrateInboxThreads(reloadedPlan,rolePlanContext("still-benched",{started:false},0,6))).length===1);
+check("samme kamp etter reload gir ikke ekstra mail",selectEvents(integrateInboxThreads(planReturn,rolePlanContext("dated-return",{started:false},35,6))).length===2);
+check("samme dato gir ikke antatt svarrekkefølge",!selectEvents(integrateInboxThreads(reloadedPlan,rolePlanContext("same-day-return",{started:false},35,5))).at(-1).sourceSignals.some(s=>s.startsWith("prior-decision:")));
+check("ingen oppfølgingsreferanse fra annen sesong",!selectEvents(integrateInboxThreads(reloadedPlan,{...rolePlanContext("season-return",{started:false},35,6),season:2})).at(-1).sourceSignals.some(s=>s.startsWith("prior-decision:")));
+check("valg kan ikke gjentas med nye effekter",applyInboxChoice(reloadedPlan,datedWarning.id,"retain_selection",{}).choice===null);
+check("ny rolle gir to planvalg",selectEvents(changedRole).at(-1).choices.length===2);
+
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
   week: played, phase: "review", boardSeason: { key: "test:season:1", status: "active",

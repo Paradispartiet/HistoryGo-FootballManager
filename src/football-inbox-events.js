@@ -268,6 +268,34 @@ function followupFamily(thread) {
 }
 // Attach only the actual earlier decision to a new, independently triggered
 // mail. A renewed warning does not prove the previous choice caused it.
+function playerRoleChoices(kind) {
+  if(kind==="unused_regular")return [
+    {id:"review_minutes",label:"Vurder spilletid etter kampanalysen",resultText:["Plan registrert: vurder ny spilletid ut fra form, rolle og kampbehov."]},
+    {id:"retain_selection",label:"Behold dagens sportslige prioritering",resultText:["Plan registrert: behold gjeldende prioritering, og vurder nye kampdata."]}
+  ];
+  if(kind==="role_changed")return [
+    {id:"review_new_role",label:"Evaluer den nye rollen",resultText:["Plan registrert: vurder den nye rollen ut fra faktiske kampobservasjoner."]},
+    {id:"compare_roles",label:"Sammenlign med tidligere rolle",resultText:["Plan registrert: sammenlign tidligere og ny rolle før et nytt valg."]}
+  ];
+  return [];
+}
+function withPlayerRoleFollowup(candidate,state) {
+  if(candidate.type!=="assistant"||!candidate.playerId||!candidate.conversationId||
+     !["playing_return","role_changed"].includes(candidate.eventKind))return candidate;
+  const date=normalizeMailDate({season:candidate.deliveredSeason,week:candidate.deliveredWeek,day:candidate.deliveredDay});
+  if(!date)return candidate;
+  const prior=state.threads.filter(t=>t.id!==candidate.id&&t.playerId===candidate.playerId&&
+    t.conversationId===candidate.conversationId&&t.type==="assistant"&&t.deliveredSeason===date.season&&
+    t.eventKind===(candidate.eventKind==="playing_return"?"unused_regular":"role_changed")&&
+    t.resolvedChoiceId&&mailDateBefore(t.resolvedAt,date))
+    .sort((a,b)=>b.resolvedAt.week-a.resolvedAt.week||b.resolvedAt.day-a.resolvedAt.day);
+  const latest=prior[0];
+  if(!latest||prior.some((t,i)=>i>0&&t.resolvedAt.week===latest.resolvedAt.week&&t.resolvedAt.day===latest.resolvedAt.day))return candidate;
+  const choice=latest.choices.find(c=>c.id===latest.resolvedChoiceId&&playerRoleChoices(latest.eventKind).some(p=>p.id===c.id));
+  if(!choice)return candidate;
+  return {...candidate,body:[...candidate.body,"Tidligere valgte du: "+choice.label+". Den nye kampobservasjonen gir grunnlag for å vurdere planen på nytt; den viser ikke hva spilleren tenker om den."],
+    sourceSignals:uniqueStrings([...candidate.sourceSignals,"prior-decision:"+latest.id])};
+}
 function withDecisionFollowup(candidate,state) {
   const family=followupFamily(candidate);
   const date=normalizeMailDate({season:candidate.deliveredSeason,week:candidate.deliveredWeek,day:candidate.deliveredDay});
@@ -1127,6 +1155,7 @@ function observeSelectionMail(state, context) {
         eventKind: kind, type, priority, title: subject, summary, body,
         sender: "Assistenttrener",
         tags: ["Kampoppfølging"], sourceSignals: ["matchday", kind],
+        choices: playerRoleChoices(kind),
         linkedAction: { kind: "match_plan", id: null, label: "Vurder oppstilling og kampanalyse" }
       }));
     }
@@ -1754,7 +1783,7 @@ export function integrateInboxThreads(inboxState, context) {
   }
 
   fresh.push(...playerMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
-  fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
+  fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(candidate=>withPlayerRoleFollowup(stamp(candidate),state)));
   fresh.push(...recruitmentMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
   const boardMail = buildBoardSeasonMail(state, context);
   fresh.push(...boardMail.map(stamp));
