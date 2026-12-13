@@ -254,6 +254,69 @@ function normalizeLinkedAction(action) {
   };
 }
 
+// Follow-up is based on observed changes, not assumed causal effects.
+const FOLLOWUP_FAMILIES = {
+  medical: { keys:["fatigue","wear","injuryRisk"], section:"team", watch:52, critical:70, delay:2, label:"belastningsbildet" },
+  board: { keys:["boardPressure","expectationPressure"], section:"team", watch:58, critical:72, delay:4, label:"presset rundt klubben" },
+  media: { keys:["mediaPressure"], section:"team", watch:54, critical:64, delay:4, label:"medietrykket" },
+  squad: { keys:["morale","cohesion"], section:"team", watch:60, critical:68, delay:4, invert:true, label:"stemningen i spillergruppen" }
+};
+function observeFollowup(type, context) {
+  const config=FOLLOWUP_FAMILIES[type];
+  const section=context?.offPitchState?.[config?.section];
+  if(!config || !section || !config.keys.every(k=>Number.isFinite(section[k])&&section[k]>=0&&section[k]<=100))return null;
+  const score=Math.max(...config.keys.map(k=>config.invert?100-section[k]:section[k]));
+  return {score,band:score>=config.critical?2:score>=config.watch?1:0};
+}
+function normalizeDecisionMemory(value) {
+  if(!isObject(value)||!Object.hasOwn(FOLLOWUP_FAMILIES,value.family)||!Number.isSafeInteger(value.season)||value.season<1||
+     !Number.isSafeInteger(value.week)||value.week<1||!Number.isFinite(value.score)||value.score<0||value.score>100||
+     ![0,1,2].includes(value.band))return null;
+  return {family:value.family,season:value.season,week:value.week,score:value.score,band:value.band};
+}
+function captureDecisionMemory(thread, context) {
+  // Only the explicitly scoped team-level decisions get follow-ups.
+  if(!Object.hasOwn(FOLLOWUP_FAMILIES,thread.type)||!thread.id.startsWith("inbox:"+thread.type+":")||
+    thread.playerId||!Number.isSafeInteger(context?.season)||!Number.isSafeInteger(context?.week))return null;
+  const observed=observeFollowup(thread.type,context);
+  return observed?normalizeDecisionMemory({family:thread.type,season:context.season,week:context.week,...observed}):null;
+}
+function createDecisionFollowup(state, context, fresh) {
+  if(context?.mailEconomy!==true||!Number.isSafeInteger(context.season)||!Number.isSafeInteger(context.week)||
+    context.phase!=="review")return null;
+  const {season,week}=context;
+  // One optional follow-up in a quiet review week; regular notices take precedence.
+  if(fresh.length||state.threads.some(t=>t.eventKind==="decision_followup"&&t.deliveredSeason===season&&t.deliveredWeek===week))return null;
+  const candidates=state.threads.filter(t=>t.decisionMemory?.season===season&&t.resolvedChoiceId)
+    .sort((a,b)=>b.decisionMemory.week-a.decisionMemory.week);
+  const families=new Set();
+  for(const t of candidates){
+    const m=t.decisionMemory,config=FOLLOWUP_FAMILIES[m.family];
+    if(families.has(m.family))continue;
+    families.add(m.family);
+    const elapsed=week-m.week;
+    if(elapsed<config.delay||elapsed>8)continue;
+    const id="inbox:followup:"+encodeURIComponent(t.id);
+    if(state.threads.some(other=>other.id===id))continue;
+    if(state.threads.some(other=>other.type===t.type&&other.choices.length&&["unread","read"].includes(other.status)))continue;
+    const current=observeFollowup(m.family,context);
+    if(!current||current.band===m.band||Math.abs(current.score-m.score)<8)continue;
+    const selected=t.choices.find(c=>c.id===t.resolvedChoiceId);
+    if(!selected)continue;
+    const improved=current.band<m.band;
+    const change=improved?"bedret seg":"forverret seg";
+    return makeThread({id,type:t.type,sender:t.sender,priority:"low",
+      conversationId:t.conversationId||t.id,eventKind:"decision_followup",
+      title:"Oppfølging: "+config.label,
+      summary:"Situasjonen har "+change+" siden forrige avklaring.",
+      body:["Du svarte tidligere: "+selected.label+".","Siden avklaringen i uke "+m.week+" har "+config.label+" "+change+".",
+        "Det er en observert endring, ikke bevis for at svaret alene forårsaket den. Vi følger utviklingen videre."],
+      sourceSignals:["decision_followup"],tags:["Oppfølging"],choices:[],
+      linkedAction:t.linkedAction});
+  }
+  return null;
+}
+
 // Normaliser én tråd til fast skjema. Tåler delvis/korrupt input.
 function normalizeThread(thread) {
   const t = isObject(thread) ? thread : {};
@@ -281,6 +344,7 @@ function normalizeThread(thread) {
     choices: asArray(t.choices).map(normalizeChoice),
     effectsPreview: strArray(t.effectsPreview),
     hiddenContextNote: isNonEmptyString(t.hiddenContextNote) ? t.hiddenContextNote : null,
+    decisionMemory: normalizeDecisionMemory(t.decisionMemory),
     resolvedChoiceId: isNonEmptyString(t.resolvedChoiceId) ? t.resolvedChoiceId : null
   };
 }
@@ -1734,6 +1798,8 @@ export function integrateInboxThreads(inboxState, context) {
   fresh.push(...publicMail.map(stamp));
   // Velg én ekstra rapport per runde fra styre, presse og analyse.
   if (!boardMail.length && !publicMail.length) fresh.push(...tacticalMail.fresh.map(stamp));
+  const followup=createDecisionFollowup(state,context,fresh);
+  if(followup)fresh.push(stamp(followup));
   return {
     ...state,
     threads: [...state.threads.map(t => delivery.superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
@@ -1778,7 +1844,7 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
     : null;
 
   const threads = state.threads.map((t) =>
-    t.id === thread.id ? { ...t, status: "resolved", resolvedChoiceId: choice.id } : t
+    t.id === thread.id ? { ...t, status: "resolved", resolvedChoiceId: choice.id, decisionMemory:captureDecisionMemory(thread,context) } : t
   );
 
   const readThreadIds = uniqueStrings([...state.readThreadIds, thread.id]);

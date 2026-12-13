@@ -16,7 +16,7 @@ const TYPES = {
 export function buildMailReportAttachments(message={}) {
   const trigger=message.trigger||{};
   const eventType=trigger.kind==="inbox_event" && trigger.type==="medical" ? ["medical","Medisinsk hendelsesrapport"] : null;
-  const type=TYPES[trigger.kind]||eventType;
+  const type=TYPES[trigger.kind]||eventType||(trigger.kind==="decision_followup"?["followup","Oppfølgingsrapport"]:null);
   if(!type || !clean(message.id))return [];
   const facts=list(message.facts).map(f=>({label:clean(f?.label),value:clean(f?.value)})).filter(f=>f.label&&f.value);
   const body=list(message.body).map(clean).filter(Boolean);

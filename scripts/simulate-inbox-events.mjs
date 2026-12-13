@@ -619,6 +619,34 @@ check("hele samtalen flyttes til arkiv når alle brev arkiveres",filterMailboxIn
 check("indeksen endrer ikke spillstate",JSON.stringify(mailboxFixture)===JSON.stringify(normalizeInboxState(mailboxFixture)));
 check("indeks over lang karriere beholder alle meldinger",buildMailboxIndex(normalizeInboxState({threads:Array.from({length:120},(_,i)=>({id:"history"+i,title:"Rapport "+i,deliveredWeek:i+1}))})).length===120);
 
+
+// === 21. Decision memory: observed changes, no repeated choice effects ===
+const memoryContext=(week,fatigue,wear,injuryRisk,season=1,phase="review")=>({season,week,phase,mailEconomy:true,
+  offPitchState:normalizeOffPitchState({team:{fatigue,wear,injuryRisk}})});
+const memoryStart=integrateInboxThreads(createInboxState(),memoryContext(2,80,74,70,1,"inbox"));
+const original=memoryStart.threads.find(t=>t.type==="medical"&&t.choices.length);
+const memoryResult=applyInboxChoice(memoryStart,original.id,original.choices[0].id,memoryContext(2,80,74,70));
+const remembered=memoryResult.inboxState;
+const savedMemory=normalizeInboxState(JSON.parse(JSON.stringify(remembered)));
+const followups=state=>state.threads.filter(t=>t.eventKind==="decision_followup");
+check("beslutning lagrer observasjon før effekten",savedMemory.threads.find(t=>t.id===original.id)?.decisionMemory?.score===80);
+check("samme beslutning kan ikke gjentas",applyInboxChoice(savedMemory,original.id,original.choices[0].id,memoryContext(2,80,74,70)).offPitchEvent===null);
+check("ingen oppfølging samme uke",followups(integrateInboxThreads(savedMemory,memoryContext(2,35,30,20))).length===0);
+check("ingen oppfølging ved uendret situasjon",followups(integrateInboxThreads(savedMemory,memoryContext(4,80,74,70))).length===0);
+check("ingen oppfølging før forsinkelse",followups(integrateInboxThreads(savedMemory,memoryContext(3,35,30,20))).length===0);
+check("ingen oppfølging i annen sesong",followups(integrateInboxThreads(savedMemory,memoryContext(4,35,30,20,2))).length===0);
+check("ingen oppfølging utenfor ukereview",followups(integrateInboxThreads(savedMemory,memoryContext(4,35,30,20,1,"training"))).length===0);
+const followed=integrateInboxThreads(savedMemory,memoryContext(4,35,30,20));
+const note=followups(followed)[0];
+check("faktisk bedring gir ett oppfølgingsbrev",followups(followed).length===1&&note.summary.includes("bedret"));
+check("oppfølging viser tidligere svar",note.body.some(p=>p.includes(original.choices[0].label)));
+check("oppfølging skiller observasjon fra årsak",note.body.some(p=>p.includes("ikke bevis")));
+check("oppfølgingsbrev har ingen nye svarvalg",note.choices.length===0);
+check("oppfølging grupperes med opprinnelig brev",note.conversationId===(original.conversationId||original.id));
+check("gjentatt evaluering gir ingen ny oppfølging",followups(integrateInboxThreads(followed,memoryContext(5,35,30,20))).length===1);
+check("oppfølging overlever lagring",followups(normalizeInboxState(JSON.parse(JSON.stringify(followed)))).length===1);
+check("ingen oppfølging fra en udatert eldre beslutning",followups(integrateInboxThreads(applyInboxChoice(memoryStart,original.id,original.choices[0].id,{}).inboxState,memoryContext(4,35,30,20))).length===0);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {

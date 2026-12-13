@@ -100,6 +100,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem("hgfm.teamMerits.v1", JSON.stringify({ inbox: { threads: [
       {id:"fixture-mail-a",conversationId:"fixture-injury",type:"medical",sender:"Fysioterapeuten",title:"Skade hos testspiller",body:["Testspilleren har registrert skadefravær."],deliveredWeek:1,deliveredDay:6,status:"read"},
       {id:"fixture-mail-b",conversationId:"fixture-injury",type:"medical",sender:"Fysioterapeuten",title:"Rehabilitering av testspiller",body:["Oppdatert fraværsstatus."],deliveredWeek:2,deliveredDay:1,status:"unread"},
+      {id:"fixture-followup",conversationId:"fixture-memory",type:"medical",eventKind:"decision_followup",sender:"Medisinsk apparat",title:"Oppfølging: belastningsbildet",body:["Du svarte tidligere: Lett belastningen.","Situasjonen har bedret seg.","Det er en observert endring, ikke bevis for årsak."],deliveredWeek:2,deliveredDay:7,status:"read"},
       {id:"fixture-mail-c",type:"admin",sender:"Klubbkontoret",title:"Arkivert prøvemelding",body:["Tidligere korrespondanse."],status:"archived",deliveredWeek:1,deliveredDay:2}
     ], archivedThreadIds:["fixture-mail-c"],readThreadIds:["fixture-mail-a"] } }));
   }, seededSeason());
@@ -428,4 +429,14 @@ test("Direkte åpning markerer bare den valgte hendelsesmailen som lest",async({
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:"fixture-mail-b",source:{kind:"event"}}})));
   await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-b"]')).toHaveAttribute("data-read","true");
   await expect(page.locator('#inboxQueueList [data-mail-row-id="event:fixture-injury"]')).toHaveAttribute("data-unread","false");
+});
+
+
+test("Oppfølgingsbrev viser tidligere beslutning uten nye svarvalg",async({page})=>{
+  await openOffice(page);
+  await page.locator("#inboxQueueList .fm-mail-row").filter({hasText:"Oppfølging: belastningsbildet"}).click();
+  const mail=page.locator('#inboxThreadList [data-message-id="fixture-followup"]');
+  await expect(mail).toContainText("Du svarte tidligere: Lett belastningen.");
+  await expect(mail.locator(".manager-club-mail-choice")).toHaveCount(0);
+  await expect(mail.locator('[data-report-type="followup"]')).toHaveCount(1);
 });
