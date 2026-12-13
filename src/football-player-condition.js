@@ -276,6 +276,39 @@ export function rollInjuries(conditions, { played, rng = Math.random } = {}) {
   return [...map.values()];
 }
 
+// Training does not add a second load charge: weekly recovery already accounts
+// for the chosen program. Only observed carried load and actual training intensity
+// determine this additional, deliberately bounded gameplay injury opportunity.
+export function trainingInjuryChanceFor(condition, intensity = 1) {
+  if (isInjured(condition)) return 0;
+  const effort = clamp((num(intensity, 1) - 1.15) / 0.45, 0, 1);
+  const threshold = num(condition?.returnWeeks) > 0 ? 55 : 70;
+  const over = clamp((num(condition?.load) - threshold) / (100 - threshold), 0, 1);
+  return 0.012 * effort * over * over;
+}
+
+export function applyTrainingInjuries(conditions, { week, playerIds = [], restedIds = [], intensity = 1, rng = Math.random } = {}) {
+  const map = toMap(conditions);
+  if (!Number.isInteger(week) || week < 1) return [...map.values()];
+  const eligible = new Set(asArray(playerIds));
+  const rested = new Set(asArray(restedIds));
+  map.forEach((condition) => {
+    if (!eligible.has(condition.playerId) || condition.lastTrainingInjuryWeek === week) return;
+    condition.lastTrainingInjuryWeek = week;
+    if (rested.has(condition.playerId)) return;
+    const chance = trainingInjuryChanceFor(condition, intensity);
+    if (chance <= 0 || rng() >= chance) return;
+    const relapse = num(condition.returnWeeks) > 0;
+    condition.injury = {
+      weeksOut: relapse ? 3 : num(condition.load) >= 90 ? 3 : 2,
+      kind: relapse ? "relapse" : "training-overload",
+      reason: relapse ? "Tilbakefall under hard trening" : "Overbelastning under hard treningsuke"
+    };
+    condition.returnWeeks = 0;
+  });
+  return [...map.values()];
+}
+
 // Hele etterkamp-steget i ett: belastning, form og skaderisiko, i den
 // rekkefølgen. Skaderisikoen leser belastningen kampen nettopp la på.
 export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng } = {}) {
@@ -368,7 +401,8 @@ export function applySummerBreak(conditions) {
     matchesPlayed: 0,
     minutesPlayed: 0,
     injury: null,
-    returnWeeks: 0
+    returnWeeks: 0,
+    lastTrainingInjuryWeek: null
   }));
 }
 
