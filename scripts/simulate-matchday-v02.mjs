@@ -2043,7 +2043,18 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         Math.hypot(p.target.x-q.target.x,p.target.y-q.target.y)>=fullCfg36.organization.spacing-1e-8)));
       assert.ok(rows42.filter(p=>p.slot==="screen_reorganization").every(p=>
         Math.hypot(p.from.x-p.target.x,p.from.y-p.target.y)<=fullCfg36.organization.spacing*3+1e-8));
-      console.log("V42 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      console.log("V42+ audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      const restart43=audit37.result.actions.find(a=>a.geometry?.selection?.basis==="nominal_legal_goal_kick_options");
+      assert.ok(restart43);
+      assert.equal(restart43.kind,"goal_kick");
+      assert.ok(restart43.geometry.selection.feasibleCount>0);
+      const line43=restart43.geometry.boundary.crossing.y;
+      assert.ok(restart43.geometry.assignments.filter(p=>p.side!==restart43.geometry.restartSide).every(p=>
+        Math.abs(p.target.x-fullCfg36.width/2)>20.16||Math.abs(p.target.y-line43)>16.5));
+      assert.ok(restart43.geometry.clearance.every(p=>p.margin>0));
+      assert.ok(restart43.geometry.assignments.every(p=>p.readySeconds<=restart43.geometry.releaseSeconds));
+      assert.ok(audit37.coveredSeconds>250.5023818563233);
+      console.log("V43 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
