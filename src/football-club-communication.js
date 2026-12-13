@@ -131,7 +131,6 @@ function stableMessage({
     trigger,
     priority: ["urgent", "high", "normal", "low"].includes(priority) ? priority : "normal",
     source,
-    category,
     isRead: readIds.has(text(id))
   };
 }
