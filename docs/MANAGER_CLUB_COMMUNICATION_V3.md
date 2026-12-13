@@ -186,3 +186,8 @@ Eksisterende sjeldne, kampbaserte assistentmeldinger om spilletid og faktisk rol
 ## FM 6.8 – direkte spillersamtaler, første pilot
 
 Tre eksisterende individuelle kamphendelser (langvarig mangel på spilletid, faktisk rolleendring og vesentlig retur) kan vise en tydelig merket simulert spillersamtale i samme melding. Spilleridentiteten kommer fra det registrerte kamputvalget. Den simulerte replikkvekslingen bruker eksisterende frivillige valg, er deterministisk og lesbar etter lagring, og gjør ingen påstander om den virkelige personen. Ingen nye automatiske meldinger, skjulte spilleffekter, kontraktsløfter eller automatisk endring av laguttak. Eldre meldinger uten lagret spilleridentitet forblir ordinære assistentrapporter.
+
+
+## FM 6.8.1 – samordnet spillerdialog
+
+Spilletids- og rollehendelser får et tredje frivillig planvalg med egen simulert replikk. Eksisterende svar-ID-er og daterte referanser bevares. En ubesvart plan arkiveres ved en ny, strengt senere dokumentert retur eller rolleendring i samme sesong og spillersamtale. Besvarte planer, udaterte meldinger og andre spilleres korrespondanse bevares. Arkiverte valg kan ikke brukes. Ingen nye spilleffekter eller meldingsutløsere. Den eldre parallelle PR #877 har ytterligere funksjoner som ikke inngår i denne pakken; den må ikke flettes ukritisk. Ti nye simuleringskontroller, CI avventes.

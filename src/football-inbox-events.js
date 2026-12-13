@@ -271,11 +271,13 @@ function followupFamily(thread) {
 const PLAYER_DIALOGUE = Object.freeze({
   unused_regular:{opening:"Kan vi snakke om hvordan du ser på rollen min i laget fremover?",responses:{
     review_minutes:"Takk for avklaringen. Vi kan ta en ny prat når du har vurdert kampanalysen.",
-    retain_selection:"Jeg har fått med meg planen. Vi kan ta opp rollen igjen når det er nye kampobservasjoner."
+    retain_selection:"Jeg har fått med meg planen. Vi kan ta opp rollen igjen når det er nye kampobservasjoner.",
+    clarify_squad_role:"Da kan vi avklare hvilke oppgaver jeg skal forberede meg på."
   }},
   role_changed:{opening:"Hva vil du at vi skal vurdere etter kampen i den nye rollen?",responses:{
     review_new_role:"Da bruker vi kampobservasjonene til å snakke om den nye rollen.",
-    compare_roles:"Da sammenligner vi oppgavene i de to rollene før neste avklaring."
+    compare_roles:"Da sammenligner vi oppgavene i de to rollene før neste avklaring.",
+    keep_options_open:"Da forbereder jeg meg på begge rollealternativene."
   }},
   playing_return:{opening:"Hvordan ønsker du å følge opp spilletiden etter denne kampen?",responses:{
     review_return:"Da vurderer vi kampminuttene og formen før neste avklaring.",
@@ -285,11 +287,13 @@ const PLAYER_DIALOGUE = Object.freeze({
 function playerRoleChoices(kind) {
   if(kind==="unused_regular")return [
     {id:"review_minutes",label:"Vurder spilletid etter kampanalysen",resultText:["Plan registrert: vurder ny spilletid ut fra form, rolle og kampbehov."]},
-    {id:"retain_selection",label:"Behold dagens sportslige prioritering",resultText:["Plan registrert: behold gjeldende prioritering, og vurder nye kampdata."]}
+    {id:"retain_selection",label:"Behold dagens sportslige prioritering",resultText:["Plan registrert: behold gjeldende prioritering, og vurder nye kampdata."]},
+    {id:"clarify_squad_role",label:"Avklar oppgavene i troppen",resultText:["Plan registrert: tydeliggjør arbeidsoppgaver uten å love spilletid."]}
   ];
   if(kind==="role_changed")return [
     {id:"review_new_role",label:"Evaluer den nye rollen",resultText:["Plan registrert: vurder den nye rollen ut fra faktiske kampobservasjoner."]},
-    {id:"compare_roles",label:"Sammenlign med tidligere rolle",resultText:["Plan registrert: sammenlign tidligere og ny rolle før et nytt valg."]}
+    {id:"compare_roles",label:"Sammenlign med tidligere rolle",resultText:["Plan registrert: sammenlign tidligere og ny rolle før et nytt valg."]},
+    {id:"keep_options_open",label:"Hold flere rollealternativer åpne",resultText:["Plan registrert: vurder flere roller uten å love en bestemt plass."]}
   ];
   if(kind==="playing_return")return [
     {id:"review_return",label:"Vurder videre spilletid",resultText:["Plan registrert: vurder minutter og form før neste kamp."]},
@@ -1823,10 +1827,19 @@ export function integrateInboxThreads(inboxState, context) {
   fresh.push(...publicMail.map(stamp));
   // Velg én ekstra rapport per runde fra styre, presse og analyse.
   if (!boardMail.length && !publicMail.length) fresh.push(...tacticalMail.fresh.map(stamp));
+  // Retire unanswered player plans only on a later dated observation in the same season and conversation.
+  const retired = state.threads.filter(t => t.type === "assistant" && t.playerId && t.conversationId &&
+    t.choices.length && !t.resolvedChoiceId && ["unread","read"].includes(t.status) &&
+    fresh.some(m => m.type === "assistant" && m.playerId === t.playerId && m.conversationId === t.conversationId &&
+      mailDateBefore(normalizeMailDate({season:t.deliveredSeason,week:t.deliveredWeek,day:t.deliveredDay}),
+        normalizeMailDate({season:m.deliveredSeason,week:m.deliveredWeek,day:m.deliveredDay})) &&
+      ((t.eventKind === "unused_regular" && m.eventKind === "playing_return") ||
+       (t.eventKind === "role_changed" && m.eventKind === "role_changed")))).map(t => t.id);
+  const superseded = uniqueStrings([...delivery.superseded, ...retired]);
   return {
     ...state,
-    threads: [...state.threads.map(t => delivery.superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
-    archivedThreadIds: uniqueStrings([...state.archivedThreadIds, ...delivery.superseded]),
+    threads: [...state.threads.map(t => superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
+    archivedThreadIds: uniqueStrings([...state.archivedThreadIds, ...superseded]),
     playerMailObservations: playerMail.observations,
     selectionMailObservations: selectionMail.observations,
     selectionMailMatchIds: selectionMail.matchIds,

@@ -392,7 +392,7 @@ check("gammel kamp uten utvalgssnapshot gir ingen prestasjonsmail", selectEvents
 const rolePlanContext=(id,overrides={},minutes=90,week=5)=>({...selectionMatch(id,overrides,minutes),season:1,week});
 const datedBench=integrateInboxThreads(fiveBench,rolePlanContext("dated-bench",{started:false},0));
 const datedWarning=selectEvents(datedBench).at(-1);
-check("spilletidsråd har to frivillige planvalg",datedWarning.choices.length===2&&datedWarning.priority==="low");
+check("spilletidsråd har tre frivillige planvalg",datedWarning.choices.length===3&&datedWarning.priority==="low");
 const recordedPlan=applyInboxChoice(datedBench,datedWarning.id,"review_minutes",{decisionDate:{season:1,week:5,day:7}});
 check("individuelt planvalg gir ingen kunstig effekt",recordedPlan.offPitchEvent===null);
 const reloadedPlan=normalizeInboxState(JSON.parse(JSON.stringify(recordedPlan.inboxState)));
@@ -407,7 +407,7 @@ check("samme kamp etter reload gir ikke ekstra mail",selectEvents(integrateInbox
 check("samme dato gir ikke antatt svarrekkefølge",!selectEvents(integrateInboxThreads(reloadedPlan,rolePlanContext("same-day-return",{started:false},35,5))).at(-1).sourceSignals.some(s=>s.startsWith("prior-decision:")));
 check("ingen oppfølgingsreferanse fra annen sesong",!selectEvents(integrateInboxThreads(reloadedPlan,{...rolePlanContext("season-return",{started:false},35,6),season:2})).at(-1).sourceSignals.some(s=>s.startsWith("prior-decision:")));
 check("valg kan ikke gjentas med nye effekter",applyInboxChoice(reloadedPlan,datedWarning.id,"retain_selection",{}).choice===null);
-check("ny rolle gir to planvalg",selectEvents(changedRole).at(-1).choices.length===2);
+check("ny rolle gir tre planvalg",selectEvents(changedRole).at(-1).choices.length===3);
 
 // Direct dialogue is explicitly fictional and confined to the existing
 // evidence-based player reports. It uses the same single-use reply path.
@@ -426,6 +426,27 @@ check("prestasjon får ikke vilkårlig direkte samtale",getPlayerDialogue(select
 check("ukjent spilleridentitet gir ingen direkte samtale",getPlayerDialogue({...datedWarning,playerName:null})===null);
 check("generelt stabsvarsel blir ikke spillerreplikk",getPlayerDialogue({...datedWarning,id:"inbox:medical:load:watch"})===null);
 check("avvist nytt svar endrer ikke samtalen",applyInboxChoice(returnAnswer.inboxState,planFollow.id,"retain_return_plan",{}).choice===null);
+
+// Consolidated dialogue: preserve choice IDs and retire only dated stale choices.
+const extraPlan=applyInboxChoice(datedBench,datedWarning.id,"clarify_squad_role",{decisionDate:{season:1,week:5,day:7}});
+check("tredje spilletidsvalg gir simulert svar uten spilleffekt",extraPlan.offPitchEvent===null&&getPlayerDialogue(extraPlan.inboxState.threads.find(t=>t.id===datedWarning.id))?.response.includes("oppgaver"));
+const roleExtra=applyInboxChoice(changedRole,selectEvents(changedRole).at(-1).id,"keep_options_open",{});
+check("tredje rollevalg gir eget svar uten spilleffekt",roleExtra.offPitchEvent===null&&getPlayerDialogue(roleExtra.inboxState.threads.find(t=>t.id===selectEvents(changedRole).at(-1).id))?.response.includes("rollealternativene"));
+const stalePlan=integrateInboxThreads(datedBench,rolePlanContext("stale-return",{started:false},35,6));
+check("ubesvart gammel plan arkiveres ved senere reell retur",stalePlan.threads.find(t=>t.id===datedWarning.id)?.status==="archived");
+check("arkivert plan kan ikke besvares",applyInboxChoice(stalePlan,datedWarning.id,"review_minutes",{}).choice===null);
+check("arkivering lagres etter reload",normalizeInboxState(JSON.parse(JSON.stringify(stalePlan))).archivedThreadIds.includes(datedWarning.id));
+check("besvart plan bevares ved retur",planReturn.threads.find(t=>t.id===datedWarning.id)?.status==="resolved");
+const sameDayStale=integrateInboxThreads(datedBench,rolePlanContext("same-day-stale",{started:false},35,5));
+check("samme dato arkiverer ikke på antatt tidsrekkefølge",sameDayStale.threads.find(t=>t.id===datedWarning.id)?.status!=="archived");
+const crossSeasonStale=integrateInboxThreads(datedBench,{...rolePlanContext("other-season-stale",{started:false},35,6),season:2});
+check("ny sesong arkiverer ikke gammel plan automatisk",crossSeasonStale.threads.find(t=>t.id===datedWarning.id)?.status!=="archived");
+const undatedStale=integrateInboxThreads(sixthBench,rolePlanContext("undated-stale",{started:false},35,6));
+check("udatert plan får ikke oppdiktet tidsrekkefølge",undatedStale.threads.find(t=>t.id===selectEvents(sixthBench)[0].id)?.status!=="archived");
+const otherPlayerPlan={...datedWarning,id:datedWarning.id+":other",playerId:"other"};
+const otherPlayerState=normalizeInboxState({...datedBench,threads:[...datedBench.threads,otherPlayerPlan]});
+const otherPlayerReturn=integrateInboxThreads(otherPlayerState,rolePlanContext("other-player-return",{started:false},35,6));
+check("retur arkiverer ikke en annen spillers plan",otherPlayerReturn.threads.find(t=>t.id===otherPlayerPlan.id)?.status!=="archived");
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
