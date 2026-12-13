@@ -1,0 +1,42 @@
+// V28: resumable controlled-play contract. Pauses only at completed
+// action boundaries. No inferred restart or fictitious elapsed play.
+// Checksum detects accidental corruption; it is not a security signature.
+const finite=Number.isFinite;
+const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
+const clone=x=>JSON.parse(JSON.stringify(x));
+export function continuityKey(config,xi,initial,end,context){
+ if(config?.continuationPolicy!=="resumable_live_play_v1"||
+   config.organizationPolicy!=="complementary_targets_v1"||
+   config.shotLedgerPolicy!=="ordered_local_shots_v1"||
+   !finite(initial?.seconds)||!finite(end)||end<=initial.seconds||end>5400||
+   typeof context.continuitySeed!=="string"||!context.continuitySeed||context.continuitySeed.length>256)return null;
+ return JSON.stringify([config,xi,initial,end,context.continuitySeed,context.planId??null,context.eventId??null,context.period??null]);
+}
+export function continuousShotRoll(key,ordinal){return hash(key+":shot:"+ordinal)/4294967296;}
+export function sealCheckpoint(key,data){
+ const payload=clone(data);return {version:1,key,checksum:hash(JSON.stringify(payload)),...payload};
+}
+export function readCheckpoint(key,checkpoint,config,initial,end){
+ if(!checkpoint||checkpoint.version!==1||checkpoint.key!==key)return null;
+ const {version,key:ignored,checksum,...c}=checkpoint;
+ if(hash(JSON.stringify(c))!==checksum||!Number.isInteger(c.steps)||c.steps<1||c.steps>=120||
+   !Array.isArray(c.actions)||!c.actions.length||c.actions.length>360||
+   !Array.isArray(c.shots)||c.shots.length>4||!Array.isArray(c.transitions)||
+   !["for","against"].includes(c.state?.control)||c.lastControlledSide!==c.state.control||
+   !finite(c.state.seconds)||c.state.seconds<=initial.seconds||c.state.seconds>=end||
+   !Array.isArray(c.positions)||c.positions.length!==config.players.length||
+   new Set(c.positions.map(p=>p.id)).size!==config.players.length||
+   !c.positions.every(p=>config.players.some(x=>x.id===p.id)&&finite(p.x)&&finite(p.y)&&p.x>=0&&p.x<=config.width&&p.y>=0&&p.y<=config.length)||
+   !config.players.some(p=>p.id===c.state.playerId&&p.side===c.state.control))return null;
+ let prior=initial;
+ for(const a of c.actions){
+   if(a.before?.seconds!==prior.seconds||a.before?.control!==prior.control||a.before?.playerId!==prior.playerId||
+     !finite(a.after?.seconds)||a.after.seconds<prior.seconds||a.after.seconds>end)return null;
+   prior=a.after;
+ }
+ if(prior.seconds!==c.state.seconds||prior.control!==c.state.control||prior.playerId!==c.state.playerId||
+   c.shots.length!==c.actions.filter(a=>a.kind==="finish").length||
+   c.shots.some((f,i)=>f.localShotOrdinal!==i+1||!f.evidence?.duelShot))return null;
+ if(c.loss&&(!finite(c.loss.seconds)||c.loss.seconds>c.state.seconds||c.loss.winner!==c.state.control))return null;
+ return clone(c);
+}

@@ -57,9 +57,12 @@ export function validateFineClockSave(session) {
   return session.timeline.every((p,i)=>{
     if(!["for","against"].every(k=>Math.abs(p.sampledShotXg[k]-shotXg[i][k])<1e-9))return false;
     const ep=p.tacticalPhase?.evidence?.localBallEpisode,rows=localLogs[i];
-    if(ep?.policyVersion!==10)return rows.length===0;
+    if(![10,11,12,13,14,15].includes(ep?.policyVersion))return rows.length===0;
     if(!specialist||!Array.isArray(ep.shots)||ep.shots.length>4||rows.length!==ep.shots.length||
       !Array.isArray(ep.actions)||ep.actions.filter(a=>a.kind==="finish").length!==rows.length)return false;
+    if(ep.policyVersion===15&&(!ep.continuity||ep.continuity.checkpoint!==null||
+      !Number.isInteger(ep.continuity.steps)||ep.continuity.steps<1||ep.continuity.steps>120||
+      ep.continuity.coveredSeconds!==ep.terminal.seconds-ep.initial.seconds))return false;
     const source=p.tacticalPhase?.evidence?.penaltyShot||p.tacticalPhase?.evidence?.duelShot;
     const total={for:0,against:0};
     if(source){if(!["for","against"].includes(source.side)||!Number.isFinite(source.quality))return false;

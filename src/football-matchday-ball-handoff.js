@@ -1,7 +1,7 @@
 import {currentScheduledMatchEvent} from "./football-match-clock-events.js";
 import {resolveFinishingActionPhase} from "./football-matchday-finishing-duel.js";
 import {resolveTimedLaneInformation} from "./football-matchday-tactical-possession.js";
-import {createLocalSpace,createReactiveLocalSpace,chooseReactivePassWindow,resolveReactiveExchange} from "./football-matchday-local-space.js";
+import {createLocalSpace,createReactiveLocalSpace,chooseReactivePassWindow,resolveReactiveExchange,resolveContinuousPlay} from "./football-matchday-local-space.js";
 
 // A five-minute bucket is an accounting interval, never a ball trajectory.
 // All local times below are seconds from ONE explicitly authored source
@@ -58,8 +58,8 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
   const scheduled=currentScheduledMatchEvent(session);
   if(!scheduled||scheduled.authoredPeriod!==source.evidence?.period||scheduled.event?.id!==source.evidence.eventId)return null;
   const c=scheduled.event.restartScenario||scheduled.event.finishingScenario,q=c?.openPlayEpisode,xi=session.lineupSnapshot;
-  const twoSided=[5,6,7,8,9,10].includes(q?.version),reactive=q?.version===4||twoSided,spatial=q?.version===3||reactive,policy=q?.version===2||spatial,windows=policy?q.decisionWindows:q?.actions;
-  if(![1,2,3,4,5,6,7,8,9,10].includes(q?.version)||q.basis!=="authored_scenario"||q.evidence!=="supported"||
+  const twoSided=[5,6,7,8,9,10,11,12,13,14,15].includes(q?.version),reactive=q?.version===4||twoSided,spatial=q?.version===3||reactive,policy=q?.version===2||spatial,windows=policy?q.decisionWindows:q?.actions;
+  if(![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].includes(q?.version)||q.basis!=="authored_scenario"||q.evidence!=="supported"||
     !time(q.endSeconds)||q.endSeconds===0||(!reactive&&(!Array.isArray(windows)||windows.length<1||windows.length>(policy?36:12)))||
     !Array.isArray(xi)||xi.length!==11||new Set(xi.map(p=>p?.playerId)).size!==11)return null;
   let state=seed(source,c,xi);
@@ -69,16 +69,22 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
     if(q.version>=7&&q.geometry?.shotPolicy!=="ground_shot_v1")return null;
     if(q.version>=8&&q.geometry?.organizationPolicy!=="complementary_targets_v1")return null;
     if(q.version>=9&&q.geometry?.keeperPolicy!=="reactive_ground_keeper_v1")return null;
-    if(q.version===10&&q.geometry?.shotLedgerPolicy!=="ordered_local_shots_v1")return null;
+    if(q.version>=10&&q.geometry?.shotLedgerPolicy!=="ordered_local_shots_v1")return null;
+    if(q.version>=11&&q.geometry?.carryPolicy!=="controlled_ground_carry_v1")return null;
+    if(q.version>=12&&q.geometry?.duelPolicy!=="pressure_and_ball_access_v1")return null;
+    if(q.version>=13&&q.geometry?.transitionPolicy!=="loss_reaction_v1")return null;
+    if(q.version>=14&&q.geometry?.capacityPolicy!=="individual_task_capacity_v1")return null;
+    if(q.version===15&&q.geometry?.continuationPolicy!=="resumable_live_play_v1")return null;
     const geometry={...q.geometry,...(q.version===5?{looseBallPolicy:undefined}:{}),
       ...(q.version<7?{shotPolicy:undefined}:{}),...(q.version<8?{organizationPolicy:undefined}:{}),
-      ...(q.version<9?{keeperPolicy:undefined}:{}),...(q.version<10?{shotLedgerPolicy:undefined}:{})};
-    const exchange=resolveReactiveExchange(geometry,xi,state,q.endSeconds,
-      {rng,planId:source.planId,eventId:scheduled.event.id,period:scheduled.authoredPeriod});
+      ...(q.version<9?{keeperPolicy:undefined}:{}),...(q.version<10?{shotLedgerPolicy:undefined}:{}),...(q.version<11?{carryPolicy:undefined}:{}),...(q.version<12?{duelPolicy:undefined}:{}),...(q.version<13?{transitionPolicy:undefined}:{}),...(q.version<14?{capacityPolicy:undefined}:{}),...(q.version<15?{continuationPolicy:undefined}:{})};
+    const exchange=(q.version===15?resolveContinuousPlay:resolveReactiveExchange)(geometry,xi,state,q.endSeconds,
+      {rng,planId:source.planId,eventId:scheduled.event.id,period:scheduled.authoredPeriod,
+        ...(q.version===15?{continuitySeed:JSON.stringify([session.id,scheduled.event.id,scheduled.authoredPeriod,session.timeline.length])}:{})});
     if(!exchange)return null;
     return {basis:"authored_local_episode_seconds_not_tracking",policyVersion:q.version,segment:session.timeline.length,
       sourceEventId:scheduled.event.id,initial:state,...exchange,finish:exchange.finish??null,
-      durationSeconds:exchange.terminal.seconds,randomDraws:q.version===10?
+      durationSeconds:exchange.terminal.seconds,randomDraws:q.version>=10?
         exchange.shots.reduce((sum,f)=>sum+f.evidence.randomDraws,0):exchange.finish?.evidence.randomDraws??0,nextBucketControl:"unknown"};
   }
   let space=reactive?createReactiveLocalSpace(q.geometry,xi,state.seconds,q.endSeconds,state.playerId):
