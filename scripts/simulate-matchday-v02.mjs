@@ -29,6 +29,9 @@ import { dirname, join } from "node:path";
 import { adaptHgFormations } from "../src/hg-football-formation-adapter.js";
 import {
   simulateMatchday,
+  applyConfirmedMatchInjuryWithdrawal,
+  resolveLateMatchOverload,
+  applyMatchdaySubstitution,
   createMatchReport,
   OPPONENT_PROFILES,
   pickOpponentProfile,
@@ -1598,5 +1601,82 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.ok(validateFineClockSave({...saved,liveMinute:20}));
   }finally{Math.random=old;}
   console.log("OK: local ball episode seconds, receipt, interception, regain, shot ownership and no cross-bucket possession");
+}
+// Confirmed injury injection at a revealed manager pause, not live RNG.
+{
+  const base=createMatchdaySession({teamFit:strongFit,formation:getFormationById("classic_442"),tactic,opponent});
+  const lineup=Array.from({length:11},(_,i)=>({playerId:"inj-"+i,name:"Player "+i,slotId:"inj-slot-"+i,position:i===0?"GK":"CM",onFrom:0,matchScore:70}));
+  const first=advanceMatchClock({...base,phase:"event_1",lineupSnapshot:lineup,benchSnapshot:[]});
+  const pause={...first,liveMinute:first.timeline.at(-1).range.to};
+  const injury={weeksOut:3,kind:"overload"};
+  const original=JSON.stringify(pause);
+  const withdrawn=applyConfirmedMatchInjuryWithdrawal(pause,{playerId:"inj-1",injury});
+  check("confirmed injury removes one outfield player",withdrawn.lineupSnapshot.length===10);
+  check("missing slot uses canonical penalty",withdrawn.strengthSnapshot.modifiers.missing===1&&withdrawn.strengthSnapshot.modifiers.incompletePenalty===11);
+  check("team strength drops once",withdrawn.strengthSnapshot.finalStrength===pause.strengthSnapshot.finalStrength-11);
+  check("already played timeline preserved",JSON.stringify(withdrawn.timeline)===JSON.stringify(pause.timeline));
+  check("injury withdrawal does not alter previous score",JSON.stringify(withdrawn.score)===JSON.stringify(pause.score));
+  check("injury appears in match log",withdrawn.minuteLog.at(-1).type==="injury");
+  check("original session is not mutated",JSON.stringify(pause)===original);
+  check("duplicate withdrawal rejected",applyConfirmedMatchInjuryWithdrawal(withdrawn,{playerId:"inj-1",injury})===withdrawn);
+  check("keeper injury deferred to explicit keeper handling",applyConfirmedMatchInjuryWithdrawal(pause,{playerId:"inj-0",injury})===pause);
+  const hidden={...pause,liveMinute:0};
+  check("unrevealed pause cannot withdraw player",applyConfirmedMatchInjuryWithdrawal(hidden,{playerId:"inj-1",injury})===hidden);
+  const normalNext=advanceMatchClock({...pause,phase:"event_2"});
+  const reducedNext=advanceMatchClock({...withdrawn,phase:"event_2"});
+  check("subsequent period has lower own xG in undertall",reducedNext.timeline.at(-1).expectedGoals.for<normalNext.timeline.at(-1).expectedGoals.for);
+  check("subsequent period has higher opponent xG in undertall",reducedNext.timeline.at(-1).expectedGoals.against>normalNext.timeline.at(-1).expectedGoals.against);
+  const report=finalizeMatchdaySession(reducedNext);
+  check("withdrawal survives into final report",report.injuryWithdrawals?.[0]?.playerId==="inj-1");
+  check("report keeps actual injury minute",report.playerStats.appearances.find(p=>p.playerId==="inj-1")?.minutes===pause.liveMinute);
+}
+// Automatic late-match overload: actual revealed pause, no bench, once only.
+{
+  const base=createMatchdaySession({teamFit:strongFit,formation:getFormationById("classic_442"),tactic,opponent});
+  const lineup=Array.from({length:11},(_,i)=>({playerId:"late-"+i,name:"Player "+i,slotId:"late-slot-"+i,position:i===0?"GK":"CM",onFrom:0,matchScore:70}));
+  let session={...base,lineupSnapshot:lineup,benchSnapshot:[]};
+  for(let i=1;i<=3;i++)session=advanceMatchClock({...session,phase:"event_"+i});
+  const pause={...session,liveMinute:session.timeline.at(-1).range.to};
+  const conditions=lineup.map(p=>({playerId:p.playerId,name:p.name,load:100,form:0,matchesPlayed:8,minutesPlayed:720,consecutiveFullMatches:8,injury:null}));
+  const before=JSON.stringify(pause);
+  const hit=resolveLateMatchOverload(pause,{conditions,rng:()=>0});
+  check("automatic injury reduces outfield lineup",hit.lineupSnapshot.length===10&&hit.injuryWithdrawals[0].playerId==="late-1");
+  check("keeper is excluded in pilot",hit.lineupSnapshot.some(p=>p.position==="GK"));
+  check("automatic injury preserves elapsed score",JSON.stringify(hit.score)===JSON.stringify(pause.score));
+  check("only one live withdrawal opportunity",resolveLateMatchOverload(hit,{conditions,rng:()=>0})===hit);
+  check("automatic injury does not mutate prior session",JSON.stringify(pause)===before);
+  const miss=resolveLateMatchOverload(pause,{conditions,rng:()=>0.99});
+  check("no-hit session retains exposure for eligible players",miss.liveInjuryExposure.length===10&&miss.lineupSnapshot.length===11);
+  check("reload of no-hit pause does not reroll",JSON.stringify(resolveLateMatchOverload(JSON.parse(JSON.stringify(miss)),{conditions,rng:()=>0}))===JSON.stringify(miss));
+  const hidden={...pause,liveMinute:0};
+  check("no hidden future injury before pause",resolveLateMatchOverload(hidden,{conditions,rng:()=>0})===hidden);
+  const bench={...pause,benchSnapshot:[{playerId:"bench-1"}]};
+  check("bench without valid slot fit does not trigger unresolvable injury",!resolveLateMatchOverload(bench,{conditions,rng:()=>0}).pendingMatchInjury);
+  const replacement={...pause,benchSnapshot:[{playerId:"bench-1",name:"Reserve",fitBySlot:{"late-slot-1":{matchScore:65}}}]};
+  const forced=resolveLateMatchOverload(replacement,{conditions,rng:()=>0});
+  check("injury with valid replacement requires manager action",forced.pendingMatchInjury?.playerId==="late-1");
+  check("clock stops until mandatory replacement",advanceMatchClock(forced)===forced);
+  check("finalization refuses unresolved injury",finalizeMatchdaySession(forced)===null);
+  check("forced injury survives reload",JSON.parse(JSON.stringify(forced)).pendingMatchInjury?.minute===pause.liveMinute);
+  check("reload cannot reroll pending injury",resolveLateMatchOverload(JSON.parse(JSON.stringify(forced)),{conditions,rng:()=>0.99}).pendingMatchInjury?.playerId==="late-1");
+  check("unrelated substitution cannot bypass injury",applyMatchdaySubstitution(forced,{outPlayerId:"late-2",inPlayerId:"bench-1",minute:pause.liveMinute})===forced);
+  check("wrong minute cannot bypass injury",applyMatchdaySubstitution(forced,{outPlayerId:"late-1",inPlayerId:"bench-1",minute:pause.liveMinute-1})===forced);
+  const replaced=applyMatchdaySubstitution(forced,{outPlayerId:"late-1",inPlayerId:"bench-1",minute:pause.liveMinute,gameState:"level"});
+  check("mandatory replacement clears pending injury",replaced.pendingMatchInjury===null);
+  check("replacement restores eleven active players",replaced.lineupSnapshot.length===11&&!replaced.lineupSnapshot.some(p=>p.playerId==="late-1"));
+  check("injury replacement consumes one normal substitution",replaced.substitutions.length===1);
+  check("replacement does not apply undertall penalty",replaced.strengthSnapshot.finalStrength===pause.strengthSnapshot.finalStrength);
+  check("injury ledger retains replacement and duration",replaced.injuryWithdrawals?.[0]?.replacementId==="bench-1"&&replaced.injuryWithdrawals[0].injury.weeksOut>0);
+  const replacedReport=finalizeMatchdaySession(advanceMatchClock(replaced));
+  check("forced substitution preserves injured player's minutes",replacedReport.playerStats.appearances.find(p=>p.playerId==="late-1")?.minutes===pause.liveMinute);
+  check("replacement gets remaining minutes",replacedReport.playerStats.appearances.find(p=>p.playerId==="bench-1")?.minutes===90-pause.liveMinute);
+  check("forced injury survives final report",replacedReport.injuryWithdrawals?.[0]?.replacementId==="bench-1");
+  const early={...pause,phase:"event_2"};
+  check("earlier decision pauses retain existing behavior",resolveLateMatchOverload(early,{conditions,rng:()=>0})===early);
+  const final=advanceMatchClock(hit);
+  const report=finalizeMatchdaySession(final);
+  check("automatic injury survives report",report.injuryWithdrawals?.[0]?.playerId==="late-1");
+  check("live risk ledger survives report",report.liveInjuryExposure?.length===1);
+  check("final report has real minutes for injury",report.playerStats.appearances.find(p=>p.playerId==="late-1")?.minutes===pause.liveMinute);
 }
 process.exit(failures === 0 ? 0 : 1);

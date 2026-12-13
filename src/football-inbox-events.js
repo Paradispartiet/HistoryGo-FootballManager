@@ -19,6 +19,8 @@
 // app-state, ingen sideeffekter. Alle funksjoner er deterministiske: lik input
 // gir byte-identisk output. State muteres aldri — funksjonene returnerer ny.
 
+import { isInjured, describeCondition, workloadReaction } from "./football-player-condition.js";
+
 const VERSION = "historygo-football-manager.inbox.v1";
 
 const HISTORY_LIMIT = 24; // hvor mange valg vi tar vare på i history.
@@ -300,6 +302,44 @@ export function createInboxThreadFromOffPitchSignal(signal, context) {
     default:
       return null;
   }
+}
+
+// Real squad condition, not an inference from global off-pitch fatigue.
+// One consolidated report per distinct actionable situation; no hidden stats.
+export function buildSquadMedicalThread(context={}) {
+  if(!Array.isArray(context.playerConditions) || !Array.isArray(context.activePlayerIds))return null;
+  const active=new Set(context.activePlayerIds);
+  const players=new Map();
+  for(const c of context.playerConditions)if(c?.playerId && active.has(c.playerId))players.set(c.playerId,c);
+  const cases=[...players.values()].map(c=>{
+    const injured=isInjured(c);
+    const returning=!injured && num(c.returnWeeks)>0;
+    const overloaded=!injured && num(c.load)>=70;
+    const reaction=workloadReaction(c);
+    if(!injured&&!returning&&!overloaded&&!reaction.requestsRest)return null;
+    const level=injured?"injured":returning?"returning":overloaded?"overloaded":"rest-request";
+    return {c,level,reaction,urgent:injured||num(c.load)>=90,
+      signature:JSON.stringify([c.playerId,level,injured?num(c.injury.weeksOut):returning?num(c.returnWeeks):num(c.load)>=90?2:1,reaction.requestsRest])};
+  }).filter(Boolean).sort((a,b)=>a.c.playerId.localeCompare(b.c.playerId));
+  if(!cases.length)return null;
+  const week=Math.max(1,Math.trunc(num(context.clubWeek,1)));
+  const id="inbox:medical:squad:"+week+":"+cases.map(c=>encodeURIComponent(c.signature)).join(";");
+  const sorted=[...cases].sort((a,b)=>Number(b.urgent)-Number(a.urgent)||Number(isInjured(b.c))-Number(isInjured(a.c))||num(b.c.load)-num(a.c.load)||a.c.playerId.localeCompare(b.c.playerId));
+  const injured=cases.filter(x=>x.level==="injured").length;
+  const returning=cases.filter(x=>x.level==="returning").length;
+  const overloaded=cases.filter(x=>x.level==="overloaded").length;
+  const requests=cases.filter(x=>x.reaction.requestsRest).length;
+  const summary=[injured?injured+" ute med skade":null,returning?returning+" nylig tilbake":null,overloaded?overloaded+" med høy belastning":null,requests?requests+" ber om avlastning":null].filter(Boolean).join(" · ");
+  return makeThread({
+    id,type:"medical",priority:cases.some(x=>x.urgent)?"urgent":"high",
+    title:"Medisinsk rapport – troppen",sender:"Medisinsk apparat",
+    summary,createdAtLabel:"Uke "+week,
+    body:[...sorted.map(({c,level,reaction})=>(c.name||c.playerId)+": "+(level==="injured"?
+      "Ute i "+num(c.injury.weeksOut)+" uker. "+(c.injury.reason||"Skade")+".":describeCondition(c))+(reaction.requestsRest?" Spilleren ber om avlastning.":"")),
+      "Vurder individuell restitusjon, opptrening og rotasjon før neste kamp. Å lese rapporten endrer ikke belastningen."],
+    tags:["Medisinsk","Spilleroppfølging"],sourceSignals:["physical"],
+    linkedAction:{kind:"rest",label:"Åpne trening"},choices:[]
+  });
 }
 
 function buildMedicalThread(op) {
@@ -844,6 +884,7 @@ export function createInboxThreads(context) {
   // Fast rekkefølge → determinisme. Kampdag først (ferskt etterspill), så de
   // kontekstuelle bekymringene, så de informative trådene.
   if (isObject(ctx.matchdayResult)) push(createInboxThreadFromMatchday(ctx.matchdayResult, ctx));
+  push(buildSquadMedicalThread(ctx));
   push(buildMedicalThread(op));
   push(buildBoardThread(op));
   push(buildMediaThread(op));
@@ -880,13 +921,20 @@ function computeContextHash(candidates) {
 // lest, løst eller arkivert). Arkiverte/leste/løste tråder bevares. Returnerer
 // ny, normalisert state. Deterministisk.
 export function integrateInboxThreads(inboxState, context) {
-  const state = normalizeInboxState(inboxState);
+  let state = normalizeInboxState(inboxState);
   const candidates = createInboxThreads({ ...context, existingInboxState: state });
+  // Old medical reports remain in history, not as stale actionable warnings.
+  if(Array.isArray(context?.playerConditions)&&Array.isArray(context?.activePlayerIds)){
+    const current=new Set(candidates.filter(t=>t.id.startsWith("inbox:medical:squad:")).map(t=>t.id));
+    const obsolete=state.threads.filter(t=>t.id.startsWith("inbox:medical:squad:")&&!current.has(t.id)).map(t=>t.id);
+    state=normalizeInboxState({...state,archivedThreadIds:uniqueStrings([...state.archivedThreadIds,...obsolete])});
+  }
   const contextHash = computeContextHash(candidates);
 
   const known = new Set([
     ...state.threads.map((t) => t.id),
     ...state.archivedThreadIds,
+    ...state.readThreadIds,
     ...state.resolvedThreadIds
   ]);
 

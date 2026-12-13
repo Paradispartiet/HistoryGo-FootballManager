@@ -435,6 +435,40 @@ function mergePlayed(session, evaluation, minute) {
   return [...played.values()];
 }
 
+// Foundation for a confirmed injury withdrawal when no replacement is possible.
+// NOT called by the live clock yet: depleted-team tactical profiles, goalkeeper
+// reassignment and abandonment below seven must be integrated before activation.
+export function applyUnreplacedInjuryWithdrawal(session, { playerId, minute, injury } = {}) {
+  if (!session || !Number.isInteger(minute) || minute <= 0 || minute >= 90 ||
+      !Number.isInteger(injury?.weeksOut) || injury.weeksOut < 1) return session;
+  const lineup = asArray(session.lineupSnapshot);
+  const player = lineup.find(entry => entry.playerId === playerId);
+  if (!player || lineup.length <= 7 || minute <= num(player.onFrom)) return session;
+  const available = availableSubstitutions(session);
+  if (available.remaining > 0 && available.bench.length > 0) return session;
+  const previous = asArray(session.injuryWithdrawals);
+  if (previous.some(entry => entry.playerId === playerId || entry.minute > minute)) return session;
+  const played = new Map(asArray(session.playedPlayers).map(entry => [entry.playerId, {...entry}]));
+  for (const entry of lineup) {
+    if (!played.has(entry.playerId)) played.set(entry.playerId, {
+      playerId: entry.playerId, name: entry.name, position: entry.position,
+      from: num(entry.onFrom), to: null
+    });
+  }
+  const outgoing = played.get(playerId);
+  if (!outgoing || outgoing.to != null || minute <= num(outgoing.from)) return session;
+  outgoing.to = minute;
+  return {
+    ...session,
+    lineupSnapshot: lineup.filter(entry => entry.playerId !== playerId),
+    playedPlayers: [...played.values()],
+    injuryWithdrawals: [...previous, {
+      playerId, name: player.name, slotId: player.slotId, minute,
+      injury: {...injury}
+    }]
+  };
+}
+
 // Hvem spilte kampen, og hvor lenge? Brukes av spillerstatistikken, så en
 // innbytter får kampen sin — og minuttene sine.
 export function playedPlayersFor(session, fullTime = 90) {

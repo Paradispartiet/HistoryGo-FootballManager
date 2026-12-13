@@ -47,6 +47,7 @@ import {
   finalizeMatchdaySession,
   getSessionEventIndex,
   advanceMatchClockBlock,
+  resolveLateMatchOverload,
   logMatchMoment,
   applyMatchPlanChange,
   applyMatchMarkingSystem,
@@ -106,6 +107,10 @@ import {
 } from "./football-player-stats.js";
 import {
   applyMatchToConditions,
+  applyTrainingInjuries,
+  liveLoadAdvice,
+  injuryHistorySummary,
+  workloadReaction,
   applyWeeklyRecovery,
   conditionFor,
   describeCondition,
@@ -4158,7 +4163,10 @@ function registerMatchInPlayerCondition(lastMatch) {
     played,
     goals: lastMatch.playerStats?.goals || [],
     outcome: lastMatch.outcome,
-    intensity: getMatchIntensityFactor()
+    intensity: getMatchIntensityFactor(),
+    liveExposure: lastMatch.liveInjuryExposure,
+    injuryWithdrawals: lastMatch.injuryWithdrawals,
+    activePlayerIds: getUnlockedPlayers().map(player=>player.id)
   });
   state.playerConditionMatchIds = [...(state.playerConditionMatchIds || []), matchId].slice(-60);
   savePlayerCondition();
@@ -4181,6 +4189,35 @@ function registerMatchInPlayerCondition(lastMatch) {
 //      feil som resten av skalafeilene i CLAUDE.md.
 //   2. ENKELTSPILLERNE følges opp — egen restitusjon legger seg OPPÅ lagets
 //      hvile, rolletrening bygger fortrolighet, opptrening korter ned skader.
+// Called only on completion of the actual training phase, before match prep.
+// The condition engine guards repeated application for the same player/week.
+function applyCompletedTrainingInjuries(week) {
+  if (!state.weeklyTrainingProgram?.programId && !state.weeklyTrainingFocus?.focusId) return;
+  const intensity = calculateWeeklyTrainingIntensity({
+    program: getSelectedTrainingProgramComposition(),
+    focusId: state.weeklyTrainingFocus?.focusId || null
+  });
+  const playerIds = getUnlockedPlayers().map((player) => player.id);
+  const restedIds = getIndividualAssignments().filter((assignment) => {
+    const track = state.individualTrainingCatalogue?.tracks?.find((item) => item.id === assignment.trackId);
+    return track && track.requires === "none" && track.loadDelta < 0;
+  }).map((assignment) => assignment.playerId);
+  const before = getPlayerCondition();
+  const priorInjuries = injuredPlayerIds(before);
+  state.playerCondition = applyTrainingInjuries(before, { week, playerIds, restedIds, intensity });
+  savePlayerCondition();
+  invalidateAvailability();
+  state.playerCondition.filter((entry) => isInjured(entry) && !priorInjuries.has(entry.playerId)).forEach((entry) => {
+    addClubWeekEvent({
+      id: `training-injury-${week}-${entry.playerId}`,
+      week,
+      phase: "training",
+      phaseLabel: "Trening",
+      message: `${entry.name || entry.playerId}: ${entry.injury.reason}. Ute ${entry.injury.weeksOut} uker.`
+    });
+  });
+}
+
 function applyWeeklyPlayerRecovery() {
   const trainingIntensity = calculateWeeklyTrainingIntensity({
     program: getSelectedTrainingProgramComposition(),
@@ -4636,7 +4673,7 @@ function saveChoiceRegister(register) {
 function tryAutomaticMatchdayChoice() {
   if (!isLeagueModeActive() || document.querySelector('[data-tab-section="kamp"]')?.hidden !== false) return;
   const session=state.matchday?.session, index=getSessionEventIndex(session);
-  if (!session || index===null || !session.timeline?.length ||
+  if (!session || session.pendingMatchInjury || index===null || !session.timeline?.length ||
       !Number.isFinite(session.liveMinute) || session.liveMinute<currentPeriodEndMinute(session)) return;
   // A plan-capable pause must remain visible until the manager advances it.
   // Reuse the saved event with one Continue click, without re-answering it.
@@ -4682,7 +4719,11 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   ensureMatchdayState();
   // `let`: motstanderens tilpasning gir en NY sesjon (motorene muterer ikke),
   // og resten av funksjonen må jobbe videre på den.
+  // Restored saves may already be at the pause. Reveal a newly resolved injury
+  // before accepting the manager's next decision, even in automatic mode.
+  if (resolveVisibleLateMatchInjury()) {renderApp();return;}
   let session = state.matchday.session;
+  if(session?.pendingMatchInjury)return;
   const eventIndex = getSessionEventIndex(session);
 
   if (session === null || eventIndex === null) {
@@ -11662,6 +11703,17 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   // Kampplanen kan byttes midt i kampen. Den står under grepene fordi den er
   // det større taktiske valget, ikke et alternativ til hendelsen foran deg.
   appendMatchPlanSwitcher(card, session, periodSeen);
+  if (periodSeen && session.injuryWithdrawals?.length) {
+    const injuries=document.createElement("aside");
+    injuries.className="matchday-decision-entry";
+    injuries.dataset.matchInjury="true";
+    appendMatchdaySubheading(injuries,"Skade under kamp");
+    for(const event of session.injuryWithdrawals) appendMatchdayMeta(injuries,
+      `${event.minute}′ ${event.name || event.playerId} må ut. Anslått fravær: ${event.injury.weeksOut} uker.`);
+    if(session.injuryWithdrawals.some(event=>!event.replacementId)) appendMatchdayMeta(injuries,`Laget spiller videre med ${session.lineupSnapshot.length} spillere.`);
+    card.append(injuries);
+  }
+  appendLiveLoadAdvice(card, session);
   appendMatchSubstitutions(card, session);
   appendMatchPressCounter(card, session, periodSeen);
 
@@ -11879,12 +11931,24 @@ function stopMatchLive() {
 }
 
 // Start avdekkingen av perioden som nettopp ble spilt.
+function resolveVisibleLateMatchInjury() {
+  const session=state.matchday?.session;
+  if (!session) return false;
+  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor()});
+  if (next===session) return false;
+  if (next.matchClockVersion===2 && !validateFineClockSave(next)) return false;
+  state.matchday.session=next;
+  saveMatchdayState();
+  return Boolean(next.pendingMatchInjury) || (next.injuryWithdrawals?.length||0)>(session.injuryWithdrawals?.length||0);
+}
+
 function startMatchLive() {
   stopMatchLive();
   const session = state.matchday?.session;
   if (!session || session.phase === "resolved") return;
   const target = currentPeriodEndMinute(session);
   if (Number(session.liveMinute) >= target) {
+    if (resolveVisibleLateMatchInjury()) {renderApp();return;}
     renderMatchLive();
     return;
   }
@@ -11898,6 +11962,7 @@ function startMatchLive() {
     if(live.matchClockVersion===2)persistFineClockPlayback();
     if (live.liveMinute >= end) {
       stopMatchLive();
+      resolveVisibleLateMatchInjury();
       saveMatchdayState();
       // Perioden er sett: nå skal beslutningen fram, så hele kortet tegnes på nytt.
       renderApp();
@@ -11923,6 +11988,7 @@ function skipMatchLive() {
   const session = state.matchday?.session;
   if (!session) return;
   session.liveMinute = currentPeriodEndMinute(session);
+  resolveVisibleLateMatchInjury();
   saveMatchdayState();
   renderApp();
 }
@@ -12701,7 +12767,68 @@ function savedSubstitutionSuggestions(session) {
     return action.mode==="automatic"?[{...context,action}]:[];
   });
 }
+function appendLiveLoadAdvice(card, session) {
+  // Only reveal the advisory when the current period has actually played.
+  const minute = Number(session.liveMinute);
+  if (!Number.isFinite(minute) || minute < currentPeriodEndMinute(session)) return;
+  const advice = liveLoadAdvice(getPlayerCondition(), {
+    lineup: session.lineupSnapshot,
+    minute,
+    intensity: getMatchIntensityFactor()
+  });
+  if (!advice.length) return;
+  const panel = document.createElement("aside");
+  panel.className = "matchday-decision-entry";
+  panel.dataset.liveLoadAdvice = "true";
+  panel.setAttribute("aria-label", "Medisinsk belastningsvarsel");
+  appendMatchdaySubheading(panel, "Medisinsk belastningsvarsel");
+  appendMatchdayMeta(panel, "Anslag med nåværende kampintensitet. Ingen skade er konstatert.");
+  const available = availableSubstitutions(session);
+  for (const entry of advice.slice(0, 3)) {
+    const row = document.createElement("p");
+    const label = document.createElement("strong");
+    label.textContent = entry.name + ": ";
+    row.append(label, document.createTextNode(
+      `${entry.minutes} min spilt · belastning ${entry.loadNow} → ${entry.loadAtFullTime} ved fulltid. ${entry.recentlyInjured ? "Nylig tilbake fra skade. " : ""}${entry.recommendation}.`
+    ));
+    panel.append(row);
+    if (entry.riskIfStays > entry.riskIfOff && available.remaining > 0 && available.bench.length > 0) {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "match-subs-player";
+      action.textContent = "Vurder innbytte for " + entry.name;
+      action.addEventListener("click", () => {
+        if (state.matchday?.session?.id !== session.id || state.matchday.session.phase !== session.phase) return;
+        state.matchSubOutId = entry.playerId;
+        state.matchSubsOpen = true;
+        renderApp();
+      });
+      panel.append(action);
+    }
+  }
+  card.append(panel);
+}
+
 function appendMatchSubstitutions(card, session) {
+  if(session.pendingMatchInjury){
+    const pending=session.pendingMatchInjury;
+    const panel=document.createElement("aside");
+    panel.className="matchday-decision-entry";
+    panel.dataset.forcedInjurySubstitution="true";
+    appendMatchdaySubheading(panel,"Påkrevd skadeinnbytte");
+    appendMatchdayMeta(panel,`${pending.minute}′ ${pending.name || pending.playerId} er skadet. Anslått fravær: ${pending.injury.weeksOut} uker. Velg erstatter før kampen fortsetter.`);
+    const ranked=rankSubstitutionsForSlot({session,outPlayerId:pending.playerId,minute:pending.minute,gameState:visibleMatchGameState(session).state});
+    for(const entry of ranked){
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="match-subs-player";
+      button.textContent=`${entry.inName} inn · passform ${entry.matchScoreAfter}`;
+      button.addEventListener("click",()=>makeSubstitution(pending.playerId,entry.inPlayerId));
+      panel.append(button);
+    }
+    card.append(panel);
+    return;
+  }
   const { bench, onPitch, remaining } = availableSubstitutions(session);
   if (!Array.isArray(onPitch) || onPitch.length === 0) return;
 
@@ -12850,7 +12977,8 @@ function makeSubstitution(outPlayerId, inPlayerId, {savedKey=null,matchId=null,p
   const available=availableSubstitutions(session);
   if(available.remaining<=0||!available.onPitch.some(p=>p.playerId===outPlayerId)||
     !available.bench.some(p=>p.playerId===inPlayerId))return;
-  const context=substitutionPreferenceContext(session,outPlayerId);
+  if(session.pendingMatchInjury && (savedKey || session.pendingMatchInjury.playerId!==outPlayerId))return;
+  const context=session.pendingMatchInjury?null:substitutionPreferenceContext(session,outPlayerId);
   if(savedKey){
     if(!context)return;
     const action=choiceDecision(currentChoiceRegister(),context.event,context.standing);
@@ -12876,7 +13004,7 @@ function makeSubstitution(outPlayerId, inPlayerId, {savedKey=null,matchId=null,p
 
 // Utfør planbyttet på den aktive kampsesjonen.
 function applyManagerPlanChoice(session,planId) {
-  if (!session || session.phase === "resolved") return session;
+  if (!session || session.pendingMatchInjury || session.phase === "resolved") return session;
   const plan = (Array.isArray(state.tactics) ? state.tactics : []).find((item) => item.id === planId);
   if (!plan) return session;
   // Compare exactly the same XI and roles under the old and proposed tactic.
@@ -13725,6 +13853,31 @@ function renderIndividualTraining() {
     status.className = "muted-text";
     status.textContent = describeCondition(condition);
     card.append(title, status);
+    const reaction=workloadReaction(condition);
+    if(reaction.trust<=55||reaction.trust>=85){
+      const message=document.createElement("p");
+      message.dataset.workloadReaction="true";
+      message.className="muted-text";
+      message.textContent=reaction.label+(reaction.requestsRest?". Spilleren ber om avlastning.":".");
+      card.append(message);
+    }
+    const history=injuryHistorySummary(condition);
+    if(history.total>0){
+      const details=document.createElement("details");
+      details.dataset.playerInjuryHistory="true";
+      const heading=document.createElement("summary");
+      heading.textContent=`Skadehistorikk i spillet: ${history.total} registrert · ${history.relapses} tilbakefall`;
+      details.append(heading);
+      const list=document.createElement("ul");
+      for(const injury of [...history.recent].reverse()){
+        const item=document.createElement("li");
+        const source=({"live-match":"Under kamp","post-match":"Etter kamp",training:"Trening"})[injury.source]||"Registrert skade";
+        item.textContent=`${source}: ${injury.reason || "Belastningsskade"} · opprinnelig anslått ${injury.weeksOut} uker`;
+        list.append(item);
+      }
+      details.append(list);
+      card.append(details);
+    }
 
     // Svake sider er ikke en dom over spilleren — de er svaret på «hvor koster
     // det noe å bruke ham?». Derfor står de synlig på kortet der du velger hva
@@ -15985,10 +16138,14 @@ function mapStaticInboxToCommunication(threadGroup) {
   };
 }
 
+function medicalInboxPriority(thread) {
+  return thread?.id?.startsWith("inbox:medical:squad:") && thread.status==="unread" ? 1 : 0;
+}
+
 function getClubCommunicationInboxSignals() {
   const priorityWeight = { urgent: 4, high: 3, medium: 2, low: 1 };
   const eventSignals = getActiveInboxEventThreads(getInboxState())
-    .sort((a, b) => (priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1))
+    .sort((a, b) => medicalInboxPriority(b)-medicalInboxPriority(a) || (priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1))
     .map(mapInboxEventToCommunication);
   const staticSignals = groupInboxMessagesByThread(getActiveInboxMessages())
     .sort((a, b) => getInboxThreadPriorityScore(b) - getInboxThreadPriorityScore(a))
@@ -16474,6 +16631,9 @@ function refreshInboxEvents(teamFit) {
     offPitchState,
     trainingPrograms,
     matchdayResult,
+    playerConditions: getPlayerCondition(),
+    activePlayerIds: getUnlockedPlayers().map(player=>player.id),
+    clubWeek: Number(state.clubWeekState?.week)||1,
     availability: getAvailability(),
     formation: getFormation(),
     tactic: getTactic(),
@@ -16731,7 +16891,7 @@ function renderInboxThreads() {
   const activeThreads = getActiveInboxThreads();
 
   const priorityWeight = { urgent: 4, critical: 4, high: 3, medium: 2, low: 1 };
-  const sortedEventActive = [...eventActive].sort((a, b) => ((priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1)));
+  const sortedEventActive = [...eventActive].sort((a, b) => medicalInboxPriority(b)-medicalInboxPriority(a) || ((priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1)));
   const sortedActiveThreads = [...activeThreads].sort((a, b) => getInboxThreadPriorityScore(b) - getInboxThreadPriorityScore(a));
   const allCandidates = [
     ...sortedEventActive.map((thread) => createInboxCandidate("event", thread)),
@@ -18964,6 +19124,9 @@ async function advanceClubWeekPhaseAction() {
   }
 
   let next = await advanceClubWeekPhaseFromBrowser(previous);
+  if (previous.phase === "training" && next.phase === "match_prep") {
+    applyCompletedTrainingInjuries(previous.week);
+  }
   if (next.week !== previous.week) {
     if (!state.firstTimePlaythrough?.completed && state.matchday?.lastMatch && !hasUnseenMatchReport()) {
       state.firstTimePlaythrough = { started: true, completed: true, currentStep: "completed" };
