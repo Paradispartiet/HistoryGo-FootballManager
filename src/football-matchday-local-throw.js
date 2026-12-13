@@ -68,7 +68,7 @@ function witnessBoundary(c,space,state,point,velocity,end,lastTouch,goalLine){
 export function resolveShortThrow(c,xi,race,end){
  const b=race?.boundary;
  if(!validThrowPolicy(c)||race.result!=="out_of_play"||race.terminal?.control!=="loose"||
-   b?.basis!=="whole_ball_touchline_clear_roll"||b.seconds!==race.terminal.seconds||!race.space)return null;
+   (b?.basis!=="whole_ball_touchline_clear_roll"&&!(c.fullMatchPolicy==="audited_half_prefix_v1"&&b?.basis==="whole_ball_touchline_clear_poke"))||b.seconds!==race.terminal.seconds||!race.space)return null;
  const ball=b.crossing,side=b.lastTouch.side==="for"?"against":"for",start=b.seconds;
  const target={x:ball.x===0?6:c.width-6,y:ball.y};
  const rows=c.players.map(p=>({id:p.id,side:p.side,keeper:p.isKeeper===true,from:race.space.pos(p.id,start)}));
@@ -103,7 +103,7 @@ export function resolveShortThrow(c,xi,race,end){
 export function resolveGoalLineRestart(c,xi,race,end){
  const b=race?.boundary;
  if(!validGoalLinePolicy(c)||race.result!=="out_of_play"||race.terminal?.control!=="loose"||
-   (b?.basis!=="whole_ball_goal_line_clear_roll"&&!(c.fullMatchPolicy==="audited_half_prefix_v1"&&b?.basis==="whole_ball_goal_line_clear_shot"))||b.seconds!==race.terminal.seconds||!race.space||
+   (b?.basis!=="whole_ball_goal_line_clear_roll"&&!(c.fullMatchPolicy==="audited_half_prefix_v1"&&["whole_ball_goal_line_clear_shot","whole_ball_goal_line_clear_poke"].includes(b?.basis)))||b.seconds!==race.terminal.seconds||!race.space||
    !sides.includes(b.lastTouch?.side)||!sides.includes(b.defendingSide))return null;
  const line=b.crossing.y,defending=line===0?"for":"against";
  if((line!==0&&line!==c.length)||defending!==b.defendingSide)return null;

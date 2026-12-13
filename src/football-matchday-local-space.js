@@ -355,9 +355,14 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         if(!race){stop="unresolved_keeper_rebound";return false;}
         state=race.terminal;
         pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.contestPoke?{contestPoke:race.contestPoke,priorContest:race.priorContest}:{}),source:response?"keeper_parry":"shot_block"},race.space);
-        if(state.control==="loose"){stop=race.result;return false;}
-        space=race.space;
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.contestPoke?{contestPoke:race.contestPoke,priorContest:race.priorContest}:{}),...(race.boundary?{boundary:race.boundary}:{}),source:response?"keeper_parry":"shot_block"},race.space);
+        if(state.control==="loose"){
+          const restarted=race.boundary?(resolveShortThrow(config,xi,race,end)??resolveGoalLineRestart(config,xi,race,end)):null;
+          if(!restarted){stop=race.result;return false;}
+          const dead={...state};state=restarted.terminal;space=restarted.space;
+          pushAction({kind:restarted.kind??"throw_in",before:dead,after:{...state},result:restarted.kind?"kick_received":"throw_received",geometry:restarted.geometry},space);
+          loss=null;lastControlledSide=state.control;
+        }else space=race.space;
       }
       if(state.seconds>=end){stop="episode_end";return false;}
       const next=replan();
@@ -428,9 +433,14 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         if(!race){stop="unresolved_carry_contact";break;}
         state=race.terminal;
         pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.contestPoke?{contestPoke:race.contestPoke,priorContest:race.priorContest}:{}),source:duel?"defensive_duel":"carry_challenge"},race.space);
-        if(state.control==="loose"){stop=race.result;break;}
-        space=race.space;
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.contestPoke?{contestPoke:race.contestPoke,priorContest:race.priorContest}:{}),...(race.boundary?{boundary:race.boundary}:{}),source:duel?"defensive_duel":"carry_challenge"},race.space);
+        if(state.control==="loose"){
+          const restarted=race.boundary?(resolveShortThrow(config,xi,race,end)??resolveGoalLineRestart(config,xi,race,end)):null;
+          if(!restarted){stop=race.result;break;}
+          const dead={...state};state=restarted.terminal;space=restarted.space;
+          pushAction({kind:restarted.kind??"throw_in",before:dead,after:{...state},result:restarted.kind?"kick_received":"throw_received",geometry:restarted.geometry},space);
+          loss=null;lastControlledSide=state.control;
+        }else space=race.space;
       }
       if(state.seconds>=end){stop="episode_end";break;}
       const next=replan();
@@ -599,6 +609,7 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   // unresolved rather than recursing indefinitely or forcing ownership.
   const poke=lastTouch?.disableContestPoke?null:resolveContestPoke(config,xi,race,end);
   if(!poke)return race;
+  if(poke.boundary)return {result:"out_of_play",terminal:poke.terminal,space:poke.space,ballPosition:poke.ballPosition,candidates:[],boundary:poke.boundary,contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
   const next=resolveLooseBallRace(config,xi,poke.space,poke.terminal,poke.ballPosition,{x:0,y:0},end,{disableContestPoke:true});
   if(!next)return race;
   return {...next,contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};

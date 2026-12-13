@@ -2054,7 +2054,18 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(restart43.geometry.clearance.every(p=>p.margin>0));
       assert.ok(restart43.geometry.assignments.every(p=>p.readySeconds<=restart43.geometry.releaseSeconds));
       assert.ok(audit37.coveredSeconds>250.5023818563233);
-      console.log("V43 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      console.log("V43+ audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      const edge44=audit37.result.actions.find(a=>a.contestPoke?.boundary);
+      assert.ok(edge44);
+      assert.equal(edge44.result,"out_of_play");
+      assert.equal(edge44.after.control,"loose");
+      assert.equal(edge44.boundary.lastTouch.id,edge44.contestPoke.actorId);
+      const axis44=edge44.boundary.basis.includes("goal_line")?"y":"x";
+      assert.ok(Math.abs(edge44.boundary.outside[axis44]-edge44.boundary.crossing[axis44])>.11);
+      assert.equal(edge44.boundary.seconds,edge44.after.seconds);
+      assert.ok(edge44.contestPoke.clearance.every(p=>p.margin>0));
+      assert.ok(audit37.coveredSeconds>1086.6485155777757);
+      console.log("V44 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
