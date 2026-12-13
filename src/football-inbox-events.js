@@ -19,6 +19,8 @@
 // app-state, ingen sideeffekter. Alle funksjoner er deterministiske: lik input
 // gir byte-identisk output. State muteres aldri — funksjonene returnerer ny.
 
+import { personalityDialogue } from "./football-player-personality.js";
+
 const VERSION = "historygo-football-manager.inbox.v1";
 
 const HISTORY_LIMIT = 24; // hvor mange valg vi tar vare på i history.
@@ -309,8 +311,10 @@ export function getPlayerDialogue(thread) {
   const script=PLAYER_DIALOGUE[thread.eventKind];
   if(!script)return null;
   const selected=thread.choices?.find(c=>c.id===thread.resolvedChoiceId);
-  return {playerId:thread.playerId,name:thread.playerName,opening:script.opening,
-    response:selected&&Object.hasOwn(script.responses,selected.id)?script.responses[selected.id]:null,
+  const voice=thread.personalityVersion===1?personalityDialogue(thread.playerId,thread.eventKind):null;
+  const response=selected&&Object.hasOwn(script.responses,selected.id)?script.responses[selected.id]:null;
+  return {playerId:thread.playerId,name:thread.playerName,opening:script.opening+(voice?" "+voice.opening:""),
+    response:response&&voice?response+" "+voice.response:response,
     simulated:true};
 }
 function withPlayerRoleFollowup(candidate,state) {
@@ -358,6 +362,7 @@ function normalizeThread(thread) {
     createdAtLabel: str(t.createdAtLabel, ""),
     playerId: str(t.playerId, "") || null,
     playerName: str(t.playerName, "") || null,
+    personalityVersion: t.personalityVersion === 1 ? 1 : null,
     conversationId: str(t.conversationId, "") || null,
     eventKind: str(t.eventKind, "") || null,
     milestoneIds: uniqueStrings(t.milestoneIds),
@@ -1186,7 +1191,7 @@ function observeSelectionMail(state, context) {
       const key = "inbox:selection:" + encodeURIComponent(id);
       fresh.push(makeThread({
         id: key + ":" + encodeURIComponent(matchId) + ":" + kind,
-        playerId: id, playerName: name, conversationId: key + ":" + (["unused_regular", "playing_return"].includes(kind) ? "minutes" : kind === "role_changed" ? "roles" : "performance"),
+        playerId: id, playerName: name, personalityVersion: Object.hasOwn(PLAYER_DIALOGUE,kind) ? 1 : null, conversationId: key + ":" + (["unused_regular", "playing_return"].includes(kind) ? "minutes" : kind === "role_changed" ? "roles" : "performance"),
         eventKind: kind, type, priority, title: subject, summary, body,
         sender: "Assistenttrener",
         tags: ["Kampoppfølging"], sourceSignals: ["matchday", kind],
