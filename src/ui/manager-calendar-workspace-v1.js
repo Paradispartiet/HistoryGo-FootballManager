@@ -1,3 +1,4 @@
+import { createClubMailReader } from "./manager-club-mail-reader.js";
 import {
   createManagerWeekCalendar,
   MANAGER_WEEK_PHASE_ORDER
@@ -40,6 +41,9 @@ const DAY_ABBR = Object.freeze(["MAN", "TIR", "ONS", "TOR", "FRE", "LØR", "SØN
 let renderFrame = 0;
 let selectedDayIndex = null;
 let selectedWeek = null;
+let historicalPeriod = null;
+let historicalCommunication = null;
+let historicalScope = null;
 let redirectQueued = false;
 let startupRouteApplied = false;
 let drawerState = null;
@@ -156,7 +160,10 @@ function requestCommunicationContext() {
 function buildCalendar() {
   const clubWeek = clubWeekState();
   const communicationContext = requestCommunicationContext();
-  communicationTimeline = createClubCommunicationTimeline({
+  historicalCommunication = communicationContext.historicalCommunication || null;
+  const scope = historicalCommunication?.scope || null;
+  if(scope !== historicalScope){historicalScope=scope;historicalPeriod=null;}
+  communicationTimeline = communicationContext.persistentTimeline || createClubCommunicationTimeline({
     ...communicationContext,
     week: Number(clubWeek?.week) || communicationContext.week || 1,
     clubWeekState: clubWeek,
@@ -306,6 +313,7 @@ function ensureSection() {
       <div class="manager-calendar-context" aria-label="Ukas kamp">
         <span>Neste kamp</span><strong id="managerCalendarMatch">Ingen terminfestet kamp</strong>
       </div>
+      <div class="manager-calendar-context"><label for="managerCalendarPeriod">Vis uke</label><select id="managerCalendarPeriod" aria-label="Vis uke og sesong"><option value="">Pågående uke</option></select></div>
       <ol id="managerCalendarDays" class="manager-calendar-days" role="tablist" aria-label="Mandag til søndag"></ol>
       <div class="manager-calendar-office-workspace">
       <section class="manager-calendar-workday" aria-labelledby="managerCalendarSelectedDay">
@@ -343,9 +351,12 @@ function ensureSection() {
   document.getElementById("app")?.append(section);
   section.querySelector("#managerCalendarOpenInbox")?.addEventListener("click", () => activateTarget("inbox"));
   section.querySelectorAll("[data-calendar-drawer-close]").forEach((button) => button.addEventListener("click", closeInboxDrawer));
+  section.querySelector("#managerCalendarPeriod")?.addEventListener("change",event=>{
+    historicalPeriod=event.target.value||null;selectedDayIndex=1;closeInboxDrawer();renderCalendar();
+  });
   section.querySelector("#managerCalendarAdvancePhase")?.addEventListener("click", () => {
     const model = lastCalendarModel;
-    if (!model || !["analysis", "inbox"].includes(model.phase)) return;
+    if (historicalPeriod || !model || !["analysis", "inbox"].includes(model.phase)) return;
     window.dispatchEvent(new CustomEvent("hgfm:calendar-advance-club-week", {
       detail: { week: model.week, phase: model.phase, source: "calendar" }
     }));
@@ -489,6 +500,7 @@ function renderTimeline(section, day) {
   if (!timeline) return;
 
   const fragment = document.createDocumentFragment();
+  if(!day.events.length){const empty=node("li","muted-text","Ingen registrerte meldinger denne dagen.");fragment.append(empty);}
   day.events.forEach((entry) => {
     const item = node("li", `manager-calendar-event${entry.attention ? " has-attention" : ""}`);
     const button = node("button", "manager-calendar-event-button");
@@ -558,17 +570,8 @@ function syncDayMailReadState(section) {
   syncText(section.querySelector("#managerCalendarDayMailCount"), `${unread} ulest · ${buttons.length} totalt`);
 }
 
-function initials(value) {
-  return String(value || "K")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase("nb-NO"))
-    .join("") || "K";
-}
-
 function dispatchCommunicationRead(message) {
-  if (!message || message.isRead) return;
+  if (!message || message.isRead || message.archived) return;
   message.isRead = true;
   window.dispatchEvent(new CustomEvent("hgfm:club-communication-read", {
     detail: { messageId: message.id, threadId: message.threadId, source: message.source || null }
@@ -588,105 +591,15 @@ function dispatchCommunicationChoice(message, choice) {
   setTimeout(renderCalendar, 0);
 }
 
-function renderMailMessage(body, message) {
-  body.textContent = "";
-  if (!message) {
-    const fallback = node("article", "manager-calendar-message-fallback");
-    fallback.append(node("strong", "", "Meldingen finnes ikke lenger"), node("p", "", "Kalenderen er oppdatert fra den aktive manageruka."));
-    body.append(fallback);
-    return;
-  }
+window.addEventListener("hgfm:club-mail-open-work",event=>{const route=event.detail;if(route?.target)activateTarget(route.target,route.focusId);});
 
-  const article = node("article", "manager-club-mail");
-  article.dataset.messageId = message.id;
-  article.dataset.priority = message.priority || "normal";
-  article.dataset.category = message.category || "info";
-
-  const sender = node("header", "manager-club-mail-sender");
-  sender.append(node("span", "manager-club-mail-avatar", initials(message.sender?.name)));
-  const identity = node("span", "manager-club-mail-identity");
-  identity.append(node("strong", "", message.sender?.name || "Klubbkontoret"), node("small", "", message.sender?.role || "Klubbkommunikasjon"));
-  const time = node("time", "manager-club-mail-time", message.time || "");
-  sender.append(identity, time);
-
-  const heading = node("div", "manager-club-mail-heading");
-  heading.append(node("h4", "", message.subject));
-  if (!message.body?.length) heading.append(node("p", "", message.preview));
-  heading.append(node("small", "manager-club-mail-category", ({ decision: "Beslutning", advice: "Råd · frivillig oppfølging", info: "Informasjon" })[article.dataset.category] || "Informasjon"));
-  article.append(sender, heading);
-
-  const copy = node("div", "manager-club-mail-copy");
-  (message.body || []).forEach((paragraph) => copy.append(node("p", "", paragraph)));
-  article.append(copy);
-
-  if (message.facts?.length) {
-    const facts = node("dl", "manager-club-mail-facts");
-    message.facts.forEach((fact) => {
-      const row = node("div", "manager-club-mail-fact");
-      row.append(node("dt", "", fact.label), node("dd", "", fact.value));
-      facts.append(row);
-    });
-    article.append(facts);
-  }
-
-  if (message.guidance && Object.values(message.guidance).some(Boolean)) {
-    const guidance = node("details", "manager-club-mail-guidance");
-    guidance.append(node("summary", "", "Faglig utdyping"));
-    [
-      ["Situasjonen", message.guidance.situation],
-      ["Hva det betyr", message.guidance.meaning],
-      ["Managerspørsmålet", message.guidance.question],
-      ["Se etter", message.guidance.watch]
-    ].filter(([, value]) => value).forEach(([label, value]) => {
-      const row = node("div", "manager-club-mail-guidance-row");
-      row.append(node("strong", "", label), node("p", "", value));
-      guidance.append(row);
-    });
-    article.append(guidance);
-  }
-
-  if (message.reply) {
-    const reply = node("section", "manager-club-mail-reply");
-    reply.append(node("small", "", "Ditt svar"), node("strong", "", message.reply.title), node("p", "", message.reply.body));
-    article.append(reply);
-  } else if (message.choices?.length) {
-    const choices = node("section", "manager-club-mail-choices");
-    choices.append(node("h5", "", message.category === "decision" ? "Ta stilling" : "Valgfri oppfølging"));
-    message.choices.forEach((choice) => {
-      const button = node("button", "manager-club-mail-choice");
-      button.type = "button";
-      button.dataset.choiceId = choice.id;
-      button.append(node("strong", "", choice.label));
-      if (choice.description) button.append(node("span", "", choice.description));
-      button.addEventListener("click", () => dispatchCommunicationChoice(message, choice));
-      choices.append(button);
-    });
-    article.append(choices);
-  }
-
-  const mailLinks = Array.isArray(message.links) && message.links.length
-    ? message.links
-    : message.action?.target ? [message.action] : [];
-  if (mailLinks.length) {
-    const links = node("nav", "manager-club-mail-links");
-    links.setAttribute("aria-label", "Arbeidslenker fra mailen");
-    links.append(node("h5", "", "Gå til arbeidet"));
-    mailLinks.forEach((route) => {
-      const link = node("a", "manager-club-mail-action", route.label || "Åpne arbeidsflaten");
-      link.href = `#${route.target}${route.focusId ? `/${route.focusId}` : ""}`;
-      link.dataset.target = route.target;
-      if (route.focusId) link.dataset.focusId = route.focusId;
-      link.addEventListener("click", (event) => {
-        event.preventDefault();
-        closeInboxDrawer();
-        activateTarget(route.target, route.focusId);
-      });
-      links.append(link);
-    });
-    article.append(links);
-  }
-
-  body.append(article);
+function renderMailMessage(body,message) {
+  body.replaceChildren(createClubMailReader(message,{
+    onChoice: dispatchCommunicationChoice,
+    onNavigate: route=>{closeInboxDrawer();activateTarget(route.target,route.focusId);},
+    onOpenInbox: mail=>{closeInboxDrawer();window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:mail.id,source:mail.source}}));},
+    onArchive: mail=>{window.dispatchEvent(new CustomEvent("hgfm:club-communication-archive",{detail:{messageId:mail.id,source:mail.source}}));setTimeout(renderCalendar,0);}
+  }));
 }
 
 function openInboxDrawer(entry, trigger) {
@@ -790,6 +703,7 @@ function renderCalendarFooter(model) {
   syncAttribute(primary, "aria-label", `Åpne managerkalenderen. ${model.summary}. ${title}. ${hint}`);
   if (primary.disabled) primary.disabled = false;
   primary.onclick = () => {
+    historicalPeriod=null;
     selectedDayIndex = model.currentDayIndex;
     activateCalendar();
   };
@@ -807,8 +721,23 @@ function renderCalendarFooter(model) {
 
 function renderCalendar() {
   const section = ensureSection();
-  const model = buildCalendar();
-  lastCalendarModel = model;
+  const liveModel = buildCalendar();
+  lastCalendarModel = liveModel;
+  const periods=(historicalCommunication?.weeks||[]).filter(p=>p.season < historicalCommunication.season || (p.season===historicalCommunication.season && p.week<liveModel.week));
+  const period=periods.find(p=>p.key===historicalPeriod);
+  if(!period)historicalPeriod=null;
+  const select=section.querySelector("#managerCalendarPeriod");
+  if(select){
+    const options=[["","Pågående uke"],...periods.map(p=>[p.key,`Sesong ${p.season} · Uke ${p.week}`])];
+    if(JSON.stringify([...select.options].map(o=>[o.value,o.textContent]))!==JSON.stringify(options))select.replaceChildren(...options.map(([value,label])=>{const o=node("option","",label);o.value=value;return o;}));
+    select.value=historicalPeriod||"";
+  }
+  let model=liveModel;
+  if(period){
+    communicationTimeline={messages:historicalCommunication.messages.filter(m=>m.season===period.season&&m.deliveredWeek===period.week).map(m=>({...m,choices:[]}))};
+    const historic=createManagerWeekCalendar({clubWeekState:{week:period.week,phase:"review"},communications:communicationTimeline.messages});
+    model={...historic,summary:`Sesong ${period.season} · Uke ${period.week}`,nextMatchLabel:"Historisk korrespondanse",days:historic.days.map(d=>({...d,isCurrent:false,status:"completed",title:"Korrespondanse",events:d.events.filter(e=>e.kind==="message")}))};
+  }
   if (selectedWeek !== model.week) {
     selectedWeek = model.week;
     selectedDayIndex = model.currentDayIndex;
@@ -821,7 +750,7 @@ function renderCalendar() {
   if (match) match.textContent = model.nextMatchLabel;
   const advance = section.querySelector("#managerCalendarAdvancePhase");
   if (advance) {
-    const canAdvanceManually = ["analysis", "inbox"].includes(model.phase);
+    const canAdvanceManually = !period && ["analysis", "inbox"].includes(model.phase);
     advance.hidden = !canAdvanceManually;
     if (canAdvanceManually) {
       advance.textContent = `Avslutt ${model.currentDay.day.toLocaleLowerCase("nb-NO")} · gå videre`;
@@ -835,7 +764,7 @@ function renderCalendar() {
   renderTimeline(section, selectedDay);
   renderDayMail(section, selectedDay);
   refreshOpenMail(section);
-  renderCalendarFooter(model);
+  renderCalendarFooter(liveModel);
 }
 
 function scheduleRender() {

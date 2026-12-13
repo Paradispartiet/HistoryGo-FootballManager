@@ -24,7 +24,7 @@ export function createClubMailReader(message, options = {}) {
   article.dataset.archived = String(Boolean(message.archived));
   article.dataset.messageId = message.id;
   article.dataset.priority = message.priority || "normal";
-  article.dataset.category = message.category || "information";
+  article.dataset.category = message.category || "info";
 
   const sender = node("header", "manager-club-mail-sender");
   sender.append(node("span", "manager-club-mail-avatar", initials(message.sender?.name)));
@@ -35,10 +35,11 @@ export function createClubMailReader(message, options = {}) {
   sender.append(identity, time);
 
   const heading = node("div", "manager-club-mail-heading");
-  const categoryLabel = message.archived ? "Arkivert" : ({ decision: "Beslutning kreves", advice: "Faglig råd", information: "Til informasjon" }[message.category] || "Til informasjon");
+  const categoryLabel = message.archived ? "Arkivert" : ({ decision: "Beslutning kreves", advice: "Råd · frivillig oppfølging", info: "Til informasjon" }[message.category] || "Til informasjon");
   const title = node(options.inbox ? "h3" : "h4", "", message.subject);
   if(options.inbox)title.tabIndex=-1;
   heading.append(node("small", "manager-club-mail-category", categoryLabel), title);
+  if(!message.body?.length && message.preview) heading.append(node("p","",message.preview));
   article.append(sender, heading);
 
   const copy = node("div", "manager-club-mail-copy");
@@ -56,8 +57,8 @@ export function createClubMailReader(message, options = {}) {
   }
 
   if (message.guidance && Object.values(message.guidance).some(Boolean)) {
-    const guidance = node("section", "manager-club-mail-guidance");
-    guidance.append(node("h5", "", "Fra informasjon til managerarbeid"));
+    const guidance = node("details", "manager-club-mail-guidance");
+    guidance.append(node("summary", "", "Faglig utdyping"));
     [
       ["Situasjonen", message.guidance.situation],
       ["Hva det betyr", message.guidance.meaning],
@@ -77,7 +78,7 @@ export function createClubMailReader(message, options = {}) {
     article.append(reply);
   } else if (!message.archived && message.choices?.length && options.onChoice) {
     const choices = node("section", "manager-club-mail-choices");
-    choices.append(node("h5", "", "Hva svarer du?"));
+    choices.append(node("h5", "", message.category === "decision" ? "Ta stilling" : "Valgfri oppfølging"));
     message.choices.forEach((choice) => {
       const button = node("button", "manager-club-mail-choice"+(options.inbox?" inbox-choice-button":""));
       button.type = "button";

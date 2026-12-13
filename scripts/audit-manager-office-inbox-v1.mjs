@@ -12,6 +12,7 @@ const css = `${read("style.css")}\n${read("src/ui/manager-calendar-workspace-v1.
 const office = read("src/ui/manager-office-presentation.js");
 const shell = read("src/ui/manager-shell-elements.js");
 const calendar = read("src/ui/manager-calendar-workspace-v1.js");
+const mailReader = read("src/ui/manager-club-mail-reader.js");
 const calendarModel = read("src/football-manager-calendar.js");
 const browser = read("tests/browser/manager-office-inbox-v1.spec.js");
 const packageJson = read("package.json");
@@ -36,7 +37,7 @@ check("Innboks er synlig første fane", /inbox\.classList\.remove\("office-subna
 check("Oppstartshjelp skjules etter oppstart", /officeHelp\.classList\.toggle\("office-subnav-proxy", normalSave\)/.test(calendar));
 check("Klubben er synlig Kontor-motpart", /board\.textContent = "Klubben"/.test(calendar));
 check("melding er kalenderhendelse", /kind: "message"/.test(calendarModel) && /Les mail/.test(calendarModel));
-check("drawer bruker eksakt klubbmail", /getClubCommunicationMessage/.test(calendar) && /article\.dataset\.messageId = message\.id/.test(calendar) && /managerCalendarDrawerBody \.manager-club-mail/.test(browser));
+check("drawer bruker eksakt klubbmail", /getClubCommunicationMessage/.test(calendar) && /createClubMailReader\(message/.test(calendar) && /createClubMailReader\(message/.test(app) && /article\.dataset\.messageId = message\.id/.test(mailReader) && /managerCalendarDrawerBody \.manager-club-mail/.test(browser));
 check("drawer lukkes tilbake til samme dag", /closeInboxDrawer/.test(calendar) && /samme kalenderdag/.test(browser));
 check("trening nås fra kalenderhendelsen", /data-event-id=\\?"team-training\\?"/.test(browser) && /data-tab-section=\\?"trening\\?"/.test(browser));
 check("eksisterende footer eies av kalenderen i normal save", /manager-next-action/.test(css) && /strip\.dataset\.surface = "manager-calendar"/.test(calendar));
