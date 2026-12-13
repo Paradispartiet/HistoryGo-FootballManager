@@ -19,7 +19,8 @@
 // app-state, ingen sideeffekter. Alle funksjoner er deterministiske: lik input
 // gir byte-identisk output. State muteres aldri — funksjonene returnerer ny.
 
-import { personalityDialogue } from "./football-player-personality.js";
+import { personalityDialogue, getSimulatedPersonality } from "./football-player-personality.js";
+import { normalizePlayerPromises, openPlayerPromise, advancePlayerPromises, promiseTrustAdjustment } from "./football-player-promises.js";
 import { getPlayerTrust } from "./football-player-trust.js";
 
 const VERSION = "historygo-football-manager.inbox.v1";
@@ -217,6 +218,7 @@ export function createInboxState() {
     playerMailObservations: [],
     selectionMailObservations: [],
     selectionMailMatchIds: [],
+    playerPromises: [],
     recruitmentMail: null,
     tacticalMail: null,
     deliveryEconomy: {},
@@ -275,7 +277,8 @@ const PLAYER_DIALOGUE = Object.freeze({
   unused_regular:{opening:"Kan vi snakke om hvordan du ser på rollen min i laget fremover?",responses:{
     review_minutes:"Takk for avklaringen. Vi kan ta en ny prat når du har vurdert kampanalysen.",
     retain_selection:"Jeg har fått med meg planen. Vi kan ta opp rollen igjen når det er nye kampobservasjoner.",
-    clarify_squad_role:"Da kan vi avklare hvilke oppgaver jeg skal forberede meg på."
+    clarify_squad_role:"Da kan vi avklare hvilke oppgaver jeg skal forberede meg på.",
+    promise_minutes_30:"Da regner jeg med minst 30 minutter til sammen i løpet av de neste tre kampene der jeg er tilgjengelig."
   }},
   role_changed:{opening:"Hva vil du at vi skal vurdere etter kampen i den nye rollen?",responses:{
     review_new_role:"Da bruker vi kampobservasjonene til å snakke om den nye rollen.",
@@ -314,7 +317,7 @@ export function getPlayerDialogue(thread) {
   const selected=thread.choices?.find(c=>c.id===thread.resolvedChoiceId);
   const voice=thread.personalityVersion===1?personalityDialogue(thread.playerId,thread.eventKind):null;
   const response=selected&&Object.hasOwn(script.responses,selected.id)?script.responses[selected.id]:null;
-  const trustLine=thread.trustBand==="established"?" Vi har fulgt opp flere slike samtaler tidligere.":thread.trustBand==="developing"?" Vi har fulgt opp en tidligere samtale, og jeg vil gjerne fortsette dialogen.":"";
+  const trustLine=thread.trustBand==="strained"?" Jeg vil gjerne se at det vi avtaler faktisk blir fulgt opp.":thread.trustBand==="established"?" Vi har fulgt opp flere slike samtaler tidligere.":thread.trustBand==="developing"?" Vi har fulgt opp en tidligere samtale, og jeg vil gjerne fortsette dialogen.":"";
   return {playerId:thread.playerId,name:thread.playerName,opening:script.opening+(voice?" "+voice.opening:"")+trustLine,
     response:response&&voice?response+" "+voice.response:response,
     simulated:true};
@@ -365,7 +368,7 @@ function normalizeThread(thread) {
     playerId: str(t.playerId, "") || null,
     playerName: str(t.playerName, "") || null,
     personalityVersion: t.personalityVersion === 1 ? 1 : null,
-    trustBand: ["neutral","developing","established"].includes(t.trustBand) ? t.trustBand : null,
+    trustBand: ["strained","neutral","developing","established"].includes(t.trustBand) ? t.trustBand : null,
     conversationId: str(t.conversationId, "") || null,
     eventKind: str(t.eventKind, "") || null,
     milestoneIds: uniqueStrings(t.milestoneIds),
@@ -438,6 +441,7 @@ export function normalizeInboxState(state) {
     playerMailObservations: normalizePlayerMailObservations(src.playerMailObservations),
     selectionMailObservations: normalizeSelectionMailObservations(src.selectionMailObservations),
     selectionMailMatchIds: uniqueStrings(src.selectionMailMatchIds),
+    playerPromises: normalizePlayerPromises(src.playerPromises),
     recruitmentMail: normalizeRecruitmentMail(src.recruitmentMail),
     tacticalMail: normalizeTacticalMail(src.tacticalMail),
     deliveryEconomy: normalizeDeliveryEconomy(src.deliveryEconomy),
@@ -1801,6 +1805,8 @@ export function integrateInboxThreads(inboxState, context) {
   const fresh = [];
   const deliveredWeek = Number.isSafeInteger(context?.week) && context.week > 0 ? context.week : null;
   const deliveredDay = { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[context?.phase] || null;
+  const promiseDate=normalizeMailDate({season:context?.season,week:deliveredWeek,day:deliveredDay});
+  const promiseUpdate=advancePlayerPromises(state.playerPromises, state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
   const stamp = (candidate) => ({ ...candidate, deliveredSeason: Number.isSafeInteger(context?.season) && context.season > 0 ? context.season : null, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
   for (const candidate of candidates) {
     const baseId = candidate.id;
@@ -1829,9 +1835,22 @@ export function integrateInboxThreads(inboxState, context) {
   fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(candidate=>{
     const stamped=withPlayerRoleFollowup(stamp(candidate),state);
     if(stamped.personalityVersion!==1)return stamped;
-    const trust=getPlayerTrust(state.threads,stamped.playerId,{season:stamped.deliveredSeason,week:stamped.deliveredWeek,day:stamped.deliveredDay});
-    return {...stamped,trustBand:trust?.band || null};
+    const date={season:stamped.deliveredSeason,week:stamped.deliveredWeek,day:stamped.deliveredDay};
+    const trust=getPlayerTrust(state.threads,stamped.playerId,date);
+    const adjustment=promiseTrustAdjustment(promiseUpdate.promises,stamped.playerId,date,getSimulatedPersonality(stamped.playerId)?.traits.patience);
+    const score=(trust?.score??50)+adjustment;
+    const band=!trust?null:score<50?"strained":score>=65?"established":score>50?"developing":"neutral";
+    const canPromise=stamped.eventKind==="unused_regular"&&context?.mailEconomy===true&&promiseDate&&!promiseUpdate.promises.some(p=>p.playerId===stamped.playerId&&p.status==="active"&&p.opened.season===promiseDate.season);
+    const choices=canPromise?[...stamped.choices,normalizeChoice({id:"promise_minutes_30",label:"Lov minst 30 minutter totalt i de neste tre tilgjengelige kampene",resultText:["Spilletidsløfte registrert. Skadefravær teller ikke."]})]:stamped.choices;
+    return {...stamped,choices,trustBand:band};
   }));
+  for(const p of promiseUpdate.settled){
+    const id="inbox:promise:"+p.id;
+    if(known.has(id))continue;
+    const minutes=p.observations.reduce((sum,o)=>sum+o.minutes,0);
+    const fulfilled=p.status==="fulfilled";
+    fresh.push(stamp(makeThread({id,type:"assistant",sender:"Assistenttrener",priority:"medium",playerId:p.playerId,playerName:p.playerName,conversationId:"inbox:selection:"+encodeURIComponent(p.playerId)+":minutes",eventKind:fulfilled?"promise_fulfilled":"promise_broken",title:p.playerName+(fulfilled?" – spilletidsløftet er oppfylt":" – spilletidsløftet er brutt"),summary:"Registrert "+minutes+" av 30 lovede minutter.",body:["Løftet gjaldt de neste tre tilgjengelige kampene.","Registrert "+minutes+" minutter i "+p.observations.length+" tellende kamper.",fulfilled?"Løftet er oppfylt.":"Fristen er utløpt uten at løftet ble oppfylt."],sourceSignals:["player-promise:"+p.id]})));
+  }
   fresh.push(...recruitmentMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
   const boardMail = buildBoardSeasonMail(state, context);
   fresh.push(...boardMail.map(stamp));
@@ -1856,6 +1875,7 @@ export function integrateInboxThreads(inboxState, context) {
     playerMailObservations: playerMail.observations,
     selectionMailObservations: selectionMail.observations,
     selectionMailMatchIds: selectionMail.matchIds,
+    playerPromises: promiseUpdate.promises,
     recruitmentMail: recruitmentMail.snapshot,
     tacticalMail: (boardMail.length || publicMail.length) && tacticalMail.fresh.length ? { ...tacticalMail.snapshot, lastMailRound: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.lastMailRound : 0, sentKinds: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.sentKinds : [] } : tacticalMail.snapshot,
     signalEpisodes,
@@ -1881,6 +1901,8 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
     return { inboxState: state, offPitchEvent: null, thread: null, choice: null };
   }
 
+  const promises=choice.id==="promise_minutes_30"?openPlayerPromise(state.playerPromises,thread,context?.decisionDate):state.playerPromises;
+  if(!promises)return {inboxState:state,offPitchEvent:null,thread:null,choice:null};
   const hasEffects = Object.keys(choice.effects).length > 0;
   const offPitchEvent = hasEffects
     ? {
@@ -1904,7 +1926,7 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
   ].slice(-HISTORY_LIMIT);
 
   return {
-    inboxState: normalizeInboxState({ ...state, threads, readThreadIds, resolvedThreadIds, history }),
+    inboxState: normalizeInboxState({ ...state, threads, readThreadIds, resolvedThreadIds, history, playerPromises:promises }),
     offPitchEvent,
     thread,
     choice

@@ -1,3 +1,4 @@
+import { promiseTrustAdjustment } from "../src/football-player-promises.js";
 import { getPlayerTrust } from "../src/football-player-trust.js";
 import { getSimulatedPersonality, personalityDialogue } from "../src/football-player-personality.js";
 // scripts/simulate-inbox-events.mjs
@@ -493,6 +494,40 @@ trustLater=integrateInboxThreads(trustLater,rolePlanContext("trust-role-change",
 const trustLaterMail=selectEvents(trustLater).find(t=>t.id.includes("trust-role-change")&&t.eventKind==="role_changed");
 check("senere faktisk rolleendring får lagret tillitsnivå",trustLaterMail?.trustBand==="developing");
 check("senere samtale bevarer nivå ved reload",normalizeInboxState(JSON.parse(JSON.stringify(trustLater))).threads.find(t=>t.id===trustLaterMail?.id)?.trustBand==="developing");
+
+// FM 7.1: explicit promises are optional and depend on real match evidence.
+const promiseCtx=(id,minutes,week,available=true)=>({...rolePlanContext(id,{started:false,available},minutes,week),mailEconomy:true});
+const promiseOffer=integrateInboxThreads(fiveBench,promiseCtx("promise-offer",0,5));
+const promiseMail=selectEvents(promiseOffer).find(t=>t.eventKind==="unused_regular");
+check("datert ligasamtale tilbyr eksplisitt spilletidsløfte",promiseMail?.choices.some(c=>c.id==="promise_minutes_30"));
+check("udatert eller annen modus tilbyr ikke løfte",!datedWarning.choices.some(c=>c.id==="promise_minutes_30"));
+check("løfte uten beslutningsdato avvises",applyInboxChoice(promiseOffer,promiseMail.id,"promise_minutes_30",{}).choice===null);
+const promiseAnswer=applyInboxChoice(promiseOffer,promiseMail.id,"promise_minutes_30",{decisionDate:{season:1,week:5,day:7}});
+check("løfte registreres uten automatisk laguttak",promiseAnswer.offPitchEvent===null&&promiseAnswer.inboxState.playerPromises[0]?.status==="active");
+check("løftet kan ikke velges to ganger",applyInboxChoice(promiseAnswer.inboxState,promiseMail.id,"promise_minutes_30",{}).choice===null);
+check("løftet gir konkret simulert svar",getPlayerDialogue(promiseAnswer.inboxState.threads.find(t=>t.id===promiseMail.id))?.response.includes("30 minutter"));
+const promiseOne=integrateInboxThreads(promiseAnswer.inboxState,promiseCtx("promise-one",10,6));
+check("første tilgjengelige kamp teller faktiske minutter",promiseOne.playerPromises[0]?.observations[0]?.minutes===10);
+const promiseReplay=integrateInboxThreads(promiseOne,promiseCtx("promise-one",10,7));
+check("samme kamp telles ikke to ganger",promiseReplay.playerPromises[0]?.observations.length===1);
+const promiseInjury=integrateInboxThreads(promiseOne,promiseCtx("promise-injury",0,7,false));
+check("skadefravær teller ikke mot fristen",promiseInjury.playerPromises[0]?.observations.length===1);
+const promiseUnknown=integrateInboxThreads(promiseOne,{season:1,week:7,phase:"review",matchdayResult:{matchId:"promise-unknown"}});
+check("manglende kampsnapshot teller ikke mot fristen",promiseUnknown.playerPromises[0]?.observations.length===1);
+const promiseReload=normalizeInboxState(JSON.parse(JSON.stringify(promiseOne)));
+check("løfter og kampminutter overlever lagring",JSON.stringify(promiseReload.playerPromises)===JSON.stringify(promiseOne.playerPromises));
+const promiseKept=integrateInboxThreads(promiseReload,promiseCtx("promise-kept",20,8));
+check("30 minutter samlet oppfyller løftet tidlig",promiseKept.playerPromises[0]?.status==="fulfilled");
+check("oppfylt løfte gir nøyaktig én melding",promiseKept.threads.filter(t=>t.eventKind==="promise_fulfilled").length===1);
+let promiseBroken=promiseAnswer.inboxState;
+for(let w=6;w<=8;w++)promiseBroken=integrateInboxThreads(promiseBroken,promiseCtx("promise-broken-"+w,0,w));
+check("tre tilgjengelige kamper uten minutter bryter løftet",promiseBroken.playerPromises[0]?.status==="broken");
+check("brutt løfte gir nøyaktig én melding",promiseBroken.threads.filter(t=>t.eventKind==="promise_broken").length===1);
+check("brudd gir ulik tillitsreduksjon etter simulert tålmodighet",promiseTrustAdjustment(promiseBroken.playerPromises,"p1",{season:1,week:9,day:1},40)===-8&&promiseTrustAdjustment(promiseBroken.playerPromises,"p1",{season:1,week:9,day:1},60)===-5);
+check("oppfylt løfte gir tillitsøkning",promiseTrustAdjustment(promiseKept.playerPromises,"p1",{season:1,week:9,day:1})===3);
+check("andre spillere får ikke tillitsendring",promiseTrustAdjustment(promiseBroken.playerPromises,"p2",{season:1,week:9,day:1})===0);
+const promiseExpired=integrateInboxThreads(promiseAnswer.inboxState,{season:2,week:1,phase:"review"});
+check("sesongskifte avslutter uavklart løfte uten brudd",promiseExpired.playerPromises[0]?.status==="expired"&&!promiseExpired.threads.some(t=>t.eventKind==="promise_broken"));
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
