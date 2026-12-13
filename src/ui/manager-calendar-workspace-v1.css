@@ -1015,3 +1015,10 @@ html[data-manager-office-calendar-v1="active"] #nextActionStrip[data-surface="ma
   .manager-calendar-workday { padding-inline: clamp(12px, 1.4vw, 22px); }
   .manager-calendar-event-button { grid-template-columns: 3.5rem minmax(0,1fr) minmax(5.5rem,auto); gap: 10px; }
 }
+
+/* Shared reader: same typographic hierarchy in drawer and inbox. */
+.manager-club-mail-heading h3 {margin:0;color:#fff;font-size:clamp(1.15rem,2.4vw,1.65rem);line-height:1.2;overflow-wrap:anywhere;}
+#inboxThreadList .manager-club-mail {width:100%;min-width:0;max-width:none;gap:1rem;padding:1rem;box-sizing:border-box;border:1px solid rgba(255,255,255,.22);}
+.manager-club-mail-time {white-space:normal;text-align:right;overflow-wrap:anywhere;}
+.manager-club-mail-sender .manager-club-mail-identity {overflow-wrap:anywhere;}
+.manager-club-mail-action {min-height:44px;}

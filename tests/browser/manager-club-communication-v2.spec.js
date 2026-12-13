@@ -28,7 +28,7 @@ function season() {
 }
 
 const weekState = { week: 8, phase: "review", boardTrust: 54, playerMorale: 58, tacticalClarity: 61, trainingCulture: 57, mediaPressure: 72 };
-const lastMatch = { id: "played-brann", opponent: { id: "brann", name: "Brann" }, outcome: "win", score: { for: 2, against: 1 }, playedInClubWeek: 8 };
+const lastMatch = { id: "played-brann", opponent: { id: "brann", name: "Brann" }, outcome: "win", score: { for: 2, against: 1 }, playedInClubWeek: 7 };
 const analysisPlan = {
   version: "opponent-analysis.v1",
   fixtureId: "mail-r2-0",

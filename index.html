@@ -915,20 +915,31 @@
     <div class="tab-section dept dept-inbox" data-tab-section="inbox" data-tab-parent="dashboard" hidden>
       <section class="dept-hero dept-hero-inbox inbox-command-hero">
         <div>
-          <p class="eyebrow">Klubbens viktigste signal</p>
+          <p class="eyebrow">Klubbkontoret</p>
           <h2>Innboks</h2>
-          <p class="dept-hero-lede">Én sak i fokus. Les hva apparatet ser, forstå konsekvensen og ta beslutningen før du går videre i manageruka.</p>
+          <p class="dept-hero-lede">Meldinger fra klubben, trenerstaben og medisinsk apparat.</p>
         </div>
         <div class="dept-hero-stat">
           <strong id="inboxPulseCount">0</strong>
-          <span>krever oppmerksomhet</span>
+          <span>uleste samtaler</span>
         </div>
       </section>
 
+      <div id="inboxMailboxToolbar" class="fm-mail-toolbar" hidden>
+        <div class="fm-mail-folders" aria-label="Meldingsmapper">
+          <button type="button" data-mail-folder="inbox" data-label="Innboks" aria-pressed="true">Innboks</button>
+          <button type="button" data-mail-folder="unread" data-label="Uleste" aria-pressed="false">Uleste</button>
+          <button type="button" data-mail-folder="reply" data-label="Krever svar" aria-pressed="false">Krever svar</button>
+          <button type="button" data-mail-folder="archive" data-label="Arkiv" aria-pressed="false">Arkiv</button>
+          <button type="button" data-mail-folder="all" data-label="Alle" aria-pressed="false">Alle</button>
+        </div>
+        <label class="fm-mail-search"><span>Søk i meldinger</span><input type="search" placeholder="Avsender, spiller eller emne…" autocomplete="off"></label>
+      </div>
       <div class="inbox-command-layout">
         <section class="manager-surface inbox-focus-panel" aria-label="Aktiv sak">
+          <button type="button" id="inboxMailboxBack" class="fm-mail-back">Tilbake til meldinger</button>
           <div class="inbox-focus-heading">
-            <div><p class="eyebrow">Aktiv sak</p><h3 id="inboxFocusTitle">Innboksen er rolig</h3></div>
+            <div><p class="eyebrow">Korrespondanse</p><h3 id="inboxFocusTitle">Innboksen er rolig</h3></div>
             <span id="inboxFocusStatus" class="inbox-focus-status">Ingen beslutning venter</span>
           </div>
           <div id="inboxThreadList" class="message-list inbox-focus-list"></div>
@@ -946,12 +957,12 @@
             <button type="button" data-modal-open="modalInboxArchive">Åpne historikken</button>
           </div>
         </aside>
-      </div>
-
-      <section class="manager-surface inbox-queue-panel" id="inboxQueuePanel" aria-label="Neste saker" hidden>
-        <div class="inbox-queue-heading"><div><p class="eyebrow">Etter hovedsaken</p><h3>Neste saker</h3></div><span id="inboxQueueCount">0</span></div>
+      <section class="manager-surface inbox-queue-panel" id="inboxQueuePanel" aria-label="Meldingsliste" hidden>
+        <div class="inbox-queue-heading"><div><h3>Meldinger</h3></div><span id="inboxQueueCount">0</span></div>
         <div id="inboxQueueList" class="message-list inbox-queue-list"></div>
       </section>
+      </div>
+
 
     </div>
 
