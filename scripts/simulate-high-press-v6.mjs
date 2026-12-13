@@ -1,5 +1,10 @@
 import { resolveFinishingDuel, createDuelChance } from "../src/football-matchday-finishing-duel.js";
 import { resolvePenaltyPhase, createPenaltyChance } from "../src/football-matchday-penalty.js";
+import { createLeagueOpponentReactionCue } from "../src/football-matchday-league-reaction-pilot.js";
+import { confirmedLeagueWindowClosure, previewHighPressBuildUp } from "../src/football-matchday-high-press-v6.js";
+import { resolveLeagueRetainedRestart } from "../src/football-matchday-retained-restart.js";
+import { createLeaguePassSequence, resolveLeaguePassSequence } from "../src/football-matchday-pass-sequence.js";
+import { intersectsMovingFeedBand, qualifyLeagueFirstFeed } from "../src/football-matchday-first-feed-geometry.js";
 import { advanceMatchClockBlock, currentMatchMinute, logMatchMoment } from "../src/football-matchday-engine.js";
 import { opponentPressWorkload } from "../src/football-matchday-high-press-v6.js";
 import { openPlayChanceBudget, dedicatedShotPeriod } from "../src/football-match-clock-chances.js";
@@ -1713,6 +1718,436 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   console.log("OK: fine clock penalty/duel integration, once-only dedicated shots, retake, full-time ledger, save and corruption checks");
 }
 
+{
+  // A sourced collective-cover profile qualifies a generic model, not a
+  // claim about observed timings. Actual lineup IDs are used each period.
+  const baseline={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    timeline:[],opponent:{...meetingSession.opponent,id:"rosenborg",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const pilot={...baseline,causalLeagueReactionPilotVersion:1};
+  const run=(s,roll=.01)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+  const legacy=run(baseline),played=run(pilot);
+  const spatial=played.evidence.meetingForward.spatialChoice;
+  const reaction=spatial.opponentReaction;
+  assert.equal(reaction.version,2);
+  assert.equal(reaction.scenarioOrigin.basis,"simulated_league_collective_cover_v1_not_tracking");
+  assert.equal(reaction.scenarioOrigin.timingBasis,"provisional_model_constants_not_observed");
+  assert.equal(reaction.options.find(o=>o.choice==="central_layoff").laneState,"covered");
+  assert.equal(reaction.options.find(o=>o.choice==="wide_layoff").laneState,"open");
+  assert.equal(spatial.selectedChoice,"wide_layoff");
+  assert.equal(played.evidence.meetingForward.choice,"wide_layoff");
+  assert.equal(reaction.extraRandomDraws,0);
+  assert.equal(legacy.evidence.meetingForward.spatialChoice,undefined);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(pilot,{rng:()=>{draws++;return .01}}),played);
+  assert.equal(draws,1);
+  assert.deepEqual(run(JSON.parse(JSON.stringify(pilot))),played);
+  const forward=pilot.lineupSnapshot.find(p=>p.playerId===played.evidence.meetingForward.forwardId);
+  const alternatives=played.evidence.meetingForward.alternatives.map(a=>({choice:a.choice,
+    receiver:pilot.lineupSnapshot.find(p=>p.playerId===a.receiverId)}));
+  const authored=createLeagueOpponentReactionCue(pilot,forward,alternatives);
+  assert.ok(authored);
+  const withHistory={...pilot,timeline:[{segment:0}]};
+  assert.equal(createLeagueOpponentReactionCue(withHistory,forward,alternatives).cue.period,1);
+  const malformed=[{...pilot,causalLeagueReactionPilotVersion:undefined},
+    {...pilot,causalCollectiveOpponentCoverVersion:undefined},
+    {...pilot,opponent:{...pilot.opponent,isClubProfile:false}},
+    {...pilot,opponent:{...pilot.opponent,isPlayoff:true}},
+    {...pilot,opponent:{...pilot.opponent,tacticalBehaviourEvidence:undefined}},
+    {...pilot,opponent:{...pilot.opponent,tacticalBehaviour:{...pilot.opponent.tacticalBehaviour,passingLaneCover:"wide"}}},
+    {...pilot,opponent:{...pilot.opponent,tacticalBehaviour:{...pilot.opponent.tacticalBehaviour,ownOpponentReaction:{bad:true}}}},
+    {...pilot,lineupSnapshot:pilot.lineupSnapshot.slice(0,10)}];
+  for(const s of malformed)assert.equal(createLeagueOpponentReactionCue(s,forward,alternatives),null);
+  const explicit={...pilot,opponent:{...pilot.opponent,tacticalBehaviour:{
+    ...pilot.opponent.tacticalBehaviour,ownOpponentReaction:authored.cue}}};
+  const explicitReaction=run(explicit).evidence.meetingForward.spatialChoice.opponentReaction;
+  assert.equal(explicitReaction.scenarioOrigin,undefined);
+  assert.deepEqual(explicitReaction.options,reaction.options);
+  const late={...explicit,opponent:{...explicit.opponent,tacticalBehaviour:{
+    ...explicit.opponent.tacticalBehaviour,ownOpponentReaction:{...authored.cue,
+      movements:authored.cue.movements.map(m=>m.choice==="wide_layoff"?{...m,readySeconds:4}:m)}}}};
+  const lateSpatial=run(late).evidence.meetingForward.spatialChoice;
+  assert.equal(lateSpatial.opponentReaction.options.find(o=>o.choice==="wide_layoff").laneState,"covered");
+  assert.equal(lateSpatial.status,"no_supported_option");
+  assert.equal(lateSpatial.selectedChoice,null);
+  console.log("OK: league collective reaction pilot, actual actors, explicit provenance, legacy and one draw");
+}
+
+{
+  // V2 learns only from two consecutive successful, explicitly open exits.
+  // Same random draw; no retroactive edits or independent outcome bonus.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    causalLeagueReactionPilotVersion:2,timeline:[],
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(timeline=[],extra={},roll=.01)=>resolveHighPressBuildUp({...base,timeline,...extra},{rng:()=>roll});
+  const spatial=p=>p.evidence.meetingForward.spatialChoice;
+  const reaction=p=>spatial(p).opponentReaction;
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  const first=run(),second=run([entry(0,first)]);
+  assert.equal(first.status,"breakthrough");
+  assert.equal(second.status,"breakthrough");
+  assert.equal(reaction(first).scenarioOrigin.memory,null);
+  assert.equal(reaction(second).scenarioOrigin.memory,null);
+  const history=[entry(0,first),entry(1,second)],snapshot=JSON.stringify(history);
+  const adapted=run(history),r=reaction(adapted),memory=r.scenarioOrigin.memory;
+  assert.equal(r.scenarioOrigin.version,2);
+  assert.equal(memory.lane,"left_wide");
+  assert.deepEqual(memory.observations.map(o=>o.segment),[0,1]);
+  assert.equal(memory.baselineReactionSeconds,3);
+  assert.equal(memory.adjustedReactionSeconds,1);
+  assert.equal(r.scenarioOrigin.timing.reactionSeconds,1);
+  assert.equal(r.options.find(o=>o.choice==="wide_layoff").laneState,"covered");
+  assert.equal(spatial(adapted).status,"no_supported_option");
+  assert.equal(spatial(adapted).selectedChoice,null);
+  const legacy=run(history,{causalLeagueReactionPilotVersion:1});
+  assert.equal(reaction(legacy).scenarioOrigin.version,1);
+  assert.equal(reaction(legacy).scenarioOrigin.timing.reactionSeconds,3);
+  assert.equal(reaction(legacy).options.find(o=>o.choice==="wide_layoff").laneState,"open");
+  assert.equal(reaction(run([...history,entry(2,adapted)])).scenarioOrigin.memory,null);
+  for(const bad of [
+    [history[0],{...history[1],segment:0}],
+    [history[0],{...history[1],expectedGoals:null}],
+    [history[0],entry(1,{...second,status:"turnover"})],
+    [history[0],entry(1,{...second,planId:"other"})],
+    [history[0],entry(1,run([entry(0,first)],{},.99999))],
+    [history[0],entry(1,run([entry(0,first)],{causalLeagueReactionPilotVersion:1}))]
+  ])assert.equal(reaction(run(bad)).scenarioOrigin.memory,null);
+  const mirrored=base.lineupSnapshot.map(p=>p.playerId==="lw"?{...p,position:"RW"}:
+    p.playerId==="rw"?{...p,position:"LW"}:p);
+  const opposite=run(history,{lineupSnapshot:mirrored});
+  assert.equal(reaction(opposite).scenarioOrigin.wideLane,"right_wide");
+  assert.equal(reaction(opposite).scenarioOrigin.memory,null);
+  assert.deepEqual(run(JSON.parse(snapshot)),adapted);
+  assert.equal(JSON.stringify(history),snapshot);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp({...base,timeline:history},{rng:()=>{draws++;return .01}}),adapted);
+  assert.equal(draws,1);
+  console.log("OK: league reaction V2 bounded memory, successful same-lane exits, explicit fallback, legacy and one draw");
+}
+
+{
+  // V3 is a generated local geometric model, not a full tracking engine.
+  // Mirror the lane, use the actual receiver IDs and retain earlier versions.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    causalOpponentFormationGeometryVersion:1,causalLeagueReactionPilotVersion:3,timeline:[],
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(timeline=[],extra={},roll=.01)=>resolveHighPressBuildUp({...base,timeline,...extra},{rng:()=>roll});
+  const r=p=>p.evidence.meetingForward.spatialChoice.opponentReaction;
+  const wide=p=>r(p).options.find(o=>o.choice==="wide_layoff");
+  const shape=p=>r(p).formationGeometry;
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  const first=run(),second=run([entry(0,first)]);
+  assert.equal(first.status,"breakthrough");
+  assert.equal(second.status,"breakthrough");
+  assert.equal(r(first).version,3);
+  assert.equal(r(first).scenarioOrigin.version,3);
+  assert.equal(r(first).scenarioOrigin.geometryBasis,"nominal_lane_targets_and_aggregate_bands_not_tracking");
+  assert.equal(shape(first).start.midfieldCentreX,33);
+  assert.equal(shape(first).end.midfieldCentreX,31);
+  assert.equal(wide(first).laneState,"open");
+  assert.equal(wide(first).formationScreened,false);
+  assert.equal(first.evidence.meetingForward.choice,"wide_layoff");
+  const history=[entry(0,first),entry(1,second)],snapshot=JSON.stringify(history);
+  const adapted=run(history);
+  assert.equal(r(adapted).scenarioOrigin.memory.adjustedReactionSeconds,1);
+  assert.equal(shape(adapted).end.midfieldCentreX,25);
+  assert.equal(shape(adapted).end.lineGap,shape(first).end.lineGap-2);
+  assert.equal(wide(adapted).formationScreened,true);
+  assert.ok(wide(adapted).screeningLineIds.includes("midfield"));
+  assert.equal(wide(adapted).laneState,"covered");
+  assert.equal(adapted.evidence.meetingForward.spatialChoice.selectedChoice,null);
+  assert.equal(r(run(history,{causalLeagueReactionPilotVersion:2})).formationGeometry,undefined);
+  const mirrored=base.lineupSnapshot.map(p=>p.playerId==="lw"?{...p,position:"RW"}:
+    p.playerId==="rw"?{...p,position:"LW"}:p);
+  const opposite=run([],{lineupSnapshot:mirrored});
+  assert.equal(r(opposite).scenarioOrigin.wideLane,"right_wide");
+  assert.equal(shape(opposite).end.midfieldCentreX,35);
+  assert.equal(wide(opposite).formationScreened,false);
+  assert.equal(shape(opposite).options.find(o=>o.choice==="wide_layoff").target.x,59);
+  const compact=run([],{opponent:{...base.opponent,styleTraits:{...base.opponent.styleTraits,defensiveCompactness:100}}});
+  assert.equal(shape(compact).start.midfieldWidth,14);
+  const high=run([],{opponent:{...base.opponent,styleTraits:{...base.opponent.styleTraits,highLine:100}}});
+  assert.equal(shape(high).start.lineGap,15);
+  for(const invalid of [
+    {causalOpponentFormationGeometryVersion:undefined},
+    {opponent:{...base.opponent,styleTraits:{...base.opponent.styleTraits,defensiveCompactness:undefined}}},
+    {opponent:{...base.opponent,styleTraits:{...base.opponent.styleTraits,highLine:101}}}
+  ])assert.equal(run([],invalid).evidence.meetingForward.spatialChoice,undefined);
+  assert.deepEqual(run(JSON.parse(snapshot)),adapted);
+  assert.equal(JSON.stringify(history),snapshot);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp({...base,timeline:history},{rng:()=>{draws++;return .01}}),adapted);
+  assert.equal(draws,1);
+  console.log("OK: league reaction V3 mirrored aggregate geometry, compactness, line height, causal closure and one draw");
+}
+
+{
+  // V4: a short wide support angle is only tried after two qualified exits
+  // have been closed. Both timing and the same screening geometry must pass.
+  const base={...meetingSession,causalAutonomousSpaceChoiceVersion:1,
+    causalOpponentReactionWindowsVersion:1,causalCollectiveOpponentCoverVersion:1,
+    causalOpponentFormationGeometryVersion:1,causalLeagueReactionPilotVersion:4,timeline:[],
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const spatial=p=>p.evidence.meetingForward.spatialChoice;
+  const run=(s,roll=.01)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  for(const mirrored of [false,true]){
+    const lineupSnapshot=mirrored?base.lineupSnapshot.map(p=>p.playerId==="lw"?{...p,position:"RW"}:
+      p.playerId==="rw"?{...p,position:"LW"}:p):base.lineupSnapshot;
+    const session={...base,lineupSnapshot};
+    const first=run(session),second=run({...session,timeline:[entry(0,first)]});
+    assert.equal(spatial(first).opponentReaction.ownLeagueCounter,undefined);
+    assert.equal(spatial(second).opponentReaction.ownLeagueCounter,undefined);
+    const history=[entry(0,first),entry(1,second)],snapshot=JSON.stringify(history);
+    const state={...session,timeline:history};
+    const adapted=run(state),s=spatial(adapted),r=s.opponentReaction,c=r.ownLeagueCounter;
+    assert.equal(r.scenarioOrigin.version,4);
+    assert.equal(c.action,"short_wide_support_and_late_check");
+    assert.equal(c.baselineOptions.find(o=>o.choice==="wide_layoff").laneState,"covered");
+    const wide=r.options.find(o=>o.choice==="wide_layoff");
+    assert.equal(wide.laneState,"open");
+    assert.equal(wide.formationScreened,false);
+    assert.equal(s.selectedChoice,"wide_layoff");
+    assert.equal(c.receiverId,adapted.evidence.meetingForward.receiverId);
+    assert.ok(c.receptionSeconds<r.units.find(u=>u.policy==="follow").responseStart);
+    assert.ok(Math.abs(c.target.x-(mirrored?53:13))<1e-9);
+    assert.equal(adapted.xgDeltaFor,first.xgDeltaFor);
+    assert.equal(run(state,.99999).status,"turnover");
+    let draws=0;
+    assert.deepEqual(resolveHighPressBuildUp(state,{rng:()=>{draws++;return .01}}),adapted);
+    assert.equal(draws,1);
+    assert.deepEqual(run({...state,timeline:JSON.parse(snapshot)}),adapted);
+    assert.equal(JSON.stringify(history),snapshot);
+    assert.equal(spatial(run({...state,causalLeagueReactionPilotVersion:3})).opponentReaction.ownLeagueCounter,undefined);
+    assert.equal(spatial(run({...state,timeline:[entry(0,first),entry(1,{...second,status:"turnover"})]})).opponentReaction.ownLeagueCounter,undefined);
+  }
+  console.log("OK: league reaction V4 short support counter, mirror, actual receiver, no free success and one draw");
+}
+
+{
+  const base={...meetingSession,causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:6,timeline:[],
+    lineupSnapshot:meetingXI.map(p=>p.playerId==="cm"?{...p,matchScore:99}:p),
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(state,roll=.01)=>resolveHighPressBuildUp(state,{rng:()=>roll});
+  const spatial=p=>p.evidence.meetingForward.spatialChoice;
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  const historyFor=state=>{
+    const timeline=[];
+    for(let i=0;i<4;i++)timeline.push(entry(i,run({...state,timeline})));
+    return timeline;
+  };
+  for(const mirrored of [false,true]){
+    const state={...base,lineupSnapshot:mirrored?base.lineupSnapshot.map(p=>p.playerId==="lw"?{...p,position:"RW"}:
+      p.playerId==="rw"?{...p,position:"LW"}:p):base.lineupSnapshot};
+    const timeline=historyFor(state);
+    for(const i of [2,3])assert.equal(spatial(timeline[i].tacticalPhase).opponentReaction.ownLeagueCounter.action,
+      "short_wide_support_and_late_check");
+    const current={...state,timeline},snapshot=JSON.stringify(current);
+    const phase=run(current),s=spatial(phase),r=s.opponentReaction,c=r.ownLeagueCounter;
+    assert.equal(r.scenarioOrigin.shortAnticipated,true);
+    assert.equal(c.action,"wide_decoy_and_central_release");
+    assert.equal(s.selectedChoice,"central_layoff");
+    assert.equal(phase.evidence.meetingForward.receiverId,"cm");
+    assert.equal(c.centralScreenResponse.targetLane,mirrored?"right_wide":"left_wide");
+    assert.equal(c.baselineOptions.find(o=>o.choice==="central_layoff").laneState,"covered");
+    assert.equal(r.options.find(o=>o.choice==="central_layoff").laneState,"open");
+    assert.equal(run(current,.99999).status,"turnover");
+    assert.deepEqual(run(JSON.parse(snapshot)),phase);
+    assert.equal(JSON.stringify(current),snapshot);
+    let draws=0;assert.deepEqual(resolveHighPressBuildUp(current,{rng:()=>{draws++;return .01}}),phase);assert.equal(draws,1);
+    const failed={...current,timeline:[...timeline.slice(0,3),entry(3,{...timeline[3].tacticalPhase,status:"turnover"})]};
+    assert.equal(spatial(run(failed)).opponentReaction.scenarioOrigin.shortAnticipated,false);
+  }
+  const holding={...base,causalLeagueReactionPilotVersion:7,
+    lineupSnapshot:base.lineupSnapshot.map(p=>p.playerId==="dm"?{...p,matchScore:100}:
+      p.playerId==="cm"?{...p,matchScore:70}:p)};
+  const timeline=historyFor(holding);
+  const state={...holding,timeline,lineupSnapshot:holding.lineupSnapshot.map(p=>
+    p.playerId==="st"?{...p,sourcedHoldUpSkills:["hold_up_play"]}:p),
+    score:{for:0,against:1}};
+  const retained=run(state),s=spatial(retained);
+  assert.equal(s.opponentReaction.scenarioOrigin.shortAnticipated,true);
+  assert.equal(s.selectedChoice,"shield_and_recycle");
+  assert.equal(s.dynamicLeagueRecycle.scoring,"existing_retention_only");
+  assert.equal(retained.xgDeltaFor,0);
+  assert.equal(run(state,.99999).status,"turnover");
+  assert.deepEqual(run(JSON.parse(JSON.stringify(state))),retained);
+  console.log("OK: league V6 second-order wide decoy and V7 closed-window recycling");
+}
+
+{
+  const base={...meetingSession,causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:8,timeline:[],
+    lineupSnapshot:meetingXI.map(p=>p.playerId==="dm"?{...p,matchScore:100}:
+      p.playerId==="cm"?{...p,matchScore:70}:p),
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(state,roll=.01)=>resolveHighPressBuildUp(state,{rng:()=>roll});
+  const spatial=p=>p.evidence.meetingForward.spatialChoice;
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  const timeline=[];
+  for(let i=0;i<4;i++)timeline.push(entry(i,run({...base,timeline})));
+  const state={...base,timeline},snapshot=JSON.stringify(state);
+  const blocked=run(state,0),s=spatial(blocked);
+  assert.equal(s.status,"no_supported_option");
+  assert.equal(s.executionGate.status,"blocked");
+  assert.equal(s.executionGate.executionProbability,0);
+  assert.ok(s.executionGate.baselineProbability>0);
+  assert.equal(blocked.probability,0);
+  assert.equal(blocked.status,"turnover");
+  assert.equal(blocked.xgDeltaFor,0);
+  assert.equal(previewHighPressBuildUp(state).probability,0);
+  assert.equal(previewHighPressBuildUp(state).choice,null);
+  for(const roll of [0,.01,.5,.99999])assert.deepEqual(run(state,roll),blocked);
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(state,{rng:()=>{draws++;return 0}}),blocked);
+  assert.equal(draws,1);
+  assert.deepEqual(run(JSON.parse(snapshot),0),blocked);
+  assert.equal(JSON.stringify(state),snapshot);
+  assert.equal(confirmedLeagueWindowClosure({...state,causalLeagueReactionPilotVersion:7},s),false);
+  assert.equal(confirmedLeagueWindowClosure(state,{...s,basis:"unknown"}),false);
+  assert.equal(confirmedLeagueWindowClosure(state,{...s,considered:[]}),false);
+  assert.equal(confirmedLeagueWindowClosure(state,{...s,considered:s.considered.map((o,i)=>i?o:{...o,available:true})}),false);
+  const unqualified=run({...state,causalOpponentFormationGeometryVersion:undefined});
+  assert.equal(unqualified.evidence.meetingForward.spatialChoice?.executionGate,undefined);
+  const retained=run({...state,score:{for:0,against:1},lineupSnapshot:state.lineupSnapshot.map(p=>
+    p.playerId==="st"?{...p,sourcedHoldUpSkills:["hold_up_play"]}:p)});
+  assert.equal(retained.status,"retained");
+  assert.equal(spatial(retained).selectedChoice,"shield_and_recycle");
+  assert.equal(spatial(retained).executionGate,undefined);
+  assert.equal(retained.xgDeltaFor,0);
+  console.log("OK: league V8 blocks unqualified execution, keeps one draw, valid recycle and unknown legacy fallback");
+}
+
+{
+  const base={...meetingSession,causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:8,causalLeagueRetainedRestartVersion:1,matchClockVersion:2,timeline:[],
+    lineupSnapshot:meetingXI.map(p=>p.playerId==="dm"?{...p,matchScore:100}:
+      p.playerId==="cm"?{...p,matchScore:70}:p),
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(s,roll=.01)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+  const entry=(segment,tacticalPhase)=>({segment,tacticalPhase,expectedGoals:{for:.2,against:.1}});
+  const timeline=[];
+  for(let i=0;i<4;i++)timeline.push(entry(i,run({...base,timeline})));
+  const score={for:0,against:1},state={...base,timeline,score,lineupSnapshot:base.lineupSnapshot.map(p=>
+    p.playerId==="st"?{...p,sourcedHoldUpSkills:["hold_up_play"]}:p)};
+  const retained=run(state);
+  assert.equal(retained.status,"retained");
+  const last={...entry(4,retained),endsManagerBlock:false,chances:0,goalsFor:0,goalsAgainst:0,scoreAfter:score};
+  const next={...state,timeline:[...timeline,last]},snapshot=JSON.stringify(next);
+  const phase=run(next),e=phase.evidence.meetingForward.retainedRestart;
+  assert.equal(e.returnReceiverId,retained.evidence.meetingForward.receiverId);
+  assert.equal(e.fromSegment,4);assert.equal(e.toSegment,5);
+  assert.equal(e.continuousPossessionKnown,false);
+  assert.equal(phase.evidence.support[0].playerId,e.returnReceiverId);
+  assert.equal(new Set(e.participantIds).size,e.participantIds.length);
+  assert.equal(phase.evidence.support.some(p=>p.position==="GK"),false);
+  assert.equal(run(next,.99999).status,"turnover");
+  let draws=0;
+  assert.deepEqual(resolveHighPressBuildUp(next,{rng:()=>{draws++;return .01}}),phase);assert.equal(draws,1);
+  assert.deepEqual(run(JSON.parse(snapshot)),phase);assert.equal(JSON.stringify(next),snapshot);
+  for(const invalid of [{chances:1},{endsManagerBlock:true},{goalsAgainst:1},{scoreAfter:{for:1,against:1}},
+    {tacticalPhase:{...retained,status:"turnover"}}]){
+    const changed={...next,timeline:[...timeline,{...last,...invalid}]};
+    assert.equal(run(changed).evidence.meetingForward.retainedRestart,undefined);
+  }
+  assert.equal(run({...next,causalLeagueRetainedRestartVersion:undefined}).evidence.meetingForward.retainedRestart,undefined);
+  assert.equal(resolveLeagueRetainedRestart({...next,planChanges:[{atSegment:5}]},next.lineupSnapshot.find(p=>p.playerId==="st")),null);
+  console.log("OK: league V9 retained restart, actual passer, invalidation, parity and one draw");
+}
+
+{
+  const base={...meetingSession,causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:8,causalLeaguePassSequenceVersion:1,timeline:[],
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(state,roll)=>resolveHighPressBuildUp(state,{rng:()=>roll});
+  const pass=run(base,0),seq=pass.evidence.meetingForward.passSequence;
+  assert.ok(seq);
+  assert.equal(seq.legs[0].fromId,pass.evidence.support.find(p=>p.position==="CB").playerId);
+  assert.equal(seq.legs[0].toId,pass.evidence.meetingForward.forwardId);
+  assert.equal(seq.legs[1].fromId,seq.legs[0].toId);
+  assert.equal(seq.legs[1].toId,pass.evidence.meetingForward.receiverId);
+  assert.ok(seq.legs.every(l=>l.result==="completed"));
+  assert.equal(seq.failedLeg,null);
+  assert.ok(Math.abs(seq.feedProbability*seq.exitGivenFeed-seq.sequenceProbability)<1e-12);
+  assert.equal(previewHighPressBuildUp(base).passSequence.sequenceProbability,seq.sequenceProbability);
+  const fail=run(base,.99999);
+  assert.equal(fail.status,"turnover");
+  assert.equal(fail.evidence.meetingForward.passSequence.failedLeg,1);
+  assert.equal(fail.evidence.meetingForward.passSequence.legs[1].result,"not_attempted");
+  assert.equal(fail.xgDeltaFor,0);
+  const artificial={...seq,feedProbability:.8,sequenceProbability:.4,exitGivenFeed:.5};
+  const second=resolveLeaguePassSequence(artificial,.6);
+  assert.equal(second.failedLeg,2);
+  assert.deepEqual(second.legs.map(l=>l.result),["completed","failed"]);
+  for(const roll of [0,.1,.25,.4,.6,.8,.99999]){
+    let draws=0;
+    const a=resolveHighPressBuildUp(base,{rng:()=>{draws++;return roll}});
+    const b=run({...base,causalLeaguePassSequenceVersion:undefined},roll);
+    assert.equal(draws,1);
+    for(const k of ["status","side","probability","xgDeltaFor","xgDeltaAgainst"])assert.equal(a[k],b[k]);
+    assert.deepEqual(a,run(JSON.parse(JSON.stringify(base)),roll));
+    assert.equal(b.evidence.meetingForward.passSequence,undefined);
+  }
+  console.log("OK: league V10 conditional passing chain, no phantom second pass, parity and unchanged scoring");
+}
+
+{
+  const slots={gk:"gk",cb:"cb1",cb2:"cb2",lb:"lb1",rb:"rb1",dm:"cm2",cm:"cm1",am:"cm3",lw:"lw1",rw:"rw1",st:"st1"};
+  const base={...meetingSession,selectedFormationId:"modern_433",causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:8,causalLeaguePassSequenceVersion:1,causalLeagueFirstFeedGeometryVersion:1,timeline:[],
+    lineupSnapshot:meetingXI.map(p=>({...p,slotId:slots[p.playerId],matchScore:p.playerId==="cb"?90:74})),
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(s,roll)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+  const blocked=run(base,0),seq=blocked.evidence.meetingForward.passSequence;
+  assert.equal(seq.firstFeedGeometry.laneState,"covered");
+  assert.equal(seq.firstPassWindowKnown,true);
+  assert.equal(seq.firstFeedGeometry.fromId,"cb");
+  assert.equal(seq.failedLeg,1);
+  assert.equal(seq.legs[1].result,"not_attempted");
+  assert.equal(blocked.probability,0);assert.equal(blocked.status,"turnover");assert.equal(blocked.xgDeltaFor,0);
+  assert.equal(previewHighPressBuildUp(base).choice,null);
+  assert.equal(previewHighPressBuildUp(base).probability,0);
+  const openState={...base,lineupSnapshot:base.lineupSnapshot.map(p=>p.playerId==="cb"?{...p,slotId:"cb2"}:
+    p.playerId==="cb2"?{...p,slotId:"cb1"}:p)};
+  const open=run(openState,0),old=run({...openState,causalLeagueFirstFeedGeometryVersion:undefined},0);
+  assert.equal(open.evidence.meetingForward.passSequence.firstFeedGeometry.laneState,"open");
+  assert.equal(open.status,"breakthrough");assert.equal(open.probability,old.probability);
+  assert.equal(open.xgDeltaFor,old.xgDeltaFor);
+  const unknown=run({...base,lineupSnapshot:base.lineupSnapshot.map(p=>({...p,slotId:undefined}))},0);
+  assert.equal(unknown.evidence.meetingForward.passSequence.firstPassWindowKnown,false);
+  assert.equal(unknown.status,"breakthrough");
+  let draws=0;assert.deepEqual(resolveHighPressBuildUp(base,{rng:()=>{draws++;return 0}}),blocked);assert.equal(draws,1);
+  assert.deepEqual(run(JSON.parse(JSON.stringify(base)),0),blocked);
+  const band={start:{left:10,right:20,y:20},end:{left:10,right:20,y:20},halfDepth:1};
+  assert.equal(intersectsMovingFeedBand({x:15,y:10},{x:15,y:30},band),true);
+  assert.equal(intersectsMovingFeedBand({x:30,y:10},{x:30,y:30},band),false);
+  assert.equal(intersectsMovingFeedBand({x:20,y:10},{x:20,y:30},band),true);
+  console.log("OK: league V11 first feed geometry, blocked exit, open probability parity and unknown fallback");
+}
+
+
 
 // Fotballboka V13/V14: compare identical shots and player snapshots.
 {
@@ -1789,4 +2224,42 @@ console.log("OK: meeting-forward phase outlet, reserved screen, cover-aware alte
   assert.equal(penaltyDraws,1);
   assert.deepEqual(resolvePenaltyPhase(JSON.parse(JSON.stringify(pf({...penalty,strategy}))),{rng:()=>.70}),matched);
   console.log("OK: Fotballboka V13/V14 keeper recovery/distribution, penalty strategy, law gate and dedicated shots");
+}
+
+{
+  const slots={gk:"gk",cb:"cb1",cb2:"cb2",lb:"lb1",rb:"rb1",dm:"cm2",cm:"cm1",am:"cm3",lw:"lw1",rw:"rw1",st:"st1"};
+  const base={...meetingSession,selectedFormationId:"modern_433",causalMeetingForwardDecisionVersion:3,
+    causalAutonomousSpaceChoiceVersion:1,causalOpponentReactionWindowsVersion:1,
+    causalCollectiveOpponentCoverVersion:1,causalOpponentFormationGeometryVersion:1,
+    causalLeagueReactionPilotVersion:8,causalLeaguePassSequenceVersion:1,causalLeagueFirstFeedGeometryVersion:1,
+    causalLeagueAlternateFeedVersion:1,timeline:[],
+    lineupSnapshot:meetingXI.map(p=>({...p,slotId:slots[p.playerId],matchScore:p.playerId==="cb"?90:p.playerId==="cb2"?60:74})),
+    opponent:{...meetingSession.opponent,id:"brann",isClubProfile:true,
+      tacticalBehaviourEvidence:{sources:[{url:"https://example.invalid/model-test"}]}}};
+  const run=(s,roll)=>resolveHighPressBuildUp(s,{rng:()=>roll});
+  const old=run({...base,causalLeagueAlternateFeedVersion:undefined},0);
+  assert.equal(old.status,"turnover");assert.equal(old.probability,0);
+  const phase=run(base,0),m=phase.evidence.meetingForward,seq=m.passSequence,e=seq.alternateFeed;
+  assert.equal(phase.status,"breakthrough");assert.ok(phase.probability>0);
+  assert.equal(e.previousPasserId,"cb");assert.equal(e.selectedPasserId,"cb2");
+  assert.equal(e.previousGeometry.screened,true);assert.equal(e.selectedGeometry.screened,false);
+  assert.equal(seq.legs[0].fromId,"cb2");assert.equal(seq.legs[1].toId,m.receiverId);
+  assert.equal(e.additionalPasses,0);assert.equal(e.extraRandomDraws,0);
+  assert.ok(phase.evidence.support.some(p=>p.playerId==="cb2"));
+  assert.ok(!phase.evidence.support.some(p=>p.playerId==="cb"));
+  assert.equal(previewHighPressBuildUp(base).passSequence.fromId,"cb2");
+  assert.equal(previewHighPressBuildUp(base).probability,phase.probability);
+  const fail=run(base,.99999);assert.equal(fail.status,"turnover");assert.equal(fail.xgDeltaFor,0);
+  assert.equal(fail.evidence.meetingForward.passSequence.alternateFeed.selectedPasserId,"cb2");
+  let draws=0;assert.deepEqual(resolveHighPressBuildUp(base,{rng:()=>{draws++;return 0}}),phase);assert.equal(draws,1);
+  assert.deepEqual(run(JSON.parse(JSON.stringify(base)),0),phase);
+  for(const p of [{roleId:"invalid"},{matchFitKnown:false},{slotId:"unknown"}]){
+    const invalid={...base,lineupSnapshot:base.lineupSnapshot.map(a=>a.playerId==="cb2"?{...a,...p}:a)};
+    assert.equal(run(invalid,0)?.evidence?.meetingForward?.passSequence?.alternateFeed,undefined);
+  }
+  const mirrored={...base,lineupSnapshot:base.lineupSnapshot.map(p=>p.playerId==="cb"?{...p,slotId:"cb2"}:
+    p.playerId==="cb2"?{...p,slotId:"cb1"}:p.playerId==="lw"?{...p,position:"RW",slotId:"rw1"}:
+    p.playerId==="rw"?{...p,position:"LW",slotId:"lw1"}:p)};
+  assert.equal(run(mirrored,0).evidence.meetingForward.passSequence.alternateFeed.selectedSlot,"cb1");
+  console.log("OK: league V12 alternate initial centre-back, real actor probability, mirror and save parity");
 }

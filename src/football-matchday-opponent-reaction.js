@@ -1,3 +1,5 @@
+import { createLeagueOpponentReactionCue } from "./football-matchday-league-reaction-pilot.js";
+import { resolveActivePhaseResponsibilities } from "./football-matchday-phase-responsibilities.js";
 // One abstract opposing cover unit, not a named or tracked footballer.
 // The unit reacts to an explicitly timed movement, using authored response
 // times. Generate candidate windows, never new opponent skills or xG.
@@ -201,8 +203,92 @@ function adaptOpponentFormation(session,c,options,baseline){
     extraRandomDraws:0,scoring:"existing_execution_only"}};
 }
 
+// V4 league-only: after documented repeated wide exits have been closed,
+// evaluate a short, pre-positioned wide support angle and a late half-metre
+// checking movement. This is an authored counterfactual, not a player-speed
+// estimate or observed positioning. The same collective cover and continuous
+// screening checks must both approve it. No new pass candidate or RNG.
+function leagueShortSupport(c,options,baseline,generated){
+  if(![4,6,7,8].includes(generated?.origin.version)||!generated.origin.memory||generated.origin.shortAnticipated||!c.formationGeometry||
+    c.orientation==="backwards"||c.pressure==="hard"||
+    baseline.resolved.some(o=>o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
+  const g=c.formationGeometry,wide=options.find(o=>o.choice==="wide_layoff");
+  if(!wide||!["left_wide","right_wide"].includes(wide.lane))return null;
+  const x=wide.lane==="left_wide"?g.pitchWidth/5-.2:g.pitchWidth*4/5+.2;
+  const target={x,y:g.carrier.y+3},origin={x:x+(wide.lane==="left_wide"?-.5:.5),y:target.y};
+  const startSeconds=c.releaseSeconds,readySeconds=startSeconds+.1;
+  const assumedBallSpeed=26;
+  const flightSeconds=Math.hypot(target.x-g.carrier.x,target.y-g.carrier.y)/assumedBallSpeed;
+  const receptionSeconds=readySeconds+flightSeconds;
+  if(receptionSeconds>wide.deadlineSeconds||receptionSeconds>20)return null;
+  const trialOptions=options.map(o=>o===wide?{...o,startSeconds,readySeconds,flightSeconds,receptionSeconds}:o);
+  const trialCue={...c,formationGeometry:{...g,targets:g.targets.map(t=>t.choice===wide.choice?{...t,...target}:t)}};
+  const trial=collectiveCover(trialCue,trialOptions);
+  const geometry=trial&&resolveOpponentFormationGeometry(trialCue,trialOptions);
+  if(!geometry)return null;
+  trial.resolved=trial.resolved.map(o=>{
+    const v=geometry.options.find(g=>g.choice===o.choice);
+    return {...o,screeningLineIds:v.screeningLineIds,formationScreened:v.screened,
+      laneState:v.screened?"covered":o.laneState};
+  });
+  const candidate=trial.resolved.find(o=>o.choice===wide.choice);
+  if(candidate.laneState!=="open"||candidate.receptionSeconds>candidate.deadlineSeconds||
+    trial.resolved.some(o=>o.choice!==wide.choice&&o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
+  return {result:trial,geometry,evidence:{basis:"authored_short_support_counterfactual_not_tracking",
+    action:"short_wide_support_and_late_check",receiverId:wide.receiverId,
+    origin,target,assumedBallSpeedMetersPerSecond:assumedBallSpeed,
+    assumedMovementMetersPerSecond:5,startSeconds,readySeconds,flightSeconds,receptionSeconds,
+    baselineOptions:baseline.resolved,extraRandomDraws:0,scoring:"existing_execution_only"}};
+}
+
+// V6: after two executed short-wide exits, try an early wide decoy.
+ // Recompute both collective cover and continuous screening. All speeds,
+ // shifts and response times are provisional model assumptions.
+function leagueDecoy(c,options,baseline,generated,alternatives,session){
+  if(![6,7,8].includes(generated?.origin.version)||!generated.origin.shortAnticipated||
+    !c.formationGeometry||c.orientation==="backwards"||c.pressure==="hard"||
+    baseline.resolved.some(o=>o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
+  const central=options.find(o=>o.choice==="central_layoff"),wide=options.find(o=>o.choice==="wide_layoff");
+  const receiver=alternatives.find(a=>a.choice==="central_layoff")?.receiver;
+  const duties=resolveActivePhaseResponsibilities(session)?.phases.in_possession;
+  const reserved=new Set(duties?[duties.depth_cover.playerId,duties.screen.playerId]:[]);
+  if(!central||!wide||!["CM","AM"].includes(receiver?.position)||
+    !["box_to_box","classic_ten","free_creator","pressing_midfielder"].includes(receiver.roleId)||
+    reserved.has(central.receiverId)||reserved.has(wide.receiverId))return null;
+  const g=c.formationGeometry,sign=wide.lane==="left_wide"?-1:1;
+  const startSeconds=.5,readySeconds=2;
+  const trialOptions=options.map(o=>o===wide?{...o,startSeconds,readySeconds}:o);
+  const lines=g.lines.map(l=>{
+    const centre=(l.end.left+l.end.right)/2,width=l.end.right-l.end.left;
+    const next=g.pitchWidth/2+sign*(l.id==="midfield"?12:10),dx=next-centre;
+    if(Math.abs(dx)>6||next-width/2<0||next+width/2>g.pitchWidth)return l;
+    return {...l,end:{...l.end,left:l.end.left+dx,right:l.end.right+dx}};
+  });
+  const trialCue={...c,formationGeometry:{...g,lines},coverUnits:c.coverUnits.map(u=>
+    u.initialLane==="central"?{...u,policy:"follow",triggerChoice:"wide_layoff",reactionSeconds:.25}:u)};
+  const trial=collectiveCover(trialCue,trialOptions);
+  const geometry=trial&&resolveOpponentFormationGeometry(trialCue,trialOptions);
+  if(!geometry)return null;
+  trial.resolved=trial.resolved.map(o=>{
+    const v=geometry.options.find(x=>x.choice===o.choice);
+    return {...o,screeningLineIds:v.screeningLineIds,formationScreened:v.screened,
+      laneState:v.screened?"covered":o.laneState};
+  });
+  const chosen=trial.resolved.find(o=>o.choice==="central_layoff");
+  if(chosen.laneState!=="open"||chosen.receptionSeconds>chosen.deadlineSeconds||
+    trial.resolved.some(o=>o.choice!==chosen.choice&&o.laneState==="open"&&o.receptionSeconds<=o.deadlineSeconds))return null;
+  return {result:trial,geometry,evidence:{basis:"authored_wide_decoy_counterfactual_not_tracking",
+    action:"wide_decoy_and_central_release",receiverId:central.receiverId,decoyId:wide.receiverId,
+    decoyStartSeconds:startSeconds,decoyReadySeconds:readySeconds,
+    centralScreenResponse:trial.units.find(u=>u.initialLane==="central"),
+    baselineOptions:baseline.resolved,extraRandomDraws:0,scoring:"existing_execution_only"}};
+}
+
 export function resolveOpponentReactionWindows(session,forward,alternatives){
-  const shape=session?.opponent?.tacticalBehaviour,c=shape?.ownOpponentReaction;
+  const shape=session?.opponent?.tacticalBehaviour;
+  const generated=shape?.ownOpponentReaction==null&&shape?.ownSpaceChoice==null
+    ?createLeagueOpponentReactionCue(session,forward,alternatives):null;
+  const c=shape?.ownOpponentReaction??generated?.cue;
   const period=Array.isArray(session?.timeline)?session.timeline.length:0;
   const planId=session?.activePlanSnapshot?.id||session?.tacticSnapshot?.id||session?.selectedTacticId;
   const collective=session?.causalCollectiveOpponentCoverVersion===1&&c?.coverUnits!=null;
@@ -234,23 +320,28 @@ export function resolveOpponentReactionWindows(session,forward,alternatives){
       readySeconds:m.readySeconds,flightSeconds:m.flightSeconds,deadlineSeconds:m.deadlineSeconds,receptionSeconds});
   }
   if(collective){
-    const result=collectiveCover(c,options);
+    let result=collectiveCover(c,options);
     if(!result)return null;
     const baselineGeometry=session.causalOpponentFormationGeometryVersion===1&&c.formationGeometry!=null
       ?resolveOpponentFormationGeometry(c,options):null;
     const adaptation=adaptOpponentFormation(session,c,options,baselineGeometry);
-    const geometry=adaptation?.geometry??baselineGeometry;
+    let geometry=adaptation?.geometry??baselineGeometry;
     if(geometry)result.resolved=result.resolved.map(o=>{
       const g=geometry.options.find(v=>v.choice===o.choice);
       return {...o,screeningLineIds:g.screeningLineIds,formationScreened:g.screened,
         laneState:g.screened?"covered":o.laneState};
     });
+    const counter=geometry&&!adaptation?(leagueDecoy(c,options,result,generated,alternatives,session)??
+      leagueShortSupport(c,options,result,generated)):null;
+    if(counter){result=counter.result;geometry=counter.geometry;}
     return {cue:{basis:"authored_scenario",evidence:"supported",period,planId,
       carrierId:c.carrierId,orientation:c.orientation,pressure:c.pressure,releaseSeconds:c.releaseSeconds,
       windows:result.resolved.map(o=>({choice:o.choice,receiverId:o.receiverId,lane:o.laneState,
         arrivalSeconds:o.receptionSeconds,deadlineSeconds:o.deadlineSeconds}))},
       evidence:{basis:"simulated_collective_cover_reaction_not_tracking",version:adaptation?4:geometry?3:2,period,planId,
+        ...(generated?{scenarioOrigin:generated.origin}:{}),
         ...(adaptation?{tacticalMemory:adaptation.evidence}:{}),
+        ...(counter?{ownLeagueCounter:counter.evidence}:{}),
         ...(geometry?{formationGeometry:geometry}:{}),
         carrierId:c.carrierId,units:result.units,handoffs:result.handoffs,
         staticCoveredLanes:c.staticCoveredLanes.slice(),options:result.resolved,
