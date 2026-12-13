@@ -1659,6 +1659,33 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.equal(de.actions[1].result,"shielded_retained");
     assert.ok(validateFineClockSave({...duelRun,liveMinute:20}));
     assert.equal(duelRun.minuteLog.filter(a=>a.localShotOrdinal!==undefined).length,de.shots.length);
+    // V26: transitions are triggered by confirmed side changes, not
+    // a loose touch, a clock bucket, or another roll.
+    const transitionConfig={...carryConfig,duelPolicy:"pressure_and_ball_access_v1",
+      transitionPolicy:"loss_reaction_v1",transition:{windowSeconds:3,pressSeconds:1.2,supportSeconds:2,fallDepth:8},
+      model:{...carryConfig.model,tackleRadius:.45,shieldSpeed:2,shieldSeconds:.5}};
+    const transitionRun=resolveReactiveExchange(transitionConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.ok(transitionRun.transitions.length);
+    const firstTransition=transitionRun.transitions[0];
+    assert.equal(firstTransition.choice,"fall");
+    assert.equal(firstTransition.lossSeconds,transitionRun.actions.find(a=>a.after.control==="against").after.seconds);
+    assert.ok(transitionRun.transitions.every(z=>z.decisionSeconds-z.lossSeconds<3));
+    assert.ok(transitionRun.actions.some(a=>a.movement?.targets.some(p=>p.slot==="recovery_depth")));
+    const {chooseLossResponse}=await import("../src/football-matchday-local-transition.js");
+    const fixture={...transitionConfig,players:transitionConfig.players.map(p=>p.id==="bh5"?{...p,x:30,y:40}:p.id==="bh4"?{...p,x:30,y:35}:p.id==="d2"?{...p,x:30,y:42}:p)};
+    const points=fixture.players.map(p=>({...p,at:{x:p.x,y:p.y}})),carrier=points.find(p=>p.id==="d2");
+    const transitionLoss={seconds:5,winner:"against"};
+    assert.equal(chooseLossResponse(fixture,points,carrier,xi,5,transitionLoss).choice,"counterpress");
+    const noCover=points.map(p=>p.id==="bh4"?{...p,at:{x:55,y:60}}:p);
+    assert.equal(chooseLossResponse(fixture,noCover,carrier,xi,5,transitionLoss).choice,"delay");
+    const far=noCover.map(p=>p.id==="bh5"?{...p,at:{x:60,y:80}}:p);
+    assert.equal(chooseLossResponse(fixture,far,carrier,xi,5,transitionLoss).choice,"fall");
+    assert.equal(chooseLossResponse(fixture,points,carrier,xi,8,transitionLoss),null);
+    const transitionStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:13,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:transitionConfig}}});
+    const transitionMatch=advanceMatchClockBlock(transitionStart);
+    assert.ok(get(transitionMatch.timeline[3]).transitions.length);
+    assert.ok(validateFineClockSave({...transitionMatch,liveMinute:20}));
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;

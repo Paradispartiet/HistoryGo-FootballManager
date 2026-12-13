@@ -4,7 +4,7 @@
 const finite=Number.isFinite;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function allocateLocalOrganization(config,current,carrierId,presserId){
+export function allocateLocalOrganization(config,current,carrierId,presserId,transition=null){
  const m=config?.organization;
  if(config?.organizationPolicy!=="complementary_targets_v1"||!m||
    !finite(m.spacing)||m.spacing<3||m.spacing>8||
@@ -44,7 +44,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId){
  // Cover must remain goal-side of the ball and separated from the presser.
  // Allocate one eligible screen/secondary presser; retain other screen
  // duties for the remainder. No extra player or double assignment.
- const coverCandidates=defend.filter(p=>!p.isKeeper&&p.id!==presserId)
+ const coverCandidates=defend.filter(p=>!p.isKeeper&&p.id!==presserId&&(!transition||p.id===transition.coverId))
    .sort((a,b)=>dist(a.at,point(ball.x,ball.y+goalSide*m.coverDepth))-
      dist(b.at,point(ball.x,ball.y+goalSide*m.coverDepth))||order(a,b));
  let coverId=null;
@@ -90,10 +90,11 @@ export function allocateLocalOrganization(config,current,carrierId,presserId){
  // Keep goal-side screens where possible and preserve separation.
  for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId)){
    const shift=clamp((ball.x-config.width/2)*.45,-m.shiftLimit,m.shiftLimit);
-   const y=clamp(p.at.y+clamp((ball.y-p.at.y)*.18,-5,5),0,config.length);
+   const y=transition?.choice==="fall"?clamp(dir===1?Math.max(p.at.y,ball.y+config.transition.fallDepth):Math.min(p.at.y,ball.y-config.transition.fallDepth),0,config.length):
+     clamp(p.at.y+clamp((ball.y-p.at.y)*.18,-5,5),0,config.length);
    const candidates=[0,-spacing,spacing,-2*spacing,2*spacing].flatMap(dx=>
      [0,dir*spacing].map(dy=>point(p.at.x+shift+dx,y+dy)));
-   if(!allocate(p,"screen","screen",candidates))return null;
+   if(!allocate(p,"screen",transition?.choice==="fall"?"recovery_depth":"screen",candidates))return null;
  }
  if(targets.length!==current.length)return null;
  return {basis:"simulated_complementary_local_targets_not_tracking",side,carrierId,

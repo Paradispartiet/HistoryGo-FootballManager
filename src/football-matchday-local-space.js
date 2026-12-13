@@ -1,3 +1,4 @@
+import {validTransitionPolicy,chooseLossResponse} from "./football-matchday-local-transition.js";
 import {validLocalDuel,resolveLocalDefensiveDuel} from "./football-matchday-local-duel.js";
 import {chooseLocalCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
 import {allocateLocalOrganization} from "./football-matchday-local-organization.js";
@@ -108,7 +109,7 @@ export function createLocalSpace(g,xi,start,end){
 // model constants are authored, not historical tracking or player ratings.
 // Replan only when actual ball control changes; all participants react to
 // the same observed carrier, never to a candidate future pass.
-export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=null){
+export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=null,loss=null){
   const m=config?.model,players=config?.players,twoSided=config?.twoSided===true,
     coordinated=config?.organizationPolicy==="complementary_targets_v1";
   if(config?.basis!=="authored_local_initial_state"||config.evidence!=="supported"||
@@ -134,10 +135,11 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const sign=p=>p.x<config.width/2?-1:1;
   const pressers=current.filter(p=>p.side!==side&&duty(p)==="press"&&!(config.shotPolicy==="ground_shot_v1"&&p.isKeeper===true))
     .sort((a,b)=>distance(a.at,ball)-distance(b.at,ball)||a.id.localeCompare(b.id));
-  const presser=pressers[0]?.id;
+  const transition=chooseLossResponse(config,current,carrier,xi,start,loss);
+  const presser=transition?transition.pressId:pressers[0]?.id;
   // One local presser, other defenders screen; supporting runners choose
   // width/depth relative to the current ball and retain their side.
-  const organization=coordinated?allocateLocalOrganization(config,current,carrierId,presser):null;
+  const organization=coordinated?allocateLocalOrganization(config,current,carrierId,presser,transition):null;
   if(coordinated&&!organization)return null;
   const targets=organization?.targets??current.map(p=>{
     let target=p.at;
@@ -165,7 +167,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const space=createLocalSpace({...config,basis:"authored_local_trajectories",players:trajectories},xi,start,end);
   if(!space)return null;
   return {...space,targets,presser:presser??null,model:{...m},
-    side,...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
+    side,...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
       presserId:organization.presserId,coverId:organization.coverId,spacing:organization.spacing,
       unallocated:organization.unallocated}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
 }
@@ -222,12 +224,23 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   if(config?.twoSided!==true||!m||!finite(m.controlBallSpeed)||m.controlBallSpeed<5||m.controlBallSpeed>25||
     !finite(m.contestRadius)||m.contestRadius<=0||m.contestRadius>3||
     !["for","against"].includes(initial?.control)||
-    (config.duelPolicy!==undefined&&!validLocalDuel(config)))return null;
+    (config.duelPolicy!==undefined&&!validLocalDuel(config))||
+    (config.transitionPolicy!==undefined&&!validTransitionPolicy(config)))return null;
   let state={...initial},space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId);
   if(!space)return null;
   const actions=[],shots=[];
   const multi=config.shotLedgerPolicy==="ordered_local_shots_v1";
   let stop="action_limit",finish=null;
+  let lastControlledSide=initial.control,loss=null;
+  const transitions=[];
+  function replan(){
+    if(["for","against"].includes(state.control)&&state.control!==lastControlledSide){
+      loss={seconds:state.seconds,winner:state.control};lastControlledSide=state.control;
+    }
+    const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space,loss);
+    if(next?.transition)transitions.push(next.transition);
+    return next;
+  }
   for(let i=0;i<12;i++){
     if(state.seconds>=end){stop="episode_end";break;}
     // V7: shot selection precedes the pass fallback. Only a supported
@@ -250,7 +263,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         {control:block?"loose":"unknown",playerId:null,seconds:finish.resolvedSeconds};
       actions.push({kind:"finish",before,after:{...state},result:finish.status,geometry:finish.evidence.geometry,
         ...(multi?{localShotOrdinal:ordinal}:{}),
-        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{})}});
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
       if(!response&&!block){stop="shot";break;}
       // Override only the keeper at the actual contact instant; all
       // other actors retain the positions reached on the same clock.
@@ -270,7 +283,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         space=race.space;
       }
       if(state.seconds>=end){stop="episode_end";break;}
-      const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space);
+      const next=replan();
       if(!next){stop="invalid_reactive_state";break;}
       space=next;
       // V10 can choose another shot only after a new controlled receipt.
@@ -285,7 +298,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       state=duel?{...before,seconds:move.terminal.seconds}:move.terminal;
       actions.push({kind:"carry",before,after:{...state},result:duel?"carry_under_pressure":move.result,
         geometry:{...carry,actualPoint:move.point,firstContact:move.contact},
-        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{})}});
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
       space=move.space;
       let loosePoint=move.point;
       if(duel){
@@ -303,7 +316,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         space=race.space;
       }
       if(state.seconds>=end){stop="episode_end";break;}
-      const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space);
+      const next=replan();
       if(!next){stop="invalid_reactive_state";break;}
       space=next;continue;
     }
@@ -331,7 +344,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     }
     actions.push({kind:"pass",route:chosen===a.forward?"forward":"support",before,after:{...state},
       result,ballPosition,geometry,pressureSeconds:pressure,
-      movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{})}});
+      movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
     if(state.control==="loose"){
       if(config.looseBallPolicy!=="bounded_ground_roll_v1"){stop="unresolved_ball_contact";break;}
       const looseBefore={...state},velocity=hit?{x:0,y:0}:{x:geometry.target.x-geometry.start.x,y:geometry.target.y-geometry.start.y};
@@ -344,11 +357,11 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       space=race.space;
     }
     if(state.seconds>=end){stop="episode_end";break;}
-    const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space);
+    const next=replan();
     if(!next){stop="invalid_reactive_state";break;}
     space=next;
   }
-  return {actions,terminal:state,stop,...(finish?{finish}:{}) ,...(multi?{shots}:{})};
+  return {actions,terminal:state,stop,...(finish?{finish}:{}) ,...(multi?{shots}:{}),...(validTransitionPolicy(config)?{transitions}:{})};
 }
 
 // V6: explicit residual ground-roll hypothesis after an unsuccessful
