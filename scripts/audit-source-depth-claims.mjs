@@ -131,6 +131,13 @@ for(const record of SOURCE_DEPTH_ADDITIONS){
   assert.deepEqual({...after,strengths:null},{...player,strengths:null});
   assert.deepEqual(applySourceDepthAdditionsToPlayer(after),after);
   for(const skill of record.strengths)assert.equal(profiles[player.id].provenance[skill],"belagt");
-  assert.ok(sourcedDefensiveReactionSkillsForPlayer({...effectiveById.get(player.id),attributes:profiles[player.id]}).includes("marking"));
+  // Defensive reaction verification applies to documented marking claims;
+  // non-defensive additions still pass the same provenance and identity guards.
+  if (record.strengths.includes("marking")) {
+    assert.ok(sourcedDefensiveReactionSkillsForPlayer({...effectiveById.get(player.id),attributes:profiles[player.id]}).includes("marking"));
+  }
+  for (const skill of record.strengths) {
+    assert.ok(effectiveById.get(player.id).strengths.includes(skill), "effective strength missing: "+record.playerId+"/"+skill);
+  }
 }
-console.log("DEFENSIVE_SOURCE_ADDITIONS "+JSON.stringify(SOURCE_DEPTH_ADDITIONS.map(r=>({playerId:r.playerId,skills:r.strengths}))));
+console.log("DOCUMENTED_SOURCE_ADDITIONS "+JSON.stringify(SOURCE_DEPTH_ADDITIONS.map(r=>({playerId:r.playerId,skills:r.strengths}))));

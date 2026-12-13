@@ -3282,6 +3282,30 @@ export const SOURCE_DEPTH_ADDITIONS = Object.freeze([
     strengths: Object.freeze(["marking","pace","aggression","leadership"]),
     source: "https://www.aftenbladet.no/sport/i/aw255E/se-opp-for-disse-talentene", sourceKind: "press",
     claim: "Endre Romøren (Sogn Avis), in the Sogndal section: «markeringssterk, rask og aggressiv»; also says he directed teammates. Career evidence at age 18, not an assessment of his Sarpsborg period."
+  }),
+  Object.freeze({
+    playerId: "otto_sundgot",
+    careerContext: "Hødd playing career, including the 1970s",
+    strengths: Object.freeze(["heading"]),
+    source: "https://ulsteinhistorielag.no/kultur/fotball/skuleplass-og-talentfabrikk/",
+    sourceKind: "football_editorial",
+    claim: "Ulstein Historielag describes Sundgot as «ein god hovudspelar». This directly supports heading, not jumping or an invented numerical rating."
+  }),
+  Object.freeze({
+    playerId: "knut_kula_eriksen",
+    careerContext: "HamKam 1958–1969; teammate Georg Larsen retrospective, 2021",
+    strengths: Object.freeze(["duels","work_rate","strength"]),
+    source: "https://www.hamkam.no/nyheter/a-jobbe-knallhardt-har-vaert-min-vei-inn",
+    sourceKind: "club",
+    claim: "Former teammate Georg Larsen calls him «en duellspiller og målscorer» and identifies effort and power. Map duels, work rate and physical strength conservatively; no numerical rating."
+  }),
+  Object.freeze({
+    playerId: "thomas_lund",
+    careerContext: "Brann 2003–2004; previously Åsane",
+    strengths: Object.freeze(["pace"]),
+    source: "https://historie.brann.no/spillere/thomas-lund",
+    sourceKind: "club",
+    claim: "Brann's historical player profile calls Lund «den kjappe spissen». Direct qualitative evidence for pace, not a measured speed."
   })
 ]);
 const ADDITIONS_BY_ID=new Map(SOURCE_DEPTH_ADDITIONS.map(record=>[record.playerId,record]));
