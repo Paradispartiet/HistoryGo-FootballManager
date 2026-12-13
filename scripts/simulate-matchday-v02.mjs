@@ -1633,6 +1633,32 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.ok(ce.shots.length);
     assert.ok(validateFineClockSave({...carryRun,liveMinute:20}));
     assert.equal(carryRun.minuteLog.filter(a=>a.localShotOrdinal!==undefined).length,ce.shots.length);
+    // V25: pressure radius is not the radius of actual ball access.
+    const duelConfig={...carryConfig,duelPolicy:"pressure_and_ball_access_v1",
+      model:{...carryConfig.model,defenderSpeed:7,tackleRadius:0.35,shieldSpeed:2,shieldSeconds:.5},
+      players:carryConfig.players.map(p=>p.id==="d2"?{...p,x:31,y:72,defendDuty:"press"}:p)};
+    const shielded=resolveReactiveExchange(duelConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(shielded.actions[0].result,"carry_under_pressure");
+    assert.equal(shielded.actions[0].after.control,"for");
+    assert.equal(shielded.actions[1].kind,"defensive_duel");
+    assert.equal(shielded.actions[1].result,"shielded_retained");
+    assert.equal(shielded.actions[1].geometry.ballContact,null);
+    assert.deepEqual(shielded.actions[2].movement.targets.find(p=>p.id==="bh5").from,shielded.actions[1].geometry.point);
+    const tackled=resolveReactiveExchange({...duelConfig,model:{...duelConfig.model,defenderSpeed:7,tackleRadius:0.8},
+      players:duelConfig.players.map(p=>p.id==="d2"?{...p,x:31,y:73}:p)},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(tackled.actions[1].result,"ball_challenged");
+    assert.equal(tackled.actions[1].after.control,"loose");
+    assert.equal(tackled.actions[2].kind,"loose_ball");
+    assert.equal(tackled.actions[2].source,"defensive_duel");
+    assert.equal(resolveReactiveExchange({...duelConfig,model:{...duelConfig.model,tackleRadius:1}},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,ctx),null);
+    const duelStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:12,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:duelConfig}}});
+    const duelRun=advanceMatchClockBlock(duelStart),dp=duelRun.timeline[3],de=get(dp);
+    assert.equal(de.actions[1].result,"shielded_retained");
+    assert.ok(validateFineClockSave({...duelRun,liveMinute:20}));
+    assert.equal(duelRun.minuteLog.filter(a=>a.localShotOrdinal!==undefined).length,de.shots.length);
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;

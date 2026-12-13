@@ -1,0 +1,47 @@
+// V25: separate proximity pressure from a ball challenge. Both use the
+// shared continuous contact solver. This is a bounded ground-duel policy,
+// not an empirical tackle rating or a foul/disciplinary model.
+const finite=Number.isFinite;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const mix=(a,b,u)=>({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u});
+export function validLocalDuel(config){
+ const m=config?.model;
+ return config?.duelPolicy==="pressure_and_ball_access_v1"&&m&&
+  finite(m.tackleRadius)&&m.tackleRadius>=.2&&m.tackleRadius<config.contactRadius&&
+  finite(m.shieldSeconds)&&m.shieldSeconds>=.2&&m.shieldSeconds<=.8&&
+  finite(m.shieldSpeed)&&m.shieldSpeed>=.5&&m.shieldSpeed<=3;
+}
+export function resolveLocalDefensiveDuel(space,config,move,carrier,end){
+ if(!validLocalDuel(config)||!move?.contact||!["for","against"].includes(carrier?.control))return null;
+ const m=config.model,start=move.terminal.seconds,origin=move.point;
+ const finish=Math.min(end,start+m.shieldSeconds);
+ if(!finite(start)||finish<=start)return null;
+ const side=carrier.control,carrierId=carrier.playerId;
+ const challengers=config.players.filter(p=>p.side!==side).map(p=>({id:p.id,at:space.pos(p.id,start)}));
+ if(challengers.some(p=>!p.at)||!challengers.length)return null;
+ const nearest=[...challengers].sort((a,b)=>dist(a.at,origin)-dist(b.at,origin)||a.id.localeCompare(b.id))[0];
+ if(!move.contact.unitIds.includes(nearest.id))return null;
+ const d=dist(nearest.at,origin);
+ const speed=Math.min(m.shieldSpeed,m.carrySpeed,side==="for"?m.ownSpeed:m.defenderSpeed);
+ const length=speed*(finish-start);
+ // Shield by keeping the ball on the far side of the observed challenge.
+ // The carry-point is the controlled-foot proxy. The smaller tackle
+ // radius is a declared abstraction, not anatomical body geometry.
+ const away=d>1e-9?{x:(origin.x-nearest.at.x)/d,y:(origin.y-nearest.at.y)/d}:{x:0,y:0};
+ const targets=[away,{x:-away.y,y:away.x},{x:away.y,y:-away.x},{x:0,y:0}].map(u=>({
+   x:clamp(origin.x+u.x*length,0,config.width),y:clamp(origin.y+u.y*length,0,config.length)}));
+ // Choose only from present opponent positions; no future path information
+ // is used to select the exit. Other defenders continue their current runs.
+ const score=p=>Math.min(...challengers.map(q=>dist(q.at,p)));
+ targets.sort((a,b)=>score(b)-score(a)||dist(origin,b)-dist(origin,a)||a.x-b.x||a.y-b.y);
+ const target=targets[0];
+ const contact=space.traceBall(side,origin,target,start,finish,[],m.tackleRadius);
+ const seconds=contact?.seconds??finish,point=mix(origin,target,(seconds-start)/(finish-start));
+ const moved={pos:(id,t)=>id===carrierId?mix(origin,target,clamp((t-start)/(finish-start),0,1)):space.pos(id,t)};
+ return {basis:"simulated_pressure_shield_ball_access_not_tracking",challengerId:nearest.id,
+   pressureUnitIds:move.contact.unitIds,startSeconds:start,plannedEndSeconds:finish,
+   origin,target,point,pressureDistance:d,tackleRadius:m.tackleRadius,ballContact:contact,
+   result:contact?"ball_challenged":"shielded_retained",terminal:{control:contact?"loose":side,
+     playerId:contact?null:carrierId,seconds},space:moved};
+}
