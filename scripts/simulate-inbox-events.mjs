@@ -599,6 +599,25 @@ check("foreldet lavere beslutning bevares, men arkiveres",escalated.threads.some
 check("arkivert beslutning kan ikke gi nye spilleffekter",applyInboxChoice(escalated,watchMail.threads[0].id,watchMail.threads[0].choices[0].id,{}).offPitchEvent===null);
 check("samme kritiske tilstand gir ikke flere varsler",integrateInboxThreads(escalated,economyCritical).threads.length===escalated.threads.length);
 
+// Follow-up uses the recorded decision date, never the delivery date as a proxy.
+const watchDated=integrateInboxThreads(createInboxState(),{...economyWatch,season:1});
+const originalWatch=watchDated.threads.find(t=>t.type==="medical");
+const answeredWatch=applyInboxChoice(watchDated,originalWatch.id,"ease_load",{decisionDate:{season:1,week:3,day:3}});
+const answerRestored=normalizeInboxState(JSON.parse(JSON.stringify(answeredWatch.inboxState)));
+const criticalLater={...economyCritical,season:1,phase:"match_prep"};
+const medicalFollow=integrateInboxThreads(answerRestored,criticalLater);
+const follow=medicalFollow.threads.find(t=>t.priority==="urgent"&&t.type==="medical");
+check("svar har faktisk datert beslutning",JSON.stringify(answerRestored.threads.find(t=>t.id===originalWatch.id).resolvedAt)===JSON.stringify({season:1,week:3,day:3}));
+check("ny medisinsk eskalering nevner eksakt tidligere svar",follow?.body.some(p=>p.includes("Lett belastningen denne uka")&&p.includes("uke 3, dag 3")));
+check("oppfølging peker til opprinnelig melding",follow?.sourceSignals.includes("prior-decision:"+originalWatch.id));
+check("oppfølging hevder ikke årsak",follow?.body.some(p=>p.includes("uavhengig av dette valget")));
+check("tidligere svar gir ingen ekstra meldinger",medicalFollow.threads.length===integrateInboxThreads(watchDated,criticalLater).threads.length);
+check("gjentatt kontekst gir ingen dublett",integrateInboxThreads(medicalFollow,criticalLater).threads.length===medicalFollow.threads.length);
+check("samme dag har ingen antatt rekkefølge",!integrateInboxThreads(answerRestored,{...criticalLater,phase:"training"}).threads.some(t=>t.sourceSignals.some(s=>s.startsWith("prior-decision:"))));
+check("udatert eldre svar gir ingen oppdiktet oppfølging",!integrateInboxThreads(applyInboxChoice(watchDated,originalWatch.id,"ease_load",{}).inboxState,criticalLater).threads.some(t=>t.sourceSignals.some(s=>s.startsWith("prior-decision:"))));
+check("tidligere sesong gir ingen oppfølging",!integrateInboxThreads(answerRestored,{...criticalLater,season:2}).threads.some(t=>t.sourceSignals.some(s=>s.startsWith("prior-decision:"))));
+check("beslutning kan fremdeles ikke dobbelteffekteres",applyInboxChoice(answerRestored,originalWatch.id,"ease_load",{}).offPitchEvent===null);
+
 // === 20. Mailbox index and correspondence ================================
 const mailboxFixture=normalizeInboxState({threads:[
   {id:"mail1",conversationId:"injury1",sender:"Fysio",title:"Skade",body:["Ola er ute i tre uker."],status:"read",deliveredWeek:2,deliveredDay:6},
