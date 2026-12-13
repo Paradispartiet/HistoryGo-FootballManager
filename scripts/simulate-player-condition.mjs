@@ -23,6 +23,7 @@ import {
   injuryChanceFor,
   trainingInjuryChanceFor,
   applyTrainingInjuries,
+  liveLoadAdvice,
   applyIndividualTrainingEffects,
   applySummerBreak,
   isInjured,
@@ -478,6 +479,28 @@ console.log("\n13. Treningsskader før kamp");
   check("sommerferie nullstiller ukemarkør", applySummerBreak(after)[0].lastTrainingInjuryWeek === null);
   const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
   check("treningsskader koblet til fullført trening før kampforberedelse", /previous\.phase === "training" && next\.phase === "match_prep"\) \{\s*applyCompletedTrainingInjuries\(previous\.week\)/.test(app));
+}
+console.log("\n14. Medisinske belastningsvarsler under kamp");
+{
+  const a = {...createCondition("a","A"), load:65, consecutiveFullMatches:5};
+  const b = {...createCondition("b","B"), load:65};
+  const c = {...createCondition("c","C"), load:5};
+  const d = {...createCondition("d","D"), load:60, returnWeeks:2};
+  const lineup = [{playerId:"a",onFrom:0},{playerId:"b",onFrom:55},{playerId:"c",onFrom:0},{playerId:"d",onFrom:0}];
+  const conditions = [a,b,c,d];
+  const before = JSON.stringify(conditions);
+  const advice = liveLoadAdvice(conditions,{lineup,minute:60,intensity:1.2});
+  const row = id => advice.find(e=>e.playerId===id);
+  check("startspilleren har faktisk 60 minutters belastning", row("a")?.minutes === 60 && row("a").loadNow === 82.6);
+  check("innbytteren har bare fem minutters belastning", row("b")?.minutes === 5 && row("b").loadNow < row("a").loadNow);
+  check("frisk spiller får ikke unødvendig advarsel", !row("c"));
+  check("retur fra skade blir synlig", row("d")?.recentlyInjured === true);
+  check("å fortsette gir større risiko enn å gå av", row("a").riskIfStays > row("a").riskIfOff);
+  check("ingen belastning registreres av å vise råd", JSON.stringify(conditions) === before);
+  check("ingen advarsler før avspark eller ved fulltid", liveLoadAdvice(conditions,{lineup,minute:0}).length === 0 && liveLoadAdvice(conditions,{lineup,minute:90}).length === 0);
+  check("spiller som allerede har gått av får ikke nytt råd", !liveLoadAdvice(conditions,{lineup:lineup.slice(1),minute:60}).some(e=>e.playerId==="a"));
+  check("kampintensiteten påvirker anslaget", liveLoadAdvice([a],{lineup:[lineup[0]],minute:60,intensity:1.3})[0].loadAtFullTime > liveLoadAdvice([a],{lineup:[lineup[0]],minute:60,intensity:0.8})[0].loadAtFullTime);
+  check("eksisterende skade gir ikke ny advarsel", liveLoadAdvice([{...a,injury:{weeksOut:2}}],{lineup:[lineup[0]],minute:60}).length === 0);
 }
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
