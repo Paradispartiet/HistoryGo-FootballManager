@@ -253,6 +253,8 @@ import {
 } from "./football-individual-training.js";
 import { sanitizeMedicalRehabilitationPlan } from "./football-medical-decision-learning.js";
 import { buildStaffIdentitySummary } from "./football-staff-identity-engine.js";
+import { createClubCommunicationTimeline, normalizeClubMailSignal } from "./football-club-communication.js";
+import { createClubMailReader } from "./ui/manager-club-mail-reader.js";
 import {
   createDefaultOffPitchState,
   normalizeOffPitchState,
@@ -265,6 +267,14 @@ import {
   createInboxState,
   normalizeInboxState,
   integrateInboxThreads,
+  recordStaffTrainingMail,
+  buildMailboxIndex,
+  filterMailboxIndex,
+  recordCommunicationHistory,
+  updateCommunicationHistory,
+  communicationHistoryForWeek,
+  recordStaticMailDates,
+  listCommunicationWeeks,
   applyInboxChoice,
   archiveInboxThread,
   markInboxThreadRead,
@@ -3403,6 +3413,16 @@ function hireStaff(staffId) {
   }
 
   state.teamMerits.hiredStaffIds.push(staffId);
+  if (isLeagueModeActive() && state.leagueSeason?.status === "active") {
+    const assigned = getHiredStaff().find(candidate => candidate.id === staffId);
+    state.teamMerits.inbox = recordStaffTrainingMail(getInboxState(), {
+      kind: "staff_hired", scope: [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason.managerClubId].join(":"),
+      week: Number(state.clubWeekState?.week) || 1,
+      day: { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[state.clubWeekState?.phase],
+      staffId, staffName: member.name || staffId,
+      roleLabel: staffTypeDisplay(assigned?.assignedStaffRole || member.staffType)
+    });
+  }
   saveTeamMerits();
   renderApp();
 }
@@ -4188,7 +4208,7 @@ function applyWeeklyPlayerRecovery() {
     trainingIntensity
   });
   savePlayerCondition();
-  applyIndividualTrainingWeek();
+  applyIndividualTrainingWeek(Number(state.clubWeekState?.week));
 }
 
 // Snittet av startelleverens slitasje, som en liten lagstyrke-penalty.
@@ -4527,6 +4547,24 @@ function playMatchday() {
     // Svakhetstrening betaler kun når spilleren står i rollen han trente seg til.
     weaknessWorkBonus: getLineupWeaknessWork(teamFit).bonus
   });
+
+  // Frys faktisk startellever og benk før kamp; senere laguttak kan ikke
+  // endre grunnlaget for korrespondanse om dette oppgjøret.
+  if (state.matchday.session && isLeagueModeActive()) {
+    const session = state.matchday.session;
+    const conditions = new Map(getPlayerCondition().map(player => [player.playerId, player]));
+    const starters = (session.lineupSnapshot || []).map(player => ({
+      playerId: player.playerId, name: player.name, started: true,
+      available: !(Number(conditions.get(player.playerId)?.injury?.weeksOut) > 0),
+      roleId: player.roleId || "", roleName: player.roleName || ""
+    }));
+    const starterIds = new Set(starters.map(player => player.playerId));
+    const bench = (session.benchSnapshot || []).filter(player => !starterIds.has(player.playerId)).map(player => ({
+      playerId: player.playerId, name: player.name, started: false,
+      available: !(Number(conditions.get(player.playerId)?.injury?.weeksOut) > 0)
+    }));
+    session.clubMailSelection = [...starters, ...bench];
+  }
 
   const exerciseHypothesis = state.trainingExerciseHypothesis;
   if (
@@ -4905,7 +4943,12 @@ function commitCompletedMatchday(session) {
       : null;
     if (isLeagueModeActive()) saveChoiceRegister(completeChoiceMatch(reviewLeaguePlans(currentChoiceRegister(),session),session.id));
     state.matchday.lastMatch = result;
+    if (Array.isArray(session.clubMailSelection)) {
+      state.matchday.lastMatch.clubMailSelection = session.clubMailSelection.map(player => ({ ...player }));
+    }
     if (completedLeagueFixture) {
+      const leagueSeason = state.leagueSeason;
+      state.matchday.lastMatch.clubMailSeasonKey = [state.gameStartState?.activeLeagueSaveId || "legacy", leagueSeason.managerClubId, leagueSeason.tier?.id || leagueSeason.competition?.tierId || "league", leagueSeason.seasonNumber || 1].join(":");
       state.matchday.lastMatch.leagueContext = {
         fixtureId: completedLeagueFixture.matchId || completedLeagueFixture.fixtureId || null,
         round: Number(completedLeagueFixture.round) || null,
@@ -13447,7 +13490,7 @@ function getPlannedRoleByPlayerId() {
 // Uka gjøres opp: belastning/form/skade til tilstandsmotoren, rollefortrolighet
 // til fortrolighetsmotoren. Kalles fra applyWeeklyPlayerRecovery, etter lagets
 // hvile — egen restitusjon skal legge seg OPPÅ den, ikke bli spist av den.
-function applyIndividualTrainingWeek() {
+function applyIndividualTrainingWeek(completedWeek = Number(state.clubWeekState?.week)) {
   const assignments = getIndividualAssignments();
   if (assignments.length === 0) return [];
 
@@ -13469,6 +13512,8 @@ function applyIndividualTrainingWeek() {
     )
   });
 
+  const roleBefore = getRoleFamiliarityStore();
+  const weaknessBefore = getWeaknessProgressStore();
   state.playerCondition = applyIndividualTrainingEffects(conditions, resolved);
   savePlayerCondition();
 
@@ -13490,6 +13535,29 @@ function applyIndividualTrainingWeek() {
     saveTeamMerits();
   }
 
+  if (state.teamMerits && isLeagueModeActive() && state.leagueSeason?.managerClubId) {
+    const roleAfter = getRoleFamiliarityStore();
+    const weaknessAfter = getWeaknessProgressStore();
+    const milestones = [
+      ...resolved.familiarityGains.map(gain => ({ type: "role", playerId: gain.playerId,
+        playerName: playersById[gain.playerId]?.name, targetId: gain.roleId,
+        targetName: state.roles.find(role => role.id === gain.roleId)?.name,
+        before: getRoleFamiliarity(roleBefore, gain.playerId, gain.roleId),
+        after: getRoleFamiliarity(roleAfter, gain.playerId, gain.roleId) })),
+      ...resolved.weaknessTargets.map(target => ({ type: "weakness", playerId: target.playerId,
+        playerName: playersById[target.playerId]?.name, targetId: target.attributeId,
+        targetName: getWeaknessAttribute(state.weaknessCatalogue, target.attributeId)?.label,
+        before: getWeaknessProgress(weaknessBefore, target.playerId, target.attributeId),
+        after: getWeaknessProgress(weaknessAfter, target.playerId, target.attributeId) }))
+    ];
+    if (milestones.length) {
+      state.teamMerits.inbox = recordStaffTrainingMail(getInboxState(), {
+        kind: "training_completed", scope: [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason.managerClubId].join(":"),
+        season: String(state.leagueSeason.seasonNumber || 1), week: completedWeek, day: 7, milestones
+      });
+      saveTeamMerits();
+    }
+  }
   return resolved.reports;
 }
 
@@ -15705,8 +15773,10 @@ function messageMatchesClubWeek(message) {
 
   const conditions = message.conditions;
 
+  // Rutineinformasjon hører til arbeidsflaten. Mail krever en faktisk
+  // tilstand, en respons på et valg eller en eksplisitt oppstartsbeskjed.
   if (!conditions || Object.keys(conditions).length === 0) {
-    return true;
+    return Boolean(message.isReply || (week === 1 && (message.maxWeek === 1 || message.id === "welcome_from_board")));
   }
 
   const { metric, operator, value } = conditions;
@@ -15775,16 +15845,24 @@ function getActiveInboxMessages() {
 // conditions huskes da i historikken selv etter at conditions slutter å matche.
 function syncDeliveredInboxMessages(activeMessages) {
   let changed = false;
+  const newIds = [];
 
   for (const message of activeMessages) {
     if (message?.id && !state.deliveredInboxMessageIds.has(message.id)) {
       state.deliveredInboxMessageIds.add(message.id);
+      newIds.push(message.id);
       changed = true;
     }
   }
 
   if (changed) {
     saveDeliveredInboxMessageIds();
+    if(state.teamMerits && isLeagueModeActive()){
+      const inbox=getInboxState();
+      const day={analysis:1,inbox:2,training:3,match_prep:5,matchday:6,review:7}[state.clubWeekState?.phase]||1;
+      state.teamMerits.inbox={...inbox,staticMailDates:recordStaticMailDates(inbox.staticMailDates,newIds,{season:Number(state.leagueSeason?.seasonNumber)||1,week:Number(state.clubWeekState?.week)||1,day})};
+      saveTeamMerits();
+    }
   }
 }
 
@@ -15835,8 +15913,9 @@ function getActiveInboxThreads() {
   const activeMessages = getActiveInboxMessages();
   syncDeliveredInboxMessages(activeMessages);
 
+  const archivedIds=new Set(getInboxState().archivedStaticMailIds);
   const unreadActiveMessages = activeMessages.filter((message) => {
-    return message?.id && !state.readInboxMessageIds.has(message.id);
+    return message?.id && !archivedIds.has(message.id) && !state.readInboxMessageIds.has(message.id);
   });
 
   return groupInboxMessagesByThread(unreadActiveMessages);
@@ -15873,18 +15952,25 @@ function clubCommunicationAction(kind) {
 function mapInboxEventToCommunication(thread) {
   const selected = thread?.choices?.find((choice) => choice.id === thread.resolvedChoiceId) || null;
   const source = { kind: "event", threadId: thread.id };
+  const canAnswer = thread.status !== "archived" && thread.status !== "resolved";
   return {
     id: thread.id,
-    threadId: thread.id,
-    dayIndex: 2,
+    threadId: thread.conversationId || thread.id,
+    dayIndex: thread.deliveredDay || 2,
+    deliveredWeek: thread.deliveredWeek,
+    season: thread.deliveredSeason,
+    isRead: thread.status !== "unread",
+    archived: thread.status === "archived",
     senderName: thread.sender || INBOX_EVENT_SENDER_ROLES[thread.type] || "Klubbkontoret",
     senderRole: INBOX_EVENT_TYPE_LABELS[thread.type] || "Klubbsignal",
     subject: thread.title,
     preview: thread.summary,
     body: thread.body,
     priority: thread.priority === "medium" ? "normal" : thread.priority,
-    action: clubCommunicationAction(thread.linkedAction?.kind),
-    choices: (thread.choices || []).map((choice) => ({
+    action: thread.playerId && thread.type === "medical"
+      ? { label: "Se individuell oppfølging", target: "trening", focusId: "trainingDayChangeIndividual" }
+      : clubCommunicationAction(thread.linkedAction?.kind),
+    choices: (canAnswer ? thread.choices || [] : []).map((choice) => ({
       id: choice.id,
       label: choice.label,
       description: choice.description,
@@ -15897,29 +15983,36 @@ function mapInboxEventToCommunication(thread) {
     reply: selected
       ? { title: `Valgt: ${selected.label}`, body: (selected.resultText || []).join(" ") }
       : null,
+    trigger: { kind: "inbox_event", threadId: thread.id, type: thread.type },
     source
   };
 }
 
 function mapStaticInboxToCommunication(threadGroup) {
-  const message = [...(threadGroup?.messages || [])]
-    .reverse()
-    .find((candidate) => getChoicesForMessage(candidate?.id).length > 0) || threadGroup?.latestMessage;
+  const message = threadGroup?.latestMessage;
   if (!message?.id) return null;
   const sender = threadGroup.sender || getThreadSender(threadGroup.thread, message);
   const selected = getSelectedChoiceForMessage(message.id);
   const source = { kind: "static", messageId: message.id, threadId: threadGroup.threadId };
+  const inbox=getInboxState();
+  const archived=inbox.archivedStaticMailIds.includes(message.id);
+  const date=inbox.staticMailDates[message.id];
+  const canAnswer = !archived && messageMatchesClubWeek(message);
   return {
     id: message.id,
     threadId: threadGroup.threadId,
-    dayIndex: 2,
+    dayIndex: date?.day || 2,
+    deliveredWeek:date?.week || null,
+    season:date?.season || null,
+    archived,
+    isRead:archived||state.readInboxMessageIds.has(message.id),
     senderName: sender?.name || message.from || "Klubbkontoret",
     senderRole: message.tag || sender?.defaultTag || threadGroup.thread?.category || "Klubbmail",
     subject: message.title || threadGroup.thread?.subject || "Melding fra klubben",
     preview: message.body,
     body: [message.body],
     priority: inboxThreadRequiresReply(threadGroup) ? "high" : "normal",
-    choices: getChoicesForMessage(message.id).map((choice) => ({
+    choices: (canAnswer ? getChoicesForMessage(message.id) : []).map((choice) => ({
       id: choice.id,
       label: choice.label,
       description: choice.responseTitle || "",
@@ -15930,20 +16023,35 @@ function mapStaticInboxToCommunication(threadGroup) {
       source
     })),
     reply: selected ? { title: selected.responseTitle, body: selected.responseBody } : null,
+    trigger: message.isReply
+      ? { kind: "manager_reply", messageId: message.replyToMessageId || null }
+      : message.conditions?.metric
+        ? { kind: "game_state_threshold", metric: message.conditions.metric }
+        : { kind: "manager_appointment" },
     source
   };
 }
 
 function getClubCommunicationInboxSignals() {
   const priorityWeight = { urgent: 4, high: 3, medium: 2, low: 1 };
-  const eventSignals = getActiveInboxEventThreads(getInboxState())
+  const currentWeek = Number(state.clubWeekState?.week) || 1;
+  const eventSignals = getInboxState().threads
+    .filter((thread) => (!thread.deliveredSeason || thread.deliveredSeason === (Number(state.leagueSeason?.seasonNumber)||1)) && (thread.deliveredWeek === currentWeek || (!thread.deliveredWeek && thread.status !== "archived" && thread.status !== "resolved")))
     .sort((a, b) => (priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1))
     .map(mapInboxEventToCommunication);
-  const staticSignals = groupInboxMessagesByThread(getActiveInboxMessages())
+  // Fase alene er ikke et signal. Bare introduksjon ved oppstart, faktiske
+  // terskler i spilltilstanden og svar på managerens egne valg går til mail.
+  const triggeredMessages = getActiveInboxMessages().filter((message) =>
+    message.isReply ||
+    (Number(state.clubWeekState?.week || 1) === 1 && (message.maxWeek === 1 || message.id === "welcome_from_board")) ||
+    (message.conditions?.metric && Number.isFinite(message.conditions?.value))
+  );
+  const staticSignals = groupInboxMessagesByThread(triggeredMessages)
     .sort((a, b) => getInboxThreadPriorityScore(b) - getInboxThreadPriorityScore(a))
-    .map(mapStaticInboxToCommunication)
+    .flatMap(group => group.messages.map(message => mapStaticInboxToCommunication({ ...group, latestMessage: message })))
     .filter(Boolean);
-  return [...eventSignals, ...staticSignals].slice(0, getInboxWeeklyCap());
+  // Kvoten gjelder kuraterte råd, aldri faktiske hendelser eller åpne beslutninger.
+  return [...eventSignals, ...staticSignals.slice(0, getInboxWeeklyCap())];
 }
 
 function getClubCommunicationContext() {
@@ -15971,8 +16079,54 @@ function getClubCommunicationContext() {
   };
 }
 
+function getPersistentClubCommunicationTimeline() {
+  const context = getClubCommunicationContext();
+  const timeline = createClubCommunicationTimeline(context);
+  if (!isLeagueModeActive() || !state.teamMerits) return timeline;
+  const inbox = getInboxState();
+  const season = Number(state.leagueSeason?.seasonNumber) || 1;
+  const history = recordCommunicationHistory(inbox.communicationHistory, timeline, season);
+  if (JSON.stringify(history) !== JSON.stringify(inbox.communicationHistory)) {
+    state.teamMerits.inbox = {...inbox,communicationHistory:history};
+    saveTeamMerits();
+  }
+  return {...timeline,messages:[...timeline.messages.filter(m => m.source || !m.id.startsWith("club-mail:")), ...communicationHistoryForWeek(history, season, timeline.week)].sort((a,b)=>a.dayIndex-b.dayIndex||a.time.localeCompare(b.time)||a.id.localeCompare(b.id))};
+}
+
+function getHistoricalClubCommunication() {
+  const inbox=getInboxState();
+  const messages=[...inbox.communicationHistory];
+  for(const thread of inbox.threads){
+    if(!thread.deliveredSeason||!thread.deliveredWeek||!thread.deliveredDay)continue;
+    const signal=mapInboxEventToCommunication(thread);
+    const m=normalizeClubMailSignal(signal,{week:thread.deliveredWeek});
+    if(m)messages.push({...m,season:thread.deliveredSeason,deliveredWeek:thread.deliveredWeek,dayIndex:thread.deliveredDay,choices:[]});
+  }
+  for(const group of groupInboxMessagesByThread(getAllRuntimeInboxMessages())){
+    for(const message of group.messages){
+      const date=inbox.staticMailDates[message.id];if(!date)continue;
+      const signal=mapStaticInboxToCommunication({...group,latestMessage:message});
+      if(!signal)continue;
+      const m=normalizeClubMailSignal(signal,{week:date.week,readMessageIds:[...state.readInboxMessageIds]});
+      if(m)messages.push({...m,season:date.season,deliveredWeek:date.week,dayIndex:date.day,choices:[]});
+    }
+  }
+  return {season:Number(state.leagueSeason?.seasonNumber)||1,messages,weeks:listCommunicationWeeks(messages),scope:state.gameStartState?.activeLeagueSaveId||"legacy"};
+}
+function changeGeneratedMail(id, action) {
+  if (!state.teamMerits || !isLeagueModeActive()) return;
+  const inbox = getInboxState();
+  state.teamMerits.inbox = {...inbox,communicationHistory:updateCommunicationHistory(inbox.communicationHistory,id,action)};
+  saveTeamMerits();
+}
+
 function markClubCommunicationRead(detail = {}) {
   const messageId = typeof detail.messageId === "string" ? detail.messageId : "";
+  if (detail.source?.kind === "generated") {
+    changeGeneratedMail(messageId,"read");
+    renderApp();
+    return;
+  }
   if (messageId) state.readInboxMessageIds.add(messageId);
   if (detail.source?.kind === "static" && detail.source.messageId) {
     state.readInboxMessageIds.add(detail.source.messageId);
@@ -15985,9 +16139,25 @@ function markClubCommunicationRead(detail = {}) {
   renderApp();
 }
 
+function archiveClubCommunication(detail={}) {
+  if(!state.teamMerits||!isLeagueModeActive())return;
+  const id=detail.messageId;
+  if(detail.source?.kind==="generated"){changeGeneratedMail(id,"archive");renderApp();return;}
+  if(detail.source?.kind==="event"&&id===detail.source.threadId){archiveInboxEventThread(id);return;}
+  if(detail.source?.kind==="static"&&id===detail.source.messageId&&state.deliveredInboxMessageIds.has(id)){
+    const inbox=getInboxState();state.teamMerits.inbox={...inbox,archivedStaticMailIds:[...new Set([...inbox.archivedStaticMailIds,id])]};
+    state.readInboxMessageIds.add(id);saveReadInboxMessageIds();saveTeamMerits();renderApp();
+  }
+}
+
 function chooseClubCommunication(detail = {}) {
-  if (detail.source?.kind === "event") chooseInboxEventChoice(detail.source.threadId, detail.choiceId);
-  else chooseInboxChoice(detail.choiceId);
+  if (detail.source?.kind === "event") {
+    const thread = getInboxState().threads.find(t => t.id === detail.source.threadId);
+    if (thread && thread.status !== "archived" && thread.status !== "resolved") chooseInboxEventChoice(thread.id, detail.choiceId);
+  } else if (detail.source?.kind === "static") {
+    const message = getActiveInboxMessages().find(m => m.id === detail.source.messageId && !getInboxState().archivedStaticMailIds.includes(m.id));
+    if (message && getChoicesForMessage(message.id).some(c => c.id === detail.choiceId)) chooseInboxChoice(detail.choiceId);
+  }
 }
 
 // Trådarkiv: levert historikk som ikke er ulest-aktiv. En melding som fortsatt
@@ -16078,7 +16248,7 @@ function createMessageCard(message, isEmpty = false) {
 // Bygg svarvalg-blokk for én melding. Returnerer null hvis meldingen ikke har
 // valg. Hvis et svar allerede er valgt, vises en responsblokk; ellers vises
 // knapper. Bruker kun createElement/textContent – aldri innerHTML.
-function createInboxChoiceBlock(message) {
+function createInboxChoiceBlock(message, { readOnly = false } = {}) {
   const messageId = message?.id;
   if (typeof messageId !== "string") {
     return null;
@@ -16121,7 +16291,7 @@ function createInboxChoiceBlock(message) {
     }
 
     container.append(response);
-  } else {
+  } else if (!readOnly) {
     choices.forEach((choice) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -16387,6 +16557,29 @@ function getInboxEventImpactLabels(thread) {
 // Bygg/forny innboksens levende tråder fra gjeldende kontekst. Idempotent:
 // integrateInboxThreads dupliserer aldri tråder, og vi lagrer kun når noe faktisk
 // endret seg. Muterer ALDRI History Go-progresjon (kun teamMerits.inbox).
+function getBoardSeasonMailContext() {
+  const season = state.leagueSeason;
+  if (!isLeagueModeActive() || !season?.managerClubId || !Array.isArray(season.fixtures)) return null;
+  const row = createLeagueTable(season).find(entry => entry.isManager);
+  if (!row) return null;
+  const fixtures = season.fixtures.flatMap(round => round.matches || []).filter(match =>
+    match.homeClubId === season.managerClubId || match.awayClubId === season.managerClubId);
+  const results = fixtures.filter(match => match.status === "completed" && match.result &&
+    Number.isFinite(match.result.homeGoals) && Number.isFinite(match.result.awayGoals)).map(match => {
+      const home = match.homeClubId === season.managerClubId;
+      const gf = home ? match.result.homeGoals : match.result.awayGoals;
+      const ga = home ? match.result.awayGoals : match.result.homeGoals;
+      return gf > ga ? "win" : gf < ga ? "loss" : "draw";
+    });
+  return {
+    key: [state.gameStartState?.activeLeagueSaveId || "legacy", season.managerClubId,
+      season.tier?.id || season.competition?.tierId || "league", season.seasonNumber || 1].join(":"),
+    status: season.status, row, target: getSeasonTarget(),
+    totalMatches: fixtures.length, clubCount: season.clubs?.length || 0, results,
+    review: Number(state.seasonReview?.seasonNumber) === Number(season.seasonNumber) ? state.seasonReview : null
+  };
+}
+
 function refreshInboxEvents(teamFit) {
   if (!state.teamMerits) {
     return;
@@ -16402,7 +16595,22 @@ function refreshInboxEvents(teamFit) {
           goalsFor: lastMatch.score?.for,
           goalsAgainst: lastMatch.score?.against,
           opponentName: lastMatch.opponent?.name,
-          week: lastMatch.playedInClubWeek
+          week: lastMatch.playedInClubWeek,
+          selectionSnapshot: lastMatch.clubMailSelection,
+          leagueRound: lastMatch.leagueContext?.round,
+          leagueSeasonKey: lastMatch.clubMailSeasonKey,
+          appearances: lastMatch.playerStats?.appearances,
+          goals: lastMatch.playerStats?.goals,
+          tacticalEvidence: {
+            formationId: lastMatch.formationSnapshot?.id,
+            weakMetric: lastMatch.exposedWeaknessMetric,
+            weakMetricValue: lastMatch.exposedWeaknessValue,
+            shotXg: lastMatch.matchClockVersion === 2 ? lastMatch.sampledShotXg : null,
+            decisions: lastMatch.decisions,
+            planChanges: lastMatch.planChanges,
+            trainingHelped: lastMatch.trainingFocus?.helped === true,
+            trainingName: lastMatch.trainingFocus?.name
+          }
         }
       : null;
 
@@ -16421,12 +16629,26 @@ function refreshInboxEvents(teamFit) {
     trainingPrograms = [];
   }
 
+  const boardSeason = getBoardSeasonMailContext();
+  const availability = getAvailability();
+  // Bare den aktive, hydrererte ligatroppen. Spillerpoolen er ikke en
+  // overgangsliste, og oppstart/migrering etablerer kun observasjonsgrunnlag.
+  const recruitment = boardSeason?.status === "active" && state.teamMerits?.playerPoolSquadVersion === 1
+    ? { key: boardSeason.key, pool: availability.playerPoolPlayers, squad: availability.unlockedPlayers, minSquad: REQUIRED_SQUAD_SIZE }
+    : null;
   const before = getInboxState();
   const after = integrateInboxThreads(before, {
+    season: Number(state.leagueSeason?.seasonNumber) || 1,
+    week: Number(state.clubWeekState?.week) || 1,
+    phase: state.clubWeekState?.phase,
+    playerConditions: getPlayerCondition(),
+    boardSeason,
+    recruitment,
+    mailEconomy: Boolean(boardSeason),
     offPitchState,
     trainingPrograms,
     matchdayResult,
-    availability: getAvailability(),
+    availability,
     formation: getFormation(),
     tactic: getTactic(),
     teamFit,
@@ -16504,6 +16726,12 @@ function createInboxEventThreadCard(thread, options = {}) {
   priorityTag.textContent = INBOX_EVENT_PRIORITY_LABELS[thread.priority] || thread.priority;
 
   meta.append(from, typeTag, priorityTag);
+  if (thread.deliveredWeek && thread.deliveredDay) {
+    const date = document.createElement("span");
+    date.className = "message-tag";
+    date.textContent = `Uke ${thread.deliveredWeek} · ${["", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"][thread.deliveredDay]}`;
+    meta.append(date);
+  }
 
   if (thread.status !== "unread" && INBOX_EVENT_STATUS_LABELS[thread.status]) {
     const statusTag = document.createElement("span");
@@ -16563,7 +16791,7 @@ function createInboxEventThreadCard(thread, options = {}) {
   }
 
   // Resultat etter valg (resolved) eller valgknapper (unread/read).
-  if (thread.status === "resolved") {
+  if (thread.resolvedChoiceId) {
     const chosen = thread.choices.find((choice) => choice.id === thread.resolvedChoiceId);
     if (chosen) {
       const response = document.createElement("div");
@@ -16580,7 +16808,7 @@ function createInboxEventThreadCard(thread, options = {}) {
       });
       bodyNodes.push(response);
     }
-  } else if (thread.choices.length) {
+  } else if (thread.choices.length && thread.status !== "archived" && !options.archived) {
     const choiceList = document.createElement("div");
     choiceList.className = "inbox-choice-list";
     thread.choices.forEach((choice) => {
@@ -16665,13 +16893,157 @@ function appendInboxCandidate(container, candidate, { open = false, showReadButt
   container.append(createInboxThreadCard(candidate.payload, { open, showReadButton }));
 }
 
+// Mailbox 5.0: list and reader share one read-only index; search never changes game state.
+let mailboxView = { scope: "", folder: "inbox", query: "", selected: null, mobileReader: false, limit: 50 };
+let mailboxRequestedMessage = null;
+function openMailboxMessage(detail = {}) {
+  if (!isLeagueModeActive() || !detail.messageId) return;
+  mailboxRequestedMessage = { id: detail.messageId, kind: detail.source?.kind };
+  activateTab("inbox");
+  renderLeagueMailbox();
+}
+function renderLeagueMailbox() {
+  const list = elements.inboxQueueList, reader = elements.inboxThreadList;
+  const panel = document.querySelector("#inboxMailboxToolbar");
+  if (!list || !reader || !panel) return false;
+  const scope = [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason?.managerClubId || ""].join(":");
+  if (mailboxView.scope !== scope) mailboxView = { scope, folder:"inbox", query:"", selected:null, mobileReader:false, limit:50 };
+  getPersistentClubCommunicationTimeline();
+  const inbox = getInboxState();
+  const activeMessages = getActiveInboxMessages();
+  syncDeliveredInboxMessages(activeMessages);
+  const activeIds = new Set(activeMessages.map(m=>m.id));
+  const groups = groupInboxMessagesByThread(getAllRuntimeInboxMessages().filter(m=>state.deliveredInboxMessageIds.has(m.id)));
+  const staticById = new Map(groups.map(g=>[getThreadGroupId(g),g]));
+  const rows = buildMailboxIndex(inbox,groups.map(g=>{
+    const unarchived=g.messages.filter(m=>!inbox.archivedStaticMailIds.includes(m.id));
+    const active = unarchived.filter(m=>activeIds.has(m.id));
+    const date = g.messages.map(m=>inbox.staticMailDates[m.id]).filter(Boolean).sort((a,b)=>b.season-a.season||b.week-a.week||b.day-a.day)[0];
+    return {season:date?.season,week:date?.week,day:date?.day,id:getThreadGroupId(g),sender:g.sender?.name||g.latestMessage?.from||"Klubbkontoret",
+      subject:g.thread?.subject||g.latestMessage?.title||"Melding",preview:g.latestMessage?.title||"",
+      unread:g.unreadMessages.filter(m=>!inbox.archivedStaticMailIds.includes(m.id)).length,pending:active.filter(m=>getChoicesForMessage(m.id).length&&!getSelectedChoiceForMessage(m.id)).length,
+      archived:unarchived.length===0,messageIds:g.messages.map(m=>m.id),searchText:g.messages.map(m=>[m.title,m.body].join(" ")).join(" ")};
+  }));
+  const messages = new Map(inbox.threads.map(t=>[t.id,t]));
+  const requested = mailboxRequestedMessage;
+  mailboxRequestedMessage = null;
+  const targetRow = requested && rows.find(r => r.kind === requested.kind && r.messageIds.includes(requested.id));
+  if (targetRow) {
+    if (targetRow.kind === "generated" && targetRow.unread && !targetRow.archived) {changeGeneratedMail(requested.id,"read");targetRow.unread=0;}
+    mailboxView.folder = "all";
+    mailboxView.query = "";
+    mailboxView.selected = targetRow.id;
+    mailboxView.mobileReader = true;
+    mailboxView.limit = Math.max(50, rows.indexOf(targetRow) + 1);
+  }
+  const visible = filterMailboxIndex(rows,mailboxView.folder,mailboxView.query);
+  const selected = rows.find(r=>r.id===mailboxView.selected)||null;
+  const unread=rows.filter(r=>!r.archived&&r.unread).length;
+  const pending=rows.filter(r=>!r.archived&&r.pending).length;
+  const activeEvents=inbox.threads.filter(t=>t.status!=="archived"&&t.status!=="resolved"&&(t.status==="unread"||t.choices.length));
+  updateInboxSignalGate({visibleEventActive:activeEvents,visibleActiveThreads:getActiveInboxThreads()});
+  if(elements.inboxSignalUnread) elements.inboxSignalUnread.textContent=String(unread);
+  if(elements.inboxSignalReplies) elements.inboxSignalReplies.textContent=String(pending);
+  if(elements.inboxPulseCount) elements.inboxPulseCount.textContent=String(unread);
+  if(elements.inboxSignalStatus) elements.inboxSignalStatus.textContent=pending?"Det finnes saker som kan besvares.":"Ingen beslutning venter.";
+  panel.hidden=false;
+  const input=panel.querySelector("input");
+  if(input.value!==mailboxView.query) input.value=mailboxView.query;
+  input.oninput=()=>{mailboxView.query=input.value;mailboxView.limit=50;mailboxView.mobileReader=false;renderLeagueMailbox();};
+  panel.querySelectorAll("[data-mail-folder]").forEach(button=>{
+    const folder=button.dataset.mailFolder;
+    button.setAttribute("aria-pressed",String(folder===mailboxView.folder));
+    const count=folder==="unread"?unread:folder==="reply"?pending:rows.filter(r=>folder==="archive"?r.archived:folder==="inbox"?!r.archived:true).length;
+    button.textContent=button.dataset.label+" ("+count+")";
+    button.onclick=()=>{mailboxView.folder=folder;mailboxView.limit=50;mailboxView.mobileReader=false;mailboxView.selected=null;renderLeagueMailbox();};
+  });
+  const layout=list.closest(".inbox-command-layout");
+  if(layout) layout.dataset.mobileReader=String(mailboxView.mobileReader);
+  const back=document.querySelector("#inboxMailboxBack");
+  if(back) back.onclick=()=>{mailboxView.mobileReader=false;renderLeagueMailbox();list.querySelector("[aria-current=true]")?.focus();};
+  list.replaceChildren();
+  const selectRow=row=>{
+    mailboxView.selected=row.id;
+    mailboxView.mobileReader=true;
+    if(row.kind==="event"){
+      let next=getInboxState();
+      for(const id of row.messageIds) if(messages.get(id)?.status==="unread") next=markInboxThreadRead(next,id);
+      if(state.teamMerits){state.teamMerits.inbox=next;saveTeamMerits();}
+    } else if(row.kind==="generated") {
+      for(const id of row.messageIds) changeGeneratedMail(id,"read");
+    } else {
+      const group=staticById.get(row.id.slice(7));
+      for(const message of group?.unreadMessages||[]) state.readInboxMessageIds.add(message.id);
+      saveReadInboxMessageIds();
+    }
+    renderLeagueMailbox();
+    reader.querySelector("h3")?.focus();
+  };
+  for(const row of visible.slice(0,mailboxView.limit)){
+    const button=document.createElement("button");
+    button.type="button";button.className="fm-mail-row";
+    button.dataset.unread=String(Boolean(row.unread));
+    button.dataset.mailRowId=row.id;
+    button.setAttribute("aria-current",String(row.id===selected?.id));
+    const top=document.createElement("span");top.className="fm-mail-row-meta";
+    const sender=document.createElement("strong");sender.textContent=row.sender;
+    const date=document.createElement("span");date.textContent=row.week?(row.season?"S"+row.season+" · ":"")+"Uke "+row.week+(row.day?" · "+["","Man","Tir","Ons","Tor","Fre","Lør","Søn"][row.day]:""):"";
+    top.append(sender,date);
+    const subject=document.createElement("span");subject.className="fm-mail-subject";subject.textContent=row.subject;
+    const meta=document.createElement("span");meta.className="fm-mail-row-preview";
+    meta.textContent=[row.pending?"Krever svar":"",row.messageIds.length>1?row.messageIds.length+" meldinger":"",row.preview].filter(Boolean).join(" · ");
+    button.append(top,subject,meta);button.onclick=()=>selectRow(row);list.append(button);
+  }
+  if(!visible.length){const empty=document.createElement("p");empty.className="fm-mail-empty";empty.textContent=mailboxView.query?"Ingen meldinger matcher søket.":"Ingen meldinger i denne mappen.";list.append(empty);}
+  if(visible.length>mailboxView.limit){const more=document.createElement("button");more.type="button";more.textContent="Vis flere meldinger";more.onclick=()=>{mailboxView.limit+=50;renderLeagueMailbox();};list.append(more);}
+  if(elements.inboxQueuePanel) elements.inboxQueuePanel.hidden=false;
+  if(elements.inboxQueueCount) elements.inboxQueueCount.textContent=String(visible.length);
+  reader.replaceChildren();
+  if(elements.inboxFocusTitle) elements.inboxFocusTitle.textContent=selected?.subject||"Velg en melding";
+  if(elements.inboxFocusStatus) elements.inboxFocusStatus.textContent=selected?(selected.pending?"Krever svar":"Til informasjon"):"";
+  if(!selected){const empty=document.createElement("p");empty.className="fm-mail-empty";empty.textContent="Velg en melding i listen for å lese korrespondansen.";reader.append(empty);}
+  else {
+    const options={inbox:true,
+      onChoice:(message,choice)=>chooseClubCommunication({messageId:message.id,source:choice.source||message.source,choiceId:choice.id}),
+      onArchive:message=>archiveClubCommunication({messageId:message.id,source:message.source}),
+      onNavigate:route=>window.dispatchEvent(new CustomEvent("hgfm:club-mail-open-work",{detail:route}))
+    };
+    const add=message=>{if(message)reader.append(createClubMailReader(message,options));};
+    const context={week:Number(state.clubWeekState?.week)||1,readMessageIds:[...state.readInboxMessageIds]};
+    if(selected.kind==="event"){
+      for(const id of selected.messageIds){const message=messages.get(id);if(message)add(normalizeClubMailSignal(mapInboxEventToCommunication(message),context));}
+    }else if(selected.kind==="generated"){
+      for(const id of selected.messageIds)add(getInboxState().communicationHistory.find(m=>m.id===id));
+    }else{
+      const group=staticById.get(selected.id.slice(7));
+      for(const message of group?.messages||[]){const signal=mapStaticInboxToCommunication({...group,latestMessage:message});if(signal)add(normalizeClubMailSignal(signal,context));}
+    }
+  }
+  if (targetRow) {
+    const card = [...reader.querySelectorAll("[data-message-id]")].find(el => el.dataset.messageId === requested.id);
+    card?.querySelector("h3")?.focus();
+    card?.scrollIntoView({ block: "nearest" });
+  }
+  // The historical modal is kept for existing navigation, without duplicate active rows.
+  if(elements.inboxThreadArchive){
+    elements.inboxThreadArchive.replaceChildren();
+    const note=document.createElement("p");note.textContent="Alle leverte meldinger finnes i innboksen. Bruk mappen Arkiv for arkiverte samtaler.";elements.inboxThreadArchive.append(note);
+  }
+  return true;
+}
+
 function renderInboxThreads() {
+  if (isLeagueModeActive() && renderLeagueMailbox()) return;
+  const toolbar = document.querySelector("#inboxMailboxToolbar");
+  if (toolbar) toolbar.hidden = true;
+  elements.inboxQueueList?.closest(".inbox-command-layout")?.removeAttribute("data-mobile-reader");
   const focusContainer = elements.inboxThreadList;
   const queueContainer = elements.inboxQueueList;
   const archiveContainer = elements.inboxThreadArchive;
   const inboxState = getInboxState();
-  const eventActive = getActiveInboxEventThreads(inboxState);
-  const eventArchived = getArchivedInboxEventThreads(inboxState);
+  const allEventThreads = getActiveInboxEventThreads(inboxState);
+  const eventActive = allEventThreads.filter((thread) => thread.status === "unread" || (thread.status === "read" && thread.choices?.length));
+  const eventArchived = [...getArchivedInboxEventThreads(inboxState), ...allEventThreads.filter((thread) => !eventActive.includes(thread))];
   const activeThreads = getActiveInboxThreads();
 
   const priorityWeight = { urgent: 4, critical: 4, high: 3, medium: 2, low: 1 };
@@ -16686,7 +17058,7 @@ function renderInboxThreads() {
   const attentionCandidates = allCandidates.slice(0, cap);
   const selectedCandidate = allCandidates.find((candidate) => candidate.id === state.openInboxThreadId) || null;
   const focusCandidate = selectedCandidate || attentionCandidates[0] || null;
-  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id).slice(0, 6);
+  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id);
 
   const visibleEventActive = attentionCandidates.filter((candidate) => candidate.kind === "event").map((candidate) => candidate.payload);
   const visibleActiveThreads = attentionCandidates.filter((candidate) => candidate.kind === "static").map((candidate) => candidate.payload);
@@ -16731,7 +17103,7 @@ function renderInboxThreads() {
       showReadButton: false,
       archived: candidate.kind === "event"
     }));
-    eventArchived.slice(-12).forEach((thread) => archiveContainer.append(createInboxEventThreadCard(thread, { archived: true, open: thread.id === state.openInboxThreadId })));
+    eventArchived.sort((a, b) => (b.deliveredWeek || 0) - (a.deliveredWeek || 0) || (b.deliveredDay || 0) - (a.deliveredDay || 0)).forEach((thread) => archiveContainer.append(createInboxEventThreadCard(thread, { archived: true, open: thread.id === state.openInboxThreadId })));
     const archivedThreads = getArchivedInboxThreads();
     archivedThreads.slice(0, 12).forEach((threadGroup) => archiveContainer.append(createInboxThreadCard(threadGroup, { showReadButton: false, open: getThreadGroupId(threadGroup) === state.openInboxThreadId })));
     if (!queueCandidates.length && !eventArchived.length && !archivedThreads.length) {
@@ -18619,7 +18991,7 @@ function bindHistoryGoSyncControls() {
   });
   window.addEventListener("hgfm:request-club-communication-context", (event) => {
     if (event.detail && typeof event.detail === "object") {
-      event.detail.context = getClubCommunicationContext();
+      event.detail.context = {...getClubCommunicationContext(),persistentTimeline:getPersistentClubCommunicationTimeline(),historicalCommunication:getHistoricalClubCommunication()};
     }
   });
   window.addEventListener("hgfm:club-communication-read", (event) => {
@@ -18628,6 +19000,8 @@ function bindHistoryGoSyncControls() {
   window.addEventListener("hgfm:club-communication-choice", (event) => {
     chooseClubCommunication(event.detail);
   });
+  window.addEventListener("hgfm:open-mailbox-message", (event) => openMailboxMessage(event.detail));
+  window.addEventListener("hgfm:club-communication-archive", event=>archiveClubCommunication(event.detail));
 
   // Manuell synk av ekte History Go-steder. Gjør testing enkel på iPad/GitHub Pages.
   if (elements.syncHistoryGoPlaces) {

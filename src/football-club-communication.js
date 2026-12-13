@@ -59,6 +59,8 @@ function stableMessage({
   choices = [],
   reply = null,
   priority = "normal",
+  category = null,
+  trigger = null,
   source = null,
   readIds = new Set()
 }) {
@@ -116,6 +118,8 @@ function stableMessage({
     reply: reply?.body || reply?.title
       ? { title: text(reply.title, "Svar registrert"), body: text(reply.body) }
       : null,
+    category: (reply || asArray(choices).some((choice) => choice?.selected)) ? "information" : category || (asArray(choices).length ? "decision" : "advice"),
+    trigger,
     priority: ["urgent", "high", "normal", "low"].includes(priority) ? priority : "normal",
     source,
     isRead: readIds.has(text(id))
@@ -145,13 +149,15 @@ function matchReviewMessage(context, readIds) {
   const analyst = staffMember(context, ["analyst", "opposition_analyst", "assistant_coach"], "Analyseavdelingen", "Analyse");
   const result = scoreLine(lastMatch);
 
-  if (lastMatch && (opponentName || result)) {
+  if (lastMatch && result && Number(lastMatch.playedInClubWeek) !== week) {
     return stableMessage({
       id: `club-mail:w${week}:match-review`,
       dayIndex: 1,
       time: "08:20",
       sender: analyst,
-      subject: `Det vi må ta med fra ${opponentName || "forrige kamp"}`,
+      subject: `Kampanalyse: ${opponentName || "forrige kamp"} (${result})`,
+      category: "advice",
+      trigger: { kind: "previous_match", matchId: lastMatch.id || null },
       preview: `${resultWord(lastMatch)} er registrert. Nå må hendelsene bli til ett konkret arbeidsproblem.`,
       body: [
         `${result ? `Resultatet ble ${result}` : "Kampen er ferdig"}${opponentName ? ` mot ${opponentName}` : ""}. Rapporten skiller mellom det som faktisk skjedde og det vi bare antar.`,
@@ -177,8 +183,11 @@ function matchReviewMessage(context, readIds) {
     });
   }
 
+  if (!context?.opponent?.name || lastMatch) return null;
   return stableMessage({
     id: `club-mail:w${week}:week-analysis`,
+    category: "advice",
+    trigger: { kind: "scheduled_fixture", opponentId: context.opponent.id || null },
     dayIndex: 1,
     time: "08:20",
     sender: analyst,
@@ -223,6 +232,8 @@ function conditionMessage(context, readIds) {
       time: "08:05",
       sender: physio,
       subject: `${text(player.name, "En spiller")} er ikke klar for full trening`,
+      category: "advice",
+      trigger: { kind: "injury", playerId: player.playerId || null },
       preview: `Skaden krever kriterier for retur, ikke bare en dato i kalenderen.`,
       body: [
         `${text(player.name, "Spilleren")} er registrert ute i ${weeks} ${weeks === 1 ? "uke" : "uker"}.`,
@@ -257,6 +268,8 @@ function conditionMessage(context, readIds) {
       time: "08:05",
       sender: physio,
       subject: `${text(player.name, "En spiller")} bør vurderes før økta`,
+      category: "advice",
+      trigger: { kind: "player_load", playerId: player.playerId || null },
       preview: "Belastningen kommer fra bruken i kamp og må sees opp mot dagens treningskrav.",
       body: [
         `${text(player.name, "Spilleren")} har den tydeligste belastningen i gruppa${streak ? ` etter ${streak} fulle kamper på rad` : " etter de siste kampene"}.`,
@@ -283,32 +296,7 @@ function conditionMessage(context, readIds) {
     });
   }
 
-  return stableMessage({
-    id: `club-mail:w${week}:medical`,
-    dayIndex: 3,
-    time: "08:05",
-    sender: physio,
-    subject: "Belastningsbildet før dagens trening",
-    preview: "Ingen enkeltspiller skiller seg alvorlig ut, men øktkrav og kampminutter må fortsatt sees sammen.",
-    body: [
-      `Dagens plan er ${training}. Vi har ingen registrert spiller med et akutt belastningssignal akkurat nå.`,
-      "Det er ikke det samme som at belastningen er irrelevant. Øvelsesareal, sprintmengde og gjentatte vendinger kan flytte belastningen i løpet av økta.",
-      "Bruk den individuelle oppfølgingen hvis en spiller reagerer annerledes enn resten av gruppa."
-    ],
-    facts: [{ label: "Dagens plan", value: training }],
-    guidance: {
-      situation: "Ingen akutt skade eller tydeligste belastningsspiller er registrert før økta.",
-      meaning: "Gruppa kan følge planen, men manageren må fortsatt reagere på det øvelsen faktisk krever.",
-      question: "Hvem får en annen belastning enn planlagt på grunn av rolle, minutter eller øvelsesdesign?",
-      watch: "Se etter fall i aksjonskvalitet, sprint og retningsforandringer gjennom økta."
-    },
-    links: [
-        { label: "Se treningsøkta", target: "trening", focusId: "trainingDaySessions" },
-        { label: "Åpne individuell oppfølging", target: "trening", focusId: "trainingDayChangeIndividual" }
-    ],
-    priority: "normal",
-    readIds
-  });
+  return null; // Fravær av signal er ikke en hendelse.
 }
 
 function trainingMessage(context, readIds) {
@@ -320,7 +308,10 @@ function trainingMessage(context, readIds) {
   const watch = text(context?.analysisPlan?.watch);
 
   if (!program && !focus) {
+    if (!context?.opponent?.name) return null;
     return stableMessage({
+      category: "advice",
+      trigger: { kind: "missing_training_plan", opponentId: context.opponent.id || null },
       id: `club-mail:w${week}:training-follow-up`,
       dayIndex: 3,
       time: "14:30",
@@ -357,7 +348,9 @@ function trainingMessage(context, readIds) {
     dayIndex: 3,
     time: "14:30",
     sender: assistant,
-    subject: `Etter økta: dette må vi se igjen mot ${opponent}`,
+    subject: `Trenerteamets råd: ${label}`,
+    category: "advice",
+    trigger: { kind: "selected_training_plan", program, focus },
     preview: watch || `Treningsvalget ${label} må bli til observerbar kampatferd.`,
     body: [
       `Ukas valgte arbeid er ${label}. Det er først nyttig når spillerne kjenner igjen situasjonen uten at vi stopper spillet.`,
@@ -372,9 +365,9 @@ function trainingMessage(context, readIds) {
       { label: "Se etter", value: watch || "Må avklares i kampforberedelsen" }
     ],
     guidance: {
-      situation: `${label} er gjennomført som ukas valgte arbeid.`,
+      situation: `${label} er valgt som ukas arbeid.`,
       meaning: `Treningsvalget har verdi først når atferden kan gjenkjennes mot ${opponent}.`,
-      question: "Hvilken konkret handling ble lettere for spillerne etter økta?",
+      question: "Hvilken konkret handling skal bli lettere for spillerne i økta?",
       watch: watch || `Se om laget gjenkjenner den trente situasjonen uten instruksjon mot ${opponent}.`
     },
     links: [
@@ -391,6 +384,7 @@ function opponentMessage(context, readIds) {
   const analyst = staffMember(context, ["opposition_analyst", "analyst", "assistant_coach"], "Analyseavdelingen", "Motstanderanalyse");
   const opponent = text(context?.opponent?.name, "neste motstander");
   const plan = context?.analysisPlan;
+  if (!context?.opponent?.name) return null;
 
   if (plan?.hypothesis && plan?.countermeasureLabel) {
     return stableMessage({
@@ -399,6 +393,8 @@ function opponentMessage(context, readIds) {
       time: "08:35",
       sender: analyst,
       subject: `Kampbrief: planen mot ${opponent}`,
+      category: "information",
+      trigger: { kind: "saved_opponent_plan", opponentId: context.opponent.id || null },
       preview: text(plan.watch, "Hypotesen og motgrepet er klare. Nå må vi vite hva vi ser etter."),
       body: [
         `Hypotesen vår er: ${text(plan.hypothesis)}`,
@@ -432,6 +428,8 @@ function opponentMessage(context, readIds) {
     time: "08:35",
     sender: analyst,
     subject: `Motstanderplanen mot ${opponent} er ikke ferdig`,
+    category: "advice",
+    trigger: { kind: "missing_opponent_plan", opponentId: context.opponent.id || null },
     preview: "Vi har en terminfestet kamp, men mangler en lagret hypotese og et motgrep.",
     body: [
       `Vi vet hvem vi møter: ${opponent}. Det vi fortsatt mangler er én presis hypotese om problemet de skaper.`,
@@ -460,7 +458,8 @@ function opponentMessage(context, readIds) {
 function pressMessage(context, readIds) {
   const week = Math.max(1, Math.round(number(context?.week, 1)));
   const opponent = text(context?.opponent?.name, "motstanderen");
-  const pressure = number(context?.clubWeekState?.mediaPressure, 50);
+  const pressure = number(context?.clubWeekState?.mediaPressure, 0);
+  if (pressure < 65 || !context?.opponent?.name) return null;
   const subject = pressure >= 65
     ? `Spørsmålene tiltar før ${opponent}`
     : `Dette kommer pressen til å spørre om før ${opponent}`;
@@ -475,6 +474,8 @@ function pressMessage(context, readIds) {
     sender: { name: "Presseansvarlig", role: "Kommunikasjon" },
     subject,
     preview,
+    category: "advice",
+    trigger: { kind: "media_pressure" },
     body: [
       `Hovedspørsmålet blir hvordan vi skal møte ${opponent} og hva treningsuka faktisk har forsøkt å endre.`,
       pressure >= 65
@@ -505,6 +506,7 @@ function postMatchMessage(context, readIds) {
   const lastMatch = context?.lastMatch;
   if (!lastMatch) return null;
   const week = Math.max(1, Math.round(number(context?.week, 1)));
+  if (Number(lastMatch.playedInClubWeek) !== week || !scoreLine(lastMatch)) return null;
   const assistant = staffMember(context, ["assistant_coach", "analyst", "first_team_coach"], "Assistenttrener", "Trenerteam");
   const opponent = text(lastMatch?.opponent?.name || lastMatch?.opponentName, "motstanderen");
   const result = scoreLine(lastMatch);
@@ -513,12 +515,18 @@ function postMatchMessage(context, readIds) {
     dayIndex: 7,
     time: "09:45",
     sender: assistant,
-    subject: `Før vi lukker uka etter ${opponent}`,
+    subject: `Kamprapport: ${opponent}${result ? ` (${result})` : ""}`,
+    category: "information",
+    trigger: { kind: "completed_match", matchId: lastMatch.id || null },
     preview: `${result ? `${result} er resultatet.` : "Kampen er ferdig."} Nå må vi skille mellom intensjonen og det laget faktisk gjorde.`,
     body: [
       `${result ? `Kampen endte ${result}` : "Kampen er registrert"} mot ${opponent}.`,
-      "Se etter om ukas treningsspørsmål og motstanderhypotese faktisk dukket opp i kampforklaringen.",
-      "Skill mellom intensjonen vår, handlingen spillerne utførte og konsekvensen kampen registrerte. Bare det systemet faktisk viser skal tas videre som læring."
+      lastMatch.outcome === "win"
+        ? "Vi fikk med oss en seier. Jeg anbefaler at vi beholder det som fungerte, men bruker kampanalysen til å finne eventuelle svakheter som resultatet skjuler."
+        : lastMatch.outcome === "loss"
+          ? "Vi fikk ikke resultatet vi ønsket. Jeg anbefaler at vi gjennomgår sjansene begge lag skapte og vurderer om problemet lå i kampplanen eller gjennomføringen."
+          : "Resultatet gir oss et utgangspunkt for neste uke. Jeg anbefaler at vi ser på sjansene og vurderer hvor vi kunne skapt et bedre kampbilde.",
+      "Kampanalysen ligger klar dersom du vil gå gjennom detaljene. Det er ikke nødvendig å svare på denne meldingen."
     ],
     facts: [
       { label: "Motstander", value: opponent },
@@ -544,7 +552,7 @@ function existingSignalMessage(signal, context, readIds, index) {
   const dayIndex = Math.max(1, Math.min(currentDayIndex(context), Math.round(number(signal?.dayIndex, 2))));
   const selectedChoice = asArray(signal?.choices).find((choice) => choice?.selected);
   const body = asArray(signal?.body).length ? signal.body : [signal?.preview];
-  return stableMessage({
+  const message = stableMessage({
     id: text(signal?.id, `club-mail:w${week}:signal:${index + 1}`),
     threadId: text(signal?.threadId, text(signal?.id)),
     dayIndex,
@@ -570,9 +578,18 @@ function existingSignalMessage(signal, context, readIds, index) {
     choices: signal?.choices,
     reply: selectedChoice?.reply || signal?.reply,
     priority: signal?.priority,
+    category: signal?.category || (asArray(signal?.choices).length ? "decision" : signal?.action ? "advice" : "information"),
+    trigger: signal?.trigger || { kind: "existing_inbox_signal", id: signal?.id || null },
     source: signal?.source || null,
     readIds
   });
+  return { ...message, isRead: typeof signal?.isRead === "boolean" ? signal.isRead : message.isRead, archived: Boolean(signal?.archived), deliveredWeek: signal?.deliveredWeek || null };
+}
+
+export function normalizeClubMailSignal(signal, context = {}) {
+  const readIds=new Set(asArray(context.readMessageIds));
+  const message=existingSignalMessage(signal,{...context,clubWeekState:{phase:"review"}},readIds,0);
+  return {...message,season:signal.season||null,deliveredWeek:signal.deliveredWeek||null,time:signal.time||"",dayIndex:signal.dayIndex||message.dayIndex};
 }
 
 export function createClubCommunicationTimeline(context = {}) {
@@ -581,8 +598,7 @@ export function createClubCommunicationTimeline(context = {}) {
   const messages = [matchReviewMessage(context, readIds)];
 
   asArray(context?.inboxSignals)
-    .slice(0, 3)
-    .forEach((signal, index) => messages.push(existingSignalMessage(signal, context, readIds, index)));
+    .forEach((signal, index) => messages.push({...existingSignalMessage(signal, context, readIds, index),season:signal.season||null,time:signal.time||""}));
 
   if (day >= 3) {
     messages.push(conditionMessage(context, readIds), trainingMessage(context, readIds));

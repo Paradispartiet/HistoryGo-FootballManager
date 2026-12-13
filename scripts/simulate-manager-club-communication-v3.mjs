@@ -1,4 +1,5 @@
-import { createClubCommunicationTimeline } from "../src/football-club-communication.js";
+import { createClubCommunicationTimeline, normalizeClubMailSignal } from "../src/football-club-communication.js";
+import { recordCommunicationHistory, updateCommunicationHistory, communicationHistoryForWeek, buildMailboxIndex, normalizeInboxState, recordStaticMailDates, listCommunicationWeeks } from "../src/football-inbox-events.js";
 
 const checks = [];
 const check = (label, ok) => checks.push([label, Boolean(ok)]);
@@ -56,7 +57,52 @@ check("manglende motstanderplan peker til analyseverkstedet", missingOpponent.li
 check("eldre signal får samme veiledningsstruktur", Object.values(legacy.guidance).every(Boolean));
 check("veiledning eller lenker flytter ingen fase", context.clubWeekState.phase === "review");
 
+// Hendelsesstyrt innboks: en stille klubb skal ikke motta konstruerte hendelser.
+const quiet = createClubCommunicationTimeline({ week: 8, clubWeekState: { phase: "review" } });
+const calm = createClubCommunicationTimeline({ ...context, playerConditions: [], clubWeekState: { phase: "review", mediaPressure: 20 } });
+const injury = createClubCommunicationTimeline({ ...context, playerConditions: [{ playerId: "p", name: "Testspiller", injury: { weeksOut: 3 } }] });
+const many = createClubCommunicationTimeline({ ...context, inboxSignals: Array.from({ length: 5 }, (_, i) => ({ id: "event-" + i, body: ["Registrert hendelse"], choices: [{ id: "confirm", label: "Bekreft" }] })) });
+const played = createClubCommunicationTimeline({ ...context, lastMatch: { ...context.lastMatch, playedInClubWeek: 8 } });
+if (quiet.messages.length ||
+    calm.messages.some(m => m.id.endsWith(":medical") || m.id.endsWith(":press-brief") || m.id.endsWith(":post-match")) ||
+    !injury.messages.some(m => m.trigger?.kind === "injury" && m.subject.includes("Testspiller") && m.category === "advice") ||
+    many.messages.filter(m => m.id.startsWith("event-") && m.category === "decision").length !== 5 ||
+    !played.messages.some(m => m.trigger?.kind === "completed_match" && m.category === "information") ||
+    played.messages.some(m => m.trigger?.kind === "previous_match") ||
+    !first.messages.every(m => m.trigger?.kind && ["advice", "decision", "information"].includes(m.category))) {
+  throw new Error("Hendelsesstyrt klubbkommunikasjon: scenariofeil");
+}
+console.log("✓ Hendelsesstyrte scenarioer: 7 kontroller bestått");
+
 checks.forEach(([label, ok]) => console.log(`${ok ? "✓" : "✗"} ${label}`));
+
+// Permanent generated-mail ledger: no regeneration or cross-season collisions.
+const delivered = recordCommunicationHistory([], first, 1);
+check("historikk inneholder bare genererte rapporter", delivered.length === curated.length && delivered.every(m=>m.source.kind==="generated"));
+check("gjentatt rendering gir ingen dubletter", JSON.stringify(recordCommunicationHistory(delivered,first,1))===JSON.stringify(delivered));
+const changedTimeline={...first,messages:first.messages.map(m=>({...m,subject:"Ny tekst"}))};
+check("levert tekst endres ikke", JSON.stringify(recordCommunicationHistory(delivered,changedTimeline,1))===JSON.stringify(delivered));
+const mailId=delivered[0]?.id;
+const read=updateCommunicationHistory(delivered,mailId,"read");
+const archived=updateCommunicationHistory(read,mailId,"archive");
+const restored=normalizeInboxState(JSON.parse(JSON.stringify({communicationHistory:archived})));
+check("lesestatus og arkiv bevares ved save/reload",restored.communicationHistory.find(m=>m.id===mailId)?.isRead && restored.communicationHistory.find(m=>m.id===mailId)?.archived);
+check("arkivert rapport blir i kalenderens leveringsuke",communicationHistoryForWeek(restored.communicationHistory,1,first.week).some(m=>m.id===mailId));
+const nextSeason=recordCommunicationHistory(archived,first,2);
+check("ny sesong får egne meldingsidentiteter",nextSeason.length===delivered.length*2 && new Set(nextSeason.map(m=>m.id)).size===nextSeason.length);
+check("rapporter vises uten nye svarvalg i innboks",buildMailboxIndex({communicationHistory:nextSeason}).every(r=>r.kind==="generated" && r.pending===0));
+
+const dates=recordStaticMailDates({},["static-one"],{season:1,week:3,day:2});
+check("statiske mailer beholder første leveringsdato",recordStaticMailDates(dates,["static-one"],{season:2,week:1,day:1})["static-one"].week===3);
+check("eldre udaterte mailer får ikke oppdiktet dato",Object.keys(recordStaticMailDates({},[],{season:1,week:1,day:1})).length===0);
+check("datoer overlever lagring",normalizeInboxState(JSON.parse(JSON.stringify({staticMailDates:dates}))).staticMailDates["static-one"].day===2);
+check("kalenderperioder skilles på sesong og uke",listCommunicationWeeks(nextSeason).length===2 && listCommunicationWeeks(nextSeason)[0].season===2);
+const sharedSignal={id:"shared-test",senderName:"Styret",subject:"Status",body:["Faktisk melding."],source:{kind:"static",messageId:"shared-test"},dayIndex:2,season:1,deliveredWeek:8,archived:true,isRead:true};
+const sharedNormalized=normalizeClubMailSignal(sharedSignal,{week:8});
+const sharedCalendar=createClubCommunicationTimeline({week:8,clubWeekState:{phase:"review"},inboxSignals:[sharedSignal]}).messages.find(m=>m.id==="shared-test");
+check("felles signaltekst og identitet",sharedNormalized.id===sharedCalendar.id&&JSON.stringify(sharedNormalized.body)===JSON.stringify(sharedCalendar.body));
+check("felles arkiv- og lesestatus",sharedNormalized.archived&&sharedCalendar.archived&&sharedNormalized.isRead&&sharedCalendar.isRead);
+check("statiske arkiv-ID-er overlever lagring",normalizeInboxState(JSON.parse(JSON.stringify({archivedStaticMailIds:["shared-test","shared-test"]}))).archivedStaticMailIds.length===1);
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) {
   console.error(`\n✗ Klubbkommunikasjon v3 feilet: ${failed.length}/${checks.length}`);

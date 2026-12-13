@@ -22,7 +22,7 @@
 const VERSION = "historygo-football-manager.inbox.v1";
 
 const HISTORY_LIMIT = 24; // hvor mange valg vi tar vare på i history.
-const THREAD_LIMIT = 40; // tak på antall tråder vi holder i state.
+// Levert korrespondanse beholdes gjennom karrieren; ingen rullerende 40-tråders grense.
 
 // Lovlige enum-verdier — brukes av normaliseringen så korrupt state ikke lekker.
 const THREAD_TYPES = new Set([
@@ -148,6 +148,60 @@ function readOffPitch(context) {
 // ----------------------------------------------------------------------------
 // State
 // ----------------------------------------------------------------------------
+// Persistent snapshots of calendar-generated reports. Event and static mail retain
+// their original stores; this ledger deliberately never duplicates those messages.
+export function normalizeCommunicationHistory(value) {
+  const seen = new Set();
+  return (Array.isArray(value) ? value : []).filter(m => {
+    if (!m || typeof m.id !== "string" || !m.id.startsWith("club-mail:") ||
+        typeof m.subject !== "string" || !Array.isArray(m.body) ||
+        !Number.isSafeInteger(m.deliveredWeek) || m.deliveredWeek < 1 ||
+        !Number.isSafeInteger(m.season) || m.season < 1 || seen.has(m.id)) return false;
+    seen.add(m.id);
+    return true;
+  }).map(m => ({...m, source:{kind:"generated"}, choices:[], isRead:Boolean(m.isRead), archived:Boolean(m.archived)}));
+}
+export function recordCommunicationHistory(history, timeline, season = 1) {
+  const saved = normalizeCommunicationHistory(history);
+  const known = new Set(saved.map(m => m.id));
+  const safeSeason = Number.isSafeInteger(season) && season > 0 ? season : 1;
+  for (const message of timeline?.messages || []) {
+    if (message.source || !message.id?.startsWith("club-mail:")) continue;
+    const id = safeSeason === 1 ? message.id : message.id.replace("club-mail:", "club-mail:s"+safeSeason+":");
+    if (known.has(id)) continue;
+    known.add(id);
+    saved.push({...message, id, threadId:id, season:safeSeason, deliveredWeek:timeline.week,
+      source:{kind:"generated"}, choices:[], isRead:false, archived:false});
+  }
+  return normalizeCommunicationHistory(saved);
+}
+export function updateCommunicationHistory(history, id, action) {
+  return normalizeCommunicationHistory(history).map(m => m.id !== id ? m :
+    action === "read" ? {...m,isRead:true} : action === "archive" ? {...m,archived:true} : m);
+}
+export function communicationHistoryForWeek(history, season, week) {
+  return normalizeCommunicationHistory(history).filter(m => m.season === season && m.deliveredWeek === week);
+}
+
+// Unknown legacy delivery dates remain unknown; never invent a date on migration.
+export function normalizeStaticMailDates(value) {
+  return Object.fromEntries(Object.entries(value && typeof value==="object" && !Array.isArray(value) ? value : {}).filter(([id,d])=>id && Number.isSafeInteger(d?.season) && d.season>0 && Number.isSafeInteger(d?.week) && d.week>0 && Number.isSafeInteger(d?.day) && d.day>=1 && d.day<=7));
+}
+export function recordStaticMailDates(value, ids, date) {
+  const dates=normalizeStaticMailDates(value);
+  if(!Number.isSafeInteger(date?.season)||date.season<1||!Number.isSafeInteger(date?.week)||date.week<1||!Number.isSafeInteger(date?.day)||date.day<1||date.day>7)return dates;
+  for(const id of ids||[])if(typeof id==="string"&&id&&!Object.hasOwn(dates,id))Object.defineProperty(dates,id,{value:{season:date.season,week:date.week,day:date.day},enumerable:true,configurable:true,writable:true});
+  return dates;
+}
+export function listCommunicationWeeks(messages) {
+  const periods=new Map();
+  for(const m of messages||[]){
+    if(!Number.isSafeInteger(m.season)||m.season<1||!Number.isSafeInteger(m.deliveredWeek)||m.deliveredWeek<1)continue;
+    const key=m.season+":"+m.deliveredWeek;
+    periods.set(key,{key,season:m.season,week:m.deliveredWeek});
+  }
+  return [...periods.values()].sort((a,b)=>b.season-a.season||b.week-a.week);
+}
 export function createInboxState() {
   return {
     version: VERSION,
@@ -156,6 +210,16 @@ export function createInboxState() {
     readThreadIds: [],
     resolvedThreadIds: [],
     lastGeneratedContextHash: null,
+    signalEpisodes: {},
+    playerMailObservations: [],
+    selectionMailObservations: [],
+    selectionMailMatchIds: [],
+    recruitmentMail: null,
+    tacticalMail: null,
+    deliveryEconomy: {},
+    communicationHistory: [],
+    staticMailDates: {},
+    archivedStaticMailIds: [],
     history: []
   };
 }
@@ -202,6 +266,14 @@ function normalizeThread(thread) {
     summary: str(t.summary, ""),
     body: strArray(t.body),
     createdAtLabel: str(t.createdAtLabel, ""),
+    playerId: str(t.playerId, "") || null,
+    conversationId: str(t.conversationId, "") || null,
+    eventKind: str(t.eventKind, "") || null,
+    milestoneIds: uniqueStrings(t.milestoneIds),
+    boardPlayed: Number.isSafeInteger(t.boardPlayed) && t.boardPlayed > 0 ? t.boardPlayed : null,
+    deliveredSeason: Number.isSafeInteger(t.deliveredSeason) && t.deliveredSeason > 0 ? t.deliveredSeason : null,
+    deliveredWeek: Number.isSafeInteger(t.deliveredWeek) && t.deliveredWeek > 0 ? t.deliveredWeek : null,
+    deliveredDay: Number.isSafeInteger(t.deliveredDay) && t.deliveredDay >= 1 && t.deliveredDay <= 7 ? t.deliveredDay : null,
     status: STATUSES.has(t.status) ? t.status : "unread",
     tags: uniqueStrings(t.tags),
     sourceSignals: uniqueStrings(t.sourceSignals),
@@ -255,13 +327,23 @@ export function normalizeInboxState(state) {
 
   return {
     version: VERSION,
-    threads: threads.slice(-THREAD_LIMIT),
+    threads,
     archivedThreadIds,
     readThreadIds,
     resolvedThreadIds,
-    lastGeneratedContextHash: isNonEmptyString(src.lastGeneratedContextHash)
+    lastGeneratedContextHash: typeof src.lastGeneratedContextHash === "string"
       ? src.lastGeneratedContextHash
       : null,
+    signalEpisodes: Object.fromEntries(Object.entries(isObject(src.signalEpisodes) ? src.signalEpisodes : {}).filter(([id, count]) => id.startsWith("inbox:") && Number.isSafeInteger(count) && count > 0)),
+    playerMailObservations: normalizePlayerMailObservations(src.playerMailObservations),
+    selectionMailObservations: normalizeSelectionMailObservations(src.selectionMailObservations),
+    selectionMailMatchIds: uniqueStrings(src.selectionMailMatchIds),
+    recruitmentMail: normalizeRecruitmentMail(src.recruitmentMail),
+    tacticalMail: normalizeTacticalMail(src.tacticalMail),
+    deliveryEconomy: normalizeDeliveryEconomy(src.deliveryEconomy),
+    communicationHistory: normalizeCommunicationHistory(src.communicationHistory),
+    staticMailDates: normalizeStaticMailDates(src.staticMailDates),
+    archivedStaticMailIds: uniqueStrings(src.archivedStaticMailIds),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }
@@ -311,12 +393,14 @@ function buildMedicalThread(op) {
   const level = critical ? "critical" : "watch";
   const body = critical
     ? [
-        "Vi ser tydelige tegn på overbelastning i gruppa.",
-        "Kjører vi en hard uke nå, risikerer vi belastningsskader på nøkkelspillere."
+        "Hei. Belastningsbildet i spillergruppen har nå passert grensen der vi anbefaler en ny vurdering av treningsuka.",
+        "Det betyr ikke at en bestemt spiller er skadet. Men høy intensitet og liten restitusjon kan øke risikoen før neste kamp.",
+        "Jeg anbefaler at vi beholder de taktiske målene, men vurderer mindre fysisk belastning. Gi meg beskjed om hvilken retning du vil prioritere."
       ]
     : [
-        "Flere kropper begynner å vise slitasje.",
-        "Vi bør tenke gjennom belastningen før neste økt blir for tung."
+        "Hei. Belastningsbildet i troppen er høyere enn vi ønsker før neste økt.",
+        "Vi trenger ikke legge om hele programmet ennå. Vurder om vi kan beholde den taktiske delen og redusere belastningen der det er mulig.",
+        "Jeg ønsker en avklaring om intensiteten før vi går videre med ukas arbeid."
       ];
 
   return makeThread({
@@ -384,10 +468,11 @@ function buildBoardThread(op) {
       : "Styret ber om et tydelig sportslig bilde.",
     body: critical
       ? [
-          "Styret er ikke nødvendigvis misfornøyd, men de vil se en plan de kan stå bak.",
-          "De forventer at du forklarer den sportslige retningen — ikke bare resultatene."
+          "Vi ønsker en avklaring av den sportslige retningen. Forventningspresset rundt klubben er blitt betydelig, og styret trenger en plan det kan stille seg bak.",
+          "Vi ber ikke nødvendigvis om et systemskifte. Vi vil vite hva du mener er viktigst å forbedre, og om du trenger tid eller vil prioritere en rask reaksjon.",
+          "Gi oss et tydelig svar på hvordan du ønsker å håndtere situasjonen."
         ]
-      : ["Styret ber om en kort oppdatering på hvor laget er på vei."],
+      : ["Styret ønsker en kort sportslig status. Det er registrert økt press på klubben, og vi vil forstå hvordan du vurderer situasjonen.", "Vi ber deg velge hvilken retning du vil kommunisere til styret. Vi forventer ikke en garanti om et bestemt kampresultat."],
     tags: ["styret", "retning"],
     sourceSignals: ["boardMedia", "pressure"],
     linkedAction: { kind: "board", id: null, label: "Møt styret om retningen" },
@@ -432,17 +517,18 @@ function buildMediaThread(op) {
     id: `inbox:media:pressure:${level}`,
     type: "media",
     priority: critical ? "high" : "medium",
-    title: critical ? "Mediene følger laget tett" : "Pressen vil ha en kommentar",
+    title: critical ? "Mediepresset rundt laget er høyt" : "Vurdering av mediepresset",
     sender: "Presseansvarlig",
     summary: critical
       ? "Medietrykket er høyt. Hvordan vil du håndtere det?"
-      : "Det kommer spørsmål fra pressen før neste kamp.",
+      : "Mediepresset gir grunnlag for å vurdere kommunikasjonen.",
     body: critical
       ? [
-          "Avisene skriver mye om laget om dagen, og noen overskrifter river i gruppa.",
-          "Måten du møter presset på, smitter over på spillerne."
+          "Hei. Mediepresset rundt laget er nå høyt. Jeg vil gjerne avklare hvordan vi håndterer kommunikasjonen før neste offentlige uttalelse.",
+          "Vi kan legge ansvaret hos deg, skjerme spillergruppen eller kommunisere tydelige krav til laget. De tre linjene kan påvirke både presset og stemningen internt.",
+          "Hvilken kommunikasjonslinje ønsker du at vi følger?"
         ]
-      : ["Pressen ber om en kommentar foran neste kamp."],
+      : ["Hei. Mediepresset er merkbart, og jeg anbefaler at vi avklarer klubbens budskap før neste kamp.", "Vi trenger ikke love et resultat. Velg hvem som skal bære ansvaret i kommunikasjonen."],
     tags: ["media", "press"],
     sourceSignals: ["boardMedia", "pressure"],
     linkedAction: { kind: "none", id: null, label: "Håndter mediebildet" },
@@ -500,8 +586,9 @@ function buildSquadThread(op) {
     sender: "Lagkaptein",
     summary,
     body: [
-      "Det er ingen åpen konflikt, men noe ligger og ulmer.",
-      "Spillerne ser mot deg for en tydelig retning."
+      "Hei. Jeg tar kontakt på vegne av spillergruppen. " + summary,
+      "Jeg tror vi trenger en tydelig beskjed om hva du forventer av oss. Vi kan snakke om rollene, vurdere et annet system eller fortsette arbeidet med den nåværende planen.",
+      "Hva ønsker du at jeg skal formidle til gruppen?"
     ],
     tags: ["garderobe", "roller"],
     sourceSignals: ["dressingRoom", "mental"],
@@ -554,10 +641,11 @@ function buildAssistantThread(op, context) {
     priority: level === "low" ? "high" : "medium",
     title: "Assistenttreneren har en observasjon",
     sender: "Assistenttrener",
-    summary: `Vi kan spille oss fri i ${formationName}, men bare hvis vi trener oppbyggingen først.`,
+    summary: `Den taktiske klarheten i ${formationName} trenger oppfølging.`,
     body: [
-      "Spillerne kan systemet på papiret, men de nøler i de små valgene.",
-      "Litt mer tid på formasjonen, så sitter mønstrene."
+      `Hei. Den taktiske klarheten i ${formationName} er lavere enn vi ønsker. Vi bør prioritere et konkret rolle- eller samhandlingsproblem i stedet for å endre alt samtidig.`,
+      "Jeg foreslår å repetere systemets grunnmønstre. Alternativt kan vi gi spillerne større ansvar, men da må vi akseptere at enkelte relasjoner fortsatt kan være uklare.",
+      "Hvordan vil du at vi legger opp arbeidet?"
     ],
     tags: ["taktikk", "klarhet"],
     sourceSignals: ["tacticalClarity"],
@@ -641,6 +729,8 @@ export function createInboxThreadFromMatchday(matchdayResult, context) {
   // ikke dupliseres. Faller tilbake på resultatprofil når ingen id finnes.
   const matchKey = str(r.matchId) || str(r.id) || `${outcome}-${num(r.goalsFor)}-${num(r.goalsAgainst)}-${num(r.week)}`;
   const opponent = str(r.opponentName, str(r.opponent?.name, "motstanderen"));
+  const gf = num(r.goalsFor, NaN), ga = num(r.goalsAgainst, NaN);
+  const score = Number.isFinite(gf) && Number.isFinite(ga) ? ` (${gf}–${ga})` : "";
 
   if (outcome === "win") {
     return makeThread({
@@ -650,7 +740,7 @@ export function createInboxThreadFromMatchday(matchdayResult, context) {
       title: `Etter seieren mot ${opponent}`,
       sender: "Assistenttrener",
       summary: "Seieren løftet stemningen. Hvordan følger du den opp?",
-      body: ["Gruppa er i godt humør.", "Nå handler det om å bygge videre uten å bli selvtilfreds."],
+      body: [`Hei. Vi vant mot ${opponent}${score}. Jeg anbefaler at vi anerkjenner resultatet før vi går videre til kampanalysen.`, "Vi kan enten gi spillerne rom til å feire eller allerede nå understreke at vi må holde fast ved arbeidsvanene. Begge tilnærminger har en plass, avhengig av situasjonen i gruppa.", "Hvordan ønsker du å følge opp seieren?"],
       tags: ["kampdag", "seier"],
       sourceSignals: ["matchday"],
       linkedAction: { kind: "match_plan", id: null, label: "Bygg videre på kampplanen" },
@@ -685,8 +775,9 @@ export function createInboxThreadFromMatchday(matchdayResult, context) {
       sender: "Assistenttrener",
       summary: "Tapet sitter i gruppa. Hvordan svarer du?",
       body: [
-        "Det er stille i garderoben.",
-        "Måten du håndterer tapet på, avgjør om laget reiser seg eller synker."
+        `Hei. Vi tapte mot ${opponent}${score}. Før vi trekker en sportslig konklusjon bør vi gjennomgå kampanalysen.`,
+        "Jeg vil gjerne avklare budskapet til spillergruppen. Du kan ta ansvaret utad, støtte spillerne internt eller stille tydeligere krav.",
+        "Det er ikke nødvendig å endre taktikken bare fordi vi tapte. La oss først avgjøre hvordan vi følger opp resultatet."
       ],
       tags: ["kampdag", "tap"],
       sourceSignals: ["matchday"],
@@ -728,8 +819,8 @@ export function createInboxThreadFromMatchday(matchdayResult, context) {
     priority: "low",
     title: `Etter uavgjort mot ${opponent}`,
     sender: "Assistenttrener",
-    summary: "Ett poeng. Stemningen holdt seg omtrent som før.",
-    body: ["Ingen krise, ingen fest.", "Det er rom for å finjustere før neste kamp."],
+    summary: "Kampen endte uavgjort. Kampanalysen gir grunnlag for videre arbeid.",
+    body: [`Hei. Kampen mot ${opponent} endte uavgjort${score}. Vi bør se på hvilke situasjoner som ga oss muligheter, og hvor vi eventuelt kunne endret kampbildet.`, "Jeg har ingen beslutning jeg trenger fra deg nå. Bruk kampanalysen før du velger om vi skal justere planen."],
     tags: ["kampdag", "uavgjort"],
     sourceSignals: ["matchday"],
     linkedAction: { kind: "match_plan", id: null, label: "Finjuster kampplanen" },
@@ -830,6 +921,651 @@ function buildScoutingThread(context) {
 }
 
 // ----------------------------------------------------------------------------
+// Individuelle hendelser er observasjoner av den eksisterende condition-motoren.
+// Ikke en ny skade-, form- eller spilletidsmotor. Manglende spillerdata betyr
+// aldri friskmelding. En lagret observasjon er bare et leveringsvaktpunkt.
+function normalizePlayerMailObservations(value) {
+  const seen = new Set();
+  return asArray(value).filter(entry => isNonEmptyString(entry?.playerId)).flatMap(entry => {
+    if (seen.has(entry.playerId)) return [];
+    seen.add(entry.playerId);
+    return [{
+      playerId: entry.playerId,
+      weeksOut: Math.max(0, Math.floor(num(entry.weeksOut))),
+      loadBand: ["normal", "high", "critical"].includes(entry.loadBand) ? entry.loadBand : "normal",
+      formBand: ["normal", "strong", "weak"].includes(entry.formBand) ? entry.formBand : "normal",
+      matchesPlayed: Math.max(0, Math.floor(num(entry.matchesPlayed))),
+      sequence: Math.max(0, Math.floor(num(entry.sequence))),
+      injurySequence: Math.max(0, Math.floor(num(entry.injurySequence)))
+    }];
+  });
+}
+
+function observePlayerMail(state, context) {
+  const prior = new Map(state.playerMailObservations.map(entry => [entry.playerId, entry]));
+  const observations = new Map(prior);
+  const fresh = [];
+  if (!Array.isArray(context?.playerConditions)) return { observations: [...observations.values()], fresh };
+  for (const player of context.playerConditions) {
+    const id = str(player?.playerId);
+    if (!id || !isNonEmptyString(player?.name)) continue;
+    const old = observations.get(id);
+    // En ufullstendig record kan ikke bevise at en skade er borte.
+    const injuryKnown = Object.prototype.hasOwnProperty.call(player, "injury") &&
+      (player.injury === null || (isObject(player.injury) && Number.isFinite(player.injury.weeksOut)));
+    const weeksOut = injuryKnown ? Math.max(0, Math.floor(num(player.injury?.weeksOut))) : old?.weeksOut || 0;
+    const loadKnown = typeof player.load === "number" && Number.isFinite(player.load);
+    const loadBand = loadKnown ? (player.load >= 70 ? "critical" : player.load >= 50 ? "high" : "normal") : old?.loadBand || "normal";
+    const formKnown = typeof player.form === "number" && Number.isFinite(player.form);
+    const formBand = formKnown ? (player.form >= 2 ? "strong" : player.form <= -2 ? "weak" : "normal") : old?.formBand || "normal";
+    const matchesPlayed = Math.max(0, Math.floor(num(player.matchesPlayed, old?.matchesPlayed || 0)));
+    const next = { playerId: id, weeksOut, loadBand, formBand, matchesPlayed, sequence: old?.sequence || 0, injurySequence: old?.injurySequence || 0 };
+    const name = player.name;
+    const duration = n => n + (n === 1 ? " uke" : " uker");
+    function send(eventKind, title, summary, body, { medical = true, priority = "medium", conversation = "condition" } = {}) {
+      next.sequence++;
+      const key = "inbox:player:" + encodeURIComponent(id);
+      fresh.push(makeThread({
+        id: key + ":" + next.sequence,
+        playerId: id,
+        conversationId: key + ":" + conversation,
+        eventKind,
+        type: medical ? "medical" : "assistant",
+        priority, title, summary, body,
+        sender: medical ? "Medisinsk apparat" : "Assistenttrener",
+        tags: [medical ? "Spillertilstand" : "Form"],
+        sourceSignals: [eventKind],
+        linkedAction: { kind: medical ? "training_focus" : "match_plan", id: null, label: medical ? "Se individuell oppfølging" : "Vurder laguttaket" }
+      }));
+    }
+    if (injuryKnown && weeksOut > 0 && (!old || old.weeksOut === 0)) {
+      next.injurySequence++;
+      send("injury_registered", name + " – registrert skade", "Spilleren har registrert skadefravær på " + duration(weeksOut) + ".", [
+        "Hei. " + name + " er registrert skadet i spillerstatusen. Nåværende fraværsestimat er " + duration(weeksOut) + ".",
+        player.injury?.reason ? "Registrert grunnlag: " + player.injury.reason + "." : "Det foreligger ingen nærmere registrert skadebeskrivelse.",
+        "Jeg anbefaler at du vurderer individuell oppfølging og finner et alternativ i oppstillingen. Ny beskjed kommer dersom fraværsstatusen endrer seg."
+      ], { priority: "urgent", conversation: "injury:" + next.injurySequence });
+    } else if (injuryKnown && old?.weeksOut > 0 && weeksOut === 0) {
+      send("injury_cleared", name + " – skadefraværet er avsluttet", "Spilleren er ikke lenger registrert skadet.", [
+        "Hei. Skadefraværet til " + name + " er nå avsluttet i spillerstatusen.",
+        "Det betyr at den registrerte skadesperren er borte, men ikke at full kampbelastning automatisk er riktig.",
+        "Vurder spillerens nåværende belastning og rollekrav før du bestemmer treningsmengde og kampminutter."
+      ], { conversation: "injury:" + next.injurySequence });
+    } else if (injuryKnown && old?.weeksOut > 0 && weeksOut > 0 && weeksOut !== old.weeksOut) {
+      send(weeksOut < old.weeksOut ? "rehab_progress" : "injury_extended", name + " – oppdatert skadefravær", "Fraværsestimatet er endret til " + duration(weeksOut) + ".", [
+        "Hei. Status for " + name + " er endret fra " + duration(old.weeksOut) + " til " + duration(weeksOut) + " registrert fravær.",
+        weeksOut < old.weeksOut ? "Fraværsperioden er blitt kortere. Spilleren er fortsatt registrert skadet." : "Fraværsperioden er blitt lengre. Vi må fortsatt planlegge uten spilleren.",
+        "Vurder den individuelle planen på nytt. Dette er et oppdatert estimat, ikke en garanti om retur på en bestemt dag."
+      ], { priority: weeksOut > old.weeksOut ? "high" : "medium", conversation: "injury:" + next.injurySequence });
+    }
+    // Belastningsråd og formbrev under aktiv skade undertrykkes.
+    if (weeksOut === 0 && !old?.weeksOut && loadKnown && loadBand !== (old?.loadBand || "normal")) {
+      const normal = loadBand === "normal";
+      if (!normal || old) send(normal ? "load_recovered" : loadBand === "critical" ? "load_critical" : "load_high", name + (normal ? " – belastningen har avtatt" : " – vurder kampminutter"), normal ? "Belastningen er tilbake under varselgrensen." : "Spillerens belastning har passert en varselgrense.", [
+        "Hei. Belastningsstatusen til " + name + " har endret seg.",
+        normal ? "Spilleren er tilbake under belastningsgrensen. Det gir et bedre utgangspunkt for trening." : "Spilleren har nå et " + (loadBand === "critical" ? "kritisk" : "forhøyet") + " belastningssignal. " + (num(player.consecutiveFullMatches) > 0 ? "Registrert rekke: " + player.consecutiveFullMatches + " fulle kamper." : "Ingen bestemt årsak kan fastslås fra denne statusen alene."),
+        "Vurder belastning og planlagte minutter før neste kamp. Dette er et råd, ikke en ny skadebeskjed."
+      ], { priority: loadBand === "critical" ? "high" : "medium", conversation: "load" });
+    }
+    if (weeksOut === 0 && !old?.weeksOut && formKnown && old && matchesPlayed > old.matchesPlayed && formBand !== old.formBand && formBand !== "normal") {
+      const strong = formBand === "strong";
+      send(strong ? "form_improved" : "form_declined", name + (strong ? " – i storform" : " – svak formutvikling"), "Den registrerte formen har endret seg etter kamp.", [
+        "Hei. " + name + " har " + (strong ? "nå kommet i storform" : "nå et tydelig svakt formsignal") + " etter registrert kampdeltakelse.",
+        "Formen er midlertidig. Den sier ikke at spillerens underliggende ferdigheter har endret seg.",
+        "Vurder rolle, samhandling og kampminutter før du tar stilling til laguttaket."
+      ], { medical: false, conversation: "form" });
+    }
+    observations.set(id, next);
+  }
+  return { observations: [...observations.values()], fresh };
+}
+
+// Utvalgsbrev er avledet fra et ferdigspilt, identifiserbart oppgjør.
+// Ingen påstand om at en navngitt spiller er misfornøyd uten individuell evidens.
+const REGULAR_STARTS_FOR_MINUTES_MAIL = 6;
+const UNUSED_MATCHES_FOR_MINUTES_MAIL = 6;
+const MINUTES_MAIL_COOLDOWN_MATCHES = 20;
+
+function normalizeSelectionMailObservations(value) {
+  const seen = new Set();
+  return asArray(value).filter(row => isNonEmptyString(row?.playerId)).flatMap(row => {
+    if (seen.has(row.playerId)) return [];
+    seen.add(row.playerId);
+    return [{
+      playerId: row.playerId,
+      startStreak: Math.max(0, Math.floor(num(row.startStreak))),
+      unusedStreak: Math.max(0, Math.floor(num(row.unusedStreak))),
+      previouslyRegular: row.previouslyRegular === true,
+      minutesMailSent: row.minutesMailSent === true,
+      lastMinutesMailMatch: Number.isSafeInteger(row.lastMinutesMailMatch) && row.lastMinutesMailMatch > 0 ? row.lastMinutesMailMatch : 0,
+      lastRoleId: str(row.lastRoleId),
+      lastRoleName: str(row.lastRoleName)
+    }];
+  });
+}
+
+function observeSelectionMail(state, context) {
+  const match = context?.matchdayResult;
+  const matchId = str(match?.matchId);
+  const selection = match?.selectionSnapshot;
+  const appearances = match?.appearances;
+  const done = state.selectionMailMatchIds;
+  const old = state.selectionMailObservations;
+  if (!matchId || done.includes(matchId)) return { observations: old, matchIds: done, fresh: [] };
+  // Et registrert oppgjør uten fullstendig utvalgsdata bryter rekken. Det kan
+  // ikke telle som verken start eller benking, og kan heller ikke knytte
+  // sammen to perioder på hver side av et hull i kamphistorikken.
+  const unknownMatch = { observations: [], matchIds: [...done, matchId], fresh: [] };
+  if (!Array.isArray(selection) || !Array.isArray(appearances) || appearances.length === 0)
+    return unknownMatch;
+  const prior = new Map(old.map(row => [row.playerId, row]));
+  const byPlayer = new Map();
+  for (const entry of appearances) {
+    if (!isNonEmptyString(entry?.playerId) || typeof entry.minutes !== "number" || !Number.isFinite(entry.minutes) || entry.minutes < 0) continue;
+    byPlayer.set(entry.playerId, (byPlayer.get(entry.playerId) || 0) + entry.minutes);
+  }
+  // En mangelfull kamprapport skal ikke lage benkebrev.
+  if (!byPlayer.size || selection.some(row => row?.started === true && !byPlayer.has(row.playerId)))
+    return unknownMatch;
+  const goals = Array.isArray(match.goals) ? match.goals : [];
+  const opponent = str(match.opponentName, "motstanderen");
+  const fresh = [], observations = [], seen = new Set();
+  for (const p of selection) {
+    const id = str(p?.playerId), name = str(p?.name);
+    if (!id || !name || seen.has(id) || typeof p.started !== "boolean") continue;
+    seen.add(id);
+    const prev = prior.get(id);
+    const eligible = p.available === true;
+    const minutes = byPlayer.get(id) || 0;
+    const row = { playerId: id, startStreak: 0, unusedStreak: 0, previouslyRegular: false, minutesMailSent: false, lastMinutesMailMatch: prev?.lastMinutesMailMatch || 0, lastRoleId: "", lastRoleName: "" };
+    const role = str(p.roleId), roleName = str(p.roleName);
+    if (eligible && p.started && minutes > 0) {
+      row.startStreak = (prev?.startStreak || 0) + 1;
+      row.previouslyRegular = row.startStreak >= REGULAR_STARTS_FOR_MINUTES_MAIL;
+      row.lastRoleId = role;
+      row.lastRoleName = roleName;
+    } else if (eligible && !p.started) {
+      row.previouslyRegular = prev?.previouslyRegular === true;
+      row.unusedStreak = minutes === 0 ? (prev?.unusedStreak || 0) + 1 : 0;
+      row.minutesMailSent = minutes === 0 && prev?.minutesMailSent === true;
+    }
+    observations.push(row);
+    function send(kind, subject, summary, body, type = "assistant", priority = "medium") {
+      const key = "inbox:selection:" + encodeURIComponent(id);
+      fresh.push(makeThread({
+        id: key + ":" + encodeURIComponent(matchId) + ":" + kind,
+        playerId: id, conversationId: key + ":" + (["unused_regular", "playing_return"].includes(kind) ? "minutes" : kind === "role_changed" ? "roles" : "performance"),
+        eventKind: kind, type, priority, title: subject, summary, body,
+        sender: "Assistenttrener",
+        tags: ["Kampoppfølging"], sourceSignals: ["matchday", kind],
+        linkedAction: { kind: "match_plan", id: null, label: "Vurder oppstilling og kampanalyse" }
+      }));
+    }
+    const currentMatchNumber = done.length + 1;
+    if (eligible && row.previouslyRegular && row.unusedStreak === UNUSED_MATCHES_FOR_MINUTES_MAIL &&
+        (!row.lastMinutesMailMatch || currentMatchNumber - row.lastMinutesMailMatch >= MINUTES_MAIL_COOLDOWN_MATCHES)) {
+      row.minutesMailSent = true;
+      row.lastMinutesMailMatch = currentMatchNumber;
+      send("unused_regular", name + " – spilletid bør avklares", row.unusedStreak + " kamper uten spilletid etter en etablert periode i startelleveren.",
+        ["Hei. " + name + " har tidligere vært fast i startelleveren, men har nå vært tilgjengelig uten å få spilletid i " + row.unusedStreak + " registrerte kamper.",
+         "Det kan være en riktig sportslig prioritering. Vi vet ikke om spilleren er misfornøyd; jeg anbefaler at vi vurderer hvordan rollen i troppen skal forklares.",
+         "Se på alternativer i oppstillingen når det passer. Det er ikke nødvendig å endre laget bare på grunn av denne meldingen."], "assistant", "low");
+    }
+    if (eligible && minutes >= 30 && prev?.minutesMailSent && prev.unusedStreak >= UNUSED_MATCHES_FOR_MINUTES_MAIL) {
+      send("playing_return", name + " – tilbake på banen", "Spilte " + minutes + " minutter mot " + opponent + ".",
+        ["Hei. Etter " + prev.unusedStreak + " registrerte kamper uten spilletid fikk " + name + " " + minutes + " minutter mot " + opponent + ".",
+         "Det gir oss et nytt grunnlag for å vurdere spillerens rolle i laget, uten at én kamp avgjør alt.",
+         "Jeg anbefaler at vi vurderer videre bruk ut fra kampanalysen og spillerens tilstand."], "assistant", "low");
+    }
+    if (eligible && p.started && minutes > 0 && prev?.startStreak >= 2 && role && roleName && prev.lastRoleId && prev.lastRoleName && role !== prev.lastRoleId) {
+      send("role_changed", name + " – ny rolle i kamp", "Registrert rolleendring fra " + prev.lastRoleName + " til " + roleName + ".",
+        ["Hei. Mot " + opponent + " startet " + name + " i rollen " + roleName + ", etter å ha startet i " + prev.lastRoleName + " i forrige registrerte kamp.",
+         "Det er en reell endring i arbeidsoppgavene. Vi bør vurdere hvordan den nye rollen fungerer sammen med spillerne rundt.",
+         "Se kampanalysen før vi velger om rollen skal beholdes. Vi har ikke grunnlag for å anta at spilleren er misfornøyd."]);
+    }
+    if (minutes <= 0) continue;
+    const scored = goals.filter(g => g?.scorerId === id).length;
+    const assisted = goals.filter(g => g?.assistId === id).length;
+    if (scored >= 2) {
+      const hat = scored >= 3;
+      send(hat ? "scoring_three" : "scoring_two", name + " – " + scored + " mål mot " + opponent,
+        "Registrert målbidrag: " + scored + " mål.",
+        ["Hei. " + name + " scoret " + scored + " mål mot " + opponent + " i løpet av " + minutes + " registrerte kampminutter.",
+         "Vi bør bruke de faktiske målsituasjonene til å forstå hvordan rollen og lagets samhandling skapte mulighetene.",
+         "Resultatet er positivt, men betyr ikke automatisk at vi bør endre spillerens langsiktige rolle."], "assistant", "low");
+    } else if (!p.started && scored === 1) {
+      send("substitute_goal", name + " – scoring etter innbytte", "Spilleren scoret etter å ha startet utenfor elleveren.",
+        ["Hei. " + name + " kom inn mot " + opponent + " og scoret i løpet av " + minutes + " kampminutter.",
+         "Det er verdt å vurdere hvilke muligheter som åpnet seg da spilleren kom inn.",
+         "Jeg anbefaler å se på innbyttet i kampanalysen før vi vurderer neste laguttak."], "assistant", "low");
+    } else if (assisted >= 2) {
+      send("multiple_assists", name + " – " + assisted + " målgivende", "Registrerte målgivende mot " + opponent + ": " + assisted + ".",
+        ["Hei. " + name + " sto for " + assisted + " registrerte målgivende pasninger mot " + opponent + ".",
+         "Se på hvilke bevegelser og relasjoner som gjorde det mulig å skape sjansene.",
+         "Det er en god anledning til å evaluere hvordan vi bruker spilleren, uten å trekke konklusjoner fra ett resultat."], "assistant", "low");
+    }
+  }
+  return { observations, matchIds: [...done, matchId], fresh };
+}
+
+// Styrets resultatbrev er avledet fra terminlisten og den eksisterende
+// sesongdommen. Mailen innfører ingen ny tillits-, kontrakts- eller sparkemotor.
+function buildBoardSeasonMail(state, context) {
+  const season = context?.boardSeason;
+  const key = str(season?.key);
+  if (!key) return [];
+  const row = season.row;
+  const target = season.target;
+  const review = season.review;
+  const fresh = [];
+  const known = new Set(state.threads.map(t => t.id));
+  const prefix = "inbox:board:season:" + encodeURIComponent(key) + ":";
+  const conversationId = prefix + "correspondence";
+  function send(kind, title, summary, body, priority = "medium") {
+    const id = prefix + kind;
+    if (known.has(id)) return;
+    fresh.push(makeThread({ id, conversationId, eventKind: kind, type: "board", sender: "Styret",
+      priority, title, summary, body, tags: ["Sesongoppfølging"],
+      sourceSignals: ["league", kind], linkedAction: { kind: "board", id: null, label: "Se klubbens sportslige status" }
+    }));
+  }
+  if (review && ["triumph","exceeded","met","below","failed"].includes(review.verdict) &&
+      Number.isInteger(review.position) && Number.isInteger(review.target?.targetPosition) &&
+      typeof review.points === "number" && Number.isFinite(review.points)) {
+    const kind = review.sacked ? "dismissed" : review.warning ? "warning" : review.verdict;
+    const titles = { dismissed: "Styrets beslutning om managerstillingen", warning: "Sesongevaluering – formell advarsel",
+      triumph: "Gratulerer med seriegullet", exceeded: "Sesongen overgår forventningene",
+      met: "Sesongmålet er innfridd", below: "Sesongen endte under forventning", failed: "Sesongmålet er ikke nådd" };
+    const closing = { dismissed: "Den registrerte sesongdommen innebærer at samarbeidet avsluttes. Se sesongrapporten for status.",
+      warning: "Sesongdommen inneholder en advarsel. Vi forventer en bedring neste sesong.",
+      triumph: "Styret takker for arbeidet denne sesongen. Vi tar den videre sportslige planleggingen i forbindelse med neste sesong.",
+      exceeded: "Styret er tilfreds med resultatet. Bruk sesongrapporten som grunnlag for videre planlegging.",
+      met: "Styret er tilfreds med at det avtalte sportslige målet ble innfridd.",
+      below: "Styret ønsker at erfaringene fra sesongrapporten brukes i videre sportslig planlegging.",
+      failed: "Styret konstaterer at målet ikke er nådd. Se den registrerte sesongdommen for videre status." };
+    send("final-" + kind, titles[kind], review.position + ". plass, " + review.points + " poeng.",
+      ["Til manageren.", "Sesongen er avsluttet. Laget endte på " + review.position + ". plass med " + review.points +
+       " poeng. Det registrerte målet var topp " + review.target.targetPosition + ".",
+       closing[kind], "Med hilsen styret."], review.sacked || review.warning ? "urgent" : "medium");
+    return fresh;
+  }
+  if (season.status !== "active" || !Number.isInteger(row?.played) || row.played < 8 ||
+      !Number.isInteger(row.position) || !Number.isInteger(target?.targetPosition) ||
+      !Number.isInteger(season.totalMatches) || season.totalMatches < row.played ||
+      !Number.isInteger(season.clubCount) || season.clubCount < 2 ||
+      !Number.isFinite(row.points) || !Array.isArray(season.results) || season.results.length !== row.played) return fresh;
+  const played = row.played;
+  // Bare én løpende styremail per åtte spilte kamper, og bare én av hver type
+  // per sesong. Sluttdommen omfattes ikke av denne sperren.
+  const latest = state.threads.filter(t => t.id.startsWith(prefix) && !t.id.includes(":final-"))
+     .reduce((n,t) => Math.max(n, num(t.boardPlayed)), 0);
+  if (latest && played - latest < 8) return fresh;
+  const recent = season.results.slice(-6);
+  const losses = recent.filter(r => r === "loss").length;
+  const wins = recent.filter(r => r === "win").length;
+  const gap = row.position - target.targetPosition;
+  const tableLine = "Etter " + played + " kamper står laget med " + row.points + " poeng på " + row.position + ". plass. Sesongmålet er topp " + target.targetPosition + ".";
+  if (gap >= 2 && losses >= 5) {
+    send("sustained-setback", "Styret ønsker en sportslig gjennomgang", "Fem eller flere tap i de siste seks kampene, og laget ligger bak målet.",
+      ["Til manageren.", tableLine, "Resultatene de siste seks kampene gir grunn til bekymring. Vi ønsker en gjennomgang av den sportslige planen og hvilke tiltak du vurderer.",
+       "Vi ber ikke om et løfte om neste kampresultat. Dette er en statusforespørsel, ikke en formell advarsel eller en beslutning om managerstillingen.", "Med hilsen styret."], "high");
+  } else if (played >= Math.ceil(season.totalMatches / 2) && gap >= Math.max(3, Math.ceil(season.clubCount / 4))) {
+    send("midseason-gap", "Sportslig status mot sesongmålet", "Tabellplasseringen er betydelig bak det registrerte målet.",
+      ["Til manageren.", tableLine, "En betydelig del av sesongen er spilt. Avstanden til målet gjør det naturlig å vurdere prioriteringene for resten av sesongen.",
+       "Vi ønsker at den videre planen tar utgangspunkt i faktiske kampresultater og troppens situasjon. Sesongen er ennå ikke avgjort.", "Med hilsen styret."], "high");
+  } else if (wins >= 5 && gap <= 0) {
+    send("strong-run", "Positiv sportslig utvikling", "Minst fem seire i de siste seks kampene, og laget er innenfor målet.",
+      ["Til manageren.", tableLine, "Resultatrekken den siste tiden er positiv, med " + wins + " seire i de siste seks kampene.",
+       "Styret vil anerkjenne arbeidet. Vi forventer ikke at hver kamp vinnes; fortsett å vurdere laget ut fra situasjonen.", "Med hilsen styret."], "low");
+  } else if (known.has(prefix + "sustained-setback") || known.has(prefix + "midseason-gap")) {
+    if (gap <= 0 && wins >= 3) send("back-on-target", "Laget er tilbake på målsettingen", "Tabellplasseringen er igjen innenfor sesongmålet.",
+      ["Til manageren.", tableLine, "Etter tidligere bekymring er laget nå tilbake innenfor målsettingen. Resultatene de siste kampene viser en bedring.",
+       "Vi tar den endelige vurderingen når sesongen er ferdig. Det er ikke nødvendig å svare på denne oppdateringen.", "Med hilsen styret."], "low");
+  }
+  return fresh.map(t => ({ ...t, boardPlayed: played }));
+}
+
+// Ekstern kommunikasjon: resultatbaserte presseråd, ikke konstruerte
+// avisartikler, supporterreaksjoner, intervjuer eller tilskuertall.
+function buildPublicCommunicationMail(state, context) {
+  const season = context?.boardSeason;
+  const key = str(season?.key);
+  const row = season?.row;
+  const results = season?.results;
+  const match = context?.matchdayResult;
+  if (!key || season.status !== "active" || !Number.isSafeInteger(row?.played) || row.played < 1 ||
+      !Array.isArray(results) || results.length !== row.played ||
+      !results.every(result => ["win","draw","loss"].includes(result))) return [];
+  const prefix = "inbox:public:" + encodeURIComponent(key) + ":";
+  const known = state.threads.filter(t => t.id.startsWith(prefix));
+  const existingKinds = new Set(known.map(t => t.eventKind));
+  const latest = known.reduce((max,t) => Math.max(max, num(t.boardPlayed)), 0);
+  const played = row.played;
+  if (latest && played - latest < 6) return [];
+  const boardPrefix = "inbox:board:season:" + encodeURIComponent(key) + ":";
+  if (state.threads.some(t => t.id.startsWith(boardPrefix) && t.boardPlayed === played)) return [];
+  // Ved sportslig krise prioriteres styrets statusbrev fremfor parallelle
+  // presseråd. Ved reelt høyt mediepress finnes allerede en responsmotor.
+  const op = readOffPitch(context);
+  if (op.mediaPressure >= 64) return [];
+  const last = results.at(-1);
+  const recent = results.slice(-6);
+  const winCount = recent.filter(result => result === "win").length;
+  const lossCount = recent.filter(result => result === "loss").length;
+  const opponent = str(match?.opponentName);
+  const gf = match?.goalsFor, ga = match?.goalsAgainst;
+  // Kun ligakampen som faktisk hører til den observerte serierunden.
+  const scoreKnown = match?.leagueRound === played && match?.leagueSeasonKey === key &&
+    Boolean(opponent) && Number.isInteger(gf) && gf >= 0 && Number.isInteger(ga) && ga >= 0 &&
+    (gf > ga ? "win" : gf < ga ? "loss" : "draw") === last;
+  function make(kind, title, summary, body, fanFacing = false) {
+    if (existingKinds.has(kind)) return null;
+    return makeThread({
+      id: prefix + kind, conversationId: prefix + "correspondence", eventKind: kind,
+      type: "media", sender: "Presseansvarlig", priority: "low", title, summary,
+      boardPlayed: played, body, tags: [fanFacing ? "Supporterkommunikasjon" : "Presse"],
+      sourceSignals: ["league", kind], linkedAction: { kind: "none", id: null, label: "" }
+    });
+  }
+  const candidates = [];
+  if (scoreKnown && gf - ga >= 4) candidates.push(make("big-win", "Kommunikasjon etter storseieren",
+    "Seier " + gf + "–" + ga + " mot " + opponent + ".",
+    ["Hei. Kampen mot " + opponent + " endte " + gf + "–" + ga + " til oss.",
+     "Det er et resultat som egner seg for en kort klubboppdatering. Vi kan fremheve lagets prestasjon uten å love at slike resultater blir normalen.",
+     "Jeg anbefaler en nøktern, positiv omtale. Du trenger ikke svare på denne mailen."], true));
+  if (scoreKnown && ga - gf >= 4) candidates.push(make("big-loss", "Kommunikasjon etter et klart tap",
+    "Tap " + gf + "–" + ga + " mot " + opponent + ".",
+    ["Hei. Vi tapte " + gf + "–" + ga + " mot " + opponent + ".",
+     "Hvis klubben omtaler kampen, bør vi anerkjenne resultatet og unngå å utpeke enkeltspillere som ansvarlige.",
+     "En kort status er tilstrekkelig. Det foreligger ingen registrert presseforespørsel som krever et svar fra deg."]));
+  if (played >= 6 && winCount === 6) candidates.push(make("six-wins", "Seks seire på rad",
+    "Laget har vunnet seks seriekamper på rad.",
+    ["Hei. Terminlisten viser nå seks seire på rad.",
+     "Det gir oss et konkret sportslig holdepunkt i kommunikasjonen med supporterne. Vi bør likevel være forsiktige med å love et bestemt sluttresultat.",
+     "Jeg anbefaler å fremheve arbeidet som er gjort, fremfor å skape nye forventninger."], true));
+  if (played >= 8 && results.slice(-8).every(result => result !== "loss")) candidates.push(make("eight-unbeaten", "Åtte seriekamper uten tap",
+    "Laget har spilt åtte seriekamper uten å tape.",
+    ["Hei. Laget har nå åtte registrerte seriekamper uten tap.",
+     "Dette kan være verdt å nevne i klubbens kommunikasjon. En ubeseiret rekke betyr ikke nødvendigvis at alle kampene har vært gode.",
+     "Hold den sportslige vurderingen adskilt fra den positive resultatstatistikken."], true));
+  if (played >= 6 && recent.every(result => result !== "win") && lossCount >= 3 &&
+      op.mediaPressure < 54 && (!Number.isFinite(season.target?.targetPosition) || row.position <= season.target.targetPosition + 1)) candidates.push(make("winless-run", "Kommunikasjon i en resultatmessig motbakke",
+    "Seks seriekamper uten seier.",
+    ["Hei. Vi har ikke vunnet noen av de siste seks seriekampene.",
+     "Hvis vi skal omtale utviklingen utad, bør vi være tydelige på resultatene og samtidig forklare hva klubben arbeider med.",
+     "Unngå garantier om neste kamp. Jeg foreslår at vi holder kommunikasjonen rolig."]));
+  if (last === "win" && played >= 7 && results.slice(-7,-1).every(result => result !== "win")) candidates.push(make("winless-ended", "Første seier etter en lengre periode",
+    "Laget vant etter minst seks seriekamper uten seier.",
+    ["Hei. Den siste seriekampen endte med seier etter seks kamper uten seier.",
+     "Dette er et faktisk vendepunkt i resultatrekken, men det er for tidlig å konkludere med at alle problemene er løst.",
+     "Vi kan anerkjenne resultatet i en kort klubboppdatering uten å overdrive betydningen."], true));
+  const selected = candidates.find(Boolean);
+  return selected ? [selected] : [];
+}
+
+// Speiding leser faktisk tilgang og valgt tropp, ikke legacy-signeringer.
+// Første observasjon etablerer bare en baseline. Ingen retroaktiv masseutsending.
+function normalizeRecruitmentMail(value) {
+  if (!isObject(value) || !isNonEmptyString(value.key)) return null;
+  return {
+    key: value.key, sequence: Math.max(0, Math.floor(num(value.sequence))),
+    poolIds: uniqueStrings(value.poolIds), seenPoolIds: uniqueStrings(value.seenPoolIds),
+    squadIds: uniqueStrings(value.squadIds), keeperCount: Math.max(0, Math.floor(num(value.keeperCount))),
+    keeperAlert: value.keeperAlert === true, depthAlert: value.depthAlert === true,
+    lastPoolWeek: Math.max(0, Math.floor(num(value.lastPoolWeek))),
+    lastDepthWeek: Math.max(0, Math.floor(num(value.lastDepthWeek))),
+    lastKeeperWeek: Math.max(0, Math.floor(num(value.lastKeeperWeek)))
+  };
+}
+
+function observeRecruitmentMail(state, context) {
+  const input = context?.recruitment;
+  const old = state.recruitmentMail;
+  if (!isObject(input) || !isNonEmptyString(input.key) ||
+      !Array.isArray(input.pool) || !Array.isArray(input.squad) ||
+      !Number.isSafeInteger(input.minSquad) || input.minSquad < 1 ||
+      !Number.isSafeInteger(context?.week) || context.week < 1)
+    return { snapshot: old, fresh: [] };
+  const valid = p => isNonEmptyString(p?.id) && isNonEmptyString(p?.name) && Array.isArray(p.naturalPositions);
+  if (!input.pool.every(valid) || !input.squad.every(valid)) return { snapshot: old, fresh: [] };
+  const pool = new Map(input.pool.map(p => [p.id, p]));
+  const squad = new Map(input.squad.map(p => [p.id, p]));
+  if ([...squad.keys()].some(id => !pool.has(id))) return { snapshot: old, fresh: [] };
+  const keeperCount = [...squad.values()].filter(p => p.naturalPositions.includes("GK")).length;
+  const next = {
+    key: input.key, sequence: old?.key === input.key ? old.sequence : 0,
+    poolIds: [...pool.keys()].sort(), seenPoolIds: [...pool.keys()].sort(),
+    squadIds: [...squad.keys()].sort(), keeperCount, keeperAlert: false, depthAlert: false,
+    lastPoolWeek: 0, lastDepthWeek: 0, lastKeeperWeek: 0
+  };
+  if (!old || old.key !== input.key) return { snapshot: next, fresh: [] };
+  next.seenPoolIds = uniqueStrings([...old.seenPoolIds, ...next.poolIds]).sort();
+  next.keeperAlert = old.keeperAlert;
+  next.depthAlert = old.depthAlert;
+  next.lastPoolWeek = old.lastPoolWeek;
+  next.lastDepthWeek = old.lastDepthWeek;
+  next.lastKeeperWeek = old.lastKeeperWeek;
+  const fresh = [];
+  const prefix = "inbox:recruitment:" + encodeURIComponent(input.key) + ":";
+  function send(kind, title, summary, body, priority = "low", type = "scouting") {
+    next.sequence++;
+    fresh.push(makeThread({ id: prefix + next.sequence, conversationId: prefix + "correspondence",
+      eventKind: kind, title, summary, body, priority, type, sender: type === "admin" ? "Klubbadministrasjonen" : "Speideransvarlig",
+      tags: ["Tropp og spillerpool"], sourceSignals: [kind], linkedAction: { kind: "none", id: null, label: "" }
+    }));
+  }
+  const added = [...pool.values()].filter(p => !old.seenPoolIds.includes(p.id) && !squad.has(p.id));
+  const week = context.week;
+  if (added.length && (!old.lastPoolWeek || week - old.lastPoolWeek >= 2)) {
+    const names = added.slice(0, 5).map(p => p.name).join(", ");
+    const availableKeepers = added.filter(p => p.naturalPositions.includes("GK"));
+    const detail = availableKeepers.length && keeperCount < 2
+      ? "Blant de nye spillerne finnes en naturlig keeper. Det kan være verdt å vurdere med dagens keeperdekning."
+      : "Spillerne er tilgjengelige for vurdering, men er ikke automatisk tatt inn i troppen.";
+    send(availableKeepers.length && keeperCount < 2 ? "pool-keeper-option" : "pool-expanded",
+      "Nye spillere tilgjengelig for vurdering", added.length + " nye spillere utenfor valgt tropp.",
+      ["Hei. Spillerpoolen har fått " + added.length + " nye tilgjengelige spillere: " + names + (added.length > 5 ? " og flere." : "."),
+       detail, "Se spillerprofilene hvis du ønsker å gjøre endringer. Ingen kontrakt, overgang eller signering er registrert gjennom denne meldingen."]);
+    next.lastPoolWeek = week;
+  }
+  // Bare et reelt tap av keeperdekning utløser råd. En eksisterende mangel
+  // ved oppstart eller et vanlig bytte mellom to spillere lager ingen mail.
+  if (old.keeperCount >= 2 && keeperCount < 2 && (!old.lastKeeperWeek || week - old.lastKeeperWeek >= 2)) {
+    send("keeper-cover-lost", "Keeperdekningen er redusert",
+      keeperCount === 0 ? "Troppen har ingen registrerte naturlige keepere." : "Troppen har én registrert naturlig keeper.",
+      ["Hei. Etter endringen i den valgte troppen har vi " + keeperCount + " spillere med keeper som naturlig posisjon.",
+       "Jeg anbefaler å vurdere dekning for keeperrollen før neste kamp. Dette sier ikke at andre spillere er ute av stand til å spille der.",
+       "Se hvilke alternativer som faktisk er tilgjengelige i spillerpoolen."], keeperCount === 0 ? "high" : "medium");
+    next.keeperAlert = true;
+    next.lastKeeperWeek = week;
+  } else if (old.keeperAlert && keeperCount >= 2) {
+    if (week > old.lastKeeperWeek) send("keeper-cover-restored", "Keeperdekningen er gjenopprettet", "Minst to naturlige keepere er nå i troppen.",
+      ["Hei. Etter endringen i troppen er keeperdekningen igjen på minst to naturlige keepere.",
+       "Det gir flere alternativer ved rotasjon og fravær. Det er fortsatt du som velger hvem som starter."], "low");
+    next.keeperAlert = false;
+  }
+  const fellBelow = old.squadIds.length >= input.minSquad && squad.size < input.minSquad;
+  const restored = old.depthAlert && squad.size >= input.minSquad;
+  if (fellBelow && (!old.lastDepthWeek || week - old.lastDepthWeek >= 2)) {
+    send("squad-below-minimum", "Troppen er under minimumskravet", squad.size + " av " + input.minSquad + " spillere.",
+      ["Hei. Den valgte troppen er nå redusert til " + squad.size + " spillere. Spillets registrerte minimum er " + input.minSquad + ".",
+       "Se om det finnes aktuelle alternativer i spillerpoolen før neste kamp. Dette er en statusbeskjed, ikke et forslag om å hente en bestemt spiller."], "high", "admin");
+    next.depthAlert = true;
+    next.lastDepthWeek = week;
+  } else if (restored) {
+    if (week > old.lastDepthWeek) send("squad-minimum-restored", "Troppen oppfyller antallskravet igjen", squad.size + " spillere i valgt tropp.",
+      ["Hei. Den valgte troppen oppfyller igjen minimumskravet på " + input.minSquad + " spillere.",
+       "Det betyr ikke nødvendigvis at alle kampklarhetskrav er oppfylt. Oppstilling, roller og benk må fortsatt kontrolleres."], "low", "admin");
+    next.depthAlert = false;
+  }
+  return { snapshot: next, fresh };
+}
+
+// Direkte kvittering fra fullført trening eller faktisk stabsansettelse.
+// Dette kalles fra handlingen som skriver den sportslige tilstanden, ikke
+// fra en render eller fra valg av en fremtidig økt.
+export function recordStaffTrainingMail(inboxState, event) {
+  const state = normalizeInboxState(inboxState);
+  if (!isObject(event) || !isNonEmptyString(event.scope) ||
+      !Number.isSafeInteger(event.week) || event.week < 1) return state;
+  const prefix = "inbox:staff-training:" + encodeURIComponent(event.scope) + ":";
+  const known = new Set(state.threads.map(t => t.id));
+  const fresh = [];
+  const day = event.day >= 1 && event.day <= 7 && Number.isSafeInteger(event.day) ? event.day : null;
+  function send(id, kind, title, summary, body, type = "training", sender = "Trenerteamet", tags = []) {
+    if (known.has(id)) return;
+    known.add(id);
+    fresh.push(makeThread({ id, conversationId: prefix + kind, eventKind: kind, type, sender,
+      priority: "low", title, summary, body, tags: type === "training" ? ["Individuell trening"] : [], milestoneIds: tags, sourceSignals: [kind],
+      linkedAction: { kind: "none", id: null, label: "" },
+      deliveredWeek: event.week, deliveredDay: day,
+      createdAtLabel: day ? "Uke " + event.week + ", dag " + day : "Uke " + event.week }));
+  }
+  if (event.kind === "staff_hired") {
+    if (!isNonEmptyString(event.staffId) || !isNonEmptyString(event.staffName)) return state;
+    send(prefix + "hire:" + encodeURIComponent(event.staffId), "staff-hired",
+      event.staffName + " er lagt til i trenerstaben", "Stabsendringen er registrert.",
+      ["Hei. " + event.staffName + " er nå registrert i klubbens ansatte stab.",
+       event.roleLabel ? "Registrert rolle: " + event.roleLabel + "." : "Den aktuelle rollefordelingen finner du i stabsoversikten.",
+       "Du kan se hvilken faglig kompetanse som er tilgjengelig i klubben. Eventuelle effekter på treningen følger den eksisterende treningsmotoren."],
+      "admin", "Klubbadministrasjonen");
+  } else if (event.kind === "training_completed") {
+    const labels = { role_established: "Etablert i rollen", role_mastered: "Svært godt kjent med rollen",
+      weakness_improved: "Merkbar fremgang i målrettet arbeid", weakness_resolved: "Arbeidet har nådd øvre milepæl" };
+    const achievements = [];
+    const seen = new Set();
+    for (const m of asArray(event.milestones)) {
+      if (!["role","weakness"].includes(m?.type) || !isNonEmptyString(m.playerId) ||
+          !isNonEmptyString(m.playerName) || !isNonEmptyString(m.targetId) ||
+          !isNonEmptyString(m.targetName) || !Number.isFinite(m.before) || !Number.isFinite(m.after) ||
+          m.before < 0 || m.after > 100 || m.after <= m.before) continue;
+      const threshold = m.type === "role" ? 55 : 50;
+      const upper = m.before < 80 && m.after >= 80;
+      if (!upper && !(m.before < threshold && m.after >= threshold)) continue;
+      const kind = m.type === "role" ? (upper ? "role_mastered" : "role_established") : (upper ? "weakness_resolved" : "weakness_improved");
+      const key = "milestone:" + encodeURIComponent(m.playerId) + ":" + m.type + ":" + encodeURIComponent(m.targetId) + ":" + kind;
+      if (seen.has(key) || state.threads.some(t => t.id.startsWith(prefix) && t.milestoneIds.includes(key))) continue;
+      seen.add(key);
+      achievements.push({ ...m, kind, key });
+    }
+    // Alle milepæler fra samme fullførte uke samles i én rapport.
+    if (achievements.length) {
+      const first = achievements[0];
+      const title = achievements.length === 1 ? first.playerName + " – " + labels[first.kind].toLowerCase() : "Individuell trening – nye milepæler";
+      const body = ["Hei. Den gjennomførte individuelle treningen har nå gitt følgende registrerte milepæler:",
+        ...achievements.map(m => m.playerName + ": " + m.targetName + " – " + labels[m.kind].toLowerCase() + "."),
+        "Dette er fremgang i det konkrete treningsarbeidet, ikke en generell økning av spillerens ferdighetsnivå. Vurder hvordan arbeidet kan tas i bruk i kamp.",
+        "Du trenger ikke svare på denne rapporten."];
+      send(prefix + "week:" + encodeURIComponent(str(event.season, "legacy")) + ":" + event.week, achievements.length === 1 ? first.kind : "training-milestones",
+        title, achievements.length + " registrerte treningsmilepæler.", body, "training", "Trenerteamet", achievements.map(m => m.key));
+    }
+  }
+  return fresh.length ? normalizeInboxState({ ...state, threads: [...state.threads, ...fresh] }) : state;
+}
+
+// Taktiske rapporter leser kun sluttført, registrert ligakamp. De er et
+// faglig tillegg til kampanalysen, ikke en ny beregning av kampens utfall.
+function normalizeTacticalMail(value) {
+  if (!isObject(value) || !isNonEmptyString(value.key)) return null;
+  return { key: value.key, lastRound: Math.max(0, Math.floor(num(value.lastRound))),
+    lastMailRound: Math.max(0, Math.floor(num(value.lastMailRound))),
+    weakMetric: str(value.weakMetric), weakStreak: Math.max(0, Math.floor(num(value.weakStreak))),
+    weakFormation: str(value.weakFormation), sentKinds: uniqueStrings(value.sentKinds) };
+}
+
+function observeTacticalMail(state, context) {
+  const old = state.tacticalMail;
+  const season = context?.boardSeason, match = context?.matchdayResult;
+  const key = str(season?.key);
+  const round = season?.row?.played;
+  if (!key || !Number.isSafeInteger(round) || round < 1 || !isNonEmptyString(match?.matchId) ||
+      match.leagueSeasonKey !== key || match.leagueRound !== round ||
+      !Number.isSafeInteger(context?.week) || match.week !== context.week ||
+      !isNonEmptyString(match.opponentName) || !isObject(match.tacticalEvidence))
+    return { snapshot: old, fresh: [] };
+  const previous = old?.key === key ? old : null;
+  if (previous && round <= previous.lastRound) return { snapshot: old, fresh: [] };
+  const e = match.tacticalEvidence;
+  const dimensions = { balanceScore: "balansen mellom lagdelene", restDefenseScore: "restforsvaret",
+    pressScore: "presset", buildUpScore: "oppbyggingsspillet", widthScore: "breddespillet",
+    depthScore: "bakromsspillet", relationshipScore: "rollerelasjonene", roleFitAverage: "rolleforståelsen" };
+  const metric = Object.hasOwn(dimensions, e.weakMetric) && Number.isFinite(e.weakMetricValue) && e.weakMetricValue >= 0 && e.weakMetricValue < 50 ? e.weakMetric : "";
+  const formation = str(e.formationId);
+  const consecutive = previous?.lastRound === round - 1;
+  const sameWeakness = consecutive && metric && formation && metric === previous.weakMetric && formation === previous.weakFormation;
+  const next = { key, lastRound: round, lastMailRound: previous?.lastMailRound || 0,
+    weakMetric: metric, weakFormation: formation, weakStreak: metric && formation ? (sameWeakness ? previous.weakStreak + 1 : 1) : 0,
+    sentKinds: previous?.sentKinds || [] };
+  const fresh = [];
+  if (next.lastMailRound && round - next.lastMailRound < 5) return { snapshot: next, fresh };
+  // Prioriter eksisterende krisehenvendelser. Ikke gi en ny valgbasert mail.
+  if (readOffPitch(context).mediaPressure >= 64) return { snapshot: next, fresh };
+  const opponent = match.opponentName;
+  const prefix = "inbox:tactical:" + encodeURIComponent(key) + ":";
+  function send(kind, title, summary, body) {
+    if (next.sentKinds.includes(kind)) return false;
+    next.sentKinds = [...next.sentKinds, kind];
+    next.lastMailRound = round;
+    fresh.push(makeThread({ id: prefix + kind, conversationId: prefix + "analysis", eventKind: kind,
+      type: "assistant", sender: "Assistenttrener", priority: "low", title, summary, body,
+      tags: ["Kampanalyse"], sourceSignals: ["completed_match", kind],
+      linkedAction: { kind: "match_plan", id: null, label: "Se kampanalyse" } }));
+    return true;
+  }
+  const xg = e.shotXg;
+  // Bare summen av faktisk simulerte skudd; opportunity budget er ikke skudd-xG.
+  const xgKnown = Number.isFinite(xg?.for) && xg.for >= 0 && Number.isFinite(xg?.against) && xg.against >= 0;
+  const gf = match.goalsFor, ga = match.goalsAgainst;
+  const scoreKnown = Number.isInteger(gf) && gf >= 0 && Number.isInteger(ga) && ga >= 0;
+  const decisions = asArray(e.decisions).filter(d => isNonEmptyString(d?.optionLabel) && ["positive","negative","neutral"].includes(d.tone));
+  const pos = decisions.filter(d => d.tone === "positive");
+  const neg = decisions.filter(d => d.tone === "negative");
+  const changes = asArray(e.planChanges).filter(c => isNonEmptyString(c?.fromPlanName) && isNonEmptyString(c?.toPlanName) && Number.isFinite(c.improvement));
+  const strongChange = changes.find(c => c.improvement >= 0.35 && c.tone === "positive");
+  const weakChange = changes.find(c => c.improvement <= -0.35 && c.tone === "negative");
+  if (next.weakStreak >= 3 && send("recurring-" + metric, "Gjentakende taktisk vurdering: " + dimensions[metric],
+    "Samme svakeste profilområde i " + next.weakStreak + " kamper med samme formasjon.",
+    ["Hei. Kampanalysens taktiske profil har pekt ut " + dimensions[metric] + " som det svakeste området i " + next.weakStreak + " registrerte kamper med samme formasjon.",
+     "Det er en modellvurdering, ikke dokumentasjon på at dette området forårsaket tap eller bestemte enkelthendelser.",
+     "Jeg anbefaler å sammenholde profilen med kampforløpet før du velger et eventuelt treningsfokus."])) return { snapshot: next, fresh };
+  if (strongChange && send("plan-improved", "Planendringen mot " + opponent,
+    "Kampmotoren vurderte den nye planen som klart bedre tilpasset.",
+    ["Hei. Mot " + opponent + " endret du kampplanen fra " + strongChange.fromPlanName + " til " + strongChange.toPlanName + ".",
+     "Den registrerte modellvurderingen er positiv: den nye planen passet situasjonen bedre. Det betyr ikke nødvendigvis at planendringen alene avgjorde resultatet.",
+     "Jeg anbefaler at vi tar vare på begrunnelsen for grepet til lignende kampsituasjoner."])) return { snapshot: next, fresh };
+  if (weakChange && send("plan-weakened", "Vurdering av omleggingen mot " + opponent,
+    "Kampmotoren vurderte den nye planen som klart dårligere tilpasset.",
+    ["Hei. Mot " + opponent + " la du om fra " + weakChange.fromPlanName + " til " + weakChange.toPlanName + ".",
+     "Kampmotorens vurdering av tilpasningen var negativ. Det er verdt å se på situasjonen da du byttet, fremfor å trekke en generell konklusjon om systemet.",
+     "Se kampanalysen før du bestemmer om grepet bør brukes igjen."])) return { snapshot: next, fresh };
+  if (xgKnown && scoreKnown && gf < ga && xg.for - xg.against >= 1.5 && send("shot-quality-loss", "Resultatet og sjansekvaliteten spriker",
+    "Tap til tross for klart høyere registrert skudd-xG.",
+    ["Hei. Vi tapte mot " + opponent + ", men summen av de registrerte skuddenes forventede mål var klart høyere for oss.",
+     "Det gir grunn til å skille mellom kampresultatet og kvaliteten på skuddmulighetene. Tallene alene forteller ikke hvorfor vi tapte.",
+     "Se gjennom avslutningene før du vurderer store taktiske endringer."])) return { snapshot: next, fresh };
+  if (xgKnown && scoreKnown && gf > ga && xg.against - xg.for >= 1.5 && send("shot-quality-win", "Seieren bør vurderes i lys av sjansene",
+    "Seier til tross for klart lavere registrert skudd-xG.",
+    ["Hei. Vi vant mot " + opponent + ", men motstanderen hadde klart høyere samlet skudd-xG.",
+     "Resultatet er positivt. Samtidig bør vi undersøke hvilke skuddmuligheter motstanderen fikk, uten å anta at én bestemt taktisk svakhet var årsaken.",
+     "Jeg anbefaler en gjennomgang av kampanalysen før neste oppgjør."])) return { snapshot: next, fresh };
+  if (decisions.length >= 3 && pos.length >= 3 && send("decisions-positive", "Managergrepene mot " + opponent,
+    "Minst tre managergrep fikk positiv vurdering i kampmotoren.",
+    ["Hei. Kampmotoren vurderte disse grepene positivt: " + pos.map(d => d.optionLabel).join(", ") + ".",
+     "Det er verdt å sammenligne situasjonene som utløste grepene. En positiv modellvurdering er ikke en garanti for samme effekt neste gang.",
+     "Bruk dette som faglig grunnlag, ikke som en fast oppskrift."])) return { snapshot: next, fresh };
+  if (decisions.length >= 3 && neg.length >= 3 && send("decisions-negative", "Gjennomgang av managergrepene",
+    "Minst tre managergrep fikk negativ vurdering i kampmotoren.",
+    ["Hei. Mot " + opponent + " fikk følgende grep negativ vurdering: " + neg.map(d => d.optionLabel).join(", ") + ".",
+     "Jeg anbefaler å se på kampbildet ved hvert valg. Vi bør ikke anta at grepene alene forklarer sluttresultatet.",
+     "Det er ikke nødvendig å svare på denne rapporten."])) return { snapshot: next, fresh };
+  if (e.trainingHelped === true && isNonEmptyString(e.trainingName)) send("training-transfer", "Treningsfokuset ble relevant i kamp",
+    "Kampmotoren registrerte støtte fra valgt treningsfokus.",
+    ["Hei. Det valgte treningsfokuset «" + e.trainingName + "» ga registrert støtte i en relevant kamphendelse mot " + opponent + ".",
+     "Dette er en konkret kobling mellom treningen og kampmotorens vurdering. Det betyr ikke at hele kampresultatet kan tilskrives treningen.",
+     "Vi kan ta med erfaringen når vi velger neste treningsfokus."]);
+  return { snapshot: next, fresh };
+}
+
 // Kontekstgenerering — bygger alle relevante tråder for gjeldende kontekst.
 // Deterministisk: lik kontekst gir byte-identiske tråder i fast rekkefølge.
 // ----------------------------------------------------------------------------
@@ -861,7 +1597,7 @@ export function createInboxThreads(context) {
     }
   }
 
-  push(buildScoutingThread(ctx));
+  if (!ctx.recruitment) push(buildScoutingThread(ctx));
 
   return threads;
 }
@@ -879,26 +1615,136 @@ function computeContextHash(candidates) {
 // duplisere. En tråd legges bare til hvis id-en ikke allerede er kjent (aktiv,
 // lest, løst eller arkivert). Arkiverte/leste/løste tråder bevares. Returnerer
 // ny, normalisert state. Deterministisk.
+// Den aktive ligainnboksen bruker en sparsom leveringspolicy. De rene
+// scenariobyggerne beholdes for andre spillmoduser og faglige arbeidsflater.
+function normalizeDeliveryEconomy(value) {
+  const entries = Object.entries(isObject(value) ? value : {});
+  return Object.fromEntries(entries.filter(([key,v]) =>
+    ["medical","board","media","squad","assistant","matchday"].includes(key) && isObject(v))
+    .map(([key,v]) => [key,{ active: v.active === true, lastWeek: Math.max(0,Math.floor(num(v.lastWeek))),
+      severity: Math.max(0,Math.min(2,Math.floor(num(v.severity)))), lastRound: Math.max(0,Math.floor(num(v.lastRound))),
+      seasonKey: str(v.seasonKey) }]));
+}
+
+function selectEconomicalCandidates(state, context, candidates) {
+  const week = context?.week;
+  if (context?.mailEconomy !== true || !Number.isSafeInteger(week) || week < 1)
+    return { candidates, economy: state.deliveryEconomy, superseded: [] };
+  const economy = normalizeDeliveryEconomy(state.deliveryEconomy);
+  const output = [], superseded = [];
+  const families = ["medical","board","media","squad","assistant"];
+  for (const family of families) {
+    const candidate = candidates.find(t => t.type === family && t.choices.length > 0);
+    const old = economy[family] || { active:false,lastWeek:0,severity:0,lastRound:0,seasonKey:"" };
+    if (!candidate) {
+      economy[family] = { ...old, active:false, severity:0 };
+      continue;
+    }
+    const severity = candidate.priority === "urgent" || /:critical$|:strained$|:low$/.test(candidate.id) ? 2 : 1;
+    const priorOpen = state.threads.filter(t => t.type === family && t.choices.length &&
+      (t.status === "unread" || t.status === "read") && t.id.startsWith("inbox:" + family + ":"));
+    const escalation = severity === 2 && old.severity < 2;
+    const cooldown = family === "medical" ? 2 : 4;
+    const urgentEscalation = escalation && candidate.priority === "urgent" && !priorOpen.some(t => t.priority === "urgent");
+    const allowed = (!old.active && (!old.lastWeek || week - old.lastWeek >= cooldown) && !priorOpen.length)
+      || urgentEscalation || (escalation && (!old.lastWeek || week > old.lastWeek) && !priorOpen.length);
+    if (urgentEscalation) superseded.push(...priorOpen.map(t => t.id));
+    economy[family] = { ...old, active:true, severity: Math.max(old.active ? old.severity : 0,severity),
+      lastWeek: allowed ? week : old.lastWeek };
+    if (allowed) output.push(candidate);
+  }
+  // Rutineoppfølgingen finnes allerede i kampanalysen. Behold et faktisk
+  // valg om reaksjon kun ved et særlig resultat eller vedvarende motgang.
+  const match = context.matchdayResult, season = context.boardSeason;
+  const round = season?.row?.played, key = str(season?.key);
+  const candidate = candidates.find(t => t.type === "matchday");
+  if (candidate && key && Number.isSafeInteger(round) && round > 0 &&
+      match?.leagueSeasonKey === key && match.leagueRound === round && match.week === week &&
+      Number.isInteger(match.goalsFor) && Number.isInteger(match.goalsAgainst)) {
+    const old = economy.matchday?.seasonKey === key ? economy.matchday : {lastRound:0};
+    const recent = asArray(season.results).slice(-3);
+    const exceptional = Math.abs(match.goalsFor-match.goalsAgainst)>=4 ||
+      (recent.length===3 && recent.every(r=>r==="loss"));
+    if (exceptional && candidate.choices.length && (!old.lastRound || round-old.lastRound>=6)) {
+      output.push(candidate);
+      economy.matchday = {active:false,lastWeek:week,severity:0,lastRound:round,seasonKey:key};
+    }
+  }
+  // Forslag til treningsprogram og stabsråd er allerede synlige i sine
+  // arbeidsflater. Ingen parallell mail om samme generelle tilstand.
+  return { candidates:output, economy, superseded };
+}
+
 export function integrateInboxThreads(inboxState, context) {
   const state = normalizeInboxState(inboxState);
-  const candidates = createInboxThreads({ ...context, existingInboxState: state });
-  const contextHash = computeContextHash(candidates);
+  const rawCandidates = createInboxThreads({ ...context, existingInboxState: state });
+  const delivery = selectEconomicalCandidates(state, context, rawCandidates);
+  const candidates = delivery.candidates;
+  const contextHash = computeContextHash(rawCandidates);
 
   const known = new Set([
     ...state.threads.map((t) => t.id),
     ...state.archivedThreadIds,
-    ...state.resolvedThreadIds
+    ...state.resolvedThreadIds,
+    ...state.readThreadIds
   ]);
 
-  const fresh = candidates.filter((c) => c.id && !known.has(c.id));
-
-  if (fresh.length === 0) {
-    return { ...state, lastGeneratedContextHash: contextHash };
+  // En vedvarende bekymring er én episode. Etter at den har opphørt kan en
+  // ny terskelpassering gi ny mail; samme kamp-ID er derimot aldri en ny kamp.
+  const previous = new Set((state.lastGeneratedContextHash || "").split("|").filter(Boolean));
+  const signalEpisodes = { ...state.signalEpisodes };
+  const playerMail = observePlayerMail(state, context);
+  const selectionMail = observeSelectionMail(state, context);
+  const recruitmentMail = observeRecruitmentMail(state, context);
+  const tacticalMail = observeTacticalMail(state, context);
+  const fresh = [];
+  const deliveredWeek = Number.isSafeInteger(context?.week) && context.week > 0 ? context.week : null;
+  const deliveredDay = { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[context?.phase] || null;
+  const stamp = (candidate) => ({ ...candidate, deliveredSeason: Number.isSafeInteger(context?.season) && context.season > 0 ? context.season : null, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
+  for (const candidate of candidates) {
+    const baseId = candidate.id;
+    if (!baseId) continue;
+    let count = signalEpisodes[baseId] || (known.has(baseId) ? 1 : 0);
+    if (candidate.type === "matchday") {
+      if (count || known.has(baseId)) {
+        signalEpisodes[baseId] = 1;
+        continue;
+      }
+      signalEpisodes[baseId] = 1;
+      fresh.push(stamp(candidate));
+      continue;
+    }
+    if (context?.mailEconomy !== true && count && (previous.has(baseId) || state.lastGeneratedContextHash === null)) {
+      signalEpisodes[baseId] = count;
+      continue;
+    }
+    count += 1;
+    signalEpisodes[baseId] = count;
+    const id = count === 1 ? baseId : baseId + ":episode:" + count;
+    if (!known.has(id)) fresh.push(stamp({ ...candidate, id }));
   }
 
+  fresh.push(...playerMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
+  fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
+  fresh.push(...recruitmentMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
+  const boardMail = buildBoardSeasonMail(state, context);
+  fresh.push(...boardMail.map(stamp));
+  // Ikke send en ekstra kommunikasjonsmail samtidig med styrets nye brev.
+  const publicMail = boardMail.length ? [] : buildPublicCommunicationMail(state, context);
+  fresh.push(...publicMail.map(stamp));
+  // Velg én ekstra rapport per runde fra styre, presse og analyse.
+  if (!boardMail.length && !publicMail.length) fresh.push(...tacticalMail.fresh.map(stamp));
   return {
     ...state,
-    threads: [...state.threads, ...fresh].slice(-THREAD_LIMIT),
+    threads: [...state.threads.map(t => delivery.superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
+    archivedThreadIds: uniqueStrings([...state.archivedThreadIds, ...delivery.superseded]),
+    playerMailObservations: playerMail.observations,
+    selectionMailObservations: selectionMail.observations,
+    selectionMailMatchIds: selectionMail.matchIds,
+    recruitmentMail: recruitmentMail.snapshot,
+    tacticalMail: (boardMail.length || publicMail.length) && tacticalMail.fresh.length ? { ...tacticalMail.snapshot, lastMailRound: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.lastMailRound : 0, sentKinds: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.sentKinds : [] } : tacticalMail.snapshot,
+    signalEpisodes,
+    deliveryEconomy: delivery.economy,
     lastGeneratedContextHash: contextHash
   };
 }
@@ -916,7 +1762,7 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
   const thread = state.threads.find((t) => t.id === threadId) || null;
   const choice = thread ? thread.choices.find((c) => c.id === choiceId) || null : null;
 
-  if (!thread || !choice) {
+  if (!thread || !choice || thread.status === "resolved" || thread.status === "archived" || state.resolvedThreadIds.includes(threadId)) {
     return { inboxState: state, offPitchEvent: null, thread: null, choice: null };
   }
 
@@ -972,6 +1818,50 @@ export function markInboxThreadRead(inboxState, threadId) {
   return normalizeInboxState({
     ...state,
     readThreadIds: uniqueStrings([...state.readThreadIds, threadId])
+  });
+}
+
+// Read-only mail index. An explicit archive is different from simply reading.
+export function buildMailboxIndex(inboxState, staticRows = []) {
+  const state = normalizeInboxState(inboxState);
+  const groups = new Map();
+  for (const [index, message] of state.threads.entries()) {
+    const id = message.conversationId || message.id;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push({ message, index });
+  }
+  const rows = [...groups.entries()].map(([id, entries]) => {
+    entries.sort((a,b) => (a.message.deliveredSeason || 0) - (b.message.deliveredSeason || 0) || (a.message.deliveredWeek || 0) - (b.message.deliveredWeek || 0) ||
+      (a.message.deliveredDay || 0) - (b.message.deliveredDay || 0) || a.index-b.index);
+    const messages = entries.map(e=>e.message);
+    const latest = messages.at(-1);
+    const active = messages.filter(m=>m.status!=="archived");
+    const unread = active.filter(m=>m.status==="unread").length;
+    const pending = active.filter(m=>m.status!=="resolved" && m.choices.length>0).length;
+    return { id:"event:"+id, kind:"event", messageIds:messages.map(m=>m.id), sender:latest.sender,
+      subject:latest.title, preview:latest.summary, week:latest.deliveredWeek, day:latest.deliveredDay, season:latest.deliveredSeason,
+      unread,pending, archived:active.length===0, order:entries.at(-1).index,
+      searchText:messages.flatMap(m=>[m.sender,m.title,m.summary,...m.body]).join(" ") };
+  });
+  for (const [order,m] of state.communicationHistory.entries()) {
+    rows.push({id:"generated:"+m.id,kind:"generated",messageIds:[m.id],sender:m.sender?.name||"Klubbkontoret",subject:m.subject,preview:m.preview,week:m.deliveredWeek,day:m.dayIndex,season:m.season,unread:m.isRead?0:1,pending:0,archived:m.archived,order,searchText:[m.subject,m.preview,...m.body].join(" ")});
+  }
+  for (const [order,row] of asArray(staticRows).entries()) {
+    if (!isNonEmptyString(row?.id)) continue;
+    rows.push({...row,id:"static:"+row.id,kind:"static",order,week:row.week||null,day:row.day||null});
+  }
+  return rows.sort((a,b)=>(b.season||0)-(a.season||0)||(b.week||0)-(a.week||0)||(b.day||0)-(a.day||0)||b.order-a.order||a.id.localeCompare(b.id));
+}
+export function filterMailboxIndex(rows, folder="inbox", query="") {
+  const fold = value=>String(value||"").normalize("NFKC").toLocaleLowerCase("nb-NO");
+  const terms=fold(query).trim().split(/\s+/).filter(Boolean);
+  return asArray(rows).filter(row=>{
+    if (folder==="inbox" && row.archived) return false;
+    if (folder==="archive" && !row.archived) return false;
+    if (folder==="unread" && (row.archived||!row.unread)) return false;
+    if (folder==="reply" && (row.archived||!row.pending)) return false;
+    const haystack=fold([row.sender,row.subject,row.preview,row.searchText].join(" "));
+    return terms.every(term=>haystack.includes(term));
   });
 }
 

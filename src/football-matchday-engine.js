@@ -3935,7 +3935,8 @@ export function finalizeMatchdaySession(session) {
     historyGoHint,
     // Maskinlesbar svakhet kampen avslørte (UNIT_LABELS-nøkkel). Lar treningsuka
     // belønne å trene det som faktisk gikk galt (reaktiv kontekst-relevans).
-    exposedWeaknessMetric: weakest?.key || null
+    exposedWeaknessMetric: weakest?.key || null,
+    exposedWeaknessValue: weakest?.value ?? null
   };
 
   // Match Explanation v1.5: bygg den forklarende, pedagogiske sluttforklaringen
