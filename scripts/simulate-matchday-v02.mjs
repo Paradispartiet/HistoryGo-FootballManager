@@ -1874,6 +1874,37 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const match33=advanceMatchClockBlock(start33);
       assert.equal(get(match33.timeline[3]).policyVersion,20);
       assert.ok(validateFineClockSave({...match33,liveMinute:20}));
+      // V34: lawful setup and the same single shot resolver for both teams.
+      const cfg34={...cfg33,penaltyPolicy:"law14_ground_penalty_v1"};
+      const {prepareLocalPenalty}=await import("../src/football-matchday-local-penalty.js");
+      const {resolveLocalShot:resolvePenaltyShot34}=await import("../src/football-matchday-local-shot.js");
+      const award34=classifyHolding(cfg34,victim33,hold33,null,{x:34,y:95});
+      const penalty34=prepareLocalPenalty(cfg34,xi,snap33,dead33,award34,90);
+      assert.ok(penalty34);
+      assert.deepEqual(penalty34.shot.origin,{x:34,y:94});
+      assert.deepEqual(penalty34.space.pos("d1",penalty34.shot.releaseSeconds),{x:34,y:105});
+      assert.ok(penalty34.geometry.assignments.filter(p=>!["bh5","d1"].includes(p.id)).every(p=>
+        p.target.y<94&&Math.hypot(p.target.x-34,p.target.y-94)>=9.15));
+      assert.equal(prepareLocalPenalty(cfg34,xi,snap33,dead33,foul33,90),null);
+      assert.equal(prepareLocalPenalty(cfg34,xi,snap33,dead33,award34,5),null);
+      const goal34=resolvePenaltyShot34(penalty34.space,cfg34,penalty34.shot,{...ctx,rng:()=>.1});
+      assert.equal(goal34?.status,"goal");
+      assert.equal(goal34.evidence.randomDraws,1);
+      assert.equal(goal34.evidence.duelShot.quality,.75);
+      const miss34=resolvePenaltyShot34(penalty34.space,cfg34,penalty34.shot,{...ctx,rng:()=>.99});
+      assert.equal(miss34?.status,"missed");
+      const fast34={...cfg34,model:{...cfg34.model,keeperReactionSeconds:.05,keeperMoveSpeed:10}};
+      const held34=resolvePenaltyShot34(penalty34.space,fast34,penalty34.shot,{...ctx,rng:()=>{throw Error("save must not draw");}});
+      assert.equal(held34?.status,"saved");
+      assert.equal(held34.evidence.geometry.keeperResponse.control,"controlled");
+      const parry34=resolvePenaltyShot34(penalty34.space,{...fast34,model:{...fast34.model,keeperCatchSpeed:10}},
+        penalty34.shot,{...ctx,rng:()=>{throw Error("parry must not draw");}});
+      assert.equal(parry34?.evidence.geometry.keeperResponse.control,"loose");
+      const start34=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:21,basis:"authored_scenario",evidence:"supported",endSeconds:40,geometry:cfg34}}});
+      const match34=advanceMatchClockBlock(start34);
+      assert.equal(get(match34.timeline[3]).policyVersion,21);
+      assert.ok(validateFineClockSave({...match34,liveMinute:20}));
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.

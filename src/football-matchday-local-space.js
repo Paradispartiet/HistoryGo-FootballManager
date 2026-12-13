@@ -1,3 +1,4 @@
+import {validPenaltyPolicy,prepareLocalPenalty} from "./football-matchday-local-penalty.js";
 import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-foul.js";
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
 import {validContestContinuation,resolveContestedAccess} from "./football-matchday-local-contest.js";
@@ -239,7 +240,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.contestPolicy!==undefined&&!validContestContinuation(config))||
     (config.throwPolicy!==undefined&&!validThrowPolicy(config))||
     (config.goalLinePolicy!==undefined&&!validGoalLinePolicy(config))||
-    (config.foulPolicy!==undefined&&!validFoulPolicy(config)))return null;
+    (config.foulPolicy!==undefined&&!validFoulPolicy(config))||
+    (config.penaltyPolicy!==undefined&&!validPenaltyPolicy(config)))return null;
   const resumable=config.continuationPolicy==="resumable_live_play_v1";
   const key=resumable?continuityKey(config,xi,initial,end,context):null;
   if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
@@ -264,18 +266,12 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     if(next?.transition)transitions.push(next.transition);
     return next;
   }
-  for(let i=0;i<budget&&(!resumable||steps<120);i++){
-    steps++;
-    if(state.seconds>=end){stop="episode_end";break;}
-    // V7: shot selection precedes the pass fallback. Only a supported
-    // local opening creates a shot; the existing ledger owns its xG.
-    const shot=finish&&!multi?null:chooseLocalShot(space,config,state,end);
-    if(shot){
+  function processShot(shot){
       const ordinal=shots.length+1;
-      if(ordinal>4){stop="local_shot_limit";break;}
+      if(ordinal>4){stop="local_shot_limit";return false;}
       const resolved=resolveLocalShot(space,config,shot,{...context,
         ...(multi?{rng:()=>resumable?continuousShotRoll(key,ordinal):(context.rng??Math.random)(ordinal)}:{})});
-      if(!resolved){stop="invalid_shot";break;}
+      if(!resolved){stop="invalid_shot";return false;}
       finish=resolved;
       if(multi)shots.push({...finish,localShotOrdinal:ordinal});
       const before={...state};
@@ -291,17 +287,17 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       if(!response&&!block){
         if(finish.status==="goal"&&validGoalRestart(config)){
           const restarted=resolveGoalKickoff(config,space,state,finish,end);
-          if(!restarted){stop="goal_restart_unavailable";break;}
+          if(!restarted){stop="goal_restart_unavailable";return false;}
           const beforeKick={...state};
           state=restarted.terminal;space=restarted.space;
           actions.push({kind:"restart",before:beforeKick,after:{...state},result:"kickoff_received",
             sourceShotOrdinal:ordinal,geometry:restarted.geometry});
           loss=null;lastControlledSide=state.control;
           const next=replan();
-          if(!next){stop="invalid_reactive_state";break;}
-          space=next;continue;
+          if(!next){stop="invalid_reactive_state";return false;}
+          space=next;return true;
         }
-        stop="shot";break;
+        stop="shot";return false;
       }
       // Override only the keeper at the actual contact instant; all
       // other actors retain the positions reached on the same clock.
@@ -313,21 +309,28 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       if(state.control==="loose"){
         const looseBefore={...state};
         const race=resolveLooseBallRace(config,xi,space,state,contactPoint,{x:0,y:0},end);
-        if(!race){stop="unresolved_keeper_rebound";break;}
+        if(!race){stop="unresolved_keeper_rebound";return false;}
         state=race.terminal;
         actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
           ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),source:response?"keeper_parry":"shot_block"});
-        if(state.control==="loose"){stop=race.result;break;}
+        if(state.control==="loose"){stop=race.result;return false;}
         space=race.space;
       }
-      if(state.seconds>=end){stop="episode_end";break;}
+      if(state.seconds>=end){stop="episode_end";return false;}
       const next=replan();
-      if(!next){stop="invalid_reactive_state";break;}
+      if(!next){stop="invalid_reactive_state";return false;}
       space=next;
       // V10 can choose another shot only after a new controlled receipt.
       // Earlier versions retain their single-shot contract.
-      continue;
-    }
+      return true;
+  }
+  for(let i=0;i<budget&&(!resumable||steps<120);i++){
+    steps++;
+    if(state.seconds>=end){stop="episode_end";break;}
+    // V7: shot selection precedes the pass fallback. Only a supported
+    // local opening creates a shot; the existing ledger owns its xG.
+    const shot=finish&&!multi?null:chooseLocalShot(space,config,state,end);
+    if(shot){if(!processShot(shot))break;continue;}
     const a=chooseReactivePassWindow(space,config,xi,state,end);
     const carry=chooseLocalCarry(space,config,xi,state,end,a);
     if(carry){
@@ -344,7 +347,15 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         state=terminal;space=duelSpace;loosePoint=duel.point;
         actions.push({kind:"defensive_duel",before:duelBefore,after:{...state},result,geometry});
         if(duel.foul){
-          if(duel.foul.kind==="penalty_awarded"){stop="penalty_awarded";break;}
+          if(duel.foul.kind==="penalty_awarded"){
+            const penalty=shots.length<4?prepareLocalPenalty(config,xi,space,state,duel.foul,end):null;
+            if(!penalty){stop="penalty_awarded";break;}
+            const dead={...state};state=penalty.terminal;space=penalty.space;
+            actions.push({kind:"penalty_setup",before:dead,after:{...state},result:"penalty_ready",geometry:penalty.geometry});
+            loss=null;lastControlledSide=state.control;
+            if(!processShot(penalty.shot))break;
+            continue;
+          }
           const free=resolveHoldingRestart(config,xi,space,state,duel.foul,end);
           if(!free){stop="free_kick_awarded";break;}
           const dead={...state};state=free.terminal;space=free.space;
