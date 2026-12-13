@@ -18,20 +18,35 @@ export function validThrowPolicy(c){
  validateLocalCapacity(c)&&finite(c.width)&&finite(c.length)&&c.width>=45&&c.length>=90&&
  finite(c.model?.residualBallSpeed)&&c.model.residualBallSpeed>0;
 }
+export function validGoalLinePolicy(c){
+ return validThrowPolicy(c)&&c.goalLinePolicy==="whole_ball_goal_line_v1";
+}
 export function witnessTouchline(c,xi,space,state,point,velocity,end,lastTouch){
+ return witnessBoundary(c,space,state,point,velocity,end,lastTouch,false);
+}
+export function witnessGoalLine(c,xi,space,state,point,velocity,end,lastTouch){
+ return validGoalLinePolicy(c)?witnessBoundary(c,space,state,point,velocity,end,lastTouch,true):null;
+}
+function witnessBoundary(c,space,state,point,velocity,end,lastTouch,goalLine){
  if(!validThrowPolicy(c)||state?.control!=="loose"||!finite(state.seconds)||!finite(end)||
   !sides.includes(lastTouch?.side)||!c.players.some(p=>p.id===lastTouch.id&&p.side===lastTouch.side)||
   !finite(point?.x)||!finite(point?.y)||point.x<0||point.x>c.width||point.y<0||point.y>c.length||
-  !finite(velocity?.x)||!finite(velocity?.y)||!velocity.x)return null;
+  !finite(velocity?.x)||!finite(velocity?.y)||!(goalLine?velocity.y:velocity.x))return null;
  const norm=Math.hypot(velocity.x,velocity.y),vx=velocity.x/norm*c.model.residualBallSpeed,
   vy=velocity.y/norm*c.model.residualBallSpeed;
- const lineX=vx<0?0:c.width,center=(lineX-point.x)/vx;
+ const axisSpeed=goalLine?vy:vx,limit=goalLine?c.length:c.width;
+ const line=axisSpeed<0?0:limit,center=(line-(goalLine?point.y:point.x))/axisSpeed;
  // A small positive margin ensures the ball is fully beyond, not tangent.
- const elapsed=center+(radius+1e-6)/Math.abs(vx);
+ const elapsed=center+(radius+1e-6)/Math.abs(axisSpeed);
  if(center<0||elapsed<=0||elapsed>=c.model.rollSeconds||state.seconds+elapsed>=end)return null;
- const crossing={x:lineX,y:point.y+vy*center},outside={x:point.x+vx*elapsed,y:point.y+vy*elapsed};
- // Corner ambiguity or goal-line crossing first is not a throw witness.
- if(crossing.y<=radius||crossing.y>=c.length-radius||outside.y<=radius||outside.y>=c.length-radius)return null;
+ const crossing=goalLine?{x:point.x+vx*center,y:line}:{x:line,y:point.y+vy*center};
+ const outside={x:point.x+vx*elapsed,y:point.y+vy*elapsed};
+ // Exclude corner ambiguity and goalmouth/post ambiguity. The nominal
+ // 7.32 m opening is widened by 0.12 m post width and ball radius.
+ const crossOther=goalLine?crossing.x:crossing.y,outOther=goalLine?outside.x:outside.y;
+ const otherLimit=goalLine?c.width:c.length;
+ if(Math.min(crossOther,outOther)<=radius||Math.max(crossOther,outOther)>=otherLimit-radius)return null;
+ if(goalLine&&Math.min(crossOther,outOther)<=c.width/2+3.9&&Math.max(crossOther,outOther)>=c.width/2-3.9)return null;
  const snapshots=c.players.map(p=>{
   const from=space.pos(p.id,state.seconds),cap=localCapacity(c,p.id);
   if(!finite(from?.x)||!finite(from?.y)||!cap)return null;
@@ -46,7 +61,7 @@ export function witnessTouchline(c,xi,space,state,point,velocity,end,lastTouch){
  const seconds=state.seconds+elapsed;
  return {result:"out_of_play",terminal:{control:"loose",playerId:null,seconds},
   ballPosition:crossing,candidates:[],space:{pos:id=>snapshots.find(p=>p.id===id)?.at??null},
-  boundary:{basis:"whole_ball_touchline_clear_roll",lastTouch:{id:lastTouch.id,side:lastTouch.side},
+  boundary:{basis:goalLine?"whole_ball_goal_line_clear_roll":"whole_ball_touchline_clear_roll",...(goalLine?{defendingSide:line===0?"for":"against"}:{}),lastTouch:{id:lastTouch.id,side:lastTouch.side},
    crossing,outside,ballRadius:radius,seconds,centerSeconds:state.seconds+center,
    margins:snapshots.map(p=>({id:p.id,margin:p.margin}))}};
 }
@@ -82,4 +97,47 @@ export function resolveShortThrow(c,xi,race,end){
   geometry:{basis:"nominal_legal_short_throw_clear_receipt",boundary:b,restartSide:side,
    throwerId:thrower.id,receiverId:receiver.id,ball,target,releaseSeconds,arrivalSeconds,
    assignments,clearance,randomDraws:0}};
+}
+
+ // V32: only geometrically verified non-goal exits, not inferred shot misses.
+export function resolveGoalLineRestart(c,xi,race,end){
+ const b=race?.boundary;
+ if(!validGoalLinePolicy(c)||race.result!=="out_of_play"||race.terminal?.control!=="loose"||
+   b?.basis!=="whole_ball_goal_line_clear_roll"||b.seconds!==race.terminal.seconds||!race.space||
+   !sides.includes(b.lastTouch?.side)||!sides.includes(b.defendingSide))return null;
+ const line=b.crossing.y,defending=line===0?"for":"against";
+ if((line!==0&&line!==c.length)||defending!==b.defendingSide)return null;
+ const corner=b.lastTouch.side===defending,side=corner?(defending==="for"?"against":"for"):defending;
+ const start=b.seconds,inward=line===0?1:-1,left=b.crossing.x<c.width/2;
+ const flag={x:left?0:c.width,y:line};
+ const ball=corner?{x:left?.5:c.width-.5,y:line+inward*.5}:{x:c.width/2+(left?-6:6),y:line+inward*5.5};
+ const target={x:ball.x+(corner?(left?6:-6):0),y:ball.y+inward*(corner?0:8)};
+ const rows=c.players.map(p=>({id:p.id,side:p.side,keeper:p.isKeeper===true,from:race.space.pos(p.id,start)}));
+ if(rows.some(p=>!finite(p.from?.x)||!finite(p.from?.y)))return null;
+ const own=rows.filter(p=>p.side===side&&(side==="against"||
+   xi.some(x=>x.playerId===p.id&&x.matchFitKnown===true&&finite(x.matchScore))));
+ const nearest=(ps,point)=>[...ps].sort((a,b)=>dist(a.from,point)-dist(b.from,point)||a.id.localeCompare(b.id))[0];
+ const kicker=nearest(own.filter(p=>!corner||!p.keeper),ball),receiver=nearest(own.filter(p=>p!==kicker&&!p.keeper),target);
+ if(!kicker||!receiver)return null;
+ const assignments=rows.map(p=>{
+  const dest=p===kicker?ball:p===receiver?target:p.from;
+  return {id:p.id,side:p.side,from:{x:p.from.x,y:p.from.y},target:{x:dest.x,y:dest.y},
+   readySeconds:start+capacityArrival(localCapacity(c,p.id),dist(p.from,dest))};
+ });
+ const opponents=assignments.filter(p=>p.side!==side);
+ // Corner clearance uses distance from flag minus the 1 m arc radius.
+ // Goal-kick opponents remain outside the nominal 16.5 m penalty area.
+ if(opponents.some(p=>corner?dist(p.target,flag)<10.15:
+   Math.abs(p.target.x-c.width/2)<=20.16&&Math.abs(p.target.y-line)<=16.5))return null;
+ const releaseSeconds=Math.max(...assignments.map(p=>p.readySeconds))+2;
+ const flight=dist(ball,target)/12,arrivalSeconds=releaseSeconds+flight;
+ if(arrivalSeconds>=end)return null;
+ const clearance=assignments.filter(p=>p.id!==kicker.id&&p.id!==receiver.id).map(p=>({
+  id:p.id,margin:segmentDistance(p.target,ball,target)-localCapacity(c,p.id).speed*flight-c.contactRadius}));
+ if(clearance.some(p=>p.margin<=0))return null;
+ const kind=corner?"corner_kick":"goal_kick";
+ return {kind,terminal:{control:side,playerId:receiver.id,seconds:arrivalSeconds},
+  space:{pos:id=>assignments.find(p=>p.id===id)?.target??null},
+  geometry:{basis:"nominal_goal_line_short_restart",kind,boundary:b,restartSide:side,
+   kickerId:kicker.id,receiverId:receiver.id,ball,target,releaseSeconds,arrivalSeconds,assignments,clearance,randomDraws:0}};
 }

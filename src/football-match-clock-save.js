@@ -57,7 +57,7 @@ export function validateFineClockSave(session) {
   return session.timeline.every((p,i)=>{
     if(!["for","against"].every(k=>Math.abs(p.sampledShotXg[k]-shotXg[i][k])<1e-9))return false;
     const ep=p.tacticalPhase?.evidence?.localBallEpisode,rows=localLogs[i];
-    if(![10,11,12,13,14,15,16,17,18].includes(ep?.policyVersion))return rows.length===0;
+    if(![10,11,12,13,14,15,16,17,18,19].includes(ep?.policyVersion))return rows.length===0;
     if(!specialist||!Array.isArray(ep.shots)||ep.shots.length>4||rows.length!==ep.shots.length||
       !Array.isArray(ep.actions)||ep.actions.filter(a=>a.kind==="finish").length!==rows.length)return false;
     if(ep.policyVersion>=15&&(!ep.continuity||ep.continuity.checkpoint!==null||
@@ -94,7 +94,7 @@ export function validateFineClockSave(session) {
           z.candidates.some(q=>q.id!==z.winnerId&&!(q.accessSeconds>z.endSeconds-z.startSeconds)))return false;
       }
     }
-    if(ep.policyVersion===18){
+    if(ep.policyVersion>=18){
       for(let i=0;i<ep.actions.length;i++){
         const a=ep.actions[i];
         if(a.kind!=="throw_in")continue;
@@ -107,6 +107,26 @@ export function validateFineClockSave(session) {
           a.before.control!=="loose"||a.before.seconds!==b.seconds||
           !["for","against"].includes(z.restartSide)||z.restartSide===b.lastTouch.side||
           a.after.control!==z.restartSide||a.after.playerId!==z.receiverId||z.throwerId===z.receiverId||
+          !(z.releaseSeconds>b.seconds&&z.arrivalSeconds>z.releaseSeconds)||z.arrivalSeconds!==a.after.seconds||
+          z.randomDraws!==0||!Array.isArray(b.margins)||!b.margins.length||b.margins.some(q=>!(q.margin>0))||
+          !Array.isArray(z.clearance)||z.clearance.some(q=>!(q.margin>0)))return false;
+      }
+    }
+    if(ep.policyVersion===19){
+      for(let i=0;i<ep.actions.length;i++){
+        const a=ep.actions[i];
+        if(!["goal_kick","corner_kick"].includes(a.kind))continue;
+        const prior=ep.actions[i-1],pass=ep.actions[i-2],z=a.geometry,b=prior?.boundary;
+        if(prior?.kind!=="loose_ball"||prior.result!=="out_of_play"||pass?.kind!=="pass"||
+          pass.result!=="unresolved_receipt"||pass.geometry?.firstContact||
+          b?.basis!=="whole_ball_goal_line_clear_roll"||b.lastTouch?.id!==pass.before.playerId||
+          b.lastTouch.side!==pass.before.control||b.seconds!==prior.after.seconds||
+          !["for","against"].includes(b.defendingSide)||
+          a.kind!==(b.defendingSide===b.lastTouch.side?"corner_kick":"goal_kick")||
+          z?.basis!=="nominal_goal_line_short_restart"||z.kind!==a.kind||JSON.stringify(z.boundary)!==JSON.stringify(b)||
+          a.before.control!=="loose"||a.before.seconds!==b.seconds||
+          !["for","against"].includes(z.restartSide)||z.restartSide===b.lastTouch.side||
+          a.after.control!==z.restartSide||a.after.playerId!==z.receiverId||z.kickerId===z.receiverId||
           !(z.releaseSeconds>b.seconds&&z.arrivalSeconds>z.releaseSeconds)||z.arrivalSeconds!==a.after.seconds||
           z.randomDraws!==0||!Array.isArray(b.margins)||!b.margins.length||b.margins.some(q=>!(q.margin>0))||
           !Array.isArray(z.clearance)||z.clearance.some(q=>!(q.margin>0)))return false;

@@ -1813,6 +1813,34 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const match31=advanceMatchClockBlock(start31);
       assert.equal(get(match31.timeline[3]).policyVersion,18);
       assert.ok(validateFineClockSave({...match31,liveMinute:20}));
+      // V32: same goal-line exit, different last touch determines restart.
+      const cfg32={...cfg31,goalLinePolicy:"whole_ball_goal_line_v1"};
+      const {witnessGoalLine,resolveGoalLineRestart}=await import("../src/football-matchday-local-throw.js");
+      const edge32={x:10,y:104},velocity32={x:0,y:1};
+      const snap32={pos:id=>({
+        bh5:{x:24,y:85},bh4:{x:20,y:84},bh0:{x:34,y:2},
+        d1:{x:34,y:103},d2:{x:50,y:90},d3:{x:48,y:91}
+      })[id]};
+      const goal32=resolveLooseBallRace(cfg32,xi,snap32,loose30,edge32,velocity32,90,{id:"bh5",side:"for"});
+      assert.equal(goal32?.boundary?.defendingSide,"against");
+      assert.ok(goal32.boundary.outside.y>105.11);
+      const gk32=resolveGoalLineRestart(cfg32,xi,goal32,90);
+      assert.equal(gk32?.kind,"goal_kick");
+      assert.equal(gk32.terminal.control,"against");
+      const corner32=resolveLooseBallRace(cfg32,xi,snap32,loose30,edge32,velocity32,90,{id:"d2",side:"against"});
+      const ck32=resolveGoalLineRestart(cfg32,xi,corner32,90);
+      assert.equal(ck32?.kind,"corner_kick");
+      assert.equal(ck32.terminal.control,"for");
+      assert.equal(ck32.geometry.randomDraws,0);
+      assert.equal(witnessGoalLine(cfg32,xi,snap32,loose30,{x:34,y:104},velocity32,90,{id:"bh5",side:"for"}),null);
+      assert.equal(witnessGoalLine(cfg32,xi,snap32,loose30,edge32,velocity32,90,null),null);
+      assert.equal(witnessGoalLine(cfg31,xi,snap32,loose30,edge32,velocity32,90,{id:"bh5",side:"for"}),null);
+      assert.equal(resolveGoalLineRestart(cfg32,xi,goal32,goal32.terminal.seconds+1),null);
+      const start32=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:19,basis:"authored_scenario",evidence:"supported",endSeconds:40,geometry:cfg32}}});
+      const match32=advanceMatchClockBlock(start32);
+      assert.equal(get(match32.timeline[3]).policyVersion,19);
+      assert.ok(validateFineClockSave({...match32,liveMinute:20}));
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
