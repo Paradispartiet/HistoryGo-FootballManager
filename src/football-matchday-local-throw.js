@@ -103,7 +103,7 @@ export function resolveShortThrow(c,xi,race,end){
 export function resolveGoalLineRestart(c,xi,race,end){
  const b=race?.boundary;
  if(!validGoalLinePolicy(c)||race.result!=="out_of_play"||race.terminal?.control!=="loose"||
-   b?.basis!=="whole_ball_goal_line_clear_roll"||b.seconds!==race.terminal.seconds||!race.space||
+   (b?.basis!=="whole_ball_goal_line_clear_roll"&&!(c.fullMatchPolicy==="audited_half_prefix_v1"&&b?.basis==="whole_ball_goal_line_clear_shot"))||b.seconds!==race.terminal.seconds||!race.space||
    !sides.includes(b.lastTouch?.side)||!sides.includes(b.defendingSide))return null;
  const line=b.crossing.y,defending=line===0?"for":"against";
  if((line!==0&&line!==c.length)||defending!==b.defendingSide)return null;

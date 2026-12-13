@@ -288,7 +288,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   function processShot(shot){
       const ordinal=shots.length+1;
       if(ordinal>limits.shots){stop="local_shot_limit";return false;}
-      const resolved=resolveLocalShot(space,config,shot,{...context,
+      const resolved=resolveLocalShot(space,config,shot,{...context,shotHorizon:end,
         ...(multi?{rng:()=>resumable?continuousShotRoll(key,ordinal):(context.rng??Math.random)(ordinal)}:{})});
       if(!resolved){stop="invalid_shot";return false;}
       finish=resolved;
@@ -316,6 +316,19 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
           if(!next){stop="invalid_reactive_state";return false;}
           space=next;return true;
         }
+        if(finish.status==="missed"&&finish.evidence.geometry.exit){
+          const boundary=finish.evidence.geometry.exit;
+          const race={result:"out_of_play",terminal:{...state,control:"loose"},boundary,space};
+          const restarted=resolveGoalLineRestart(config,xi,race,end);
+          if(!restarted){stop="goal_kick_awarded";return false;}
+          const dead={...state};state=restarted.terminal;space=restarted.space;
+          pushAction({kind:"goal_kick",before:dead,after:{...state},result:"kick_received",
+            sourceShotOrdinal:ordinal,geometry:restarted.geometry},space);
+          loss=null;lastControlledSide=state.control;
+          const next=replan();
+          if(!next){stop="invalid_reactive_state";return false;}
+          space=next;return true;
+        }
         stop="shot";return false;
       }
       // Override only the keeper at the actual contact instant; all
@@ -323,8 +336,9 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       const prior=space,contactSeconds=state.seconds;
       if(response)space={pos:(id,t)=>id===response.keeperId&&t===contactSeconds?
         response.keeperPosition:prior.pos(id,t)};
-      const u=(contactSeconds-shot.releaseSeconds)/(shot.arrivalSeconds-shot.releaseSeconds);
-      const contactPoint=response?.point??mix(shot.origin,shot.target,u);
+      const actual=finish.evidence.geometry;
+      const u=(contactSeconds-actual.releaseSeconds)/(actual.arrivalSeconds-actual.releaseSeconds);
+      const contactPoint=response?.point??mix(actual.origin,actual.target,u);
       if(state.control==="loose"){
         const looseBefore={...state};
         const race=resolveLooseBallRace(config,xi,space,state,contactPoint,{x:0,y:0},end);
