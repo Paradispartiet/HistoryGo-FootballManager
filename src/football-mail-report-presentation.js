@@ -5,7 +5,7 @@ export function buildMailSenderProfile(sender={}) {
   const name=clean(sender.name)||"Klubbkontoret";
   const role=clean(sender.role)||"Klubbkommunikasjon";
   const staffId=clean(sender.staffId)||null;
-  return {name,role,staffId,kind:staffId?"staff":"department",expertise:staffId?[...new Set(list(sender.expertise).map(clean).filter(Boolean))]:[]};
+  return {name,role,staffId,kind:staffId?"staff":"department",expertise:staffId?[...new Set(list(sender.expertise).map(clean).filter(Boolean))]:[],voice:staffId&&clean(sender.voice?.style)&&clean(sender.voice?.focus)?{style:clean(sender.voice.style),focus:clean(sender.voice.focus)}:null};
 }
 const TYPES = {
   previous_match:["match","Kampanalyse"], completed_match:["match","Kamprapport"],

@@ -1,6 +1,6 @@
 import { buildMailSenderProfile, buildMailReportAttachments } from "../src/football-mail-report-presentation.js";
 import assert from "node:assert/strict";
-import { classifyClubMessage, createClubCommunicationTimeline, normalizeClubMailSignal } from "../src/football-club-communication.js";
+import { classifyClubMessage, createClubCommunicationTimeline, normalizeClubMailSignal, describeStaffVoice } from "../src/football-club-communication.js";
 import { recordCommunicationHistory, updateCommunicationHistory, communicationHistoryForWeek, buildMailboxIndex, normalizeInboxState, recordStaticMailDates, listCommunicationWeeks } from "../src/football-inbox-events.js";
 
 const checks = [];
@@ -113,6 +113,27 @@ check("trening får rapportvedlegg",buildMailReportAttachments(first.messages.fi
 check("ordinær beskjed får ikke falskt rapportvedlegg",buildMailReportAttachments(legacy).length===0);
 check("rapport etter arkivering bevarer opprinnelige fakta",JSON.stringify(buildMailReportAttachments(restored.communicationHistory.find(m=>m.id===mailId)))===JSON.stringify(buildMailReportAttachments(delivered.find(m=>m.id===mailId))));
 checks.forEach(([label, ok])=>{if(!ok)console.error("Ikke bestått: "+label);});
+const contrastContext={...context,playerConditions:[{playerId:"ada",name:"Ada Hegerberg",load:74,injury:null}]};
+const trainingOf=ctx=>createClubCommunicationTimeline(ctx).messages.find(m=>m.id.endsWith(":training-follow-up"));
+const contrast=trainingOf(contrastContext);
+check("to registrerte medarbeiderperspektiver",contrast.perspectives.length===2&&new Set(contrast.perspectives.map(p=>p.staffId)).size===2);
+check("registrert belastning",contrast.perspectives[1].body.includes("1 med kritisk belastningssignal"));
+check("ingen ekstra mail",createClubCommunicationTimeline(contrastContext).messages.length===first.messages.length);
+check("råd uten nye valg",contrast.category==="advice"&&contrast.choices.length===0);
+check("moderat belastning uten motsetning",trainingOf(context).perspectives.length===0);
+check("mangler medisinsk medarbeider",trainingOf({...contrastContext,staff:[context.staff[0]]}).perspectives.length===0);
+check("mangler assistent",trainingOf({...contrastContext,staff:[context.staff[1]]}).perspectives.length===0);
+check("ukjent skadestatus",trainingOf({...contrastContext,playerConditions:[{playerId:"ada",name:"Ada",load:74}]}).perspectives.length===0);
+check("registrert skade gir perspektiv",trainingOf({...contrastContext,playerConditions:[{playerId:"ada",name:"Ada",injury:{weeksOut:2}}]}).perspectives[1].body.includes("1 med registrert skadefravær"));
+check("ulike faglige stemmer",describeStaffVoice("physio").style!==describeStaffVoice("assistant_coach").style);
+check("ukjent rolle uten stil",describeStaffVoice("unknown")===null);
+check("profil beholder stil",buildMailSenderProfile(contrast.sender).voice.focus===describeStaffVoice("assistant_coach").focus);
+check("avdeling uten personlig stil",buildMailSenderProfile({name:"Styret",voice:{style:"x",focus:"y"}}).voice===null);
+const contrastSaved=recordCommunicationHistory([],createClubCommunicationTimeline(contrastContext),1);
+const frozenContrast=normalizeInboxState(JSON.parse(JSON.stringify({communicationHistory:contrastSaved}))).communicationHistory.find(m=>m.id===contrast.id);
+check("perspektiver bevares etter lagring",JSON.stringify(frozenContrast.perspectives)===JSON.stringify(contrast.perspectives));
+check("levert perspektiv omskrives ikke",JSON.stringify(recordCommunicationHistory(contrastSaved,createClubCommunicationTimeline(context),1).find(m=>m.id===contrast.id).perspectives)===JSON.stringify(contrast.perspectives));
+
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) {
   console.error(`\n✗ Klubbkommunikasjon v3 feilet: ${failed.length}/${checks.length}`);
