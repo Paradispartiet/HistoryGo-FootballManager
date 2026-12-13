@@ -191,3 +191,8 @@ Tre eksisterende individuelle kamphendelser (langvarig mangel på spilletid, fak
 ## FM 6.8.1 – samordnet spillerdialog
 
 Spilletids- og rollehendelser får et tredje frivillig planvalg med egen simulert replikk. Eksisterende svar-ID-er og daterte referanser bevares. En ubesvart plan arkiveres ved en ny, strengt senere dokumentert retur eller rolleendring i samme sesong og spillersamtale. Besvarte planer, udaterte meldinger og andre spilleres korrespondanse bevares. Arkiverte valg kan ikke brukes. Ingen nye spilleffekter eller meldingsutløsere. Den eldre parallelle PR #877 har ytterligere funksjoner som ikke inngår i denne pakken; den må ikke flettes ukritisk. Ti nye simuleringskontroller, CI avventes.
+
+
+## FM 6.9 – individuell simulert spillerpersonlighet (pilot)
+
+En versjonert, deterministisk profil med åtte simulerte egenskaper beregnes fra spillerens stabile ID. Verdiene (25–75) er kun fiktive spillparametre, ikke dokumenterte egenskaper ved historiske eller nålevende personer. Ambisjon, profesjonalitet, tålmodighet, selvtillit, lojalitet, spilletidsbehov, kritikk-toleranse og motstandskraft har egne verdier. Fire egenskaper brukes i denne piloten til syv situasjonsbestemte dialogvarianter (spilletidsbehov og tålmodighet, selvtillit, motstandskraft); øvrige er foreløpig passive. Nye samtaler lagrer profilversjon 1, eldre og ukjente versjoner beholder standarddialogen. Ingen rå personlighetstall i meldingsleseren, ingen skjulte spilleffekter, ingen endring av meldingsutløsere, ingen endring av kampmotor eller laguttak. 611 separate funksjonskontroller av modellens kode besto; 15 integrasjonskontroller er lagt inn i eksisterende sim:inbox. Full CI og nettleserverifisering gjenstår. Denne pakken er atskilt fra eldre #878 om stabsstemmer.
