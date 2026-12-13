@@ -1,3 +1,4 @@
+import {localCapacity,capacityArrival,capacityPath} from "./football-matchday-local-capacity.js";
 // V24: bounded controlled ground carry in the shared local geometry.
 // Uses current observation for the decision, actual moving defenders for
 // contact. No historical dribbling ratings, successful feint assumption,
@@ -11,6 +12,7 @@ export function chooseLocalCarry(space,config,xi,state,end,pass){
  if(!carrier||carrier.isKeeper||!finite(m.carrySpeed)||m.carrySpeed<1||m.carrySpeed>6||
    !finite(m.carryDistance)||m.carryDistance<3||m.carryDistance>8||
    (state.control==="for"&&!xi.some(p=>p.playerId===carrier.id&&p.matchFitKnown===true&&finite(p.matchScore))))return null;
+ const capacity=localCapacity(config,carrier.id,m.carrySpeed);
  const start=state.seconds,origin=space.pos(carrier.id,start),release=start+.25,dir=state.control==="for"?1:-1;
  if(!origin||release>=end)return null;
  const opponents=config.players.filter(p=>p.side!==state.control).map(p=>space.pos(p.id,start));
@@ -21,7 +23,7 @@ export function chooseLocalCarry(space,config,xi,state,end,pass){
    const target={x:clamp(origin.x+dx,1,config.width-1),y:clamp(origin.y+dir*dy,1,config.length-1)};
    const dist=distance(origin,target),progress=dir*(target.y-origin.y);
    if(progress<2||dist<2)continue;
-   const arrival=release+dist/Math.min(m.carrySpeed,state.control==="for"?m.ownSpeed:m.defenderSpeed);
+   const arrival=release+(capacity?capacityArrival(capacity,dist):dist/Math.min(m.carrySpeed,state.control==="for"?m.ownSpeed:m.defenderSpeed));
    if(arrival>end)continue;
    const clearance=Math.min(...opponents.map(p=>{
      const u=clamp(((p.x-origin.x)*(target.x-origin.x)+(p.y-origin.y)*(target.y-origin.y))/(dist*dist),0,1);
@@ -43,9 +45,20 @@ export function executeLocalCarry(space,config,cue){
  // The carrier waits until committing, then follows a continuous bounded
  // trajectory. Other actors keep their existing intentions until replan.
  const {origin,target,startSeconds,releaseSeconds,arrivalSeconds,carrierId,side}=cue;
- const position=t=>t<=releaseSeconds?origin:mix(origin,target,Math.min(1,(t-releaseSeconds)/(arrivalSeconds-releaseSeconds)));
- const first=space.traceBall(side,origin,origin,startSeconds,releaseSeconds);
- const contact=first??space.traceBall(side,origin,target,releaseSeconds,arrivalSeconds);
+ const capacity=localCapacity(config,carrierId,config.model.carrySpeed);
+ const path=capacity?capacityPath(origin,target,releaseSeconds,arrivalSeconds,capacity):
+   [{seconds:releaseSeconds,...origin},{seconds:arrivalSeconds,...target}];
+ const position=t=>{
+   if(t<=releaseSeconds)return origin;
+   const i=path.findIndex(p=>p.seconds>=t);
+   if(i<1)return path.at(-1);
+   const a=path[i-1],b=path[i];
+   return mix(a,b,(t-a.seconds)/(b.seconds-a.seconds));
+ };
+ let contact=space.traceBall(side,origin,origin,startSeconds,releaseSeconds);
+ for(let i=1;!contact&&i<path.length;i++){
+   const a=path[i-1],b=path[i];contact=space.traceBall(side,a,b,a.seconds,b.seconds);
+ }
  const seconds=contact?.seconds??arrivalSeconds,point=position(seconds);
  const moved={pos:(id,t)=>id===carrierId?position(t):space.pos(id,t)};
  return {result:contact?"carry_challenged":"carry_retained",terminal:{control:contact?"loose":side,

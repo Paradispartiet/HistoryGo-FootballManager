@@ -1,3 +1,4 @@
+import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
 import {validTransitionPolicy,chooseLossResponse} from "./football-matchday-local-transition.js";
 import {validLocalDuel,resolveLocalDefensiveDuel} from "./football-matchday-local-duel.js";
 import {chooseLocalCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
@@ -155,6 +156,8 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
     return {id:p.id,side:p.side,duty:duty(p),from:p.at,target:bound(target)};
   });
   const trajectories=targets.map(p=>{
+    const capacity=localCapacity(config,p.id);
+    if(capacity)return {id:p.id,side:p.side,path:capacityPath(p.from,p.target,start,end,capacity)};
     const speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
     const react=Math.min(end,start+m.reactionSeconds),d=distance(p.from,p.target);
     const arrival=react+d/speed,stop=Math.min(end,arrival);
@@ -167,7 +170,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const space=createLocalSpace({...config,basis:"authored_local_trajectories",players:trajectories},xi,start,end);
   if(!space)return null;
   return {...space,targets,presser:presser??null,model:{...m},
-    side,...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
+    side,...(config.capacityPolicy?{capacityBasis:"declared_effective_task_capacity_not_tracking"}:{}),...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
       presserId:organization.presserId,coverId:organization.coverId,spacing:organization.spacing,
       unallocated:organization.unallocated}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
 }
@@ -225,7 +228,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     !finite(m.contestRadius)||m.contestRadius<=0||m.contestRadius>3||
     !["for","against"].includes(initial?.control)||
     (config.duelPolicy!==undefined&&!validLocalDuel(config))||
-    (config.transitionPolicy!==undefined&&!validTransitionPolicy(config)))return null;
+    (config.transitionPolicy!==undefined&&!validTransitionPolicy(config))||
+    (config.capacityPolicy!==undefined&&!validateLocalCapacity(config)))return null;
   let state={...initial},space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId);
   if(!space)return null;
   const actions=[],shots=[];
@@ -390,13 +394,15 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   const reaction=Math.max(.05,m.reactionSeconds);
   // Exact first reach of a moving point by a runner whose travel radius
   // expands after reaction: solve quadratic inequality per linear segment.
-  function earliest(p,speed){
-    const radius=config.receiveRadius;
-    const cuts=[0,...[reaction,roll].filter(x=>x>0&&x<horizon).sort((a,b)=>a-b),horizon];
+  function earliest(p,speed,capacity){
+    const radius=config.receiveRadius,react=capacity?.reaction??reaction;
+    const cuts=capacity?[...capacityKnots(capacity,horizon),roll].filter(t=>t>=react&&t<=horizon).sort((a,b)=>a-b):
+      [0,...[reaction,roll].filter(x=>x>0&&x<horizon).sort((a,b)=>a-b),horizon];
     for(let i=1;i<cuts.length;i++){
       const a=cuts[i-1],b=cuts[i];if(b<=a)continue;
       const q=at(a),w=a<roll?v:{x:0,y:0};
-      const r=radius+speed*Math.max(0,a-reaction),dr=a>=reaction?speed:0;
+      const travel=t=>capacity?capacityLinearDistance(capacity,t):speed*Math.max(0,t-react);
+      const r=radius+travel(a),dr=(travel(b)-travel(a))/(b-a);
       const dx=q.x-p.x,dy=q.y-p.y,A=w.x*w.x+w.y*w.y-dr*dr,
         B=2*(dx*w.x+dy*w.y-r*dr),C=dx*dx+dy*dy-r*r;
       if(C<=1e-10)return a;
@@ -412,12 +418,14 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
     const from=previous.pos(p.id,start);
     if(!from)return null;
     if(p.side==="for"&&!xi.some(x=>x.playerId===p.id&&x.matchFitKnown===true&&finite(x.matchScore)))continue;
-    const speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
-    // Control can only be awarded after a nonzero reaction interval.
-    const reach=earliest(from,speed);
-    const time=reach===null?null:Math.max(reaction,reach);
+    const capacity=localCapacity(config,p.id),speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
+    // For V27 the analytic solver uses linear radius growth between
+    // acceleration knots; verify against the same physical reach budget.
+    const reach=earliest(from,speed,capacity);
+    const time=reach===null?null:Math.max(capacity?.reaction??reaction,reach);
+    const travel=capacity?capacityLinearDistance(capacity,time??0):speed*Math.max(0,(time??0)-reaction);
     if(time!==null&&time<=horizon&&Math.hypot(at(time).x-from.x,at(time).y-from.y)<=
-      config.receiveRadius+speed*Math.max(0,time-reaction)+1e-8)candidates.push({id:p.id,side:p.side,from,time,target:at(time)});
+      config.receiveRadius+travel+1e-8)candidates.push({id:p.id,side:p.side,from,time,target:at(time)});
   }
   candidates.sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id));
   const winner=candidates[0];
@@ -428,6 +436,8 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   const paths=config.players.map(p=>{
     const from=previous.pos(p.id,start),candidate=candidates.find(x=>x.id===p.id);
     const target=candidate?.target??ballPosition,speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
+    const capacity=localCapacity(config,p.id);
+    if(capacity)return {id:p.id,side:p.side,path:capacityPath(from,target,start,finish,capacity)};
     const d=distance(from,target),travel=Math.max(0,elapsed-reaction),fraction=d===0?0:Math.min(1,travel*speed/d);
     const to=mix(from,target,fraction),path=[{seconds:start,...from}];
     if(reaction<elapsed)path.push({seconds:start+reaction,...from});
