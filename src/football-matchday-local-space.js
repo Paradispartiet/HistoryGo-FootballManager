@@ -1,3 +1,4 @@
+import {validThrowPolicy,witnessTouchline,resolveShortThrow} from "./football-matchday-local-throw.js";
 import {validContestContinuation,resolveContestedAccess} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
 import {continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
@@ -234,7 +235,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.transitionPolicy!==undefined&&!validTransitionPolicy(config))||
     (config.capacityPolicy!==undefined&&!validateLocalCapacity(config))||
     (config.restartPolicy!==undefined&&!validGoalRestart(config))||
-    (config.contestPolicy!==undefined&&!validContestContinuation(config)))return null;
+    (config.contestPolicy!==undefined&&!validContestContinuation(config))||
+    (config.throwPolicy!==undefined&&!validThrowPolicy(config)))return null;
   const resumable=config.continuationPolicy==="resumable_live_play_v1";
   const key=resumable?continuityKey(config,xi,initial,end,context):null;
   if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
@@ -381,13 +383,19 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     if(state.control==="loose"){
       if(config.looseBallPolicy!=="bounded_ground_roll_v1"){stop="unresolved_ball_contact";break;}
       const looseBefore={...state},velocity=hit?{x:0,y:0}:{x:geometry.target.x-geometry.start.x,y:geometry.target.y-geometry.start.y};
-      const race=resolveLooseBallRace(config,xi,space,state,ballPosition,velocity,end);
+      const lastTouch=!hit&&result==="unresolved_receipt"?{id:before.playerId,side}:null;
+      const race=resolveLooseBallRace(config,xi,space,state,ballPosition,velocity,end,lastTouch);
       if(!race){stop="unresolved_ball_contact";break;}
       state=race.terminal;
       actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-        ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{})});
-      if(state.control==="loose"){stop=race.result;break;}
-      space=race.space;
+        ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.boundary?{boundary:race.boundary}:{})});
+      if(state.control==="loose"){
+        const thrown=race.boundary?resolveShortThrow(config,xi,race,end):null;
+        if(!thrown){stop=race.result;break;}
+        const beforeThrow={...state};state=thrown.terminal;space=thrown.space;
+        actions.push({kind:"throw_in",before:beforeThrow,after:{...state},result:"throw_received",geometry:thrown.geometry});
+        loss=null;lastControlledSide=state.control;
+      }else space=race.space;
     }
     if(state.seconds>=end){stop="episode_end";break;}
     const next=replan();
@@ -418,7 +426,7 @@ export function resolveContinuousPlay(config,xi,initial,end,context={}){
 // receipt/contact. Not reconstructed deflection direction or real tracking.
 // A blocked ball is deadened; a missed reception rolls briefly forward.
 // Every competitor starts at the actual prior trajectory position.
-export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,end){
+export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,end,lastTouch=null){
   const m=config?.model;
   if(config?.looseBallPolicy!=="bounded_ground_roll_v1"||!m||
     !finite(m.residualBallSpeed)||m.residualBallSpeed<0||m.residualBallSpeed>m.controlBallSpeed||
@@ -426,6 +434,8 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
     !finite(m.contestSeconds)||m.contestSeconds<0||m.contestSeconds>1||
     initial?.control!=="loose"||!finite(initial.seconds)||end<=initial.seconds||
     !finite(point?.x)||!finite(point?.y)||!finite(velocity?.x)||!finite(velocity?.y))return null;
+  const witness=lastTouch?witnessTouchline(config,xi,previous,initial,point,velocity,end,lastTouch):null;
+  if(witness)return witness;
   const start=initial.seconds,dt=end-start;
   const norm=Math.hypot(velocity.x,velocity.y);
   const v=norm>0?{x:velocity.x/norm*m.residualBallSpeed,y:velocity.y/norm*m.residualBallSpeed}:{x:0,y:0};

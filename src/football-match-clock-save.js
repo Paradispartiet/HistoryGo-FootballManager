@@ -57,7 +57,7 @@ export function validateFineClockSave(session) {
   return session.timeline.every((p,i)=>{
     if(!["for","against"].every(k=>Math.abs(p.sampledShotXg[k]-shotXg[i][k])<1e-9))return false;
     const ep=p.tacticalPhase?.evidence?.localBallEpisode,rows=localLogs[i];
-    if(![10,11,12,13,14,15,16,17].includes(ep?.policyVersion))return rows.length===0;
+    if(![10,11,12,13,14,15,16,17,18].includes(ep?.policyVersion))return rows.length===0;
     if(!specialist||!Array.isArray(ep.shots)||ep.shots.length>4||rows.length!==ep.shots.length||
       !Array.isArray(ep.actions)||ep.actions.filter(a=>a.kind==="finish").length!==rows.length)return false;
     if(ep.policyVersion>=15&&(!ep.continuity||ep.continuity.checkpoint!==null||
@@ -78,7 +78,7 @@ export function validateFineClockSave(session) {
         used.add(a.sourceShotOrdinal);
       }
     }
-    if(ep.policyVersion===17){
+    if(ep.policyVersion>=17){
       for(const a of ep.actions){
         if(a.result!=="controlled_after_contest"){if(a.contestResolution)return false;continue;}
         const z=a.contestResolution;
@@ -92,6 +92,24 @@ export function validateFineClockSave(session) {
           !z.candidates.some(q=>q.id===z.winnerId&&q.side===z.winnerSide&&q.eligible&&
             Math.abs(q.centerSeconds+z.settleSeconds-(z.endSeconds-z.startSeconds))<1e-8)||
           z.candidates.some(q=>q.id!==z.winnerId&&!(q.accessSeconds>z.endSeconds-z.startSeconds)))return false;
+      }
+    }
+    if(ep.policyVersion===18){
+      for(let i=0;i<ep.actions.length;i++){
+        const a=ep.actions[i];
+        if(a.kind!=="throw_in")continue;
+        const prior=ep.actions[i-1],pass=ep.actions[i-2],z=a.geometry,b=prior?.boundary;
+        if(prior?.kind!=="loose_ball"||prior.result!=="out_of_play"||pass?.kind!=="pass"||
+          pass.result!=="unresolved_receipt"||pass.geometry?.firstContact||
+          b?.basis!=="whole_ball_touchline_clear_roll"||b.lastTouch?.id!==pass.before.playerId||
+          b.lastTouch.side!==pass.before.control||b.seconds!==prior.after.seconds||
+          z?.basis!=="nominal_legal_short_throw_clear_receipt"||JSON.stringify(z.boundary)!==JSON.stringify(b)||
+          a.before.control!=="loose"||a.before.seconds!==b.seconds||
+          !["for","against"].includes(z.restartSide)||z.restartSide===b.lastTouch.side||
+          a.after.control!==z.restartSide||a.after.playerId!==z.receiverId||z.throwerId===z.receiverId||
+          !(z.releaseSeconds>b.seconds&&z.arrivalSeconds>z.releaseSeconds)||z.arrivalSeconds!==a.after.seconds||
+          z.randomDraws!==0||!Array.isArray(b.margins)||!b.margins.length||b.margins.some(q=>!(q.margin>0))||
+          !Array.isArray(z.clearance)||z.clearance.some(q=>!(q.margin>0)))return false;
       }
     }
     const source=p.tacticalPhase?.evidence?.penaltyShot||p.tacticalPhase?.evidence?.duelShot;

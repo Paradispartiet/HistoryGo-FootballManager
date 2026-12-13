@@ -1789,6 +1789,30 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const match30=advanceMatchClockBlock(start30);
       assert.equal(get(match30.timeline[3]).policyVersion,17);
       assert.ok(validateFineClockSave({...match30,liveMinute:20}));
+      // V31: whole-ball clearance, last-touch side and a short legal restart.
+      const cfg31={...cfg30,throwPolicy:"whole_ball_short_throw_v1"};
+      const {witnessTouchline,resolveShortThrow}=await import("../src/football-matchday-local-throw.js");
+      const edge31={x:1,y:52.5},velocity31={x:-1,y:0},touch31={id:"bh5",side:"for"};
+      const snap31={pos:id=>cfg31.players.find(p=>p.id===id)};
+      const out31=resolveLooseBallRace(cfg31,xi,snap31,loose30,edge31,velocity31,90,touch31);
+      assert.equal(out31?.boundary?.basis,"whole_ball_touchline_clear_roll");
+      assert.ok(out31.boundary.outside.x<-.11);
+      assert.ok(out31.terminal.seconds>4+1/3);
+      assert.deepEqual(out31.boundary.crossing,{x:0,y:52.5});
+      const thrown31=resolveShortThrow(cfg31,xi,out31,90);
+      assert.equal(thrown31?.terminal.control,"against");
+      assert.equal(thrown31.geometry.randomDraws,0);
+      assert.ok(thrown31.geometry.releaseSeconds>out31.terminal.seconds);
+      assert.equal(witnessTouchline(cfg31,xi,snap31,loose30,edge31,velocity31,90,null),null);
+      assert.equal(witnessTouchline(cfg31,xi,snap31,loose30,edge31,velocity31,90,{id:"bh5",side:"against"}),null);
+      assert.equal(witnessTouchline(cfg31,xi,snap31,loose30,{x:1,y:.01},velocity31,90,touch31),null);
+      assert.equal(witnessTouchline(cfg31,xi,{pos:id=>id==="d3"?edge31:snap31.pos(id)},loose30,edge31,velocity31,90,touch31),null);
+      assert.equal(resolveShortThrow(cfg31,xi,out31,out31.terminal.seconds+1),null);
+      const start31=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:18,basis:"authored_scenario",evidence:"supported",endSeconds:40,geometry:cfg31}}});
+      const match31=advanceMatchClockBlock(start31);
+      assert.equal(get(match31.timeline[3]).policyVersion,18);
+      assert.ok(validateFineClockSave({...match31,liveMinute:20}));
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
