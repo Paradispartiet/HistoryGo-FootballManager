@@ -82,7 +82,7 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
     if(q.version>=20&&q.geometry?.foulPolicy!=="explicit_holding_v1")return null;
     if(q.version>=21&&q.geometry?.penaltyPolicy!=="law14_ground_penalty_v1")return null;
     if(q.version===22&&q.geometry?.fatiguePolicy!=="action_displacement_load_v1")return null;
-    const geometry={...q.geometry,...(q.version===5?{looseBallPolicy:undefined}:{}),
+    const geometry={...q.geometry,...(q.geometry?.fullMatchPolicy!==undefined?{fullMatchPolicy:undefined}:{}),...(q.version===5?{looseBallPolicy:undefined}:{}),
       ...(q.version<7?{shotPolicy:undefined}:{}),...(q.version<8?{organizationPolicy:undefined}:{}),
       ...(q.version<9?{keeperPolicy:undefined}:{}),...(q.version<10?{shotLedgerPolicy:undefined}:{}),...(q.version<11?{carryPolicy:undefined}:{}),...(q.version<12?{duelPolicy:undefined}:{}),...(q.version<13?{transitionPolicy:undefined}:{}),...(q.version<14?{capacityPolicy:undefined}:{}),...(q.version<15?{continuationPolicy:undefined}:{}),...(q.version<16?{restartPolicy:undefined}:{}),...(q.version<17?{contestPolicy:undefined}:{}),...(q.version<18?{throwPolicy:undefined}:{}),...(q.version<19?{goalLinePolicy:undefined}:{}),...(q.version<20?{foulPolicy:undefined}:{}),...(q.version<21?{penaltyPolicy:undefined}:{}),...(q.version<22?{fatiguePolicy:undefined}:{})};
     const exchange=(q.version>=15?resolveContinuousPlay:resolveReactiveExchange)(geometry,xi,state,q.endSeconds,
