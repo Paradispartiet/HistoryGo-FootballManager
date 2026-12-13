@@ -62,15 +62,17 @@ export function chooseLocalShot(space,config,state,end){
 export function resolveLocalShot(space,config,candidate,{rng=Math.random,planId,eventId,period}={}){
  if(!candidate||!planId)return null;
  const {side,shooterId,keeperId,releaseSeconds,arrivalSeconds,origin,target,quality}=candidate;
- // One moving ball path; first contact includes the goalkeeper. A blocked
- // attempt remains a shot, with pre-outcome quality, and is never re-rolled.
+ // Trace the intended ground-shot ray. A detected block/save is an
+ // explicit contact on this ray. If clear, a single provisional execution
+ // draw distinguishes reaching the intended target from a miss; the
+ // missed trajectory is not modeled. Never fabricate a save on a clear ray.
  const hit=space.traceBall(side,origin,target,releaseSeconds,arrivalSeconds);
  let outcome,randomDraws=0;
  if(hit){
-   outcome=hit.unitIds.includes(keeperId)?"saved":"blocked";
+   outcome=hit.unitIds.length===1&&hit.unitIds[0]===keeperId?"saved":"blocked";
  }else{
    const roll=rng();if(!finite(roll)||roll<0||roll>=1)return null;
-   randomDraws=1;outcome=roll<quality?"goal":roll<quality+(1-quality)*.6?"saved":"missed";
+   randomDraws=1;outcome=roll<quality?"goal":"missed";
  }
  const duelShot={side,quality,scored:outcome==="goal",outcome,
    shooterPlayerId:side==="for"?shooterId:null};

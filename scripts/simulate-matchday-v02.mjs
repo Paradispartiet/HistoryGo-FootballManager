@@ -1480,6 +1480,17 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.equal(shotRun.stop,"shot");assert.equal(shotRun.actions[0].kind,"finish");
     assert.equal(shotRun.finish.evidence.duelShot.side,"for");
     assert.equal(shotRun.finish.status,"goal");assert.equal(draws,1);
+    const miss=resolveReactiveExchange(shotConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,
+      {...ctx,rng:()=>.99});
+    assert.equal(miss.finish.status,"missed");
+    assert.equal(miss.finish.evidence.duelShot.quality,shotRun.finish.evidence.duelShot.quality);
+    assert.equal(miss.finish.evidence.geometry.firstContact,null);
+    const blockedShot=resolveReactiveExchange({...shotConfig,model:{...shotConfig.model,defenderSpeed:5},
+      players:shotConfig.players.map(p=>p.id==="d2"?{...p,x:30.25,y:101,defendDuty:"press"}:p)},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,{...ctx,rng:()=>{throw Error("blocked ray must not draw");}});
+    assert.equal(blockedShot.finish.status,"blocked");
+    assert.equal(blockedShot.finish.evidence.randomDraws,0);
+    assert.ok(blockedShot.finish.evidence.duelShot.quality>0);
     const reverse={...shotConfig,players:shotConfig.players.map(p=>({...p,y:105-p.y,
       ...(p.id==="d1"?{isKeeper:false,x:34,y:15}:p.id==="d2"?{isKeeper:true,x:34,y:103}:
         p.id==="bh0"?{x:34,y:2}:p.id==="bh5"?{x:44,y:8}:{})}))};

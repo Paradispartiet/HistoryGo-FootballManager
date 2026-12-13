@@ -128,7 +128,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
   const bound=p=>({x:clamp(p.x,0,config.width),y:clamp(p.y,0,config.length)});
   const sign=p=>p.x<config.width/2?-1:1;
-  const pressers=current.filter(p=>p.side!==side&&duty(p)==="press")
+  const pressers=current.filter(p=>p.side!==side&&duty(p)==="press"&&!(config.shotPolicy==="ground_shot_v1"&&p.isKeeper===true))
     .sort((a,b)=>distance(a.at,ball)-distance(b.at,ball)||a.id.localeCompare(b.id));
   const presser=pressers[0]?.id;
   // One local presser, other defenders screen; supporting runners choose
@@ -140,7 +140,8 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
       if(duty(p)==="support")target={x:ball.x+sign(p)*8,y:ball.y-direction*6};
       else if(duty(p)==="depth")target={x:p.x,y:direction===1?Math.max(p.at.y,ball.y+12):Math.min(p.at.y,ball.y-12)};
       else if(duty(p)==="width")target={x:sign(p)<0?5:config.width-5,y:ball.y+direction*4};
-    }else if(p.id===presser)target=ball;
+    }else if(config.shotPolicy==="ground_shot_v1"&&p.isKeeper===true)target=p.at;
+    else if(p.id===presser)target=ball;
     else target={x:p.x+clamp((ball.x-config.width/2)*.45,-9,9),
       y:p.y+clamp((ball.y-p.y)*.18,-5,5)};
     return {id:p.id,side:p.side,duty:duty(p),from:p.at,target:bound(target)};
