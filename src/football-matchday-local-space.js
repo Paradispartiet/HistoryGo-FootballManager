@@ -1,4 +1,4 @@
-import {validThrowPolicy,witnessTouchline,resolveShortThrow} from "./football-matchday-local-throw.js";
+import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
 import {validContestContinuation,resolveContestedAccess} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
 import {continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
@@ -236,7 +236,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.capacityPolicy!==undefined&&!validateLocalCapacity(config))||
     (config.restartPolicy!==undefined&&!validGoalRestart(config))||
     (config.contestPolicy!==undefined&&!validContestContinuation(config))||
-    (config.throwPolicy!==undefined&&!validThrowPolicy(config)))return null;
+    (config.throwPolicy!==undefined&&!validThrowPolicy(config))||
+    (config.goalLinePolicy!==undefined&&!validGoalLinePolicy(config)))return null;
   const resumable=config.continuationPolicy==="resumable_live_play_v1";
   const key=resumable?continuityKey(config,xi,initial,end,context):null;
   if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
@@ -390,10 +391,10 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
         ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.boundary?{boundary:race.boundary}:{})});
       if(state.control==="loose"){
-        const thrown=race.boundary?resolveShortThrow(config,xi,race,end):null;
+        const thrown=race.boundary?(resolveShortThrow(config,xi,race,end)??resolveGoalLineRestart(config,xi,race,end)):null;
         if(!thrown){stop=race.result;break;}
         const beforeThrow={...state};state=thrown.terminal;space=thrown.space;
-        actions.push({kind:"throw_in",before:beforeThrow,after:{...state},result:"throw_received",geometry:thrown.geometry});
+        actions.push({kind:thrown.kind??"throw_in",before:beforeThrow,after:{...state},result:thrown.kind?"kick_received":"throw_received",geometry:thrown.geometry});
         loss=null;lastControlledSide=state.control;
       }else space=race.space;
     }
@@ -434,7 +435,7 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
     !finite(m.contestSeconds)||m.contestSeconds<0||m.contestSeconds>1||
     initial?.control!=="loose"||!finite(initial.seconds)||end<=initial.seconds||
     !finite(point?.x)||!finite(point?.y)||!finite(velocity?.x)||!finite(velocity?.y))return null;
-  const witness=lastTouch?witnessTouchline(config,xi,previous,initial,point,velocity,end,lastTouch):null;
+  const witness=lastTouch?(witnessTouchline(config,xi,previous,initial,point,velocity,end,lastTouch)??witnessGoalLine(config,xi,previous,initial,point,velocity,end,lastTouch)):null;
   if(witness)return witness;
   const start=initial.seconds,dt=end-start;
   const norm=Math.hypot(velocity.x,velocity.y);
