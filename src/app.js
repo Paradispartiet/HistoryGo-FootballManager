@@ -16059,10 +16059,14 @@ function mapStaticInboxToCommunication(threadGroup) {
   };
 }
 
+function medicalInboxPriority(thread) {
+  return thread?.id?.startsWith("inbox:medical:squad:") && thread.status==="unread" ? 1 : 0;
+}
+
 function getClubCommunicationInboxSignals() {
   const priorityWeight = { urgent: 4, high: 3, medium: 2, low: 1 };
   const eventSignals = getActiveInboxEventThreads(getInboxState())
-    .sort((a, b) => (priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1))
+    .sort((a, b) => medicalInboxPriority(b)-medicalInboxPriority(a) || (priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1))
     .map(mapInboxEventToCommunication);
   const staticSignals = groupInboxMessagesByThread(getActiveInboxMessages())
     .sort((a, b) => getInboxThreadPriorityScore(b) - getInboxThreadPriorityScore(a))
@@ -16551,6 +16555,9 @@ function refreshInboxEvents(teamFit) {
     offPitchState,
     trainingPrograms,
     matchdayResult,
+    playerConditions: getPlayerCondition(),
+    activePlayerIds: getUnlockedPlayers().map(player=>player.id),
+    clubWeek: Number(state.clubWeekState?.week)||1,
     availability: getAvailability(),
     formation: getFormation(),
     tactic: getTactic(),
@@ -16800,7 +16807,7 @@ function renderInboxThreads() {
   const activeThreads = getActiveInboxThreads();
 
   const priorityWeight = { urgent: 4, critical: 4, high: 3, medium: 2, low: 1 };
-  const sortedEventActive = [...eventActive].sort((a, b) => ((priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1)));
+  const sortedEventActive = [...eventActive].sort((a, b) => medicalInboxPriority(b)-medicalInboxPriority(a) || ((priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1)));
   const sortedActiveThreads = [...activeThreads].sort((a, b) => getInboxThreadPriorityScore(b) - getInboxThreadPriorityScore(a));
   const allCandidates = [
     ...sortedEventActive.map((thread) => createInboxCandidate("event", thread)),
