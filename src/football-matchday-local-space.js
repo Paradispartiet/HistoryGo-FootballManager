@@ -1,3 +1,4 @@
+import {chooseLocalShot,resolveLocalShot} from "./football-matchday-local-shot.js";
 // Local, explicitly simulated movement in metres and seconds. One shared
 // trajectory set per episode; no historical player coordinates or measured
 // speeds. All paths are piecewise linear. No randomness or xG here.
@@ -96,7 +97,8 @@ export function createLocalSpace(g,xi,start,end){
     }
     return null;
   }
-  return {pos,observe,evaluatePass,pressure};
+  const traceBall=(side,a,b,from,to)=>firstContact(from,to,t=>mix(a,b,(t-from)/(to-from)),side);
+  return {pos,observe,evaluatePass,pressure,traceBall};
 }
 
 // V4: limited autonomous movement policy. The initial snapshot and common
@@ -206,7 +208,7 @@ export function chooseReactivePassWindow(space,config,xi,state,end){
 // choice. Contact alone never awards possession. This deliberately simple
 // ground-ball control rule is a declared simulation convention, not a
 // measured individual first-touch attribute.
-export function resolveReactiveExchange(config,xi,initial,end){
+export function resolveReactiveExchange(config,xi,initial,end,context={}){
   const m=config?.model;
   if(config?.twoSided!==true||!m||!finite(m.controlBallSpeed)||m.controlBallSpeed<5||m.controlBallSpeed>25||
     !finite(m.contestRadius)||m.contestRadius<=0||m.contestRadius>3||
@@ -214,9 +216,21 @@ export function resolveReactiveExchange(config,xi,initial,end){
   let state={...initial},space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId);
   if(!space)return null;
   const actions=[];
-  let stop="action_limit";
+  let stop="action_limit",finish=null;
   for(let i=0;i<12;i++){
     if(state.seconds>=end){stop="episode_end";break;}
+    // V7: shot selection precedes the pass fallback. Only a supported
+    // local opening creates a shot; the existing ledger owns its xG.
+    const shot=chooseLocalShot(space,config,state,end);
+    if(shot){
+      finish=resolveLocalShot(space,config,shot,context);
+      if(!finish){stop="invalid_shot";break;}
+      const before={...state};
+      state={control:"unknown",playerId:null,seconds:finish.resolvedSeconds};
+      actions.push({kind:"finish",before,after:{...state},result:finish.status,geometry:finish.evidence.geometry,
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets}});
+      stop="shot";break;
+    }
     const a=chooseReactivePassWindow(space,config,xi,state,end);
     if(!a){stop="no_known_pass_window";break;}
     const pressure=space.pressure(state.playerId,state.seconds,end)??end;
@@ -259,7 +273,7 @@ export function resolveReactiveExchange(config,xi,initial,end){
     if(!next){stop="invalid_reactive_state";break;}
     space=next;
   }
-  return {actions,terminal:state,stop};
+  return {actions,terminal:state,stop,...(finish?{finish}:{})};
 }
 
 // V6: explicit residual ground-roll hypothesis after an unsuccessful
