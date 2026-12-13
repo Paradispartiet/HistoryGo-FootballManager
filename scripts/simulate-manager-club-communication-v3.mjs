@@ -1,4 +1,5 @@
-import { createClubCommunicationTimeline } from "../src/football-club-communication.js";
+import assert from "node:assert/strict";
+import { classifyClubMessage, createClubCommunicationTimeline } from "../src/football-club-communication.js";
 
 const checks = [];
 const check = (label, ok) => checks.push([label, Boolean(ok)]);
@@ -63,3 +64,29 @@ if (failed.length) {
   process.exit(1);
 }
 console.log(`\n✓ Klubbkommunikasjon v3: ${checks.length}/${checks.length}`);
+
+const cases = [
+  [{type:"assistant", priority:"urgent", status:"unread", choices:[{}]}, "advice"],
+  [{type:"training", priority:"high", status:"unread", choices:[{}]}, "advice"],
+  [{type:"medical", priority:"high", status:"read", choices:[{}]}, "advice"],
+  [{type:"medical", priority:"urgent", status:"unread", choices:[{}]}, "decision"],
+  [{type:"board", priority:"urgent", status:"read", choices:[{}]}, "decision"],
+  [{type:"board", priority:"urgent", status:"resolved", choices:[{}]}, "info"],
+  [{type:"board", priority:"urgent", status:"archived", choices:[{}]}, "info"],
+  [{type:"medical", priority:"urgent", choices:[]}, "advice"],
+  [{type:"admin", priority:"normal"}, "info"],
+  [{optionalReply:true}, "advice"]
+];
+for (const [input, expected] of cases) assert.equal(classifyClubMessage(input), expected);
+assert.ok(curated.every(message => message.body.length <= 3));
+assert.ok(curated.every(message => message.category === "advice" || message.category === "info"));
+assert.ok(first.messages.every(message => ["decision", "advice", "info"].includes(message.category)));
+const mixed = createClubCommunicationTimeline({...context, inboxSignals: [
+  {id:"urgent-board", category:"decision", priority:"urgent", choices:[{id:"answer",label:"Svar"}]},
+  {id:"coach-advice", category:"advice", priority:"high", choices:[{id:"review",label:"Vurder"}]},
+  {id:"notice", category:"info", priority:"normal"}
+]});
+for (const [id, category] of [["urgent-board","decision"],["coach-advice","advice"],["notice","info"]]) {
+  assert.equal(mixed.messages.find(message => message.id === id)?.category, category);
+}
+console.log("Managerinnboks: 16/16 klassifiserings- og meldingskontroller bestått");

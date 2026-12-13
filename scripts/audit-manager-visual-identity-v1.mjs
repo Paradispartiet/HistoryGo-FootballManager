@@ -45,7 +45,7 @@ check("gammel Manageruka-etikett er visuelt demotert", files.layout.includes(".n
 check("mobilfanene kan krympe uten menyoverflow", files.layout.includes("min-width: 0 !important") && files.layout.includes("overflow-x: visible !important"));
 check("mobilnavn beholdes lesbare", files.css.includes('font-size: .63rem') && !files.css.includes("text-overflow: ellipsis"));
 check("underfaner presenteres som underline-kontroll", files.css.includes(".app-subnav .app-subtab.is-active") && files.css.includes("border-bottom-color: var(--area-accent)"));
-check("typografisk displayhierarki finnes", files.css.includes("--manager-display-font") && files.css.includes("letter-spacing: -.035em"));
+check("mykere typografi med hierarki", files.css.includes("--manager-body-font") && files.css.includes("font-weight: 600") && files.css.includes("line-height: 1.3"));
 check("dokumentasjonen låser tre visuelle nivåer", files.docs.includes("Hovedscene") && files.docs.includes("Inspektør") && files.docs.includes("Sekundær informasjon"));
 check("Kontor har tidslinjekarakter", files.css.includes(".manager-calendar-event-time") && files.css.includes(".manager-calendar-event.has-attention"));
 check("Lag lar banen være hovedobjekt", files.css.includes(".pitch-stage") && files.css.includes(".side-panel"));
@@ -55,7 +55,7 @@ check("Stats bruker tabulære tall", files.css.includes("font-variant-numeric: t
 check("Pass 6 har 390/768/1280 browservakter", ["390", "768", "1280"].every((width) => files.browser.includes(width)));
 check("browser tester fem hovedområder", files.browser.includes("Kontor") && files.browser.includes("Speiding") && files.browser.includes("Stats"));
 check("browser krever ekte femkolonne-grid", files.browser.includes('display: "grid"') && files.browser.includes("columns: 5"));
-check("browser tester scenevariasjon", files.browser.includes("new Set(backgrounds).size"));
+check("browser tester felles lerret og områdeaksenter", files.browser.includes("new Set(canvases).size") && files.browser.includes("new Set(accents).size"));
 check("browser tester typografisk hierarki", files.browser.includes("headingSize") && files.browser.includes("detailSize"));
 check("browser tester global overflow", files.browser.includes("scrollWidth") && files.browser.includes("clientWidth"));
 check("browser tester WCAG A/AA", files.browser.includes("AxeBuilder") && files.browser.includes("wcag2aa"));

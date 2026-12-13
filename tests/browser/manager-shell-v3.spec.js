@@ -46,6 +46,20 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.app-subtab[data-tab-target="calendar"]')).toBeAttached();
 });
 
+test("foundation CSS lastes direkte fra riktig mappe", async ({ page }) => {
+  const failed = [];
+  page.on("response", (response) => {
+    const pathname = new URL(response.url()).pathname;
+    if (pathname.endsWith("/manager-shell-foundation.css") && response.status() >= 400) failed.push(pathname);
+  });
+  await page.reload({ waitUntil: "load" });
+  await expect.poll(() => page.evaluate(() => [...document.styleSheets].some(sheet =>
+    sheet.href && new URL(sheet.href).pathname.endsWith("/src/ui/manager-shell-foundation.css") &&
+    sheet.cssRules.length > 0
+  ))).toBe(true);
+  expect(failed).toEqual([]);
+});
+
 test("har fem stabile hovedområder med Speiding mellom Lag og Kamp", async ({ page }) => {
   const leagueTabs = page.locator('.main-nav .nav-tab[data-nav-modes~="league"]:visible');
   await expect(leagueTabs).toHaveCount(5);

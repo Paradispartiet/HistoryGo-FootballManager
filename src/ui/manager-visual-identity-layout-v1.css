@@ -33,3 +33,141 @@ body[data-manager-area] .main-nav .nav-tab {
     min-width: 0 !important;
   }
 }
+
+/* Experience 5.3: landscape manager workspace, retaining internal scrolling. */
+@media (min-width: 1100px) and (orientation: landscape) {
+  body:is([data-manager-area="office"], [data-manager-area="team"], [data-manager-area="scouting"], [data-manager-area="match"], [data-manager-area="stats"]):has(#onboardingScreen[hidden]) {
+    max-width: 1600px;
+    border-inline: 0;
+  }
+  body:is([data-manager-area="office"], [data-manager-area="team"], [data-manager-area="scouting"], [data-manager-area="match"], [data-manager-area="stats"]):has(#onboardingScreen[hidden]) #app > .tab-section {
+    padding-inline: clamp(10px, 1.35vw, 22px);
+  }
+}
+
+/* Experience 5.8: live match and decision desk use the same engine-driven
+   controls at all sizes. The narrow layout retains the original reading order. */
+.matchday-live-workspace > .matchday-manager-desk {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+@media (min-width: 1100px) and (orientation: landscape) {
+  body[data-manager-area="match"] #matchdayResult > .matchday-live-workspace {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px 20px;
+    padding: 14px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .matchday-live-workspace > :is(.matchday-meta,.matchday-phase) {
+    grid-column: 1 / -1;
+    margin-block: 0;
+  }
+  .matchday-live-workspace > .matchday-live-view {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .matchday-live-workspace > .matchday-manager-desk {
+    grid-column: 2;
+    padding-inline-start: 16px;
+    border-inline-start: 1px solid rgba(195,213,231,.18);
+  }
+  .matchday-live-workspace .matchday-event-card {
+    min-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #142331;
+  }
+  .matchday-manager-desk :is(.match-plan-switcher,.match-subs,.matchday-book-group,.matchday-decision-history) {
+    margin-top: 0;
+    border-radius: 5px;
+  }
+  .matchday-manager-desk :is(.match-plan-switcher,.match-subs,.matchday-book-group,.matchday-decision-history) > summary {
+    min-height: 44px;
+    align-content: center;
+  }
+  .matchday-live-workspace :is(.matchday-live-button,.matchday-live-speed,.matchday-decision-button,.match-subs-player) {
+    min-height: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .matchday-live-workspace .matchday-minute-list {
+    max-height: clamp(180px, 32dvh, 360px);
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* Experience 5.9: consistent desktop workspace gutters and compact chrome.
+   Keep the fixed shell and its original scroll owner. Do not constrain
+   content heights or change navigation order. */
+@media (min-width: 1100px) and (orientation: landscape) {
+  html[data-manager-compact-dock="desktop"] body[data-manager-area] #clubIdentityHeader .header-inner {
+    padding-block: 8px !important;
+  }
+  html[data-manager-compact-dock="desktop"] body[data-manager-area] #clubIdentityHeader .main-nav .nav-tab {
+    min-height: 44px !important;
+    padding-block: 7px !important;
+  }
+  body[data-manager-area] #appSubnav.app-subnav {
+    padding-block: 0;
+  }
+  body[data-manager-area] #appSubnav .app-subtab:not([hidden]) {
+    min-height: 44px;
+    padding-block: 8px;
+  }
+  body[data-manager-area] #app > [data-tab-section]:not([hidden]) {
+    overscroll-behavior-y: contain;
+    scroll-padding-block: 12px;
+  }
+  body[data-manager-area="stats"] #app > .statistikk-view:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    align-content: start;
+    align-items: start;
+    gap: 12px 20px;
+  }
+  body[data-manager-area="stats"] .statistikk-view > * {
+    min-width: 0;
+    grid-column: 1 / -1;
+  }
+  body[data-manager-area="stats"] .statistikk-view > [aria-label="Sesongsammendrag"] {
+    grid-column: 1;
+  }
+  body[data-manager-area="stats"] .statistikk-view > [aria-label="Spillerstatistikk"] {
+    grid-column: 2;
+  }
+  body[data-manager-area="stats"] .statistikk-view > :is([aria-label="Sesongsammendrag"],[aria-label="Spillerstatistikk"]) {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--manager-surface-soft);
+  }
+  body[data-manager-area="stats"] .stats-highlight-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+  body[data-manager-area="stats"] .stats-highlight-grid article {
+    min-width: 0;
+    border: 0;
+    border-bottom: 1px solid var(--manager-rule);
+    border-radius: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  body[data-manager-area="stats"] .stats-highlight-grid article:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  body[data-manager-area="stats"] .stats-highlight-grid span {
+    font-weight: 550;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  body[data-manager-area="stats"] .stats-sort-button {
+    min-height: 44px;
+  }
+}

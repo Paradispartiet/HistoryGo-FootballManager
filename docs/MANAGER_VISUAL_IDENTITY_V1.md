@@ -62,7 +62,7 @@ Klubbfargen brukes som:
 
 Klubbfargen skal **ikke** brukes som heldekkende bakgrunn eller som tekstfarge der kontrast blir usikker. Vi bruker ikke offisielle klubbemblemer eller påstår at HGFM-fargetonene er offisielle merkevareverdier.
 
-## De fem hovedområdene skal se forskjellige ut
+## De fem hovedområdene har samme visuelle språk
 
 ### Kontor
 
@@ -119,7 +119,7 @@ Underfaner er lokal innholdsfortegnelse. De skal derfor presenteres som en enkel
 
 ## Typografi
 
-- sceneoverskrifter har et tydelig komprimert/displaypreg og større størrelse
+- sceneoverskrifter har normal systemfont, moderat vekt og luftig linjehøyde
 - `h2` skal visuelt dominere sekundærtekst
 - `h3` er inspektør-/delseksjonsnivå
 - eyebrow brukes som liten orientering, ikke som hovedinformasjon
@@ -155,3 +155,8 @@ Pass 6 må permanent verifisere:
 ## Avgrensning mot Pass 7
 
 Pass 6 skal ikke slette legacy-CSS eller forkastet runtime bare fordi det visuelle laget ikke lenger viser det. Permanent kode- og save-opprydding gjøres i **Pass 7**, etter at de nye flatene er stabile.
+
+
+## Manager Experience 5.1
+
+Alle fem hovedområder deler lerret, dempede skillelinjer og tekstmeny. Klubb- og områdeaksenter beholdes, men ikke sterke rammer rundt hver måling. Spillerprofilen viser eksisterende modellverdier 1–20 med diskret visuelt nivå; ukjente eller ugyldige verdier vises som en strek. Ingen nye ratingverdier, målinger eller spillerdata innføres. Treningsrom, speiding og stats bruker de samme handlingsfargene. Den nye stilkontrakten krever fortsatt responsiv browserkontroll, tilgjengelighet og visuell iPad-kontroll før publisering.

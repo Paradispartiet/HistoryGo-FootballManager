@@ -202,7 +202,7 @@ html[data-manager-compact-dock] .manager-location-bar {
     grid-template-columns: none !important;
   }
 
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav {
     position: relative !important;
     inset: auto !important;
     width: 100%;
@@ -213,18 +213,18 @@ html[data-manager-compact-dock] .manager-location-bar {
     background: #090d14 !important;
     box-shadow: none;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav-layout {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav-layout {
     width: 100% !important;
     margin: 0 !important;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav-inner {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav-inner {
     display: grid !important;
     grid-template-columns: repeat(var(--manager-nav-count, 5), minmax(0, 1fr)) !important;
     width: 100%;
     gap: 1px;
     padding: 0;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav .nav-tab {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-tab {
     display: flex !important;
     flex-direction: column;
     align-items: center;
@@ -237,24 +237,24 @@ html[data-manager-compact-dock] .manager-location-bar {
     gap: 3px;
     color: #abb4c1;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav .nav-tab[hidden] {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-tab[hidden] {
     display: none !important;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav .nav-tab.is-active {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-tab.is-active {
     color: #fff;
     box-shadow: inset 0 -2px 0 var(--area-accent, #e5dac0);
     background: rgba(255,255,255,.05) !important;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav .nav-icon {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-icon {
     width: 19px;
     height: 19px;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav .nav-label {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-label {
     font-size: .65rem !important;
     line-height: 1.1;
     font-weight: 760;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav .nav-tab[data-tab-target="board"] {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-tab[data-tab-target="board"] {
     display: none !important;
   }
 }
@@ -263,7 +263,7 @@ html[data-manager-compact-dock] .manager-location-bar {
   html[data-manager-compact-dock="mobile"] #clubIdentityHeader h1 {
     font-size: .98rem !important;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav .nav-label {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-label {
     font-size: .62rem !important;
   }
 }
@@ -356,15 +356,15 @@ html[data-manager-office-calendar-v1="active"] manager-next-action #nextActionSt
   html[data-manager-compact-dock="mobile"][data-manager-office-calendar-v1="active"] manager-next-action .site-footer {
     padding: 0 0 env(safe-area-inset-bottom) !important;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav {
     padding: 0 4px 1px !important;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav .nav-tab {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-tab {
     min-height: 46px !important;
     padding: 3px 1px !important;
     gap: 2px;
   }
-  html[data-manager-compact-dock="mobile"] manager-next-action .main-nav .nav-icon {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-icon {
     width: 18px;
     height: 18px;
   }
@@ -583,5 +583,43 @@ html[data-manager-office-calendar-v1="active"] manager-next-action #nextActionSt
   html.hgfm-universe-v2[data-manager-compact-dock="mobile"] .fmuv-actions > button,
   html.hgfm-universe-v2[data-manager-compact-dock="mobile"] .fmuv-quick-action {
     min-height: 44px;
+  }
+}
+
+
+/* Integrated header replaces the historical bottom dock. Keep the compact
+   screen rules and 44px controls, but remove the empty footer navigation row. */
+@media (max-width: 760px) {
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav {
+    border-top: 1px solid rgba(255,255,255,.09) !important;
+    background: transparent !important;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 !important;
+  }
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav-inner {
+    grid-template-columns: repeat(var(--manager-nav-count, 5), minmax(0, 1fr)) !important;
+    min-width: 0;
+  }
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader .main-nav .nav-tab {
+    min-height: 46px !important;
+    min-width: 0;
+    border-radius: 0;
+  }
+  html[data-manager-compact-dock="mobile"] #clubIdentityHeader #headerClubName {
+    font-size: 1.15rem !important;
+    letter-spacing: -.02em !important;
+  }
+  html[data-manager-compact-dock="mobile"] manager-next-action #nextActionStrip .next-action-primary {
+    min-height: 44px !important;
+    max-height: none;
+  }
+  html[data-manager-compact-dock="mobile"] manager-next-action #nextActionStrip[hidden] {
+    display: none !important;
+  }
+}
+@media (max-width: 430px) {
+  html.hgfm-universe-v2[data-manager-compact-dock="mobile"] #clubIdentityHeader #headerClubName {
+    font-size: .95rem !important;
   }
 }
