@@ -693,6 +693,34 @@ check("løfteoppfølging lager ingen ny formell dom",promiseNote?.choices.length
 check("løfteoppfølging gjentas ikke",promiseNotes(integrateInboxThreads(promiseAfter,promiseCtx(6,["draw","win","loss","draw","win","draw"]))).length===1);
 check("ny sesong arver ikke gammel resultatforpliktelse",promiseNotes(integrateInboxThreads(promised,promiseCtx(5,["draw","win","loss","draw","win"],35,"new-season"))).length===0);
 
+
+// === 23. Optional player conversations and follow-up ===
+const playerTalkContext=(n,started,minutes)=>{const ctx=selectionMatch("talk-"+n,{started},minutes);return {...ctx,season:1,week:n,mailEconomy:true,matchdayResult:{...ctx.matchdayResult,leagueSeasonKey:"talk-season",leagueRound:n,week:n}};};
+let talk=createInboxState();
+for(let n=1;n<=6;n++)talk=integrateInboxThreads(talk,playerTalkContext(n,true,90));
+for(let n=7;n<=12;n++)talk=integrateInboxThreads(talk,playerTalkContext(n,false,0));
+const talkMail=selectEvents(talk).find(t=>t.eventKind==="unused_regular");
+check("spilletidssamtalen gir tre frivillige svar",talkMail?.choices.length===3);
+check("spillersamtalen lover ingen kampminutter eller effekter",talkMail?.choices.every(c=>Object.keys(c.effects).length===0));
+const talkAnswer=applyInboxChoice(talk,talkMail.id,"review_minutes",playerTalkContext(12,false,0));
+check("managerens avklaring registreres uten spilleffekt",talkAnswer.offPitchEvent===null&&talkAnswer.inboxState.threads.find(t=>t.id===talkMail.id)?.resolvedChoiceId==="review_minutes");
+check("samme avklaring kan ikke velges på nytt",applyInboxChoice(talkAnswer.inboxState,talkMail.id,"explain_competition",{}).choice===null);
+const talkReturn=integrateInboxThreads(normalizeInboxState(JSON.parse(JSON.stringify(talkAnswer.inboxState))),playerTalkContext(13,false,35));
+const returnMail=selectEvents(talkReturn).find(t=>t.eventKind==="playing_return");
+check("senere spilletid viser faktisk tidligere avklaring",returnMail?.body.join(" ").includes("Vi vurderer spilletiden på nytt"));
+check("oppfølging bruker samme spillersamtale",returnMail?.conversationId===talkMail.conversationId&&returnMail?.playerId===talkMail.playerId);
+const unansweredReturn=integrateInboxThreads(talk,playerTalkContext(13,false,35));
+check("gammel ubesvart spilletidsavklaring arkiveres ved retur",unansweredReturn.threads.find(t=>t.id===talkMail.id)?.status==="archived");
+check("ingen oppdiktet avklaring ved ubesvart samtale",!selectEvents(unansweredReturn).find(t=>t.eventKind==="playing_return")?.body.join(" ").includes("Din tidligere avklaring"));
+const roleTalk=selectEvents(roleChanged).find(t=>t.eventKind==="role_changed");
+check("rolleendring har tre egne avklaringer",roleTalk?.choices.length===3);
+let resolvedRole=applyInboxChoice(roleChanged,roleTalk.id,"review_role_fit",{}).inboxState;
+for(let n=5;n<=7;n++)resolvedRole=integrateInboxThreads(resolvedRole,roleContext(n,"new","Ny rolle"));
+check("rolleoppfølging husker managerens faglige valg",selectEvents(resolvedRole).find(t=>t.eventKind==="role_continuity")?.body.join(" ").includes("Vurder rollefortrolighet og samhandling"));
+check("utdatert rolleavklaring arkiveres etter bekreftet rolle",roleMemory.threads.find(t=>t.id===roleTalk.id)?.status==="archived");
+const crossSeasonTalk=integrateInboxThreads(talkAnswer.inboxState,{...playerTalkContext(13,false,35),season:2});
+check("gammelt sesongvalg presenteres ikke som ny avklaring",!selectEvents(crossSeasonTalk).find(t=>t.eventKind==="playing_return")?.body.join(" ").includes("Din tidligere avklaring"));
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
