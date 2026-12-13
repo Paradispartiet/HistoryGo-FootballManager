@@ -1,3 +1,4 @@
+import { getGroupDynamics, groupReport } from "../src/football-group-dynamics.js";
 import { observeRelationHistory, normalizeRelationHistory, getPlayerRelations, getRelationContext } from "../src/football-player-relations.js";
 import { getPlayerMotivation, observeMotivationHistory, normalizeMotivationHistory } from "../src/football-player-motivation.js";
 import { promiseTrustAdjustment } from "../src/football-player-promises.js";
@@ -585,6 +586,34 @@ check("spillersamtalen omtaler dokumentert samspill",Boolean(relationExpected)&&
 check("ingen relasjonsordlyd uten lagret grunnlag",!getPlayerDialogue({...relationMail,relationContext:null})?.opening.includes("Det kan være nyttig å vurdere samspillet"));
 check("egen identitet kan ikke brukes som lagkamerat",!getPlayerDialogue({...relationMail,relationContext:{playerId:"p1",name:"Spiller A",sharedStarts:5}})?.opening.includes("Det kan være nyttig å vurdere samspillet"));
 check("lagring bevarer relasjonskontekst",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(relationInbox))).threads.find(t=>t.id===relationMail?.id)?.relationContext)===JSON.stringify(relationExpected));
+
+// FM 7.4: team-level reports describe observed continuity, never imagined cliques.
+const groupEleven=Array.from({length:11},(_,i)=>"group-"+i);
+const groupMatch=(w,ids=groupEleven)=>relationMatch("group-"+w,ids);
+let groupRows=[];
+for(let w=1;w<=3;w++)groupRows=observeRelationHistory(groupRows,groupMatch(w),relationDate(w));
+const groupStable=getGroupDynamics(groupRows,relationDate(3));
+check("tre komplette startellevere gir laggrunnlag",groupStable?.observations===3);
+check("stabil startellever har 55 erfarne spillerpar",groupStable?.familiarPairs===55&&groupStable?.band==="stable");
+check("stabil startellever har elleve etablerte spillere",groupStable?.established===11&&groupStable?.newToLineup===0);
+const groupChanged=observeRelationHistory(groupRows,groupMatch(4,[...groupEleven.slice(0,5),...Array.from({length:6},(_,i)=>"other-"+i)]),relationDate(4));
+const groupMixed=getGroupDynamics(groupChanged,relationDate(4));
+check("seks endrede spillere registreres uten å anta klubbnykommere",groupMixed?.newToLineup===6&&groupMixed?.established===5);
+check("fem gjenværende spillere har ti felles etablerte par",groupMixed?.familiarPairs===10&&groupMixed?.band==="changing");
+check("rapporten skiller laguttak fra vennskap og konflikt",groupReport(groupMixed).some(s=>s.includes("ikke vennskap, konflikt")));
+check("to komplette startellevere gir ikke gruppediagnose",getGroupDynamics(groupRows.slice(0,2),relationDate(3))===null);
+check("annen sesong gir ikke falsk kontinuitet",getGroupDynamics(groupRows,{season:2,week:1,day:7})===null);
+check("fremtidige kamper påvirker ikke rapport",getGroupDynamics(groupRows,relationDate(2))===null);
+let groupInbox=createInboxState();
+for(let w=1;w<=3;w++)groupInbox=integrateInboxThreads(groupInbox,{season:1,week:w,phase:"review",matchdayResult:groupMatch(w)});
+check("laguttak alene utløser ingen ekstra garderobemelding",!groupInbox.threads.some(t=>t.type==="squad"));
+const groupMood=normalizeOffPitchState({team:{morale:30,cohesion:34},squad:{roleFrustration:64}});
+const groupReportInbox=integrateInboxThreads(groupInbox,{season:1,week:4,phase:"review",offPitchState:groupMood});
+const groupMail=groupReportInbox.threads.find(t=>t.type==="squad");
+check("eksisterende garderobemelding får dokumentert lagkontekst",groupMail?.sourceSignals.includes("observed-lineup-continuity"));
+check("garderobemelding bevarer ordinære svarvalg",JSON.stringify(groupMail?.choices)===JSON.stringify(squadThreads.find(t=>t.type==="squad")?.choices));
+check("garderobemelding uten kamphistorikk beholder standardtekst",!integrateInboxThreads(createInboxState(),{season:1,week:4,phase:"review",offPitchState:groupMood}).threads.find(t=>t.type==="squad")?.sourceSignals.includes("observed-lineup-continuity"));
+check("lagret garderobemelding beholder rapporten",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(groupReportInbox))).threads.find(t=>t.id===groupMail?.id)?.body)===JSON.stringify(groupMail?.body));
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
