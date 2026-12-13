@@ -287,7 +287,7 @@ function createDecisionFollowup(state, context, fresh) {
   const {season,week}=context;
   // One optional follow-up in a quiet review week; regular notices take precedence.
   if(fresh.length||state.threads.some(t=>t.eventKind==="decision_followup"&&t.deliveredSeason===season&&t.deliveredWeek===week))return null;
-  const candidates=state.threads.filter(t=>t.decisionMemory?.season===season&&t.resolvedChoiceId)
+  const candidates=state.threads.filter(t=>t.decisionMemory?.season===season&&t.resolvedChoiceId&&!t.boardPromise)
     .sort((a,b)=>b.decisionMemory.week-a.decisionMemory.week);
   const families=new Set();
   for(const t of candidates){
@@ -315,6 +315,45 @@ function createDecisionFollowup(state, context, fresh) {
       linkedAction:t.linkedAction});
   }
   return null;
+}
+
+function normalizePlanObservation(v) {
+  if(!isObject(v)||!isNonEmptyString(v.seasonKey)||!Number.isSafeInteger(v.round)||v.round<1||
+    !isNonEmptyString(v.from)||!isNonEmptyString(v.to)||!["positive","negative"].includes(v.tone))return null;
+  return {seasonKey:v.seasonKey,round:v.round,from:v.from,to:v.to,tone:v.tone};
+}
+function normalizeBoardPromise(v){
+  if(!isObject(v)||!isNonEmptyString(v.seasonKey)||!Number.isSafeInteger(v.round)||v.round<0)return null;
+  return {seasonKey:v.seasonKey,round:v.round};
+}
+function captureBoardPromise(thread,choice,context){
+  const season=context?.boardSeason;
+  if(thread.type!=="board"||choice.id!=="promise_reaction"||!isNonEmptyString(season?.key)||
+    season.status!=="active"||!Number.isSafeInteger(season?.row?.played)||season.row.played<0||
+    !Array.isArray(season.results)||season.results.length!==season.row.played)return null;
+  return normalizeBoardPromise({seasonKey:season.key,round:season.row.played});
+}
+function createBoardPromiseFollowup(state,context,fresh){
+  if(context?.mailEconomy!==true||context.phase!=="review"||fresh.length||
+    !Number.isSafeInteger(context.season)||!Number.isSafeInteger(context.week))return null;
+  const season=context.boardSeason, round=season?.row?.played;
+  if(season?.status!=="active"||!Number.isSafeInteger(round)||!Array.isArray(season.results)||
+    season.results.length!==round||!season.results.every(r=>["win","draw","loss"].includes(r)))return null;
+  if(state.threads.some(t=>["decision_followup","board_promise_followup"].includes(t.eventKind)&&t.deliveredSeason===context.season&&t.deliveredWeek===context.week))return null;
+  if(state.threads.some(t=>t.type==="board"&&t.choices.length&&["unread","read"].includes(t.status)))return null;
+  const t=state.threads.filter(t=>t.boardPromise?.seasonKey===season.key&&t.resolvedChoiceId==="promise_reaction")
+    .sort((a,b)=>b.boardPromise.round-a.boardPromise.round)[0];
+  if(!t||round-t.boardPromise.round<4||round-t.boardPromise.round>8)return null;
+  const id="inbox:promise-followup:"+encodeURIComponent(t.id);
+  if(state.threads.some(t=>t.id===id))return null;
+  const results=season.results.slice(t.boardPromise.round,round);
+  const wins=results.filter(r=>r==="win").length,draws=results.filter(r=>r==="draw").length,losses=results.filter(r=>r==="loss").length;
+  const line=wins+" seire, "+draws+" uavgjorte og "+losses+" tap på "+results.length+" kamper";
+  return makeThread({id,conversationId:t.conversationId||t.id,eventKind:"board_promise_followup",type:"board",sender:"Styret",priority:"low",
+    title:"Styrets oppfølging av din lovede reaksjon",summary:line+".",
+    body:["Til manageren. Du lovet tidligere en rask sportslig reaksjon.","Etter den registrerte avklaringen har laget oppnådd "+line+".",
+      "Dette er de registrerte resultatene, ikke en ny formell advarsel eller dom over managerstillingen. Det var ikke avtalt et bestemt poengkrav."],
+    choices:[],tags:["Oppfølging","Sesongstatus"],sourceSignals:["board_promise_followup"],linkedAction:t.linkedAction});
 }
 
 // Normaliser én tråd til fast skjema. Tåler delvis/korrupt input.
@@ -345,6 +384,8 @@ function normalizeThread(thread) {
     effectsPreview: strArray(t.effectsPreview),
     hiddenContextNote: isNonEmptyString(t.hiddenContextNote) ? t.hiddenContextNote : null,
     decisionMemory: normalizeDecisionMemory(t.decisionMemory),
+    planObservation: normalizePlanObservation(t.planObservation),
+    boardPromise: normalizeBoardPromise(t.boardPromise),
     resolvedChoiceId: isNonEmptyString(t.resolvedChoiceId) ? t.resolvedChoiceId : null
   };
 }
@@ -1103,7 +1144,10 @@ function normalizeSelectionMailObservations(value) {
       minutesMailSent: row.minutesMailSent === true,
       lastMinutesMailMatch: Number.isSafeInteger(row.lastMinutesMailMatch) && row.lastMinutesMailMatch > 0 ? row.lastMinutesMailMatch : 0,
       lastRoleId: str(row.lastRoleId),
-      lastRoleName: str(row.lastRoleName)
+      lastRoleName: str(row.lastRoleName),
+      roleStreak: Math.max(0,Math.floor(num(row.roleStreak))),
+      roleEpisodeId: str(row.roleEpisodeId),
+      roleEpisodeSeason: str(row.roleEpisodeSeason)
     }];
   });
 }
@@ -1141,13 +1185,19 @@ function observeSelectionMail(state, context) {
     const prev = prior.get(id);
     const eligible = p.available === true;
     const minutes = byPlayer.get(id) || 0;
-    const row = { playerId: id, startStreak: 0, unusedStreak: 0, previouslyRegular: false, minutesMailSent: false, lastMinutesMailMatch: prev?.lastMinutesMailMatch || 0, lastRoleId: "", lastRoleName: "" };
+    const row = { playerId: id, startStreak: 0, unusedStreak: 0, previouslyRegular: false, minutesMailSent: false, lastMinutesMailMatch: prev?.lastMinutesMailMatch || 0, lastRoleId: "", lastRoleName: "",roleStreak:0,roleEpisodeId:"",roleEpisodeSeason:"" };
     const role = str(p.roleId), roleName = str(p.roleName);
     if (eligible && p.started && minutes > 0) {
       row.startStreak = (prev?.startStreak || 0) + 1;
       row.previouslyRegular = row.startStreak >= REGULAR_STARTS_FOR_MINUTES_MAIL;
       row.lastRoleId = role;
       row.lastRoleName = roleName;
+      if(role && roleName){
+        row.roleStreak=role===prev?.lastRoleId?(prev.roleStreak||1)+1:1;
+        if(role===prev?.lastRoleId && prev.roleEpisodeSeason===str(match.leagueSeasonKey)){
+          row.roleEpisodeId=prev.roleEpisodeId||"";row.roleEpisodeSeason=prev.roleEpisodeSeason||"";
+        }
+      }
     } else if (eligible && !p.started) {
       row.previouslyRegular = prev?.previouslyRegular === true;
       row.unusedStreak = minutes === 0 ? (prev?.unusedStreak || 0) + 1 : 0;
@@ -1156,14 +1206,16 @@ function observeSelectionMail(state, context) {
     observations.push(row);
     function send(kind, subject, summary, body, type = "assistant", priority = "medium") {
       const key = "inbox:selection:" + encodeURIComponent(id);
+      const mailId=key + ":" + encodeURIComponent(matchId) + ":" + kind;
       fresh.push(makeThread({
-        id: key + ":" + encodeURIComponent(matchId) + ":" + kind,
-        playerId: id, conversationId: key + ":" + (["unused_regular", "playing_return"].includes(kind) ? "minutes" : kind === "role_changed" ? "roles" : "performance"),
+        id: mailId,
+        playerId: id, conversationId: key + ":" + (["unused_regular", "playing_return"].includes(kind) ? "minutes" : ["role_changed","role_continuity"].includes(kind) ? "roles" : "performance"),
         eventKind: kind, type, priority, title: subject, summary, body,
         sender: "Assistenttrener",
         tags: ["Kampoppfølging"], sourceSignals: ["matchday", kind],
         linkedAction: { kind: "match_plan", id: null, label: "Vurder oppstilling og kampanalyse" }
       }));
+      return mailId;
     }
     const currentMatchNumber = done.length + 1;
     if (eligible && row.previouslyRegular && row.unusedStreak === UNUSED_MATCHES_FOR_MINUTES_MAIL &&
@@ -1182,10 +1234,17 @@ function observeSelectionMail(state, context) {
          "Jeg anbefaler at vi vurderer videre bruk ut fra kampanalysen og spillerens tilstand."], "assistant", "low");
     }
     if (eligible && p.started && minutes > 0 && prev?.startStreak >= 2 && role && roleName && prev.lastRoleId && prev.lastRoleName && role !== prev.lastRoleId) {
-      send("role_changed", name + " – ny rolle i kamp", "Registrert rolleendring fra " + prev.lastRoleName + " til " + roleName + ".",
+      const episodeId=send("role_changed", name + " – ny rolle i kamp", "Registrert rolleendring fra " + prev.lastRoleName + " til " + roleName + ".",
         ["Hei. Mot " + opponent + " startet " + name + " i rollen " + roleName + ", etter å ha startet i " + prev.lastRoleName + " i forrige registrerte kamp.",
          "Det er en reell endring i arbeidsoppgavene. Vi bør vurdere hvordan den nye rollen fungerer sammen med spillerne rundt.",
          "Se kampanalysen før vi velger om rollen skal beholdes. Vi har ikke grunnlag for å anta at spilleren er misfornøyd."]);
+      if(context?.mailEconomy===true && isNonEmptyString(match.leagueSeasonKey)){row.roleEpisodeId=episodeId;row.roleEpisodeSeason=match.leagueSeasonKey;}
+    } else if(context?.mailEconomy===true && row.roleStreak===4 && row.roleEpisodeId && row.roleEpisodeSeason===match.leagueSeasonKey && state.threads.some(t=>t.id===row.roleEpisodeId)){
+      send("role_continuity",name+" – oppfølging av den nye rollen","Fire registrerte starter på rad i "+roleName+".",
+        ["Hei. Vi meldte tidligere om rolleendringen til "+name+". Spilleren har nå startet fire registrerte kamper på rad i "+roleName+".",
+         "Det gir et bedre grunnlag for å vurdere samhandling enn den første kampen alene. Vi vet ikke fra dette om spilleren foretrekker rollen eller har utviklet ferdighetene sine.",
+         "Vurder kampanalysene og den registrerte rollefortroligheten før du tar neste valg."],"assistant","low");
+      row.roleEpisodeId="";row.roleEpisodeSeason="";
     }
     if (minutes <= 0) continue;
     const scored = goals.filter(g => g?.scorerId === id).length;
@@ -1566,12 +1625,12 @@ function observeTacticalMail(state, context) {
   if (readOffPitch(context).mediaPressure >= 64) return { snapshot: next, fresh };
   const opponent = match.opponentName;
   const prefix = "inbox:tactical:" + encodeURIComponent(key) + ":";
-  function send(kind, title, summary, body) {
+  function send(kind, title, summary, body, planObservation=null) {
     if (next.sentKinds.includes(kind)) return false;
     next.sentKinds = [...next.sentKinds, kind];
     next.lastMailRound = round;
     fresh.push(makeThread({ id: prefix + kind, conversationId: prefix + "analysis", eventKind: kind,
-      type: "assistant", sender: "Assistenttrener", priority: "low", title, summary, body,
+      type: "assistant", sender: "Assistenttrener", priority: "low", title, summary, body,planObservation,
       tags: ["Kampanalyse"], sourceSignals: ["completed_match", kind],
       linkedAction: { kind: "match_plan", id: null, label: "Se kampanalyse" } }));
     return true;
@@ -1592,16 +1651,28 @@ function observeTacticalMail(state, context) {
     ["Hei. Kampanalysens taktiske profil har pekt ut " + dimensions[metric] + " som det svakeste området i " + next.weakStreak + " registrerte kamper med samme formasjon.",
      "Det er en modellvurdering, ikke dokumentasjon på at dette området forårsaket tap eller bestemte enkelthendelser.",
      "Jeg anbefaler å sammenholde profilen med kampforløpet før du velger et eventuelt treningsfokus."])) return { snapshot: next, fresh };
+  const planEvidence=change=>({seasonKey:key,round,from:change.fromPlanName,to:change.toPlanName,tone:change.tone});
+  const repeatChange=[strongChange,weakChange].filter(Boolean).find(c=>state.threads.some(t=>{
+    const old=t.planObservation;return old?.seasonKey===key&&round-old.round>=5&&old.from===c.fromPlanName&&old.to===c.toPlanName;
+  }));
+  if(context?.mailEconomy===true && repeatChange){
+    const previousPlan=state.threads.filter(t=>t.planObservation?.seasonKey===key&&t.planObservation.from===repeatChange.fromPlanName&&t.planObservation.to===repeatChange.toPlanName&&round-t.planObservation.round>=5).sort((a,b)=>b.planObservation.round-a.planObservation.round)[0];
+    const same=previousPlan.planObservation.tone===repeatChange.tone;
+    if(send("plan-followup","Oppfølging av tidligere kampgrep",same?"Samme planovergang fikk igjen tilsvarende modellvurdering.":"Samme planovergang fikk en annen modellvurdering.",
+      ["Hei. Du har igjen endret kampplanen fra "+repeatChange.fromPlanName+" til "+repeatChange.toPlanName+".",
+       "Den registrerte vurderingen i kamp "+previousPlan.planObservation.round+" var "+(previousPlan.planObservation.tone==="positive"?"positiv":"negativ")+". Nå er vurderingen "+(repeatChange.tone==="positive"?"positiv":"negativ")+".",
+       "Sammenlign kampbildene før du trekker en konklusjon. Et grep er ikke automatisk riktig i alle situasjoner."],planEvidence(repeatChange)))return {snapshot:next,fresh};
+  }
   if (strongChange && send("plan-improved", "Planendringen mot " + opponent,
     "Kampmotoren vurderte den nye planen som klart bedre tilpasset.",
     ["Hei. Mot " + opponent + " endret du kampplanen fra " + strongChange.fromPlanName + " til " + strongChange.toPlanName + ".",
      "Den registrerte modellvurderingen er positiv: den nye planen passet situasjonen bedre. Det betyr ikke nødvendigvis at planendringen alene avgjorde resultatet.",
-     "Jeg anbefaler at vi tar vare på begrunnelsen for grepet til lignende kampsituasjoner."])) return { snapshot: next, fresh };
+     "Jeg anbefaler at vi tar vare på begrunnelsen for grepet til lignende kampsituasjoner."],planEvidence(strongChange))) return { snapshot: next, fresh };
   if (weakChange && send("plan-weakened", "Vurdering av omleggingen mot " + opponent,
     "Kampmotoren vurderte den nye planen som klart dårligere tilpasset.",
     ["Hei. Mot " + opponent + " la du om fra " + weakChange.fromPlanName + " til " + weakChange.toPlanName + ".",
      "Kampmotorens vurdering av tilpasningen var negativ. Det er verdt å se på situasjonen da du byttet, fremfor å trekke en generell konklusjon om systemet.",
-     "Se kampanalysen før du bestemmer om grepet bør brukes igjen."])) return { snapshot: next, fresh };
+     "Se kampanalysen før du bestemmer om grepet bør brukes igjen."],planEvidence(weakChange))) return { snapshot: next, fresh };
   if (xgKnown && scoreKnown && gf < ga && xg.for - xg.against >= 1.5 && send("shot-quality-loss", "Resultatet og sjansekvaliteten spriker",
     "Tap til tross for klart høyere registrert skudd-xG.",
     ["Hei. Vi tapte mot " + opponent + ", men summen av de registrerte skuddenes forventede mål var klart høyere for oss.",
@@ -1798,7 +1869,7 @@ export function integrateInboxThreads(inboxState, context) {
   fresh.push(...publicMail.map(stamp));
   // Velg én ekstra rapport per runde fra styre, presse og analyse.
   if (!boardMail.length && !publicMail.length) fresh.push(...tacticalMail.fresh.map(stamp));
-  const followup=createDecisionFollowup(state,context,fresh);
+  const followup=createBoardPromiseFollowup(state,context,fresh)||createDecisionFollowup(state,context,fresh);
   if(followup)fresh.push(stamp(followup));
   return {
     ...state,
@@ -1844,7 +1915,7 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
     : null;
 
   const threads = state.threads.map((t) =>
-    t.id === thread.id ? { ...t, status: "resolved", resolvedChoiceId: choice.id, decisionMemory:captureDecisionMemory(thread,context) } : t
+    t.id === thread.id ? { ...t, status: "resolved", resolvedChoiceId: choice.id, decisionMemory:captureDecisionMemory(thread,context), boardPromise:captureBoardPromise(thread,choice,context) } : t
   );
 
   const readThreadIds = uniqueStrings([...state.readThreadIds, thread.id]);

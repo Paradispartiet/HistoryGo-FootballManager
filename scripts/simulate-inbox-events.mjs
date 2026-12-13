@@ -647,6 +647,52 @@ check("gjentatt evaluering gir ingen ny oppfølging",followups(integrateInboxThr
 check("oppfølging overlever lagring",followups(normalizeInboxState(JSON.parse(JSON.stringify(followed)))).length===1);
 check("ingen oppfølging fra en udatert eldre beslutning",followups(integrateInboxThreads(applyInboxChoice(memoryStart,original.id,original.choices[0].id,{}).inboxState,memoryContext(4,35,30,20))).length===0);
 
+
+// === 22. Career correspondence: player role, tactical comparison, board promises ===
+const roleContext=(n,roleId,roleName,started=true)=>({...selectionMatch("role-memory-"+n,{roleId,roleName,started},started?90:0),mailEconomy:true,season:1,week:n,
+  matchdayResult:{...selectionMatch("role-memory-"+n,{roleId,roleName,started},started?90:0).matchdayResult,leagueSeasonKey:"role-season",leagueRound:n,week:n}});
+let roleMemory=createInboxState();
+for(let n=1;n<=3;n++)roleMemory=integrateInboxThreads(roleMemory,roleContext(n,"old","Gammel rolle"));
+roleMemory=integrateInboxThreads(roleMemory,roleContext(4,"new","Ny rolle"));
+check("rollebytte etablerer et konkret minne",roleMemory.selectionMailObservations.find(p=>p.playerId==="p1")?.roleEpisodeId?.length>0);
+const roleChanged=roleMemory;
+for(let n=5;n<=6;n++)roleMemory=integrateInboxThreads(roleMemory,roleContext(n,"new","Ny rolle"));
+check("tre starter gir ennå ikke ny rollemail",!selectEvents(roleMemory).some(t=>t.eventKind==="role_continuity"));
+roleMemory=integrateInboxThreads(normalizeInboxState(JSON.parse(JSON.stringify(roleMemory))),roleContext(7,"new","Ny rolle"));
+const roleNote=selectEvents(roleMemory).find(t=>t.eventKind==="role_continuity");
+check("fire starter i ny rolle gir oppfølging",Boolean(roleNote));
+check("rolleoppfølging bruker eksisterende samtale",roleNote?.conversationId===selectEvents(roleMemory).find(t=>t.eventKind==="role_changed")?.conversationId);
+check("rolleoppfølging gir ikke kunstig misnøye eller effekt",roleNote?.choices.length===0&&roleNote?.body.join(" ").includes("Vi vet ikke"));
+check("samme kamp gir ikke dobbelt rollemelding",selectEvents(integrateInboxThreads(roleMemory,roleContext(7,"new","Ny rolle"))).length===selectEvents(roleMemory).length);
+let interrupted=integrateInboxThreads(roleChanged,roleContext(5,"new","Ny rolle",false));
+for(let n=6;n<=10;n++)interrupted=integrateInboxThreads(interrupted,roleContext(n,"new","Ny rolle"));
+check("avbrutt startrekke gir ikke gammel rolleoppfølging",!selectEvents(interrupted).some(t=>t.eventKind==="role_continuity"));
+const memoryTac=(round,change)=>({...tacticalContext(round,{planChanges:[change]}),mailEconomy:true,season:1});
+const rememberedPlan=integrateInboxThreads(createInboxState(),memoryTac(1,betterPlan));
+check("planbrev lagrer dokumentert overgang",tacticalEvents(rememberedPlan)[0]?.planObservation?.to==="Plan B");
+check("planoppfølging respekterer fem kampers sperre",!tacticalEvents(integrateInboxThreads(rememberedPlan,memoryTac(5,worsePlan))).some(t=>t.eventKind==="plan-followup"));
+const planContrast=integrateInboxThreads(normalizeInboxState(JSON.parse(JSON.stringify(rememberedPlan))),memoryTac(6,worsePlan));
+const planNote=tacticalEvents(planContrast).find(t=>t.eventKind==="plan-followup");
+check("samme planovergang kan sammenlignes etter fem kamper",planNote?.summary.includes("annen modellvurdering"));
+check("planoppfølging er råd uten valg",planNote?.choices.length===0);
+check("planoppfølging beholder samtalen",planNote?.conversationId===tacticalEvents(rememberedPlan)[0]?.conversationId);
+check("en annen planovergang er ikke samme historiske grep",!tacticalEvents(integrateInboxThreads(rememberedPlan,memoryTac(6,{...worsePlan,toPlanName:"Plan C"}))).some(t=>t.eventKind==="plan-followup"));
+const promiseCtx=(round,results,pressure=35,key="promise-season")=>({season:1,week:round+1,phase:"review",mailEconomy:true,
+  offPitchState:normalizeOffPitchState({team:{boardPressure:pressure}}),
+  boardSeason:{key,status:"active",row:{played:round,position:6,points:results.filter(r=>r==="win").length*3+results.filter(r=>r==="draw").length},target:{targetPosition:6},clubCount:16,totalMatches:30,results}});
+const promiseStart=integrateInboxThreads(createInboxState(),promiseCtx(1,["draw"],75));
+const promiseThread=promiseStart.threads.find(t=>t.type==="board"&&t.choices.some(c=>c.id==="promise_reaction"));
+const promised=applyInboxChoice(promiseStart,promiseThread.id,"promise_reaction",promiseCtx(1,["draw"],75)).inboxState;
+const promiseNotes=s=>s.threads.filter(t=>t.eventKind==="board_promise_followup");
+check("styreløfte lagrer faktisk kampnummer",promised.threads.find(t=>t.id===promiseThread.id)?.boardPromise?.round===1);
+check("ingen løfteoppfølging før fire kamper",promiseNotes(integrateInboxThreads(promised,promiseCtx(4,["draw","win","loss","draw"]))).length===0);
+const promiseAfter=integrateInboxThreads(normalizeInboxState(JSON.parse(JSON.stringify(promised))),promiseCtx(5,["draw","win","loss","draw","win"]));
+const promiseNote=promiseNotes(promiseAfter)[0];
+check("løfteoppfølging teller bare kamper etter løftet",promiseNote?.summary.includes("2 seire, 1 uavgjorte og 1 tap på 4 kamper"));
+check("løfteoppfølging lager ingen ny formell dom",promiseNote?.choices.length===0&&promiseNote?.body.join(" ").includes("ikke en ny formell advarsel"));
+check("løfteoppfølging gjentas ikke",promiseNotes(integrateInboxThreads(promiseAfter,promiseCtx(6,["draw","win","loss","draw","win","draw"]))).length===1);
+check("ny sesong arver ikke gammel resultatforpliktelse",promiseNotes(integrateInboxThreads(promised,promiseCtx(5,["draw","win","loss","draw","win"],35,"new-season"))).length===0);
+
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {

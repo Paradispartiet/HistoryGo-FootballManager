@@ -16033,7 +16033,7 @@ function mapInboxEventToCommunication(thread) {
     reply: selected
       ? { title: `Valgt: ${selected.label}`, body: (selected.resultText || []).join(" ") }
       : null,
-    trigger: { kind: thread.eventKind === "decision_followup" ? "decision_followup" : "inbox_event", threadId: thread.id, type: thread.type },
+    trigger: { kind: ["decision_followup","board_promise_followup","role_continuity","plan-followup"].includes(thread.eventKind) ? "decision_followup" : "inbox_event", threadId: thread.id, type: thread.type },
     source
   };
 }
@@ -16721,7 +16721,7 @@ function chooseInboxEventChoice(threadId, choiceId) {
     return;
   }
   const result = applyInboxChoice(getInboxState(), threadId, choiceId, isLeagueModeActive()?{
-    season:Number(state.leagueSeason?.seasonNumber)||1,week:Number(state.clubWeekState?.week)||1,offPitchState:getOffPitchState()
+    season:Number(state.leagueSeason?.seasonNumber)||1,week:Number(state.clubWeekState?.week)||1,offPitchState:getOffPitchState(),boardSeason:getBoardSeasonMailContext()
   }:{});
   state.teamMerits.inbox = result.inboxState;
   if (result.offPitchEvent) {
