@@ -1995,7 +1995,22 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const tied38=resolveLooseBallRace(exact38,fullXi36,{pos:id=>id==="d2"?{x:33,y:52.5}:snapshot38.pos(id)},state38,ball38,{x:0,y:0},10);
       assert.equal(tied38.terminal.control,"loose");
       assert.equal(tied38.result,"contested_recovery");
-      console.log("V38 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      console.log("V39 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      const {allocateLocalOrganization:allocate39}=await import("../src/football-matchday-local-organization.js");
+      const actors39=fullCfg36.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+      actors39.find(p=>p.id==="bh4").at={x:34,y:52.5};
+      actors39.find(p=>p.id==="bh5").at={x:33.5,y:52.5};
+      const shape39=allocate39(fullCfg36,actors39,"bh4",null);
+      assert.ok(shape39.relocated.includes("bh5"));
+      const moved39=shape39.targets.find(p=>p.id==="bh5");
+      assert.deepEqual(moved39.from,{x:33.5,y:52.5});
+      assert.ok(Math.hypot(moved39.target.x-34,moved39.target.y-52.5)>=shape39.spacing-1e-8);
+      assert.deepEqual(shape39.targets.find(p=>p.id==="bh4").target,{x:34,y:52.5});
+      assert.equal(new Set(shape39.targets.map(p=>p.id)).size,22);
+      assert.equal(allocate39({...fullCfg36,fullMatchPolicy:undefined},actors39,"bh4",null),null);
+      assert.notEqual(audit37.blocker,"invalid_reactive_state");
+      assert.ok(audit37.result.actions.some(a=>a.geometry?.basis==="simulated_stationary_ball_protection"));
+      assert.ok(audit37.result.actions.some(a=>a.movement?.organization?.relocated?.length));
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
