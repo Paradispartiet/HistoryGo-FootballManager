@@ -21,6 +21,8 @@ import {
   freshnessFor,
   injuredPlayerIds,
   injuryChanceFor,
+  trainingInjuryChanceFor,
+  applyTrainingInjuries,
   applyIndividualTrainingEffects,
   applySummerBreak,
   isInjured,
@@ -446,6 +448,36 @@ console.log("\n12. Overbelastning og gradvis retur v2");
   check("sommerpause nullstiller returperioden", applySummerBreak([recovered])[0].returnWeeks === 0);
   check("manager får råd også ved moderat returbelastning", playersNeedingRest([{...recovered,load:40}]).length === 1);
   check("eldre lagring uten returfelt beholder grunnrisiko", injuryChanceFor({...normal,returnWeeks:undefined}) === injuryChanceFor(normal));
+}
+console.log("\n13. Treningsskader før kamp");
+{
+  const tired = {...createCondition("a"), load:100};
+  const fresh = {...createCondition("b"), load:30};
+  const rested = {...tired, playerId:"c"};
+  const outside = {...tired, playerId:"d"};
+  const already = {...tired, playerId:"e", injury:{weeksOut:4, reason:"Tidligere skade"}};
+  const input = [tired,fresh,rested,outside,already];
+  const params = {week:5, playerIds:["a","b","c","e"], restedIds:["c"], intensity:1.6, rng:()=>0};
+  const after = applyTrainingInjuries(input,params);
+  check("hard trening kan skade en overbelastet spiller", conditionFor(after,"a").injury?.kind === "training-overload");
+  check("skadefravær før kampen", injuredPlayerIds(after).has("a"));
+  check("uthvilt spiller skades ikke av treningsbelastning", !isInjured(conditionFor(after,"b")));
+  check("individuell hvile beskytter mot denne treningsskaden", !isInjured(conditionFor(after,"c")));
+  check("spillere utenfor aktiv tropp rammes ikke", !isInjured(conditionFor(after,"d")));
+  check("eksisterende skade forlenges ikke automatisk", conditionFor(after,"e").injury.weeksOut === 4);
+  check("ingen skade ved normal eller lett treningsuke", trainingInjuryChanceFor(tired,1.15) === 0);
+  check("hardere trening gir høyere risiko", trainingInjuryChanceFor(tired,1.6) > trainingInjuryChanceFor(tired,1.3));
+  check("treningsrisiko er begrenset", trainingInjuryChanceFor(tired,1.6) <= 0.012);
+  check("nylig skadet spiller har lavere belastningsgrense", trainingInjuryChanceFor({...tired,load:65,returnWeeks:2},1.6) > trainingInjuryChanceFor({...tired,load:65},1.6));
+  const noHit = applyTrainingInjuries([tired], {...params,rng:()=>0.99});
+  const repeated = applyTrainingInjuries(noHit,params);
+  check("ingen ny trekking ved gjentatt uke", !isInjured(conditionFor(repeated,"a")));
+  check("ny uke kan gi ny treningsskade", isInjured(conditionFor(applyTrainingInjuries(repeated,{...params,week:6}),"a")));
+  check("trening legger ikke på belastning dobbelt", conditionFor(after,"a").load === tired.load);
+  check("inndata er uendret", !tired.injury && tired.lastTrainingInjuryWeek === undefined);
+  check("sommerferie nullstiller ukemarkør", applySummerBreak(after)[0].lastTrainingInjuryWeek === null);
+  const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  check("treningsskader koblet til fullført trening før kampforberedelse", /previous\.phase === "training" && next\.phase === "match_prep"\) \{\s*applyCompletedTrainingInjuries\(previous\.week\)/.test(app));
 }
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
