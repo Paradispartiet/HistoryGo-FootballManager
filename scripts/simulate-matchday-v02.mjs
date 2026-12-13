@@ -2065,7 +2065,27 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.equal(edge44.boundary.seconds,edge44.after.seconds);
       assert.ok(edge44.contestPoke.clearance.every(p=>p.margin>0));
       assert.ok(audit37.coveredSeconds>1086.6485155777757);
-      console.log("V44 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      console.log("V44+ audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      const snapshot45=[["bh5",0.7238720058923434,104.46665317375144],["bh4",45.626535795393075,72.25636318732975],["bh0",24.523320723932866,17.391408054184712],["d1",31.100226317900873,98.60620496252946],["d2",34.610330668475,100.14217396069846],["d3",0.18838272579180648,69.80315181373997],["bh1",13.495304002418985,77.16272534045608],["bh2",19.074645055869176,77.17958887902861],["bh3",43.80958728262211,68.69016398470116],["bh6",32.13927212136561,83.70380852188076],["bh7",6.744320460080998,104.45574752105722],["bh8",45.95513555808279,77.1213784279077],["bh9",64.03712045297621,75.08272989991552],["bh10",67.75990772058874,79.00621221561258],["d4",0.2499120836675267,100.3708414842161],["d5",4.360907215324613,100.11562054127978],["d6",10.708283390537142,102.39627283119414],["d7",35.377824634416115,64.05857176935966],["d8",0.24366826972419056,91.7486177933376],["d9",17.275386859400513,103.08752195659045],["d10",22.373570341975103,101.73455089289936],["d11",60.78731253291623,100.21544536433447]];
+      const actors45=snapshot45.map(([id,x,y])=>({...fullCfg36.players.find(p=>p.id===id),at:{x,y}}));
+      const shape45=allocate39(fullCfg36,actors45,"d2",null);
+      assert.equal(shape45.targets.length,22);
+      assert.equal(shape45.targets.find(p=>p.id==="d1").slot,"keeper_reorganization");
+      assert.equal(allocate39({...fullCfg36,fullMatchPolicy:undefined},actors45,"d2",null),null);
+      const keeper45=audit37.result.actions.find(a=>a.movement?.targets?.some(p=>p.slot==="keeper_reorganization"));
+      assert.ok(keeper45);
+      const row45=keeper45.movement.targets.find(p=>p.slot==="keeper_reorganization");
+      const carrier45=keeper45.movement.targets.find(p=>p.slot==="ball");
+      const goal45=row45.side==="for"?0:fullCfg36.length;
+      assert.equal(row45.duty,"keeper");
+      assert.ok(Math.abs(row45.target.x-fullCfg36.width/2)<=20.16);
+      assert.ok(Math.abs(row45.target.y-goal45)<=16.5);
+      assert.ok(Math.abs(row45.target.y-goal45)<=Math.abs(carrier45.target.y-goal45));
+      assert.ok(Math.hypot(row45.target.x-row45.from.x,row45.target.y-row45.from.y)<=fullCfg36.organization.spacing*1.5+1e-8);
+      assert.ok(keeper45.movement.targets.every((p,i,rows)=>rows.every((q,j)=>i===j||p.side!==q.side||
+        Math.hypot(p.target.x-q.target.x,p.target.y-q.target.y)>=fullCfg36.organization.spacing-1e-8)));
+      assert.ok(audit37.coveredSeconds>1121.7977994448274);
+      console.log("V45 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
