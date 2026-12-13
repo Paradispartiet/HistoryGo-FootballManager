@@ -92,6 +92,19 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    unique.sort((a,b)=>score(a)-score(b)||a.x-b.x||a.y-b.y);
    if(unique.length){reserve(p,unique[0],duty,slot);return true;}
    if(free(p,p.at)){reserve(p,p.at,duty,"unallocated_hold");unallocated.push(p.id);return true;}
+   // V42: a screen's original narrow grid can be exhausted near the
+   // touchline or by preceding reservations. Expand only the failed
+   // screen's search, not the spacing rule or actual coordinates.
+   if(reorganization&&duty==="screen"){
+     const nearby=[spacing,spacing*2,spacing*3].flatMap(r=>Array.from({length:24},(_,i)=>
+       point(p.at.x+r*Math.cos(i*Math.PI/12),p.at.y+r*Math.sin(i*Math.PI/12))))
+       .filter(q=>dist(q,p.at)<=spacing*3+1e-8&&free(p,q));
+     // Prefer goal-side movement, then minimal displacement. The
+     // selected target is still reached through the shared capacity path.
+     nearby.sort((a,b)=>Math.max(0,dir*(p.at.y-a.y))-Math.max(0,dir*(p.at.y-b.y))||
+       score(a)-score(b)||a.x-b.x||a.y-b.y);
+     if(nearby.length){reserve(p,nearby[0],duty,"screen_reorganization");relocated.push(p.id);return true;}
+   }
    return false;
  }
  const offsets=[-2,-1,1,2].map(k=>k*spacing);

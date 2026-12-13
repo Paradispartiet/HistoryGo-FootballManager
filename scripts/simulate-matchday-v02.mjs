@@ -2008,7 +2008,10 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.deepEqual(shape39.targets.find(p=>p.id==="bh4").target,{x:34,y:52.5});
       assert.equal(new Set(shape39.targets.map(p=>p.id)).size,22);
       assert.equal(allocate39({...fullCfg36,fullMatchPolicy:undefined},actors39,"bh4",null),null);
-      assert.notEqual(audit37.blocker,"invalid_reactive_state");
+      // V39 fixed the specific replan at the first recovery. Later
+      // distinct formation conflicts must not invalidate that regression.
+      assert.ok(audit37.coveredSeconds>70.68312453535347);
+      assert.ok(audit37.result.actions.some(a=>a.before.seconds>=70.68312453535347&&a.kind==="carry"));
       assert.ok(audit37.result.actions.some(a=>a.geometry?.basis==="simulated_stationary_ball_protection"));
       assert.ok(audit37.result.actions.some(a=>a.movement?.organization?.relocated?.length));
       // V40: an actual contested touch moves the ball but does not award
@@ -2029,6 +2032,18 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(Math.abs(adaptive41.geometry.releaseSeconds-adaptive41.before.seconds-.1)<1e-8);
       assert.ok(adaptive41.geometry.releaseSeconds<adaptive41.pressureSeconds);
       assert.ok(audit37.result.actions.some(a=>a.movement?.organization?.pressSupport));
+      // V42: bounded screen relocation after the original candidate
+      // grid is exhausted. Do not relax separation or teleport actors.
+      const reorganized42=audit37.result.actions.find(a=>a.movement?.targets?.some(p=>p.slot==="screen_reorganization"));
+      assert.ok(reorganized42);
+      assert.ok(audit37.coveredSeconds>236.83054945371515);
+      const rows42=reorganized42.movement.targets;
+      assert.equal(new Set(rows42.map(p=>p.id)).size,22);
+      assert.ok(rows42.every((p,i)=>rows42.every((q,j)=>i===j||p.side!==q.side||
+        Math.hypot(p.target.x-q.target.x,p.target.y-q.target.y)>=fullCfg36.organization.spacing-1e-8)));
+      assert.ok(rows42.filter(p=>p.slot==="screen_reorganization").every(p=>
+        Math.hypot(p.from.x-p.target.x,p.from.y-p.target.y)<=fullCfg36.organization.spacing*3+1e-8));
+      console.log("V42 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
