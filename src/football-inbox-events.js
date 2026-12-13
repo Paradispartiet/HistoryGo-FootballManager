@@ -25,6 +25,7 @@ import { getPlayerTrust } from "./football-player-trust.js";
 import { normalizeMotivationHistory, observeMotivationHistory, getPlayerMotivation } from "./football-player-motivation.js";
 import { normalizeRelationHistory, observeRelationHistory, normalizeRelationContext, getRelationContext } from "./football-player-relations.js";
 import { getGroupDynamics, groupReport } from "./football-group-dynamics.js";
+import { getLeadershipContext, leadershipReport } from "./football-leadership-context.js";
 
 const VERSION = "historygo-football-manager.inbox.v1";
 
@@ -1845,7 +1846,8 @@ export function integrateInboxThreads(inboxState, context) {
     if (!known.has(id)) {
       const report=withDecisionFollowup(stamp({ ...candidate, id }),state);
       const group=report.type==="squad"&&report.id.startsWith("inbox:squad:mood:")?getGroupDynamics(relationHistory,promiseDate):null;
-      fresh.push(group?{...report,body:[...report.body,...groupReport(group)],sourceSignals:uniqueStrings([...report.sourceSignals,"observed-lineup-continuity"])}:report);
+      const leadership=group?leadershipReport(getLeadershipContext(relationHistory,promiseDate,context?.captainId)):[];
+      fresh.push(group?{...report,body:[...report.body,...groupReport(group),...leadership],sourceSignals:uniqueStrings([...report.sourceSignals,"observed-lineup-continuity",...(leadership.length?["observed-leadership-context"]:[])])}:report);
     }
   }
 

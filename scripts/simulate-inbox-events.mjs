@@ -1,3 +1,4 @@
+import { getLeadershipContext, leadershipReport } from "../src/football-leadership-context.js";
 import { getGroupDynamics, groupReport } from "../src/football-group-dynamics.js";
 import { observeRelationHistory, normalizeRelationHistory, getPlayerRelations, getRelationContext } from "../src/football-player-relations.js";
 import { getPlayerMotivation, observeMotivationHistory, normalizeMotivationHistory } from "../src/football-player-motivation.js";
@@ -614,6 +615,25 @@ check("eksisterende garderobemelding får dokumentert lagkontekst",groupMail?.so
 check("garderobemelding bevarer ordinære svarvalg",JSON.stringify(groupMail?.choices)===JSON.stringify(squadThreads.find(t=>t.type==="squad")?.choices));
 check("garderobemelding uten kamphistorikk beholder standardtekst",!integrateInboxThreads(createInboxState(),{season:1,week:4,phase:"review",offPitchState:groupMood}).threads.find(t=>t.type==="squad")?.sourceSignals.includes("observed-lineup-continuity"));
 check("lagret garderobemelding beholder rapporten",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(groupReportInbox))).threads.find(t=>t.id===groupMail?.id)?.body)===JSON.stringify(groupMail?.body));
+
+// FM 7.4.1: distinguish explicit captain identity from experienced contacts.
+const leaderContext=getLeadershipContext(groupRows,relationDate(3));
+check("uten kapteins-ID tillegges ingen spiller kapteinsrolle",leaderContext?.captain===null);
+check("tre erfarne samtalepartnere foreslås",leaderContext?.candidates.length===3&&leaderContext.candidates.every(p=>p.starts===3));
+const recordedCaptain=getLeadershipContext(groupRows,relationDate(3),groupEleven[0]);
+check("eksplisitt kapteins-ID knyttes til faktisk spiller",recordedCaptain?.captain?.playerId===groupEleven[0]);
+check("kaptein gjentas ikke som alternativ samtalepartner",!recordedCaptain?.candidates.some(p=>p.playerId===groupEleven[0]));
+check("ukjent kaptein får ingen oppdiktet identitet",getLeadershipContext(groupRows,relationDate(3),"unknown")?.captain===null);
+check("utilstrekkelig historikk gir ingen kontaktforslag",getLeadershipContext(groupRows.slice(0,2),relationDate(3))===null);
+check("annen sesong gir ingen kontaktforslag",getLeadershipContext(groupRows,{season:2,week:1,day:7})===null);
+check("endret startellever gir ikke forslag om spillere uten gjentatt erfaring",getLeadershipContext(groupChanged,relationDate(4))?.candidates.every(p=>p.starts>=3));
+check("kontaktforslag hevder ikke sosial autoritet",leadershipReport(leaderContext).some(s=>s.includes("ikke dokumentasjon på sosial autoritet")));
+check("eksisterende garderobemelding inneholder kontaktforslag",groupMail?.sourceSignals.includes("observed-leadership-context"));
+check("kapteinsnavn vises bare når eksplisitt identitet er gitt",!groupMail?.body.some(s=>s.startsWith("Registrert kaptein")));
+const captainInbox=integrateInboxThreads(groupInbox,{season:1,week:4,phase:"review",offPitchState:groupMood,captainId:groupEleven[0]});
+check("registrert kaptein kan vises i garderobemelding",captainInbox.threads.find(t=>t.type==="squad")?.body.some(s=>s.startsWith("Registrert kaptein")));
+check("kapteinsgrunnlag skaper ikke ekstra melding",captainInbox.threads.length===groupReportInbox.threads.length);
+check("lagret melding beholder kapteinskontekst",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(captainInbox))).threads)===JSON.stringify(captainInbox.threads));
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
