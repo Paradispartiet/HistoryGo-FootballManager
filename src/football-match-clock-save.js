@@ -38,6 +38,7 @@ export function validateFineClockSave(session) {
   if(score.for!==session.score.for||score.against!==session.score.against)return false;
   const logScore={for:0,against:0};
   const shotXg=schedule.map(()=>({for:0,against:0}));
+  const localLogs=schedule.map(()=>[]);
   let last=0;
   for(const entry of session.minuteLog){
     const minute=entry?.minute;
@@ -45,11 +46,38 @@ export function validateFineClockSave(session) {
     last=minute;
     if(entry.type==="goal"||entry.type==="chance"){
       if(!["for","against"].includes(entry.side)||minute<1||!Number.isFinite(entry.quality)||entry.quality<0||entry.quality>1)return false;
-      shotXg[Math.floor((minute-1)/5)][entry.side]+=entry.quality;
+      const segment=Math.floor((minute-1)/5);
+      shotXg[segment][entry.side]+=entry.quality;
+      if(entry.localShotOrdinal!==undefined)localLogs[segment].push(entry);
       if(entry.type==="goal")logScore[entry.side]++;
     }
     if(entry.scoreAfter.for!==logScore.for||entry.scoreAfter.against!==logScore.against)return false;
   }
   if(logScore.for!==score.for||logScore.against!==score.against)return false;
-  return session.timeline.every((p,i)=>["for","against"].every(k=>Math.abs(p.sampledShotXg[k]-shotXg[i][k])<1e-9));
+  return session.timeline.every((p,i)=>{
+    if(!["for","against"].every(k=>Math.abs(p.sampledShotXg[k]-shotXg[i][k])<1e-9))return false;
+    const ep=p.tacticalPhase?.evidence?.localBallEpisode,rows=localLogs[i];
+    if(ep?.policyVersion!==10)return rows.length===0;
+    if(!specialist||!Array.isArray(ep.shots)||ep.shots.length>4||rows.length!==ep.shots.length||
+      !Array.isArray(ep.actions)||ep.actions.filter(a=>a.kind==="finish").length!==rows.length)return false;
+    const source=p.tacticalPhase?.evidence?.penaltyShot||p.tacticalPhase?.evidence?.duelShot;
+    const total={for:0,against:0};
+    if(source){if(!["for","against"].includes(source.side)||!Number.isFinite(source.quality))return false;
+      total[source.side]+=source.quality;}
+    let prior=ep.initial?.seconds,draws=0;
+    if(!Number.isFinite(prior))return false;
+    const actions=ep.actions.filter(a=>a.kind==="finish");
+    for(let j=0;j<rows.length;j++){
+      const f=ep.shots[j],q=f?.evidence?.duelShot,row=rows[j],a=actions[j],release=f?.evidence?.geometry?.releaseSeconds,finish=f?.resolvedSeconds;
+      if(!q||!["for","against"].includes(q.side)||!Number.isFinite(q.quality)||q.quality<0||q.quality>1||
+        f.localShotOrdinal!==j+1||a.localShotOrdinal!==j+1||row.localShotOrdinal!==j+1||row.duelShot!==true||
+        row.minute!==p.range.to||!Number.isFinite(release)||!Number.isFinite(finish)||release<=prior||finish<release||
+        finish>ep.terminal?.seconds||row.localShotSeconds!==release||row.localResolvedSeconds!==finish||
+        row.side!==q.side||row.quality!==q.quality||(row.type==="goal")!==q.scored||
+        a.before?.control!==q.side||a.after?.seconds!==finish||a.result!==q.outcome||
+        ![0,1].includes(f.evidence.randomDraws))return false;
+      prior=finish;total[q.side]+=q.quality;draws+=f.evidence.randomDraws;
+    }
+    return draws===ep.randomDraws&&["for","against"].every(k=>Math.abs(total[k]-p.dedicatedShotXg[k])<1e-9);
+  });
 }

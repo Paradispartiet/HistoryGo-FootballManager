@@ -117,6 +117,40 @@ function reviewPlanChoice(item,session) {
 }
 
 // Resultater knyttes til ferdigspilte perioder. De teller aldri som klikk.
+// Følg vendingen separat fra de to periodene som evaluerer kampplanen.
+function reviewWingSwitch(timeline,response,end) {
+  const lost=timeline[response]?.tacticalPhase;
+  const cover=lost?.evidence?.leagueFlankCover;
+  const first=timeline[response+1]?.tacticalPhase?.evidence?.wingSwitch;
+  if (!first || response+1>=end || lost?.status!=="turnover") return null;
+  const incomplete={status:"insufficient_evidence"};
+  const target=lost.evidence.support?.[2];
+  if (!cover || !target || target.playerId!==cover?.targetId || lost.evidence.laneCover!=="wide" ||
+      !["LW","RW"].includes(target.position) || response+2>=end) return incomplete;
+  const attempts=timeline.slice(response+1,response+3).map(p=>p.tacticalPhase);
+  const stable=(p,i)=>{
+    const e=p?.evidence,w=e?.wingSwitch;
+    return p?.planId==="wide_fast_433" && p.route==="switch_play" && w?.attempt===i+1 &&
+      w.fromSegment===response && w.fromId===target.playerId && w.toId===first.toId &&
+      valid(w.toId) && w.toId!==target.playerId && e.coordination==="collective" &&
+      e.laneCover===(i===2?"wide":"central") && Number.isFinite(e.pressIntensity) &&
+      e.pressIntensity===lost.evidence.pressIntensity && Array.isArray(e.support) && e.support.length===3 &&
+      e.support[2]?.position===(target.position==="LW"?"RW":"LW") && e.support[2].playerId===w.toId &&
+      e.support.every((a,j)=>{
+        const ref=(j===2?attempts[0].evidence:lost.evidence).support[j];
+        return valid(a?.playerId) && valid(a.roleId) && ref?.playerId===a.playerId && ref.roleId===a.roleId;
+      }) && ["breakthrough","turnover"].includes(p.status);
+  };
+  if (!attempts.every(stable)) return incomplete;
+  const wins=attempts.filter(p=>p.status==="breakthrough").length;
+  const reply=response+3<end?timeline[response+3]?.tacticalPhase:null;
+  const tracking=reply?.evidence?.wingSwitch;
+  const followed=wins===2 && stable(reply,2) && valid(tracking.markerId) &&
+    tracking.markerId!==cover.markerId && tracking.coverId===cover.coverId &&
+    tracking.observedSegments?.[0]===response+1 && tracking.observedSegments?.[1]===response+2;
+  return {status:"observed",wins,...(followed?{reply:reply.status}:{})};
+}
+
 export function reviewLeaguePlans(register,session) {
   const r=normalizeChoiceRegister(register);
   const {timeline,id,planChanges}=session;
@@ -160,7 +194,9 @@ export function reviewLeaguePlans(register,session) {
       p.tacticalPhase?.planId===change.toPlanId && (choice?
       p.tacticalPhase.evidence?.leagueFlankCover?.basis==="simulated_flank_marking":
       p.tacticalPhase?.evidence?.leagueDirectResponse?.basis==="simulated_league_direct_route_anticipation"));
-    reports.push({matchId:id,opponent:session.opponent?.id,formation:session.formationSnapshot?.id,
+    const wing=change.toPlanId==="wide_fast_433" && response>=0 && comparable
+      ?reviewWingSwitch(timeline,response,end):null;
+    reports.push({...(wing?{wing}:{}),matchId:id,opponent:session.opponent?.id,formation:session.formationSnapshot?.id,
       action:change.toPlanId,reason:trigger.explanation,expected:trigger.expected||"Spille forbi sentralt press.",
       start,status,observed:pair.map(p=>p?.status||"unknown"),response:response>=0?response:null});
   }
@@ -178,7 +214,10 @@ export function describePlanEvidence(register) {
   const observed=last.status==="insufficient_evidence"?"For få sammenlignbare perioder.":
     "Gjennombrudd i "+last.observed.filter(v=>v==="breakthrough").length+" av to perioder.";
   const response=last.response===null?"":last.action==="wide_fast_433"?" Motstanderen dekket kanten i periode "+(last.response+1)+".":" Motstanderen dekket direkte oppspill i periode "+(last.response+1)+".";
-  return action+" mot "+last.opponent+". "+last.reason+" Mål: "+last.expected+" "+observed+response+
+  const wing=!last.wing?"":last.wing.status!=="observed"?" For få sammenlignbare vendinger.":
+    " Motsatt ving fikk "+last.wing.wins+" gjennombrudd på to forsøk."+
+    (last.wing.reply?" Motsatt back fulgte etter. "+(last.wing.reply==="turnover"?"Balltap.":"Nytt gjennombrudd."):"");
+  return action+" mot "+last.opponent+". "+last.reason+" Mål: "+last.expected+" "+observed+response+wing+
     " Samme motstander og formasjon: "+count("improvement_observed")+" med to gjennombrudd, "+
     count("mixed_observed")+" med ett og "+count("no_improvement_observed")+" med to balltap. Utfallene viser ikke årsak.";
 }
