@@ -1,3 +1,4 @@
+import {validContestContinuation,resolveContestedAccess} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
 import {continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
@@ -232,7 +233,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.duelPolicy!==undefined&&!validLocalDuel(config))||
     (config.transitionPolicy!==undefined&&!validTransitionPolicy(config))||
     (config.capacityPolicy!==undefined&&!validateLocalCapacity(config))||
-    (config.restartPolicy!==undefined&&!validGoalRestart(config)))return null;
+    (config.restartPolicy!==undefined&&!validGoalRestart(config))||
+    (config.contestPolicy!==undefined&&!validContestContinuation(config)))return null;
   const resumable=config.continuationPolicy==="resumable_live_play_v1";
   const key=resumable?continuityKey(config,xi,initial,end,context):null;
   if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
@@ -309,7 +311,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         if(!race){stop="unresolved_keeper_rebound";break;}
         state=race.terminal;
         actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,source:response?"keeper_parry":"shot_block"});
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),source:response?"keeper_parry":"shot_block"});
         if(state.control==="loose"){stop=race.result;break;}
         space=race.space;
       }
@@ -342,7 +344,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         if(!race){stop="unresolved_carry_contact";break;}
         state=race.terminal;
         actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,source:duel?"defensive_duel":"carry_challenge"});
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),source:duel?"defensive_duel":"carry_challenge"});
         if(state.control==="loose"){stop=race.result;break;}
         space=race.space;
       }
@@ -383,7 +385,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       if(!race){stop="unresolved_ball_contact";break;}
       state=race.terminal;
       actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-        ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null});
+        ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{})});
       if(state.control==="loose"){stop=race.result;break;}
       space=race.space;
     }
@@ -491,7 +493,10 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   const raceSpace=createLocalSpace({...config,basis:"authored_local_trajectories",players:paths},xi,start,finish);
   if(!raceSpace)return null;
   const controlled=!contest&&distance(raceSpace.pos(winner.id,finish),ballPosition)<=config.receiveRadius+1e-8;
-  return {result:controlled?"controlled_recovery":"contested_recovery",
+  const race={result:controlled?"controlled_recovery":"contested_recovery",
     terminal:{control:controlled?winner.side:"loose",playerId:controlled?winner.id:null,seconds:finish},
     ballPosition,candidates,contestId:contest?.id??null,space:raceSpace};
+  const resumed=resolveContestedAccess(config,xi,race,end);
+  return resumed?{...race,result:"controlled_after_contest",terminal:resumed.terminal,space:resumed.space,
+    contestResolution:resumed.evidence}:race;
 }

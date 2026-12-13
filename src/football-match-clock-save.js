@@ -57,13 +57,13 @@ export function validateFineClockSave(session) {
   return session.timeline.every((p,i)=>{
     if(!["for","against"].every(k=>Math.abs(p.sampledShotXg[k]-shotXg[i][k])<1e-9))return false;
     const ep=p.tacticalPhase?.evidence?.localBallEpisode,rows=localLogs[i];
-    if(![10,11,12,13,14,15,16].includes(ep?.policyVersion))return rows.length===0;
+    if(![10,11,12,13,14,15,16,17].includes(ep?.policyVersion))return rows.length===0;
     if(!specialist||!Array.isArray(ep.shots)||ep.shots.length>4||rows.length!==ep.shots.length||
       !Array.isArray(ep.actions)||ep.actions.filter(a=>a.kind==="finish").length!==rows.length)return false;
     if(ep.policyVersion>=15&&(!ep.continuity||ep.continuity.checkpoint!==null||
       !Number.isInteger(ep.continuity.steps)||ep.continuity.steps<1||ep.continuity.steps>120||
       ep.continuity.coveredSeconds!==ep.terminal.seconds-ep.initial.seconds))return false;
-    if(ep.policyVersion===16){
+    if(ep.policyVersion>=16){
       const used=new Set();
       for(const a of ep.actions.filter(a=>a.kind==="restart")){
         const f=ep.shots[a.sourceShotOrdinal-1],z=a.geometry;
@@ -76,6 +76,22 @@ export function validateFineClockSave(session) {
         const idx=ep.actions.indexOf(a);
         if(ep.actions[idx-1]?.kind!=="finish"||ep.actions[idx-1].localShotOrdinal!==a.sourceShotOrdinal)return false;
         used.add(a.sourceShotOrdinal);
+      }
+    }
+    if(ep.policyVersion===17){
+      for(const a of ep.actions){
+        if(a.result!=="controlled_after_contest"){if(a.contestResolution)return false;continue;}
+        const z=a.contestResolution;
+        if(a.kind!=="loose_ball"||a.before?.control!=="loose"||!a.contestId||
+          z?.basis!=="nominal_stationary_contested_ground_access"||z.randomDraws!==0||
+          !Number.isFinite(z.startSeconds)||z.startSeconds<a.before.seconds||z.endSeconds!==a.after.seconds||
+          z.endSeconds<=z.startSeconds||z.endSeconds-z.startSeconds>1+1e-8||
+          z.winnerId!==a.after.playerId||z.winnerSide!==a.after.control||
+          !["for","against"].includes(z.winnerSide)||!Array.isArray(z.candidates)||!Array.isArray(z.positions)||
+          z.candidates.length!==z.positions.length||new Set(z.candidates.map(q=>q.id)).size!==z.candidates.length||
+          !z.candidates.some(q=>q.id===z.winnerId&&q.side===z.winnerSide&&q.eligible&&
+            Math.abs(q.centerSeconds+z.settleSeconds-(z.endSeconds-z.startSeconds))<1e-8)||
+          z.candidates.some(q=>q.id!==z.winnerId&&!(q.accessSeconds>z.endSeconds-z.startSeconds)))return false;
       }
     }
     const source=p.tacticalPhase?.evidence?.penaltyShot||p.tacticalPhase?.evidence?.duelShot;
