@@ -1,3 +1,4 @@
+import { getPlayerTrust } from "../src/football-player-trust.js";
 import { getSimulatedPersonality, personalityDialogue } from "../src/football-player-personality.js";
 // scripts/simulate-inbox-events.mjs
 //
@@ -467,6 +468,31 @@ check("samme replikk etter lagring",JSON.stringify(getPlayerDialogue(recordedPla
 check("personlighet gir ikke svar før managerens valg",openingDialogue.response===null);
 check("personlighet endrer ikke spilleffekt",recordedPlan.offPitchEvent===null&&returnAnswer.offPitchEvent===null);
 check("personlighetstall eksponeres ikke i dialogen",!Object.hasOwn(openingDialogue,"traits")&&openingDialogue.simulated===true);
+
+// FM 7.0: a completed communication cycle, never a promised starting place.
+const trustDate={season:1,week:7,day:1};
+const trustHistory=returnAnswer.inboxState.threads;
+const trustProfile=getPlayerTrust(trustHistory,"p1",trustDate);
+check("tillit begynner nøytralt",getPlayerTrust(datedBench.threads,"p1",trustDate).score===50);
+check("ett managersvar alene øker ikke tilliten",getPlayerTrust(reloadedPlan.threads,"p1",trustDate).score===50);
+check("faktisk retur alene øker ikke tilliten",getPlayerTrust(planReturn.threads,"p1",trustDate).score===50);
+check("fullført datert oppfølgingsdialog øker simulert tillit",trustProfile.score===55&&trustProfile.completed===1&&trustProfile.band==="developing");
+check("samme dag kan ikke regnes som tidligere",getPlayerTrust(trustHistory,"p1",{season:1,week:6,day:7}).score===50);
+check("annen spiller arver ikke tilliten",getPlayerTrust(trustHistory,"p2",trustDate).score===50);
+check("annen sesong arver ikke denne sesongens tillit",getPlayerTrust(trustHistory,"p1",{...trustDate,season:2}).score===50);
+check("lagring bevarer tillitsgrunnlag",JSON.stringify(getPlayerTrust(normalizeInboxState(JSON.parse(JSON.stringify(returnAnswer.inboxState))).threads,"p1",trustDate))===JSON.stringify(trustProfile));
+check("samme oppfølgingsgrunnlag kan ikke telles to ganger",getPlayerTrust([...trustHistory,{...trustHistory.find(t=>t.id===planFollow.id),id:planFollow.id+":copy"}],"p1",trustDate).completed===1);
+check("manglende referanse gir ikke tillit",getPlayerTrust(trustHistory.map(t=>t.id===planFollow.id?{...t,sourceSignals:[]}:t),"p1",trustDate).score===50);
+check("udatert oppfølging gir ikke tillit",getPlayerTrust(trustHistory.map(t=>t.id===planFollow.id?{...t,resolvedAt:null}:t),"p1",trustDate).score===50);
+check("gammel dialog endres ikke etter senere oppfølging",getPlayerDialogue(trustHistory.find(t=>t.id===datedWarning.id)).opening===savedDialogue.opening);
+check("nytt tillitsnivå gir egen simulert ordlyd",getPlayerDialogue({...datedWarning,trustBand:"developing"}).opening.includes("fulgt opp en tidligere samtale"));
+check("tillitsnivå lekker ikke råverdier i dialogen",!Object.hasOwn(getPlayerDialogue({...datedWarning,trustBand:"developing"}),"score"));
+let trustLater=returnAnswer.inboxState;
+for(let n=7;n<=9;n++)trustLater=integrateInboxThreads(trustLater,rolePlanContext("trust-start-"+n,{},90,n));
+trustLater=integrateInboxThreads(trustLater,rolePlanContext("trust-role-change",{roleId:"new-role",roleName:"Ny rolle"},90,10));
+const trustLaterMail=selectEvents(trustLater).find(t=>t.id.includes("trust-role-change")&&t.eventKind==="role_changed");
+check("senere faktisk rolleendring får lagret tillitsnivå",trustLaterMail?.trustBand==="developing");
+check("senere samtale bevarer nivå ved reload",normalizeInboxState(JSON.parse(JSON.stringify(trustLater))).threads.find(t=>t.id===trustLaterMail?.id)?.trustBand==="developing");
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
