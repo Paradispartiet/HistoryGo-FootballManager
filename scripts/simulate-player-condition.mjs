@@ -23,6 +23,7 @@ import {
   injuryChanceFor,
   injuryHistorySummary,
   injuryHistoryRiskFactor,
+  workloadReaction,
   trainingInjuryChanceFor,
   applyTrainingInjuries,
   liveLoadAdvice,
@@ -559,6 +560,40 @@ console.log("\n16. Individual simulated injury history");
   const newest=rollInjuries([many],{played:fullMatch(["hist"]),rng:()=>0.02})[0];
   check("ledger bounded while cumulative count survives",injuryHistorySummary(newest).total===31&&injuryHistorySummary(newest).recent.length===24);
   check("history survives JSON serialization",JSON.stringify(injuryHistorySummary(JSON.parse(JSON.stringify(relapse))))===JSON.stringify(injuryHistorySummary(relapse)));
+}
+console.log("\n17. Workload trust and player reactions");
+{
+  const tired={...createCondition("a"),load:85};
+  const healthy={...createCondition("b"),load:10};
+  const before=JSON.stringify([tired,healthy]);
+  const play=(c,minutes)=>applyMatchToConditions(c,{played:fullMatch(["a"],minutes),activePlayerIds:["a","b"],rng:()=>0.99});
+  const first=play([tired,healthy],90);
+  check("ignoring a known high load reduces trust",workloadReaction(first[0]).trust===69);
+  check("overload decisions are recorded",workloadReaction(first[0]).overloadDecisions===1);
+  check("rested team mate is not arbitrarily rewarded",workloadReaction(first[1]).trust===75);
+  check("reaction does not mutate prior conditions",JSON.stringify([tired,healthy])===before);
+  let repeated=first;
+  for(let i=0;i<3;i++)repeated=play(repeated,90);
+  check("repeated overload triggers request for rest",workloadReaction(repeated[0]).requestsRest);
+  const rotated=play(repeated,20);
+  check("short appearance restores some trust",workloadReaction(rotated[0]).trust===workloadReaction(repeated[0]).trust+4);
+  const absent=applyMatchToConditions(repeated,{played:fullMatch(["b"]),activePlayerIds:["a","b"],rng:()=>0.99});
+  check("rest through rotation restores some trust",workloadReaction(absent[0]).trust===workloadReaction(repeated[0]).trust+4);
+  const unknown=applyMatchToConditions(repeated,{played:fullMatch(["b"]),activePlayerIds:["b"],rng:()=>0.99});
+  check("inactive players do not receive rotation credit",workloadReaction(unknown[0]).trust===workloadReaction(repeated[0]).trust);
+  check("returning player resents premature full match",workloadReaction(play([{...tired,returnWeeks:2}],90)[0]).trust===66);
+  check("normal use of fresh player leaves trust neutral",workloadReaction(play([{...tired,load:10}],90)[0]).trust===75);
+  const hard=applyTrainingInjuries([tired],{week:8,playerIds:["a"],intensity:1.6,rng:()=>0.99})[0];
+  check("hard training despite high load lowers trust",workloadReaction(hard).trust===70);
+  check("repeated training call cannot duplicate reaction",workloadReaction(applyTrainingInjuries([hard],{week:8,playerIds:["a"],intensity:1.6,rng:()=>0.99})[0]).trust===70);
+  check("individual rest restores trust",workloadReaction(applyTrainingInjuries([tired],{week:8,playerIds:["a"],restedIds:["a"],intensity:1.6,rng:()=>0.99})[0]).trust===79);
+  check("light training helps an overloaded player",workloadReaction(applyTrainingInjuries([tired],{week:8,playerIds:["a"],intensity:0.8,rng:()=>0.99})[0]).trust===78);
+  check("injured player is not treated as choosing to train",workloadReaction(applyTrainingInjuries([{...tired,injury:{weeksOut:3}}],{week:8,playerIds:["a"],intensity:1.6,rng:()=>0.99})[0]).trust===75);
+  check("trust does not change injury probability directly",injuryChanceFor({...tired,workloadTrust:10})===injuryChanceFor({...tired,workloadTrust:100}));
+  check("trust bounded to zero",workloadReaction(play([{...tired,workloadTrust:2}],90)[0]).trust===0);
+  check("trust bounded to 100",workloadReaction(play([{...tired,workloadTrust:99}],20)[0]).trust===100);
+  check("old saves start at neutral trust",workloadReaction({playerId:"old"}).trust===75);
+  check("summer break preserves workload relationship",workloadReaction(applySummerBreak(repeated)[0]).trust===workloadReaction(repeated[0]).trust);
 }
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
