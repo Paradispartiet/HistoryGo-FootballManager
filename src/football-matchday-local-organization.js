@@ -4,7 +4,7 @@
 const finite=Number.isFinite;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function allocateLocalOrganization(config,current,carrierId,presserId,transition=null){
+export function allocateLocalOrganization(config,current,carrierId,presserId,transition=null,adaptation=null){
  const m=config?.organization;
  if(config?.organizationPolicy!=="complementary_targets_v1"||!m||
    !finite(m.spacing)||m.spacing<3||m.spacing>8||
@@ -21,7 +21,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  const defend=current.filter(p=>p.side!==side).sort(order);
  const used={for:[],against:[]},targets=[],unallocated=[];
  const reorganization=config.fullMatchPolicy==="audited_half_prefix_v1";
- const relocated=[];
+ const relocated=[];let pressSupport=null;
  const reserve=(p,target,duty,slot)=>{
    targets.push({id:p.id,side:p.side,duty,from:p.at,target,slot});
    used[p.side].push(target);
@@ -34,7 +34,8 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  // The carrier, keeper and anchored rest defenders are not displaced by
  // a teammate's greedy assignment. A conflicting initial fixed shape is
  // outside this policy's evidence; fail closed instead of inventing space.
- const anchors=attack.filter(p=>p.id===carrierId||p.isKeeper||p.attackDuty==="hold");
+ const supportActor=reorganization&&adaptation?.carrierId===carrierId?attack.filter(p=>p.id!==carrierId&&!p.isKeeper&&p.attackDuty==="hold").sort((a,b)=>dist(a.at,ball)-dist(b.at,ball)||order(a,b))[0]:null;
+ const anchors=attack.filter(p=>p!==supportActor&&(p.id===carrierId||p.isKeeper||p.attackDuty==="hold"));
  if(reorganization)anchors.sort((a,b)=>(a.id===carrierId?0:a.isKeeper?1:2)-(b.id===carrierId?0:b.isKeeper?1:2)||order(a,b));
  for(const p of anchors){
    const duty=p.id===carrierId?"carrier":p.isKeeper?"keeper":"hold";
@@ -51,6 +52,14 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    if(!candidates.length)return null;
    reserve(p,candidates[0],"hold","anchor_reorganization");
    relocated.push(p.id);
+ }
+ if(supportActor){
+   const rival=defend.find(p=>p.id===adaptation.rivalId);
+   const cells=[spacing*1.5,spacing*2].flatMap(r=>Array.from({length:16},(_,i)=>point(ball.x+r*Math.cos(i*Math.PI/8),ball.y+r*Math.sin(i*Math.PI/8))))
+     .filter(q=>free(supportActor,q)&&dist(q,ball)>=spacing&&(!rival||dist(q,rival.at)>dist(q,ball)));
+   cells.sort((a,b)=>dist(supportActor.at,a)-dist(supportActor.at,b)||a.x-b.x||a.y-b.y);
+   if(cells.length){reserve(supportActor,cells[0],"hold","pressure_support");pressSupport={id:supportActor.id,rivalId:adaptation.rivalId,count:adaptation.count};}
+   else if(!fixed(supportActor,"hold","anchor"))return null;
  }
  for(const p of defend.filter(p=>p.isKeeper)){
    if(!fixed(p,"keeper","keeper"))return null;
@@ -114,5 +123,5 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  if(targets.length!==current.length)return null;
  return {basis:"simulated_complementary_local_targets_not_tracking",side,carrierId,
-   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {})};
+   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{})};
 }
