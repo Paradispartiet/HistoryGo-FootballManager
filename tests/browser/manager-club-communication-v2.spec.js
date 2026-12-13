@@ -100,7 +100,7 @@ test("klikket hendelse og åpnet dokument har samme mail-ID", async ({ page }) =
   await expect(event).toContainText("Brann");
   await event.click();
   await expect(page.locator('.manager-club-mail[data-message-id="club-mail:w8:match-review"]')).toBeVisible();
-  await expect(page.locator(".manager-club-mail")).toContainText("2–1");
+  await expect(page.locator("#managerCalendarDrawerBody .manager-club-mail")).toContainText("2–1");
 });
 
 test("to forskjellige mailer åpner forskjellig faktisk innhold", async ({ page }) => {
@@ -108,7 +108,7 @@ test("to forskjellige mailer åpner forskjellig faktisk innhold", async ({ page 
   await selectDay(page, 3);
   await page.locator('[data-event-id="club-mail:w8:medical"]').click();
   await expect(page.locator('.manager-club-mail[data-message-id="club-mail:w8:medical"]')).toContainText("Ada Hegerberg");
-  await expect(page.locator(".manager-club-mail")).toContainText("Bislett førstelagsfysio");
+  await expect(page.locator("#managerCalendarDrawerBody .manager-club-mail")).toContainText("Bislett førstelagsfysio");
   await page.keyboard.press("Escape");
   await page.locator('[data-event-id="club-mail:w8:training-follow-up"]').click();
   await expect(page.locator('.manager-club-mail[data-message-id="club-mail:w8:training-follow-up"]')).toContainText("Restforsvar");
@@ -118,7 +118,7 @@ test("motstanderbriefen bruker lagret plan mot faktisk motstander", async ({ pag
   await openCalendar(page);
   await selectDay(page, 5);
   await page.locator('[data-event-id="club-mail:w8:opponent-plan"]').click();
-  const mail = page.locator(".manager-club-mail");
+  const mail = page.locator("#managerCalendarDrawerBody .manager-club-mail");
   await expect(mail).toContainText("Viking");
   await expect(mail).toContainText("Sikre før balltapet");
   await expect(mail).toContainText("For mange bak ballen");
@@ -129,7 +129,7 @@ test("mailen gjør situasjon til managerspørsmål og presise arbeidslenker", as
   await selectDay(page, 3);
   await page.locator('[data-event-id="club-mail:w8:medical"]').click();
 
-  const mail = page.locator(".manager-club-mail");
+  const mail = page.locator("#managerCalendarDrawerBody .manager-club-mail");
   await expect(mail).toHaveAttribute("data-category", "advice");
   const guidance = mail.locator("details.manager-club-mail-guidance");
   await expect(guidance).not.toHaveAttribute("open", "");
@@ -169,7 +169,7 @@ test("manglende motstanderplan åpner Klubben Analyse direkte", async ({ page })
   await openCalendar(page);
   await selectDay(page, 5);
   await page.locator('[data-event-id="club-mail:w8:opponent-plan"]').click();
-  const mail = page.locator(".manager-club-mail");
+  const mail = page.locator("#managerCalendarDrawerBody .manager-club-mail");
   await expect(mail).toContainText("Analyseplan");
   await expect(mail).toContainText("Mangler");
 

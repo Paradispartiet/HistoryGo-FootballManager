@@ -419,3 +419,13 @@ test("Kalender og innboks bruker samme rapportleser og arkivstatus",async({page}
   await expect(exact).toHaveAttribute("data-archived","true");
   await expect(exact.getByRole("button",{name:"Arkiver",exact:true})).toHaveCount(0);
 });
+
+
+test("Direkte åpning markerer bare den valgte hendelsesmailen som lest",async({page})=>{
+  await openOffice(page);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:"fixture-mail-a",source:{kind:"event"}}})));
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-b"]')).toHaveAttribute("data-read","false");
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:"fixture-mail-b",source:{kind:"event"}}})));
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-b"]')).toHaveAttribute("data-read","true");
+  await expect(page.locator('#inboxQueueList [data-mail-row-id="event:fixture-injury"]')).toHaveAttribute("data-unread","false");
+});

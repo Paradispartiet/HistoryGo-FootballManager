@@ -16131,6 +16131,7 @@ function getClubCommunicationContext() {
 }
 
 function getPersistentClubCommunicationTimeline() {
+  if(isLeagueModeActive()&&state.teamMerits)syncDeliveredInboxMessages(getActiveInboxMessages());
   const context = getClubCommunicationContext();
   const timeline = createClubCommunicationTimeline(context);
   if (!isLeagueModeActive() || !state.teamMerits) return timeline;
@@ -16964,10 +16965,10 @@ function renderLeagueMailbox() {
   if (!list || !reader || !panel) return false;
   const scope = [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason?.managerClubId || ""].join(":");
   if (mailboxView.scope !== scope) mailboxView = { scope, folder:"inbox", query:"", selected:null, mobileReader:false, limit:50 };
-  getPersistentClubCommunicationTimeline();
-  const inbox = getInboxState();
   const activeMessages = getActiveInboxMessages();
   syncDeliveredInboxMessages(activeMessages);
+  getPersistentClubCommunicationTimeline();
+  const inbox = getInboxState();
   const activeIds = new Set(activeMessages.map(m=>m.id));
   const groups = groupInboxMessagesByThread(getAllRuntimeInboxMessages().filter(m=>state.deliveredInboxMessageIds.has(m.id)));
   const staticById = new Map(groups.map(g=>[getThreadGroupId(g),g]));
@@ -16987,6 +16988,13 @@ function renderLeagueMailbox() {
   const targetRow = requested && rows.find(r => r.kind === requested.kind && r.messageIds.includes(requested.id));
   if (targetRow) {
     if (targetRow.kind === "generated" && targetRow.unread && !targetRow.archived) {changeGeneratedMail(requested.id,"read");targetRow.unread=0;}
+    if(targetRow.kind==="event" && messages.get(requested.id)?.status==="unread" && state.teamMerits){
+      state.teamMerits.inbox=markInboxThreadRead(getInboxState(),requested.id);saveTeamMerits();
+      messages.set(requested.id,getInboxState().threads.find(t=>t.id===requested.id));targetRow.unread=Math.max(0,targetRow.unread-1);
+    }
+    if(targetRow.kind==="static" && !getInboxState().archivedStaticMailIds.includes(requested.id) && !state.readInboxMessageIds.has(requested.id)){
+      state.readInboxMessageIds.add(requested.id);saveReadInboxMessageIds();targetRow.unread=Math.max(0,targetRow.unread-1);
+    }
     mailboxView.folder = "all";
     mailboxView.query = "";
     mailboxView.selected = targetRow.id;

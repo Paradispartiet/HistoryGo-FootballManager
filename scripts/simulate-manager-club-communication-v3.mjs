@@ -75,8 +75,6 @@ if (quiet.messages.length ||
 }
 console.log("✓ Hendelsesstyrte scenarioer: 7 kontroller bestått");
 
-checks.forEach(([label, ok]) => console.log(`${ok ? "✓" : "✗"} ${label}`));
-
 // Permanent generated-mail ledger: no regeneration or cross-season collisions.
 const delivered = recordCommunicationHistory([], first, 1);
 check("historikk inneholder bare genererte rapporter", delivered.length === curated.length && delivered.every(m=>m.source.kind==="generated"));
@@ -104,6 +102,7 @@ const sharedCalendar=createClubCommunicationTimeline({week:8,clubWeekState:{phas
 check("felles signaltekst og identitet",sharedNormalized.id===sharedCalendar.id&&JSON.stringify(sharedNormalized.body)===JSON.stringify(sharedCalendar.body));
 check("felles arkiv- og lesestatus",sharedNormalized.archived&&sharedCalendar.archived&&sharedNormalized.isRead&&sharedCalendar.isRead);
 check("statiske arkiv-ID-er overlever lagring",normalizeInboxState(JSON.parse(JSON.stringify({archivedStaticMailIds:["shared-test","shared-test"]}))).archivedStaticMailIds.length===1);
+checks.forEach(([label, ok]) => console.log(`${ok ? "✓" : "✗"} ${label}`));
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) {
   console.error(`\n✗ Klubbkommunikasjon v3 feilet: ${failed.length}/${checks.length}`);
