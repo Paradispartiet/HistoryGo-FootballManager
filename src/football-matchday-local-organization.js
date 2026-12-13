@@ -41,7 +41,22 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    const duty=p.id===carrierId?"carrier":p.isKeeper?"keeper":"hold";
    const slot=p.id===carrierId?"ball":p.isKeeper?"keeper":"anchor";
    if(fixed(p,duty,slot))continue;
-   if(!reorganization||duty!=="hold")return null;
+   if(!reorganization||!["hold","keeper"].includes(duty))return null;
+   // V45: possession can be recovered next to the keeper. Preserve
+   // the carrier's position and allow a short, goal-side keeper target
+   // inside the penalty area. This is an intended movement, not a snap.
+   if(duty==="keeper"){
+     const goalY=p.side==="for"?0:config.length,inward=p.side==="for"?1:-1;
+     const candidates=[spacing/2,spacing,spacing*1.5].flatMap(r=>
+       Array.from({length:24},(_,i)=>point(p.at.x+r*Math.cos(i*Math.PI/12),p.at.y+r*Math.sin(i*Math.PI/12))))
+       .filter(q=>dist(p.at,q)<=spacing*1.5+1e-8&&free(p,q)&&
+         Math.abs(q.x-config.width/2)<=20.16&&Math.abs(q.y-goalY)<=16.5&&
+         inward*(q.y-ball.y)<=0);
+     candidates.sort((a,b)=>dist(a,p.at)-dist(b,p.at)||Math.abs(a.x-config.width/2)-Math.abs(b.x-config.width/2)||a.x-b.x||a.y-b.y);
+     if(!candidates.length)return null;
+     reserve(p,candidates[0],"keeper","keeper_reorganization");
+     relocated.push(p.id);continue;
+   }
    // A hold duty anchors a player's area, not an immutable coordinate.
    // Resolve overlap with a bounded nearby support point. Preserve the
    // actual start position; capacity paths own the subsequent movement.
