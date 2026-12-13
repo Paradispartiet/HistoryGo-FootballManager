@@ -1,3 +1,4 @@
+import {validFoulPolicy,classifyHolding} from "./football-matchday-local-foul.js";
 import {localCapacity,capacityDistance,capacityPath} from "./football-matchday-local-capacity.js";
 // V25: separate proximity pressure from a ball challenge. Both use the
 // shared continuous contact solver. This is a bounded ground-duel policy,
@@ -43,11 +44,16 @@ export function resolveLocalDefensiveDuel(space,config,move,carrier,end){
  for(let i=1;!contact&&i<path.length;i++)contact=space.traceBall(side,path[i-1],path[i],path[i-1].seconds,path[i].seconds,[],m.tackleRadius);
  const position=t=>{const i=path.findIndex(p=>p.seconds>=t);if(i<=0)return i===0?origin:path.at(-1);
    const a=path[i-1],b=path[i];return mix(a,b,clamp((t-a.seconds)/(b.seconds-a.seconds),0,1));};
- const seconds=contact?.seconds??finish,point=position(seconds);
+ let hold=null;
+ if(validFoulPolicy(config)){
+  for(let i=1;!hold&&i<path.length;i++)hold=space.traceBall(side,path[i-1],path[i],path[i-1].seconds,path[i].seconds,[],m.holdReach);
+ }
+ const foul=hold?classifyHolding(config,carrier,hold,contact,position(hold.seconds)):null;
+ const seconds=foul?.seconds??contact?.seconds??finish,point=position(seconds);
  const moved={pos:(id,t)=>id===carrierId?position(t):space.pos(id,t)};
  return {basis:"simulated_pressure_shield_ball_access_not_tracking",challengerId:nearest.id,
    pressureUnitIds:move.contact.unitIds,startSeconds:start,plannedEndSeconds:finish,
    origin,target,point,pressureDistance:d,tackleRadius:m.tackleRadius,ballContact:contact,
-   result:contact?"ball_challenged":"shielded_retained",terminal:{control:contact?"loose":side,
-     playerId:contact?null:carrierId,seconds},space:moved};
+   ...(foul?{foul}:{}),result:foul?"holding_foul":contact?"ball_challenged":"shielded_retained",terminal:{control:foul?"unknown":contact?"loose":side,
+     playerId:foul||contact?null:carrierId,seconds},space:moved};
 }
