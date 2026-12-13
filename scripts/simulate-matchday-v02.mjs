@@ -2021,7 +2021,14 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(poke40.contestPoke.clearance.every(p=>p.margin>0));
       assert.ok(Math.abs(Math.hypot(poke40.contestPoke.target.x-poke40.contestPoke.origin.x,
         poke40.contestPoke.target.y-poke40.contestPoke.origin.y)-1.5)<1e-8);
-      console.log("V40 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      console.log("V41 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      const adaptive41=audit37.result.actions.find(a=>a.pressureAdaptation);
+      assert.ok(adaptive41);
+      assert.equal(adaptive41.kind,"pass");
+      assert.ok(adaptive41.pressureAdaptation.count>=2);
+      assert.ok(Math.abs(adaptive41.geometry.releaseSeconds-adaptive41.before.seconds-.1)<1e-8);
+      assert.ok(adaptive41.geometry.releaseSeconds<adaptive41.pressureSeconds);
+      assert.ok(audit37.result.actions.some(a=>a.movement?.organization?.pressSupport));
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.

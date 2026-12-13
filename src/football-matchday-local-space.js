@@ -73,7 +73,7 @@ export function createLocalSpace(g,xi,start,end){
   };
   // At observation time only the present snapshot is available. Future
   // motion is not silently disclosed to the ball carrier.
-  function observe(carrierId,target,t){
+  function observe(carrierId,target,t,radius=g.contactRadius){
     const side=g.players.find(p=>p.id===carrierId)?.side;
     if(!side)return null;
     const a=pos(carrierId,t);
@@ -82,18 +82,18 @@ export function createLocalSpace(g,xi,start,end){
     if(len===0)return null;
     const blocked=g.players.filter(p=>p.side!==side).some(p=>{
       const d=pos(p.id,t),u=Math.max(0,Math.min(1,((d.x-a.x)*dx+(d.y-a.y)*dy)/len));
-      return distance(d,mix(a,target,u))<=g.contactRadius;
+      return distance(d,mix(a,target,u))<=radius;
     });
     return blocked?"covered":"open";
   }
-  function evaluatePass(carrierId,receiverId,target,release,arrival){
+  function evaluatePass(carrierId,receiverId,target,release,arrival,radius=g.contactRadius){
     const a=pos(carrierId,release),receiver=pos(receiverId,arrival);
     if(!a||!receiver||!inside(target)||arrival<=release||distance(a,target)/(arrival-release)>40||
       distance(a,target)===0)return null;
     const ballAt=t=>mix(a,target,(t-release)/(arrival-release));
     const side=g.players.find(p=>p.id===carrierId)?.side;
     if(!side||g.players.find(p=>p.id===receiverId)?.side!==side)return null;
-    const hit=firstContact(release,arrival,ballAt,side);
+    const hit=firstContact(release,arrival,ballAt,side,[],radius);
     return {basis:"simulated_swept_local_trajectories_not_tracking",start:a,target:{x:target.x,y:target.y},
       receiverAtArrival:receiver,receiverDistance:distance(receiver,target),receiverReady:distance(receiver,target)<=g.receiveRadius,
       firstContact:hit,contactPoint:hit?ballAt(hit.seconds):null,releaseSeconds:release,arrivalSeconds:arrival};
@@ -117,7 +117,7 @@ export function createLocalSpace(g,xi,start,end){
 // model constants are authored, not historical tracking or player ratings.
 // Replan only when actual ball control changes; all participants react to
 // the same observed carrier, never to a candidate future pass.
-export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=null,loss=null){
+export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=null,loss=null,adaptation=null){
   const m=config?.model,players=config?.players,twoSided=config?.twoSided===true,
     coordinated=config?.organizationPolicy==="complementary_targets_v1";
   if(config?.basis!=="authored_local_initial_state"||config.evidence!=="supported"||
@@ -147,7 +147,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const presser=transition?transition.pressId:pressers[0]?.id;
   // One local presser, other defenders screen; supporting runners choose
   // width/depth relative to the current ball and retain their side.
-  const organization=coordinated?allocateLocalOrganization(config,current,carrierId,presser,transition):null;
+  const organization=coordinated?allocateLocalOrganization(config,current,carrierId,presser,transition,adaptation):null;
   if(coordinated&&!organization)return null;
   const targets=organization?.targets??current.map(p=>{
     let target=p.at;
@@ -179,15 +179,15 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   return {...space,targets,presser:presser??null,model:{...m},
     side,...(config.capacityPolicy?{capacityBasis:"declared_effective_task_capacity_not_tracking"}:{}),...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
       presserId:organization.presserId,coverId:organization.coverId,spacing:organization.spacing,
-      unallocated:organization.unallocated,...(organization.relocated?{relocated:organization.relocated}:{})}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
+      unallocated:organization.unallocated,...(organization.relocated?{relocated:organization.relocated}:{}),...(organization.pressSupport?{pressSupport:organization.pressSupport}:{})}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
 }
 
 // Generate a choice from actual active teammates, not a scripted receiver.
 // Limit this pilot to passes where offside can be excluded from the local
 // geometry alone (own half or not beyond the ball at release). No claim
 // about the unseen second-last opponent in incomplete local snapshots.
-export function chooseReactivePassWindow(space,config,xi,state,end){
-  const at=state.seconds,decision=at+.25,release=at+.5;
+export function chooseReactivePassWindow(space,config,xi,state,end,quick=false){
+  const at=state.seconds,decision=at+(quick?.05:.25),release=at+(quick?.10:.5);
   if(release>=end)return null;
   const carrier=space.pos(state.playerId,release);
   if(!carrier)return null;
@@ -208,12 +208,12 @@ export function chooseReactivePassWindow(space,config,xi,state,end){
       flight=distance(carrier,target)/space.model.ballSpeed;
     }
     if(!finite(flight)||flight<.1||release+flight>end)continue;
-    const observed=space.observe(state.playerId,target,at);
+    const observed=space.observe(state.playerId,target,at,quick?config.model.tackleRadius:undefined);
     if(observed!=="open")continue;
     candidates.push({receiverId:p.id,target,releaseSeconds:release,flightSeconds:flight,
       offside:"clear",defenderContact:"unknown",progress:direction*(target.y-carrier.y),dist:distance(carrier,target)});
   }
-  const forward=candidates.filter(p=>p.progress>1).sort((a,b)=>b.progress-a.progress||a.dist-b.dist||a.receiverId.localeCompare(b.receiverId))[0];
+  const forward=candidates.filter(p=>p.progress>1).sort((a,b)=>quick?a.dist-b.dist||a.receiverId.localeCompare(b.receiverId):b.progress-a.progress||a.dist-b.dist||a.receiverId.localeCompare(b.receiverId))[0];
   const support=candidates.filter(p=>p.receiverId!==forward?.receiverId&&p.progress<=1)
     .sort((a,b)=>a.dist-b.dist||a.receiverId.localeCompare(b.receiverId))[0];
   // A single known option is sufficient. No manufactured second receiver.
@@ -259,9 +259,19 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   let state=saved?.state??{...initial};
   const previousSnapshot=saved?{pos:id=>{const p=saved.positions.find(p=>p.id===id);return p?{x:p.x,y:p.y}:null;}}:null;
   let loss=saved?.loss??null,lastControlledSide=saved?.lastControlledSide??initial.control;
-  let space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,previousSnapshot,loss);
-  if(!space)return null;
   const actions=saved?.actions??[],shots=saved?.shots??[];
+  // Derive short-term memory solely from completed actions; checkpoint
+  // replay needs no extra random state or hidden tactical knowledge.
+  function repeatedPressure(){
+    if(config.fullMatchPolicy!=="audited_half_prefix_v1")return null;
+    const latest=actions.at(-1);
+    if(!latest?.contestPoke||latest.after.playerId!==state.playerId)return null;
+    const rival=latest.contestPoke.rivalId;
+    const recent=actions.filter(a=>a.contestPoke?.actorId===state.playerId&&a.contestPoke.rivalId===rival&&state.seconds-a.after.seconds<=8&&a.after.control===state.control);
+    return recent.length>=2?{carrierId:state.playerId,rivalId:rival,count:recent.length}:null;
+  }
+  let space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,previousSnapshot,loss,repeatedPressure());
+  if(!space)return null;
   const multi=config.shotLedgerPolicy==="ordered_local_shots_v1";
   let stop="action_limit",finish=saved?.finish??null,steps=saved?.steps??0;
   const transitions=saved?.transitions??[];
@@ -281,7 +291,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     if(["for","against"].includes(state.control)&&state.control!==lastControlledSide){
       loss={seconds:state.seconds,winner:state.control};lastControlledSide=state.control;
     }
-    const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space,loss);
+    const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space,loss,repeatedPressure());
     if(next?.transition)transitions.push(next.transition);
     return next;
   }
@@ -364,9 +374,13 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     // local opening creates a shot; the existing ledger owns its xG.
     const shot=finish&&!multi?null:chooseLocalShot(space,config,state,end);
     if(shot){if(!processShot(shot))break;continue;}
-    const a=chooseReactivePassWindow(space,config,xi,state,end);
-    let carry=chooseLocalCarry(space,config,xi,state,end,a);
-    if(!carry&&config.fullMatchPolicy==="audited_half_prefix_v1"&&validLocalDuel(config)){
+    const adaptation=repeatedPressure(),origin=space.pos(state.playerId,state.seconds);
+    const quickWindow=adaptation&&origin?chooseReactivePassWindow(space,config,xi,state,end,true):null;
+    const quickRelease=state.seconds+.10;
+    const quick=!!(quickWindow&&quickRelease<end&&!space.traceBall(state.control,origin,origin,state.seconds,quickRelease,[],config.model.tackleRadius));
+    const a=quick?quickWindow:chooseReactivePassWindow(space,config,xi,state,end);
+    let carry=quick?null:chooseLocalCarry(space,config,xi,state,end,a);
+    if(!quick&&!carry&&config.fullMatchPolicy==="audited_half_prefix_v1"&&validLocalDuel(config)){
       const pressure=space.pressure(state.playerId,state.seconds,end);
       const release=state.seconds+.5,hasRelease=a&&[a.forward,a.support].some(p=>p&&p.releaseSeconds<(pressure??end));
       // No available pass before a witnessed pressure event: preserve
@@ -424,11 +438,11 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       space=next;continue;
     }
     if(!a){stop="no_known_pass_window";break;}
-    const pressure=space.pressure(state.playerId,state.seconds,end)??end;
+    const pressure=quick?(space.traceBall(state.control,origin,origin,state.seconds,end,[],config.model.tackleRadius)?.seconds??end):(space.pressure(state.playerId,state.seconds,end)??end);
     const chosen=[a.forward,a.support].find(p=>p&&p.releaseSeconds<pressure);
     if(!chosen){stop="pressure_before_release";break;}
     const arrival=chosen.releaseSeconds+chosen.flightSeconds;
-    const geometry=space.evaluatePass(state.playerId,chosen.receiverId,chosen.target,chosen.releaseSeconds,arrival);
+    const geometry=space.evaluatePass(state.playerId,chosen.receiverId,chosen.target,chosen.releaseSeconds,arrival,quick?config.model.tackleRadius:undefined);
     if(!geometry){stop="invalid_ball_path";break;}
     const hit=geometry.firstContact,before={...state},side=state.control,other=side==="for"?"against":"for";
     let result,ballPosition;
@@ -446,7 +460,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       state={control:"loose",playerId:null,seconds:arrival};result="unresolved_receipt";ballPosition=geometry.target;
     }
     pushAction({kind:"pass",route:chosen===a.forward?"forward":"support",before,after:{...state},
-      result,ballPosition,geometry,pressureSeconds:pressure,
+      result,ballPosition,geometry,pressureSeconds:pressure,...(quick?{pressureAdaptation:{...adaptation,basis:"nominal_prepared_quick_release",contactRadius:config.model.tackleRadius}}:{}),
       movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}},space);
     if(state.control==="loose"){
       if(config.looseBallPolicy!=="bounded_ground_roll_v1"){stop="unresolved_ball_contact";break;}
