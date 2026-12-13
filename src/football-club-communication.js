@@ -579,7 +579,9 @@ function existingSignalMessage(signal, context, readIds, index) {
     time: text(signal?.time, ["08:30", "09:10", "09:45"][index] || "10:15"),
     sender: {
       name: text(signal?.senderName, "Klubbkontoret"),
-      role: text(signal?.senderRole, "Klubbsignal")
+      role: text(signal?.senderRole, "Klubbsignal"),
+      staffId:signal?.senderIdentity?.id || null,
+      voice:signal?.senderIdentity?.id ? describeStaffVoice(signal.senderIdentity.staffType) : null
     },
     subject: text(signal?.subject, "Melding fra klubben"),
     preview: text(signal?.preview),
@@ -603,7 +605,7 @@ function existingSignalMessage(signal, context, readIds, index) {
     source: signal?.source || null,
     readIds
   });
-  return { ...message, isRead: typeof signal?.isRead === "boolean" ? signal.isRead : message.isRead, archived: Boolean(signal?.archived), deliveredWeek: signal?.deliveredWeek || null };
+  return { ...message, playerDialogue:signal?.playerDialogue||null, isRead: typeof signal?.isRead === "boolean" ? signal.isRead : message.isRead, archived: Boolean(signal?.archived), deliveredWeek: signal?.deliveredWeek || null };
 }
 
 export function normalizeClubMailSignal(signal, context = {}) {

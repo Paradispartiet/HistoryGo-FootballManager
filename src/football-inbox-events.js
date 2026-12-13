@@ -356,6 +356,45 @@ function createBoardPromiseFollowup(state,context,fresh){
     choices:[],tags:["Oppfølging","Sesongstatus"],sourceSignals:["board_promise_followup"],linkedAction:t.linkedAction});
 }
 
+// Snapshot the actual registered sender when the role identifies exactly one
+// active employee. Never reattribute old correspondence to a replacement.
+function normalizeSenderIdentity(v){
+  if(!isObject(v)||!isNonEmptyString(v.id)||!isNonEmptyString(v.name)||!isNonEmptyString(v.staffType))return null;
+  return {id:v.id,name:v.name,staffType:v.staffType,roleLabel:str(v.roleLabel,"Stab")};
+}
+function captureSenderIdentity(candidate,context){
+  const explicit=normalizeSenderIdentity(candidate.senderIdentity);
+  if(explicit)return explicit;
+  const roleTypes=candidate.sender==="Assistenttrener"?["assistant_coach"]:
+    candidate.sender==="Medisinsk apparat"?["physio","physiotherapist","doctor"]:null;
+  if(!roleTypes)return null;
+  const eligible=[...new Map(asArray(context?.staffIdentity?.activeStaff).map(normalizeSenderIdentity).filter(m=>m&&roleTypes.includes(m.staffType)).map(m=>[m.id,m])).values()];
+  return eligible.length===1?eligible[0]:null;
+}
+function validDialogueDate(value){
+  return Number.isSafeInteger(value?.season)&&value.season>0&&Number.isSafeInteger(value?.week)&&value.week>0?{season:value.season,week:value.week}:null;
+}
+function isPlayerDialogue(t){return Boolean(t.playerId)&&["unused_regular","role_changed"].includes(t.eventKind);}
+function isPlayerDialogueFollowup(t){return Boolean(t.playerId)&&["playing_return","role_continuity"].includes(t.eventKind);}
+// A factual dossier, not a psychological assessment or hidden trust score.
+// Uses the permanent thread store, not the short recent-effects history.
+export function summarizePlayerDialogue(inboxState,playerId){
+  if(!isNonEmptyString(playerId))return null;
+  const state=normalizeInboxState(inboxState);
+  const related=state.threads.filter(t=>t.playerId===playerId&&(isPlayerDialogue(t)||isPlayerDialogueFollowup(t)));
+  if(!related.length)return null;
+  const dialogues=related.filter(isPlayerDialogue);
+  const answers=dialogues.flatMap(t=>{
+    const choice=t.choices.find(c=>c.id===t.resolvedChoiceId);
+    return choice?[{id:t.id,conversationId:t.conversationId,topic:t.eventKind,label:choice.label,date:t.responseDate}]:[];
+  });
+  const followups=related.filter(isPlayerDialogueFollowup);
+  return {playerId,dialogueCount:dialogues.length,answeredCount:answers.length,followupCount:followups.length,
+    pendingCount:dialogues.filter(t=>t.choices.length&&["unread","read"].includes(t.status)).length,
+    seasons:[...new Set(related.map(t=>t.deliveredSeason).filter(Boolean))].sort((a,b)=>a-b),
+    answers:answers.slice().reverse().slice(0,5)};
+}
+
 // Normaliser én tråd til fast skjema. Tåler delvis/korrupt input.
 function normalizeThread(thread) {
   const t = isObject(thread) ? thread : {};
@@ -365,6 +404,8 @@ function normalizeThread(thread) {
     priority: PRIORITIES.has(t.priority) ? t.priority : "medium",
     title: str(t.title, "Melding"),
     sender: str(t.sender, "Klubbkontoret"),
+    senderIdentity:normalizeSenderIdentity(t.senderIdentity),
+    responseDate:validDialogueDate(t.responseDate),
     summary: str(t.summary, ""),
     body: strArray(t.body),
     createdAtLabel: str(t.createdAtLabel, ""),
@@ -1857,7 +1898,7 @@ export function integrateInboxThreads(inboxState, context) {
   const fresh = [];
   const deliveredWeek = Number.isSafeInteger(context?.week) && context.week > 0 ? context.week : null;
   const deliveredDay = { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[context?.phase] || null;
-  const stamp = (candidate) => ({ ...candidate, deliveredSeason: Number.isSafeInteger(context?.season) && context.season > 0 ? context.season : null, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
+  const stamp = (candidate) => ({ ...candidate, senderIdentity:captureSenderIdentity(candidate,context), deliveredSeason: Number.isSafeInteger(context?.season) && context.season > 0 ? context.season : null, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
   for (const candidate of candidates) {
     const baseId = candidate.id;
     if (!baseId) continue;
@@ -1896,7 +1937,8 @@ export function integrateInboxThreads(inboxState, context) {
   // A new role observation or actual return makes earlier unanswered optional
   // player conversations obsolete; preserve them in the archive, not as live choices.
   const retired=state.threads.filter(t=>t.playerId&&t.choices.length&&["unread","read"].includes(t.status)&&fresh.some(m=>m.playerId===t.playerId&&m.conversationId===t.conversationId&&((t.eventKind==="unused_regular"&&m.eventKind==="playing_return")||(t.eventKind==="role_changed"&&["role_changed","role_continuity"].includes(m.eventKind))))).map(t=>t.id);
-  const superseded=uniqueStrings([...delivery.superseded,...retired]);
+  const expired=state.threads.filter(t=>isPlayerDialogue(t)&&t.choices.length&&["unread","read"].includes(t.status)&&Number.isSafeInteger(context?.season)&&t.deliveredSeason&&t.deliveredSeason<context.season).map(t=>t.id);
+  const superseded=uniqueStrings([...delivery.superseded,...retired,...expired]);
   return {
     ...state,
     threads: [...state.threads.map(t => superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
@@ -1925,7 +1967,8 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
   const thread = state.threads.find((t) => t.id === threadId) || null;
   const choice = thread ? thread.choices.find((c) => c.id === choiceId) || null : null;
 
-  if (!thread || !choice || thread.status === "resolved" || thread.status === "archived" || state.resolvedThreadIds.includes(threadId)) {
+  const stalePlayerDialogue=thread&&isPlayerDialogue(thread)&&thread.deliveredSeason&&Number.isSafeInteger(context?.season)&&thread.deliveredSeason!==context.season;
+  if (!thread || !choice || stalePlayerDialogue || thread.status === "resolved" || thread.status === "archived" || state.resolvedThreadIds.includes(threadId)) {
     return { inboxState: state, offPitchEvent: null, thread: null, choice: null };
   }
 
@@ -1941,7 +1984,7 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
     : null;
 
   const threads = state.threads.map((t) =>
-    t.id === thread.id ? { ...t, status: "resolved", resolvedChoiceId: choice.id, decisionMemory:captureDecisionMemory(thread,context), boardPromise:captureBoardPromise(thread,choice,context) } : t
+    t.id === thread.id ? { ...t, status: "resolved", resolvedChoiceId: choice.id, responseDate:validDialogueDate(context), decisionMemory:captureDecisionMemory(thread,context), boardPromise:captureBoardPromise(thread,choice,context) } : t
   );
 
   const readThreadIds = uniqueStrings([...state.readThreadIds, thread.id]);
