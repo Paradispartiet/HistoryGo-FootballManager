@@ -16033,7 +16033,7 @@ function mapInboxEventToCommunication(thread) {
     reply: selected
       ? { title: `Valgt: ${selected.label}`, body: (selected.resultText || []).join(" ") }
       : null,
-    trigger: { kind: "inbox_event", threadId: thread.id, type: thread.type },
+    trigger: { kind: thread.eventKind === "decision_followup" ? "decision_followup" : "inbox_event", threadId: thread.id, type: thread.type },
     source
   };
 }
@@ -16720,7 +16720,9 @@ function chooseInboxEventChoice(threadId, choiceId) {
   if (!state.teamMerits) {
     return;
   }
-  const result = applyInboxChoice(getInboxState(), threadId, choiceId, {});
+  const result = applyInboxChoice(getInboxState(), threadId, choiceId, isLeagueModeActive()?{
+    season:Number(state.leagueSeason?.seasonNumber)||1,week:Number(state.clubWeekState?.week)||1,offPitchState:getOffPitchState()
+  }:{});
   state.teamMerits.inbox = result.inboxState;
   if (result.offPitchEvent) {
     state.teamMerits.offPitch = applyOffPitchEvent(getOffPitchState(), result.offPitchEvent);
