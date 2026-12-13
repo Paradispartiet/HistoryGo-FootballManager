@@ -20,6 +20,9 @@ import {
   formLabelFor,
   freshnessFor,
   injuredPlayerIds,
+  injuryChanceFor,
+  applyIndividualTrainingEffects,
+  applySummerBreak,
   isInjured,
   playersNeedingRest,
   rollInjuries,
@@ -417,6 +420,33 @@ console.log("\n11. Skalaene stemmer");
   ));
 }
 
+console.log("\n12. Overbelastning og gradvis retur v2");
+{
+  const extreme = {...createCondition("x"), load:100, consecutiveFullMatches:10};
+  const normal = {...extreme, load:95, consecutiveFullMatches:6};
+  const recovered = {...extreme, returnWeeks:2};
+  const roll = (c, draw, minutes=90) => conditionFor(rollInjuries([c], {played:fullMatch(["x"],minutes), rng:()=>draw}),"x");
+  check("ordinær maksimal risiko beholdes", injuryChanceFor(extreme) === 0.025);
+  check("sjeldent alvorlig utfall ved ekstrem langvarig belastning", roll(extreme,0).injury?.weeksOut === 6);
+  check("ordinært utfall ved samme belastning", roll(extreme,0.02).injury?.weeksOut === 3);
+  check("mindre ekstrem belastning gir ikke seks uker", roll(normal,0).injury?.weeksOut === 3);
+  check("tilbakefall øker risikoen", injuryChanceFor(recovered) === 0.05);
+  check("gradvis retur gir mindre risiko", injuryChanceFor(recovered,20) < injuryChanceFor(recovered,90));
+  check("ingen skade uten spilletid", !isInjured(roll(recovered,0,0)));
+  check("tilbakefall gir faktisk fravær", roll(recovered,0.03).injury?.kind === "relapse" && roll(recovered,0.03).injury?.weeksOut === 4);
+  check("lav belastning ved retur gir ingen ekstra risiko", injuryChanceFor({...recovered,load:50}) === 0);
+  const hurt = {...normal, injury:{weeksOut:1,reason:"belastning"}};
+  const cleared = conditionFor(applyWeeklyRecovery([hurt]),"x");
+  check("friskmelding starter to ukers returperiode", !isInjured(cleared) && cleared.returnWeeks === 2);
+  const rehab = conditionFor(applyIndividualTrainingEffects([hurt],{rehabWeeks:{x:1}}),"x");
+  check("opptrening starter samme returperiode", rehab.returnWeeks === 2);
+  const one = conditionFor(applyWeeklyRecovery([cleared]),"x");
+  const zero = conditionFor(applyWeeklyRecovery([one]),"x");
+  check("returperioden avtar per uke", one.returnWeeks === 1 && zero.returnWeeks === 0);
+  check("sommerpause nullstiller returperioden", applySummerBreak([recovered])[0].returnWeeks === 0);
+  check("manager får råd også ved moderat returbelastning", playersNeedingRest([{...recovered,load:40}]).length === 1);
+  check("eldre lagring uten returfelt beholder grunnrisiko", injuryChanceFor({...normal,returnWeeks:undefined}) === injuryChanceFor(normal));
+}
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
   console.error(`\n✗ Spillerform og slitasje feilet: ${failed} sjekk(er).`);
