@@ -1,3 +1,4 @@
+import { createClubMailReader } from "./manager-club-mail-reader.js";
 import {
   createManagerWeekCalendar,
   MANAGER_WEEK_PHASE_ORDER
@@ -517,15 +518,6 @@ function renderTimeline(section, day) {
   timeline.replaceChildren(fragment);
 }
 
-function initials(value) {
-  return String(value || "K")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase("nb-NO"))
-    .join("") || "K";
-}
-
 function dispatchCommunicationRead(message) {
   if (!message || message.isRead || message.archived) return;
   message.isRead = true;
@@ -547,113 +539,15 @@ function dispatchCommunicationChoice(message, choice) {
   setTimeout(renderCalendar, 0);
 }
 
-function renderMailMessage(body, message) {
-  body.textContent = "";
-  if (!message) {
-    const fallback = node("article", "manager-calendar-message-fallback");
-    fallback.append(node("strong", "", "Meldingen finnes ikke lenger"), node("p", "", "Kalenderen er oppdatert fra den aktive manageruka."));
-    body.append(fallback);
-    return;
-  }
+window.addEventListener("hgfm:club-mail-open-work",event=>{const route=event.detail;if(route?.target)activateTarget(route.target,route.focusId);});
 
-  const article = node("article", "manager-club-mail");
-  article.dataset.messageId = message.id;
-  article.dataset.priority = message.priority || "normal";
-  article.dataset.category = message.category || "information";
-
-  const sender = node("header", "manager-club-mail-sender");
-  sender.append(node("span", "manager-club-mail-avatar", initials(message.sender?.name)));
-  const identity = node("span", "manager-club-mail-identity");
-  identity.append(node("strong", "", message.sender?.name || "Klubbkontoret"), node("small", "", message.sender?.role || "Klubbkommunikasjon"));
-  const time = node("time", "manager-club-mail-time", message.time || "");
-  sender.append(identity, time);
-
-  const heading = node("div", "manager-club-mail-heading");
-  const categoryLabel = message.archived ? "Arkivert" : ({ decision: "Beslutning kreves", advice: "Faglig råd", information: "Til informasjon" }[message.category] || "Til informasjon");
-  heading.append(node("small", "manager-club-mail-category", categoryLabel), node("h4", "", message.subject));
-  article.append(sender, heading);
-
-  const copy = node("div", "manager-club-mail-copy");
-  (message.body || []).forEach((paragraph) => copy.append(node("p", "", paragraph)));
-  article.append(copy);
-
-  if (message.facts?.length) {
-    const facts = node("dl", "manager-club-mail-facts");
-    message.facts.forEach((fact) => {
-      const row = node("div", "manager-club-mail-fact");
-      row.append(node("dt", "", fact.label), node("dd", "", fact.value));
-      facts.append(row);
-    });
-    article.append(facts);
-  }
-
-  if (message.guidance && Object.values(message.guidance).some(Boolean)) {
-    const guidance = node("section", "manager-club-mail-guidance");
-    guidance.append(node("h5", "", "Fra informasjon til managerarbeid"));
-    [
-      ["Situasjonen", message.guidance.situation],
-      ["Hva det betyr", message.guidance.meaning],
-      ["Managerspørsmålet", message.guidance.question],
-      ["Se etter", message.guidance.watch]
-    ].filter(([, value]) => value).forEach(([label, value]) => {
-      const row = node("div", "manager-club-mail-guidance-row");
-      row.append(node("strong", "", label), node("p", "", value));
-      guidance.append(row);
-    });
-    article.append(guidance);
-  }
-
-  if (message.reply) {
-    const reply = node("section", "manager-club-mail-reply");
-    reply.append(node("small", "", "Ditt svar"), node("strong", "", message.reply.title), node("p", "", message.reply.body));
-    article.append(reply);
-  } else if (message.choices?.length) {
-    const choices = node("section", "manager-club-mail-choices");
-    choices.append(node("h5", "", "Hva svarer du?"));
-    message.choices.forEach((choice) => {
-      const button = node("button", "manager-club-mail-choice");
-      button.type = "button";
-      button.dataset.choiceId = choice.id;
-      button.append(node("strong", "", choice.label));
-      if (choice.description) button.append(node("span", "", choice.description));
-      button.addEventListener("click", () => dispatchCommunicationChoice(message, choice));
-      choices.append(button);
-    });
-    article.append(choices);
-  }
-
-  const mailLinks = Array.isArray(message.links) && message.links.length
-    ? message.links
-    : message.action?.target ? [message.action] : [];
-  if (mailLinks.length) {
-    const links = node("nav", "manager-club-mail-links");
-    links.setAttribute("aria-label", "Arbeidslenker fra mailen");
-    links.append(node("h5", "", "Gå til arbeidet"));
-    mailLinks.forEach((route) => {
-      const link = node("a", "manager-club-mail-action", route.label || "Åpne arbeidsflaten");
-      link.href = `#${route.target}${route.focusId ? `/${route.focusId}` : ""}`;
-      link.dataset.target = route.target;
-      if (route.focusId) link.dataset.focusId = route.focusId;
-      link.addEventListener("click", (event) => {
-        event.preventDefault();
-        closeInboxDrawer();
-        activateTarget(route.target, route.focusId);
-      });
-      links.append(link);
-    });
-    article.append(links);
-  }
-
-  if (["event","static","generated"].includes(message.source?.kind)) {
-    const open = node("button", "manager-club-mail-action", "Åpne i innboksen");
-    open.type = "button";
-    open.addEventListener("click", () => {
-      closeInboxDrawer();
-      window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message", { detail: { messageId: message.id, source: message.source } }));
-    });
-    article.append(open);
-  }
-  body.append(article);
+function renderMailMessage(body,message) {
+  body.replaceChildren(createClubMailReader(message,{
+    onChoice: dispatchCommunicationChoice,
+    onNavigate: route=>{closeInboxDrawer();activateTarget(route.target,route.focusId);},
+    onOpenInbox: mail=>{closeInboxDrawer();window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:mail.id,source:mail.source}}));},
+    onArchive: mail=>{window.dispatchEvent(new CustomEvent("hgfm:club-communication-archive",{detail:{messageId:mail.id,source:mail.source}}));setTimeout(renderCalendar,0);}
+  }));
 }
 
 function openInboxDrawer(entry, trigger) {

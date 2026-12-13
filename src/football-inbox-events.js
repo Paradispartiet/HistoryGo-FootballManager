@@ -219,6 +219,7 @@ export function createInboxState() {
     deliveryEconomy: {},
     communicationHistory: [],
     staticMailDates: {},
+    archivedStaticMailIds: [],
     history: []
   };
 }
@@ -342,6 +343,7 @@ export function normalizeInboxState(state) {
     deliveryEconomy: normalizeDeliveryEconomy(src.deliveryEconomy),
     communicationHistory: normalizeCommunicationHistory(src.communicationHistory),
     staticMailDates: normalizeStaticMailDates(src.staticMailDates),
+    archivedStaticMailIds: uniqueStrings(src.archivedStaticMailIds),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }

@@ -1,4 +1,4 @@
-import { createClubCommunicationTimeline } from "../src/football-club-communication.js";
+import { createClubCommunicationTimeline, normalizeClubMailSignal } from "../src/football-club-communication.js";
 import { recordCommunicationHistory, updateCommunicationHistory, communicationHistoryForWeek, buildMailboxIndex, normalizeInboxState, recordStaticMailDates, listCommunicationWeeks } from "../src/football-inbox-events.js";
 
 const checks = [];
@@ -97,6 +97,12 @@ check("statiske mailer beholder første leveringsdato",recordStaticMailDates(dat
 check("eldre udaterte mailer får ikke oppdiktet dato",Object.keys(recordStaticMailDates({},[],{season:1,week:1,day:1})).length===0);
 check("datoer overlever lagring",normalizeInboxState(JSON.parse(JSON.stringify({staticMailDates:dates}))).staticMailDates["static-one"].day===2);
 check("kalenderperioder skilles på sesong og uke",listCommunicationWeeks(nextSeason).length===2 && listCommunicationWeeks(nextSeason)[0].season===2);
+const sharedSignal={id:"shared-test",senderName:"Styret",subject:"Status",body:["Faktisk melding."],source:{kind:"static",messageId:"shared-test"},dayIndex:2,season:1,deliveredWeek:8,archived:true,isRead:true};
+const sharedNormalized=normalizeClubMailSignal(sharedSignal,{week:8});
+const sharedCalendar=createClubCommunicationTimeline({week:8,clubWeekState:{phase:"review"},inboxSignals:[sharedSignal]}).messages.find(m=>m.id==="shared-test");
+check("felles signaltekst og identitet",sharedNormalized.id===sharedCalendar.id&&JSON.stringify(sharedNormalized.body)===JSON.stringify(sharedCalendar.body));
+check("felles arkiv- og lesestatus",sharedNormalized.archived&&sharedCalendar.archived&&sharedNormalized.isRead&&sharedCalendar.isRead);
+check("statiske arkiv-ID-er overlever lagring",normalizeInboxState(JSON.parse(JSON.stringify({archivedStaticMailIds:["shared-test","shared-test"]}))).archivedStaticMailIds.length===1);
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) {
   console.error(`\n✗ Klubbkommunikasjon v3 feilet: ${failed.length}/${checks.length}`);

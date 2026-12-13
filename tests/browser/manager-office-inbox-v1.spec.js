@@ -400,3 +400,20 @@ test("Kalenderens eksakte meldings-ID åpner riktig korrespondanse i innboksen",
   await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-c"]')).toContainText("Tidligere korrespondanse.");
   await expect(page.locator('#inboxThreadList .inbox-choice-button')).toHaveCount(0);
 });
+
+
+test("Kalender og innboks bruker samme rapportleser og arkivstatus",async({page})=>{
+  await openCalendarMessage(page);
+  const drawer=page.locator("#managerCalendarDrawerBody .manager-club-mail");
+  const id=await drawer.getAttribute("data-message-id");
+  const content=await drawer.locator(".manager-club-mail-copy").innerText();
+  await drawer.getByRole("button",{name:"Åpne i innboksen"}).click();
+  const inbox=page.locator("#inboxThreadList .manager-club-mail").filter({has:page.locator(".manager-club-mail-copy")});
+  const exact=page.locator("#inboxThreadList [data-message-id="+JSON.stringify(id)+"]");
+  await expect(exact).toBeVisible();
+  await expect(exact.locator(".manager-club-mail-copy")).toHaveText(content);
+  await expect(exact).toHaveAttribute("data-read","true");
+  await exact.getByRole("button",{name:"Arkiver",exact:true}).click();
+  await expect(exact).toHaveAttribute("data-archived","true");
+  await expect(exact.getByRole("button",{name:"Arkiver",exact:true})).toHaveCount(0);
+});

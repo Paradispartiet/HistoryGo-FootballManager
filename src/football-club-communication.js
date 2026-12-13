@@ -586,13 +586,19 @@ function existingSignalMessage(signal, context, readIds, index) {
   return { ...message, isRead: typeof signal?.isRead === "boolean" ? signal.isRead : message.isRead, archived: Boolean(signal?.archived), deliveredWeek: signal?.deliveredWeek || null };
 }
 
+export function normalizeClubMailSignal(signal, context = {}) {
+  const readIds=new Set(asArray(context.readMessageIds));
+  const message=existingSignalMessage(signal,{...context,clubWeekState:{phase:"review"}},readIds,0);
+  return {...message,season:signal.season||null,deliveredWeek:signal.deliveredWeek||null,time:signal.time||"",dayIndex:signal.dayIndex||message.dayIndex};
+}
+
 export function createClubCommunicationTimeline(context = {}) {
   const day = currentDayIndex(context);
   const readIds = new Set(asArray(context?.readMessageIds));
   const messages = [matchReviewMessage(context, readIds)];
 
   asArray(context?.inboxSignals)
-    .forEach((signal, index) => messages.push(existingSignalMessage(signal, context, readIds, index)));
+    .forEach((signal, index) => messages.push({...existingSignalMessage(signal, context, readIds, index),season:signal.season||null,time:signal.time||""}));
 
   if (day >= 3) {
     messages.push(conditionMessage(context, readIds), trainingMessage(context, readIds));
