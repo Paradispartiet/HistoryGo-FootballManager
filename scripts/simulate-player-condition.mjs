@@ -21,6 +21,8 @@ import {
   freshnessFor,
   injuredPlayerIds,
   injuryChanceFor,
+  injuryHistorySummary,
+  injuryHistoryRiskFactor,
   trainingInjuryChanceFor,
   applyTrainingInjuries,
   liveLoadAdvice,
@@ -523,6 +525,40 @@ console.log("\n15. Live injury risk budget and season handoff");
   check("confirmed injury cannot be overwritten by another roll",conditionFor(hit,"x").injury?.reason===candidate.injury.reason);
   const missing=applyMatchToConditions([tired],{played:[],injuryWithdrawals:[{playerId:"x",injury:candidate.injury}],rng:()=>0});
   check("nonparticipant cannot receive confirmed match injury",!isInjured(conditionFor(missing,"x")));
+}
+console.log("\n16. Individual simulated injury history");
+{
+  const original={...createCondition("hist"),load:100,consecutiveFullMatches:8};
+  const first=conditionFor(rollInjuries([original],{played:fullMatch(["hist"]),rng:()=>0.02}),"hist");
+  const h=injuryHistorySummary(first);
+  check("post-match injury is recorded once",h.total===1&&h.recent[0].source==="post-match");
+  check("original injury duration is preserved",h.recent[0].weeksOut===first.injury.weeksOut);
+  check("injury history does not mutate original player",original.injuryHistory.length===0);
+  check("already injured player cannot receive duplicate history",injuryHistorySummary(rollInjuries([first],{played:fullMatch(["hist"]),rng:()=>0})[0]).total===1);
+  const healed=conditionFor(applyIndividualTrainingEffects([first],{rehabWeeks:{hist:6}}),"hist");
+  check("rehab preserves initial injury history",!healed.injury&&injuryHistorySummary(healed).recent[0].weeksOut===h.recent[0].weeksOut);
+  const returning={...healed,load:90,returnWeeks:2};
+  const relapse=conditionFor(rollInjuries([returning],{played:fullMatch(["hist"]),rng:()=>0}),"hist");
+  check("relapse increases both history counters",injuryHistorySummary(relapse).total===2&&injuryHistorySummary(relapse).relapses===1);
+  check("summer break preserves history",injuryHistorySummary(applySummerBreak([relapse])[0]).total===2);
+  check("weekly recovery preserves history",injuryHistorySummary(applyWeeklyRecovery([relapse])[0]).total===2);
+  const training=applyTrainingInjuries([original],{week:4,playerIds:["hist"],intensity:1.6,rng:()=>0})[0];
+  check("training injury records source and week",injuryHistorySummary(training).recent[0].source==="training"&&injuryHistorySummary(training).recent[0].week===4);
+  check("repeated training week does not duplicate injury",injuryHistorySummary(applyTrainingInjuries([training],{week:4,playerIds:["hist"],intensity:1.6,rng:()=>0})[0]).total===1);
+  const live=applyMatchToConditions([original],{played:fullMatch(["hist"],70),injuryWithdrawals:[{playerId:"hist",minute:70,injury:{weeksOut:2,kind:"overload",reason:"Belastningsskade"}}],rng:()=>0})[0];
+  check("live injury records actual minute exactly once",injuryHistorySummary(live).total===1&&injuryHistorySummary(live).recent[0].source==="live-match"&&injuryHistorySummary(live).recent[0].minute===70);
+  const repeat={...original,load:78,injuryCount:4,relapseCount:2};
+  check("recorded injuries modify existing overload risk",injuryChanceFor(repeat)>injuryChanceFor({...repeat,injuryCount:0,relapseCount:0}));
+  check("history never creates injury risk at rest",injuryChanceFor({...repeat,load:30})===0);
+  check("normal match risk cap preserved",injuryChanceFor({...repeat,load:100})<=0.025);
+  check("return risk cap preserved",injuryChanceFor({...repeat,load:100,returnWeeks:2})<=0.05);
+  check("training risk cap preserved",trainingInjuryChanceFor({...repeat,load:100},1.6)<=0.012);
+  check("history multiplier is bounded",injuryHistoryRiskFactor({...repeat,injuryCount:100})===1.25);
+  check("older save does not invent history",injuryHistorySummary({playerId:"old",injury:{weeksOut:2}}).total===0);
+  const many={...original,injuryCount:30,injuryHistory:Array.from({length:24},()=>({...h.recent[0]}))};
+  const newest=rollInjuries([many],{played:fullMatch(["hist"]),rng:()=>0.02})[0];
+  check("ledger bounded while cumulative count survives",injuryHistorySummary(newest).total===31&&injuryHistorySummary(newest).recent.length===24);
+  check("history survives JSON serialization",JSON.stringify(injuryHistorySummary(JSON.parse(JSON.stringify(relapse))))===JSON.stringify(injuryHistorySummary(relapse)));
 }
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
