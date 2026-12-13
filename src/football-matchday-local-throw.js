@@ -117,6 +117,57 @@ export function resolveGoalLineRestart(c,xi,race,end){
  const own=rows.filter(p=>p.side===side&&(side==="against"||
    xi.some(x=>x.playerId===p.id&&x.matchFitKnown===true&&finite(x.matchScore))));
  const nearest=(ps,point)=>[...ps].sort((a,b)=>dist(a.from,point)-dist(b.from,point)||a.id.localeCompare(b.id))[0];
+ if(!corner&&c.fullMatchPolicy==="audited_half_prefix_v1"&&race.adaptiveGoalKick===true){
+   // V43: ordinary (non-quick) goal kick. Opponents have time to
+   // withdraw from the penalty area. Search several legal ball positions
+   // and actual receivers; arrival, clearance and setup time remain
+   // constrained by individual capacities.
+   const candidates=[];
+   const inArea=q=>Math.abs(q.x-c.width/2)<=20.16&&Math.abs(q.y-line)<=16.5;
+   const retreat=p=>{
+     if(!inArea(p.from))return p.from;
+     const opts=[{x:c.width/2-20.66,y:p.from.y},{x:c.width/2+20.66,y:p.from.y},
+       {x:p.from.x,y:line+inward*17}].filter(q=>q.x>=0&&q.x<=c.width&&q.y>=0&&q.y<=c.length&&!inArea(q));
+     return opts.sort((a,b)=>dist(p.from,a)-dist(p.from,b)||a.x-b.x)[0];
+   };
+   for(const offset of [left?-6:6,left?6:-6,0]){
+     const spot={x:c.width/2+offset,y:line+inward*5.5};
+     for(const dx of [0,-6,6,-12,12]){
+       const dest={x:spot.x+dx,y:spot.y+inward*8};
+       if(dest.x<1||dest.x>c.width-1)continue;
+       for(const k of own.filter(p=>p.keeper)){
+         for(const recv of own.filter(p=>p!==k&&!p.keeper)){
+           const assignments=rows.map(p=>{
+             const q=p===k?spot:p===recv?dest:p.side!==side?retreat(p):p.from;
+             if(!q)return null;
+             return {id:p.id,side:p.side,from:{...p.from},target:{...q},
+               readySeconds:start+capacityArrival(localCapacity(c,p.id),dist(p.from,q))};
+           });
+           if(assignments.some(p=>!p)||assignments.some(p=>p.side!==side&&inArea(p.target)))continue;
+           const releaseSeconds=Math.max(...assignments.map(p=>p.readySeconds))+2;
+           const flight=dist(spot,dest)/12,arrivalSeconds=releaseSeconds+flight;
+           if(arrivalSeconds>=end)continue;
+           const clearance=assignments.filter(p=>p.id!==k.id&&p.id!==recv.id).map(p=>({
+             id:p.id,margin:segmentDistance(p.target,spot,dest)-localCapacity(c,p.id).speed*flight-c.contactRadius}));
+           if(clearance.some(p=>p.margin<=0))continue;
+           candidates.push({k,recv,spot,dest,assignments,releaseSeconds,arrivalSeconds,clearance});
+         }
+       }
+     }
+   }
+   candidates.sort((a,b)=>a.arrivalSeconds-b.arrivalSeconds||a.recv.id.localeCompare(b.recv.id)||a.spot.x-b.spot.x||a.dest.x-b.dest.x);
+   const selected=candidates[0];
+   if(selected){
+     const {k,recv,spot,dest,assignments,releaseSeconds,arrivalSeconds,clearance}=selected;
+     return {kind:"goal_kick",terminal:{control:side,playerId:recv.id,seconds:arrivalSeconds},
+       space:{pos:id=>assignments.find(p=>p.id===id)?.target??null},
+       geometry:{basis:"nominal_goal_line_short_restart",kind:"goal_kick",boundary:b,restartSide:side,
+         kickerId:k.id,receiverId:recv.id,ball:spot,target:dest,releaseSeconds,arrivalSeconds,assignments,clearance,
+         selection:{basis:"nominal_legal_goal_kick_options",feasibleCount:candidates.length,
+           retreatedIds:assignments.filter(p=>p.side!==side&&dist(p.from,p.target)>0).map(p=>p.id)},randomDraws:0}};
+   }
+   return null;
+ }
  const kicker=nearest(own.filter(p=>!corner||!p.keeper),ball),receiver=nearest(own.filter(p=>p!==kicker&&!p.keeper),target);
  if(!kicker||!receiver)return null;
  const assignments=rows.map(p=>{
@@ -124,17 +175,18 @@ export function resolveGoalLineRestart(c,xi,race,end){
   return {id:p.id,side:p.side,from:{x:p.from.x,y:p.from.y},target:{x:dest.x,y:dest.y},
    readySeconds:start+capacityArrival(localCapacity(c,p.id),dist(p.from,dest))};
  });
+ const fallback=()=>!corner&&c.fullMatchPolicy==="audited_half_prefix_v1"?resolveGoalLineRestart(c,xi,{...race,adaptiveGoalKick:true},end):null;
  const opponents=assignments.filter(p=>p.side!==side);
  // Corner clearance uses distance from flag minus the 1 m arc radius.
  // Goal-kick opponents remain outside the nominal 16.5 m penalty area.
  if(opponents.some(p=>corner?dist(p.target,flag)<10.15:
-   Math.abs(p.target.x-c.width/2)<=20.16&&Math.abs(p.target.y-line)<=16.5))return null;
+   Math.abs(p.target.x-c.width/2)<=20.16&&Math.abs(p.target.y-line)<=16.5))return fallback();
  const releaseSeconds=Math.max(...assignments.map(p=>p.readySeconds))+2;
  const flight=dist(ball,target)/12,arrivalSeconds=releaseSeconds+flight;
  if(arrivalSeconds>=end)return null;
  const clearance=assignments.filter(p=>p.id!==kicker.id&&p.id!==receiver.id).map(p=>({
   id:p.id,margin:segmentDistance(p.target,ball,target)-localCapacity(c,p.id).speed*flight-c.contactRadius}));
- if(clearance.some(p=>p.margin<=0))return null;
+ if(clearance.some(p=>p.margin<=0))return fallback();
  const kind=corner?"corner_kick":"goal_kick";
  return {kind,terminal:{control:side,playerId:receiver.id,seconds:arrivalSeconds},
   space:{pos:id=>assignments.find(p=>p.id===id)?.target??null},
