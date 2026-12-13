@@ -1,4 +1,4 @@
-import { buildMailSenderProfile, buildMailReportAttachments } from "../src/football-mail-report-presentation.js";
+import { buildMailSenderProfile, buildMailReportAttachments, buildPriorMailContext } from "../src/football-mail-report-presentation.js";
 import assert from "node:assert/strict";
 import { createManagerWeekCalendar } from "../src/football-manager-calendar.js";
 import { classifyClubMessage, createClubCommunicationTimeline, normalizeClubMailSignal } from "../src/football-club-communication.js";
@@ -161,3 +161,20 @@ for (const [id, category] of [["urgent-board","decision"],["coach-advice","advic
   assert.equal(mixed.messages.find(message => message.id === id)?.category, category);
 }
 console.log("Managerinnboks: 16/16 klassifiserings- og meldingskontroller bestått");
+
+// Earlier conversation context must never invent or leak later messages.
+const priorBase={threadId:"injury-1",source:{kind:"event"},season:1,deliveredWeek:2,dayIndex:3};
+const priorMessage={...priorBase,id:"now"};
+const older={...priorBase,id:"older",dayIndex:1,subject:"Registrert skade",sender:{name:"Fysio"},body:["Fravær"],reply:{title:"Valgt: Hvile",body:"Hvile registrert"}};
+const previous=[older,{...older},{...older,id:"future",dayIndex:4},{...older,id:"same-day",dayIndex:3},{...older,id:"other",threadId:"injury-2"},{...older,id:"other-season",season:2},{...older,id:"undated",deliveredWeek:null},{...older,id:"other-source",source:{kind:"static"}}];
+const priorBefore=JSON.stringify(previous);
+const priorContext=buildPriorMailContext(priorMessage,previous);
+assert.deepEqual(priorContext.map(x=>x.id),["older"]);
+assert.deepEqual(priorContext[0].reply,older.reply);
+assert.equal(priorContext[0].preview,"Fravær");
+assert.equal(JSON.stringify(previous),priorBefore);
+assert.deepEqual(buildPriorMailContext({...priorMessage,season:null},previous),[]);
+assert.deepEqual(buildPriorMailContext({...priorMessage,threadId:"unknown"},previous),[]);
+assert.equal(buildPriorMailContext(priorMessage,Array.from({length:8},(_,i)=>({...older,id:"id-"+i}))).length,5);
+assert.equal(buildPriorMailContext(priorMessage,[{...older,reply:null}])[0].reply,null);
+console.log("FM 6.5: 8/8 kontroller for tidligere korrespondanse bestått");

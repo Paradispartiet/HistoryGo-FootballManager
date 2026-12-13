@@ -1,4 +1,4 @@
-import { buildMailSenderProfile, buildMailReportAttachments } from "../football-mail-report-presentation.js";
+import { buildMailSenderProfile, buildMailReportAttachments, buildPriorMailContext } from "../football-mail-report-presentation.js";
 // Shared, side-effect-free DOM construction. Callers own all mutations and routes.
 function node(tag, className = "", value) {
   const element=document.createElement(tag);if(className)element.className=className;if(value!==undefined)element.textContent=String(value);return element;
@@ -53,6 +53,20 @@ export function createClubMailReader(message, options = {}) {
   heading.append(node("small", "manager-club-mail-category", categoryLabel), title);
   if(!message.body?.length && message.preview) heading.append(node("p","",message.preview));
   article.append(sender, heading);
+
+  const prior=buildPriorMailContext(message,options.previousMessages);
+  if(prior.length){
+    const context=node("details","manager-club-mail-guidance manager-club-mail-prior");
+    context.append(node("summary","","Tidligere i samtalen ("+prior.length+")"));
+    for(const item of prior){
+      const section=node("div","manager-club-mail-guidance-row");section.dataset.priorMessageId=item.id;
+      section.append(node("strong","",`Uke ${item.week} · ${["","Man","Tir","Ons","Tor","Fre","Lør","Søn"][item.day]}`));
+      const content=node("div","");content.append(node("strong","",item.subject),node("p","",[item.sender,item.preview].filter(Boolean).join(" · ")));
+      if(item.reply)content.append(node("p","","Ditt tidligere svar: "+[item.reply.title,item.reply.body].filter(Boolean).join(" · ")));
+      section.append(content);context.append(section);
+    }
+    article.append(context);
+  }
 
   const copy = node("div", "manager-club-mail-copy");
   (message.body || []).forEach((paragraph) => copy.append(node("p", "", paragraph)));
