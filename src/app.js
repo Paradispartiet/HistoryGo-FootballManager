@@ -106,6 +106,7 @@ import {
 import {
   applyMatchToConditions,
   applyTrainingInjuries,
+  liveLoadAdvice,
   applyWeeklyRecovery,
   conditionFor,
   describeCondition,
@@ -11652,6 +11653,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   // Kampplanen kan byttes midt i kampen. Den står under grepene fordi den er
   // det større taktiske valget, ikke et alternativ til hendelsen foran deg.
   appendMatchPlanSwitcher(card, session, periodSeen);
+  appendLiveLoadAdvice(card, session);
   appendMatchSubstitutions(card, session);
   appendMatchPressCounter(card, session, periodSeen);
   container.append(card);
@@ -12681,6 +12683,48 @@ function savedSubstitutionSuggestions(session) {
     return action.mode==="automatic"?[{...context,action}]:[];
   });
 }
+function appendLiveLoadAdvice(card, session) {
+  // Only reveal the advisory when the current period has actually played.
+  const minute = Number(session.liveMinute);
+  if (!Number.isFinite(minute) || minute < currentPeriodEndMinute(session)) return;
+  const advice = liveLoadAdvice(getPlayerCondition(), {
+    lineup: session.lineupSnapshot,
+    minute,
+    intensity: getMatchIntensityFactor()
+  });
+  if (!advice.length) return;
+  const panel = document.createElement("aside");
+  panel.className = "matchday-decision-entry";
+  panel.dataset.liveLoadAdvice = "true";
+  panel.setAttribute("aria-label", "Medisinsk belastningsvarsel");
+  appendMatchdaySubheading(panel, "Medisinsk belastningsvarsel");
+  appendMatchdayMeta(panel, "Anslag med nåværende kampintensitet. Ingen skade er konstatert.");
+  const available = availableSubstitutions(session);
+  for (const entry of advice.slice(0, 3)) {
+    const row = document.createElement("p");
+    const label = document.createElement("strong");
+    label.textContent = entry.name + ": ";
+    row.append(label, document.createTextNode(
+      `${entry.minutes} min spilt · belastning ${entry.loadNow} → ${entry.loadAtFullTime} ved fulltid. ${entry.recentlyInjured ? "Nylig tilbake fra skade. " : ""}${entry.recommendation}.`
+    ));
+    panel.append(row);
+    if (entry.riskIfStays > entry.riskIfOff && available.remaining > 0 && available.bench.length > 0) {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "match-subs-player";
+      action.textContent = "Vurder innbytte for " + entry.name;
+      action.addEventListener("click", () => {
+        if (state.matchday?.session?.id !== session.id || state.matchday.session.phase !== session.phase) return;
+        state.matchSubOutId = entry.playerId;
+        state.matchSubsOpen = true;
+        renderApp();
+      });
+      panel.append(action);
+    }
+  }
+  card.append(panel);
+}
+
 function appendMatchSubstitutions(card, session) {
   const { bench, onPitch, remaining } = availableSubstitutions(session);
   if (!Array.isArray(onPitch) || onPitch.length === 0) return;
