@@ -108,6 +108,7 @@ import {
   applyMatchToConditions,
   applyTrainingInjuries,
   liveLoadAdvice,
+  injuryHistorySummary,
   applyWeeklyRecovery,
   conditionFor,
   describeCondition,
@@ -13800,6 +13801,23 @@ function renderIndividualTraining() {
     status.className = "muted-text";
     status.textContent = describeCondition(condition);
     card.append(title, status);
+    const history=injuryHistorySummary(condition);
+    if(history.total>0){
+      const details=document.createElement("details");
+      details.dataset.playerInjuryHistory="true";
+      const heading=document.createElement("summary");
+      heading.textContent=`Skadehistorikk i spillet: ${history.total} registrert · ${history.relapses} tilbakefall`;
+      details.append(heading);
+      const list=document.createElement("ul");
+      for(const injury of [...history.recent].reverse()){
+        const item=document.createElement("li");
+        const source=({"live-match":"Under kamp","post-match":"Etter kamp",training:"Trening"})[injury.source]||"Registrert skade";
+        item.textContent=`${source}: ${injury.reason || "Belastningsskade"} · opprinnelig anslått ${injury.weeksOut} uker`;
+        list.append(item);
+      }
+      details.append(list);
+      card.append(details);
+    }
 
     // Svake sider er ikke en dom over spilleren — de er svaret på «hvor koster
     // det noe å bruke ham?». Derfor står de synlig på kortet der du velger hva
