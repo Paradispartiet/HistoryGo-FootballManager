@@ -176,3 +176,11 @@ Dette er stresstester av varslingsregler, ikke en end-to-end simulering av en re
 I ligamodus samles registrerte hendelsesmailer etter samtale-ID, sortert etter siste kjente leveringsuke og dag. Mappene Innboks, Uleste, Krever svar, Arkiv og Alle bruker én felles meldingsindeks. Søk omfatter også eldre meldingstekster i en samtale. Åpning markerer samtalens uleste brev som lest, men utfører aldri et svarvalg. Leste og besvarte brev blir i innboksen til eksplisitt arkivering; en samtale går til Arkiv når alle dens hendelsesbrev er arkivert. Arkiverte svar kan fremdeles leses. Maksimalt 50 samtaler vises om gangen med utvidbar liste, uten å begrense lagringen. Mobil viser liste eller leser, større skjermer viser begge. Eldre statiske katalogbrev har foreløpig ikke egen registrert leveringsdato eller eksplisitt arkivering. Kalenderens dynamiske brev må fortsatt få egen permanent leveringshistorikk før de kan regnes som fullstendig samkjørt med innboksen.
 
 144 av 144 separate kontroller i scenariodel 12–20 besto med kode hentet fra utviklingsgrenen. Nettlesertester er tilpasset, men full CI og faktisk nettleserverifisering gjenstår.
+
+
+## FM 6.5–6.7 – career correspondence
+
+- Follow up a recorded role change after four consecutive starts in the same role in the same season, without inferring satisfaction or skill development.
+- Compare a previously communicated, identical tactical plan transition after at least five rounds, using only actual model evaluations. Keep one follow-up per season.
+- Remember an explicit `promise_reaction` board decision at the documented league round and summarize the actual subsequent results after four to eight games. No new dismissal, trust, or rating engine; no inferred quantitative promise.
+- Preserve original correspondence, deduplicate by message ID, and retain the existing delivery economy. Missing evidence or a different season must not manufacture an outcome.
