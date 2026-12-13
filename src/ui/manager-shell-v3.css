@@ -1,4 +1,4 @@
-@import url("./manager-shell-foundation.css");
+/* Foundation is loaded directly by index.html, before this stylesheet. */
 
 /* Manager Shell v4 IA: presentation-only layer. Engines and persisted state stay
    in their existing modules; this file owns the four-area shell and direct work
