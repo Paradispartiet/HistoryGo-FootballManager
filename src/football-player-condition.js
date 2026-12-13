@@ -243,6 +243,37 @@ export function injuryChanceFor(condition, minutes = 90) {
   return clamp(base + extra, 0, 0.05);
 }
 
+// Read-only advisory: project load with the same match-load formula. Never
+// roll an injury or mutate season state merely because the manager opens a view.
+export function liveLoadAdvice(conditions, { lineup = [], minute, intensity = 1 } = {}) {
+  if (!Number.isFinite(minute) || minute <= 0 || minute >= 90) return [];
+  const result = [];
+  for (const entry of asArray(lineup)) {
+    if (!entry?.playerId) continue;
+    const start = clamp(num(entry.onFrom), 0, 90);
+    if (start > minute) continue;
+    const original = conditionFor(conditions, entry.playerId);
+    if (isInjured(original)) continue;
+    const elapsed = minute - start;
+    const full = 90 - start;
+    const estimate = (minutes) => conditionFor(applyMatchLoad([original], {
+      played: [{ playerId: entry.playerId, minutes }], intensity
+    }), entry.playerId);
+    const current = estimate(elapsed);
+    const finish = estimate(full);
+    const risk = injuryChanceFor(finish, full);
+    const riskIfOff = injuryChanceFor(current, elapsed);
+    if (risk <= 0 && finish.load <= TIRED_THRESHOLD && num(original.returnWeeks) <= 0) continue;
+    result.push({
+      playerId: entry.playerId, name: entry.name || original.name || entry.playerId,
+      minutes: elapsed, loadNow: current.load, loadAtFullTime: finish.load,
+      riskIfOff, riskIfStays: risk, recentlyInjured: num(original.returnWeeks) > 0,
+      recommendation: risk > riskIfOff && risk > 0 ? "Vurder å bytte nå" : "Følg belastningen"
+    });
+  }
+  return result.sort((a,b) => b.riskIfStays - a.riskIfStays || b.loadAtFullTime - a.loadAtFullTime || a.playerId.localeCompare(b.playerId));
+}
+
 export function rollInjuries(conditions, { played, rng = Math.random } = {}) {
   const map = toMap(conditions);
   const playedMinutes = new Map(asArray(played).filter((entry) => entry?.playerId)
