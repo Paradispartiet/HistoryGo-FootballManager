@@ -34,6 +34,13 @@ export function summarizeFirstHalf(config,initial,result){
  for(const a of result.actions){
   if(a.before?.seconds!==prior.seconds||a.before?.control!==prior.control||a.before?.playerId!==prior.playerId||
     !finite(a.after?.seconds)||a.after.seconds<prior.seconds||a.after.seconds>2700)return null;
+  if(a.kind==="goal_kick"&&a.sourceShotOrdinal!==undefined){
+   const f=result.shots[a.sourceShotOrdinal-1],b=f?.evidence?.geometry?.exit;
+   if(f?.status!=="missed"||result.actions[result.actions.indexOf(a)-1]?.localShotOrdinal!==a.sourceShotOrdinal||
+    b?.basis!=="whole_ball_goal_line_clear_shot"||b.seconds!==a.before.seconds||
+    a.before.control!=="unknown"||JSON.stringify(a.geometry?.boundary)!==JSON.stringify(b)||
+    a.after.control!==b.defendingSide||a.after.playerId!==a.geometry.receiverId)return null;
+  }
   if(a.kind==="finish"){
    const f=result.shots[ordinal],q=f?.evidence?.duelShot;ordinal++;
    if(!q||!["for","against"].includes(q.side)||q.side!==a.before.control||

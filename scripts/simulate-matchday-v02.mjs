@@ -1970,6 +1970,18 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const forged36={...audit36.result,terminal:{...audit36.result.terminal,seconds:2700}};
       if(audit36.coveredSeconds<2700)assert.equal(summarizeFirstHalf(fullCfg36,fullInit36,forged36),null);
       console.log("V36 22-player prefix:",audit36.coveredSeconds,"seconds,",audit36.result.actions.length,"actions,",audit36.blocker);
+      // V37: the actual wide ray has a known whole-ball crossing,
+      // and the same single shot draw owns its accounting.
+      const direct37={...ctx,continuitySeed:"v36-22-player",planId:"test",eventId:"test",period:0};
+      const audit37=auditFirstHalf(fullCfg36,fullXi36,fullInit36,direct37);
+      assert.ok(audit37);
+      const miss37=audit37.result.actions.find(a=>a.kind==="finish"&&a.geometry?.exit);
+      assert.ok(miss37);
+      assert.equal(miss37.result,"missed");
+      assert.ok(Math.abs(miss37.geometry.exit.outside.y-miss37.geometry.exit.crossing.y)>.11);
+      assert.equal(miss37.geometry.exit.lastTouch.id,miss37.before.playerId);
+      assert.deepEqual(auditFirstHalf(fullCfg36,fullXi36,fullInit36,{...direct37,actionBudget:1}),audit37);
+      console.log("V37 prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
