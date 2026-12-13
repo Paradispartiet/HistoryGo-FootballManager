@@ -55,7 +55,8 @@ export function resolveContestedAccess(c,xi,race,end){
 export function resolveContestPoke(c,xi,race,end){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
- const ball=race.ballPosition,start=race.terminal.seconds,flight=.25,speed=6,length=flight*speed;
+ const ball=race.ballPosition,start=race.terminal.seconds,speed=6;
+ let flight=.25,length=flight*speed,boundary=null;
  if(!finite(ball?.x)||!finite(ball?.y)||start+flight>=end)return null;
  const rows=c.players.map(p=>{const from=race.space.pos(p.id,start),cap=localCapacity(c,p.id);
   return from&&cap?{id:p.id,side:p.side,from,cap,d:dist(from,ball)}:null;});
@@ -66,8 +67,33 @@ export function resolveContestPoke(c,xi,race,end){
  if(near.length!==1||near[0].side===actor.side||near[0].d<=.05||
   actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
  const rival=near[0],u={x:(ball.x-rival.from.x)/rival.d,y:(ball.y-rival.from.y)/rival.d},
-  target={x:ball.x+u.x*length,y:ball.y+u.y*length};
- if(target.x<=.11||target.x>=c.width-.11||target.y<=.11||target.y>=c.length-.11)return null;
+  intended={x:ball.x+u.x*length,y:ball.y+u.y*length};
+ let target=intended;
+ if(target.x<=.11||target.x>=c.width-.11||target.y<=.11||target.y>=c.length-.11){
+   // V44: the ball can be on a line and still in play. Only a complete
+   // crossing with unique last touch permits a restart. Exclude corners
+   // and the goal opening: these are not modeled as short-poke goals.
+   const hits=[["x",0,u.x],["x",c.width,u.x],["y",0,u.y],["y",c.length,u.y]]
+     .filter(([axis,line,v])=>line===0?v<0:v>0)
+     .map(([axis,line,v])=>({axis,line,v,center:(line-ball[axis])/v}))
+     .filter(h=>h.center>=-1e-9&&h.center<=length)
+     .sort((a,b)=>a.center-b.center);
+   const h=hits[0];
+   if(!h)return null;
+   const full=Math.max(0,h.center)+.110001/Math.abs(h.v);
+   if(full>length||hits[1]?.center<=full)return null;
+   length=full;flight=length/speed;
+   const crossing={x:ball.x+u.x*Math.max(0,h.center),y:ball.y+u.y*Math.max(0,h.center)};
+   crossing[h.axis]=h.line;
+   target={x:ball.x+u.x*length,y:ball.y+u.y*length};
+   const other=h.axis==="y"?"x":"y",limit=h.axis==="y"?c.width:c.length;
+   if(Math.min(crossing[other],target[other])<=.11||Math.max(crossing[other],target[other])>=limit-.11)return null;
+   if(h.axis==="y"&&Math.min(crossing.x,target.x)<=c.width/2+3.9&&Math.max(crossing.x,target.x)>=c.width/2-3.9)return null;
+   boundary={basis:h.axis==="y"?"whole_ball_goal_line_clear_poke":"whole_ball_touchline_clear_poke",
+    ...(h.axis==="y"?{defendingSide:h.line===0?"for":"against"}:{}),
+    lastTouch:{id:actor.id,side:actor.side},crossing,outside:target,ballRadius:.11,
+    seconds:start+flight,centerSeconds:start+Math.max(0,h.center)/speed};
+ }
  // During the short release, rival distance grows faster than its maximum
  // possible travel from rest. The centered actor cannot catch its own poke.
  if(Math.max(actor.cap.speed,rival.cap.speed)>=speed)return null;
@@ -78,10 +104,11 @@ export function resolveContestPoke(c,xi,race,end){
  if(clearance.some(p=>p.margin<=0))return null;
  // Players chase the moving ball toward its known endpoint in this
  // explicitly nominal short interval; no one is assigned possession.
- const positions=rows.map(p=>{const d=dist(p.from,target),f=d?Math.min(1,capacityDistance(p.cap,flight)/d):0;
-  return {id:p.id,x:p.from.x+(target.x-p.from.x)*f,y:p.from.y+(target.y-p.from.y)*f};});
- return {terminal:{control:"loose",playerId:null,seconds:start+flight},ballPosition:target,
+ const chase=boundary?boundary.crossing:target;
+ const positions=rows.map(p=>{const d=dist(p.from,chase),f=d?Math.min(1,capacityDistance(p.cap,flight)/d):0;
+  return {id:p.id,x:p.from.x+(chase.x-p.from.x)*f,y:p.from.y+(chase.y-p.from.y)*f};});
+ return {terminal:{control:"loose",playerId:null,seconds:start+flight},ballPosition:boundary?.crossing??target,...(boundary?{boundary}:{}),
   space:{pos:id=>positions.find(p=>p.id===id)??null},
   evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:rival.id,startSeconds:start,
-   endSeconds:start+flight,origin:ball,target,speed,clearance,positions,randomDraws:0}};
+   endSeconds:start+flight,origin:ball,target,speed,clearance,positions,...(boundary?{boundary}:{}),randomDraws:0}};
 }
