@@ -595,6 +595,7 @@ window.addEventListener("hgfm:club-mail-open-work",event=>{const route=event.det
 
 function renderMailMessage(body,message) {
   body.replaceChildren(createClubMailReader(message,{
+    previousMessages: historicalCommunication?.messages || [],
     onChoice: dispatchCommunicationChoice,
     onNavigate: route=>{closeInboxDrawer();activateTarget(route.target,route.focusId);},
     onOpenInbox: mail=>{closeInboxDrawer();window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:mail.id,source:mail.source}}));},

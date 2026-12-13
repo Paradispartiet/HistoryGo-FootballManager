@@ -25,3 +25,20 @@ export function buildMailReportAttachments(message={}) {
     reference:{matchId:clean(trigger.matchId)||null,playerId:clean(trigger.playerId)||null,opponentId:clean(trigger.opponentId)||null},
     links:list(message.links).filter(l=>clean(l?.target)&&clean(l?.label)).map(l=>({label:clean(l.label),target:clean(l.target),focusId:clean(l.focusId)}))}];
 }
+
+// Context is evidence, not new dialogue. Require a known earlier delivery date
+// in the same season and conversation; same-day ordering is not inferred.
+export function buildPriorMailContext(message={}, candidates=[]) {
+  const thread=clean(message.threadId), kind=clean(message.source?.kind);
+  const validDate=m=>Number.isSafeInteger(m.season)&&m.season>0&&Number.isSafeInteger(m.deliveredWeek)&&m.deliveredWeek>0&&Number.isSafeInteger(m.dayIndex)&&m.dayIndex>=1&&m.dayIndex<=7;
+  if(!thread||!kind||!validDate(message))return [];
+  const seen=new Set();
+  return list(candidates).filter(m=>{
+    if(!m||!clean(m.id)||m.id===message.id||seen.has(m.id)||m.threadId!==thread||m.source?.kind!==kind||!validDate(m)||m.season!==message.season)return false;
+    if(m.deliveredWeek>message.deliveredWeek||(m.deliveredWeek===message.deliveredWeek&&m.dayIndex>=message.dayIndex))return false;
+    seen.add(m.id);return true;
+  }).sort((a,b)=>b.deliveredWeek-a.deliveredWeek||b.dayIndex-a.dayIndex||a.id.localeCompare(b.id))
+    .slice(0,5).map(m=>({id:m.id,subject:clean(m.subject),sender:clean(m.sender?.name),week:m.deliveredWeek,day:m.dayIndex,
+      preview:clean(m.preview)||list(m.body).map(clean).find(Boolean)||"",
+      reply:m.reply&&(clean(m.reply.title)||clean(m.reply.body))?{title:clean(m.reply.title),body:clean(m.reply.body)}:null}));
+}

@@ -98,8 +98,8 @@ test.beforeEach(async ({ page }) => {
     }));
     localStorage.setItem("historygo-football-manager.league-season.v3", JSON.stringify(season));
     localStorage.setItem("hgfm.teamMerits.v1", JSON.stringify({ inbox: { threads: [
-      {id:"fixture-mail-a",conversationId:"fixture-injury",type:"medical",sender:"Fysioterapeuten",title:"Skade hos testspiller",body:["Testspilleren har registrert skadefravær."],deliveredWeek:1,deliveredDay:6,status:"read"},
-      {id:"fixture-mail-b",conversationId:"fixture-injury",type:"medical",sender:"Fysioterapeuten",title:"Rehabilitering av testspiller",body:["Oppdatert fraværsstatus."],deliveredWeek:2,deliveredDay:1,status:"unread"},
+      {id:"fixture-mail-a",conversationId:"fixture-injury",type:"medical",sender:"Fysioterapeuten",title:"Skade hos testspiller",body:["Testspilleren har registrert skadefravær."],deliveredSeason:1,deliveredWeek:1,deliveredDay:6,status:"read"},
+      {id:"fixture-mail-b",conversationId:"fixture-injury",type:"medical",sender:"Fysioterapeuten",title:"Rehabilitering av testspiller",body:["Oppdatert fraværsstatus."],deliveredSeason:1,deliveredWeek:2,deliveredDay:1,status:"unread"},
       {id:"fixture-mail-c",type:"admin",sender:"Klubbkontoret",title:"Arkivert prøvemelding",body:["Tidligere korrespondanse."],status:"archived",deliveredWeek:1,deliveredDay:2}
     ], archivedThreadIds:["fixture-mail-c"],readThreadIds:["fixture-mail-a"] } }));
   }, seededSeason());
@@ -428,4 +428,16 @@ test("Direkte åpning markerer bare den valgte hendelsesmailen som lest",async({
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:"fixture-mail-b",source:{kind:"event"}}})));
   await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-b"]')).toHaveAttribute("data-read","true");
   await expect(page.locator('#inboxQueueList [data-mail-row-id="event:fixture-injury"]')).toHaveAttribute("data-unread","false");
+});
+
+test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({page})=>{
+  await openOffice(page);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:"fixture-mail-b",source:{kind:"event"}}})));
+  const previous=page.locator('#inboxThreadList [data-message-id="fixture-mail-b"] .manager-club-mail-prior');
+  await expect(previous).toHaveCount(1);
+  await previous.locator("summary").click();
+  await expect(previous).toContainText("Skade hos testspiller");
+  await expect(previous.locator('[data-prior-message-id="fixture-mail-a"]')).toBeVisible();
+  await expect(previous).not.toContainText("Arkivert prøvemelding");
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-a"] .manager-club-mail-prior')).toHaveCount(0);
 });

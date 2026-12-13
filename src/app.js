@@ -17073,6 +17073,7 @@ function renderLeagueMailbox() {
   if(!selected){const empty=document.createElement("p");empty.className="fm-mail-empty";empty.textContent="Velg en melding i listen for å lese korrespondansen.";reader.append(empty);}
   else {
     const options={inbox:true,
+      previousMessages:getHistoricalClubCommunication().messages,
       onChoice:(message,choice)=>chooseClubCommunication({messageId:message.id,source:choice.source||message.source,choiceId:choice.id}),
       onArchive:message=>archiveClubCommunication({messageId:message.id,source:message.source}),
       onNavigate:route=>window.dispatchEvent(new CustomEvent("hgfm:club-mail-open-work",{detail:route}))
