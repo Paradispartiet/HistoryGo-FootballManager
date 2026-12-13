@@ -1,3 +1,4 @@
+import {validLocalDuel,resolveLocalDefensiveDuel} from "./football-matchday-local-duel.js";
 import {chooseLocalCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
 import {allocateLocalOrganization} from "./football-matchday-local-organization.js";
 import {chooseLocalShot,resolveLocalShot} from "./football-matchday-local-shot.js";
@@ -54,9 +55,9 @@ export function createLocalSpace(g,xi,start,end){
     }
     return null;
   }
-  const firstContact=(from,to,ballAt,side="for",excluded=[])=>{
+  const firstContact=(from,to,ballAt,side="for",excluded=[],radius=g.contactRadius)=>{
     const defenders=side==="for"?opponents:g.players.filter(p=>p.side==="for");
-    const hits=defenders.filter(p=>!excluded.includes(p.id)).map(p=>({id:p.id,seconds:contact(p.id,from,to,ballAt,g.contactRadius)}))
+    const hits=defenders.filter(p=>!excluded.includes(p.id)).map(p=>({id:p.id,seconds:contact(p.id,from,to,ballAt,radius)}))
       .filter(h=>h.seconds!==null).sort((a,b)=>a.seconds-b.seconds||a.id.localeCompare(b.id));
     if(!hits.length)return null;
     return {seconds:hits[0].seconds,unitIds:hits.filter(h=>Math.abs(h.seconds-hits[0].seconds)<1e-8).map(h=>h.id)};
@@ -99,7 +100,7 @@ export function createLocalSpace(g,xi,start,end){
     }
     return null;
   }
-  const traceBall=(side,a,b,from,to,excluded=[])=>firstContact(from,to,t=>mix(a,b,(t-from)/(to-from)),side,excluded);
+  const traceBall=(side,a,b,from,to,excluded=[],radius=g.contactRadius)=>firstContact(from,to,t=>mix(a,b,(t-from)/(to-from)),side,excluded,radius);
   return {pos,observe,evaluatePass,pressure,traceBall};
 }
 
@@ -220,7 +221,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   const m=config?.model;
   if(config?.twoSided!==true||!m||!finite(m.controlBallSpeed)||m.controlBallSpeed<5||m.controlBallSpeed>25||
     !finite(m.contestRadius)||m.contestRadius<=0||m.contestRadius>3||
-    !["for","against"].includes(initial?.control))return null;
+    !["for","against"].includes(initial?.control)||
+    (config.duelPolicy!==undefined&&!validLocalDuel(config)))return null;
   let state={...initial},space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId);
   if(!space)return null;
   const actions=[],shots=[];
@@ -279,17 +281,24 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const carry=chooseLocalCarry(space,config,xi,state,end,a);
     if(carry){
       const before={...state},move=executeLocalCarry(space,config,carry);
-      state=move.terminal;
-      actions.push({kind:"carry",before,after:{...state},result:move.result,
+      const duel=move.contact&&validLocalDuel(config)?resolveLocalDefensiveDuel(space,config,move,before,end):null;
+      state=duel?{...before,seconds:move.terminal.seconds}:move.terminal;
+      actions.push({kind:"carry",before,after:{...state},result:duel?"carry_under_pressure":move.result,
         geometry:{...carry,actualPoint:move.point,firstContact:move.contact},
         movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{})}});
       space=move.space;
+      let loosePoint=move.point;
+      if(duel){
+        const duelBefore={...state},{space:duelSpace,terminal,result,...geometry}=duel;
+        state=terminal;space=duelSpace;loosePoint=duel.point;
+        actions.push({kind:"defensive_duel",before:duelBefore,after:{...state},result,geometry});
+      }
       if(state.control==="loose"){
-        const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,move.point,{x:0,y:0},end);
+        const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,loosePoint,{x:0,y:0},end);
         if(!race){stop="unresolved_carry_contact";break;}
         state=race.terminal;
         actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,source:"carry_challenge"});
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,source:duel?"defensive_duel":"carry_challenge"});
         if(state.control==="loose"){stop=race.result;break;}
         space=race.space;
       }

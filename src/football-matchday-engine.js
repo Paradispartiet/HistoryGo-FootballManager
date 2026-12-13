@@ -2932,7 +2932,7 @@ export function advanceMatchClock(session) {
     authoredSequencePhase || opponentRunPhase;
   // The authoritative event and the diagnostic league sample are mutually
   // exclusive. Only the authoritative event owns shots, xG and RNG.
-  const localFinishes=[10,11].includes(episode?.policyVersion)?episode.shots:
+  const localFinishes=[10,11,12].includes(episode?.policyVersion)?episode.shots:
     episode?.finish?.evidence.duelShot?[episode.finish]:[];
   const localXg=side=>localFinishes.reduce((sum,f)=>sum+(f.evidence.duelShot.side===side?f.evidence.duelShot.quality:0),0);
   const localPilot=!episode&&buildUpPhase?resolveLeagueLocalPilot(session,buildUpPhase):null;
@@ -3014,7 +3014,7 @@ export function advanceMatchClock(session) {
   const duelChance=createDuelChance(tacticalPhase,eventRange);
   const episodeChances=localFinishes.map((f,i)=>{
     const chance=createDuelChance(f,eventRange);
-    return [10,11].includes(episode?.policyVersion)?{...chance,localShotOrdinal:i+1,
+    return [10,11,12].includes(episode?.policyVersion)?{...chance,localShotOrdinal:i+1,
       localShotSeconds:f.evidence.geometry.releaseSeconds,localResolvedSeconds:f.resolvedSeconds}:chance;
   });
   const generatedChances = [
