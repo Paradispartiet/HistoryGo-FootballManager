@@ -1,3 +1,4 @@
+import { summarizeCollectiveMotivation, collectiveReport } from "../src/football-collective-motivation.js";
 import { normalizeIntegration, observeIntegration, integrationReport, integrationLines } from "../src/football-player-integration.js";
 import { normalizeCompetitionHistory, observeCompetitionHistory, getPositionCompetition, competitionReport } from "../src/football-position-competition.js";
 import { getLeadershipContext, leadershipReport } from "../src/football-leadership-context.js";
@@ -697,6 +698,39 @@ const onboardingMail=onboardingNext.threads.find(t=>t.type==="squad");
 check("eksisterende garderobemelding får troppstilgangskontekst",onboardingMail?.sourceSignals.includes("observed-squad-integration")&&onboardingMail.body.some(s=>s.includes("Spiller p2")));
 check("troppstilgang alene lager ingen ekstra garderobemelding",!integrateInboxThreads(onboardingInbox,{season:1,week:2,phase:"review",recruitment:onboardingCtx(["p1","p2","p3"])}).threads.some(t=>t.type==="squad"));
 check("lagring bevarer integreringsstatus i innboksen",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(onboardingNext))).playerIntegration)===JSON.stringify(onboardingNext.playerIntegration));
+
+// FM 7.4.4: aggregated simulated signals require enough current squad observations.
+const collectiveDate=w=>({season:1,week:w,day:7});
+const collectiveSquad=Array.from({length:10},(_,i)=>({id:"collective-"+i,name:"Spiller "+i,naturalPositions:[i===0?"GK":"ST"]}));
+const collectiveRows=(squad,minutes,games=3)=>squad.flatMap(p=>Array.from({length:games},(_,i)=>({playerId:p.id,matchId:"collective-"+i,date:collectiveDate(i+1),minutes})));
+const collectiveLow=collectiveRows(collectiveSquad,0);
+const collectiveHigh=collectiveRows(collectiveSquad,90);
+const collectiveA=summarizeCollectiveMotivation(collectiveSquad,collectiveLow,[],[],collectiveDate(4));
+const collectiveB=summarizeCollectiveMotivation(collectiveSquad,collectiveHigh,[],[],collectiveDate(4));
+check("kollektiv modell krever minst fem observerte spillere",summarizeCollectiveMotivation(collectiveSquad,collectiveRows(collectiveSquad.slice(0,4),0),[],[],collectiveDate(4))===null);
+check("kollektiv modell krever minst halvparten av troppen",summarizeCollectiveMotivation([...collectiveSquad,{id:"extra"}],collectiveRows(collectiveSquad.slice(0,5),0),[],[],collectiveDate(4))===null);
+check("tre registrerte kamper kreves per spiller",summarizeCollectiveMotivation(collectiveSquad,collectiveRows(collectiveSquad,0,2),[],[],collectiveDate(4))===null);
+check("minst halvparten av troppen gir eksplisitt dekningsgrunnlag",summarizeCollectiveMotivation(collectiveSquad,collectiveRows(collectiveSquad.slice(0,5),0),[],[],collectiveDate(4))?.observed===5);
+check("mer spilletid kan redusere kollektivt bekymringssignal",collectiveA?.concerned>collectiveB?.concerned);
+check("modellen skiller arbeidsmotivasjon fra misnøye",collectiveB?.motivated>=collectiveA?.motivated&&collectiveA?.source==="simulation");
+check("ikke-valgte spillere påvirker ikke aggregatet",JSON.stringify(summarizeCollectiveMotivation(collectiveSquad,[...collectiveLow,...collectiveRows([{id:"outside"}],90)],[],[],collectiveDate(4)))===JSON.stringify(collectiveA));
+check("duplisert troppsidentitet avvises",summarizeCollectiveMotivation([...collectiveSquad,collectiveSquad[0]],collectiveLow,[],[],collectiveDate(4))===null);
+check("annen sesong gir ikke falsk gruppemotivasjon",summarizeCollectiveMotivation(collectiveSquad,collectiveLow,[],[],{season:2,week:1,day:7})===null);
+check("rapporten skiller simulerte signaler fra dokumentert konflikt",collectiveReport(collectiveA).some(l=>l.includes("ikke bevis på konflikt")));
+check("uten grunnlag opprettes ikke kollektiv rapport",collectiveReport(null).length===0);
+let collectiveInbox=createInboxState();
+const collectiveRecruitment={key:"collective-season",squad:collectiveSquad,pool:collectiveSquad,minSquad:2};
+for(let w=1;w<=3;w++){
+ const players=collectiveSquad.map(p=>({playerId:p.id,name:p.name,started:true,available:true}));
+ collectiveInbox=integrateInboxThreads(collectiveInbox,{season:1,week:w,phase:"review",recruitment:collectiveRecruitment,matchdayResult:{matchId:"collective-match-"+w,selectionSnapshot:players,appearances:players.map(p=>({playerId:p.playerId,minutes:90}))}});
+}
+check("kollektiv modell alene utløser ikke ekstra garderobemelding",!collectiveInbox.threads.some(t=>t.type==="squad"));
+const collectiveReportInbox=integrateInboxThreads(collectiveInbox,{season:1,week:4,phase:"review",recruitment:collectiveRecruitment,offPitchState:groupMood});
+const collectiveMail=collectiveReportInbox.threads.find(t=>t.type==="squad");
+check("eksisterende garderobemelding får kollektivt signal",collectiveMail?.sourceSignals.includes("simulated-collective-motivation"));
+check("eksisterende svarvalg og spilleffekter er uendret",JSON.stringify(collectiveMail?.choices)===JSON.stringify(squadThreads.find(t=>t.type==="squad")?.choices));
+check("kollektiv rapport overlever lagring",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(collectiveReportInbox))).threads.find(t=>t.id===collectiveMail?.id)?.body)===JSON.stringify(collectiveMail?.body));
+check("manglende aktuell tropp gir ikke kollektiv rapport",!integrateInboxThreads(collectiveInbox,{season:1,week:4,phase:"review",offPitchState:groupMood}).threads.find(t=>t.type==="squad")?.sourceSignals.includes("simulated-collective-motivation"));
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
