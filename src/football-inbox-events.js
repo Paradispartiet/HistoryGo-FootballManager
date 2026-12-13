@@ -20,6 +20,7 @@
 // gir byte-identisk output. State muteres aldri — funksjonene returnerer ny.
 
 import { personalityDialogue } from "./football-player-personality.js";
+import { getPlayerTrust } from "./football-player-trust.js";
 
 const VERSION = "historygo-football-manager.inbox.v1";
 
@@ -313,7 +314,8 @@ export function getPlayerDialogue(thread) {
   const selected=thread.choices?.find(c=>c.id===thread.resolvedChoiceId);
   const voice=thread.personalityVersion===1?personalityDialogue(thread.playerId,thread.eventKind):null;
   const response=selected&&Object.hasOwn(script.responses,selected.id)?script.responses[selected.id]:null;
-  return {playerId:thread.playerId,name:thread.playerName,opening:script.opening+(voice?" "+voice.opening:""),
+  const trustLine=thread.trustBand==="established"?" Vi har fulgt opp flere slike samtaler tidligere.":thread.trustBand==="developing"?" Vi har fulgt opp en tidligere samtale, og jeg vil gjerne fortsette dialogen.":"";
+  return {playerId:thread.playerId,name:thread.playerName,opening:script.opening+(voice?" "+voice.opening:"")+trustLine,
     response:response&&voice?response+" "+voice.response:response,
     simulated:true};
 }
@@ -363,6 +365,7 @@ function normalizeThread(thread) {
     playerId: str(t.playerId, "") || null,
     playerName: str(t.playerName, "") || null,
     personalityVersion: t.personalityVersion === 1 ? 1 : null,
+    trustBand: ["neutral","developing","established"].includes(t.trustBand) ? t.trustBand : null,
     conversationId: str(t.conversationId, "") || null,
     eventKind: str(t.eventKind, "") || null,
     milestoneIds: uniqueStrings(t.milestoneIds),
@@ -1823,7 +1826,12 @@ export function integrateInboxThreads(inboxState, context) {
   }
 
   fresh.push(...playerMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
-  fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(candidate=>withPlayerRoleFollowup(stamp(candidate),state)));
+  fresh.push(...selectionMail.fresh.filter(candidate => !known.has(candidate.id)).map(candidate=>{
+    const stamped=withPlayerRoleFollowup(stamp(candidate),state);
+    if(stamped.personalityVersion!==1)return stamped;
+    const trust=getPlayerTrust(state.threads,stamped.playerId,{season:stamped.deliveredSeason,week:stamped.deliveredWeek,day:stamped.deliveredDay});
+    return {...stamped,trustBand:trust?.band || null};
+  }));
   fresh.push(...recruitmentMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
   const boardMail = buildBoardSeasonMail(state, context);
   fresh.push(...boardMail.map(stamp));
