@@ -576,7 +576,7 @@ function existingSignalMessage(signal, context, readIds, index) {
     source: signal?.source || null,
     readIds
   });
-  return { ...message, isRead: typeof signal?.isRead === "boolean" ? signal.isRead : message.isRead, archived: Boolean(signal?.archived), deliveredWeek: signal?.deliveredWeek || null };
+  return { ...message, isRead: typeof signal?.isRead === "boolean" ? signal.isRead : message.isRead, archived: Boolean(signal?.archived), deliveredWeek: signal?.deliveredWeek || null, playerDialogue: signal?.playerDialogue?.simulated === true ? signal.playerDialogue : null };
 }
 
 export function normalizeClubMailSignal(signal, context = {}) {
