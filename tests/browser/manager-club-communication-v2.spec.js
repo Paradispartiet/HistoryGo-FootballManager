@@ -215,9 +215,10 @@ test("medarbeiderprofil og rapportvedlegg er tilgjengelig i felles leser",async(
   await profile.locator("summary").click();await expect(profile).toContainText("Bislett førstelagsfysio");
   await expect(profile).toContainText("Medarbeider registrert som avsender");
   const report=drawer.locator('[data-report-type="medical"]');await report.locator("summary").click();await expect(report).toContainText("Ada Hegerberg");
-  const evidence=await report.locator(".manager-club-mail-facts").innerText();
+  const evidence=await report.locator(".manager-club-mail-fact dt, .manager-club-mail-fact dd").allTextContents();
+  expect(evidence.length).toBeGreaterThan(0);
   await drawer.getByRole("button",{name:"Åpne i innboksen"}).click();
   const mail=page.locator('#inboxThreadList [data-message-id="club-mail:w8:medical"]');
   await mail.locator('[data-report-type="medical"] summary').click();
-  await expect(mail.locator(".manager-club-mail-attachment .manager-club-mail-facts")).toHaveText(evidence);
+  await expect(mail.locator('[data-report-type="medical"] .manager-club-mail-fact dt, [data-report-type="medical"] .manager-club-mail-fact dd')).toHaveText(evidence);
 });
