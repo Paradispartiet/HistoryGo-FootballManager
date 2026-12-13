@@ -1,3 +1,4 @@
+import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-foul.js";
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
 import {validContestContinuation,resolveContestedAccess} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
@@ -237,7 +238,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.restartPolicy!==undefined&&!validGoalRestart(config))||
     (config.contestPolicy!==undefined&&!validContestContinuation(config))||
     (config.throwPolicy!==undefined&&!validThrowPolicy(config))||
-    (config.goalLinePolicy!==undefined&&!validGoalLinePolicy(config)))return null;
+    (config.goalLinePolicy!==undefined&&!validGoalLinePolicy(config))||
+    (config.foulPolicy!==undefined&&!validFoulPolicy(config)))return null;
   const resumable=config.continuationPolicy==="resumable_live_play_v1";
   const key=resumable?continuityKey(config,xi,initial,end,context):null;
   if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
@@ -341,6 +343,14 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         const duelBefore={...state},{space:duelSpace,terminal,result,...geometry}=duel;
         state=terminal;space=duelSpace;loosePoint=duel.point;
         actions.push({kind:"defensive_duel",before:duelBefore,after:{...state},result,geometry});
+        if(duel.foul){
+          if(duel.foul.kind==="penalty_awarded"){stop="penalty_awarded";break;}
+          const free=resolveHoldingRestart(config,xi,space,state,duel.foul,end);
+          if(!free){stop="free_kick_awarded";break;}
+          const dead={...state};state=free.terminal;space=free.space;
+          actions.push({kind:"free_kick",before:dead,after:{...state},result:"kick_received",geometry:free.geometry});
+          loss=null;lastControlledSide=state.control;
+        }
       }
       if(state.control==="loose"){
         const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,loosePoint,{x:0,y:0},end);

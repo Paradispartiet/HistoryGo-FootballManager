@@ -1841,6 +1841,39 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const match32=advanceMatchClockBlock(start32);
       assert.equal(get(match32.timeline[3]).policyVersion,19);
       assert.ok(validateFineClockSave({...match32,liveMinute:20}));
+      // V33: explicit holding action with real reach, before ball contact.
+      const cfg33={...cfg32,foulPolicy:"explicit_holding_v1",model:{...cfg32.model,holdReach:.7},
+        players:cfg32.players.map(p=>p.id==="d2"?{...p,challengeIntent:"hold_when_beaten"}:p)};
+      const {classifyHolding,resolveHoldingRestart}=await import("../src/football-matchday-local-foul.js");
+      const victim33={control:"for",playerId:"bh5",seconds:4},hold33={seconds:4.2,unitIds:["d2"]};
+      const point33={x:34,y:50};
+      const foul33=classifyHolding(cfg33,victim33,hold33,null,point33);
+      assert.equal(foul33?.kind,"direct_free_kick");
+      assert.equal(classifyHolding(cfg33,victim33,hold33,{seconds:4.1},point33),null);
+      assert.equal(classifyHolding(cfg33,victim33,{...hold33,unitIds:["d3"]},null,point33),null);
+      assert.equal(classifyHolding(cfg33,victim33,{...hold33,unitIds:["d2","d3"]},null,point33),null);
+      assert.equal(classifyHolding(cfg33,victim33,hold33,null,{x:34,y:95})?.kind,"penalty_awarded");
+      assert.equal(classifyHolding(cfg33,victim33,hold33,null,{x:34,y:10})?.kind,"direct_free_kick");
+      const snap33={pos:id=>({bh5:point33,bh4:{x:34,y:44},bh0:{x:34,y:2},
+        d1:{x:34,y:103},d2:{x:34,y:50.7},d3:{x:50,y:65}})[id]};
+      const dead33={control:"unknown",playerId:null,seconds:foul33.seconds};
+      const fk33=resolveHoldingRestart(cfg33,xi,snap33,dead33,foul33,90);
+      assert.equal(fk33?.terminal.control,"for");
+      assert.equal(fk33.terminal.playerId,"bh4");
+      assert.ok(fk33.geometry.assignments.filter(p=>p.side==="against").every(p=>Math.hypot(p.target.x-34,p.target.y-50)>=9.15));
+      assert.equal(resolveHoldingRestart(cfg33,xi,snap33,dead33,foul33,5),null);
+      // Exercise the real duel path, with separate holding and ball reach.
+      const {resolveLocalDefensiveDuel}=await import("../src/football-matchday-local-duel.js");
+      const duelSpace33={pos:snap33.pos,traceBall:(side,a,b,t0,t1,exclude,r)=>r===.7?{seconds:t0,unitIds:["d2"]}:null};
+      const move33={contact:{seconds:4,unitIds:["d2"]},terminal:{seconds:4},point:point33};
+      const duel33=resolveLocalDefensiveDuel(duelSpace33,cfg33,move33,victim33,6);
+      assert.equal(duel33?.result,"holding_foul");
+      assert.equal(duel33.terminal.control,"unknown");
+      const start33=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:20,basis:"authored_scenario",evidence:"supported",endSeconds:40,geometry:cfg33}}});
+      const match33=advanceMatchClockBlock(start33);
+      assert.equal(get(match33.timeline[3]).policyVersion,20);
+      assert.ok(validateFineClockSave({...match33,liveMinute:20}));
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.

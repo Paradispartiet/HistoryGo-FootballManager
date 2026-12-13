@@ -57,7 +57,7 @@ export function validateFineClockSave(session) {
   return session.timeline.every((p,i)=>{
     if(!["for","against"].every(k=>Math.abs(p.sampledShotXg[k]-shotXg[i][k])<1e-9))return false;
     const ep=p.tacticalPhase?.evidence?.localBallEpisode,rows=localLogs[i];
-    if(![10,11,12,13,14,15,16,17,18,19].includes(ep?.policyVersion))return rows.length===0;
+    if(![10,11,12,13,14,15,16,17,18,19,20].includes(ep?.policyVersion))return rows.length===0;
     if(!specialist||!Array.isArray(ep.shots)||ep.shots.length>4||rows.length!==ep.shots.length||
       !Array.isArray(ep.actions)||ep.actions.filter(a=>a.kind==="finish").length!==rows.length)return false;
     if(ep.policyVersion>=15&&(!ep.continuity||ep.continuity.checkpoint!==null||
@@ -112,7 +112,7 @@ export function validateFineClockSave(session) {
           !Array.isArray(z.clearance)||z.clearance.some(q=>!(q.margin>0)))return false;
       }
     }
-    if(ep.policyVersion===19){
+    if(ep.policyVersion>=19){
       for(let i=0;i<ep.actions.length;i++){
         const a=ep.actions[i];
         if(!["goal_kick","corner_kick"].includes(a.kind))continue;
@@ -130,6 +130,32 @@ export function validateFineClockSave(session) {
           !(z.releaseSeconds>b.seconds&&z.arrivalSeconds>z.releaseSeconds)||z.arrivalSeconds!==a.after.seconds||
           z.randomDraws!==0||!Array.isArray(b.margins)||!b.margins.length||b.margins.some(q=>!(q.margin>0))||
           !Array.isArray(z.clearance)||z.clearance.some(q=>!(q.margin>0)))return false;
+      }
+    }
+    if(ep.policyVersion===20){
+      for(let i=0;i<ep.actions.length;i++){
+        const a=ep.actions[i],f=a.geometry?.foul;
+        if(a.result==="holding_foul"){
+          if(a.kind!=="defensive_duel"||f?.basis!=="simulated_explicit_holding_contact"||
+            !["direct_free_kick","penalty_awarded"].includes(f.kind)||
+            f.victimId!==a.before.playerId||f.awardedSide!==a.before.control||
+            !["for","against"].includes(f.offenderSide)||f.offenderSide===f.awardedSide||
+            f.holdContact?.unitIds?.length!==1||f.holdContact.unitIds[0]!==f.offenderId||
+            f.holdContact.seconds!==f.seconds||f.seconds!==a.after.seconds||f.seconds<a.before.seconds||
+            a.after.control!=="unknown"||a.after.playerId!==null||f.ballContactBeforeHold!==false||f.randomDraws!==0)return false;
+          const next=ep.actions[i+1];
+          if(f.kind==="penalty_awarded"?(next||ep.stop!=="penalty_awarded"):
+            (next?next.kind!=="free_kick":ep.stop!=="free_kick_awarded"))return false;
+        }else if(a.kind==="free_kick"){
+          const p=ep.actions[i-1],z=a.geometry;
+          if(p?.result!=="holding_foul"||p.geometry?.foul?.kind!=="direct_free_kick"||
+            JSON.stringify(z?.foul)!==JSON.stringify(p.geometry.foul)||
+            z.basis!=="nominal_direct_free_kick_short_receipt"||a.before.control!=="unknown"||
+            a.before.seconds!==f?.seconds||a.after.control!==f.awardedSide||a.after.playerId!==z.receiverId||
+            !(z.releaseSeconds>f.seconds&&z.arrivalSeconds>z.releaseSeconds)||z.arrivalSeconds!==a.after.seconds||
+            z.kickerId!==f.victimId||z.kickerId===z.receiverId||z.randomDraws!==0||
+            !Array.isArray(z.clearance)||z.clearance.some(q=>!(q.margin>0)))return false;
+        }else if(f)return false;
       }
     }
     const source=p.tacticalPhase?.evidence?.penaltyShot||p.tacticalPhase?.evidence?.duelShot;
