@@ -286,6 +286,18 @@ check("synlig physical-signal kan bli en medisinsk tråd",
   check("missing context cannot falsely archive current report",!getArchivedInboxThreads(integrateInboxThreads(next,{})).some(t=>t.id.startsWith("inbox:medical:squad:7:")));
   check("no generic medical warning fabricated for unknown players",buildSquadMedicalThread({playerConditions:ctx.playerConditions})===null);
 }
+{
+  const ctx={clubWeek:9,activePlayerIds:["a","b"],playerConditions:[
+    {playerId:"a",name:"Anders",load:60,workloadTrust:49,overloadDecisions:4},
+    {playerId:"b",name:"Bjørn",load:60,workloadTrust:75}
+  ]};
+  const report=buildSquadMedicalThread(ctx);
+  check("individual rest request produces medical report below overload threshold",report?.summary.includes("1 ber om avlastning"));
+  check("report names only player requesting rest",report?.body.some(l=>l.includes("Anders")&&l.includes("ber om avlastning"))&&!report.body.some(l=>l.includes("Bjørn")));
+  const recovered={...ctx,playerConditions:ctx.playerConditions.map(c=>({...c,load:30}))};
+  const result=integrateInboxThreads(integrateInboxThreads(createInboxState(),ctx),recovered);
+  check("resolved physical concern archives rest request",!getActiveInboxThreads(result).some(t=>t.id.startsWith("inbox:medical:squad:")));
+}
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
