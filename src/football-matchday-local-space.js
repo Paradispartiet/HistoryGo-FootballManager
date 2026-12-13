@@ -1,3 +1,4 @@
+import {chooseLocalCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
 import {allocateLocalOrganization} from "./football-matchday-local-organization.js";
 import {chooseLocalShot,resolveLocalShot} from "./football-matchday-local-shot.js";
 // Local, explicitly simulated movement in metres and seconds. One shared
@@ -275,6 +276,28 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       continue;
     }
     const a=chooseReactivePassWindow(space,config,xi,state,end);
+    const carry=chooseLocalCarry(space,config,xi,state,end,a);
+    if(carry){
+      const before={...state},move=executeLocalCarry(space,config,carry);
+      state=move.terminal;
+      actions.push({kind:"carry",before,after:{...state},result:move.result,
+        geometry:{...carry,actualPoint:move.point,firstContact:move.contact},
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{})}});
+      space=move.space;
+      if(state.control==="loose"){
+        const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,move.point,{x:0,y:0},end);
+        if(!race){stop="unresolved_carry_contact";break;}
+        state=race.terminal;
+        actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,source:"carry_challenge"});
+        if(state.control==="loose"){stop=race.result;break;}
+        space=race.space;
+      }
+      if(state.seconds>=end){stop="episode_end";break;}
+      const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space);
+      if(!next){stop="invalid_reactive_state";break;}
+      space=next;continue;
+    }
     if(!a){stop="no_known_pass_window";break;}
     const pressure=space.pressure(state.playerId,state.seconds,end)??end;
     const chosen=[a.forward,a.support].find(p=>p&&p.releaseSeconds<pressure);
