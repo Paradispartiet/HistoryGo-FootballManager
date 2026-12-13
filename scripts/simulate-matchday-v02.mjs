@@ -1686,6 +1686,24 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     const transitionMatch=advanceMatchClockBlock(transitionStart);
     assert.ok(get(transitionMatch.timeline[3]).transitions.length);
     assert.ok(validateFineClockSave({...transitionMatch,liveMinute:20}));
+    // V27: identical geometry, different declared effective capacity.
+    const capacityConfig={...transitionConfig,capacityPolicy:"individual_task_capacity_v1",
+      players:transitionConfig.players.map(p=>({...p,capacity:{basis:"nominal_task_capacity",evidence:"supported",
+        speedCap:4,acceleration:4,reactionSeconds:.15,readiness:1}}))};
+    const capacityRun=resolveReactiveExchange(capacityConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    const reduced=resolveReactiveExchange({...capacityConfig,players:capacityConfig.players.map(p=>p.id==="bh5"?
+      {...p,capacity:{...p.capacity,readiness:.5}}:p)},xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(capacityRun.actions[0].result,"carry_retained");
+    assert.equal(reduced.actions[0].result,"carry_retained");
+    assert.deepEqual(reduced.actions[0].geometry.actualPoint,capacityRun.actions[0].geometry.actualPoint);
+    assert.ok(reduced.actions[0].after.seconds>capacityRun.actions[0].after.seconds);
+    assert.equal(resolveReactiveExchange({...capacityConfig,players:capacityConfig.players.map(p=>p.id==="bh5"?
+      {...p,capacity:undefined}:p)},xi,{control:"for",playerId:"bh5",seconds:4},20,ctx),null);
+    const capacityStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:14,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:capacityConfig}}});
+    const capacityMatch=advanceMatchClockBlock(capacityStart);
+    assert.equal(get(capacityMatch.timeline[3]).actions[0].result,"carry_retained");
+    assert.ok(validateFineClockSave({...capacityMatch,liveMinute:20}));
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;

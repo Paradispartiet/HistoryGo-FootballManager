@@ -1,3 +1,4 @@
+import {localCapacity,capacityArrival} from "./football-matchday-local-capacity.js";
 // V26: actual loss -> bounded collective response. Shared player geometry;
 // no separate transition xG or possession roll. Nominal model parameters.
 const finite=Number.isFinite;
@@ -20,7 +21,7 @@ export function chooseLossResponse(config,current,carrier,xi,clock,loss){
    (p.side==="against"||xi.some(x=>x.playerId===p.id&&x.matchFitKnown===true&&finite(x.matchScore))));
  const speed=carrier.side==="for"?config.model.defenderSpeed:config.model.ownSpeed;
  const reaction=config.model.reactionSeconds;
- const reach=(p,q,r)=>reaction+Math.max(0,dist(p.at,q)-r)/speed;
+ const reach=(p,q,r)=>{const c=localCapacity(config,p.id),d=Math.max(0,dist(p.at,q)-r);return c?capacityArrival(c,d):reaction+d/speed;};
  const pressers=defenders.filter(p=>p.defendDuty==="press").map(p=>({id:p.id,seconds:reach(p,ball,config.contactRadius)}))
    .sort((a,b)=>a.seconds-b.seconds||a.id.localeCompare(b.id));
  const first=pressers[0],pressureReady=first&&first.seconds<=Math.min(remaining,m.pressSeconds);

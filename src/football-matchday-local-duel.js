@@ -1,3 +1,4 @@
+import {localCapacity,capacityDistance,capacityPath} from "./football-matchday-local-capacity.js";
 // V25: separate proximity pressure from a ball challenge. Both use the
 // shared continuous contact solver. This is a bounded ground-duel policy,
 // not an empirical tackle rating or a foul/disciplinary model.
@@ -24,7 +25,8 @@ export function resolveLocalDefensiveDuel(space,config,move,carrier,end){
  if(!move.contact.unitIds.includes(nearest.id))return null;
  const d=dist(nearest.at,origin);
  const speed=Math.min(m.shieldSpeed,m.carrySpeed,side==="for"?m.ownSpeed:m.defenderSpeed);
- const length=speed*(finish-start);
+ const capacity=localCapacity(config,carrierId,m.shieldSpeed);
+ const length=capacity?capacityDistance(capacity,finish-start):speed*(finish-start);
  // Shield by keeping the ball on the far side of the observed challenge.
  // The carry-point is the controlled-foot proxy. The smaller tackle
  // radius is a declared abstraction, not anatomical body geometry.
@@ -36,9 +38,13 @@ export function resolveLocalDefensiveDuel(space,config,move,carrier,end){
  const score=p=>Math.min(...challengers.map(q=>dist(q.at,p)));
  targets.sort((a,b)=>score(b)-score(a)||dist(origin,b)-dist(origin,a)||a.x-b.x||a.y-b.y);
  const target=targets[0];
- const contact=space.traceBall(side,origin,target,start,finish,[],m.tackleRadius);
- const seconds=contact?.seconds??finish,point=mix(origin,target,(seconds-start)/(finish-start));
- const moved={pos:(id,t)=>id===carrierId?mix(origin,target,clamp((t-start)/(finish-start),0,1)):space.pos(id,t)};
+ const path=capacity?capacityPath(origin,target,start,finish,capacity):[{seconds:start,...origin},{seconds:finish,...target}];
+ let contact=null;
+ for(let i=1;!contact&&i<path.length;i++)contact=space.traceBall(side,path[i-1],path[i],path[i-1].seconds,path[i].seconds,[],m.tackleRadius);
+ const position=t=>{const i=path.findIndex(p=>p.seconds>=t);if(i<=0)return i===0?origin:path.at(-1);
+   const a=path[i-1],b=path[i];return mix(a,b,clamp((t-a.seconds)/(b.seconds-a.seconds),0,1));};
+ const seconds=contact?.seconds??finish,point=position(seconds);
+ const moved={pos:(id,t)=>id===carrierId?position(t):space.pos(id,t)};
  return {basis:"simulated_pressure_shield_ball_access_not_tracking",challengerId:nearest.id,
    pressureUnitIds:move.contact.unitIds,startSeconds:start,plannedEndSeconds:finish,
    origin,target,point,pressureDistance:d,tackleRadius:m.tackleRadius,ballContact:contact,
