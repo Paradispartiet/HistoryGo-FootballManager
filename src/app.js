@@ -16124,7 +16124,10 @@ function getClubCommunicationContext() {
     },
     analysisPlan: analysis.currentPlanReady ? analysis.savedPlan : null,
     playerConditions: getPlayerCondition(),
-    staff: getStaffIdentitySummary().activeStaff || [],
+    staff: (getStaffIdentitySummary().activeStaff || []).map(member=>{
+      const actual=getHiredStaff().find(staff=>staff.id===member.id);
+      return {...member,expertise:(actual?.expertiseIds||[]).map(id=>state.expertise.find(item=>item.id===id)?.name).filter(Boolean)};
+    }),
     inboxSignals: getClubCommunicationInboxSignals(),
     readMessageIds: [...state.readInboxMessageIds]
   };

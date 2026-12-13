@@ -1,3 +1,4 @@
+import { buildMailSenderProfile, buildMailReportAttachments } from "../football-mail-report-presentation.js";
 // Shared, side-effect-free DOM construction. Callers own all mutations and routes.
 function node(tag, className = "", value) {
   const element=document.createElement(tag);if(className)element.className=className;if(value!==undefined)element.textContent=String(value);return element;
@@ -29,7 +30,18 @@ export function createClubMailReader(message, options = {}) {
   const sender = node("header", "manager-club-mail-sender");
   sender.append(node("span", "manager-club-mail-avatar", initials(message.sender?.name)));
   const identity = node("span", "manager-club-mail-identity");
-  identity.append(node("strong", "", message.sender?.name || "Klubbkontoret"), node("small", "", message.sender?.role || "Klubbkommunikasjon"));
+  const profile=buildMailSenderProfile(message.sender);
+  const profileDetails=node("details","manager-club-mail-profile");
+  const profileSummary=node("summary","manager-club-mail-profile-name",profile.name);
+  profileSummary.setAttribute("aria-label","Vis avsenderprofil: "+profile.name);
+  profileDetails.append(profileSummary,node("small","",profile.role));
+  const profileContent=node("div","manager-club-mail-profile-content");
+  profileContent.append(node("p","",profile.kind==="staff"?"Medarbeider registrert som avsender":"Klubbavsender · ingen individuell medarbeider registrert"));
+  if(profile.expertise.length){
+    profileContent.append(node("strong","","Registrert kompetanse"));
+    const skills=node("ul","");for(const skill of profile.expertise)skills.append(node("li","",skill));profileContent.append(skills);
+  }
+  profileDetails.append(profileContent);identity.append(profileDetails);
   const date = [message.season ? "S"+message.season : "", message.deliveredWeek ? "Uke "+message.deliveredWeek : "", message.deliveredWeek ? ["","Man","Tir","Ons","Tor","Fre","Lør","Søn"][message.dayIndex] : "", message.time || ""].filter(Boolean).join(" · ");
   const time = node("time", "manager-club-mail-time", date);
   sender.append(identity, time);
@@ -72,6 +84,23 @@ export function createClubMailReader(message, options = {}) {
     article.append(guidance);
   }
 
+  const reports=buildMailReportAttachments(message);
+  if(reports.length){
+    const section=node("section","manager-club-mail-attachments");section.setAttribute("aria-label","Rapportvedlegg");
+    section.append(node("h5","","Rapportvedlegg"));
+    for(const report of reports){
+      const details=node("details","manager-club-mail-attachment");details.dataset.attachmentId=report.id;details.dataset.reportType=report.type;
+      const summary=node("summary","manager-club-mail-attachment-title",report.title);details.append(summary);
+      details.append(node("p","manager-club-mail-attachment-note","Registrerte opplysninger fra meldingen ved levering."));
+      if(report.subject)details.append(node("strong","",report.subject));
+      const facts=node("dl","manager-club-mail-facts");
+      for(const fact of report.facts){const row=node("div","manager-club-mail-fact");row.append(node("dt","",fact.label),node("dd","",fact.value));facts.append(row);}
+      if(report.facts.length)details.append(facts);
+      for(const paragraph of report.body)details.append(node("p","",paragraph));
+      section.append(details);
+    }
+    article.append(section);
+  }
   if (message.reply) {
     const reply = node("section", "manager-club-mail-reply");
     reply.append(node("small", "", "Ditt svar"), node("strong", "", message.reply.title), node("p", "", message.reply.body));

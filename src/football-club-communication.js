@@ -48,7 +48,9 @@ function staffMember(context, acceptedTypes, fallbackName, fallbackRole) {
   const member = asArray(context?.staff).find((entry) => types.has(entry?.staffType));
   return {
     name: text(member?.name, fallbackName),
-    role: text(member?.roleLabel, fallbackRole)
+    role: text(member?.roleLabel, fallbackRole),
+    staffId: member?.id || null,
+    expertise: asArray(member?.expertise)
   };
 }
 
@@ -99,7 +101,9 @@ function stableMessage({
     time: text(time, "08:30"),
     sender: {
       name: text(sender?.name, "Klubbkontoret"),
-      role: text(sender?.role, "Klubbkommunikasjon")
+      role: text(sender?.role, "Klubbkommunikasjon"),
+      staffId: text(sender?.staffId) || null,
+      expertise: asArray(sender?.expertise).map(value=>text(value)).filter(Boolean)
     },
     subject: text(subject, "Melding fra klubben"),
     preview: text(preview),
@@ -131,7 +135,6 @@ function stableMessage({
     trigger,
     priority: ["urgent", "high", "normal", "low"].includes(priority) ? priority : "normal",
     source,
-    category,
     isRead: readIds.has(text(id))
   };
 }

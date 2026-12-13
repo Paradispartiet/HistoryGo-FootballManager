@@ -1,3 +1,4 @@
+import { buildMailSenderProfile, buildMailReportAttachments } from "../src/football-mail-report-presentation.js";
 import assert from "node:assert/strict";
 import { classifyClubMessage, createClubCommunicationTimeline, normalizeClubMailSignal } from "../src/football-club-communication.js";
 import { recordCommunicationHistory, updateCommunicationHistory, communicationHistoryForWeek, buildMailboxIndex, normalizeInboxState, recordStaticMailDates, listCommunicationWeeks } from "../src/football-inbox-events.js";
@@ -103,6 +104,15 @@ check("felles signaltekst og identitet",sharedNormalized.id===sharedCalendar.id&
 check("felles arkiv- og lesestatus",sharedNormalized.archived&&sharedCalendar.archived&&sharedNormalized.isRead&&sharedCalendar.isRead);
 check("statiske arkiv-ID-er overlever lagring",normalizeInboxState(JSON.parse(JSON.stringify({archivedStaticMailIds:["shared-test","shared-test"]}))).archivedStaticMailIds.length===1);
 checks.forEach(([label, ok]) => console.log(`${ok ? "✓" : "✗"} ${label}`));
+check("medisinsk avsender har autentisk stab-ID",buildMailSenderProfile(medical.sender).staffId==="physio");
+check("avdeling blir ikke oppdiktet person",buildMailSenderProfile({name:"Styret",role:"Klubb"}).kind==="department");
+check("kompetanse kan bare følge identifisert medarbeider",buildMailSenderProfile({name:"Styret",expertise:["Fysio"]}).expertise.length===0);
+check("medisinsk rapport har faktisk spillerreferanse",buildMailReportAttachments(medical)[0]?.reference.playerId==="ada");
+check("kampanalyse får rapportvedlegg",buildMailReportAttachments(first.messages.find(m=>m.id.endsWith(":match-review")))[0]?.type==="match");
+check("trening får rapportvedlegg",buildMailReportAttachments(first.messages.find(m=>m.id.endsWith(":training-follow-up")))[0]?.type==="training");
+check("ordinær beskjed får ikke falskt rapportvedlegg",buildMailReportAttachments(legacy).length===0);
+check("rapport etter arkivering bevarer opprinnelige fakta",JSON.stringify(buildMailReportAttachments(restored.communicationHistory.find(m=>m.id===mailId)))===JSON.stringify(buildMailReportAttachments(delivered.find(m=>m.id===mailId))));
+checks.forEach(([label, ok])=>{if(!ok)console.error("Ikke bestått: "+label);});
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) {
   console.error(`\n✗ Klubbkommunikasjon v3 feilet: ${failed.length}/${checks.length}`);

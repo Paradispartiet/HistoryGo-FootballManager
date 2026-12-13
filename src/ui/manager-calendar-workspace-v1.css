@@ -1022,3 +1022,15 @@ html[data-manager-office-calendar-v1="active"] #nextActionStrip[data-surface="ma
 .manager-club-mail-time {white-space:normal;text-align:right;overflow-wrap:anywhere;}
 .manager-club-mail-sender .manager-club-mail-identity {overflow-wrap:anywhere;}
 .manager-club-mail-action {min-height:44px;}
+
+/* FM 6.2: expandable sender identity and frozen report attachments. */
+.manager-club-mail-profile,.manager-club-mail-attachment{min-width:0;overflow-wrap:anywhere;}
+.manager-club-mail-profile-name,.manager-club-mail-attachment-title{cursor:pointer;min-height:44px;align-content:center;font-weight:700;}
+.manager-club-mail-profile-name:focus-visible,.manager-club-mail-attachment-title:focus-visible{outline:2px solid currentColor;outline-offset:3px;}
+.manager-club-mail-profile-content{font-size:.78rem;padding:.5rem 0;line-height:1.5;}
+.manager-club-mail-profile-content p,.manager-club-mail-profile-content ul{margin:.35rem 0;}
+.manager-club-mail-attachments{display:grid;gap:.6rem;border-top:1px solid rgba(255,255,255,.2);padding-top:.8rem;}
+.manager-club-mail-attachments h5{margin:0;}
+.manager-club-mail-attachment{padding:.55rem .75rem;border:1px solid rgba(255,255,255,.23);border-radius:5px;}
+.manager-club-mail-attachment p{font-size:.82rem;line-height:1.5;}
+.manager-club-mail-attachment-note{opacity:.8;}

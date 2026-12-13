@@ -205,3 +205,19 @@ test("klubbmail fungerer på mobil og består WCAG-vakten", async ({ page }) => 
   const results = await new AxeBuilder({ page }).include("#managerCalendarMessageDrawer").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.filter((violation) => ["serious", "critical"].includes(violation.impact))).toEqual([]);
 });
+
+
+test("medarbeiderprofil og rapportvedlegg er tilgjengelig i felles leser",async({page})=>{
+  await openCalendar(page);await selectDay(page,3);
+  await page.locator('[data-event-id="club-mail:w8:medical"]').click();
+  const drawer=page.locator("#managerCalendarDrawerBody .manager-club-mail");
+  const profile=drawer.locator(".manager-club-mail-profile");
+  await profile.locator("summary").click();await expect(profile).toContainText("Bislett førstelagsfysio");
+  await expect(profile).toContainText("Medarbeider registrert som avsender");
+  const report=drawer.locator('[data-report-type="medical"]');await report.locator("summary").click();await expect(report).toContainText("Ada Hegerberg");
+  const evidence=await report.locator(".manager-club-mail-facts").innerText();
+  await drawer.getByRole("button",{name:"Åpne i innboksen"}).click();
+  const mail=page.locator('#inboxThreadList [data-message-id="club-mail:w8:medical"]');
+  await mail.locator('[data-report-type="medical"] summary').click();
+  await expect(mail.locator(".manager-club-mail-attachment .manager-club-mail-facts")).toHaveText(evidence);
+});
