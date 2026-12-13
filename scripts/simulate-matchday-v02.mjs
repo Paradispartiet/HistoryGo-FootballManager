@@ -1608,6 +1608,31 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     const corrupt=JSON.parse(JSON.stringify({...multiRun,liveMinute:20}));
     corrupt.minuteLog.find(a=>a.localShotOrdinal===2).localShotOrdinal=1;
     assert.equal(validateFineClockSave(corrupt),false);
+    // V24: carry changes the actual ball position before a new shot.
+    const carryConfig={...multiConfig,carryPolicy:"controlled_ground_carry_v1",
+      model:{...multiConfig.model,carrySpeed:3,carryDistance:5},
+      players:multiConfig.players.map(p=>p.id==="bh5"?{...p,y:73}:
+        p.id==="bh4"?{...p,y:67}:p.id==="d2"?{...p,x:52,y:97}:p)};
+    const carried=resolveReactiveExchange(carryConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(carried.actions[0].kind,"carry");assert.equal(carried.actions[0].result,"carry_retained");
+    assert.ok(carried.actions[0].geometry.actualPoint.y>73);
+    const nextAction=carried.actions[1];
+    assert.deepEqual(nextAction.movement.targets.find(p=>p.id==="bh5").from,carried.actions[0].geometry.actualPoint);
+    assert.ok(carried.shots.length);
+    const challenged=resolveReactiveExchange({...carryConfig,model:{...carryConfig.model,defenderSpeed:6},
+      players:carryConfig.players.map(p=>p.id==="d2"?{...p,x:31,y:74,defendDuty:"press"}:p)},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(challenged.actions[0].result,"carry_challenged");
+    assert.equal(challenged.actions[0].after.control,"loose");
+    assert.equal(challenged.actions[1].source,"carry_challenge");
+    assert.ok(challenged.actions[0].after.seconds<challenged.actions[0].geometry.arrivalSeconds);
+    const carryStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:11,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:carryConfig}}});
+    const carryRun=advanceMatchClockBlock(carryStart),cp=carryRun.timeline[3],ce=get(cp);
+    assert.equal(ce.actions[0].kind,"carry");
+    assert.ok(ce.shots.length);
+    assert.ok(validateFineClockSave({...carryRun,liveMinute:20}));
+    assert.equal(carryRun.minuteLog.filter(a=>a.localShotOrdinal!==undefined).length,ce.shots.length);
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;
