@@ -1,3 +1,4 @@
+import {validateFatigueSummary} from "./football-matchday-local-fatigue.js";
 // V28: resumable controlled-play contract. Pauses only at completed
 // action boundaries. No inferred restart or fictitious elapsed play.
 // Checksum detects accidental corruption; it is not a security signature.
@@ -37,6 +38,7 @@ export function readCheckpoint(key,checkpoint,config,initial,end){
  if(prior.seconds!==c.state.seconds||prior.control!==c.state.control||prior.playerId!==c.state.playerId||
    c.shots.length!==c.actions.filter(a=>a.kind==="finish").length||
    c.shots.some((f,i)=>f.localShotOrdinal!==i+1||!f.evidence?.duelShot))return null;
+ if(config.fatiguePolicy!==undefined?!validateFatigueSummary(c.fatigue,c.actions,initial.seconds,c.state.seconds,config):c.fatigue!==undefined)return null;
  if(c.loss&&(!finite(c.loss.seconds)||c.loss.seconds>c.state.seconds||c.loss.winner!==c.state.control))return null;
  return clone(c);
 }

@@ -1905,6 +1905,33 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const match34=advanceMatchClockBlock(start34);
       assert.equal(get(match34.timeline[3]).policyVersion,21);
       assert.ok(validateFineClockSave({...match34,liveMinute:20}));
+      // V35: differential load, recovery, unknown intervals and replay.
+      const cfg35={...cfg34,fatiguePolicy:"action_displacement_load_v1"};
+      const {initialFatigue,fatigueStep,applyFatigue,validateFatigueSummary}=await import("../src/football-matchday-local-fatigue.js");
+      const {localCapacity:capacity35}=await import("../src/football-matchday-local-capacity.js");
+      const fresh35=initialFatigue(cfg35);
+      const work35=fresh35.players.map(p=>({id:p.id,meters:p.id==="bh5"?100:p.id==="bh4"?20:0}));
+      const tired35=fatigueStep(fresh35,work35,25);
+      assert.ok(tired35.players[0].load>tired35.players[1].load);
+      assert.ok(capacity35(applyFatigue(cfg35,tired35),"bh5").speed<capacity35(cfg35,"bh5").speed);
+      const rest35=fatigueStep(tired35,fresh35.players.map(p=>({id:p.id,meters:p.id==="bh4"?null:0})),20);
+      assert.ok(rest35.players[0].readiness>tired35.players[0].readiness);
+      assert.equal(rest35.players[1].readiness,tired35.players[1].readiness);
+      assert.equal(rest35.players[1].unknownSeconds,20);
+      assert.equal(fatigueStep(fresh35,work35,1),null);
+      const live35=resolveContinuousPlay(cfg35,xi,init29,90,{...seed29,actionBudget:120});
+      assert.ok(live35?.fatigue);
+      assert.ok(live35.fatigue.players.some(p=>p.meters>0&&p.load>0));
+      assert.ok(validateFatigueSummary(live35.fatigue,live35.actions,init29.seconds,live35.terminal.seconds,cfg35));
+      assert.deepEqual(resolveContinuousPlay(cfg35,xi,init29,90,{...seed29,actionBudget:1}),live35);
+      const tampered35=JSON.parse(JSON.stringify(live35.fatigue));
+      tampered35.players[0].meters+=1;
+      assert.equal(validateFatigueSummary(tampered35,live35.actions,init29.seconds,live35.terminal.seconds,cfg35),false);
+      const start35=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:22,basis:"authored_scenario",evidence:"supported",endSeconds:40,geometry:cfg35}}});
+      const match35=advanceMatchClockBlock(start35);
+      assert.equal(get(match35.timeline[3]).policyVersion,22);
+      assert.ok(validateFineClockSave({...match35,liveMinute:20}));
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
