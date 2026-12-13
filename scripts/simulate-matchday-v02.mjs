@@ -1763,6 +1763,32 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const match29=advanceMatchClockBlock(start29);
       assert.equal(get(match29.timeline[3]).policyVersion,16);
       assert.ok(validateFineClockSave({...match29,liveMinute:20}));
+      // V30: the same actual first-reach race may recover only after
+      // exclusive access; a simultaneous challenge stays unowned.
+      const cfg30={...cfg29,contestPolicy:"exclusive_ground_access_v1"};
+      const {resolveLooseBallRace}=await import("../src/football-matchday-local-space.js");
+      const {validContestContinuation}=await import("../src/football-matchday-local-contest.js");
+      assert.ok(validContestContinuation(cfg30));
+      const ball30={x:34,y:52.5},loose30={control:"loose",playerId:null,seconds:4};
+      const raceSnapshot=(offset)=>({pos:id=>id==="d3"?ball30:id==="bh5"?{x:34+offset,y:52.5}:cfg30.players.find(p=>p.id===id)});
+      const original30=resolveLooseBallRace(cfg29,xi,raceSnapshot(.7),loose30,ball30,{x:0,y:0},8);
+      assert.equal(original30?.result,"contested_recovery");
+      const recovered30=resolveLooseBallRace(cfg30,xi,raceSnapshot(.7),loose30,ball30,{x:0,y:0},8);
+      assert.equal(recovered30?.result,"controlled_after_contest");
+      assert.equal(recovered30.terminal.playerId,"d3");
+      assert.ok(recovered30.terminal.seconds>original30.terminal.seconds);
+      assert.equal(recovered30.contestResolution.randomDraws,0);
+      assert.deepEqual(recovered30.space.pos("d3",recovered30.terminal.seconds),ball30);
+      const tied30=resolveLooseBallRace(cfg30,xi,raceSnapshot(0),loose30,ball30,{x:0,y:0},8);
+      assert.equal(tied30?.terminal.control,"loose");
+      assert.equal(tied30?.contestResolution,undefined);
+      const live30=resolveContinuousPlay(cfg30,xi,init29,90,{...seed29,actionBudget:120});
+      assert.deepEqual(resolveContinuousPlay(cfg30,xi,init29,90,{...seed29,actionBudget:1}),live30);
+      const start30=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:17,basis:"authored_scenario",evidence:"supported",endSeconds:40,geometry:cfg30}}});
+      const match30=advanceMatchClockBlock(start30);
+      assert.equal(get(match30.timeline[3]).policyVersion,17);
+      assert.ok(validateFineClockSave({...match30,liveMinute:20}));
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
