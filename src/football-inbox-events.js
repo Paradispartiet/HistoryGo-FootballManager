@@ -183,6 +183,25 @@ export function communicationHistoryForWeek(history, season, week) {
   return normalizeCommunicationHistory(history).filter(m => m.season === season && m.deliveredWeek === week);
 }
 
+// Unknown legacy delivery dates remain unknown; never invent a date on migration.
+export function normalizeStaticMailDates(value) {
+  return Object.fromEntries(Object.entries(value && typeof value==="object" && !Array.isArray(value) ? value : {}).filter(([id,d])=>id && Number.isSafeInteger(d?.season) && d.season>0 && Number.isSafeInteger(d?.week) && d.week>0 && Number.isSafeInteger(d?.day) && d.day>=1 && d.day<=7));
+}
+export function recordStaticMailDates(value, ids, date) {
+  const dates=normalizeStaticMailDates(value);
+  if(!Number.isSafeInteger(date?.season)||date.season<1||!Number.isSafeInteger(date?.week)||date.week<1||!Number.isSafeInteger(date?.day)||date.day<1||date.day>7)return dates;
+  for(const id of ids||[])if(typeof id==="string"&&id&&!Object.hasOwn(dates,id))Object.defineProperty(dates,id,{value:{season:date.season,week:date.week,day:date.day},enumerable:true,configurable:true,writable:true});
+  return dates;
+}
+export function listCommunicationWeeks(messages) {
+  const periods=new Map();
+  for(const m of messages||[]){
+    if(!Number.isSafeInteger(m.season)||m.season<1||!Number.isSafeInteger(m.deliveredWeek)||m.deliveredWeek<1)continue;
+    const key=m.season+":"+m.deliveredWeek;
+    periods.set(key,{key,season:m.season,week:m.deliveredWeek});
+  }
+  return [...periods.values()].sort((a,b)=>b.season-a.season||b.week-a.week);
+}
 export function createInboxState() {
   return {
     version: VERSION,
@@ -199,6 +218,7 @@ export function createInboxState() {
     tacticalMail: null,
     deliveryEconomy: {},
     communicationHistory: [],
+    staticMailDates: {},
     history: []
   };
 }
@@ -250,6 +270,7 @@ function normalizeThread(thread) {
     eventKind: str(t.eventKind, "") || null,
     milestoneIds: uniqueStrings(t.milestoneIds),
     boardPlayed: Number.isSafeInteger(t.boardPlayed) && t.boardPlayed > 0 ? t.boardPlayed : null,
+    deliveredSeason: Number.isSafeInteger(t.deliveredSeason) && t.deliveredSeason > 0 ? t.deliveredSeason : null,
     deliveredWeek: Number.isSafeInteger(t.deliveredWeek) && t.deliveredWeek > 0 ? t.deliveredWeek : null,
     deliveredDay: Number.isSafeInteger(t.deliveredDay) && t.deliveredDay >= 1 && t.deliveredDay <= 7 ? t.deliveredDay : null,
     status: STATUSES.has(t.status) ? t.status : "unread",
@@ -320,6 +341,7 @@ export function normalizeInboxState(state) {
     tacticalMail: normalizeTacticalMail(src.tacticalMail),
     deliveryEconomy: normalizeDeliveryEconomy(src.deliveryEconomy),
     communicationHistory: normalizeCommunicationHistory(src.communicationHistory),
+    staticMailDates: normalizeStaticMailDates(src.staticMailDates),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }
@@ -1676,7 +1698,7 @@ export function integrateInboxThreads(inboxState, context) {
   const fresh = [];
   const deliveredWeek = Number.isSafeInteger(context?.week) && context.week > 0 ? context.week : null;
   const deliveredDay = { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[context?.phase] || null;
-  const stamp = (candidate) => ({ ...candidate, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
+  const stamp = (candidate) => ({ ...candidate, deliveredSeason: Number.isSafeInteger(context?.season) && context.season > 0 ? context.season : null, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
   for (const candidate of candidates) {
     const baseId = candidate.id;
     if (!baseId) continue;
@@ -1807,7 +1829,7 @@ export function buildMailboxIndex(inboxState, staticRows = []) {
     groups.get(id).push({ message, index });
   }
   const rows = [...groups.entries()].map(([id, entries]) => {
-    entries.sort((a,b) => (a.message.deliveredWeek || 0) - (b.message.deliveredWeek || 0) ||
+    entries.sort((a,b) => (a.message.deliveredSeason || 0) - (b.message.deliveredSeason || 0) || (a.message.deliveredWeek || 0) - (b.message.deliveredWeek || 0) ||
       (a.message.deliveredDay || 0) - (b.message.deliveredDay || 0) || a.index-b.index);
     const messages = entries.map(e=>e.message);
     const latest = messages.at(-1);
@@ -1815,7 +1837,7 @@ export function buildMailboxIndex(inboxState, staticRows = []) {
     const unread = active.filter(m=>m.status==="unread").length;
     const pending = active.filter(m=>m.status!=="resolved" && m.choices.length>0).length;
     return { id:"event:"+id, kind:"event", messageIds:messages.map(m=>m.id), sender:latest.sender,
-      subject:latest.title, preview:latest.summary, week:latest.deliveredWeek, day:latest.deliveredDay,
+      subject:latest.title, preview:latest.summary, week:latest.deliveredWeek, day:latest.deliveredDay, season:latest.deliveredSeason,
       unread,pending, archived:active.length===0, order:entries.at(-1).index,
       searchText:messages.flatMap(m=>[m.sender,m.title,m.summary,...m.body]).join(" ") };
   });
@@ -1824,7 +1846,7 @@ export function buildMailboxIndex(inboxState, staticRows = []) {
   }
   for (const [order,row] of asArray(staticRows).entries()) {
     if (!isNonEmptyString(row?.id)) continue;
-    rows.push({...row,id:"static:"+row.id,kind:"static",order,week:null,day:null});
+    rows.push({...row,id:"static:"+row.id,kind:"static",order,week:row.week||null,day:row.day||null});
   }
   return rows.sort((a,b)=>(b.season||0)-(a.season||0)||(b.week||0)-(a.week||0)||(b.day||0)-(a.day||0)||b.order-a.order||a.id.localeCompare(b.id));
 }

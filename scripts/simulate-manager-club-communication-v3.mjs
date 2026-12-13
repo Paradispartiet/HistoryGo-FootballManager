@@ -1,5 +1,5 @@
 import { createClubCommunicationTimeline } from "../src/football-club-communication.js";
-import { recordCommunicationHistory, updateCommunicationHistory, communicationHistoryForWeek, buildMailboxIndex, normalizeInboxState } from "../src/football-inbox-events.js";
+import { recordCommunicationHistory, updateCommunicationHistory, communicationHistoryForWeek, buildMailboxIndex, normalizeInboxState, recordStaticMailDates, listCommunicationWeeks } from "../src/football-inbox-events.js";
 
 const checks = [];
 const check = (label, ok) => checks.push([label, Boolean(ok)]);
@@ -92,6 +92,11 @@ const nextSeason=recordCommunicationHistory(archived,first,2);
 check("ny sesong får egne meldingsidentiteter",nextSeason.length===delivered.length*2 && new Set(nextSeason.map(m=>m.id)).size===nextSeason.length);
 check("rapporter vises uten nye svarvalg i innboks",buildMailboxIndex({communicationHistory:nextSeason}).every(r=>r.kind==="generated" && r.pending===0));
 
+const dates=recordStaticMailDates({},["static-one"],{season:1,week:3,day:2});
+check("statiske mailer beholder første leveringsdato",recordStaticMailDates(dates,["static-one"],{season:2,week:1,day:1})["static-one"].week===3);
+check("eldre udaterte mailer får ikke oppdiktet dato",Object.keys(recordStaticMailDates({},[],{season:1,week:1,day:1})).length===0);
+check("datoer overlever lagring",normalizeInboxState(JSON.parse(JSON.stringify({staticMailDates:dates}))).staticMailDates["static-one"].day===2);
+check("kalenderperioder skilles på sesong og uke",listCommunicationWeeks(nextSeason).length===2 && listCommunicationWeeks(nextSeason)[0].season===2);
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) {
   console.error(`\n✗ Klubbkommunikasjon v3 feilet: ${failed.length}/${checks.length}`);

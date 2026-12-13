@@ -40,6 +40,9 @@ const DAY_ABBR = Object.freeze(["MAN", "TIR", "ONS", "TOR", "FRE", "LØR", "SØN
 let renderFrame = 0;
 let selectedDayIndex = null;
 let selectedWeek = null;
+let historicalPeriod = null;
+let historicalCommunication = null;
+let historicalScope = null;
 let redirectQueued = false;
 let startupRouteApplied = false;
 let drawerState = null;
@@ -156,6 +159,9 @@ function requestCommunicationContext() {
 function buildCalendar() {
   const clubWeek = clubWeekState();
   const communicationContext = requestCommunicationContext();
+  historicalCommunication = communicationContext.historicalCommunication || null;
+  const scope = historicalCommunication?.scope || null;
+  if(scope !== historicalScope){historicalScope=scope;historicalPeriod=null;}
   communicationTimeline = communicationContext.persistentTimeline || createClubCommunicationTimeline({
     ...communicationContext,
     week: Number(clubWeek?.week) || communicationContext.week || 1,
@@ -306,6 +312,7 @@ function ensureSection() {
       <div class="manager-calendar-context" aria-label="Ukas kamp">
         <span>Neste kamp</span><strong id="managerCalendarMatch">Ingen terminfestet kamp</strong>
       </div>
+      <div class="manager-calendar-context"><label for="managerCalendarPeriod">Vis uke</label><select id="managerCalendarPeriod" aria-label="Vis uke og sesong"><option value="">Pågående uke</option></select></div>
       <ol id="managerCalendarDays" class="manager-calendar-days" role="tablist" aria-label="Mandag til søndag"></ol>
       <section class="manager-calendar-workday" aria-labelledby="managerCalendarSelectedDay">
         <header class="manager-calendar-workday-head">
@@ -331,9 +338,12 @@ function ensureSection() {
     </div>`;
   document.getElementById("app")?.append(section);
   section.querySelectorAll("[data-calendar-drawer-close]").forEach((button) => button.addEventListener("click", closeInboxDrawer));
+  section.querySelector("#managerCalendarPeriod")?.addEventListener("change",event=>{
+    historicalPeriod=event.target.value||null;selectedDayIndex=1;closeInboxDrawer();renderCalendar();
+  });
   section.querySelector("#managerCalendarAdvancePhase")?.addEventListener("click", () => {
     const model = lastCalendarModel;
-    if (!model || !["analysis", "inbox"].includes(model.phase)) return;
+    if (historicalPeriod || !model || !["analysis", "inbox"].includes(model.phase)) return;
     window.dispatchEvent(new CustomEvent("hgfm:calendar-advance-club-week", {
       detail: { week: model.week, phase: model.phase, source: "calendar" }
     }));
@@ -477,6 +487,7 @@ function renderTimeline(section, day) {
   if (!timeline) return;
 
   const fragment = document.createDocumentFragment();
+  if(!day.events.length){const empty=node("li","muted-text","Ingen registrerte meldinger denne dagen.");fragment.append(empty);}
   day.events.forEach((entry) => {
     const item = node("li", `manager-calendar-event${entry.attention ? " has-attention" : ""}`);
     const button = node("button", "manager-calendar-event-button");
@@ -745,6 +756,7 @@ function renderCalendarFooter(model) {
   syncAttribute(primary, "aria-label", `Åpne managerkalenderen. ${model.summary}. ${title}. ${hint}`);
   if (primary.disabled) primary.disabled = false;
   primary.onclick = () => {
+    historicalPeriod=null;
     selectedDayIndex = model.currentDayIndex;
     activateCalendar();
   };
@@ -762,8 +774,23 @@ function renderCalendarFooter(model) {
 
 function renderCalendar() {
   const section = ensureSection();
-  const model = buildCalendar();
-  lastCalendarModel = model;
+  const liveModel = buildCalendar();
+  lastCalendarModel = liveModel;
+  const periods=(historicalCommunication?.weeks||[]).filter(p=>p.season < historicalCommunication.season || (p.season===historicalCommunication.season && p.week<liveModel.week));
+  const period=periods.find(p=>p.key===historicalPeriod);
+  if(!period)historicalPeriod=null;
+  const select=section.querySelector("#managerCalendarPeriod");
+  if(select){
+    const options=[["","Pågående uke"],...periods.map(p=>[p.key,`Sesong ${p.season} · Uke ${p.week}`])];
+    if(JSON.stringify([...select.options].map(o=>[o.value,o.textContent]))!==JSON.stringify(options))select.replaceChildren(...options.map(([value,label])=>{const o=node("option","",label);o.value=value;return o;}));
+    select.value=historicalPeriod||"";
+  }
+  let model=liveModel;
+  if(period){
+    communicationTimeline={messages:historicalCommunication.messages.filter(m=>m.season===period.season&&m.deliveredWeek===period.week).map(m=>({...m,choices:[]}))};
+    const historic=createManagerWeekCalendar({clubWeekState:{week:period.week,phase:"review"},communications:communicationTimeline.messages});
+    model={...historic,summary:`Sesong ${period.season} · Uke ${period.week}`,nextMatchLabel:"Historisk korrespondanse",days:historic.days.map(d=>({...d,isCurrent:false,status:"completed",title:"Korrespondanse",events:d.events.filter(e=>e.kind==="message")}))};
+  }
   if (selectedWeek !== model.week) {
     selectedWeek = model.week;
     selectedDayIndex = model.currentDayIndex;
@@ -776,7 +803,7 @@ function renderCalendar() {
   if (match) match.textContent = model.nextMatchLabel;
   const advance = section.querySelector("#managerCalendarAdvancePhase");
   if (advance) {
-    const canAdvanceManually = ["analysis", "inbox"].includes(model.phase);
+    const canAdvanceManually = !period && ["analysis", "inbox"].includes(model.phase);
     advance.hidden = !canAdvanceManually;
     if (canAdvanceManually) {
       advance.textContent = `Avslutt ${model.currentDay.day.toLocaleLowerCase("nb-NO")} · gå videre`;
@@ -788,7 +815,7 @@ function renderCalendar() {
   renderDayRail(section, model);
   renderTimeline(section, model.days.find((day) => day.dayIndex === selectedDayIndex) || model.currentDay);
   refreshOpenMail(section);
-  renderCalendarFooter(model);
+  renderCalendarFooter(liveModel);
 }
 
 function scheduleRender() {
