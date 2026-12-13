@@ -731,6 +731,7 @@ check("eksisterende garderobemelding får kollektivt signal",collectiveMail?.sou
 check("eksisterende svarvalg og spilleffekter er uendret",JSON.stringify(collectiveMail?.choices)===JSON.stringify(squadThreads.find(t=>t.type==="squad")?.choices));
 check("kollektiv rapport overlever lagring",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(collectiveReportInbox))).threads.find(t=>t.id===collectiveMail?.id)?.body)===JSON.stringify(collectiveMail?.body));
 check("manglende aktuell tropp gir ikke kollektiv rapport",!integrateInboxThreads(collectiveInbox,{season:1,week:4,phase:"review",offPitchState:groupMood}).threads.find(t=>t.type==="squad")?.sourceSignals.includes("simulated-collective-motivation"));
+check("ugyldig spillerpool kan ikke gjenbruke gammelt troppsgrunnlag",!integrateInboxThreads(collectiveInbox,{season:1,week:4,phase:"review",recruitment:{...collectiveRecruitment,pool:[]},offPitchState:groupMood}).threads.find(t=>t.type==="squad")?.sourceSignals.includes("simulated-collective-motivation"));
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
