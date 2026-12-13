@@ -20,6 +20,8 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  const attack=current.filter(p=>p.side===side).sort(order);
  const defend=current.filter(p=>p.side!==side).sort(order);
  const used={for:[],against:[]},targets=[],unallocated=[];
+ const reorganization=config.fullMatchPolicy==="audited_half_prefix_v1";
+ const relocated=[];
  const reserve=(p,target,duty,slot)=>{
    targets.push({id:p.id,side:p.side,duty,from:p.at,target,slot});
    used[p.side].push(target);
@@ -32,9 +34,23 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  // The carrier, keeper and anchored rest defenders are not displaced by
  // a teammate's greedy assignment. A conflicting initial fixed shape is
  // outside this policy's evidence; fail closed instead of inventing space.
- for(const p of attack.filter(p=>p.id===carrierId||p.isKeeper||p.attackDuty==="hold")){
-   if(!fixed(p,p.id===carrierId?"carrier":p.isKeeper?"keeper":"hold",
-     p.id===carrierId?"ball":p.isKeeper?"keeper":"anchor"))return null;
+ const anchors=attack.filter(p=>p.id===carrierId||p.isKeeper||p.attackDuty==="hold");
+ if(reorganization)anchors.sort((a,b)=>(a.id===carrierId?0:a.isKeeper?1:2)-(b.id===carrierId?0:b.isKeeper?1:2)||order(a,b));
+ for(const p of anchors){
+   const duty=p.id===carrierId?"carrier":p.isKeeper?"keeper":"hold";
+   const slot=p.id===carrierId?"ball":p.isKeeper?"keeper":"anchor";
+   if(fixed(p,duty,slot))continue;
+   if(!reorganization||duty!=="hold")return null;
+   // A hold duty anchors a player's area, not an immutable coordinate.
+   // Resolve overlap with a bounded nearby support point. Preserve the
+   // actual start position; capacity paths own the subsequent movement.
+   const cells=[spacing,spacing*2,spacing*3].flatMap(r=>
+     Array.from({length:16},(_,i)=>point(p.at.x+r*Math.cos(i*Math.PI/8),p.at.y+r*Math.sin(i*Math.PI/8))));
+   const candidates=cells.filter(q=>dist(p.at,q)<=spacing*3+1e-8&&free(p,q));
+   candidates.sort((a,b)=>dist(a,p.at)-dist(b,p.at)||Math.abs(a.x-p.at.x)-Math.abs(b.x-p.at.x)||a.x-b.x||a.y-b.y);
+   if(!candidates.length)return null;
+   reserve(p,candidates[0],"hold","anchor_reorganization");
+   relocated.push(p.id);
  }
  for(const p of defend.filter(p=>p.isKeeper)){
    if(!fixed(p,"keeper","keeper"))return null;
@@ -98,5 +114,5 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  if(targets.length!==current.length)return null;
  return {basis:"simulated_complementary_local_targets_not_tracking",side,carrierId,
-   presserId:presser?.id??null,coverId,spacing,unallocated,targets};
+   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {})};
 }

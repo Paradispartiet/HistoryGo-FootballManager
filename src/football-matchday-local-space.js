@@ -179,7 +179,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   return {...space,targets,presser:presser??null,model:{...m},
     side,...(config.capacityPolicy?{capacityBasis:"declared_effective_task_capacity_not_tracking"}:{}),...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
       presserId:organization.presserId,coverId:organization.coverId,spacing:organization.spacing,
-      unallocated:organization.unallocated}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
+      unallocated:organization.unallocated,...(organization.relocated?{relocated:organization.relocated}:{})}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
 }
 
 // Generate a choice from actual active teammates, not a scripted receiver.
@@ -365,7 +365,20 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const shot=finish&&!multi?null:chooseLocalShot(space,config,state,end);
     if(shot){if(!processShot(shot))break;continue;}
     const a=chooseReactivePassWindow(space,config,xi,state,end);
-    const carry=chooseLocalCarry(space,config,xi,state,end,a);
+    let carry=chooseLocalCarry(space,config,xi,state,end,a);
+    if(!carry&&config.fullMatchPolicy==="audited_half_prefix_v1"&&validLocalDuel(config)){
+      const pressure=space.pressure(state.playerId,state.seconds,end);
+      const release=state.seconds+.5,hasRelease=a&&[a.forward,a.support].some(p=>p&&p.releaseSeconds<(pressure??end));
+      // No available pass before a witnessed pressure event: preserve
+      // the ball at the current point until that event. Same shield and
+      // contact solver as a moving carry; no assumed successful release.
+      if(!hasRelease&&pressure!==null&&pressure<release&&release<end){
+        const origin=space.pos(state.playerId,state.seconds);
+        carry={basis:"simulated_stationary_ball_protection",side:state.control,carrierId:state.playerId,
+          startSeconds:state.seconds,releaseSeconds:state.seconds+.25,arrivalSeconds:release,
+          origin,target:origin,progress:0,observedClearance:0};
+      }
+    }
     if(carry){
       const before={...state},move=executeLocalCarry(space,config,carry);
       const duel=move.contact&&validLocalDuel(config)?resolveLocalDefensiveDuel(space,config,move,before,end):null;
