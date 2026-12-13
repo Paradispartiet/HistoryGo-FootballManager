@@ -30,6 +30,7 @@ import { adaptHgFormations } from "../src/hg-football-formation-adapter.js";
 import {
   simulateMatchday,
   applyConfirmedMatchInjuryWithdrawal,
+  resolveLateMatchOverload,
   createMatchReport,
   OPPONENT_PROFILES,
   pickOpponentProfile,
@@ -1373,5 +1374,35 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   const report=finalizeMatchdaySession(reducedNext);
   check("withdrawal survives into final report",report.injuryWithdrawals?.[0]?.playerId==="inj-1");
   check("report keeps actual injury minute",report.playerStats.appearances.find(p=>p.playerId==="inj-1")?.minutes===pause.liveMinute);
+}
+// Automatic late-match overload: actual revealed pause, no bench, once only.
+{
+  const base=createMatchdaySession({teamFit:strongFit,formation:getFormationById("classic_442"),tactic,opponent});
+  const lineup=Array.from({length:11},(_,i)=>({playerId:"late-"+i,name:"Player "+i,slotId:"late-slot-"+i,position:i===0?"GK":"CM",onFrom:0,matchScore:70}));
+  let session={...base,lineupSnapshot:lineup,benchSnapshot:[]};
+  for(let i=1;i<=3;i++)session=advanceMatchClock({...session,phase:"event_"+i});
+  const pause={...session,liveMinute:session.timeline.at(-1).range.to};
+  const conditions=lineup.map(p=>({playerId:p.playerId,name:p.name,load:100,form:0,matchesPlayed:8,minutesPlayed:720,consecutiveFullMatches:8,injury:null}));
+  const before=JSON.stringify(pause);
+  const hit=resolveLateMatchOverload(pause,{conditions,rng:()=>0});
+  check("automatic injury reduces outfield lineup",hit.lineupSnapshot.length===10&&hit.injuryWithdrawals[0].playerId==="late-1");
+  check("keeper is excluded in pilot",hit.lineupSnapshot.some(p=>p.position==="GK"));
+  check("automatic injury preserves elapsed score",JSON.stringify(hit.score)===JSON.stringify(pause.score));
+  check("only one live withdrawal opportunity",resolveLateMatchOverload(hit,{conditions,rng:()=>0})===hit);
+  check("automatic injury does not mutate prior session",JSON.stringify(pause)===before);
+  const miss=resolveLateMatchOverload(pause,{conditions,rng:()=>0.99});
+  check("no-hit session retains exposure for eligible players",miss.liveInjuryExposure.length===10&&miss.lineupSnapshot.length===11);
+  check("reload of no-hit pause does not reroll",JSON.stringify(resolveLateMatchOverload(JSON.parse(JSON.stringify(miss)),{conditions,rng:()=>0}))===JSON.stringify(miss));
+  const hidden={...pause,liveMinute:0};
+  check("no hidden future injury before pause",resolveLateMatchOverload(hidden,{conditions,rng:()=>0})===hidden);
+  const bench={...pause,benchSnapshot:[{playerId:"bench-1"}]};
+  check("available replacement defers to future forced-substitution implementation",resolveLateMatchOverload(bench,{conditions,rng:()=>0})===bench);
+  const early={...pause,phase:"event_2"};
+  check("earlier decision pauses retain existing behavior",resolveLateMatchOverload(early,{conditions,rng:()=>0})===early);
+  const final=advanceMatchClock(hit);
+  const report=finalizeMatchdaySession(final);
+  check("automatic injury survives report",report.injuryWithdrawals?.[0]?.playerId==="late-1");
+  check("live risk ledger survives report",report.liveInjuryExposure?.length===1);
+  check("final report has real minutes for injury",report.playerStats.appearances.find(p=>p.playerId==="late-1")?.minutes===pause.liveMinute);
 }
 process.exit(failures === 0 ? 0 : 1);
