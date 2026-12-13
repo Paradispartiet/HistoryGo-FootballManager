@@ -43,6 +43,28 @@ function currentDayIndex(context) {
   return PHASE_DAY[context?.clubWeekState?.phase] || 1;
 }
 
+const STAFF_VOICES=Object.freeze({
+ physio:["Nøktern og risikobevisst","Belastning og restitusjon"],physiotherapist:["Nøktern og risikobevisst","Belastning og restitusjon"],doctor:["Klinisk og forsiktig","Skadeforløp og retur"],assistant_coach:["Praktisk og handlingsorientert","Laguttak og gjennomføring"],first_team_coach:["Praktisk og handlingsorientert","Treningskvalitet"],coach:["Praktisk og handlingsorientert","Trening og læring"],opposition_analyst:["Analytisk og undersøkende","Motstander og hypoteser"],analyst:["Analytisk og undersøkende","Kampdata og alternative forklaringer"]
+});
+export function describeStaffVoice(type){
+ const v=Object.hasOwn(STAFF_VOICES,type)?STAFF_VOICES[type]:null;
+ return v?{style:v[0],focus:v[1]}:null;
+}
+function trainingPerspectives(context,assistant,label){
+ if(!assistant.staffId||!label)return [];
+ const medical=staffMember(context,["physio","physiotherapist","doctor"],"Medisinsk apparat","Fysio");
+ if(!medical.staffId||medical.staffId===assistant.staffId)return [];
+ const players=[...new Map(asArray(context?.playerConditions).filter(p=>text(p?.playerId)&&text(p?.name)).map(p=>[p.playerId,p])).values()];
+ const injured=players.filter(p=>Number.isFinite(p.injury?.weeksOut)&&p.injury.weeksOut>0);
+ const loaded=players.filter(p=>p.injury===null&&Number.isFinite(p.load)&&p.load>=70&&p.load<=100);
+ if(!injured.length&&!loaded.length)return [];
+ const evidence=[injured.length?injured.length+" med registrert skadefravær":"",loaded.length?loaded.length+" med kritisk belastningssignal":""].filter(Boolean).join("; ");
+ return [
+ {staffId:assistant.staffId,name:assistant.name,role:assistant.role,heading:"Sportslig prioritering",body:"Behold læringsmålet for "+label+". Tilpass øvelsene slik at laget fortsatt får øvd på den valgte situasjonen.",focusId:"trainingDaySessions"},
+ {staffId:medical.staffId,name:medical.name,role:medical.role,heading:"Medisinsk prioritering",body:"Registrert status: "+evidence+". Tilpass belastningen individuelt. Lagets treningsplan skal ikke overstyre skadestatus.",focusId:"trainingDayChangeIndividual"}
+ ];
+}
+
 function staffMember(context, acceptedTypes, fallbackName, fallbackRole) {
   const types = new Set(acceptedTypes);
   const member = asArray(context?.staff).find((entry) => types.has(entry?.staffType));
@@ -50,7 +72,8 @@ function staffMember(context, acceptedTypes, fallbackName, fallbackRole) {
     name: text(member?.name, fallbackName),
     role: text(member?.roleLabel, fallbackRole),
     staffId: member?.id || null,
-    expertise: asArray(member?.expertise)
+    expertise: asArray(member?.expertise),
+    voice: member?.id ? describeStaffVoice(member.staffType) : null
   };
 }
 
@@ -65,6 +88,7 @@ function stableMessage({
   body = [],
   facts = [],
   guidance = null,
+  perspectives = [],
   action = null,
   links = [],
   choices = [],
@@ -103,7 +127,8 @@ function stableMessage({
       name: text(sender?.name, "Klubbkontoret"),
       role: text(sender?.role, "Klubbkommunikasjon"),
       staffId: text(sender?.staffId) || null,
-      expertise: asArray(sender?.expertise).map(value=>text(value)).filter(Boolean)
+      expertise: asArray(sender?.expertise).map(value=>text(value)).filter(Boolean),
+      voice: sender?.staffId && sender?.voice?.style && sender?.voice?.focus ? {style:text(sender.voice.style),focus:text(sender.voice.focus)} : null
     },
     subject: text(subject, "Melding fra klubben"),
     preview: text(preview),
@@ -119,6 +144,7 @@ function stableMessage({
           watch: text(guidance.watch)
         }
       : null,
+    perspectives: asArray(perspectives).filter(p=>p?.staffId&&p?.name&&p?.body).map(p=>({staffId:text(p.staffId),name:text(p.name),role:text(p.role),heading:text(p.heading),body:text(p.body),focusId:text(p.focusId)})),
     action: normalizedAction,
     links: normalizedLinks,
     choices: asArray(choices).map((choice) => ({
@@ -352,6 +378,7 @@ function trainingMessage(context, readIds) {
     time: "14:30",
     sender: assistant,
     subject: `Trenerteamets råd: ${label}`,
+    perspectives: trainingPerspectives(context,assistant,label),
     category: "advice",
     trigger: { kind: "selected_training_plan", program, focus },
     preview: watch || `Treningsvalget ${label} må bli til observerbar kampatferd.`,

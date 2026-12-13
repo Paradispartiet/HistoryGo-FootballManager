@@ -1034,3 +1034,8 @@ html[data-manager-office-calendar-v1="active"] #nextActionStrip[data-surface="ma
 .manager-club-mail-attachment{padding:.55rem .75rem;border:1px solid rgba(255,255,255,.23);border-radius:5px;}
 .manager-club-mail-attachment p{font-size:.82rem;line-height:1.5;}
 .manager-club-mail-attachment-note{opacity:.8;}
+
+.manager-club-mail-perspectives{display:grid;gap:.75rem;padding-top:.8rem;border-top:1px solid rgba(255,255,255,.2)}
+.manager-club-mail-perspectives h5,.manager-club-mail-perspective h6{margin:0}
+.manager-club-mail-perspective{border-inline-start:3px solid currentColor;padding:.5rem .75rem;min-width:0;overflow-wrap:anywhere}
+.manager-club-mail-perspective p,.manager-club-mail-perspectives>p{font-size:.85rem;line-height:1.5;margin:.4rem 0}

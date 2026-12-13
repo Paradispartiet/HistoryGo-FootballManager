@@ -41,6 +41,7 @@ export function createClubMailReader(message, options = {}) {
     profileContent.append(node("strong","","Registrert kompetanse"));
     const skills=node("ul","");for(const skill of profile.expertise)skills.append(node("li","",skill));profileContent.append(skills);
   }
+  if(profile.voice){profileContent.append(node("p","","Kommunikasjonsstil: "+profile.voice.style),node("p","","Faglig vektlegging: "+profile.voice.focus));}
   profileDetails.append(profileContent);identity.append(profileDetails);
   const date = [message.season ? "S"+message.season : "", message.deliveredWeek ? "Uke "+message.deliveredWeek : "", message.deliveredWeek ? ["","Man","Tir","Ons","Tor","Fre","Lør","Søn"][message.dayIndex] : "", message.time || ""].filter(Boolean).join(" · ");
   const time = node("time", "manager-club-mail-time", date);
@@ -84,6 +85,21 @@ export function createClubMailReader(message, options = {}) {
     article.append(guidance);
   }
 
+  if(message.perspectives?.length>1){
+    const section=node("section","manager-club-mail-perspectives");
+    section.setAttribute("aria-label","Faglige perspektiver");
+    section.append(node("h5","","To faglige perspektiver"),node("p","","Samme treningsmål, ulike hensyn. Rollebaserte spillvurderinger, ikke nye beslutningskrav."));
+    for(const view of message.perspectives){
+      const item=node("div","manager-club-mail-perspective");item.dataset.staffId=view.staffId;
+      item.append(node("strong","",view.name+" · "+view.role),node("h6","",view.heading),node("p","",view.body));
+      if(["trainingDaySessions","trainingDayChangeIndividual"].includes(view.focusId)){
+        const link=node("a","manager-club-mail-action","Åpne relevant arbeidsflate");link.href="#trening/"+view.focusId;
+        link.addEventListener("click",event=>{event.preventDefault();options.onNavigate?.({target:"trening",focusId:view.focusId});});item.append(link);
+      }
+      section.append(item);
+    }
+    article.append(section);
+  }
   const reports=buildMailReportAttachments(message);
   if(reports.length){
     const section=node("section","manager-club-mail-attachments");section.setAttribute("aria-label","Rapportvedlegg");
