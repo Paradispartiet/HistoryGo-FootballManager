@@ -23,6 +23,7 @@ import { personalityDialogue, getSimulatedPersonality } from "./football-player-
 import { normalizePlayerPromises, openPlayerPromise, advancePlayerPromises, promiseTrustAdjustment } from "./football-player-promises.js";
 import { getPlayerTrust } from "./football-player-trust.js";
 import { normalizeMotivationHistory, observeMotivationHistory, getPlayerMotivation } from "./football-player-motivation.js";
+import { normalizeRelationHistory, observeRelationHistory, normalizeRelationContext, getRelationContext } from "./football-player-relations.js";
 
 const VERSION = "historygo-football-manager.inbox.v1";
 
@@ -221,6 +222,7 @@ export function createInboxState() {
     selectionMailMatchIds: [],
     playerPromises: [],
     motivationHistory: [],
+    relationHistory: [],
     recruitmentMail: null,
     tacticalMail: null,
     deliveryEconomy: {},
@@ -321,7 +323,9 @@ export function getPlayerDialogue(thread) {
   const response=selected&&Object.hasOwn(script.responses,selected.id)?script.responses[selected.id]:null;
   const trustLine=thread.trustBand==="strained"?" Jeg vil gjerne se at det vi avtaler faktisk blir fulgt opp.":thread.trustBand==="established"?" Vi har fulgt opp flere slike samtaler tidligere.":thread.trustBand==="developing"?" Vi har fulgt opp en tidligere samtale, og jeg vil gjerne fortsette dialogen.":"";
   const motivationLine=thread.motivationBand==="concerned"?" Jeg vil gjerne finne en vei videre som fungerer for oss begge.":thread.motivationBand==="content"?" Jeg ønsker å bygge videre på den gode perioden.":"";
-  return {playerId:thread.playerId,name:thread.playerName,opening:script.opening+(voice?" "+voice.opening:"")+trustLine+motivationLine,
+  const relation=normalizeRelationContext(thread.relationContext);
+  const relationLine=relation&&relation.playerId!==thread.playerId?" Jeg har startet flere kamper sammen med "+relation.name+". Det kan være nyttig å vurdere samspillet.":"";
+  return {playerId:thread.playerId,name:thread.playerName,opening:script.opening+(voice?" "+voice.opening:"")+trustLine+motivationLine+relationLine,
     response:response&&voice?response+" "+voice.response:response,
     simulated:true};
 }
@@ -373,6 +377,7 @@ function normalizeThread(thread) {
     personalityVersion: t.personalityVersion === 1 ? 1 : null,
     trustBand: ["strained","neutral","developing","established"].includes(t.trustBand) ? t.trustBand : null,
     motivationBand: ["unknown","concerned","steady","content"].includes(t.motivationBand) ? t.motivationBand : null,
+    relationContext: normalizeRelationContext(t.relationContext?.playerId===t.playerId?null:t.relationContext),
     conversationId: str(t.conversationId, "") || null,
     eventKind: str(t.eventKind, "") || null,
     milestoneIds: uniqueStrings(t.milestoneIds),
@@ -447,6 +452,7 @@ export function normalizeInboxState(state) {
     selectionMailMatchIds: uniqueStrings(src.selectionMailMatchIds),
     playerPromises: normalizePlayerPromises(src.playerPromises),
     motivationHistory: normalizeMotivationHistory(src.motivationHistory),
+    relationHistory: normalizeRelationHistory(src.relationHistory),
     recruitmentMail: normalizeRecruitmentMail(src.recruitmentMail),
     tacticalMail: normalizeTacticalMail(src.tacticalMail),
     deliveryEconomy: normalizeDeliveryEconomy(src.deliveryEconomy),
@@ -1813,6 +1819,7 @@ export function integrateInboxThreads(inboxState, context) {
   const promiseDate=normalizeMailDate({season:context?.season,week:deliveredWeek,day:deliveredDay});
   const promiseUpdate=advancePlayerPromises(state.playerPromises, state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
   const motivationHistory=observeMotivationHistory(state.motivationHistory,state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
+  const relationHistory=observeRelationHistory(state.relationHistory,state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
   const stamp = (candidate) => ({ ...candidate, deliveredSeason: Number.isSafeInteger(context?.season) && context.season > 0 ? context.season : null, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
   for (const candidate of candidates) {
     const baseId = candidate.id;
@@ -1849,7 +1856,8 @@ export function integrateInboxThreads(inboxState, context) {
     const canPromise=stamped.eventKind==="unused_regular"&&context?.mailEconomy===true&&promiseDate&&!promiseUpdate.promises.some(p=>p.playerId===stamped.playerId&&p.status==="active"&&p.opened.season===promiseDate.season);
     const choices=canPromise?[...stamped.choices,normalizeChoice({id:"promise_minutes_30",label:"Lov minst 30 minutter totalt i de neste tre tilgjengelige kampene",resultText:["Spilletidsløfte registrert. Skadefravær teller ikke."]})]:stamped.choices;
     const motivation=getPlayerMotivation(motivationHistory,stamped.playerId,date,getSimulatedPersonality(stamped.playerId)?.traits,score);
-    return {...stamped,choices,trustBand:band,motivationBand:motivation?.band || null};
+    const relationContext=stamped.eventKind==="role_changed"?getRelationContext(relationHistory,stamped.playerId,date):null;
+    return {...stamped,choices,trustBand:band,motivationBand:motivation?.band || null,relationContext};
   }));
   for(const p of promiseUpdate.settled){
     const id="inbox:promise:"+p.id;
@@ -1884,6 +1892,7 @@ export function integrateInboxThreads(inboxState, context) {
     selectionMailMatchIds: selectionMail.matchIds,
     playerPromises: promiseUpdate.promises,
     motivationHistory,
+    relationHistory,
     recruitmentMail: recruitmentMail.snapshot,
     tacticalMail: (boardMail.length || publicMail.length) && tacticalMail.fresh.length ? { ...tacticalMail.snapshot, lastMailRound: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.lastMailRound : 0, sentKinds: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.sentKinds : [] } : tacticalMail.snapshot,
     signalEpisodes,
