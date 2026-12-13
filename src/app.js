@@ -105,6 +105,7 @@ import {
 } from "./football-player-stats.js";
 import {
   applyMatchToConditions,
+  applyTrainingInjuries,
   applyWeeklyRecovery,
   conditionFor,
   describeCondition,
@@ -4179,6 +4180,35 @@ function registerMatchInPlayerCondition(lastMatch) {
 //      feil som resten av skalafeilene i CLAUDE.md.
 //   2. ENKELTSPILLERNE følges opp — egen restitusjon legger seg OPPÅ lagets
 //      hvile, rolletrening bygger fortrolighet, opptrening korter ned skader.
+// Called only on completion of the actual training phase, before match prep.
+// The condition engine guards repeated application for the same player/week.
+function applyCompletedTrainingInjuries(week) {
+  if (!state.weeklyTrainingProgram?.programId && !state.weeklyTrainingFocus?.focusId) return;
+  const intensity = calculateWeeklyTrainingIntensity({
+    program: getSelectedTrainingProgramComposition(),
+    focusId: state.weeklyTrainingFocus?.focusId || null
+  });
+  const playerIds = getUnlockedPlayers().map((player) => player.id);
+  const restedIds = getIndividualAssignments().filter((assignment) => {
+    const track = state.individualTrainingCatalogue?.tracks?.find((item) => item.id === assignment.trackId);
+    return track && track.requires === "none" && track.loadDelta < 0;
+  }).map((assignment) => assignment.playerId);
+  const before = getPlayerCondition();
+  const priorInjuries = injuredPlayerIds(before);
+  state.playerCondition = applyTrainingInjuries(before, { week, playerIds, restedIds, intensity });
+  savePlayerCondition();
+  invalidateAvailability();
+  state.playerCondition.filter((entry) => isInjured(entry) && !priorInjuries.has(entry.playerId)).forEach((entry) => {
+    addClubWeekEvent({
+      id: `training-injury-${week}-${entry.playerId}`,
+      week,
+      phase: "training",
+      phaseLabel: "Trening",
+      message: `${entry.name || entry.playerId}: ${entry.injury.reason}. Ute ${entry.injury.weeksOut} uker.`
+    });
+  });
+}
+
 function applyWeeklyPlayerRecovery() {
   const trainingIntensity = calculateWeeklyTrainingIntensity({
     program: getSelectedTrainingProgramComposition(),
@@ -18818,6 +18848,9 @@ async function advanceClubWeekPhaseAction() {
   }
 
   let next = await advanceClubWeekPhaseFromBrowser(previous);
+  if (previous.phase === "training" && next.phase === "match_prep") {
+    applyCompletedTrainingInjuries(previous.week);
+  }
   if (next.week !== previous.week) {
     if (!state.firstTimePlaythrough?.completed && state.matchday?.lastMatch && !hasUnseenMatchReport()) {
       state.firstTimePlaythrough = { started: true, completed: true, currentStep: "completed" };
