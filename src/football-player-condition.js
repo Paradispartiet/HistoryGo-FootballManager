@@ -274,14 +274,36 @@ export function liveLoadAdvice(conditions, { lineup = [], minute, intensity = 1 
   return result.sort((a,b) => b.riskIfStays - a.riskIfStays || b.loadAtFullTime - a.loadAtFullTime || a.playerId.localeCompare(b.playerId));
 }
 
-export function rollInjuries(conditions, { played, rng = Math.random } = {}) {
+// Reserve a fraction of the existing match injury risk for a revealed pause.
+export function liveInjuryCandidate(condition, {playerId, minutes, intensity=1, rng=Math.random} = {}) {
+  if (!playerId || !Number.isFinite(minutes) || minutes <= 0 || isInjured(condition)) return null;
+  const projected = conditionFor(applyMatchLoad([condition || createCondition(playerId)], {
+    played:[{playerId,minutes}], intensity
+  }),playerId);
+  const chance = injuryChanceFor(projected,minutes) * 0.5;
+  if (chance <= 0) return null;
+  const draw = rng();
+  const relapse = num(projected.returnWeeks)>0;
+  const severe = !relapse && projected.load>=98 && projected.consecutiveFullMatches>=8 && draw<chance*0.15;
+  return {playerId, chance, injury:draw<chance ? {
+    weeksOut:relapse ? (projected.load>=80?4:2) : severe?6:projected.load>=90?3:projected.load>=80?2:1,
+    kind:relapse?"relapse":severe?"severe-overload":"overload",
+    reason:relapse?"Tilbakefall under kamp etter skade":"Belastningsskade under kamp"
+  }:null};
+}
+
+export function rollInjuries(conditions, { played, rng = Math.random, liveExposure = [] } = {}) {
   const map = toMap(conditions);
   const playedMinutes = new Map(asArray(played).filter((entry) => entry?.playerId)
     .map((entry) => [entry.playerId, num(entry.minutes)]));
 
+  const exposure = new Map(asArray(liveExposure).filter(entry=>entry?.playerId && Number.isFinite(entry.chance))
+    .map(entry=>[entry.playerId,clamp(entry.chance,0,0.025)]));
   map.forEach((condition) => {
     const minutes = playedMinutes.get(condition.playerId) || 0;
-    const chance = injuryChanceFor(condition, minutes);
+    const reserved = exposure.get(condition.playerId) || 0;
+    // Conditional remaining probability: p + (1-p)*q = original risk.
+    const chance = Math.max(0,(injuryChanceFor(condition, minutes)-reserved)/(1-reserved));
     if (chance <= 0) return;
     const draw = rng();
     if (draw >= chance) return;
@@ -342,10 +364,18 @@ export function applyTrainingInjuries(conditions, { week, playerIds = [], rested
 
 // Hele etterkamp-steget i ett: belastning, form og skaderisiko, i den
 // rekkefølgen. Skaderisikoen leser belastningen kampen nettopp la på.
-export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng } = {}) {
+export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng, liveExposure=[], injuryWithdrawals=[] } = {}) {
   let next = applyMatchLoad(conditions, { played, intensity });
   next = applyMatchForm(next, { played, goals, outcome });
-  return rollInjuries(next, { played, rng });
+  const map=toMap(next);
+  for (const event of asArray(injuryWithdrawals)) {
+    const condition=map.get(event?.playerId);
+    const appearance=asArray(played).find(entry=>entry?.playerId===event?.playerId && num(entry.minutes)>0);
+    if (!condition || !appearance || isInjured(condition) || !Number.isInteger(event?.injury?.weeksOut) || event.injury.weeksOut<1 || event.injury.weeksOut>6) continue;
+    condition.injury={...event.injury};
+    condition.returnWeeks=0;
+  }
+  return rollInjuries([...map.values()], { played, rng, liveExposure });
 }
 
 // ---------------------------------------------------------------------------
