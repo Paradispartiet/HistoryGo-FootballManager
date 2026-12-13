@@ -24,6 +24,7 @@ import {
   trainingInjuryChanceFor,
   applyTrainingInjuries,
   liveLoadAdvice,
+  liveInjuryCandidate,
   applyIndividualTrainingEffects,
   applySummerBreak,
   isInjured,
@@ -501,6 +502,27 @@ console.log("\n14. Medisinske belastningsvarsler under kamp");
   check("spiller som allerede har gått av får ikke nytt råd", !liveLoadAdvice(conditions,{lineup:lineup.slice(1),minute:60}).some(e=>e.playerId==="a"));
   check("kampintensiteten påvirker anslaget", liveLoadAdvice([a],{lineup:[lineup[0]],minute:60,intensity:1.3})[0].loadAtFullTime > liveLoadAdvice([a],{lineup:[lineup[0]],minute:60,intensity:0.8})[0].loadAtFullTime);
   check("eksisterende skade gir ikke ny advarsel", liveLoadAdvice([{...a,injury:{weeksOut:2}}],{lineup:[lineup[0]],minute:60}).length === 0);
+}
+console.log("\n15. Live injury risk budget and season handoff");
+{
+  const tired={...createCondition("x","X"),load:100,consecutiveFullMatches:10};
+  const candidate=liveInjuryCandidate(tired,{playerId:"x",minutes:70,rng:()=>0});
+  check("live injury uses half the existing risk",candidate?.chance===0.0125);
+  check("confirmed injury has a duration",candidate?.injury?.weeksOut===3);
+  check("ordinary no-hit retains exposure",liveInjuryCandidate(tired,{playerId:"x",minutes:70,rng:()=>0.9})?.injury===null);
+  check("rested player has no live injury opportunity",liveInjuryCandidate(createCondition("x"),{playerId:"x",minutes:70,rng:()=>0})===null);
+  const hit=applyMatchToConditions([tired],{played:fullMatch(["x"],70),injuryWithdrawals:[{playerId:"x",injury:candidate.injury}],rng:()=>0});
+  check("confirmed injury carries into season unchanged",conditionFor(hit,"x").injury?.weeksOut===3);
+  check("actual playing minutes recorded once",conditionFor(hit,"x").minutesPlayed===70);
+  check("withdrawal makes player unavailable next match",injuredPlayerIds(hit).has("x"));
+  const roll=(rng,liveExposure)=>conditionFor(rollInjuries([tired],{played:fullMatch(["x"]),rng:()=>rng,liveExposure}),"x");
+  check("post-match risk is reduced conditional on no live hit",!isInjured(roll(0.02,[{playerId:"x",chance:0.0125}])));
+  check("remaining post-match risk is not zero",isInjured(roll(0.01,[{playerId:"x",chance:0.0125}])));
+  check("old sessions retain original injury chance",isInjured(roll(0.02,[])));
+  check("live exposure for another player does not change chance",isInjured(roll(0.02,[{playerId:"other",chance:0.0125}])));
+  check("confirmed injury cannot be overwritten by another roll",conditionFor(hit,"x").injury?.reason===candidate.injury.reason);
+  const missing=applyMatchToConditions([tired],{played:[],injuryWithdrawals:[{playerId:"x",injury:candidate.injury}],rng:()=>0});
+  check("nonparticipant cannot receive confirmed match injury",!isInjured(conditionFor(missing,"x")));
 }
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
