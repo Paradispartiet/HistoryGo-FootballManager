@@ -156,7 +156,7 @@ function requestCommunicationContext() {
 function buildCalendar() {
   const clubWeek = clubWeekState();
   const communicationContext = requestCommunicationContext();
-  communicationTimeline = createClubCommunicationTimeline({
+  communicationTimeline = communicationContext.persistentTimeline || createClubCommunicationTimeline({
     ...communicationContext,
     week: Number(clubWeek?.week) || communicationContext.week || 1,
     clubWeekState: clubWeek,
@@ -633,7 +633,7 @@ function renderMailMessage(body, message) {
     article.append(links);
   }
 
-  if (message.source?.kind === "event" || message.source?.kind === "static") {
+  if (["event","static","generated"].includes(message.source?.kind)) {
     const open = node("button", "manager-club-mail-action", "Åpne i innboksen");
     open.type = "button";
     open.addEventListener("click", () => {

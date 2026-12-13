@@ -252,6 +252,7 @@ import {
 } from "./football-individual-training.js";
 import { sanitizeMedicalRehabilitationPlan } from "./football-medical-decision-learning.js";
 import { buildStaffIdentitySummary } from "./football-staff-identity-engine.js";
+import { createClubCommunicationTimeline } from "./football-club-communication.js";
 import {
   createDefaultOffPitchState,
   normalizeOffPitchState,
@@ -267,6 +268,9 @@ import {
   recordStaffTrainingMail,
   buildMailboxIndex,
   filterMailboxIndex,
+  recordCommunicationHistory,
+  updateCommunicationHistory,
+  communicationHistoryForWeek,
   applyInboxChoice,
   archiveInboxThread,
   markInboxThreadRead,
@@ -16054,8 +16058,34 @@ function getClubCommunicationContext() {
   };
 }
 
+function getPersistentClubCommunicationTimeline() {
+  const context = getClubCommunicationContext();
+  const timeline = createClubCommunicationTimeline(context);
+  if (!isLeagueModeActive() || !state.teamMerits) return timeline;
+  const inbox = getInboxState();
+  const season = Number(state.leagueSeason?.seasonNumber) || 1;
+  const history = recordCommunicationHistory(inbox.communicationHistory, timeline, season);
+  if (JSON.stringify(history) !== JSON.stringify(inbox.communicationHistory)) {
+    state.teamMerits.inbox = {...inbox,communicationHistory:history};
+    saveTeamMerits();
+  }
+  return {...timeline,messages:[...timeline.messages.filter(m => m.source || !m.id.startsWith("club-mail:")), ...communicationHistoryForWeek(history, season, timeline.week)].sort((a,b)=>a.dayIndex-b.dayIndex||a.time.localeCompare(b.time)||a.id.localeCompare(b.id))};
+}
+
+function changeGeneratedMail(id, action) {
+  if (!state.teamMerits || !isLeagueModeActive()) return;
+  const inbox = getInboxState();
+  state.teamMerits.inbox = {...inbox,communicationHistory:updateCommunicationHistory(inbox.communicationHistory,id,action)};
+  saveTeamMerits();
+}
+
 function markClubCommunicationRead(detail = {}) {
   const messageId = typeof detail.messageId === "string" ? detail.messageId : "";
+  if (detail.source?.kind === "generated") {
+    changeGeneratedMail(messageId,"read");
+    renderApp();
+    return;
+  }
   if (messageId) state.readInboxMessageIds.add(messageId);
   if (detail.source?.kind === "static" && detail.source.messageId) {
     state.readInboxMessageIds.add(detail.source.messageId);
@@ -16825,6 +16855,7 @@ function renderLeagueMailbox() {
   if (!list || !reader || !panel) return false;
   const scope = [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason?.managerClubId || ""].join(":");
   if (mailboxView.scope !== scope) mailboxView = { scope, folder:"inbox", query:"", selected:null, mobileReader:false, limit:50 };
+  getPersistentClubCommunicationTimeline();
   const inbox = getInboxState();
   const activeMessages = getActiveInboxMessages();
   syncDeliveredInboxMessages(activeMessages);
@@ -16843,6 +16874,7 @@ function renderLeagueMailbox() {
   mailboxRequestedMessage = null;
   const targetRow = requested && rows.find(r => r.kind === requested.kind && r.messageIds.includes(requested.id));
   if (targetRow) {
+    if (targetRow.kind === "generated" && targetRow.unread && !targetRow.archived) changeGeneratedMail(requested.id,"read");
     mailboxView.folder = "all";
     mailboxView.query = "";
     mailboxView.selected = targetRow.id;
@@ -16882,6 +16914,8 @@ function renderLeagueMailbox() {
       let next=getInboxState();
       for(const id of row.messageIds) if(messages.get(id)?.status==="unread") next=markInboxThreadRead(next,id);
       if(state.teamMerits){state.teamMerits.inbox=next;saveTeamMerits();}
+    } else if(row.kind==="generated") {
+      for(const id of row.messageIds) changeGeneratedMail(id,"read");
     } else {
       const group=staticById.get(row.id.slice(7));
       for(const message of group?.unreadMessages||[]) state.readInboxMessageIds.add(message.id);
@@ -16921,6 +16955,18 @@ function renderLeagueMailbox() {
       const toggle=card.querySelector(".inbox-thread-toggle");
       if(toggle){const header=document.createElement("div");header.className="fm-mail-message-head";header.append(...toggle.childNodes);toggle.replaceWith(header);}
       card.querySelector("h3")?.setAttribute("tabindex","-1");
+      reader.append(card);
+    }
+  } else if(selected.kind==="generated") {
+    const message=getInboxState().communicationHistory.find(m=>m.id===selected.messageIds[0]);
+    if(message){
+      const card=document.createElement("article");card.className="message-card inbox-thread-card";card.dataset.messageId=message.id;
+      const meta=document.createElement("p");meta.className="message-meta";meta.textContent=[message.sender?.name,"Sesong "+message.season,"Uke "+message.deliveredWeek,message.time].filter(Boolean).join(" · ");
+      const title=document.createElement("h3");title.textContent=message.subject;title.tabIndex=-1;card.append(meta,title);
+      for(const line of message.body){const p=document.createElement("p");p.textContent=line;card.append(p);}
+      for(const fact of message.facts||[]){const p=document.createElement("p");p.textContent=fact.label+": "+fact.value;card.append(p);}
+      for(const [label,key] of [["Situasjonen","situation"],["Hva det betyr","meaning"],["Managerspørsmålet","question"],["Se etter","watch"]]){if(message.guidance?.[key]){const p=document.createElement("p");p.textContent=label+": "+message.guidance[key];card.append(p);}}
+      if(!message.archived){const button=document.createElement("button");button.type="button";button.className="inbox-thread-read-button";button.textContent="Arkiver";button.onclick=()=>{changeGeneratedMail(message.id,"archive");renderApp();};card.append(button);}
       reader.append(card);
     }
   } else {
@@ -18905,7 +18951,7 @@ function bindHistoryGoSyncControls() {
   });
   window.addEventListener("hgfm:request-club-communication-context", (event) => {
     if (event.detail && typeof event.detail === "object") {
-      event.detail.context = getClubCommunicationContext();
+      event.detail.context = {...getClubCommunicationContext(),persistentTimeline:getPersistentClubCommunicationTimeline()};
     }
   });
   window.addEventListener("hgfm:club-communication-read", (event) => {

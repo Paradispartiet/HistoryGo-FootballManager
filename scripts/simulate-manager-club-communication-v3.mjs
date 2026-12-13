@@ -1,4 +1,5 @@
 import { createClubCommunicationTimeline } from "../src/football-club-communication.js";
+import { recordCommunicationHistory, updateCommunicationHistory, communicationHistoryForWeek, buildMailboxIndex, normalizeInboxState } from "../src/football-inbox-events.js";
 
 const checks = [];
 const check = (label, ok) => checks.push([label, Boolean(ok)]);
@@ -74,6 +75,23 @@ if (quiet.messages.length ||
 console.log("✓ Hendelsesstyrte scenarioer: 7 kontroller bestått");
 
 checks.forEach(([label, ok]) => console.log(`${ok ? "✓" : "✗"} ${label}`));
+
+// Permanent generated-mail ledger: no regeneration or cross-season collisions.
+const delivered = recordCommunicationHistory([], first, 1);
+check("historikk inneholder bare genererte rapporter", delivered.length === curated.length && delivered.every(m=>m.source.kind==="generated"));
+check("gjentatt rendering gir ingen dubletter", JSON.stringify(recordCommunicationHistory(delivered,first,1))===JSON.stringify(delivered));
+const changedTimeline={...first,messages:first.messages.map(m=>({...m,subject:"Ny tekst"}))};
+check("levert tekst endres ikke", JSON.stringify(recordCommunicationHistory(delivered,changedTimeline,1))===JSON.stringify(delivered));
+const mailId=delivered[0]?.id;
+const read=updateCommunicationHistory(delivered,mailId,"read");
+const archived=updateCommunicationHistory(read,mailId,"archive");
+const restored=normalizeInboxState(JSON.parse(JSON.stringify({communicationHistory:archived})));
+check("lesestatus og arkiv bevares ved save/reload",restored.communicationHistory.find(m=>m.id===mailId)?.isRead && restored.communicationHistory.find(m=>m.id===mailId)?.archived);
+check("arkivert rapport blir i kalenderens leveringsuke",communicationHistoryForWeek(restored.communicationHistory,1,first.week).some(m=>m.id===mailId));
+const nextSeason=recordCommunicationHistory(archived,first,2);
+check("ny sesong får egne meldingsidentiteter",nextSeason.length===delivered.length*2 && new Set(nextSeason.map(m=>m.id)).size===nextSeason.length);
+check("rapporter vises uten nye svarvalg i innboks",buildMailboxIndex({communicationHistory:nextSeason}).every(r=>r.kind==="generated" && r.pending===0));
+
 const failed = checks.filter(([, ok]) => !ok);
 if (failed.length) {
   console.error(`\n✗ Klubbkommunikasjon v3 feilet: ${failed.length}/${checks.length}`);

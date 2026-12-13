@@ -148,6 +148,41 @@ function readOffPitch(context) {
 // ----------------------------------------------------------------------------
 // State
 // ----------------------------------------------------------------------------
+// Persistent snapshots of calendar-generated reports. Event and static mail retain
+// their original stores; this ledger deliberately never duplicates those messages.
+export function normalizeCommunicationHistory(value) {
+  const seen = new Set();
+  return (Array.isArray(value) ? value : []).filter(m => {
+    if (!m || typeof m.id !== "string" || !m.id.startsWith("club-mail:") ||
+        typeof m.subject !== "string" || !Array.isArray(m.body) ||
+        !Number.isSafeInteger(m.deliveredWeek) || m.deliveredWeek < 1 ||
+        !Number.isSafeInteger(m.season) || m.season < 1 || seen.has(m.id)) return false;
+    seen.add(m.id);
+    return true;
+  }).map(m => ({...m, source:{kind:"generated"}, choices:[], isRead:Boolean(m.isRead), archived:Boolean(m.archived)}));
+}
+export function recordCommunicationHistory(history, timeline, season = 1) {
+  const saved = normalizeCommunicationHistory(history);
+  const known = new Set(saved.map(m => m.id));
+  const safeSeason = Number.isSafeInteger(season) && season > 0 ? season : 1;
+  for (const message of timeline?.messages || []) {
+    if (message.source || !message.id?.startsWith("club-mail:")) continue;
+    const id = safeSeason === 1 ? message.id : message.id.replace("club-mail:", "club-mail:s"+safeSeason+":");
+    if (known.has(id)) continue;
+    known.add(id);
+    saved.push({...message, id, threadId:id, season:safeSeason, deliveredWeek:timeline.week,
+      source:{kind:"generated"}, choices:[], isRead:false, archived:false});
+  }
+  return normalizeCommunicationHistory(saved);
+}
+export function updateCommunicationHistory(history, id, action) {
+  return normalizeCommunicationHistory(history).map(m => m.id !== id ? m :
+    action === "read" ? {...m,isRead:true} : action === "archive" ? {...m,archived:true} : m);
+}
+export function communicationHistoryForWeek(history, season, week) {
+  return normalizeCommunicationHistory(history).filter(m => m.season === season && m.deliveredWeek === week);
+}
+
 export function createInboxState() {
   return {
     version: VERSION,
@@ -163,6 +198,7 @@ export function createInboxState() {
     recruitmentMail: null,
     tacticalMail: null,
     deliveryEconomy: {},
+    communicationHistory: [],
     history: []
   };
 }
@@ -283,6 +319,7 @@ export function normalizeInboxState(state) {
     recruitmentMail: normalizeRecruitmentMail(src.recruitmentMail),
     tacticalMail: normalizeTacticalMail(src.tacticalMail),
     deliveryEconomy: normalizeDeliveryEconomy(src.deliveryEconomy),
+    communicationHistory: normalizeCommunicationHistory(src.communicationHistory),
     history: asArray(src.history).slice(-HISTORY_LIMIT).map(normalizeHistoryEntry)
   };
 }
@@ -1782,11 +1819,14 @@ export function buildMailboxIndex(inboxState, staticRows = []) {
       unread,pending, archived:active.length===0, order:entries.at(-1).index,
       searchText:messages.flatMap(m=>[m.sender,m.title,m.summary,...m.body]).join(" ") };
   });
+  for (const [order,m] of state.communicationHistory.entries()) {
+    rows.push({id:"generated:"+m.id,kind:"generated",messageIds:[m.id],sender:m.sender?.name||"Klubbkontoret",subject:m.subject,preview:m.preview,week:m.deliveredWeek,day:m.dayIndex,season:m.season,unread:m.isRead?0:1,pending:0,archived:m.archived,order,searchText:[m.subject,m.preview,...m.body].join(" ")});
+  }
   for (const [order,row] of asArray(staticRows).entries()) {
     if (!isNonEmptyString(row?.id)) continue;
     rows.push({...row,id:"static:"+row.id,kind:"static",order,week:null,day:null});
   }
-  return rows.sort((a,b)=>(b.week||0)-(a.week||0)||(b.day||0)-(a.day||0)||b.order-a.order||a.id.localeCompare(b.id));
+  return rows.sort((a,b)=>(b.season||0)-(a.season||0)||(b.week||0)-(a.week||0)||(b.day||0)-(a.day||0)||b.order-a.order||a.id.localeCompare(b.id));
 }
 export function filterMailboxIndex(rows, folder="inbox", query="") {
   const fold = value=>String(value||"").normalize("NFKC").toLocaleLowerCase("nb-NO");
