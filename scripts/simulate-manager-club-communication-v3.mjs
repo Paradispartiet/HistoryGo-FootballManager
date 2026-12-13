@@ -1,5 +1,6 @@
 import { buildMailSenderProfile, buildMailReportAttachments } from "../src/football-mail-report-presentation.js";
 import assert from "node:assert/strict";
+import { createManagerWeekCalendar } from "../src/football-manager-calendar.js";
 import { classifyClubMessage, createClubCommunicationTimeline, normalizeClubMailSignal } from "../src/football-club-communication.js";
 import { recordCommunicationHistory, updateCommunicationHistory, communicationHistoryForWeek, buildMailboxIndex, normalizeInboxState, recordStaticMailDates, listCommunicationWeeks } from "../src/football-inbox-events.js";
 
@@ -75,6 +76,21 @@ if (quiet.messages.length ||
   throw new Error("Hendelsesstyrt klubbkommunikasjon: scenariofeil");
 }
 console.log("✓ Hendelsesstyrte scenarioer: 7 kontroller bestått");
+
+// Calendar contract: phase changes are not mail triggers, and work appointments
+// remain stable whether the club has zero or many recorded messages.
+const phaseDays = {analysis:1,inbox:2,training:3,match_prep:5,matchday:6,review:7};
+for (const [phase, day] of Object.entries(phaseDays)) {
+  const clubWeekState = {week:8, phase};
+  const quietTimeline = createClubCommunicationTimeline({week:8,clubWeekState});
+  check("stille klubb uten fasebasert mail: "+phase, quietTimeline.messages.length===0);
+  const activeTimeline = createClubCommunicationTimeline({...context,clubWeekState:{...context.clubWeekState,phase}});
+  check("ingen fremtidige eller doble meldinger: "+phase, activeTimeline.messages.every(m=>m.dayIndex<=day) && new Set(activeTimeline.messages.map(m=>m.id)).size===activeTimeline.messages.length);
+  const blankCalendar=createManagerWeekCalendar({clubWeekState});
+  const activeCalendar=createManagerWeekCalendar({clubWeekState,communications:activeTimeline.messages});
+  check("arbeidsavtaler uendret av mail: "+phase, activeCalendar.days.every((d,i)=>JSON.stringify(d.events.filter(e=>e.kind==="work"))===JSON.stringify(blankCalendar.days[i].events)));
+  check("kalenderhendelser unike og kronologiske: "+phase, activeCalendar.days.every(d=>new Set(d.events.map(e=>e.id)).size===d.events.length && d.events.every((e,i)=>!i||d.events[i-1].time.localeCompare(e.time)<=0)));
+}
 
 // Permanent generated-mail ledger: no regeneration or cross-season collisions.
 const delivered = recordCommunicationHistory([], first, 1);
