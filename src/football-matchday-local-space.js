@@ -1,3 +1,4 @@
+import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
 import {continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
 import {validTransitionPolicy,chooseLossResponse} from "./football-matchday-local-transition.js";
@@ -125,7 +126,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
       (p.side==="for"?["support","depth","width","hold"].includes(p.duty):["screen","press"].includes(p.duty)))))return null;
   const inside=p=>finite(p?.x)&&finite(p?.y)&&p.x>=0&&p.x<=config.width&&p.y>=0&&p.y<=config.length;
   if(players.some(p=>!inside(p)))return null;
-  const position=p=>previous?previous.pos(p.id,start):{x:p.x,y:p.y};
+  const position=p=>{const q=previous?previous.pos(p.id,start):p;return q?{x:q.x,y:q.y}:null;};
   const current=players.map(p=>({...p,at:position(p)}));
   if(current.some(p=>!p.at))return null;
   const carrier=current.find(p=>p.id===carrierId&&(twoSided||p.side==="for"));
@@ -230,7 +231,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     !["for","against"].includes(initial?.control)||
     (config.duelPolicy!==undefined&&!validLocalDuel(config))||
     (config.transitionPolicy!==undefined&&!validTransitionPolicy(config))||
-    (config.capacityPolicy!==undefined&&!validateLocalCapacity(config)))return null;
+    (config.capacityPolicy!==undefined&&!validateLocalCapacity(config))||
+    (config.restartPolicy!==undefined&&!validGoalRestart(config)))return null;
   const resumable=config.continuationPolicy==="resumable_live_play_v1";
   const key=resumable?continuityKey(config,xi,initial,end,context):null;
   if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
@@ -279,7 +281,21 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       actions.push({kind:"finish",before,after:{...state},result:finish.status,geometry:finish.evidence.geometry,
         ...(multi?{localShotOrdinal:ordinal}:{}),
         movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
-      if(!response&&!block){stop="shot";break;}
+      if(!response&&!block){
+        if(finish.status==="goal"&&validGoalRestart(config)){
+          const restarted=resolveGoalKickoff(config,space,state,finish,end);
+          if(!restarted){stop="goal_restart_unavailable";break;}
+          const beforeKick={...state};
+          state=restarted.terminal;space=restarted.space;
+          actions.push({kind:"restart",before:beforeKick,after:{...state},result:"kickoff_received",
+            sourceShotOrdinal:ordinal,geometry:restarted.geometry});
+          loss=null;lastControlledSide=state.control;
+          const next=replan();
+          if(!next){stop="invalid_reactive_state";break;}
+          space=next;continue;
+        }
+        stop="shot";break;
+      }
       // Override only the keeper at the actual contact instant; all
       // other actors retain the positions reached on the same clock.
       const prior=space,contactSeconds=state.seconds;
