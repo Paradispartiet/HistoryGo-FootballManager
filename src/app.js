@@ -16720,7 +16720,9 @@ function chooseInboxEventChoice(threadId, choiceId) {
   if (!state.teamMerits) {
     return;
   }
-  const result = applyInboxChoice(getInboxState(), threadId, choiceId, {});
+  const day={analysis:1,inbox:2,training:3,match_prep:5,matchday:6,review:7}[state.clubWeekState?.phase];
+  const decisionDate=isLeagueModeActive()?{season:Number(state.leagueSeason?.seasonNumber),week:Number(state.clubWeekState?.week),day}:null;
+  const result = applyInboxChoice(getInboxState(), threadId, choiceId, {decisionDate});
   state.teamMerits.inbox = result.inboxState;
   if (result.offPitchEvent) {
     state.teamMerits.offPitch = applyOffPitchEvent(getOffPitchState(), result.offPitchEvent);

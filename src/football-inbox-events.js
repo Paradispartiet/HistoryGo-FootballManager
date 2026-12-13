@@ -254,6 +254,34 @@ function normalizeLinkedAction(action) {
   };
 }
 
+// Only known game dates are persisted; older saves remain undated.
+function normalizeMailDate(date) {
+  return Number.isSafeInteger(date?.season)&&date.season>0&&Number.isSafeInteger(date?.week)&&date.week>0&&Number.isSafeInteger(date?.day)&&date.day>=1&&date.day<=7
+    ? {season:date.season,week:date.week,day:date.day}:null;
+}
+function mailDateBefore(a,b) {
+  return Boolean(a&&b&&a.season===b.season&&(a.week<b.week||(a.week===b.week&&a.day<b.day)));
+}
+function followupFamily(thread) {
+  const match=/^inbox:(medical:load|board:direction|media:pressure):(watch|critical)(?::episode:\d+)?$/.exec(thread.id);
+  return match&&thread.type===match[1].split(":")[0]&&!thread.playerId?match[1]:null;
+}
+// Attach only the actual earlier decision to a new, independently triggered
+// mail. A renewed warning does not prove the previous choice caused it.
+function withDecisionFollowup(candidate,state) {
+  const family=followupFamily(candidate);
+  const date=normalizeMailDate({season:candidate.deliveredSeason,week:candidate.deliveredWeek,day:candidate.deliveredDay});
+  if(!family||!date)return candidate;
+  const earlier=state.threads.filter(t=>followupFamily(t)===family&&t.resolvedChoiceId&&mailDateBefore(t.resolvedAt,date)&&t.deliveredSeason===date.season)
+    .sort((a,b)=>b.resolvedAt.week-a.resolvedAt.week||b.resolvedAt.day-a.resolvedAt.day);
+  const prior=earlier[0];
+  if(!prior||earlier.some((t,i)=>i>0&&t.resolvedAt.week===prior.resolvedAt.week&&t.resolvedAt.day===prior.resolvedAt.day))return candidate;
+  const choice=prior.choices.find(c=>c.id===prior.resolvedChoiceId);
+  if(!choice)return candidate;
+  return {...candidate,body:[...candidate.body,"Ved forrige avklaring (uke "+prior.resolvedAt.week+", dag "+prior.resolvedAt.day+") valgte du: "+choice.label+". Det nye signalet er registrert uavhengig av dette valget; vurder om planen fortsatt passer."],
+    sourceSignals:uniqueStrings([...candidate.sourceSignals,"prior-decision:"+prior.id])};
+}
+
 // Normaliser én tråd til fast skjema. Tåler delvis/korrupt input.
 function normalizeThread(thread) {
   const t = isObject(thread) ? thread : {};
@@ -281,7 +309,8 @@ function normalizeThread(thread) {
     choices: asArray(t.choices).map(normalizeChoice),
     effectsPreview: strArray(t.effectsPreview),
     hiddenContextNote: isNonEmptyString(t.hiddenContextNote) ? t.hiddenContextNote : null,
-    resolvedChoiceId: isNonEmptyString(t.resolvedChoiceId) ? t.resolvedChoiceId : null
+    resolvedChoiceId: isNonEmptyString(t.resolvedChoiceId) ? t.resolvedChoiceId : null,
+    resolvedAt: normalizeMailDate(t.resolvedAt)
   };
 }
 
@@ -1721,7 +1750,7 @@ export function integrateInboxThreads(inboxState, context) {
     count += 1;
     signalEpisodes[baseId] = count;
     const id = count === 1 ? baseId : baseId + ":episode:" + count;
-    if (!known.has(id)) fresh.push(stamp({ ...candidate, id }));
+    if (!known.has(id)) fresh.push(withDecisionFollowup(stamp({ ...candidate, id }),state));
   }
 
   fresh.push(...playerMail.fresh.filter(candidate => !known.has(candidate.id)).map(stamp));
@@ -1778,7 +1807,7 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
     : null;
 
   const threads = state.threads.map((t) =>
-    t.id === thread.id ? { ...t, status: "resolved", resolvedChoiceId: choice.id } : t
+    t.id === thread.id ? { ...t, status: "resolved", resolvedChoiceId: choice.id, resolvedAt:normalizeMailDate(context?.decisionDate) } : t
   );
 
   const readThreadIds = uniqueStrings([...state.readThreadIds, thread.id]);
