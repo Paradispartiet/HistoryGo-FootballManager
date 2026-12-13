@@ -48,3 +48,131 @@ Audit, simulering og browservern låser:
 - mobil uten overflow og WCAG 2 A/AA.
 
 `MANAGER_CLUB_COMMUNICATION_V2.md` beskriver den historiske overgangen fra parallell innboks til kalenderhendelser. Dette dokumentet er canonical for den synlige mailopplevelsen.
+
+
+## Utvidelse: hendelsesstyrt innboks
+
+En e-post skal normalt være en følge av en registrert spillhendelse eller en faktisk tilstand. Ukefasen alene er ikke tilstrekkelig. Velkomst ved manageransettelse og praktiske beskjeder om faktiske terminfestede kamper er legitime unntak fra kravet om en endret verdi.
+
+| Utløser | Avsender | Innhold og handling |
+| --- | --- | --- |
+| Belastning/skadefare passerer varselgrense | Medisinsk apparat | Vurdering av øktbelastning, svar med eksisterende effekter |
+| Kritisk belastning/skaderisiko | Medisinsk apparat | Tydeligere anbefaling, ingen oppdiktet individuell diagnose |
+| Styrepress | Styret | Forespørsel om sportslig retning |
+| Kritisk styre-/forventningspress | Styret | Mer presserende forespørsel om plan |
+| Mediepress | Presseansvarlig | Avklaring av kommunikasjon |
+| Høyt mediepress | Presseansvarlig | Valg om å skjerme gruppen eller plassere ansvar |
+| Lav moral/samhold eller frustrasjon | Lagkaptein | Garderobesignal, med valgmuligheter |
+| Lav taktisk klarhet | Assistenttrener | Konkrete råd om systemtilvenning |
+| Registrert seier | Assistenttrener | Oppfølging av resultatet og spillergruppen |
+| Registrert tap | Assistenttrener | Vurdering av reaksjon og kampanalyse |
+| Registrert uavgjort | Assistenttrener | Informasjon og råd uten krav om svar |
+
+Meldinger klassifiseres som beslutning, råd eller informasjon. Svaret skal aldri kunne utløse samme spilleffekt to ganger. En vedvarende terskeltilstand skal ikke utløse ny melding ved hver rendering. Ny episode kan sendes etter at signalet har opphørt og deretter blitt aktivt igjen. Kamp-ID dedupliseres også etter arkivering. Hendelsestråder lagrer leveringsuke og leveringsdag i det eksisterende innboksskjemaet; eldre lagringer uten disse feltene er kompatible. Tidspunktet skal ikke flyttes når uka går videre.
+
+Dette er en avgrenset utvidelse av de eksisterende motorene, ikke en ny simulering. Fullt hendelsesarkiv for alle kuraterte kalendermailer og spillerindividuelle skadeforløp krever videre arbeid. Ingen konstruerte skader, presseoppslag, kontrakter eller overgangstilbud skal introduseres.
+
+
+### Individuell spillerkorrespondanse og historikk
+
+Innboksens eksisterende save-state har nå et passivt observasjonsregister per spiller-ID. Det sammenligner registrert skadefravær, belastningsnivå og form med forrige observerte tilstand. Det oppretter ingen skader, gir ingen bonus og endrer ikke spillerens form. Følgende scenarioer har egne, komplette meldingstekster:
+
+- registrert skade og fraværsestimat;
+- kortere skadefravær;
+- forlenget skadefravær;
+- avsluttet registrert skadefravær (ikke garanti for full kampklarhet);
+- forhøyet belastning;
+- kritisk belastning;
+- tilbake under belastningsgrensen;
+- storform etter ny kampdeltakelse;
+- svak form etter ny kampdeltakelse.
+
+En skadeepisode har felles samtale-ID og hver mail en egen stabil meldings-ID. En ny skade etter avsluttet skadefravær starter en ny samtale. Manglende spillere eller manglende skadefelt er ikke bevis på friskmelding. Tilstandsbrev under aktiv skade undertrykkes for å redusere støy. Ingen melding for uendret observasjon, og ingen formmail uten faktisk ny kampdeltakelse. Belastningstersklene 50 og 70 samt formgrensene ±2 samsvarer med eksisterende condition-motor.
+
+Den tidligere 40-trådersgrensen er fjernet for leverte hendelsesmailer. Arkivet viser også leste informasjonsmeldinger og besvarte tråder, med registrert leveringsuke og dag. Arkiverte beslutninger kan ikke utføres igjen. Valgloggen er fortsatt en separat, begrenset logg; dette begrenser ikke antall lagrede hendelsesmailer. Kuraterte kalendermailer har fremdeles dynamisk innhold og er ikke omfattet av full historikk ennå.
+
+
+### Kampbasert garderobe og prestasjoner
+
+Ved opprettelse av ligakamp fryses startelleveren, roller, benk og registrert skadetilgjengelighet i `clubMailSelection`. Når oppgjøret faktisk fullføres, følger denne kopien resultatet. Innboksmotoren sammenholder utvalget med faktiske kampminutter og registrerte mål/målgivende. Senere laguttak, forhåndsvisning, avbrutt kamp eller ufullstendig rapport skal ikke skape en spillerhenvendelse.
+
+| Utløser | Mail |
+| --- | --- |
+| Minst seks starter på rad, deretter seks tilgjengelige kamper uten spilletid; minst 20 kamper siden forrige slikt varsel | Sjeldent råd med lav prioritet om å avklare spillerens rolle |
+| Minst 30 spilte minutter etter en periode som faktisk utløste et varsel | Valgfri, lavprioritert oppfølging av tilbakekomst |
+| Ny spilt startrolle etter minst to starter, med kjent forrige rolle | Assistentens rolleoppfølging |
+| To registrerte mål | Prestasjonsrapport |
+| Tre eller flere registrerte mål | Egen prestasjonsrapport |
+| Ett mål etter innbytte | Rapport om innbytterbidrag |
+| Minst to målgivende (uten høyere prioritert målvariant) | Rapport om skapende bidrag |
+
+Dette er varslingsregler for korrespondanse, ikke sportslige krav om å starte en spiller. Skadefravær, ukjent kampgrunnlag og spillere som ikke finnes i kampens utvalg bryter observasjonsrekken. En navngitt spiller blir ikke tillagt misnøye, holdninger eller ønsker uten individuell evidens. Derfor er dette foreløpig assistentens faglige vurderinger, ikke fiktive klager fra spilleren. Meldings-ID er unik per spiller, kamp og hendelse. Benking og retur deler samtale-ID. Eksisterende save uten snapshot skal ikke retroaktivt produsere disse brevene. Ingen ny kamp-, moral- eller rollemodell er introdusert.
+
+Vanlig rotasjon skal ikke generere korrespondanse om spilletid. Varslet kommer maksimalt én gang per sammenhengende fraværsperiode, og gjentatte varsler for samme spiller har en sperre på 20 observerte kamper så lenge spillerens observasjonsrekke er bevart. Et kort innhopp utløser ingen oppfølgingsmail. Tersklene er valgte produktinnstillinger, ikke fotballfaglige fasitverdier.
+
+
+### Presse og supporterkommunikasjon
+
+Presseansvarlig kan gi råd om klubbens eksterne kommunikasjon etter følgende dokumenterte ligahendelser:
+
+| Utløser | Mail |
+| --- | --- |
+| Seier med minst fire måls margin | Nøktern omtale av storseier |
+| Tap med minst fire måls margin | Kommunikasjon etter klart tap |
+| Seks seire på rad | Positiv resultatrekke |
+| Åtte kamper uten tap | Ubeseiret rekke |
+| Seks kamper uten seier, minst tre tap, uten vesentlig avvik fra sesongmålet eller høyt mediepress | Rolig kommunikasjon i motbakke |
+| Seier etter minst seks kamper uten seier | Oppfølging av vendepunkt |
+
+Alle seks variantene er frivillige, lavprioriterte råd. Maksimalt én slik mail per seks spilte seriekamper, hver variant maksimalt én gang per sesong. Nye styrebrev har forrang i samme serierunde; eksisterende høytrykksrespons i mediemotoren har også forrang. Scorebaserte mailer krever at ferdigspilt kamp har samme sesong-ID og serierunde som tabellgrunnlaget. Ingen konstruert omtale i aviser, supporterklager, rivaloppgjør, tilskuertall eller presseforespørsler. Egne supporterreaksjoner og rivalbrev krever eksplisitte data fra en fremtidig eller eksisterende dokumentert motor.
+
+
+### Speiding og troppsendringer
+
+I aktiv liga sammenlignes den autoritative spillerpoolen og den valgte troppen med en lagret observasjon. Første observasjon og sesongskifte etablerer kun baseline. Nye navn er faktisk tilgjengelige i poolen; mailen lover aldri signering, kontrakt, overgangsbud eller fullført speideroppdrag.
+
+| Hendelse | Mail |
+| --- | --- |
+| Nye tilgjengelige spillere utenfor troppen | Samlet speiderrapport |
+| Ny naturlig keeper ved utilstrekkelig keeperdekning | Tilpasset speiderrapport |
+| Fra minst to til færre enn to naturlige keepere | Råd om keeperdekning |
+| Keeperdekning gjenopprettet etter tidligere varsel | Oppfølging |
+| Valgt tropp faller under spillets registrerte minimum | Administrativ status |
+| Troppen oppfyller minimum igjen etter tidligere varsel | Oppfølging |
+
+Nye spillerfunn begrenses til én rapport per to spilluker. Funn som undertrykkes av sperren blir ikke ettersendt automatisk. Samme navn oppdages ikke på nytt når det returnerer til poolen. Gjentatte endringer i troppsdekningen har to ukers sperre; umiddelbar omgjøring gir ingen returmail. Vanlige troppsbytter er stille. Ingen av disse meldingene endrer troppen eller krever svar. Faktiske speideroppdrag eller kontraktsforhandlinger krever egne registrerte hendelser før mail kan opprettes.
+
+
+### Trenerstab og gjennomførte treningsmilepæler
+
+En faktisk ny stabsansettelse i aktiv liga gir én administrativ bekreftelse. Det sendes ikke mail bare fordi en trener blir tilgjengelig, og ingen kontraktsvilkår eller nye mekaniske effekter konstrueres.
+
+Ved oppgjør av en fullført individuell treningsuke sammenlignes de faktiske før- og etterverdiene i rollefortrolighets- og svakhetsmotoren. Rollefortrolighet kan gi rapport når den passerer 55 eller 80. Målrettet svakhetsarbeid kan gi rapport ved 50 eller 80. Flere slike milepæler samme uke samles i én mail. De samme milepælene per spiller og mål gjentas ikke ved senere tilbakegang og ny passering. En planlagt økt, liten fremgang, uendret tilstand eller manglende spiller-/måldata gir ingen mail. Mailene har lav prioritet, krever ikke svar og endrer ingen sportslige verdier. En separat treningsmotor er ikke innført.
+
+
+### Taktiske rapporter etter faktisk kamp
+
+Kampanalysen kan gi sjeldne ekstramailer om betydelig positiv eller negativ planendring, tre positivt eller negativt vurderte managergrep, seier/tap som spriker med registrert skudd-xG, samt dokumentert støtte fra trening. Gjentakende profilråd krever tre sammenhengende kamper med samme formasjon og samme svakeste profilområde under 50; dette er en modellvurdering, ikke bevis på en konkret feilhandling. Skudd-xG må komme fra sampledShotXg, ikke kampmotorens opportunity budget. Hver taktisk variant sendes maksimalt én gang per sesong, med minst fem kamper mellom rapporter. Styre- og pressemail har forrang ved samtidig utløsning. Ingen av rapportene endrer kampresultat eller krever svar. Manglende eller eldre kampdata gir ingen ny rapport.
+
+
+### Meldingsøkonomi i aktiv liga
+
+Den aktive ligainnboksen bruker en separat leveringspolicy. Generelle programforslag og stabsråd forblir tilgjengelige i sine fagflater, uten en parallell e-post. Ordinære kampreaksjoner vises gjennom kampanalysen; valgbasert ekstra kampmail krever minst fire måls differanse eller tre strake tap, og minst seks runder siden forrige slike mail. Generelle bekymringer grupperes per avsenderfamilie, med to spillukers sperre for medisinsk belastning og fire for øvrige familier ved nye ordinære episoder. Ubesvart sak undertrykker parallell beslutning om samme tema. Kritisk eskalering kan likevel sendes; foreldet lavere beslutning arkiveres uten å miste teksten eller historikken. Individuelle skadebrev og øvrige eksplisitte hendelsesrapporter har egne regler og omfattes ikke av dette generelle filteret.
+
+Syntetisk før/etter-test: 30 uker, seks faser per uke, samme konstruerte tilstand og kampresultater. Hendelsestråder i motoren, ikke alle UI-/kalendermeldinger:
+
+| Scenario | Tidligere leveringsregler | Ny policy, ubesvart | Ny policy, alle valg besvart |
+| --- | ---: | ---: | ---: |
+| Rolig | 31 | 0 | 0 |
+| Sterk resultatrekke | 34 | 3 | 3 |
+| Svingende belastning og press | 510 | 5 | 47 |
+| Vedvarende krise | 633 | 13 | 13 |
+
+Dette er stresstester av varslingsregler, ikke en end-to-end simulering av en realistisk karriere; valgeffekter føres ikke tilbake til de konstruerte tilstandene. Kalenderens dynamiske mailer og faktisk brukeropplevelse må måles separat. 133 av 133 kontroller i scenariodel 12–19 besto i separat JavaScript-kjøring med grenens faktiske innboksmotor. Full CI og nettleserintegrasjon gjenstår.
+
+
+### FM 5.0 – kompakt innboks
+
+I ligamodus samles registrerte hendelsesmailer etter samtale-ID, sortert etter siste kjente leveringsuke og dag. Mappene Innboks, Uleste, Krever svar, Arkiv og Alle bruker én felles meldingsindeks. Søk omfatter også eldre meldingstekster i en samtale. Åpning markerer samtalens uleste brev som lest, men utfører aldri et svarvalg. Leste og besvarte brev blir i innboksen til eksplisitt arkivering; en samtale går til Arkiv når alle dens hendelsesbrev er arkivert. Arkiverte svar kan fremdeles leses. Maksimalt 50 samtaler vises om gangen med utvidbar liste, uten å begrense lagringen. Mobil viser liste eller leser, større skjermer viser begge. Eldre statiske katalogbrev har foreløpig ikke egen registrert leveringsdato eller eksplisitt arkivering. Kalenderens dynamiske brev må fortsatt få egen permanent leveringshistorikk før de kan regnes som fullstendig samkjørt med innboksen.
+
+144 av 144 separate kontroller i scenariodel 12–20 besto med kode hentet fra utviklingsgrenen. Nettlesertester er tilpasset, men full CI og faktisk nettleserverifisering gjenstår.

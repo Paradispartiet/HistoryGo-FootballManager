@@ -269,7 +269,12 @@ const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 check("katalogen lastes fra datafil", /individualTraining: "data\/football_individual_training\.json"/.test(app));
 check("ingen spor er hardkodet i app.js", !/role_drills|"sharpness"/.test(app));
-check("uka anvendes fra restitusjonssteget", /applyWeeklyRecovery\([\s\S]{0,220}applyIndividualTrainingWeek\(\)/.test(app));
+{
+  const recovery = app.slice(app.indexOf("function applyWeeklyPlayerRecovery()"), app.indexOf("function getSquadFatiguePenalty"));
+  const recoveryAt = recovery.indexOf("applyWeeklyRecovery(");
+  const trainingAt = recovery.indexOf("applyIndividualTrainingWeek(Number(state.clubWeekState?.week))");
+  check("uka anvendes fra restitusjonssteget", recoveryAt >= 0 && trainingAt > recoveryAt);
+}
 
 // REKKEFØLGE-VAKT. Tildelingene er nøklet på Club Week-uka, og
 // `getIndividualAssignments()` returnerer tom liste hvis uka ikke stemmer.
