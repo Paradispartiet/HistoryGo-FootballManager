@@ -1981,7 +1981,21 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(Math.abs(miss37.geometry.exit.outside.y-miss37.geometry.exit.crossing.y)>.11);
       assert.equal(miss37.geometry.exit.lastTouch.id,miss37.before.playerId);
       assert.deepEqual(auditFirstHalf(fullCfg36,fullXi36,fullInit36,{...direct37,actionBudget:1}),audit37);
-      console.log("V37 prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      console.log("V37+ prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      // V38: exact stationary acceleration travel agrees with the actual
+      // path. The prior linear-radius solution could stop just outside.
+      const exact38={...fullCfg36,players:fullCfg36.players.map(p=>({...p,capacity:{...p.capacity,readiness:1}}))};
+      const ball38={x:34,y:52.5},state38={control:"loose",playerId:null,seconds:1};
+      const snapshot38={pos:id=>id==="bh4"?{x:35,y:52.5}:id==="d2"?{x:36,y:52.5}:id==="bh5"?{x:24,y:52.5}:exact38.players.find(p=>p.id===id)};
+      const race38=resolveLooseBallRace(exact38,fullXi36,snapshot38,state38,ball38,{x:0,y:0},10);
+      assert.equal(race38.result,"controlled_recovery");
+      assert.equal(race38.terminal.playerId,"bh4");
+      const {capacityArrival:arrival38}=await import("../src/football-matchday-local-capacity.js");
+      assert.ok(Math.abs(race38.terminal.seconds-1-arrival38(capacity35(exact38,"bh4"),.25))<1e-8);
+      const tied38=resolveLooseBallRace(exact38,fullXi36,{pos:id=>id==="d2"?{x:33,y:52.5}:snapshot38.pos(id)},state38,ball38,{x:0,y:0},10);
+      assert.equal(tied38.terminal.control,"loose");
+      assert.equal(tied38.result,"contested_recovery");
+      console.log("V38 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.

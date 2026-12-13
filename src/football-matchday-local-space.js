@@ -533,9 +533,13 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
     const capacity=localCapacity(config,p.id),speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
     // For V27 the analytic solver uses linear radius growth between
     // acceleration knots; verify against the same physical reach budget.
-    const reach=earliest(from,speed,capacity);
+    // V38: a stationary ball has an exact from-rest arrival solution.
+    // The piecewise linear radius overestimates true acceleration travel
+    // between knots; do not award receipt before the actual path reaches.
+    const exactStationary=config.fullMatchPolicy==="audited_half_prefix_v1"&&capacity&&Math.hypot(v.x,v.y)===0;
+    const reach=exactStationary?capacityArrival(capacity,Math.max(0,distance(from,point)-config.receiveRadius)):earliest(from,speed,capacity);
     const time=reach===null?null:Math.max(capacity?.reaction??reaction,reach);
-    const travel=capacity?capacityLinearDistance(capacity,time??0):speed*Math.max(0,(time??0)-reaction);
+    const travel=capacity?(exactStationary?capacityDistance(capacity,time??0):capacityLinearDistance(capacity,time??0)):speed*Math.max(0,(time??0)-reaction);
     if(time!==null&&time<=horizon&&Math.hypot(at(time).x-from.x,at(time).y-from.y)<=
       config.receiveRadius+travel+1e-8)candidates.push({id:p.id,side:p.side,from,time,target:at(time)});
   }
