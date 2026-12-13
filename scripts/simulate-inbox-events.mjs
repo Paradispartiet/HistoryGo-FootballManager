@@ -1,3 +1,4 @@
+import { getSimulatedPersonality, personalityDialogue } from "../src/football-player-personality.js";
 // scripts/simulate-inbox-events.mjs
 //
 // Deterministisk simulering + validering av Inbox Event Integration v1
@@ -447,6 +448,25 @@ const otherPlayerPlan={...datedWarning,id:datedWarning.id+":other",playerId:"oth
 const otherPlayerState=normalizeInboxState({...datedBench,threads:[...datedBench.threads,otherPlayerPlan]});
 const otherPlayerReturn=integrateInboxThreads(otherPlayerState,rolePlanContext("other-player-return",{started:false},35,6));
 check("retur arkiverer ikke en annen spillers plan",otherPlayerReturn.threads.find(t=>t.id===otherPlayerPlan.id)?.status!=="archived");
+
+// FM 6.9: stable fictional personality, only for newly generated dialogue.
+const profile=getSimulatedPersonality("p1");
+check("personlighetsprofil har åtte simulerte egenskaper",profile?.source==="simulation"&&Object.keys(profile.traits).length===8);
+check("personlighetsprofil er deterministisk",JSON.stringify(profile)===JSON.stringify(getSimulatedPersonality("p1")));
+check("forskjellige spillere får forskjellige profiler",JSON.stringify(profile)!==JSON.stringify(getSimulatedPersonality("p2")));
+check("tom identitet gir ingen personlighetsprofil",getSimulatedPersonality("")===null);
+check("personlighetsverdier holder seg innenfor modellens intervall",Array.from({length:100},(_,i)=>getSimulatedPersonality("test-"+i)).every(p=>Object.values(p.traits).every(v=>Number.isInteger(v)&&v>=25&&v<=75)));
+check("ulike spillere gir variert dialog i alle tre situasjoner",["unused_regular","role_changed","playing_return"].every(kind=>new Set(Array.from({length:100},(_,i)=>personalityDialogue("test-"+i,kind).opening)).size>1));
+check("prestasjon utløser ingen personlighetsdialog",personalityDialogue("p1","scoring_two")===null);
+check("nye samtaler får versjonert stemme",datedWarning.personalityVersion===1&&openingDialogue.opening.includes(personalityDialogue("p1","unused_regular").opening));
+const legacyDialogue=getPlayerDialogue({...datedWarning,personalityVersion:null});
+check("gamle samtaler beholder tidligere ordlyd",legacyDialogue.opening==="Kan vi snakke om hvordan du ser på rollen min i laget fremover?");
+check("ukjent personlighetsversjon faller tilbake",getPlayerDialogue({...datedWarning,personalityVersion:99}).opening===legacyDialogue.opening);
+check("versjon bevares etter lagring",reloadedPlan.threads.find(t=>t.id===datedWarning.id)?.personalityVersion===1);
+check("samme replikk etter lagring",JSON.stringify(getPlayerDialogue(recordedPlan.inboxState.threads.find(t=>t.id===datedWarning.id)))===JSON.stringify(savedDialogue));
+check("personlighet gir ikke svar før managerens valg",openingDialogue.response===null);
+check("personlighet endrer ikke spilleffekt",recordedPlan.offPitchEvent===null&&returnAnswer.offPitchEvent===null);
+check("personlighetstall eksponeres ikke i dialogen",!Object.hasOwn(openingDialogue,"traits")&&openingDialogue.simulated===true);
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
