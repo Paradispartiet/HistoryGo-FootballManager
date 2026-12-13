@@ -115,6 +115,17 @@ export function createClubMailReader(message, options = {}) {
     }
     article.append(section);
   }
+  if (message.playerDialogue?.simulated === true) {
+    const conversation=node("section","manager-club-mail-guidance manager-player-dialogue");
+    conversation.setAttribute("aria-label","Simulert spillersamtale");
+    conversation.dataset.playerId=message.playerDialogue.playerId;
+    conversation.append(node("h5","","Spillersamtale · spilldialog"),node("p","","Simulert samtale basert på kampobservasjonen. Ikke et autentisk sitat."),node("strong","",message.playerDialogue.name),node("p","",message.playerDialogue.opening));
+    if(message.playerDialogue.response){
+      if(message.reply?.title)conversation.append(node("small","","Manager"),node("p","",message.reply.title));
+      conversation.append(node("strong","",message.playerDialogue.name),node("p","manager-player-dialogue-response",message.playerDialogue.response));
+    }
+    article.append(conversation);
+  }
   if (message.reply) {
     const reply = node("section", "manager-club-mail-reply");
     reply.append(node("small", "", "Ditt svar"), node("strong", "", message.reply.title), node("p", "", message.reply.body));

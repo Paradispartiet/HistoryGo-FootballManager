@@ -282,6 +282,7 @@ import {
   getActiveInboxThreads as getActiveInboxEventThreads,
   getArchivedInboxThreads as getArchivedInboxEventThreads,
   getUnreadInboxCount as getUnreadInboxEventCount
+  , getPlayerDialogue
 } from "./football-inbox-events.js";
 import {
   adaptHgFormations,
@@ -16033,6 +16034,7 @@ function mapInboxEventToCommunication(thread) {
     reply: selected
       ? { title: `Valgt: ${selected.label}`, body: (selected.resultText || []).join(" ") }
       : null,
+    playerDialogue: getPlayerDialogue(thread),
     trigger: { kind: "inbox_event", threadId: thread.id, type: thread.type },
     source
   };

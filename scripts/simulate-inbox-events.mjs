@@ -25,6 +25,7 @@
 
 import {
   createInboxState,
+  getPlayerDialogue,
   normalizeInboxState,
   createInboxThreads,
   createInboxThreadFromOffPitchSignal,
@@ -407,6 +408,24 @@ check("samme dato gir ikke antatt svarrekkefølge",!selectEvents(integrateInboxT
 check("ingen oppfølgingsreferanse fra annen sesong",!selectEvents(integrateInboxThreads(reloadedPlan,{...rolePlanContext("season-return",{started:false},35,6),season:2})).at(-1).sourceSignals.some(s=>s.startsWith("prior-decision:")));
 check("valg kan ikke gjentas med nye effekter",applyInboxChoice(reloadedPlan,datedWarning.id,"retain_selection",{}).choice===null);
 check("ny rolle gir to planvalg",selectEvents(changedRole).at(-1).choices.length===2);
+
+// Direct dialogue is explicitly fictional and confined to the existing
+// evidence-based player reports. It uses the same single-use reply path.
+const openingDialogue=getPlayerDialogue(datedWarning);
+check("spilleridentitet fra kamputvalget",openingDialogue?.playerId==="p1"&&openingDialogue.name==="Spiller A");
+check("spillersamtalen er merket simulert",openingDialogue?.simulated===true);
+check("ingen spillerrespons før managersvar",openingDialogue?.response===null);
+const savedDialogue=getPlayerDialogue(reloadedPlan.threads.find(t=>t.id===datedWarning.id));
+check("simulert respons følger faktisk valgt svar",savedDialogue?.response?.includes("kampanalysen"));
+check("ny rolle har egen dialog",getPlayerDialogue(selectEvents(changedRole).at(-1))?.opening.includes("nye rollen"));
+check("retur har eget spørsmål og to valg",getPlayerDialogue(planFollow)?.opening.includes("spilletiden")&&planFollow.choices.length===2);
+const returnAnswer=applyInboxChoice(planReturn,planFollow.id,"review_return",{decisionDate:{season:1,week:6,day:7}});
+check("retursamtale gir ingen ny spilleffekt",returnAnswer.offPitchEvent===null);
+check("retursvar lagres og gir riktig respons",getPlayerDialogue(normalizeInboxState(JSON.parse(JSON.stringify(returnAnswer.inboxState))).threads.find(t=>t.id===planFollow.id))?.response.includes("kampminuttene"));
+check("prestasjon får ikke vilkårlig direkte samtale",getPlayerDialogue(selectEvents(brace).at(-1))===null);
+check("ukjent spilleridentitet gir ingen direkte samtale",getPlayerDialogue({...datedWarning,playerName:null})===null);
+check("generelt stabsvarsel blir ikke spillerreplikk",getPlayerDialogue({...datedWarning,id:"inbox:medical:load:watch"})===null);
+check("avvist nytt svar endrer ikke samtalen",applyInboxChoice(returnAnswer.inboxState,planFollow.id,"retain_return_plan",{}).choice===null);
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({

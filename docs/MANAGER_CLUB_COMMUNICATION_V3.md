@@ -181,3 +181,8 @@ I ligamodus samles registrerte hendelsesmailer etter samtale-ID, sortert etter s
 ## FM 6.7 – individuell rolle- og spilletidsoppfølging
 
 Eksisterende sjeldne, kampbaserte assistentmeldinger om spilletid og faktisk rolleendring får to frivillige planvalg. Valgene lagres i eksisterende innboks, men endrer ikke laguttak, minutter, moral eller skader. En senere registrert retur eller rolleendring kan sitere det tidligere daterte planvalget for samme spiller og samtale. Ingen ekstra meldinger oppstår av selve valget, og spillerens tanker eller ønsker tillegges ikke uten grunnlag. Gamle udaterte valg gir ingen oppdiktet tidsrekkefølge. Dette er individuell korrespondanse via assistenttreneren, ikke en ferdig simulering av direkte spillersamtaler.
+
+
+## FM 6.8 – direkte spillersamtaler, første pilot
+
+Tre eksisterende individuelle kamphendelser (langvarig mangel på spilletid, faktisk rolleendring og vesentlig retur) kan vise en tydelig merket simulert spillersamtale i samme melding. Spilleridentiteten kommer fra det registrerte kamputvalget. Den simulerte replikkvekslingen bruker eksisterende frivillige valg, er deterministisk og lesbar etter lagring, og gjør ingen påstander om den virkelige personen. Ingen nye automatiske meldinger, skjulte spilleffekter, kontraktsløfter eller automatisk endring av laguttak. Eldre meldinger uten lagret spilleridentitet forblir ordinære assistentrapporter.

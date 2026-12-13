@@ -268,6 +268,20 @@ function followupFamily(thread) {
 }
 // Attach only the actual earlier decision to a new, independently triggered
 // mail. A renewed warning does not prove the previous choice caused it.
+const PLAYER_DIALOGUE = Object.freeze({
+  unused_regular:{opening:"Kan vi snakke om hvordan du ser på rollen min i laget fremover?",responses:{
+    review_minutes:"Takk for avklaringen. Vi kan ta en ny prat når du har vurdert kampanalysen.",
+    retain_selection:"Jeg har fått med meg planen. Vi kan ta opp rollen igjen når det er nye kampobservasjoner."
+  }},
+  role_changed:{opening:"Hva vil du at vi skal vurdere etter kampen i den nye rollen?",responses:{
+    review_new_role:"Da bruker vi kampobservasjonene til å snakke om den nye rollen.",
+    compare_roles:"Da sammenligner vi oppgavene i de to rollene før neste avklaring."
+  }},
+  playing_return:{opening:"Hvordan ønsker du å følge opp spilletiden etter denne kampen?",responses:{
+    review_return:"Da vurderer vi kampminuttene og formen før neste avklaring.",
+    retain_return_plan:"Jeg har fått med meg at vi foreløpig beholder planen."
+  }}
+});
 function playerRoleChoices(kind) {
   if(kind==="unused_regular")return [
     {id:"review_minutes",label:"Vurder spilletid etter kampanalysen",resultText:["Plan registrert: vurder ny spilletid ut fra form, rolle og kampbehov."]},
@@ -277,7 +291,23 @@ function playerRoleChoices(kind) {
     {id:"review_new_role",label:"Evaluer den nye rollen",resultText:["Plan registrert: vurder den nye rollen ut fra faktiske kampobservasjoner."]},
     {id:"compare_roles",label:"Sammenlign med tidligere rolle",resultText:["Plan registrert: sammenlign tidligere og ny rolle før et nytt valg."]}
   ];
+  if(kind==="playing_return")return [
+    {id:"review_return",label:"Vurder videre spilletid",resultText:["Plan registrert: vurder minutter og form før neste kamp."]},
+    {id:"retain_return_plan",label:"Behold gjeldende plan foreløpig",resultText:["Plan registrert: behold planen frem til nye observasjoner."]}
+  ];
   return [];
+}
+// Dialogue belongs to the simulation, not historical quotations or inferred
+// emotions. Derive only from an actual player-specific selection report.
+export function getPlayerDialogue(thread) {
+  if(!thread?.playerId||!thread.playerName||thread.type!=="assistant"||
+     !thread.id?.startsWith("inbox:selection:"))return null;
+  const script=PLAYER_DIALOGUE[thread.eventKind];
+  if(!script)return null;
+  const selected=thread.choices?.find(c=>c.id===thread.resolvedChoiceId);
+  return {playerId:thread.playerId,name:thread.playerName,opening:script.opening,
+    response:selected&&Object.hasOwn(script.responses,selected.id)?script.responses[selected.id]:null,
+    simulated:true};
 }
 function withPlayerRoleFollowup(candidate,state) {
   if(candidate.type!=="assistant"||!candidate.playerId||!candidate.conversationId||
@@ -323,6 +353,7 @@ function normalizeThread(thread) {
     body: strArray(t.body),
     createdAtLabel: str(t.createdAtLabel, ""),
     playerId: str(t.playerId, "") || null,
+    playerName: str(t.playerName, "") || null,
     conversationId: str(t.conversationId, "") || null,
     eventKind: str(t.eventKind, "") || null,
     milestoneIds: uniqueStrings(t.milestoneIds),
@@ -1151,7 +1182,7 @@ function observeSelectionMail(state, context) {
       const key = "inbox:selection:" + encodeURIComponent(id);
       fresh.push(makeThread({
         id: key + ":" + encodeURIComponent(matchId) + ":" + kind,
-        playerId: id, conversationId: key + ":" + (["unused_regular", "playing_return"].includes(kind) ? "minutes" : kind === "role_changed" ? "roles" : "performance"),
+        playerId: id, playerName: name, conversationId: key + ":" + (["unused_regular", "playing_return"].includes(kind) ? "minutes" : kind === "role_changed" ? "roles" : "performance"),
         eventKind: kind, type, priority, title: subject, summary, body,
         sender: "Assistenttrener",
         tags: ["Kampoppfølging"], sourceSignals: ["matchday", kind],
