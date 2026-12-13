@@ -286,7 +286,7 @@ function createDecisionFollowup(state, context, fresh) {
     context.phase!=="review")return null;
   const {season,week}=context;
   // One optional follow-up in a quiet review week; regular notices take precedence.
-  if(fresh.length||state.threads.some(t=>t.eventKind==="decision_followup"&&t.deliveredSeason===season&&t.deliveredWeek===week))return null;
+  if(fresh.length||state.threads.some(t=>["decision_followup","board_promise_followup"].includes(t.eventKind)&&t.deliveredSeason===season&&t.deliveredWeek===week))return null;
   const candidates=state.threads.filter(t=>t.decisionMemory?.season===season&&t.resolvedChoiceId&&!t.boardPromise)
     .sort((a,b)=>b.decisionMemory.week-a.decisionMemory.week);
   const families=new Set();
@@ -1152,6 +1152,27 @@ function normalizeSelectionMailObservations(value) {
   });
 }
 
+// Optional player conversations record a communication decision, not a sporting promise
+// or an invented change in the player's morale.
+function playerConversationChoices(kind) {
+  const options = kind==="unused_regular" ? [
+    ["review_minutes","Vi vurderer spilletiden på nytt","Registrer at du vil vurdere kampminuttene, uten å love en plass."],
+    ["explain_competition","Forklar konkurransen om plassene","Registrer at laguttaket avgjøres av den sportslige vurderingen."],
+    ["clarify_squad_role","Avklar spillerens rolle i troppen","Registrer at du vil tydeliggjøre arbeidsoppgavene."]
+  ] : kind==="role_changed" ? [
+    ["evaluate_new_role","Evaluer den nye rollen over flere kamper","Registrer at du vil bruke senere kampobservasjoner."],
+    ["review_role_fit","Vurder rollefortrolighet og samhandling","Registrer hvilke faglige forhold du vil undersøke."],
+    ["keep_options_open","Hold flere rollealternativer åpne","Registrer at du ikke lover en bestemt rolle."]
+  ] : [];
+  return options.map(([id,label,description])=>({id,label,description,tone:"balanced",effects:{},resultText:["Avklaringen er registrert. Laguttaket og spillerens tilstand er ikke endret av meldingen."]}));
+}
+function previousPlayerResponse(state,playerId,kind,season) {
+  if(!Number.isSafeInteger(season)||season<1)return "";
+  const prior=[...state.threads].reverse().find(t=>t.playerId===playerId&&t.eventKind===kind&&t.deliveredSeason===season);
+  const choice=prior?.choices.find(c=>c.id===prior.resolvedChoiceId);
+  return choice ? " Din tidligere avklaring var: «"+choice.label+"»." : "";
+}
+
 function observeSelectionMail(state, context) {
   const match = context?.matchdayResult;
   const matchId = str(match?.matchId);
@@ -1213,6 +1234,7 @@ function observeSelectionMail(state, context) {
         eventKind: kind, type, priority, title: subject, summary, body,
         sender: "Assistenttrener",
         tags: ["Kampoppfølging"], sourceSignals: ["matchday", kind],
+        choices:context?.mailEconomy===true&&isNonEmptyString(match.leagueSeasonKey)&&Number.isSafeInteger(context.season)&&context.season>0?playerConversationChoices(kind):[],
         linkedAction: { kind: "match_plan", id: null, label: "Vurder oppstilling og kampanalyse" }
       }));
       return mailId;
@@ -1230,7 +1252,7 @@ function observeSelectionMail(state, context) {
     if (eligible && minutes >= 30 && prev?.minutesMailSent && prev.unusedStreak >= UNUSED_MATCHES_FOR_MINUTES_MAIL) {
       send("playing_return", name + " – tilbake på banen", "Spilte " + minutes + " minutter mot " + opponent + ".",
         ["Hei. Etter " + prev.unusedStreak + " registrerte kamper uten spilletid fikk " + name + " " + minutes + " minutter mot " + opponent + ".",
-         "Det gir oss et nytt grunnlag for å vurdere spillerens rolle i laget, uten at én kamp avgjør alt.",
+         "Det gir oss et nytt grunnlag for å vurdere spillerens rolle i laget, uten at én kamp avgjør alt."+previousPlayerResponse(state,id,"unused_regular",context.season),
          "Jeg anbefaler at vi vurderer videre bruk ut fra kampanalysen og spillerens tilstand."], "assistant", "low");
     }
     if (eligible && p.started && minutes > 0 && prev?.startStreak >= 2 && role && roleName && prev.lastRoleId && prev.lastRoleName && role !== prev.lastRoleId) {
@@ -1242,7 +1264,7 @@ function observeSelectionMail(state, context) {
     } else if(context?.mailEconomy===true && row.roleStreak===4 && row.roleEpisodeId && row.roleEpisodeSeason===match.leagueSeasonKey && state.threads.some(t=>t.id===row.roleEpisodeId)){
       send("role_continuity",name+" – oppfølging av den nye rollen","Fire registrerte starter på rad i "+roleName+".",
         ["Hei. Vi meldte tidligere om rolleendringen til "+name+". Spilleren har nå startet fire registrerte kamper på rad i "+roleName+".",
-         "Det gir et bedre grunnlag for å vurdere samhandling enn den første kampen alene. Vi vet ikke fra dette om spilleren foretrekker rollen eller har utviklet ferdighetene sine.",
+         "Det gir et bedre grunnlag for å vurdere samhandling enn den første kampen alene. Vi vet ikke fra dette om spilleren foretrekker rollen eller har utviklet ferdighetene sine."+previousPlayerResponse(state,id,"role_changed",context.season),
          "Vurder kampanalysene og den registrerte rollefortroligheten før du tar neste valg."],"assistant","low");
       row.roleEpisodeId="";row.roleEpisodeSeason="";
     }
@@ -1871,10 +1893,14 @@ export function integrateInboxThreads(inboxState, context) {
   if (!boardMail.length && !publicMail.length) fresh.push(...tacticalMail.fresh.map(stamp));
   const followup=createBoardPromiseFollowup(state,context,fresh)||createDecisionFollowup(state,context,fresh);
   if(followup)fresh.push(stamp(followup));
+  // A new role observation or actual return makes earlier unanswered optional
+  // player conversations obsolete; preserve them in the archive, not as live choices.
+  const retired=state.threads.filter(t=>t.playerId&&t.choices.length&&["unread","read"].includes(t.status)&&fresh.some(m=>m.playerId===t.playerId&&m.conversationId===t.conversationId&&((t.eventKind==="unused_regular"&&m.eventKind==="playing_return")||(t.eventKind==="role_changed"&&["role_changed","role_continuity"].includes(m.eventKind))))).map(t=>t.id);
+  const superseded=uniqueStrings([...delivery.superseded,...retired]);
   return {
     ...state,
-    threads: [...state.threads.map(t => delivery.superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
-    archivedThreadIds: uniqueStrings([...state.archivedThreadIds, ...delivery.superseded]),
+    threads: [...state.threads.map(t => superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
+    archivedThreadIds: uniqueStrings([...state.archivedThreadIds, ...superseded]),
     playerMailObservations: playerMail.observations,
     selectionMailObservations: selectionMail.observations,
     selectionMailMatchIds: selectionMail.matchIds,
