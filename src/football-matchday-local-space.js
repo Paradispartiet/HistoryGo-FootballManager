@@ -2,7 +2,7 @@ import {validFatiguePolicy,initialFatigue,fatigueStep,fatigueMeters,fatigueSnaps
 import {validPenaltyPolicy,prepareLocalPenalty} from "./football-matchday-local-penalty.js";
 import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-foul.js";
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
-import {validContestContinuation,resolveContestedAccess} from "./football-matchday-local-contest.js";
+import {validContestContinuation,resolveContestedAccess,resolveContestPoke} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
 import {continuityLimits,continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
@@ -345,7 +345,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         if(!race){stop="unresolved_keeper_rebound";return false;}
         state=race.terminal;
         pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),source:response?"keeper_parry":"shot_block"},race.space);
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.contestPoke?{contestPoke:race.contestPoke,priorContest:race.priorContest}:{}),source:response?"keeper_parry":"shot_block"},race.space);
         if(state.control==="loose"){stop=race.result;return false;}
         space=race.space;
       }
@@ -414,7 +414,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         if(!race){stop="unresolved_carry_contact";break;}
         state=race.terminal;
         pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),source:duel?"defensive_duel":"carry_challenge"},race.space);
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.contestPoke?{contestPoke:race.contestPoke,priorContest:race.priorContest}:{}),source:duel?"defensive_duel":"carry_challenge"},race.space);
         if(state.control==="loose"){stop=race.result;break;}
         space=race.space;
       }
@@ -456,7 +456,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       if(!race){stop="unresolved_ball_contact";break;}
       state=race.terminal;
       pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-        ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.boundary?{boundary:race.boundary}:{})},race.space);
+        ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,...(race.contestResolution?{contestResolution:race.contestResolution}:{}),...(race.contestPoke?{contestPoke:race.contestPoke,priorContest:race.priorContest}:{}),...(race.boundary?{boundary:race.boundary}:{})},race.space);
       if(state.control==="loose"){
         const thrown=race.boundary?(resolveShortThrow(config,xi,race,end)??resolveGoalLineRestart(config,xi,race,end)):null;
         if(!thrown){stop=race.result;break;}
@@ -503,7 +503,7 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
     !finite(m.contestSeconds)||m.contestSeconds<0||m.contestSeconds>1||
     initial?.control!=="loose"||!finite(initial.seconds)||end<=initial.seconds||
     !finite(point?.x)||!finite(point?.y)||!finite(velocity?.x)||!finite(velocity?.y))return null;
-  const witness=lastTouch?(witnessTouchline(config,xi,previous,initial,point,velocity,end,lastTouch)??witnessGoalLine(config,xi,previous,initial,point,velocity,end,lastTouch)):null;
+  const witness=lastTouch&&!lastTouch.disableContestPoke?(witnessTouchline(config,xi,previous,initial,point,velocity,end,lastTouch)??witnessGoalLine(config,xi,previous,initial,point,velocity,end,lastTouch)):null;
   if(witness)return witness;
   const start=initial.seconds,dt=end-start;
   const norm=Math.hypot(velocity.x,velocity.y);
@@ -580,6 +580,12 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
     terminal:{control:controlled?winner.side:"loose",playerId:controlled?winner.id:null,seconds:finish},
     ballPosition,candidates,contestId:contest?.id??null,space:raceSpace};
   const resumed=resolveContestedAccess(config,xi,race,end);
-  return resumed?{...race,result:"controlled_after_contest",terminal:resumed.terminal,space:resumed.space,
-    contestResolution:resumed.evidence}:race;
+  if(resumed)return {...race,result:"controlled_after_contest",terminal:resumed.terminal,space:resumed.space,contestResolution:resumed.evidence};
+  // Only one extra poke per race; a new simultaneous contact remains
+  // unresolved rather than recursing indefinitely or forcing ownership.
+  const poke=lastTouch?.disableContestPoke?null:resolveContestPoke(config,xi,race,end);
+  if(!poke)return race;
+  const next=resolveLooseBallRace(config,xi,poke.space,poke.terminal,poke.ballPosition,{x:0,y:0},end,{disableContestPoke:true});
+  if(!next)return race;
+  return {...next,contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
 }
