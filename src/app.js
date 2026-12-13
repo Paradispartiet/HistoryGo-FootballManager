@@ -109,6 +109,7 @@ import {
   applyTrainingInjuries,
   liveLoadAdvice,
   injuryHistorySummary,
+  workloadReaction,
   applyWeeklyRecovery,
   conditionFor,
   describeCondition,
@@ -4162,7 +4163,8 @@ function registerMatchInPlayerCondition(lastMatch) {
     outcome: lastMatch.outcome,
     intensity: getMatchIntensityFactor(),
     liveExposure: lastMatch.liveInjuryExposure,
-    injuryWithdrawals: lastMatch.injuryWithdrawals
+    injuryWithdrawals: lastMatch.injuryWithdrawals,
+    activePlayerIds: getUnlockedPlayers().map(player=>player.id)
   });
   state.playerConditionMatchIds = [...(state.playerConditionMatchIds || []), matchId].slice(-60);
   savePlayerCondition();
@@ -13801,6 +13803,14 @@ function renderIndividualTraining() {
     status.className = "muted-text";
     status.textContent = describeCondition(condition);
     card.append(title, status);
+    const reaction=workloadReaction(condition);
+    if(reaction.trust<=55||reaction.trust>=85){
+      const message=document.createElement("p");
+      message.dataset.workloadReaction="true";
+      message.className="muted-text";
+      message.textContent=reaction.label+(reaction.requestsRest?". Spilleren ber om avlastning.":".");
+      card.append(message);
+    }
     const history=injuryHistorySummary(condition);
     if(history.total>0){
       const details=document.createElement("details");
