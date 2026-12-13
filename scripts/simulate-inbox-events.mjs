@@ -1,3 +1,4 @@
+import { normalizeCompetitionHistory, observeCompetitionHistory, getPositionCompetition, competitionReport } from "../src/football-position-competition.js";
 import { getLeadershipContext, leadershipReport } from "../src/football-leadership-context.js";
 import { getGroupDynamics, groupReport } from "../src/football-group-dynamics.js";
 import { observeRelationHistory, normalizeRelationHistory, getPlayerRelations, getRelationContext } from "../src/football-player-relations.js";
@@ -634,6 +635,37 @@ const captainInbox=integrateInboxThreads(groupInbox,{season:1,week:4,phase:"revi
 check("registrert kaptein kan vises i garderobemelding",captainInbox.threads.find(t=>t.type==="squad")?.body.some(s=>s.startsWith("Registrert kaptein")));
 check("kapteinsgrunnlag skaper ikke ekstra melding",captainInbox.threads.length===groupReportInbox.threads.length);
 check("lagret melding beholder kapteinskontekst",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(captainInbox))).threads)===JSON.stringify(captainInbox.threads));
+
+// FM 7.4.2: only observed alternatives in a uniquely occupied starting role.
+const competitionDate=w=>({season:1,week:w,day:7});
+const competitionMatch=(w,aStart,bStart,available=true,otherRole=false)=>({matchId:"competition-"+w,selectionSnapshot:[{playerId:"p1",name:"Spiller A",started:aStart,available,roleId:"striker",roleName:"Spiss"},{playerId:"p2",name:"Spiller B",started:bStart,available:true,roleId:otherRole?"wing":"striker",roleName:otherRole?"Kant":"Spiss"},{playerId:"p3",name:"Spiller C",started:true,available:true,roleId:"keeper",roleName:"Keeper"}],appearances:[{playerId:"p3",minutes:90},...(aStart?[{playerId:"p1",minutes:90}]:[]),...(bStart?[{playerId:"p2",minutes:90}]:[])]});
+let competitionRows=[];
+for(let w=1;w<=4;w++)competitionRows=observeCompetitionHistory(competitionRows,competitionMatch(w,w<=2,w>2),competitionDate(w));
+const positionEvidence=getPositionCompetition(competitionRows,"p1",competitionDate(4));
+check("to starter hver i samme entydige rolle gir sportslig alternativ",positionEvidence?.ownStarts===2&&positionEvidence?.rival.starts===2&&positionEvidence?.rival.playerId==="p2");
+check("rollen identifiseres fra faktisk start",positionEvidence?.roleName==="Spiss");
+check("rapporten påstår ikke personlig rivalisering",competitionReport(positionEvidence).some(s=>s.includes("ikke personlig rivalisering")));
+check("ukjent spiller får ikke oppdiktet konkurranse",getPositionCompetition(competitionRows,"unknown",competitionDate(4))===null);
+check("ny sesong gir ikke tidligere konkurransegrunnlag",getPositionCompetition(competitionRows,"p1",{season:2,week:1,day:7})===null);
+check("én tidligere alternativ start er utilstrekkelig",getPositionCompetition(competitionRows,"p1",competitionDate(3))===null);
+check("samme kamp telles ikke to ganger",JSON.stringify(observeCompetitionHistory(competitionRows,competitionMatch(4,false,true),competitionDate(5)))===JSON.stringify(competitionRows));
+check("manglende kamprapport endrer ikke konkurransegrunnlag",JSON.stringify(observeCompetitionHistory(competitionRows,{matchId:"missing"},competitionDate(5)))===JSON.stringify(competitionRows));
+check("konkurransegrunnlag overlever lagring",JSON.stringify(normalizeCompetitionHistory(JSON.parse(JSON.stringify(competitionRows))))===JSON.stringify(competitionRows));
+let injuryCompetition=competitionRows.slice(0,2);
+for(let w=3;w<=4;w++)injuryCompetition=observeCompetitionHistory(injuryCompetition,competitionMatch(w,false,true,false),competitionDate(w));
+check("skadefravær er ikke konkurranse om plassen",getPositionCompetition(injuryCompetition,"p1",competitionDate(4))===null);
+let otherRoleCompetition=competitionRows.slice(0,2);
+for(let w=3;w<=4;w++)otherRoleCompetition=observeCompetitionHistory(otherRoleCompetition,competitionMatch(w,false,true,true,true),competitionDate(w));
+check("annen rolle er ikke alternativ i samme rolle",getPositionCompetition(otherRoleCompetition,"p1",competitionDate(4))===null);
+let sameRoleCompetition=competitionRows.slice(0,2);
+for(let w=3;w<=4;w++)sameRoleCompetition=observeCompetitionHistory(sameRoleCompetition,competitionMatch(w,true,true),competitionDate(w));
+check("samtidige starter i samme rolletype er ikke entydig konkurranse",getPositionCompetition(sameRoleCompetition,"p1",competitionDate(4))===null);
+let competitionInbox=createInboxState();
+for(let w=1;w<=12;w++)competitionInbox=integrateInboxThreads(competitionInbox,{season:1,week:w,phase:"review",matchdayResult:competitionMatch(w,w<=6,w>6)});
+const competitionMail=competitionInbox.threads.find(t=>t.playerId==="p1"&&t.eventKind==="unused_regular");
+check("eksisterende spilletidsmelding får faktisk konkurransekontekst",competitionMail?.sourceSignals.includes("observed-role-competition"));
+check("konkurransekontekst navngir faktisk alternativ",competitionMail?.body.some(s=>s.includes("Spiller B")&&s.includes("Spiss")));
+check("konkurransekontekst overlever lagring",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(competitionInbox))).threads.find(t=>t.id===competitionMail?.id)?.body)===JSON.stringify(competitionMail?.body));
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
