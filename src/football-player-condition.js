@@ -49,6 +49,7 @@ const INJURY_THRESHOLD = 70;
 // Gameplay calibration, not a medical probability or diagnosis.
 const RETURN_WINDOW_WEEKS = 2;
 const RETURN_RISK_THRESHOLD = 55;
+const INJURY_HISTORY_LIMIT = 24;
 
 function num(value, fallback = 0) {
   const n = Number(value);
@@ -83,7 +84,10 @@ export function createCondition(playerId, name = "") {
     // for manageren — ikke et abstrakt tall.
     consecutiveFullMatches: 0,
     injury: null,
-    returnWeeks: 0
+    returnWeeks: 0,
+    injuryHistory: [],
+    injuryCount: 0,
+    relapseCount: 0
   };
 }
 
@@ -92,6 +96,36 @@ function ensure(map, playerId, name) {
   const entry = map.get(playerId);
   if (name && !entry.name) entry.name = name;
   return entry;
+}
+
+// History describes simulated events only. Older saves without a ledger
+// receive no invented diagnoses or retrospective injury count.
+export function injuryHistorySummary(condition) {
+  const entries=asArray(condition?.injuryHistory).filter(e=>e && Number.isInteger(e.weeksOut) && e.weeksOut>0);
+  const total=Math.max(entries.length,Math.trunc(num(condition?.injuryCount)));
+  const relapses=Math.min(total,Math.max(entries.filter(e=>e.kind==="relapse").length,Math.trunc(num(condition?.relapseCount))));
+  return {total,relapses,recent:entries.slice(-INJURY_HISTORY_LIMIT).map(e=>({...e}))};
+}
+
+// A small bounded game modifier, and only where load already gives risk.
+// No persistent penalty on rested players; no attribution to real-world traits.
+export function injuryHistoryRiskFactor(condition) {
+  const history=injuryHistorySummary(condition);
+  return 1+Math.min(0.25,Math.max(0,history.total-1)*0.05+history.relapses*0.05);
+}
+
+function recordInjury(condition, source, context={}) {
+  if(!isInjured(condition))return;
+  const history=injuryHistorySummary(condition);
+  const injury=condition.injury;
+  condition.injuryCount=history.total+1;
+  condition.relapseCount=history.relapses+(injury.kind==="relapse"?1:0);
+  condition.injuryHistory=[...history.recent,{
+    source,kind:str(injury.kind)||"overload",weeksOut:injury.weeksOut,
+    reason:str(injury.reason),load:round1(num(condition.load)),
+    ...(Number.isInteger(context.week)&&context.week>0?{week:context.week}:{}),
+    ...(Number.isFinite(context.minute)&&context.minute>0?{minute:context.minute}:{})
+  }].slice(-INJURY_HISTORY_LIMIT);
 }
 
 function toMap(conditions) {
@@ -240,7 +274,7 @@ export function injuryChanceFor(condition, minutes = 90) {
   const base = load >= INJURY_THRESHOLD ? clamp(over * over * 0.05 + streak * 0.01, 0, 0.025) : 0;
   const returnOver = Math.max(0, (load - RETURN_RISK_THRESHOLD) / (100 - RETURN_RISK_THRESHOLD));
   const extra = num(condition?.returnWeeks) > 0 ? 0.025 * returnOver * clamp(num(minutes) / 90, 0, 1) : 0;
-  return clamp(base + extra, 0, 0.05);
+  return clamp(base * injuryHistoryRiskFactor(condition),0,0.025) + extra;
 }
 
 // Read-only advisory: project load with the same match-load formula. Never
@@ -324,6 +358,7 @@ export function rollInjuries(conditions, { played, rng = Math.random, liveExposu
           : "Opparbeidet belastning uten tilstrekkelig avlastning"
     };
     condition.returnWeeks = 0;
+    recordInjury(condition,"post-match");
   });
 
   return [...map.values()];
@@ -337,7 +372,7 @@ export function trainingInjuryChanceFor(condition, intensity = 1) {
   const effort = clamp((num(intensity, 1) - 1.15) / 0.45, 0, 1);
   const threshold = num(condition?.returnWeeks) > 0 ? 55 : 70;
   const over = clamp((num(condition?.load) - threshold) / (100 - threshold), 0, 1);
-  return 0.012 * effort * over * over;
+  return Math.min(0.012,0.012 * effort * over * over * injuryHistoryRiskFactor(condition));
 }
 
 export function applyTrainingInjuries(conditions, { week, playerIds = [], restedIds = [], intensity = 1, rng = Math.random } = {}) {
@@ -358,6 +393,7 @@ export function applyTrainingInjuries(conditions, { week, playerIds = [], rested
       reason: relapse ? "Tilbakefall under hard trening" : "Overbelastning under hard treningsuke"
     };
     condition.returnWeeks = 0;
+    recordInjury(condition,"training",{week});
   });
   return [...map.values()];
 }
@@ -374,6 +410,7 @@ export function applyMatchToConditions(conditions, { played, goals, outcome, int
     if (!condition || !appearance || isInjured(condition) || !Number.isInteger(event?.injury?.weeksOut) || event.injury.weeksOut<1 || event.injury.weeksOut>6) continue;
     condition.injury={...event.injury};
     condition.returnWeeks=0;
+    recordInjury(condition,"live-match",{minute:event.minute});
   }
   return rollInjuries([...map.values()], { played, rng, liveExposure });
 }
