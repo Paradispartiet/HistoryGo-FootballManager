@@ -1465,6 +1465,119 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       {control:"loose",playerId:null,seconds:4},{x:30.6,y:27},{x:0,y:0},20);
     assert.equal(tie.result,"contested_recovery");
     assert.equal(tie.terminal.playerId,null);
+    // V7: actual geometry creates one autonomous shot. Both sides
+    // share the same goal geometry and the same shot accounting owner.
+    const shotConfig={...looseConfig,shotPolicy:"ground_shot_v1",
+      model:{...looseConfig.model,shotSpeed:24,shotRange:22,keeperReach:.7},
+      players:[{id:"bh5",side:"for",attackDuty:"hold",defendDuty:"press",x:34,y:90},
+        {id:"bh4",side:"for",attackDuty:"hold",defendDuty:"screen",x:24,y:86},
+        {id:"bh0",side:"for",attackDuty:"hold",defendDuty:"screen",isKeeper:true,x:34,y:2},
+        {id:"d1",side:"against",attackDuty:"hold",defendDuty:"screen",isKeeper:true,x:34,y:103},
+        {id:"d2",side:"against",attackDuty:"hold",defendDuty:"screen",x:44,y:97}]};
+    let draws=0;
+    const ctx={rng:()=>{draws++;return .01;},planId:"central_possession_4231",eventId:"restart_rule_scenario",period:0};
+    const shotRun=resolveReactiveExchange(shotConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(shotRun.stop,"shot");assert.equal(shotRun.actions[0].kind,"finish");
+    assert.equal(shotRun.finish.evidence.duelShot.side,"for");
+    assert.equal(shotRun.finish.status,"goal");assert.equal(draws,1);
+    const miss=resolveReactiveExchange(shotConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,
+      {...ctx,rng:()=>.99});
+    assert.equal(miss.finish.status,"missed");
+    assert.equal(miss.finish.evidence.duelShot.quality,shotRun.finish.evidence.duelShot.quality);
+    assert.equal(miss.finish.evidence.geometry.firstContact,null);
+    const blockedShot=resolveReactiveExchange({...shotConfig,model:{...shotConfig.model,defenderSpeed:5},
+      players:shotConfig.players.map(p=>p.id==="d2"?{...p,x:30.25,y:101,defendDuty:"press"}:p)},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,{...ctx,rng:()=>{throw Error("blocked ray must not draw");}});
+    assert.equal(blockedShot.finish.status,"blocked");
+    assert.equal(blockedShot.finish.evidence.randomDraws,0);
+    assert.ok(blockedShot.finish.evidence.duelShot.quality>0);
+    const reverse={...shotConfig,players:shotConfig.players.map(p=>({...p,y:105-p.y,
+      ...(p.id==="d1"?{isKeeper:false,x:34,y:15}:p.id==="d2"?{isKeeper:true,x:34,y:103}:
+        p.id==="bh0"?{x:34,y:2}:p.id==="bh5"?{x:44,y:8}:{})}))};
+    const reverseRun=resolveReactiveExchange(reverse,xi,{control:"against",playerId:"d1",seconds:4},20,ctx);
+    assert.equal(reverseRun.finish?.evidence.duelShot.side,"against");
+    assert.equal(reverseRun.finish.evidence.duelShot.shooterPlayerId,null);
+    const noKeeper={...shotConfig,players:shotConfig.players.map(p=>p.id==="d1"?{...p,isKeeper:false}:p)};
+    const noShot=resolveReactiveExchange(noKeeper,xi,{control:"for",playerId:"bh5",seconds:4},4.9,ctx);
+    assert.equal(noShot.finish,undefined);
+    const v7=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:7,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:shotConfig}}})).timeline[3];
+    assert.equal(get(v7).finish.evidence.duelShot.quality,v7.dedicatedShotXg.for);
+    assert.equal(v7.chances,1);
+    assert.equal(get(v7).nextBucketControl,"unknown");
+    // V8: allocate complementary team targets on the shared local pitch.
+    const orgConfig={...shotConfig,organizationPolicy:"complementary_targets_v1",
+      organization:{spacing:4,supportDepth:6,coverDepth:5,shiftLimit:8},
+      players:[{id:"bh5",side:"for",attackDuty:"hold",defendDuty:"press",x:30,y:40},
+        {id:"bh4",side:"for",attackDuty:"support",defendDuty:"screen",x:23,y:35},
+        {id:"bh2",side:"for",attackDuty:"support",defendDuty:"screen",x:24,y:34},
+        {id:"bh7",side:"for",attackDuty:"depth",defendDuty:"press",x:31,y:46},
+        {id:"bh6",side:"for",attackDuty:"width",defendDuty:"screen",x:12,y:42},
+        {id:"bh1",side:"for",attackDuty:"rest",defendDuty:"screen",x:30,y:23},
+        {id:"bh0",side:"for",attackDuty:"hold",defendDuty:"screen",isKeeper:true,x:34,y:2},
+        {id:"d1",side:"against",attackDuty:"support",defendDuty:"press",x:38,y:45},
+        {id:"d2",side:"against",attackDuty:"depth",defendDuty:"press",x:40,y:49},
+        {id:"d3",side:"against",attackDuty:"rest",defendDuty:"screen",x:34,y:56},
+        {id:"d4",side:"against",attackDuty:"width",defendDuty:"screen",x:53,y:45},
+        {id:"d0",side:"against",attackDuty:"hold",defendDuty:"screen",isKeeper:true,x:34,y:103}]};
+    const orgSpace=createReactiveLocalSpace(orgConfig,xi,4,20,"bh5");
+    assert.ok(orgSpace);assert.equal(orgSpace.organization.presserId,"d1");
+    assert.ok(orgSpace.organization.coverId);
+    const separation=sp=>{
+      for(const side of ["for","against"]){
+        const list=sp.targets.filter(p=>p.side===side);
+        for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)
+          assert.ok(Math.hypot(list[i].target.x-list[j].target.x,list[i].target.y-list[j].target.y)>=4-1e-8);
+      }
+    };
+    separation(orgSpace);
+    const by=id=>orgSpace.targets.find(p=>p.id===id);
+    assert.equal(by("bh4").slot,"support");assert.equal(by("bh2").slot,"support");
+    assert.ok(by("bh1").target.y<by("bh4").target.y);
+    assert.ok(by("bh7").target.y>40);
+    assert.equal(by("bh6").target.x,5);
+    assert.ok(by(orgSpace.organization.coverId).target.y>40);
+    const reversedOrder=createReactiveLocalSpace({...orgConfig,players:[...orgConfig.players].reverse()},xi,4,20,"bh5");
+    assert.deepEqual(reversedOrder.targets,orgSpace.targets);
+    const switched=createReactiveLocalSpace(orgConfig,xi,5,20,"d1",orgSpace);
+    assert.ok(switched);separation(switched);
+    assert.equal(switched.side,"against");assert.equal(switched.organization.carrierId,"d1");
+    for(const p of switched.targets)assert.deepEqual(p.from,orgSpace.pos(p.id,5));
+    const v8=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:8,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:orgConfig}}})).timeline[3];
+    assert.ok(get(v8).actions.length);
+    assert.equal(get(v8).actions[0].movement.organization.coverId,orgSpace.organization.coverId);
+    assert.equal(get(v8).nextBucketControl,"unknown");
+    assert.equal(createReactiveLocalSpace({...orgConfig,organization:{...orgConfig.organization,spacing:99}},xi,4,20,"bh5"),null);
+    // V9: one physical shot, delayed keeper reach, hold vs parry,
+    // distribution and no duplicate shot in the existing ledger.
+    const keeperConfig={...shotConfig,keeperPolicy:"reactive_ground_keeper_v1",
+      organizationPolicy:"complementary_targets_v1",organization:{spacing:4,supportDepth:6,coverDepth:5,shiftLimit:8},
+      model:{...shotConfig.model,keeperReactionSeconds:.05,keeperMoveSpeed:9,keeperCatchSpeed:28}};
+    let keeperDraws=0;
+    const keeperCtx={...ctx,rng:()=>{keeperDraws++;return .01;}};
+    const held=resolveReactiveExchange(keeperConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,keeperCtx);
+    assert.equal(held.finish.status,"saved");
+    assert.equal(held.actions[0].after.control,"against");
+    assert.equal(held.actions[0].after.playerId,"d1");
+    assert.equal(held.finish.evidence.geometry.keeperResponse.technique,"held");
+    assert.equal(held.finish.evidence.randomDraws,0);
+    const parried=resolveReactiveExchange({...keeperConfig,model:{...keeperConfig.model,keeperCatchSpeed:10}},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,keeperCtx);
+    assert.equal(parried.actions[0].after.control,"loose");
+    assert.equal(parried.actions[1].kind,"loose_ball");
+    assert.equal(parried.actions[1].source,"keeper_parry");
+    assert.equal(parried.actions.filter(a=>a.kind==="finish").length,1);
+    assert.equal(keeperDraws,0);
+    const lateKeeper=resolveReactiveExchange({...keeperConfig,model:{...keeperConfig.model,keeperReactionSeconds:1}},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,keeperCtx);
+    assert.equal(lateKeeper.finish.status,"goal");assert.equal(keeperDraws,1);
+    assert.equal(held.finish.probability,lateKeeper.finish.probability);
+    const v9=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:9,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:keeperConfig}}})).timeline[3];
+    assert.equal(get(v9).finish.status,"saved");
+    assert.equal(v9.dedicatedShotXg.for,get(v9).finish.probability);
+    assert.equal(v9.chances,1);assert.equal(get(v9).nextBucketControl,"unknown");
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;
