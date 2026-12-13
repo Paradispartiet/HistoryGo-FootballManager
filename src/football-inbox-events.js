@@ -1831,7 +1831,9 @@ export function integrateInboxThreads(inboxState, context) {
   const relationHistory=observeRelationHistory(state.relationHistory,state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
   const competitionHistory=observeCompetitionHistory(state.competitionHistory,state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
   const playerIntegration=observeIntegration(state.playerIntegration,context?.recruitment,promiseDate);
-  const integration=playerIntegration?.key===context?.recruitment?.key?integrationLines(integrationReport(playerIntegration,competitionHistory,promiseDate)):[];
+  const currentSquad=context?.recruitment?.squad;
+  const validCurrentSquad=Boolean(playerIntegration&&promiseDate&&playerIntegration.key===context?.recruitment?.key&&Array.isArray(currentSquad)&&Array.isArray(context.recruitment.pool)&&currentSquad.every(p=>isNonEmptyString(p?.id)&&isNonEmptyString(p?.name)&&context.recruitment.pool.some(q=>q?.id===p.id))&&new Set(currentSquad.map(p=>p.id)).size===currentSquad.length&&currentSquad.length===playerIntegration.squadIds.length&&currentSquad.every(p=>playerIntegration.squadIds.includes(p.id))&&playerIntegration.date.season===promiseDate.season&&playerIntegration.date.week===promiseDate.week&&playerIntegration.date.day===promiseDate.day);
+  const integration=validCurrentSquad?integrationLines(integrationReport(playerIntegration,competitionHistory,promiseDate)):[];
   const stamp = (candidate) => ({ ...candidate, deliveredSeason: Number.isSafeInteger(context?.season) && context.season > 0 ? context.season : null, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
   for (const candidate of candidates) {
     const baseId = candidate.id;
@@ -1858,7 +1860,7 @@ export function integrateInboxThreads(inboxState, context) {
       const group=report.type==="squad"&&report.id.startsWith("inbox:squad:mood:")?getGroupDynamics(relationHistory,promiseDate):null;
       const leadership=group?leadershipReport(getLeadershipContext(relationHistory,promiseDate,context?.captainId)):[];
       const onboarding=report.type==="squad"&&report.id.startsWith("inbox:squad:mood:")?integration:[];
-      const collective=report.type==="squad"&&report.id.startsWith("inbox:squad:mood:")&&playerIntegration?.key===context?.recruitment?.key?collectiveReport(summarizeCollectiveMotivation(context?.recruitment?.squad,motivationHistory,state.threads,promiseUpdate.promises,promiseDate)):[];
+      const collective=report.type==="squad"&&report.id.startsWith("inbox:squad:mood:")&&validCurrentSquad?collectiveReport(summarizeCollectiveMotivation(currentSquad,motivationHistory,state.threads,promiseUpdate.promises,promiseDate)):[];
       fresh.push(group||onboarding.length||collective.length?{...report,body:[...report.body,...groupReport(group),...leadership,...onboarding,...collective],sourceSignals:uniqueStrings([...report.sourceSignals,...(group?["observed-lineup-continuity"]:[]),...(leadership.length?["observed-leadership-context"]:[]),...(onboarding.length?["observed-squad-integration"]:[]),...(collective.length?["simulated-collective-motivation"]:[])])}:report);
     }
   }
