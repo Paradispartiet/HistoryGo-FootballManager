@@ -1,0 +1,101 @@
+// V8: coordinated local target allocation, not independent ball attraction.
+// Explicit simulation policy, not historic positional data. Duties constrain
+// the candidate space; only actual motion/receipt can establish control.
+const finite=Number.isFinite;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export function allocateLocalOrganization(config,current,carrierId,presserId){
+ const m=config?.organization;
+ if(config?.organizationPolicy!=="complementary_targets_v1"||!m||
+   !finite(m.spacing)||m.spacing<3||m.spacing>8||
+   !finite(m.supportDepth)||m.supportDepth<4||m.supportDepth>12||
+   !finite(m.coverDepth)||m.coverDepth<3||m.coverDepth>10||
+   !finite(m.shiftLimit)||m.shiftLimit<0||m.shiftLimit>12)return null;
+ const carrier=current.find(p=>p.id===carrierId);
+ if(!carrier)return null;
+ const ball=carrier.at,side=carrier.side,dir=side==="for"?1:-1;
+ const point=(x,y)=>({x:clamp(x,0,config.width),y:clamp(y,0,config.length)});
+ const goalSide=dir,spacing=m.spacing;
+ const order=(a,b)=>a.id.localeCompare(b.id);
+ const attack=current.filter(p=>p.side===side).sort(order);
+ const defend=current.filter(p=>p.side!==side).sort(order);
+ const used={for:[],against:[]},targets=[],unallocated=[];
+ const reserve=(p,target,duty,slot)=>{
+   targets.push({id:p.id,side:p.side,duty,from:p.at,target,slot});
+   used[p.side].push(target);
+ };
+ const free=(p,target)=>used[p.side].every(q=>dist(q,target)>=spacing-1e-8);
+ const fixed=(p,duty,slot,target=p.at)=>{
+   if(!free(p,target))return false;
+   reserve(p,target,duty,slot);return true;
+ };
+ // The carrier, keeper and anchored rest defenders are not displaced by
+ // a teammate's greedy assignment. A conflicting initial fixed shape is
+ // outside this policy's evidence; fail closed instead of inventing space.
+ for(const p of attack.filter(p=>p.id===carrierId||p.isKeeper||p.attackDuty==="hold")){
+   if(!fixed(p,p.id===carrierId?"carrier":p.isKeeper?"keeper":"hold",
+     p.id===carrierId?"ball":p.isKeeper?"keeper":"anchor"))return null;
+ }
+ for(const p of defend.filter(p=>p.isKeeper)){
+   if(!fixed(p,"keeper","keeper"))return null;
+ }
+ const presser=defend.find(p=>p.id===presserId&&!p.isKeeper);
+ if(presser&&!fixed(presser,"press","first_pressure",point(ball.x,ball.y)))return null;
+ // Cover must remain goal-side of the ball and separated from the presser.
+ // Allocate one eligible screen/secondary presser; retain other screen
+ // duties for the remainder. No extra player or double assignment.
+ const coverCandidates=defend.filter(p=>!p.isKeeper&&p.id!==presserId)
+   .sort((a,b)=>dist(a.at,point(ball.x,ball.y+goalSide*m.coverDepth))-
+     dist(b.at,point(ball.x,ball.y+goalSide*m.coverDepth))||order(a,b));
+ let coverId=null;
+ if(presser){
+   for(const p of coverCandidates){
+     const slots=[0,-spacing,spacing,-2*spacing,2*spacing].map(dx=>point(ball.x+dx,ball.y+dir*m.coverDepth))
+       .filter(q=>dir*(q.y-ball.y)>=Math.min(spacing,m.coverDepth)-1e-8&&free(p,q));
+     slots.sort((a,b)=>dist(a,p.at)-dist(b,p.at)||a.x-b.x);
+     if(slots.length){reserve(p,slots[0],"screen","cover");coverId=p.id;break;}
+   }
+ }
+ // Candidate sets maintain width, depth and angled backwards support.
+ // Rank by displacement plus a small cost for swapping natural sides.
+ // A joint reservation table means one chosen target constrains all others.
+ function allocate(p,duty,slot,candidates){
+   const unique=candidates.filter((q,i,a)=>a.findIndex(v=>dist(q,v)<1e-8)===i)
+     .filter(q=>free(p,q));
+   // Explicit side preference, never an invented speed/skill modifier.
+   const score=q=>dist(q,p.at)+(((p.at.x-config.width/2)*(q.x-config.width/2)<0)?spacing:0);
+   unique.sort((a,b)=>score(a)-score(b)||a.x-b.x||a.y-b.y);
+   if(unique.length){reserve(p,unique[0],duty,slot);return true;}
+   if(free(p,p.at)){reserve(p,p.at,duty,"unallocated_hold");unallocated.push(p.id);return true;}
+   return false;
+ }
+ const offsets=[-2,-1,1,2].map(k=>k*spacing);
+ // Reserve width before support so a support player cannot occupy the
+ // only available touchline outlet. Depth and rest occupy distinct rows.
+ for(const duty of ["rest","width","depth","support"]){
+   for(const p of attack.filter(p=>p.id!==carrierId&&!p.isKeeper&&p.attackDuty===duty)){
+     let cells=[];
+     if(duty==="rest")cells=offsets.map(dx=>point(ball.x+dx,ball.y-dir*(m.supportDepth+spacing*2)));
+     if(duty==="width")cells=[5,config.width-5].flatMap(x=>[-spacing,0,spacing].map(dy=>point(x,ball.y+dir*(spacing+dy))));
+     if(duty==="depth")cells=[-2,-1,0,1,2].map(k=>point(ball.x+k*spacing,ball.y+dir*(m.supportDepth+spacing)));
+     if(duty==="support")cells=offsets.flatMap(dx=>[m.supportDepth,m.supportDepth+spacing].map(dy=>point(ball.x+dx,ball.y-dir*dy)));
+     // A clipped endpoint is not a depth/rest outlet if it no longer
+     // satisfies the required direction, or angled support if no angle.
+     cells=cells.filter(q=>duty==="depth"?dir*(q.y-ball.y)>=spacing:
+       duty==="support"||duty==="rest"?dir*(ball.y-q.y)>=spacing&&Math.abs(q.x-ball.x)>=spacing/2:true);
+     if(!allocate(p,duty,duty,cells))return null;
+   }
+ }
+ // Remaining defenders shift as a line around their existing positions.
+ // Keep goal-side screens where possible and preserve separation.
+ for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId)){
+   const shift=clamp((ball.x-config.width/2)*.45,-m.shiftLimit,m.shiftLimit);
+   const y=clamp(p.at.y+clamp((ball.y-p.at.y)*.18,-5,5),0,config.length);
+   const candidates=[0,-spacing,spacing,-2*spacing,2*spacing].flatMap(dx=>
+     [0,dir*spacing].map(dy=>point(p.at.x+shift+dx,y+dy)));
+   if(!allocate(p,"screen","screen",candidates))return null;
+ }
+ if(targets.length!==current.length)return null;
+ return {basis:"simulated_complementary_local_targets_not_tracking",side,carrierId,
+   presserId:presser?.id??null,coverId,spacing,unallocated,targets};
+}

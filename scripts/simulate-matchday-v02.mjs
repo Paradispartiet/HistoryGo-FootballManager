@@ -1505,6 +1505,50 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.equal(get(v7).finish.evidence.duelShot.quality,v7.dedicatedShotXg.for);
     assert.equal(v7.chances,1);
     assert.equal(get(v7).nextBucketControl,"unknown");
+    // V8: allocate complementary team targets on the shared local pitch.
+    const orgConfig={...shotConfig,organizationPolicy:"complementary_targets_v1",
+      organization:{spacing:4,supportDepth:6,coverDepth:5,shiftLimit:8},
+      players:[{id:"bh5",side:"for",attackDuty:"hold",defendDuty:"press",x:30,y:40},
+        {id:"bh4",side:"for",attackDuty:"support",defendDuty:"screen",x:23,y:35},
+        {id:"bh2",side:"for",attackDuty:"support",defendDuty:"screen",x:24,y:34},
+        {id:"bh7",side:"for",attackDuty:"depth",defendDuty:"press",x:31,y:46},
+        {id:"bh6",side:"for",attackDuty:"width",defendDuty:"screen",x:12,y:42},
+        {id:"bh1",side:"for",attackDuty:"rest",defendDuty:"screen",x:30,y:23},
+        {id:"bh0",side:"for",attackDuty:"hold",defendDuty:"screen",isKeeper:true,x:34,y:2},
+        {id:"d1",side:"against",attackDuty:"support",defendDuty:"press",x:38,y:45},
+        {id:"d2",side:"against",attackDuty:"depth",defendDuty:"press",x:40,y:49},
+        {id:"d3",side:"against",attackDuty:"rest",defendDuty:"screen",x:34,y:56},
+        {id:"d4",side:"against",attackDuty:"width",defendDuty:"screen",x:53,y:45},
+        {id:"d0",side:"against",attackDuty:"hold",defendDuty:"screen",isKeeper:true,x:34,y:103}]};
+    const orgSpace=createReactiveLocalSpace(orgConfig,xi,4,20,"bh5");
+    assert.ok(orgSpace);assert.equal(orgSpace.organization.presserId,"d1");
+    assert.ok(orgSpace.organization.coverId);
+    const separation=sp=>{
+      for(const side of ["for","against"]){
+        const list=sp.targets.filter(p=>p.side===side);
+        for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)
+          assert.ok(Math.hypot(list[i].target.x-list[j].target.x,list[i].target.y-list[j].target.y)>=4-1e-8);
+      }
+    };
+    separation(orgSpace);
+    const by=id=>orgSpace.targets.find(p=>p.id===id);
+    assert.equal(by("bh4").slot,"support");assert.equal(by("bh2").slot,"support");
+    assert.ok(by("bh1").target.y<by("bh4").target.y);
+    assert.ok(by("bh7").target.y>40);
+    assert.equal(by("bh6").target.x,5);
+    assert.ok(by(orgSpace.organization.coverId).target.y>40);
+    const reversedOrder=createReactiveLocalSpace({...orgConfig,players:[...orgConfig.players].reverse()},xi,4,20,"bh5");
+    assert.deepEqual(reversedOrder.targets,orgSpace.targets);
+    const switched=createReactiveLocalSpace(orgConfig,xi,5,20,"d1",orgSpace);
+    assert.ok(switched);separation(switched);
+    assert.equal(switched.side,"against");assert.equal(switched.organization.carrierId,"d1");
+    for(const p of switched.targets)assert.deepEqual(p.from,orgSpace.pos(p.id,5));
+    const v8=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:8,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:orgConfig}}})).timeline[3];
+    assert.ok(get(v8).actions.length);
+    assert.equal(get(v8).actions[0].movement.organization.coverId,orgSpace.organization.coverId);
+    assert.equal(get(v8).nextBucketControl,"unknown");
+    assert.equal(createReactiveLocalSpace({...orgConfig,organization:{...orgConfig.organization,spacing:99}},xi,4,20,"bh5"),null);
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;
