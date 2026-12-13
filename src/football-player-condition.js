@@ -87,7 +87,9 @@ export function createCondition(playerId, name = "") {
     returnWeeks: 0,
     injuryHistory: [],
     injuryCount: 0,
-    relapseCount: 0
+    relapseCount: 0,
+    workloadTrust: 75,
+    overloadDecisions: 0
   };
 }
 
@@ -126,6 +128,40 @@ function recordInjury(condition, source, context={}) {
     ...(Number.isInteger(context.week)&&context.week>0?{week:context.week}:{}),
     ...(Number.isFinite(context.minute)&&context.minute>0?{minute:context.minute}:{})
   }].slice(-INJURY_HISTORY_LIMIT);
+}
+
+// Trust concerns physical workload decisions only. It is not player skill,
+ // general morale, or a claim about the real person.
+export function workloadReaction(condition) {
+  const trust=clamp(num(condition?.workloadTrust,75),0,100);
+  return {trust,overloadDecisions:Math.max(0,Math.trunc(num(condition?.overloadDecisions))),
+    requestsRest:trust<=55 && !isInjured(condition) && (num(condition?.load)>=55||num(condition?.returnWeeks)>0),
+    label:trust<=35?"Lav tillit til belastningsstyringen":trust<=55?"Bekymret for belastningen":trust>=85?"God tillit til belastningsstyringen":"Normal tillit til belastningsstyringen"};
+}
+function changeWorkloadTrust(condition,delta) {
+  const before=workloadReaction(condition);
+  condition.workloadTrust=clamp(before.trust+delta,0,100);
+  condition.overloadDecisions=before.overloadDecisions+(delta<0?1:0);
+}
+export function applyMatchWorkloadReactions(before,after,{played=[],activePlayerIds=[]}={}) {
+  const map=toMap(after);
+  const minutes=new Map(asArray(played).filter(e=>e?.playerId).map(e=>[e.playerId,clamp(num(e.minutes),0,120)]));
+  const eligible=new Set([...asArray(activePlayerIds),...minutes.keys()]);
+  for(const [id,condition] of map){
+    if(!eligible.has(id))continue;
+    const prior=conditionFor(before,id);
+    if(isInjured(prior))continue;
+    const playedMinutes=minutes.get(id)||0;
+    const returning=num(prior.returnWeeks)>0;
+    const warned=num(prior.load)>=70||returning;
+    if(!warned)continue;
+    if(playedMinutes>=60 && (returning||num(condition.load)>=80)){
+      changeWorkloadTrust(condition,returning?-9:-6);
+    }else if(playedMinutes<=30){
+      changeWorkloadTrust(condition,4);
+    }
+  }
+  return [...map.values()];
 }
 
 function toMap(conditions) {
@@ -383,7 +419,14 @@ export function applyTrainingInjuries(conditions, { week, playerIds = [], rested
   map.forEach((condition) => {
     if (!eligible.has(condition.playerId) || condition.lastTrainingInjuryWeek === week) return;
     condition.lastTrainingInjuryWeek = week;
-    if (rested.has(condition.playerId)) return;
+    if (isInjured(condition)) return;
+    const warned=num(condition.load)>=70||num(condition.returnWeeks)>0;
+    if (rested.has(condition.playerId)) {
+      if(warned)changeWorkloadTrust(condition,4);
+      return;
+    }
+    if(warned&&num(intensity,1)>1.32)changeWorkloadTrust(condition,-5);
+    else if(warned&&num(intensity,1)<=0.9)changeWorkloadTrust(condition,3);
     const chance = trainingInjuryChanceFor(condition, intensity);
     if (chance <= 0 || rng() >= chance) return;
     const relapse = num(condition.returnWeeks) > 0;
@@ -400,9 +443,10 @@ export function applyTrainingInjuries(conditions, { week, playerIds = [], rested
 
 // Hele etterkamp-steget i ett: belastning, form og skaderisiko, i den
 // rekkefølgen. Skaderisikoen leser belastningen kampen nettopp la på.
-export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng, liveExposure=[], injuryWithdrawals=[] } = {}) {
+export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng, liveExposure=[], injuryWithdrawals=[], activePlayerIds=[] } = {}) {
   let next = applyMatchLoad(conditions, { played, intensity });
   next = applyMatchForm(next, { played, goals, outcome });
+  next = applyMatchWorkloadReactions(conditions,next,{played,activePlayerIds});
   const map=toMap(next);
   for (const event of asArray(injuryWithdrawals)) {
     const condition=map.get(event?.playerId);
