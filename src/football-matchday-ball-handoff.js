@@ -58,8 +58,8 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
   const scheduled=currentScheduledMatchEvent(session);
   if(!scheduled||scheduled.authoredPeriod!==source.evidence?.period||scheduled.event?.id!==source.evidence.eventId)return null;
   const c=scheduled.event.restartScenario||scheduled.event.finishingScenario,q=c?.openPlayEpisode,xi=session.lineupSnapshot;
-  const twoSided=[5,6,7,8,9].includes(q?.version),reactive=q?.version===4||twoSided,spatial=q?.version===3||reactive,policy=q?.version===2||spatial,windows=policy?q.decisionWindows:q?.actions;
-  if(![1,2,3,4,5,6,7,8,9].includes(q?.version)||q.basis!=="authored_scenario"||q.evidence!=="supported"||
+  const twoSided=[5,6,7,8,9,10].includes(q?.version),reactive=q?.version===4||twoSided,spatial=q?.version===3||reactive,policy=q?.version===2||spatial,windows=policy?q.decisionWindows:q?.actions;
+  if(![1,2,3,4,5,6,7,8,9,10].includes(q?.version)||q.basis!=="authored_scenario"||q.evidence!=="supported"||
     !time(q.endSeconds)||q.endSeconds===0||(!reactive&&(!Array.isArray(windows)||windows.length<1||windows.length>(policy?36:12)))||
     !Array.isArray(xi)||xi.length!==11||new Set(xi.map(p=>p?.playerId)).size!==11)return null;
   let state=seed(source,c,xi);
@@ -68,16 +68,18 @@ export function resolveLocalBallEpisode(session,source,{rng=Math.random}={}){
     if(q.version>=6&&q.geometry?.looseBallPolicy!=="bounded_ground_roll_v1")return null;
     if(q.version>=7&&q.geometry?.shotPolicy!=="ground_shot_v1")return null;
     if(q.version>=8&&q.geometry?.organizationPolicy!=="complementary_targets_v1")return null;
-    if(q.version===9&&q.geometry?.keeperPolicy!=="reactive_ground_keeper_v1")return null;
+    if(q.version>=9&&q.geometry?.keeperPolicy!=="reactive_ground_keeper_v1")return null;
+    if(q.version===10&&q.geometry?.shotLedgerPolicy!=="ordered_local_shots_v1")return null;
     const geometry={...q.geometry,...(q.version===5?{looseBallPolicy:undefined}:{}),
       ...(q.version<7?{shotPolicy:undefined}:{}),...(q.version<8?{organizationPolicy:undefined}:{}),
-      ...(q.version<9?{keeperPolicy:undefined}:{})};
+      ...(q.version<9?{keeperPolicy:undefined}:{}),...(q.version<10?{shotLedgerPolicy:undefined}:{})};
     const exchange=resolveReactiveExchange(geometry,xi,state,q.endSeconds,
       {rng,planId:source.planId,eventId:scheduled.event.id,period:scheduled.authoredPeriod});
     if(!exchange)return null;
     return {basis:"authored_local_episode_seconds_not_tracking",policyVersion:q.version,segment:session.timeline.length,
       sourceEventId:scheduled.event.id,initial:state,...exchange,finish:exchange.finish??null,
-      durationSeconds:exchange.terminal.seconds,randomDraws:exchange.finish?.evidence.randomDraws??0,nextBucketControl:"unknown"};
+      durationSeconds:exchange.terminal.seconds,randomDraws:q.version===10?
+        exchange.shots.reduce((sum,f)=>sum+f.evidence.randomDraws,0):exchange.finish?.evidence.randomDraws??0,nextBucketControl:"unknown"};
   }
   let space=reactive?createReactiveLocalSpace(q.geometry,xi,state.seconds,q.endSeconds,state.playerId):
     spatial?createLocalSpace(q.geometry,xi,state.seconds,q.endSeconds):null;

@@ -1578,6 +1578,29 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.equal(get(v9).finish.status,"saved");
     assert.equal(v9.dedicatedShotXg.for,get(v9).finish.probability);
     assert.equal(v9.chances,1);assert.equal(get(v9).nextBucketControl,"unknown");
+    // V10: the exact V9 geometry can generate another shot only after
+    // subsequent genuine control. Each shot has its own ledger identity.
+    const multiConfig={...keeperConfig,shotLedgerPolicy:"ordered_local_shots_v1"};
+    const multi=resolveReactiveExchange(multiConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.ok(multi.shots.length>=2);
+    assert.deepEqual(multi.shots.map(f=>f.localShotOrdinal),multi.shots.map((_,i)=>i+1));
+    assert.equal(multi.shots[0].status,"saved");
+    assert.ok(multi.shots[1].evidence.geometry.releaseSeconds>multi.shots[0].resolvedSeconds);
+    assert.equal(multi.actions.filter(a=>a.kind==="finish").length,multi.shots.length);
+    const multiStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:10,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:multiConfig}}});
+    const multiRun=advanceMatchClockBlock(multiStart),mp=multiRun.timeline[3],me=get(mp);
+    const localRows=multiRun.minuteLog.filter(a=>a.localShotOrdinal!==undefined);
+    assert.equal(localRows.length,me.shots.length);
+    assert.ok(localRows.length>=2);
+    for(const side of ["for","against"])assert.ok(Math.abs(mp.dedicatedShotXg[side]-
+      me.shots.filter(f=>f.side===side).reduce((sum,f)=>sum+f.probability,0))<1e-9);
+    assert.equal(mp.chances,me.shots.length);
+    assert.ok(validateFineClockSave({...multiRun,liveMinute:20}));
+    assert.deepEqual(advanceMatchClockBlock(JSON.parse(JSON.stringify(multiStart))).timeline,multiRun.timeline);
+    const corrupt=JSON.parse(JSON.stringify({...multiRun,liveMinute:20}));
+    corrupt.minuteLog.find(a=>a.localShotOrdinal===2).localShotOrdinal=1;
+    assert.equal(validateFineClockSave(corrupt),false);
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;
