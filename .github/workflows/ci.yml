@@ -224,6 +224,8 @@ jobs:
       # failure traces. Keep ordinary responsive/browser guards in this job.
       - name: Responsive nettleservakter og visuelle differanser
         if: steps.scope.outputs.lane == 'full'
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/chromium-timing.json
         run: npm run test:browser -- --project=chromium
 
       # Archive Chromium screenshots before the next Playwright invocation.
@@ -242,6 +244,7 @@ jobs:
           path: |
             test-results/training-day-coherence-*.png
             test-results/training-day-squad-*.png
+            test-results/chromium-timing.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -270,10 +273,7 @@ jobs:
 
       # Test the specific iPad tactics interaction in Safari's WebKit engine.
       # WebKit emulation complements, but cannot replace, a real-device check.
-      - name: Installer WebKit for iPad-taktikk
-        if: steps.scope.outputs.lane == 'full'
-        run: npx playwright install --with-deps webkit
-
+      # Reuse WebKit and system dependencies installed for the training tests above.
       - name: iPad Safari-motortest av taktikk og Hjem-navigasjon
         if: steps.scope.outputs.lane == 'full'
         run: HGFM_TACTICS_WEBKIT=1 npx playwright test tests/browser/manager-tactics-responsive-v1.spec.js tests/browser/manager-portal-landing-ipad-v1.spec.js tests/browser/press-escape-scenario.spec.js tests/browser/manager-matchday-scene-v1.spec.js --project=webkit-ipad-tactics
