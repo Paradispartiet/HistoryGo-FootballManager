@@ -1674,13 +1674,13 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     const {chooseLossResponse}=await import("../src/football-matchday-local-transition.js");
     const fixture={...transitionConfig,players:transitionConfig.players.map(p=>p.id==="bh5"?{...p,x:30,y:40}:p.id==="bh4"?{...p,x:30,y:35}:p.id==="d2"?{...p,x:30,y:42}:p)};
     const points=fixture.players.map(p=>({...p,at:{x:p.x,y:p.y}})),carrier=points.find(p=>p.id==="d2");
-    const loss={seconds:5,winner:"against"};
-    assert.equal(chooseLossResponse(fixture,points,carrier,xi,5,loss).choice,"counterpress");
+    const transitionLoss={seconds:5,winner:"against"};
+    assert.equal(chooseLossResponse(fixture,points,carrier,xi,5,transitionLoss).choice,"counterpress");
     const noCover=points.map(p=>p.id==="bh4"?{...p,at:{x:55,y:60}}:p);
-    assert.equal(chooseLossResponse(fixture,noCover,carrier,xi,5,loss).choice,"delay");
+    assert.equal(chooseLossResponse(fixture,noCover,carrier,xi,5,transitionLoss).choice,"delay");
     const far=noCover.map(p=>p.id==="bh5"?{...p,at:{x:60,y:80}}:p);
-    assert.equal(chooseLossResponse(fixture,far,carrier,xi,5,loss).choice,"fall");
-    assert.equal(chooseLossResponse(fixture,points,carrier,xi,8,loss),null);
+    assert.equal(chooseLossResponse(fixture,far,carrier,xi,5,transitionLoss).choice,"fall");
+    assert.equal(chooseLossResponse(fixture,points,carrier,xi,8,transitionLoss),null);
     const transitionStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
       openPlayEpisode:{version:13,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:transitionConfig}}});
     const transitionMatch=advanceMatchClockBlock(transitionStart);
