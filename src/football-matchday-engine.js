@@ -35,6 +35,7 @@ import { resolveTacticalPossession, summarizeTacticalPossessions, resolveTactica
 import { resolvePeriodSpaceRegister } from "./football-matchday-space-register.js";
 import { resolvePeriodSpaceEvaluation } from "./football-matchday-space-evaluation.js";
 import { resolveLocalBallEpisode } from "./football-matchday-ball-handoff.js";
+import { resolveLeagueLocalPilot } from "./football-matchday-league-local-pilot.js";
 
 // HG Football Manager — Matchday Engine (v1)
 //
@@ -1893,7 +1894,7 @@ export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan, c
   const complete=plans.every(p=>p?.name && Array.isArray(p.gameStates));
   const decisionPlans=complete?plans.map(({id,name,family,intent,gameStates,pressing,tempo,width,buildUp,defensiveLine})=>
     ({id,name,family,intent,gameStates:[...gameStates],pressing,tempo,width,buildUp,defensiveLine})):null;
-  return {basis:"league_home_press_escape", ...(decisionPlans?{decisionPlans}:{}), nextPlan, directResponseVersion:1, returnVersion:1, rotationVersion:1};
+  return {basis:"league_home_press_escape", ...(decisionPlans?{decisionPlans,wingVersion:1}:{}), nextPlan, directResponseVersion:1, returnVersion:1, rotationVersion:1};
 }
 
 export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario, opponentIdentityContext } = {}) {
@@ -2211,7 +2212,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
     ...((autonomousPlanScenario?.basis === "authored_press_escape_plan" || isLeaguePressEscapePolicy(autonomousPlanScenario)) && autonomousPlanScenario.nextPlan
       ? {autonomousPlanScenario:{basis:autonomousPlanScenario.basis,
         ...(["modern_433","4-3-3"].includes(formation?.id) && Array.isArray(autonomousPlanScenario.decisionPlans)
-          ?{decisionPlans:JSON.parse(JSON.stringify(autonomousPlanScenario.decisionPlans))}:{}),
+          ?{...(autonomousPlanScenario.wingVersion===1?{wingVersion:1}:{}),decisionPlans:JSON.parse(JSON.stringify(autonomousPlanScenario.decisionPlans))}:{}),
         ...(autonomousPlanScenario.rotationVersion===1 ? {rotationVersion:1} : {}),
         ...(autonomousPlanScenario.returnVersion===1 ? {returnVersion:1} : {}),
         nextPlan:{...autonomousPlanScenario.nextPlan,
@@ -2564,7 +2565,7 @@ function analyseBuildUp(session,played) {
       p.planId===current.id && p.route===prior.route && p.status==="turnover" &&
       e?.coordination==="collective" && e.laneCover===shape.passingLaneCover &&
       Number.isFinite(e.pressIntensity) && e.pressIntensity===prior.evidence.pressIntensity &&
-      !e.supportRotation && !e.leagueFlankCover && !e.leagueDirectResponse &&
+      !e.wingSwitch && !e.supportRotation && !e.leagueFlankCover && !e.leagueDirectResponse &&
       Array.isArray(e.support) && e.support.length>=3 && e.support.length===prior.evidence.support.length &&
       e.support.every((a,j)=>a?.playerId && a.roleId && a.playerId===prior.evidence.support[j].playerId &&
         a.roleId===prior.evidence.support[j].roleId && session.lineupSnapshot.some(p=>
@@ -2867,7 +2868,7 @@ export function advanceMatchClock(session) {
   // Resolve the immediate local continuation inside the source event,
   // never by importing possession from the previous five-minute bucket.
   const episode=resolveLocalBallEpisode(session,setPiecePhase||duelPhase,
-    {rng:()=>highPressPhaseRoll(session,played+":local-episode-finish")});
+    {rng:ordinal=>highPressPhaseRoll(session,played+":local-episode-finish"+(ordinal>1?":"+ordinal:""))});
   const buildUpPhase = !setPiecePhase && !duelPhase ? resolveHighPressBuildUp(session, { rng: () => highPressPhaseRoll(session, played) }) : null;
   // Mutually exclusive phase per period: opponent press vs compact low block.
   // Existing saves never acquire the new low-block model on restore.
@@ -2929,11 +2930,16 @@ export function advanceMatchClock(session) {
     ...buildUpPhase, transition, xgDeltaAgainst: transition.xgDeltaAgainst
   } : setPiecePhase || duelPhase || buildUpPhase || compactPhase || pressingPhase || controlPhase ||
     authoredSequencePhase || opponentRunPhase;
-  const episodeShot=episode?.finish?.evidence.duelShot||null;
+  // The authoritative event and the diagnostic league sample are mutually
+  // exclusive. Only the authoritative event owns shots, xG and RNG.
+  const localFinishes=episode?.policyVersion===10?episode.shots:
+    episode?.finish?.evidence.duelShot?[episode.finish]:[];
+  const localXg=side=>localFinishes.reduce((sum,f)=>sum+(f.evidence.duelShot.side===side?f.evidence.duelShot.quality:0),0);
+  const localPilot=!episode&&buildUpPhase?resolveLeagueLocalPilot(session,buildUpPhase):null;
   const phase=episode?{...selectedPhase,
-    xgDeltaFor:(selectedPhase.xgDeltaFor||0)+(episodeShot?.side==="for"?episodeShot.quality:0),
-    xgDeltaAgainst:(selectedPhase.xgDeltaAgainst||0)+(episodeShot?.side==="against"?episodeShot.quality:0),
-    evidence:{...selectedPhase.evidence,localBallEpisode:episode}}:selectedPhase;
+    xgDeltaFor:(selectedPhase.xgDeltaFor||0)+localXg("for"),
+    xgDeltaAgainst:(selectedPhase.xgDeltaAgainst||0)+localXg("against"),
+    evidence:{...selectedPhase.evidence,localBallEpisode:episode}}:localPilot?{...selectedPhase,evidence:{...selectedPhase.evidence,leagueLocalPilot:localPilot}}:selectedPhase;
   const rate = currentExpectedGoalRate(session);
   const share = finePeriod?.durationShare ?? 1 / totalSegments;
   const staticEdge = periodPlanMatchupEdge(session);
@@ -2959,8 +2965,8 @@ export function advanceMatchClock(session) {
   const penaltyShot=phase?.situation==="penalty_kick"?phase.evidence.penaltyShot:null;
   const duelShot=phase?.situation==="finishing_duel"?phase.evidence.duelShot:null;
   const dedicatedShot=penaltyShot||duelShot;
-  const dedicatedFor=(dedicatedShot?.side==="for"?dedicatedShot.quality:0)+(episodeShot?.side==="for"?episodeShot.quality:0);
-  const dedicatedAgainst=(dedicatedShot?.side==="against"?dedicatedShot.quality:0)+(episodeShot?.side==="against"?episodeShot.quality:0);
+  const dedicatedFor=(dedicatedShot?.side==="for"?dedicatedShot.quality:0)+localXg("for");
+  const dedicatedAgainst=(dedicatedShot?.side==="against"?dedicatedShot.quality:0)+localXg("against");
   const fineOpenFor=fineClock?Math.max(0,fineBudget.expectedGoals.for+
     (specialist?(phase?.xgDeltaFor||0)-dedicatedFor:0)):null;
   const fineOpenAgainst=fineClock?Math.max(0,fineBudget.expectedGoals.against+
@@ -3006,13 +3012,17 @@ export function advanceMatchClock(session) {
   const eventRange=episode?{from:range.to,to:range.to}:range;
   const backgroundRange=episode?{from:range.from,to:range.to-1}:range;
   const duelChance=createDuelChance(tacticalPhase,eventRange);
-  const episodeChance=episodeShot?createDuelChance(episode.finish,eventRange):null;
+  const episodeChances=localFinishes.map((f,i)=>{
+    const chance=createDuelChance(f,eventRange);
+    return episode?.policyVersion===10?{...chance,localShotOrdinal:i+1,
+      localShotSeconds:f.evidence.geometry.releaseSeconds,localResolvedSeconds:f.resolvedSeconds}:chance;
+  });
   const generatedChances = [
     ...(fineClock?buildFineClockChances(fineOpenFor,backgroundRange,"for"):buildChances(round2(segmentXgFor-dedicatedFor), { ...range, side: "for" })),
     ...(fineClock?buildFineClockChances(fineOpenAgainst,backgroundRange,"against"):buildChances(round2(segmentXgAgainst-dedicatedAgainst), { ...range, side: "against" })),
     ...(penaltyChance?[penaltyChance]:[]),
     ...(duelChance?[duelChance]:[]),
-    ...(episodeChance?[episodeChance]:[])
+    ...episodeChances
   ].sort((a, b) => a.minute - b.minute || (episode&&a.duelShot&&b.duelShot?0:(a.side === "for" ? -1 : 1)));
   const chances = tacticalPhase?.situation === "compact_block_vs_attack"
     ? annotateCompactBlockChances(generatedChances, tacticalPhase)
@@ -3088,6 +3098,7 @@ export function advanceMatchClock(session) {
       detail: chance.detail,
       ...(chance.penaltyShot?{penaltyShot:true,penaltyTakerId:chance.penaltyTakerId}:{}),
       ...(chance.duelShot?{duelShot:true,duelShooterId:chance.duelShooterId}:{}),
+      ...(chance.localShotOrdinal?{localShotOrdinal:chance.localShotOrdinal,localShotSeconds:chance.localShotSeconds,localResolvedSeconds:chance.localResolvedSeconds}:{}),
       // Tied to THIS actual simulated chance; never a second scoring event.
       ...(chance.tacticalMoment ? { tacticalMoment: chance.tacticalMoment } : {}),
       scorer: credit?.scorer?.name || null,
