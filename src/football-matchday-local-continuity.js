@@ -5,6 +5,12 @@ import {validateFatigueSummary} from "./football-matchday-local-fatigue.js";
 const finite=Number.isFinite;
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
 const clone=x=>JSON.parse(JSON.stringify(x));
+// V36: a long diagnostic chain may preserve the same absolute clock,
+ // deterministic shot sequence and load journal past the local pilot caps.
+export function continuityLimits(config){
+ return config?.fullMatchPolicy==="audited_half_prefix_v1"?
+  {steps:4096,shots:128,actions:20480}:{steps:120,shots:4,actions:360};
+}
 export function continuityKey(config,xi,initial,end,context){
  if(config?.continuationPolicy!=="resumable_live_play_v1"||
    config.organizationPolicy!=="complementary_targets_v1"||
@@ -20,9 +26,10 @@ export function sealCheckpoint(key,data){
 export function readCheckpoint(key,checkpoint,config,initial,end){
  if(!checkpoint||checkpoint.version!==1||checkpoint.key!==key)return null;
  const {version,key:ignored,checksum,...c}=checkpoint;
- if(hash(JSON.stringify(c))!==checksum||!Number.isInteger(c.steps)||c.steps<1||c.steps>=120||
-   !Array.isArray(c.actions)||!c.actions.length||c.actions.length>360||
-   !Array.isArray(c.shots)||c.shots.length>4||!Array.isArray(c.transitions)||
+ const limits=continuityLimits(config);
+ if(hash(JSON.stringify(c))!==checksum||!Number.isInteger(c.steps)||c.steps<1||c.steps>=limits.steps||
+   !Array.isArray(c.actions)||!c.actions.length||c.actions.length>limits.actions||
+   !Array.isArray(c.shots)||c.shots.length>limits.shots||!Array.isArray(c.transitions)||
    !["for","against"].includes(c.state?.control)||c.lastControlledSide!==c.state.control||
    !finite(c.state.seconds)||c.state.seconds<=initial.seconds||c.state.seconds>=end||
    !Array.isArray(c.positions)||c.positions.length!==config.players.length||

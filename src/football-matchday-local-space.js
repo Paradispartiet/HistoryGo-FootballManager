@@ -4,7 +4,7 @@ import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-f
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
 import {validContestContinuation,resolveContestedAccess} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
-import {continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
+import {continuityLimits,continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
 import {validTransitionPolicy,chooseLossResponse} from "./football-matchday-local-transition.js";
 import {validLocalDuel,resolveLocalDefensiveDuel} from "./football-matchday-local-duel.js";
@@ -243,10 +243,12 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.goalLinePolicy!==undefined&&!validGoalLinePolicy(config))||
     (config.foulPolicy!==undefined&&!validFoulPolicy(config))||
     (config.penaltyPolicy!==undefined&&!validPenaltyPolicy(config))||
-    (config.fatiguePolicy!==undefined&&!validFatiguePolicy(config)))return null;
+    (config.fatiguePolicy!==undefined&&!validFatiguePolicy(config))||
+    (config.fullMatchPolicy!==undefined&&(config.fullMatchPolicy!=="audited_half_prefix_v1"||!validFatiguePolicy(config))))return null;
   const resumable=config.continuationPolicy==="resumable_live_play_v1";
   const key=resumable?continuityKey(config,xi,initial,end,context):null;
   if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
+  const limits=continuityLimits(config);
   const budget=resumable?(context.actionBudget??12):12;
   if(!Number.isInteger(budget)||budget<1||budget>120)return null;
   const saved=context.checkpoint?readCheckpoint(key,context.checkpoint,config,initial,end):null;
@@ -285,7 +287,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   }
   function processShot(shot){
       const ordinal=shots.length+1;
-      if(ordinal>4){stop="local_shot_limit";return false;}
+      if(ordinal>limits.shots){stop="local_shot_limit";return false;}
       const resolved=resolveLocalShot(space,config,shot,{...context,
         ...(multi?{rng:()=>resumable?continuousShotRoll(key,ordinal):(context.rng??Math.random)(ordinal)}:{})});
       if(!resolved){stop="invalid_shot";return false;}
@@ -341,7 +343,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       // Earlier versions retain their single-shot contract.
       return true;
   }
-  for(let i=0;i<budget&&(!resumable||steps<120);i++){
+  for(let i=0;i<budget&&(!resumable||steps<limits.steps);i++){
     steps++;
     if(state.seconds>=end){stop="episode_end";break;}
     // V7: shot selection precedes the pass fallback. Only a supported
@@ -365,7 +367,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         pushAction({kind:"defensive_duel",before:duelBefore,after:{...state},result,geometry},space);
         if(duel.foul){
           if(duel.foul.kind==="penalty_awarded"){
-            const penalty=shots.length<4?prepareLocalPenalty(config,xi,space,state,duel.foul,end):null;
+            const penalty=shots.length<limits.shots?prepareLocalPenalty(config,xi,space,state,duel.foul,end):null;
             if(!penalty){stop="penalty_awarded";break;}
             const dead={...state};state=penalty.terminal;space=penalty.space;
             pushAction({kind:"penalty_setup",before:dead,after:{...state},result:"penalty_ready",geometry:penalty.geometry},space);
@@ -442,20 +444,21 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     space=next;
   }
   let checkpoint=null;
-  if(resumable&&stop==="action_limit"&&steps<120&&state.seconds<end&&["for","against"].includes(state.control)){
+  if(resumable&&stop==="action_limit"&&steps<limits.steps&&state.seconds<end&&["for","against"].includes(state.control)){
     const positions=config.players.map(p=>({id:p.id,...space.pos(p.id,state.seconds)}));
     checkpoint=sealCheckpoint(key,{steps,state,positions,lastControlledSide,loss,actions,shots,finish,transitions,...(fatigue?{fatigue}:{})});
     stop="checkpoint";
-  }else if(resumable&&stop==="action_limit"&&steps>=120)stop="continuity_step_limit";
+  }else if(resumable&&stop==="action_limit"&&steps>=limits.steps)stop="continuity_step_limit";
   return {actions,terminal:state,stop,...(finish?{finish}:{}) ,...(multi?{shots}:{}),...(validTransitionPolicy(config)?{transitions}:{}),
-    ...(fatigue?{fatigue}:{}),...(resumable?{continuity:{steps,coveredSeconds:state.seconds-initial.seconds,checkpoint}}:{})};
+    ...(fatigue?{fatigue}:{}),...(config.fullMatchPolicy?{terminalPositions:loadPositions}:{}),...(resumable?{continuity:{steps,coveredSeconds:state.seconds-initial.seconds,checkpoint}}:{})};
 }
 // Consume only verified controlled-play checkpoints. A goal, miss or
 // unresolved ball is not a new kickoff.
 export function resolveContinuousPlay(config,xi,initial,end,context={}){
  if(config?.continuationPolicy!=="resumable_live_play_v1")return null;
  let result=resolveReactiveExchange(config,xi,initial,end,context);
- for(let i=0;i<120&&result?.continuity?.checkpoint;i++){
+ const limit=continuityLimits(config).steps;
+ for(let i=0;i<limit&&result?.continuity?.checkpoint;i++){
    result=resolveReactiveExchange(config,xi,initial,end,{...context,checkpoint:result.continuity.checkpoint});
  }
  return result;

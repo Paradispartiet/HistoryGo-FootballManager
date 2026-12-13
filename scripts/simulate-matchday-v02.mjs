@@ -1932,6 +1932,44 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const match35=advanceMatchClockBlock(start35);
       assert.equal(get(match35.timeline[3]).policyVersion,22);
       assert.ok(validateFineClockSave({...match35,liveMinute:20}));
+      // V36: preserve the same absolute time, load and shot ordinals;
+      // a short prefix may never masquerade as a complete match.
+      const cfg36={...cfg35,fullMatchPolicy:"audited_half_prefix_v1"};
+      const {continuityLimits}=await import("../src/football-matchday-local-continuity.js");
+      const {auditFirstHalf,summarizeFirstHalf}=await import("../src/football-matchday-full-match-audit.js");
+      assert.equal(continuityLimits(cfg35).steps,120);
+      assert.equal(continuityLimits(cfg36).steps,4096);
+      const prefix36=resolveContinuousPlay(cfg36,xi,init29,90,{...seed29,actionBudget:120});
+      assert.ok(prefix36?.terminalPositions);
+      assert.deepEqual(resolveContinuousPlay(cfg36,xi,init29,90,{...seed29,actionBudget:1}),prefix36);
+      assert.equal(auditFirstHalf(cfg36,xi,{...init29,seconds:0},seed29),null);
+      // 22 explicit players, legal authored kickoff positions, nominal
+      // capacities. Audit actual prefix and stop reason; no forced coverage.
+      const ownExtra=[1,2,3,6,7,8,9,10].map((n,i)=>({
+        ...cfg36.players[0],id:"bh"+n,attackDuty:"hold",defendDuty:"screen",
+        x:[6,14,46,54][i%4],y:i<4?14:26,
+        restartPosition:{x:[6,14,46,54][i%4],y:i<4?14:26}
+      }));
+      const otherExtra=Array.from({length:8},(_,i)=>({
+        ...cfg36.players[4],id:"d"+(i+4),attackDuty:"hold",defendDuty:"screen",
+        challengeIntent:undefined,x:[6,14,46,62][i%4],y:i<4?78:90,
+        restartPosition:{x:[6,14,46,62][i%4],y:i<4?78:90}
+      }));
+      const fullCfg36={...cfg36,players:[...cfg36.players.map(p=>({
+        ...p,...(p.id==="bh5"?{x:34,y:52.5}:p.id==="bh4"?{x:34,y:47.5}:p.restartPosition)
+      })),...ownExtra,...otherExtra]};
+      const fullXi36=fullCfg36.players.filter(p=>p.side==="for").map(p=>({playerId:p.id,matchFitKnown:true,matchScore:70}));
+      const fullInit36={control:"for",playerId:"bh5",seconds:0};
+      const audit36=auditFirstHalf(fullCfg36,fullXi36,fullInit36,{...ctx,continuitySeed:"v36-22-player"});
+      assert.ok(audit36);
+      assert.equal(audit36.fullMatchComplete,false);
+      assert.equal(audit36.coveredSeconds+audit36.unmodeledSeconds,5400);
+      assert.ok(audit36.coveredSeconds<=2700);
+      assert.equal(audit36.result.terminalPositions.length,22);
+      assert.equal(audit36.shotCount,audit36.result.shots.length);
+      const forged36={...audit36.result,terminal:{...audit36.result.terminal,seconds:2700}};
+      if(audit36.coveredSeconds<2700)assert.equal(summarizeFirstHalf(fullCfg36,fullInit36,forged36),null);
+      console.log("V36 22-player prefix:",audit36.coveredSeconds,"seconds,",audit36.result.actions.length,"actions,",audit36.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
