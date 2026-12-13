@@ -4668,7 +4668,7 @@ function saveChoiceRegister(register) {
 function tryAutomaticMatchdayChoice() {
   if (!isLeagueModeActive() || document.querySelector('[data-tab-section="kamp"]')?.hidden !== false) return;
   const session=state.matchday?.session, index=getSessionEventIndex(session);
-  if (!session || index===null || !session.timeline?.length ||
+  if (!session || session.pendingMatchInjury || index===null || !session.timeline?.length ||
       !Number.isFinite(session.liveMinute) || session.liveMinute<currentPeriodEndMinute(session)) return;
   // A plan-capable pause must remain visible until the manager advances it.
   // Reuse the saved event with one Continue click, without re-answering it.
@@ -4718,6 +4718,7 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   // before accepting the manager's next decision, even in automatic mode.
   if (resolveVisibleLateMatchInjury()) {renderApp();return;}
   let session = state.matchday.session;
+  if(session?.pendingMatchInjury)return;
   const eventIndex = getSessionEventIndex(session);
 
   if (session === null || eventIndex === null) {
@@ -11666,7 +11667,7 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
     appendMatchdaySubheading(injuries,"Skade under kamp");
     for(const event of session.injuryWithdrawals) appendMatchdayMeta(injuries,
       `${event.minute}′ ${event.name || event.playerId} må ut. Anslått fravær: ${event.injury.weeksOut} uker.`);
-    appendMatchdayMeta(injuries,`Ingen tilgjengelig innbytter. Laget spiller videre med ${session.lineupSnapshot.length} spillere.`);
+    if(session.injuryWithdrawals.some(event=>!event.replacementId)) appendMatchdayMeta(injuries,`Laget spiller videre med ${session.lineupSnapshot.length} spillere.`);
     card.append(injuries);
   }
   appendLiveLoadAdvice(card, session);
@@ -11886,7 +11887,7 @@ function resolveVisibleLateMatchInjury() {
   if (next.matchClockVersion===2 && !validateFineClockSave(next)) return false;
   state.matchday.session=next;
   saveMatchdayState();
-  return (next.injuryWithdrawals?.length||0)>(session.injuryWithdrawals?.length||0);
+  return Boolean(next.pendingMatchInjury) || (next.injuryWithdrawals?.length||0)>(session.injuryWithdrawals?.length||0);
 }
 
 function startMatchLive() {
@@ -12756,6 +12757,25 @@ function appendLiveLoadAdvice(card, session) {
 }
 
 function appendMatchSubstitutions(card, session) {
+  if(session.pendingMatchInjury){
+    const pending=session.pendingMatchInjury;
+    const panel=document.createElement("aside");
+    panel.className="matchday-decision-entry";
+    panel.dataset.forcedInjurySubstitution="true";
+    appendMatchdaySubheading(panel,"Påkrevd skadeinnbytte");
+    appendMatchdayMeta(panel,`${pending.minute}′ ${pending.name || pending.playerId} er skadet. Anslått fravær: ${pending.injury.weeksOut} uker. Velg erstatter før kampen fortsetter.`);
+    const ranked=rankSubstitutionsForSlot({session,outPlayerId:pending.playerId,minute:pending.minute,gameState:visibleMatchGameState(session).state});
+    for(const entry of ranked){
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="match-subs-player";
+      button.textContent=`${entry.inName} inn · passform ${entry.matchScoreAfter}`;
+      button.addEventListener("click",()=>makeSubstitution(pending.playerId,entry.inPlayerId));
+      panel.append(button);
+    }
+    card.append(panel);
+    return;
+  }
   const { bench, onPitch, remaining } = availableSubstitutions(session);
   if (!Array.isArray(onPitch) || onPitch.length === 0) return;
 
@@ -12904,7 +12924,8 @@ function makeSubstitution(outPlayerId, inPlayerId, {savedKey=null,matchId=null,p
   const available=availableSubstitutions(session);
   if(available.remaining<=0||!available.onPitch.some(p=>p.playerId===outPlayerId)||
     !available.bench.some(p=>p.playerId===inPlayerId))return;
-  const context=substitutionPreferenceContext(session,outPlayerId);
+  if(session.pendingMatchInjury && (savedKey || session.pendingMatchInjury.playerId!==outPlayerId))return;
+  const context=session.pendingMatchInjury?null:substitutionPreferenceContext(session,outPlayerId);
   if(savedKey){
     if(!context)return;
     const action=choiceDecision(currentChoiceRegister(),context.event,context.standing);
@@ -12930,7 +12951,7 @@ function makeSubstitution(outPlayerId, inPlayerId, {savedKey=null,matchId=null,p
 
 // Utfør planbyttet på den aktive kampsesjonen.
 function applyManagerPlanChoice(session,planId) {
-  if (!session || session.phase === "resolved") return session;
+  if (!session || session.pendingMatchInjury || session.phase === "resolved") return session;
   const plan = (Array.isArray(state.tactics) ? state.tactics : []).find((item) => item.id === planId);
   if (!plan) return session;
   // Compare exactly the same XI and roles under the old and proposed tactic.
