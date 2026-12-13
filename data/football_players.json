@@ -159,6 +159,12 @@
           "relation": "played_for",
           "status": "elite_career",
           "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -2260,6 +2266,12 @@
           "source": "belagt"
         },
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "rosenborg",
           "relation": "played_for",
           "status": "club_icon",
@@ -2400,6 +2412,12 @@
       },
       "eraSource": "utledet",
       "clubAffiliations": [
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "rosenborg",
           "relation": "played_for",
@@ -4060,6 +4078,12 @@
           "clubId": "lyn",
           "relation": "academy",
           "status": "academy_export",
+          "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -8466,6 +8490,12 @@
           "source": "belagt"
         },
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "rosenborg",
           "relation": "played_for",
           "status": "club_profile",
@@ -11013,6 +11043,12 @@
           "source": "belagt"
         },
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "odd",
           "relation": "played_for",
           "status": "elite_career",
@@ -13212,6 +13248,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "skeid",
           "relation": "played_for",
           "status": "elite_career",
@@ -15071,6 +15113,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "valerenga",
           "relation": "played_for",
           "status": "squad_profile",
@@ -15220,6 +15268,12 @@
       },
       "eraSource": "utledet",
       "clubAffiliations": [
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "valerenga",
           "relation": "played_for",
@@ -15508,6 +15562,12 @@
       },
       "eraSource": "utledet",
       "clubAffiliations": [
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "valerenga",
           "relation": "played_for",
@@ -16944,6 +17004,12 @@
           "clubId": "honefoss",
           "relation": "played_for",
           "status": "elite_career",
+          "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         },
         {
@@ -51578,6 +51644,12 @@
           "relation": "played_for",
           "status": "club_profile",
           "source": "utledet"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -71085,6 +71157,12 @@
       "eraSource": "belagt",
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "stromsgodset",
           "relation": "academy",
           "status": "academy_export",
@@ -79750,6 +79828,12 @@
       "eraSource": "belagt",
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "start",
           "relation": "played_for",
           "status": "club_icon",
@@ -87367,6 +87451,12 @@
       "eraSource": "belagt",
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "odd",
           "relation": "played_for",
           "status": "club_profile",
@@ -89375,6 +89465,12 @@
           "relation": "played_for",
           "status": "elite_career",
           "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -91114,6 +91210,12 @@
           "relation": "played_for",
           "status": "club_profile",
           "source": "utledet"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -111931,6 +112033,12 @@
           "relation": "played_for",
           "status": "elite_career",
           "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -120167,6 +120275,12 @@
           "relation": "played_for",
           "status": "club_profile",
           "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -126420,6 +126534,12 @@
       },
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "sogndal",
           "relation": "played_for",
           "status": "elite_career",
@@ -131248,6 +131368,12 @@
           "relation": "played_for",
           "status": "club_profile",
           "source": "utledet"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -158322,6 +158448,12 @@
           "clubId": "honefoss",
           "relation": "played_for",
           "status": "elite_career",
+          "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         }
       ]
