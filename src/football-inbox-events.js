@@ -26,6 +26,7 @@ import { normalizeMotivationHistory, observeMotivationHistory, getPlayerMotivati
 import { normalizeRelationHistory, observeRelationHistory, normalizeRelationContext, getRelationContext } from "./football-player-relations.js";
 import { getGroupDynamics, groupReport } from "./football-group-dynamics.js";
 import { getLeadershipContext, leadershipReport } from "./football-leadership-context.js";
+import { normalizeCompetitionHistory, observeCompetitionHistory, getPositionCompetition, competitionReport } from "./football-position-competition.js";
 
 const VERSION = "historygo-football-manager.inbox.v1";
 
@@ -225,6 +226,7 @@ export function createInboxState() {
     playerPromises: [],
     motivationHistory: [],
     relationHistory: [],
+    competitionHistory: [],
     recruitmentMail: null,
     tacticalMail: null,
     deliveryEconomy: {},
@@ -455,6 +457,7 @@ export function normalizeInboxState(state) {
     playerPromises: normalizePlayerPromises(src.playerPromises),
     motivationHistory: normalizeMotivationHistory(src.motivationHistory),
     relationHistory: normalizeRelationHistory(src.relationHistory),
+    competitionHistory: normalizeCompetitionHistory(src.competitionHistory),
     recruitmentMail: normalizeRecruitmentMail(src.recruitmentMail),
     tacticalMail: normalizeTacticalMail(src.tacticalMail),
     deliveryEconomy: normalizeDeliveryEconomy(src.deliveryEconomy),
@@ -1822,6 +1825,7 @@ export function integrateInboxThreads(inboxState, context) {
   const promiseUpdate=advancePlayerPromises(state.playerPromises, state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
   const motivationHistory=observeMotivationHistory(state.motivationHistory,state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
   const relationHistory=observeRelationHistory(state.relationHistory,state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
+  const competitionHistory=observeCompetitionHistory(state.competitionHistory,state.selectionMailMatchIds.includes(context?.matchdayResult?.matchId)?null:context?.matchdayResult,promiseDate);
   const stamp = (candidate) => ({ ...candidate, deliveredSeason: Number.isSafeInteger(context?.season) && context.season > 0 ? context.season : null, deliveredWeek, deliveredDay, createdAtLabel: deliveredWeek && deliveredDay ? `Uke ${deliveredWeek}, dag ${deliveredDay}` : candidate.createdAtLabel });
   for (const candidate of candidates) {
     const baseId = candidate.id;
@@ -1864,7 +1868,8 @@ export function integrateInboxThreads(inboxState, context) {
     const choices=canPromise?[...stamped.choices,normalizeChoice({id:"promise_minutes_30",label:"Lov minst 30 minutter totalt i de neste tre tilgjengelige kampene",resultText:["Spilletidsløfte registrert. Skadefravær teller ikke."]})]:stamped.choices;
     const motivation=getPlayerMotivation(motivationHistory,stamped.playerId,date,getSimulatedPersonality(stamped.playerId)?.traits,score);
     const relationContext=stamped.eventKind==="role_changed"?getRelationContext(relationHistory,stamped.playerId,date):null;
-    return {...stamped,choices,trustBand:band,motivationBand:motivation?.band || null,relationContext};
+    const competition=stamped.eventKind==="unused_regular"?competitionReport(getPositionCompetition(competitionHistory,stamped.playerId,date)):[];
+    return {...stamped,choices,trustBand:band,motivationBand:motivation?.band || null,relationContext,body:[...stamped.body,...competition],sourceSignals:uniqueStrings([...stamped.sourceSignals,...(competition.length?["observed-role-competition"]:[])])};
   }));
   for(const p of promiseUpdate.settled){
     const id="inbox:promise:"+p.id;
@@ -1900,6 +1905,7 @@ export function integrateInboxThreads(inboxState, context) {
     playerPromises: promiseUpdate.promises,
     motivationHistory,
     relationHistory,
+    competitionHistory,
     recruitmentMail: recruitmentMail.snapshot,
     tacticalMail: (boardMail.length || publicMail.length) && tacticalMail.fresh.length ? { ...tacticalMail.snapshot, lastMailRound: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.lastMailRound : 0, sentKinds: state.tacticalMail?.key === tacticalMail.snapshot.key ? state.tacticalMail.sentKinds : [] } : tacticalMail.snapshot,
     signalEpisodes,
