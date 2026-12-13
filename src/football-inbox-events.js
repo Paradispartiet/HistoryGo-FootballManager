@@ -28,6 +28,7 @@ import { getGroupDynamics, groupReport } from "./football-group-dynamics.js";
 import { getLeadershipContext, leadershipReport } from "./football-leadership-context.js";
 import { normalizeCompetitionHistory, observeCompetitionHistory, getPositionCompetition, competitionReport } from "./football-position-competition.js";
 import { normalizeIntegration, observeIntegration, integrationReport, integrationLines } from "./football-player-integration.js";
+import { summarizeCollectiveMotivation, collectiveReport } from "./football-collective-motivation.js";
 
 const VERSION = "historygo-football-manager.inbox.v1";
 
@@ -1857,7 +1858,8 @@ export function integrateInboxThreads(inboxState, context) {
       const group=report.type==="squad"&&report.id.startsWith("inbox:squad:mood:")?getGroupDynamics(relationHistory,promiseDate):null;
       const leadership=group?leadershipReport(getLeadershipContext(relationHistory,promiseDate,context?.captainId)):[];
       const onboarding=report.type==="squad"&&report.id.startsWith("inbox:squad:mood:")?integration:[];
-      fresh.push(group||onboarding.length?{...report,body:[...report.body,...groupReport(group),...leadership,...onboarding],sourceSignals:uniqueStrings([...report.sourceSignals,...(group?["observed-lineup-continuity"]:[]),...(leadership.length?["observed-leadership-context"]:[]),...(onboarding.length?["observed-squad-integration"]:[])])}:report);
+      const collective=report.type==="squad"&&report.id.startsWith("inbox:squad:mood:")&&playerIntegration?.key===context?.recruitment?.key?collectiveReport(summarizeCollectiveMotivation(context?.recruitment?.squad,motivationHistory,state.threads,promiseUpdate.promises,promiseDate)):[];
+      fresh.push(group||onboarding.length||collective.length?{...report,body:[...report.body,...groupReport(group),...leadership,...onboarding,...collective],sourceSignals:uniqueStrings([...report.sourceSignals,...(group?["observed-lineup-continuity"]:[]),...(leadership.length?["observed-leadership-context"]:[]),...(onboarding.length?["observed-squad-integration"]:[]),...(collective.length?["simulated-collective-motivation"]:[])])}:report);
     }
   }
 
