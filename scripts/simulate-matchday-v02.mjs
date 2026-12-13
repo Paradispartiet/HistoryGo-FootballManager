@@ -1727,6 +1727,25 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.equal(get(match28.timeline[3]).continuity.checkpoint,null);
       assert.ok(validateFineClockSave({...match28,liveMinute:20}));
     }
+    // V29: verify the kickoff itself before activating the full match adapter.
+    {
+      const cfg29={"basis":"authored_local_initial_state","evidence":"supported","twoSided":true,"width":68,"length":105,"contactRadius":1,"receiveRadius":0.75,"looseBallPolicy":"bounded_ground_roll_v1","shotPolicy":"ground_shot_v1","keeperPolicy":"reactive_ground_keeper_v1","shotLedgerPolicy":"ordered_local_shots_v1","organizationPolicy":"complementary_targets_v1","carryPolicy":"controlled_ground_carry_v1","duelPolicy":"pressure_and_ball_access_v1","transitionPolicy":"loss_reaction_v1","transition":{"windowSeconds":3,"pressSeconds":1.2,"supportSeconds":2,"fallDepth":8},"organization":{"spacing":4,"supportDepth":6,"coverDepth":5,"shiftLimit":8},"capacityPolicy":"individual_task_capacity_v1","continuationPolicy":"resumable_live_play_v1","restartPolicy":"goal_kickoff_v1","kickoff":{"setupSeconds":3,"passSpeed":12,"for":{"kickerId":"bh5","receiverId":"bh4"},"against":{"kickerId":"d2","receiverId":"d3"}},"model":{"ownSpeed":3,"defenderSpeed":2,"reactionSeconds":0.1,"ballSpeed":12,"controlBallSpeed":5,"contestRadius":1.5,"residualBallSpeed":3,"rollSeconds":1,"contestSeconds":0.12,"shotSpeed":24,"shotRange":22,"keeperReach":0.7,"keeperReactionSeconds":1,"keeperMoveSpeed":9,"keeperCatchSpeed":28,"carrySpeed":3,"carryDistance":5,"tackleRadius":0.45,"shieldSpeed":2,"shieldSeconds":0.5},"players":[{"id":"bh5","side":"for","attackDuty":"hold","defendDuty":"press","x":34,"y":90,"restartPosition":{"x":20,"y":40},"capacity":{"basis":"nominal_task_capacity","evidence":"supported","speedCap":4,"acceleration":4,"reactionSeconds":0.15,"readiness":1}},{"id":"bh4","side":"for","attackDuty":"hold","defendDuty":"screen","x":24,"y":86,"restartPosition":{"x":34,"y":40},"kickoffReceivePosition":{"x":34,"y":47.5},"capacity":{"basis":"nominal_task_capacity","evidence":"supported","speedCap":4,"acceleration":4,"reactionSeconds":0.15,"readiness":1}},{"id":"bh0","side":"for","attackDuty":"hold","defendDuty":"screen","isKeeper":true,"x":34,"y":2,"restartPosition":{"x":34,"y":2},"capacity":{"basis":"nominal_task_capacity","evidence":"supported","speedCap":4,"acceleration":4,"reactionSeconds":0.15,"readiness":1}},{"id":"d1","side":"against","attackDuty":"hold","defendDuty":"screen","isKeeper":true,"x":34,"y":103,"restartPosition":{"x":34,"y":103},"capacity":{"basis":"nominal_task_capacity","evidence":"supported","speedCap":4,"acceleration":4,"reactionSeconds":0.15,"readiness":1}},{"id":"d2","side":"against","attackDuty":"hold","defendDuty":"screen","x":52,"y":97,"restartPosition":{"x":48,"y":65},"capacity":{"basis":"nominal_task_capacity","evidence":"supported","speedCap":4,"acceleration":4,"reactionSeconds":0.15,"readiness":1}},{"id":"d3","side":"against","attackDuty":"hold","defendDuty":"screen","x":60,"y":95,"restartPosition":{"x":34,"y":65},"kickoffReceivePosition":{"x":34,"y":57.5},"capacity":{"basis":"nominal_task_capacity","evidence":"supported","speedCap":4,"acceleration":4,"reactionSeconds":0.15,"readiness":1}}]};
+      const {validGoalRestart,resolveGoalKickoff}=await import("../src/football-matchday-local-restart.js");
+      assert.ok(validGoalRestart(cfg29));
+      const shot29={status:"goal",side:"for",resolvedSeconds:5};
+      const dead29={control:"unknown",playerId:null,seconds:5};
+      const snapshot29={pos:id=>cfg29.players.find(p=>p.id===id)};
+      const kick29=resolveGoalKickoff(cfg29,snapshot29,dead29,shot29,90);
+      assert.equal(kick29.terminal.control,"against");
+      assert.equal(kick29.terminal.playerId,"d3");
+      assert.equal(kick29.geometry.randomDraws,0);
+      assert.ok(kick29.geometry.assignments.every(p=>p.readySeconds<=kick29.geometry.releaseSeconds));
+      assert.ok(kick29.geometry.clearance.every(p=>p.margin>0));
+      assert.equal(resolveGoalKickoff(cfg29,snapshot29,dead29,{...shot29,status:"missed"},90),null);
+      assert.equal(resolveGoalKickoff(cfg29,snapshot29,dead29,shot29,6),null);
+      const invalid29={...cfg29,players:cfg29.players.map(p=>p.id==="bh0"?{...p,restartPosition:{x:34,y:50}}:p)};
+      assert.equal(validGoalRestart(invalid29),false);
+    }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;
