@@ -2011,6 +2011,17 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.notEqual(audit37.blocker,"invalid_reactive_state");
       assert.ok(audit37.result.actions.some(a=>a.geometry?.basis==="simulated_stationary_ball_protection"));
       assert.ok(audit37.result.actions.some(a=>a.movement?.organization?.relocated?.length));
+      // V40: an actual contested touch moves the ball but does not award
+      // possession. The subsequent race uses the attained positions.
+      const poke40=audit37.result.actions.find(a=>a.contestPoke);
+      assert.ok(poke40);
+      assert.equal(poke40.contestPoke.randomDraws,0);
+      assert.ok(poke40.contestPoke.endSeconds>poke40.priorContest.seconds);
+      assert.ok(poke40.after.seconds>=poke40.contestPoke.endSeconds);
+      assert.ok(poke40.contestPoke.clearance.every(p=>p.margin>0));
+      assert.ok(Math.abs(Math.hypot(poke40.contestPoke.target.x-poke40.contestPoke.origin.x,
+        poke40.contestPoke.target.y-poke40.contestPoke.origin.y)-1.5)<1e-8);
+      console.log("V40 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
