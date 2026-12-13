@@ -31,6 +31,7 @@ import {
   simulateMatchday,
   applyConfirmedMatchInjuryWithdrawal,
   resolveLateMatchOverload,
+  applyMatchdaySubstitution,
   createMatchReport,
   OPPONENT_PROFILES,
   pickOpponentProfile,
@@ -1396,7 +1397,26 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   const hidden={...pause,liveMinute:0};
   check("no hidden future injury before pause",resolveLateMatchOverload(hidden,{conditions,rng:()=>0})===hidden);
   const bench={...pause,benchSnapshot:[{playerId:"bench-1"}]};
-  check("available replacement defers to future forced-substitution implementation",resolveLateMatchOverload(bench,{conditions,rng:()=>0})===bench);
+  check("bench without valid slot fit does not trigger unresolvable injury",!resolveLateMatchOverload(bench,{conditions,rng:()=>0}).pendingMatchInjury);
+  const replacement={...pause,benchSnapshot:[{playerId:"bench-1",name:"Reserve",fitBySlot:{"late-slot-1":{matchScore:65}}}]};
+  const forced=resolveLateMatchOverload(replacement,{conditions,rng:()=>0});
+  check("injury with valid replacement requires manager action",forced.pendingMatchInjury?.playerId==="late-1");
+  check("clock stops until mandatory replacement",advanceMatchClock(forced)===forced);
+  check("finalization refuses unresolved injury",finalizeMatchdaySession(forced)===null);
+  check("forced injury survives reload",JSON.parse(JSON.stringify(forced)).pendingMatchInjury?.minute===pause.liveMinute);
+  check("reload cannot reroll pending injury",resolveLateMatchOverload(JSON.parse(JSON.stringify(forced)),{conditions,rng:()=>0.99}).pendingMatchInjury?.playerId==="late-1");
+  check("unrelated substitution cannot bypass injury",applyMatchdaySubstitution(forced,{outPlayerId:"late-2",inPlayerId:"bench-1",minute:pause.liveMinute})===forced);
+  check("wrong minute cannot bypass injury",applyMatchdaySubstitution(forced,{outPlayerId:"late-1",inPlayerId:"bench-1",minute:pause.liveMinute-1})===forced);
+  const replaced=applyMatchdaySubstitution(forced,{outPlayerId:"late-1",inPlayerId:"bench-1",minute:pause.liveMinute,gameState:"level"});
+  check("mandatory replacement clears pending injury",replaced.pendingMatchInjury===null);
+  check("replacement restores eleven active players",replaced.lineupSnapshot.length===11&&!replaced.lineupSnapshot.some(p=>p.playerId==="late-1"));
+  check("injury replacement consumes one normal substitution",replaced.substitutions.length===1);
+  check("replacement does not apply undertall penalty",replaced.strengthSnapshot.finalStrength===pause.strengthSnapshot.finalStrength);
+  check("injury ledger retains replacement and duration",replaced.injuryWithdrawals?.[0]?.replacementId==="bench-1"&&replaced.injuryWithdrawals[0].injury.weeksOut>0);
+  const replacedReport=finalizeMatchdaySession(advanceMatchClock(replaced));
+  check("forced substitution preserves injured player's minutes",replacedReport.playerStats.appearances.find(p=>p.playerId==="late-1")?.minutes===pause.liveMinute);
+  check("replacement gets remaining minutes",replacedReport.playerStats.appearances.find(p=>p.playerId==="bench-1")?.minutes===90-pause.liveMinute);
+  check("forced injury survives final report",replacedReport.injuryWithdrawals?.[0]?.replacementId==="bench-1");
   const early={...pause,phase:"event_2"};
   check("earlier decision pauses retain existing behavior",resolveLateMatchOverload(early,{conditions,rng:()=>0})===early);
   const final=advanceMatchClock(hit);
