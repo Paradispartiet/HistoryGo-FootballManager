@@ -1,3 +1,4 @@
+import { observeRelationHistory, normalizeRelationHistory, getPlayerRelations, getRelationContext } from "../src/football-player-relations.js";
 import { getPlayerMotivation, observeMotivationHistory, normalizeMotivationHistory } from "../src/football-player-motivation.js";
 import { promiseTrustAdjustment } from "../src/football-player-promises.js";
 import { getPlayerTrust } from "../src/football-player-trust.js";
@@ -558,6 +559,32 @@ check("ny spillersamtale lagrer simulert motivasjonsbånd",motivationMail?.motiv
 check("lagring bevarer motivasjonsbånd",normalizeInboxState(JSON.parse(JSON.stringify(motivationInbox))).threads.find(t=>t.id===motivationMail?.id)?.motivationBand===motivationMail?.motivationBand);
 check("bekymret spiller får en egen simulert replikk",getPlayerDialogue({...motivationMail,motivationBand:"concerned"})?.opening.includes("vei videre"));
 check("gamle samtaler endres ikke av senere motivasjonsdata",!getPlayerDialogue({...motivationMail,motivationBand:null})?.opening.includes("vei videre"));
+
+// FM 7.3: shared starts are evidence of joint experience, not friendship.
+const relationDate=w=>({season:1,week:w,day:7});
+const relationMatch=(n,ids)=>({matchId:"relation-"+n,selectionSnapshot:ids.map(id=>({playerId:id,name:"Spiller "+id,started:true,available:true})),appearances:ids.map(id=>({playerId:id,minutes:90}))});
+let relationRows=[];
+for(let w=1;w<=12;w++)relationRows=observeRelationHistory(relationRows,relationMatch(w,["a",w%2?"b":"c"]),relationDate(w));
+check("relasjonshistorikken begrenses til ti kamper",relationRows.length===10);
+check("felles starter telles per spillerpar",getPlayerRelations(relationRows,"a",relationDate(12)).every(p=>p.sharedStarts===5));
+check("felles starter er symmetriske",getPlayerRelations(relationRows,"b",relationDate(12)).find(p=>p.playerId==="a")?.sharedStarts===5);
+check("ingen relasjon til seg selv",!getPlayerRelations(relationRows,"a",relationDate(12)).some(p=>p.playerId==="a"));
+check("felles starter gir ikke påstand om vennskap",!Object.hasOwn(getPlayerRelations(relationRows,"a",relationDate(12))[0],"friendship"));
+check("duplikatkamp kan ikke øke relasjonen",JSON.stringify(observeRelationHistory(relationRows,relationMatch(12,["a","b"]),relationDate(13)))===JSON.stringify(relationRows));
+check("mangelfull kamprapport endrer ikke relasjoner",JSON.stringify(observeRelationHistory(relationRows,{...relationMatch(13,["a","b"]),appearances:[{playerId:"a",minutes:90}]},relationDate(13)))===JSON.stringify(relationRows));
+check("ny sesong gir ikke oppdiktet samspill",getRelationContext(relationRows,"a",{season:2,week:1,day:7})===null);
+check("en felles start er ikke nok til dialogkontekst",getRelationContext(observeRelationHistory([],relationMatch(1,["a","b"]),relationDate(1)),"a",relationDate(1))===null);
+check("relasjonshistorikk overlever lagring",JSON.stringify(normalizeRelationHistory(JSON.parse(JSON.stringify(relationRows))))===JSON.stringify(relationRows));
+let relationInbox=createInboxState();
+for(let w=1;w<=4;w++)relationInbox=integrateInboxThreads(relationInbox,rolePlanContext("relation-start-"+w,{},90,w));
+relationInbox=integrateInboxThreads(relationInbox,rolePlanContext("relation-role",{roleId:"new-role",roleName:"Ny rolle"},90,5));
+const relationMail=selectEvents(relationInbox).find(t=>t.id.includes("relation-role")&&t.eventKind==="role_changed");
+const relationExpected=getRelationContext(relationInbox.relationHistory,"p1",relationDate(5));
+check("rolleendring lagrer faktisk relasjonskontekst",Boolean(relationExpected)&&JSON.stringify(relationMail?.relationContext)===JSON.stringify(relationExpected));
+check("spillersamtalen omtaler dokumentert samspill",Boolean(relationExpected)&&getPlayerDialogue(relationMail)?.opening.includes(relationExpected.name));
+check("ingen relasjonsordlyd uten lagret grunnlag",!getPlayerDialogue({...relationMail,relationContext:null})?.opening.includes("Det kan være nyttig å vurdere samspillet"));
+check("egen identitet kan ikke brukes som lagkamerat",!getPlayerDialogue({...relationMail,relationContext:{playerId:"p1",name:"Spiller A",sharedStarts:5}})?.opening.includes("Det kan være nyttig å vurdere samspillet"));
+check("lagring bevarer relasjonskontekst",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(relationInbox))).threads.find(t=>t.id===relationMail?.id)?.relationContext)===JSON.stringify(relationExpected));
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
