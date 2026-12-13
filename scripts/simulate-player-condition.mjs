@@ -595,6 +595,63 @@ console.log("\n17. Workload trust and player reactions");
   check("old saves start at neutral trust",workloadReaction({playerId:"old"}).trust===75);
   check("summer break preserves workload relationship",workloadReaction(applySummerBreak(repeated)[0]).trust===workloadReaction(repeated[0]).trust);
 }
+console.log("\n18. Full season workload policy calibration");
+{
+  // A paired deterministic experiment: same roster, weeks and phase/slot
+  // random streams for each policy. No injured players selected for matches.
+  // This is a condition-engine season experiment, not a full browser league.
+  const seeds=300,weeks=30,ids=Array.from({length:18},(_,i)=>"cal-"+i);
+  const policies=[
+    {name:"rotation",intensity:1,training:0.85,rotate:true,rest:true},
+    {name:"ordinary",intensity:1,training:1,rotate:false,rest:false},
+    {name:"overload",intensity:1.24,training:1.6,rotate:false,rest:false}
+  ];
+  const run=(policy,seed)=>{
+    let squad=ids.map(id=>createCondition(id));
+    let unavailable=0,loadSum=0,shortLineups=0,playedInjured=0,minutes=0;
+    for(let week=1;week<=weeks;week++){
+      const rngFor=phase=>makeRng((Math.imul(seed,7919)+Math.imul(week,104729)+Math.imul(phase,65537))>>>0);
+      const restedIds=policy.rest?squad.filter(p=>p.load>=55||p.returnWeeks>0).map(p=>p.playerId):[];
+      squad=applyTrainingInjuries(squad,{week,playerIds:ids,restedIds,intensity:policy.training,rng:rngFor(1)});
+      const eligible=squad.filter(p=>!isInjured(p));
+      if(policy.rotate)eligible.sort((a,b)=>a.load-b.load||a.minutesPlayed-b.minutesPlayed||a.playerId.localeCompare(b.playerId));
+      const selected=eligible.slice(0,11);
+      if(selected.length<11)shortLineups++;
+      const played=selected.map(p=>({playerId:p.playerId,minutes:policy.rotate&&p.returnWeeks>0?30:90}));
+      playedInjured+=played.filter(p=>isInjured(conditionFor(squad,p.playerId))).length;
+      minutes+=played.reduce((n,p)=>n+p.minutes,0);
+      squad=applyMatchToConditions(squad,{played,activePlayerIds:ids,intensity:policy.intensity,rng:rngFor(2)});
+      unavailable+=squad.filter(isInjured).length;
+      loadSum+=squad.reduce((n,p)=>n+p.load,0)/ids.length;
+      squad=applyWeeklyRecovery(squad,{trainingIntensity:policy.training});
+      if(restedIds.length)squad=applyIndividualTrainingEffects(squad,{loadDeltas:Object.fromEntries(restedIds.map(id=>[id,-8]))});
+    }
+    return {injuries:squad.reduce((n,p)=>n+injuryHistorySummary(p).total,0),
+      relapses:squad.reduce((n,p)=>n+injuryHistorySummary(p).relapses,0),
+      unavailable,load:loadSum/weeks,shortLineups,playedInjured,minutes,
+      trust:squad.reduce((n,p)=>n+workloadReaction(p).trust,0)/ids.length,
+      warnings:squad.reduce((n,p)=>n+workloadReaction(p).overloadDecisions,0)};
+  };
+  const results=Object.fromEntries(policies.map(policy=>{
+    const rows=Array.from({length:seeds},(_,i)=>run(policy,i+1));
+    return [policy.name,Object.fromEntries(Object.keys(rows[0]).map(k=>[k,rows.reduce((n,r)=>n+r[k],0)/seeds]))];
+  }));
+  console.log("SEASON_CALIBRATION_JSON "+JSON.stringify({seeds,weeks,players:ids.length,results}));
+  const a=results.rotation,b=results.ordinary,c=results.overload;
+  check("900 simulated seasons use no injured player",Object.values(results).every(r=>r.playedInjured===0));
+  check("rotation keeps a full available lineup",a.shortLineups===0);
+  check("rotation lowers average carried load",a.load<b.load&&b.load<c.load);
+  check("hard policy creates more injuries than ordinary",c.injuries>b.injuries);
+  check("hard policy creates substantially more injuries than rotation",c.injuries>a.injuries+2);
+  check("overload creates more unavailable player-weeks",c.unavailable>b.unavailable&&c.unavailable>a.unavailable);
+  check("overload creates more relapse than rotation",c.relapses>a.relapses);
+  check("ordinary squad retains playable injury rates",b.injuries<12);
+  check("overload is not an automatic injury epidemic",c.injuries<30);
+  check("rotation preserves higher workload trust",a.trust>c.trust);
+  check("overload produces more ignored workload decisions",c.warnings>b.warnings&&c.warnings>a.warnings);
+  check("paired experiment is reproducible",JSON.stringify(run(policies[2],17))===JSON.stringify(run(policies[2],17)));
+  check("trust stays in bounds",Object.values(results).every(r=>r.trust>=0&&r.trust<=100));
+}
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
   console.error(`\n✗ Spillerform og slitasje feilet: ${failed} sjekk(er).`);
