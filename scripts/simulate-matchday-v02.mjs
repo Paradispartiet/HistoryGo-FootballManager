@@ -1465,6 +1465,46 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       {control:"loose",playerId:null,seconds:4},{x:30.6,y:27},{x:0,y:0},20);
     assert.equal(tie.result,"contested_recovery");
     assert.equal(tie.terminal.playerId,null);
+    // V7: actual geometry creates one autonomous shot. Both sides
+    // share the same goal geometry and the same shot accounting owner.
+    const shotConfig={...looseConfig,shotPolicy:"ground_shot_v1",
+      model:{...looseConfig.model,shotSpeed:24,shotRange:22,keeperReach:.7},
+      players:[{id:"bh5",side:"for",attackDuty:"hold",defendDuty:"press",x:34,y:90},
+        {id:"bh4",side:"for",attackDuty:"hold",defendDuty:"screen",x:24,y:86},
+        {id:"bh0",side:"for",attackDuty:"hold",defendDuty:"screen",isKeeper:true,x:34,y:2},
+        {id:"d1",side:"against",attackDuty:"hold",defendDuty:"screen",isKeeper:true,x:34,y:103},
+        {id:"d2",side:"against",attackDuty:"hold",defendDuty:"screen",x:44,y:97}]};
+    let draws=0;
+    const ctx={rng:()=>{draws++;return .01;},planId:"central_possession_4231",eventId:"restart_rule_scenario",period:0};
+    const shotRun=resolveReactiveExchange(shotConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(shotRun.stop,"shot");assert.equal(shotRun.actions[0].kind,"finish");
+    assert.equal(shotRun.finish.evidence.duelShot.side,"for");
+    assert.equal(shotRun.finish.status,"goal");assert.equal(draws,1);
+    const miss=resolveReactiveExchange(shotConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,
+      {...ctx,rng:()=>.99});
+    assert.equal(miss.finish.status,"missed");
+    assert.equal(miss.finish.evidence.duelShot.quality,shotRun.finish.evidence.duelShot.quality);
+    assert.equal(miss.finish.evidence.geometry.firstContact,null);
+    const blockedShot=resolveReactiveExchange({...shotConfig,model:{...shotConfig.model,defenderSpeed:5},
+      players:shotConfig.players.map(p=>p.id==="d2"?{...p,x:30.25,y:101,defendDuty:"press"}:p)},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,{...ctx,rng:()=>{throw Error("blocked ray must not draw");}});
+    assert.equal(blockedShot.finish.status,"blocked");
+    assert.equal(blockedShot.finish.evidence.randomDraws,0);
+    assert.ok(blockedShot.finish.evidence.duelShot.quality>0);
+    const reverse={...shotConfig,players:shotConfig.players.map(p=>({...p,y:105-p.y,
+      ...(p.id==="d1"?{isKeeper:false,x:34,y:15}:p.id==="d2"?{isKeeper:true,x:34,y:103}:
+        p.id==="bh0"?{x:34,y:2}:p.id==="bh5"?{x:44,y:8}:{})}))};
+    const reverseRun=resolveReactiveExchange(reverse,xi,{control:"against",playerId:"d1",seconds:4},20,ctx);
+    assert.equal(reverseRun.finish?.evidence.duelShot.side,"against");
+    assert.equal(reverseRun.finish.evidence.duelShot.shooterPlayerId,null);
+    const noKeeper={...shotConfig,players:shotConfig.players.map(p=>p.id==="d1"?{...p,isKeeper:false}:p)};
+    const noShot=resolveReactiveExchange(noKeeper,xi,{control:"for",playerId:"bh5",seconds:4},4.9,ctx);
+    assert.equal(noShot.finish,undefined);
+    const v7=advanceMatchClockBlock(kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:7,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:shotConfig}}})).timeline[3];
+    assert.equal(get(v7).finish.evidence.duelShot.quality,v7.dedicatedShotXg.for);
+    assert.equal(v7.chances,1);
+    assert.equal(get(v7).nextBucketControl,"unknown");
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;
