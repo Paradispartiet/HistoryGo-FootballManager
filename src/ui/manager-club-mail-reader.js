@@ -100,6 +100,24 @@ export function createClubMailReader(message, options = {}) {
     }
     article.append(section);
   }
+  const dialogue=message.playerDialogue;
+  if(dialogue&&dialogue.dialogueCount>0){
+    const details=node("details","manager-club-mail-dialogue");
+    details.append(node("summary","","Spillerens samtalehistorikk – hele karrieren"));
+    details.append(node("p","","Oppdatert oversikt fra karrierens registrerte korrespondanse, ikke en vurdering av spillerens personlighet eller tillit."));
+    const facts=node("dl","manager-club-mail-facts");
+    for(const [label,value] of [["Samtaler",dialogue.dialogueCount],["Registrerte svar",dialogue.answeredCount],["Oppfølgingsbrev",dialogue.followupCount],["Åpne avklaringer",dialogue.pendingCount]]){
+      const line=node("div","manager-club-mail-fact");line.append(node("dt","",label),node("dd","",value));facts.append(line);
+    }
+    details.append(facts);
+    if(dialogue.seasons.length)details.append(node("p","","Registrerte sesonger: "+dialogue.seasons.join(", ")));
+    if(dialogue.answers.length){
+      const history=node("ul","manager-club-mail-dialogue-history");
+      for(const answer of dialogue.answers){history.append(node("li","",answer.label+(answer.date?" · S"+answer.date.season+", uke "+answer.date.week:" · svardato ikke registrert")));}
+      details.append(history);
+    }
+    article.append(details);
+  }
   const reports=buildMailReportAttachments(message);
   if(reports.length){
     const section=node("section","manager-club-mail-attachments");section.setAttribute("aria-label","Rapportvedlegg");

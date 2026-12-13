@@ -33,6 +33,7 @@ import {
   integrateInboxThreads,
   recordStaffTrainingMail,
   buildMailboxIndex,
+  summarizePlayerDialogue,
   filterMailboxIndex,
   applyInboxChoice,
   archiveInboxThread,
@@ -720,6 +721,47 @@ check("rolleoppfølging husker managerens faglige valg",selectEvents(resolvedRol
 check("utdatert rolleavklaring arkiveres etter bekreftet rolle",roleMemory.threads.find(t=>t.id===roleTalk.id)?.status==="archived");
 const crossSeasonTalk=integrateInboxThreads(talkAnswer.inboxState,{...playerTalkContext(13,false,35),season:2});
 check("gammelt sesongvalg presenteres ikke som ny avklaring",!selectEvents(crossSeasonTalk).find(t=>t.eventKind==="playing_return")?.body.join(" ").includes("Din tidligere avklaring"));
+
+
+// === 24. Career dialogue dossier and sender identity ===
+const dossier=summarizePlayerDialogue(talkReturn,"p1");
+check("samtaleregister teller faktisk dialog og oppfølging",dossier?.dialogueCount===1&&dossier.answeredCount===1&&dossier.followupCount===1&&dossier.pendingCount===0);
+check("samtaleregister har faktisk svardato",dossier?.answers[0]?.date?.season===1&&dossier.answers[0].date.week===12);
+check("samtaleregister blander ikke spillere",summarizePlayerDialogue(talkReturn,"p2")===null);
+check("samtaleregister overlever lagring",JSON.stringify(summarizePlayerDialogue(normalizeInboxState(JSON.parse(JSON.stringify(talkReturn))),"p1"))===JSON.stringify(dossier));
+const rolledTalk=integrateInboxThreads(talk,{...playerTalkContext(13,false,0),season:2});
+check("ubesvart avklaring fra avsluttet sesong blir historikk",rolledTalk.threads.find(t=>t.id===talkMail.id)?.status==="archived");
+check("gammelt spørsmål kan ikke besvares i ny sesong",applyInboxChoice(talk,talkMail.id,"review_minutes",{season:2,week:1}).choice===null);
+const staffA={id:"physio-a",name:"Testfysio A",staffType:"physio",roleLabel:"Fysioterapeut"};
+const staffB={id:"physio-b",name:"Testfysio B",staffType:"physio",roleLabel:"Fysioterapeut"};
+const withStaff=(week,staff,load=80)=>({...memoryContext(week,load,load,load,1,"inbox"),staffIdentity:{activeStaff:staff}});
+const namedMedical=integrateInboxThreads(createInboxState(),withStaff(2,[staffA]));
+const namedThread=namedMedical.threads.find(t=>t.type==="medical");
+check("entydig medisinsk avsender får registrert identitet",namedThread?.senderIdentity?.id==="physio-a");
+check("to mulige avsendere forblir avdelingsbrev",integrateInboxThreads(createInboxState(),withStaff(2,[staffA,staffB])).threads.find(t=>t.type==="medical")?.senderIdentity===null);
+check("avsenderidentitet bevares ved lagring og bytte av stab",integrateInboxThreads(normalizeInboxState(JSON.parse(JSON.stringify(namedMedical))),withStaff(3,[staffB])).threads.find(t=>t.id===namedThread.id)?.senderIdentity?.id==="physio-a");
+// Three seasons, distinct match IDs, repeatable replay; 90 completed synthetic matches.
+let career=createInboxState(),careerChecks=0;
+for(let season=1;season<=3;season++){
+ for(let round=1;round<=30;round++){
+  const started=round<=6||round>=13;
+  const ctx=selectionMatch("career-"+season+"-"+round,{started},started?90:0);
+  const input={...ctx,season,week:round,mailEconomy:true,matchdayResult:{...ctx.matchdayResult,leagueSeasonKey:"career-"+season,leagueRound:round,week:round}};
+  career=integrateInboxThreads(career,input);
+  for(const t of career.threads.filter(t=>t.playerId==="p1"&&t.choices.length&&["unread","read"].includes(t.status)&&t.deliveredSeason===season)){
+   career=applyInboxChoice(career,t.id,t.choices[0].id,input).inboxState;
+  }
+  const saved=normalizeInboxState(JSON.parse(JSON.stringify(career)));
+  const replay=integrateInboxThreads(saved,input);
+  if(new Set(replay.threads.map(t=>t.id)).size===replay.threads.length&&replay.threads.length===saved.threads.length)careerChecks++;
+  career=saved;
+ }
+}
+const careerDossier=summarizePlayerDialogue(career,"p1");
+check("90 kampers replay og save/reload uten dubletter",careerChecks===90);
+check("karrierehistorikken inneholder flere sesonger",careerDossier?.seasons.length>=2);
+check("karrierehistorikken beholder alle registrerte svar",careerDossier?.answeredCount===career.threads.filter(t=>t.playerId==="p1"&&["unused_regular","role_changed"].includes(t.eventKind)&&t.resolvedChoiceId).length);
+console.log("Karriere: "+careerChecks+"/90 kampreplaykontroller, "+careerDossier?.dialogueCount+" samtaler, "+careerDossier?.answeredCount+" svar, "+careerDossier?.followupCount+" oppfølginger.");
 
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
