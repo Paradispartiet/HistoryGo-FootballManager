@@ -24,7 +24,7 @@ const check = (label, ok) => checks.push([label, Boolean(ok)]);
 check("kommunikasjonsmodellen har v3-kontrakt", files.engine.includes("club-communication.v3") && files.engine.includes("guidance") && files.engine.includes("links"));
 check("fire managerledd rendres", ["Situasjonen", "Hva det betyr", "Managerspørsmålet", "Se etter"].every((label) => files.reader.includes(label)));
 check("arbeidslenker er ekte ankerlenker", files.reader.includes('node("a", "manager-club-mail-action"') && files.reader.includes("link.href = `#${route.target}"));
-check("lenkene navigerer og fokuserer presist", files.ui.includes("activateTarget(route.target, route.focusId)") && files.ui.includes("revealDeepTarget"));
+check("lenkene navigerer og fokuserer presist", /activateTarget\(route\.target,\s*route\.focusId\)/.test(files.ui) && files.ui.includes("revealDeepTarget") && files.reader.includes("options.onNavigate?.(route)"));
 check("alle dyplenker finnes i live managerskall", [...files.engine.matchAll(/focusId: "([^"]+)"/g)].every(([, id]) => [files.html, files.trainingDay, files.squad, files.system, files.organization].some((source) => source.includes(id))));
 check("treningsmail peker ikke til skjulte legacy-steg", !/["'](?:trainingCommandPanel|trainingProgramStep|trainingFocusStep|individualTrainingStep|squadConditionSummary)["']/.test(files.engine));
 check("lenkene har tastatur- og mobilvern", files.css.includes(".manager-club-mail-action:focus-visible") && files.css.includes(".manager-club-mail-links") && files.css.includes("width: 100%"));
