@@ -222,38 +222,47 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     !["for","against"].includes(initial?.control))return null;
   let state={...initial},space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId);
   if(!space)return null;
-  const actions=[];
+  const actions=[],shots=[];
+  const multi=config.shotLedgerPolicy==="ordered_local_shots_v1";
   let stop="action_limit",finish=null;
   for(let i=0;i<12;i++){
     if(state.seconds>=end){stop="episode_end";break;}
     // V7: shot selection precedes the pass fallback. Only a supported
     // local opening creates a shot; the existing ledger owns its xG.
-    const shot=finish?null:chooseLocalShot(space,config,state,end);
+    const shot=finish&&!multi?null:chooseLocalShot(space,config,state,end);
     if(shot){
-      finish=resolveLocalShot(space,config,shot,context);
-      if(!finish){stop="invalid_shot";break;}
+      const ordinal=shots.length+1;
+      if(ordinal>4){stop="local_shot_limit";break;}
+      const resolved=resolveLocalShot(space,config,shot,{...context,
+        ...(multi?{rng:()=> (context.rng??Math.random)(ordinal)}:{})});
+      if(!resolved){stop="invalid_shot";break;}
+      finish=resolved;
+      if(multi)shots.push({...finish,localShotOrdinal:ordinal});
       const before={...state};
       const response=finish.evidence.geometry.keeperResponse;
       const defending=before.control==="for"?"against":"for";
+      const block=multi&&finish.status==="blocked"&&finish.evidence.geometry.firstContact;
       state=response?{control:response.control==="controlled"?defending:"loose",
         playerId:response.control==="controlled"?response.keeperId:null,seconds:finish.resolvedSeconds}:
-        {control:"unknown",playerId:null,seconds:finish.resolvedSeconds};
+        {control:block?"loose":"unknown",playerId:null,seconds:finish.resolvedSeconds};
       actions.push({kind:"finish",before,after:{...state},result:finish.status,geometry:finish.evidence.geometry,
+        ...(multi?{localShotOrdinal:ordinal}:{}),
         movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{})}});
-      if(!response){stop="shot";break;}
+      if(!response&&!block){stop="shot";break;}
       // Override only the keeper at the actual contact instant; all
       // other actors retain the positions reached on the same clock.
       const prior=space,contactSeconds=state.seconds;
-      const atContact={pos:(id,t)=>id===response.keeperId&&t===contactSeconds?
+      if(response)space={pos:(id,t)=>id===response.keeperId&&t===contactSeconds?
         response.keeperPosition:prior.pos(id,t)};
-      space=atContact;
+      const u=(contactSeconds-shot.releaseSeconds)/(shot.arrivalSeconds-shot.releaseSeconds);
+      const contactPoint=response?.point??mix(shot.origin,shot.target,u);
       if(state.control==="loose"){
         const looseBefore={...state};
-        const race=resolveLooseBallRace(config,xi,space,state,response.point,{x:0,y:0},end);
+        const race=resolveLooseBallRace(config,xi,space,state,contactPoint,{x:0,y:0},end);
         if(!race){stop="unresolved_keeper_rebound";break;}
         state=race.terminal;
         actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
-          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,source:"keeper_parry"});
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,source:response?"keeper_parry":"shot_block"});
         if(state.control==="loose"){stop=race.result;break;}
         space=race.space;
       }
@@ -261,8 +270,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space);
       if(!next){stop="invalid_reactive_state";break;}
       space=next;
-      // The existing ledger supports one local shot. Distribution and
-      // recovery continue, but another shot requires a future ledger extension.
+      // V10 can choose another shot only after a new controlled receipt.
+      // Earlier versions retain their single-shot contract.
       continue;
     }
     const a=chooseReactivePassWindow(space,config,xi,state,end);
@@ -307,7 +316,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     if(!next){stop="invalid_reactive_state";break;}
     space=next;
   }
-  return {actions,terminal:state,stop,...(finish?{finish}:{})};
+  return {actions,terminal:state,stop,...(finish?{finish}:{}) ,...(multi?{shots}:{})};
 }
 
 // V6: explicit residual ground-roll hypothesis after an unsuccessful
