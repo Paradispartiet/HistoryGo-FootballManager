@@ -104,7 +104,9 @@ test("onsdag viser kronologisk trening og manglende program der arbeidet skjer",
   await expect(work.nth(2)).toHaveAttribute("data-event-id", "training-feedback");
   const timeline = await events.evaluateAll(nodes => nodes.map(node => ({id: node.dataset.eventId, time: node.querySelector("time")?.textContent, kind: node.dataset.eventKind})));
   expect(new Set(timeline.map(event => event.id)).size).toBe(timeline.length);
-  expect(timeline.every(event => ["work", "message"].includes(event.kind) && /^\d{2}:\d{2}$/.test(event.time))).toBe(true);
+  // Delivered legacy/event mail may have a known day but no recorded time.
+  // Never fabricate a timestamp just to satisfy the calendar test.
+  expect(timeline.every(event => ["work", "message"].includes(event.kind) && (/^\d{2}:\d{2}$/.test(event.time) || (event.kind === "message" && event.time === "")))).toBe(true);
   expect(timeline.map(event => event.time)).toEqual(timeline.map(event => event.time).sort());
   await expect(page.locator('[data-event-id="training-meeting"]')).toContainText("09:30");
   await expect(page.locator('[data-event-id="training-meeting"]')).toContainText("Trenermøte");
