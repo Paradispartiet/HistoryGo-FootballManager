@@ -1,3 +1,4 @@
+import { getPlayerMotivation, observeMotivationHistory, normalizeMotivationHistory } from "../src/football-player-motivation.js";
 import { promiseTrustAdjustment } from "../src/football-player-promises.js";
 import { getPlayerTrust } from "../src/football-player-trust.js";
 import { getSimulatedPersonality, personalityDialogue } from "../src/football-player-personality.js";
@@ -528,6 +529,35 @@ check("oppfylt løfte gir tillitsøkning",promiseTrustAdjustment(promiseKept.pla
 check("andre spillere får ikke tillitsendring",promiseTrustAdjustment(promiseBroken.playerPromises,"p2",{season:1,week:9,day:1})===0);
 const promiseExpired=integrateInboxThreads(promiseAnswer.inboxState,{season:2,week:1,phase:"review"});
 check("sesongskifte avslutter uavklart løfte uten brudd",promiseExpired.playerPromises[0]?.status==="expired"&&!promiseExpired.threads.some(t=>t.eventKind==="promise_broken"));
+
+// FM 7.2: separate motivation and satisfaction, using actual available-match minutes.
+const motivationDate=w=>({season:1,week:w,day:7});
+const motivationTraits={playingTimeNeed:75,patience:25,professionalism:50,ambition:50,resilience:50};
+const motivationMatch=(n,min,available=true)=>({matchId:"motivation-"+n,selectionSnapshot:[{playerId:"p1",started:false,available},{playerId:"p2",started:true,available:true}],appearances:[{playerId:"p2",minutes:90},...(min?[{playerId:"p1",minutes:min}]:[])]});
+check("ukjent spilletid gir ingen antatt misnøye",getPlayerMotivation([],"p1",motivationDate(1),motivationTraits).band==="unknown");
+let motivationRows=[];
+for(let w=1;w<=6;w++)motivationRows=observeMotivationHistory(motivationRows,motivationMatch(w,0),motivationDate(w));
+const motivationLow=getPlayerMotivation(motivationRows,"p1",motivationDate(6),motivationTraits);
+check("fem siste tilgjengelige kamper beholdes per spiller",motivationRows.filter(r=>r.playerId==="p1").length===5);
+check("langvarig benking kan gi simulert misnøye",motivationLow.band==="concerned");
+check("andre spillere får egen vurdering",getPlayerMotivation(motivationRows,"p2",motivationDate(6),motivationTraits).satisfaction>motivationLow.satisfaction);
+check("tålmodighet demper misnøye ved benking",getPlayerMotivation(motivationRows,"p1",motivationDate(6),{...motivationTraits,patience:75}).satisfaction>motivationLow.satisfaction);
+check("lavere tillit kan øke misnøye",getPlayerMotivation(motivationRows,"p1",motivationDate(6),motivationTraits,30).satisfaction<motivationLow.satisfaction);
+check("profesjonalitet skiller motivasjon fra tilfredshet",getPlayerMotivation(motivationRows,"p1",motivationDate(6),{...motivationTraits,professionalism:90}).motivation>motivationLow.motivation);
+check("utilgjengelig spiller får ikke ny benkeobservasjon",observeMotivationHistory(motivationRows,motivationMatch(7,0,false),motivationDate(7)).filter(r=>r.playerId==="p1").at(-1).matchId==="motivation-6");
+check("ukjent kampgrunnlag endrer ikke motivasjonshistorikk",JSON.stringify(observeMotivationHistory(motivationRows,{matchId:"unknown-motivation"},motivationDate(7)))===JSON.stringify(motivationRows));
+check("duplikatkamp endrer ikke historikk",JSON.stringify(observeMotivationHistory(motivationRows,motivationMatch(6,0),motivationDate(7)))===JSON.stringify(motivationRows));
+check("motivasjonshistorikk overlever lagring",JSON.stringify(normalizeMotivationHistory(JSON.parse(JSON.stringify(motivationRows))))===JSON.stringify(motivationRows));
+check("ny sesong arver ikke tidligere minutthistorikk",getPlayerMotivation(motivationRows,"p1",{season:2,week:1,day:7},motivationTraits).band==="unknown");
+let motivationInbox=createInboxState();
+for(let w=1;w<=6;w++)motivationInbox=integrateInboxThreads(motivationInbox,rolePlanContext("motivation-start-"+w,{},90,w));
+for(let w=7;w<=12;w++)motivationInbox=integrateInboxThreads(motivationInbox,rolePlanContext("motivation-bench-"+w,{started:false},0,w));
+const motivationMail=selectEvents(motivationInbox).find(t=>t.eventKind==="unused_regular");
+const motivationExpected=getPlayerMotivation(motivationInbox.motivationHistory,"p1",motivationDate(12),getSimulatedPersonality("p1").traits,50);
+check("ny spillersamtale lagrer simulert motivasjonsbånd",motivationMail?.motivationBand===motivationExpected.band);
+check("lagring bevarer motivasjonsbånd",normalizeInboxState(JSON.parse(JSON.stringify(motivationInbox))).threads.find(t=>t.id===motivationMail?.id)?.motivationBand===motivationMail?.motivationBand);
+check("bekymret spiller får en egen simulert replikk",getPlayerDialogue({...motivationMail,motivationBand:"concerned"})?.opening.includes("vei videre"));
+check("gamle samtaler endres ikke av senere motivasjonsdata",!getPlayerDialogue({...motivationMail,motivationBand:null})?.opening.includes("vei videre"));
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
