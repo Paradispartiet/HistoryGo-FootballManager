@@ -46,6 +46,7 @@ import {
   finalizeMatchdaySession,
   getSessionEventIndex,
   advanceMatchClockBlock,
+  resolveLateMatchOverload,
   logMatchMoment,
   applyMatchPlanChange,
   applyMatchMarkingSystem,
@@ -4158,7 +4159,9 @@ function registerMatchInPlayerCondition(lastMatch) {
     played,
     goals: lastMatch.playerStats?.goals || [],
     outcome: lastMatch.outcome,
-    intensity: getMatchIntensityFactor()
+    intensity: getMatchIntensityFactor(),
+    liveExposure: lastMatch.liveInjuryExposure,
+    injuryWithdrawals: lastMatch.injuryWithdrawals
   });
   state.playerConditionMatchIds = [...(state.playerConditionMatchIds || []), matchId].slice(-60);
   savePlayerCondition();
@@ -4711,6 +4714,9 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   ensureMatchdayState();
   // `let`: motstanderens tilpasning gir en NY sesjon (motorene muterer ikke),
   // og resten av funksjonen må jobbe videre på den.
+  // Restored saves may already be at the pause. Reveal a newly resolved injury
+  // before accepting the manager's next decision, even in automatic mode.
+  if (resolveVisibleLateMatchInjury()) {renderApp();return;}
   let session = state.matchday.session;
   const eventIndex = getSessionEventIndex(session);
 
@@ -11653,6 +11659,16 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   // Kampplanen kan byttes midt i kampen. Den står under grepene fordi den er
   // det større taktiske valget, ikke et alternativ til hendelsen foran deg.
   appendMatchPlanSwitcher(card, session, periodSeen);
+  if (periodSeen && session.injuryWithdrawals?.length) {
+    const injuries=document.createElement("aside");
+    injuries.className="matchday-decision-entry";
+    injuries.dataset.matchInjury="true";
+    appendMatchdaySubheading(injuries,"Skade under kamp");
+    for(const event of session.injuryWithdrawals) appendMatchdayMeta(injuries,
+      `${event.minute}′ ${event.name || event.playerId} må ut. Anslått fravær: ${event.injury.weeksOut} uker.`);
+    appendMatchdayMeta(injuries,`Ingen tilgjengelig innbytter. Laget spiller videre med ${session.lineupSnapshot.length} spillere.`);
+    card.append(injuries);
+  }
   appendLiveLoadAdvice(card, session);
   appendMatchSubstitutions(card, session);
   appendMatchPressCounter(card, session, periodSeen);
@@ -11862,12 +11878,24 @@ function stopMatchLive() {
 }
 
 // Start avdekkingen av perioden som nettopp ble spilt.
+function resolveVisibleLateMatchInjury() {
+  const session=state.matchday?.session;
+  if (!session) return false;
+  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor()});
+  if (next===session) return false;
+  if (next.matchClockVersion===2 && !validateFineClockSave(next)) return false;
+  state.matchday.session=next;
+  saveMatchdayState();
+  return (next.injuryWithdrawals?.length||0)>(session.injuryWithdrawals?.length||0);
+}
+
 function startMatchLive() {
   stopMatchLive();
   const session = state.matchday?.session;
   if (!session || session.phase === "resolved") return;
   const target = currentPeriodEndMinute(session);
   if (Number(session.liveMinute) >= target) {
+    if (resolveVisibleLateMatchInjury()) {renderApp();return;}
     renderMatchLive();
     return;
   }
@@ -11881,6 +11909,7 @@ function startMatchLive() {
     if(live.matchClockVersion===2)persistFineClockPlayback();
     if (live.liveMinute >= end) {
       stopMatchLive();
+      resolveVisibleLateMatchInjury();
       saveMatchdayState();
       // Perioden er sett: nå skal beslutningen fram, så hele kortet tegnes på nytt.
       renderApp();
@@ -11906,6 +11935,7 @@ function skipMatchLive() {
   const session = state.matchday?.session;
   if (!session) return;
   session.liveMinute = currentPeriodEndMinute(session);
+  resolveVisibleLateMatchInjury();
   saveMatchdayState();
   renderApp();
 }
