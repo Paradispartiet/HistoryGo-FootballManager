@@ -1745,6 +1745,24 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.equal(resolveGoalKickoff(cfg29,snapshot29,dead29,shot29,6),null);
       const invalid29={...cfg29,players:cfg29.players.map(p=>p.id==="bh0"?{...p,restartPosition:{x:34,y:50}}:p)};
       assert.equal(validGoalRestart(invalid29),false);
+      const {resolveContinuousPlay}=await import("../src/football-matchday-local-space.js");
+      const init29={control:"for",playerId:"bh5",seconds:4};
+      let live29,seed29;
+      for(let i=0;i<200;i++){
+        seed29={...ctx,continuitySeed:"v29-"+i};
+        live29=resolveReactiveExchange(cfg29,xi,init29,90,{...seed29,actionBudget:120});
+        if(live29?.actions.some(a=>a.kind==="restart"))break;
+      }
+      const actual29=live29?.actions.find(a=>a.kind==="restart");
+      assert.ok(actual29);
+      assert.equal(actual29.after.control,"against");
+      assert.equal(actual29.after.playerId,"d3");
+      assert.deepEqual(resolveContinuousPlay(cfg29,xi,init29,90,{...seed29,actionBudget:1}),live29);
+      const start29=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:16,basis:"authored_scenario",evidence:"supported",endSeconds:40,geometry:cfg29}}});
+      const match29=advanceMatchClockBlock(start29);
+      assert.equal(get(match29.timeline[3]).policyVersion,16);
+      assert.ok(validateFineClockSave({...match29,liveMinute:20}));
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.

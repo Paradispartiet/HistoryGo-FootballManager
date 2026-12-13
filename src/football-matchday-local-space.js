@@ -126,7 +126,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
       (p.side==="for"?["support","depth","width","hold"].includes(p.duty):["screen","press"].includes(p.duty)))))return null;
   const inside=p=>finite(p?.x)&&finite(p?.y)&&p.x>=0&&p.x<=config.width&&p.y>=0&&p.y<=config.length;
   if(players.some(p=>!inside(p)))return null;
-  const position=p=>previous?previous.pos(p.id,start):{x:p.x,y:p.y};
+  const position=p=>{const q=previous?previous.pos(p.id,start):p;return q?{x:q.x,y:q.y}:null;};
   const current=players.map(p=>({...p,at:position(p)}));
   if(current.some(p=>!p.at))return null;
   const carrier=current.find(p=>p.id===carrierId&&(twoSided||p.side==="for"));

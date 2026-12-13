@@ -57,12 +57,27 @@ export function validateFineClockSave(session) {
   return session.timeline.every((p,i)=>{
     if(!["for","against"].every(k=>Math.abs(p.sampledShotXg[k]-shotXg[i][k])<1e-9))return false;
     const ep=p.tacticalPhase?.evidence?.localBallEpisode,rows=localLogs[i];
-    if(![10,11,12,13,14,15].includes(ep?.policyVersion))return rows.length===0;
+    if(![10,11,12,13,14,15,16].includes(ep?.policyVersion))return rows.length===0;
     if(!specialist||!Array.isArray(ep.shots)||ep.shots.length>4||rows.length!==ep.shots.length||
       !Array.isArray(ep.actions)||ep.actions.filter(a=>a.kind==="finish").length!==rows.length)return false;
-    if(ep.policyVersion===15&&(!ep.continuity||ep.continuity.checkpoint!==null||
+    if(ep.policyVersion>=15&&(!ep.continuity||ep.continuity.checkpoint!==null||
       !Number.isInteger(ep.continuity.steps)||ep.continuity.steps<1||ep.continuity.steps>120||
       ep.continuity.coveredSeconds!==ep.terminal.seconds-ep.initial.seconds))return false;
+    if(ep.policyVersion===16){
+      const used=new Set();
+      for(const a of ep.actions.filter(a=>a.kind==="restart")){
+        const f=ep.shots[a.sourceShotOrdinal-1],z=a.geometry;
+        if(!f||f.status!=="goal"||used.has(a.sourceShotOrdinal)||a.before?.control!=="unknown"||
+          a.before.seconds!==f.resolvedSeconds||z?.goalSeconds!==f.resolvedSeconds||
+          z.scoringSide!==f.side||z.restartSide===f.side||a.after?.control!==z.restartSide||
+          z.receiverId!==a.after.playerId||z.releaseSeconds<=z.goalSeconds||
+          z.arrivalSeconds<=z.releaseSeconds||z.arrivalSeconds!==a.after.seconds||
+          z.randomDraws!==0||!Array.isArray(z.clearance)||z.clearance.some(q=>!(q.margin>0)))return false;
+        const idx=ep.actions.indexOf(a);
+        if(ep.actions[idx-1]?.kind!=="finish"||ep.actions[idx-1].localShotOrdinal!==a.sourceShotOrdinal)return false;
+        used.add(a.sourceShotOrdinal);
+      }
+    }
     const source=p.tacticalPhase?.evidence?.penaltyShot||p.tacticalPhase?.evidence?.duelShot;
     const total={for:0,against:0};
     if(source){if(!["for","against"].includes(source.side)||!Number.isFinite(source.quality))return false;
