@@ -12,7 +12,7 @@ import { validOwnFreeKickScenario, resolveOwnFreeKick, annotateOwnFreeKickChance
 import { validRestartScenario, resolveRestartPhase } from "./football-matchday-restart-rules.js";
 import { validOwnCornerScenario, resolveOwnCorner, annotateOwnCornerChances } from "./football-matchday-own-corner.js";
 import { createLineupSnapshot, attributeGoal, createMatchPlayerStats, sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer, sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, sourcedReceivingSkillsForPlayer } from "./football-player-stats.js";
-import { applySubstitution, aggregateSourcedMetricBonuses, createBenchSnapshot, playedPlayersFor, sourcedMetricBonusesForAssignment } from "./football-substitutions.js";
+import { applySubstitution, applyUnreplacedInjuryWithdrawal, aggregateSourcedMetricBonuses, createBenchSnapshot, playedPlayersFor, sourcedMetricBonusesForAssignment } from "./football-substitutions.js";
 import { evaluateTrainingDecisionSupport } from "./football-training-week.js";
 import { buildMatchExplanation } from "./football-match-explanation-engine.js";
 import { evaluateHistoricalOpponentMatchup } from "./football-historical-opponent-profiles.js";
@@ -3586,6 +3586,51 @@ export function currentMatchMinute(session) {
 // Gjør et innbytte OG legg det i minuttloggen, slik at kampen leses som én
 // fortelling: sjanser, mål, grep, planbytter, motstanderens svar og byttene dine
 // i samme spor.
+// Explicit confirmed injury at an already revealed decision pause. Not a
+// stochastic live trigger. Keeper replacement and abandonment remain separate.
+export function applyConfirmedMatchInjuryWithdrawal(session, {playerId, injury} = {}) {
+  if (getSessionEventIndex(session) === null || !Array.isArray(session.timeline)) return session;
+  const minute = currentMatchMinute(session);
+  if (session.liveMinute !== minute || minute <= 0 || minute >= 90) return session;
+  const player = asArray(session.lineupSnapshot).find(entry => entry.playerId === playerId);
+  if (!player || !player.position || player.position === "GK") return session;
+  const next = applyUnreplacedInjuryWithdrawal(session, {playerId, minute, injury});
+  if (next === session) return session;
+
+  // Reuse the established missing-slot penalty, rather than adding a second
+  // independent injury xG bonus. Only future periods read the updated snapshot.
+  const strength = session.strengthSnapshot;
+  if (!Number.isFinite(strength?.finalStrength) || !Number.isInteger(strength?.modifiers?.missing)) return session;
+  const missing = strength.modifiers.missing + 1;
+  const previousPenalty = num(strength.modifiers.incompletePenalty);
+  const incompletePenalty = Math.min(45, 6 + missing * 5);
+  const oldBonuses = aggregateSourcedMetricBonuses(session.lineupSnapshot);
+  const newBonuses = aggregateSourcedMetricBonuses(next.lineupSnapshot);
+  const oldProfile = session.teamFitSnapshot?.tacticalProfile;
+  let tacticalProfile = oldProfile;
+  if (oldProfile && session.sourcedSubstitutionVersion >= 1) {
+    const baseline = session.sourcedSubstitutionVersion === 2 ? session.sourcedSubstitutionBaseline : null;
+    tacticalProfile = {...oldProfile};
+    for (const key of Object.keys(newBonuses)) {
+      tacticalProfile[key] = baseline?.tacticalProfile && baseline?.bonuses
+        ? clamp(num(baseline.tacticalProfile[key]) + newBonuses[key] - num(baseline.bonuses[key]))
+        : clamp(num(oldProfile[key]) + newBonuses[key] - oldBonuses[key]);
+    }
+  }
+  const updated = {
+    ...next,
+    strengthSnapshot: {...strength, finalStrength: clamp(strength.finalStrength - (incompletePenalty - previousPenalty)),
+      modifiers: {...strength.modifiers, missing, incompletePenalty}},
+    teamFitSnapshot: {...session.teamFitSnapshot, tacticalProfile}
+  };
+  if (tacticalProfile && session.planMatchup) {
+    updated.planMatchup = evaluatePlanVsOpponent(session.activePlanSnapshot || session.tacticSnapshot, session.opponent, {tacticalProfile});
+  }
+  return logMatchMoment(discardInvalidIndividualMarking(updated), {
+    type:"injury", side:"for", detail:`${player.name || playerId} må ut med skade. Laget fortsetter med ${next.lineupSnapshot.length} spillere.`
+  });
+}
+
 export function applyMatchdaySubstitution(session, { outPlayerId, inPlayerId, minute, gameState } = {}) {
   // Byttet skjer «nå»: der perioden som nettopp ble spilt sluttet. Uten det
   // ville minuttet i loggen og minuttet spilleren faktisk kom inn spriket, og
@@ -3917,6 +3962,7 @@ export function finalizeMatchdaySession(session) {
     // Byttene står for seg i rapporten, som planbyttene: manageren skal kunne
     // lese hva omstillingen kostet og ga.
     substitutions: substitutions.map((entry) => ({ ...entry })),
+    ...(asArray(session.injuryWithdrawals).length ? {injuryWithdrawals:session.injuryWithdrawals.map(entry=>({...entry,injury:{...entry.injury}}))}:{}),
     minuteLog: asArray(session.minuteLog).map((entry) => ({ ...entry })),
     activePlanSnapshot: session.activePlanSnapshot || session.tacticSnapshot || null,
     ...(session.causalDefensiveMarkingSystemVersion===1?{markingSystem:session.markingSystem??null,
