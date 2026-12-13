@@ -617,7 +617,16 @@ console.log("\n18. Full season workload policy calibration");
       if(policy.rotate)eligible.sort((a,b)=>a.load-b.load||a.minutesPlayed-b.minutesPlayed||a.playerId.localeCompare(b.playerId));
       const selected=eligible.slice(0,11);
       if(selected.length<11)shortLineups++;
-      const played=selected.map(p=>({playerId:p.playerId,minutes:policy.rotate&&p.returnWeeks>0?30:90}));
+      const bench=eligible.slice(11).filter(p=>!p.returnWeeks).slice(0,3);
+      const played=selected.map(p=>({playerId:p.playerId,minutes:90}));
+      if(policy.rotate){
+        for(let i=0;i<selected.length&&bench.length;i++){
+          if(selected[i].returnWeeks<=0)continue;
+          const replacement=bench.shift();
+          played[i].minutes=30;
+          played.push({playerId:replacement.playerId,minutes:60});
+        }
+      }
       playedInjured+=played.filter(p=>isInjured(conditionFor(squad,p.playerId))).length;
       minutes+=played.reduce((n,p)=>n+p.minutes,0);
       squad=applyMatchToConditions(squad,{played,activePlayerIds:ids,intensity:policy.intensity,rng:rngFor(2)});
@@ -640,6 +649,7 @@ console.log("\n18. Full season workload policy calibration");
   const a=results.rotation,b=results.ordinary,c=results.overload;
   check("900 simulated seasons use no injured player",Object.values(results).every(r=>r.playedInjured===0));
   check("rotation keeps a full available lineup",a.shortLineups===0);
+  check("rotation preserves full team playing minutes",a.minutes===weeks*11*90);
   check("rotation lowers average carried load",a.load<b.load&&b.load<c.load);
   check("hard policy creates more injuries than ordinary",c.injuries>b.injuries);
   check("hard policy creates substantially more injuries than rotation",c.injuries>a.injuries+2);
