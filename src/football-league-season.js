@@ -1,4 +1,4 @@
-import { allowsCompetitionResult, administrativeResultMetadata } from "./football-match-adjudication.js";
+import { allowsCompetitionResult, administrativeResultMetadata, validSavedAdministrativeResults, alreadyUsedAdministrativeDecision } from "./football-match-adjudication.js";
 // Real League Season v3. Pure competition state layered over the existing
 // matchday result contract. It owns fixtures/table progression, not football
 // simulation, tactics, players or History Go unlocks.
@@ -172,6 +172,7 @@ export function completeLeagueRound(season, managerResult) {
   const fixture = getManagerFixture(season);
   if (!fixture || fixture.status === "completed" || season.completedMatchIds?.includes(fixture.id)) return season;
   if(!allowsCompetitionResult(managerResult,"league",fixture.id))return season;
+  if(alreadyUsedAdministrativeDecision(managerResult,season.fixtures.flatMap(r=>r.matches.map(m=>m.result?.administrative))))return season;
   const score = scoreFromResult(managerResult);
   const next = structuredClone(season);
   const round = getLeagueRound(next);
@@ -325,5 +326,8 @@ export function normalizeLeagueSeason(value) {
   if (!Number.isFinite(rounds) || !Number.isFinite(clubCount)) return null;
   // Formatet må henge sammen med seg selv: runder = (klubber − 1) × 2.
   if (rounds !== roundsForClubCount(clubCount) || value.fixtures?.length !== rounds) return null;
+  if(!validSavedAdministrativeResults(value.fixtures.flatMap(r=>(r.matches||[]).map(m=>({metadata:m.result?.administrative,fixtureId:m.id,
+    completed:m.status==="completed",managerInvolved:m.homeClubId===value.managerClubId||m.awayClubId===value.managerClubId,
+    score:m.homeClubId===value.managerClubId?{for:m.result?.homeGoals,against:m.result?.awayGoals}:{for:m.result?.awayGoals,against:m.result?.homeGoals}}))),"league"))return null;
   return structuredClone(value);
 }
