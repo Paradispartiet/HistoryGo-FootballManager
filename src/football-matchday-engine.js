@@ -3651,7 +3651,7 @@ export function applyConfirmedMatchInjuryWithdrawal(session, {playerId, injury, 
 // Pilot: one automatic opportunity at the final revealed manager pause,
 // for outfield players, with mandatory replacement where available. Preserve the risk ledger
 // in the session so reloads never create additional injury opportunities.
-export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng=Math.random,multiPause=false,emergencyKeeper=false,allowAbandonment=false,contactInjuries=false,contactRng=rng}={}) {
+export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng=Math.random,multiPause=false,emergencyKeeper=false,allowAbandonment=false,contactInjuries=false,contactRng=rng,tackleInjuries=false,tackleRng=contactRng}={}) {
   const index=getSessionEventIndex(session);
   if (!session || session.abandonment || session.lateInjuryChecked || session.pendingMatchInjury || index===null ||
       (!multiPause && index!==asArray(session.events).length-1) ||
@@ -3686,7 +3686,7 @@ export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng
     const contact=contactInjuries&&!overload?.injury?liveContactInjuryCandidate({
       playerId:player.playerId,playedMinutes:session.liveMinute-num(player.onFrom),
       checkedMinutes:contactExposure.get(player.playerId)||0,
-      alreadyInjured:num(condition?.injury?.weeksOut)>0,rng:contactRng
+      alreadyInjured:num(condition?.injury?.weeksOut)>0,rng:contactRng,tackleInjuries,mechanismRng:tackleRng
     }):null;
     const candidate=overload?.injury?overload:contact?.injury?contact:overload||contact;
     if(!candidate)continue;

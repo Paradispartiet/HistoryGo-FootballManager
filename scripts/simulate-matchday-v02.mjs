@@ -1927,6 +1927,21 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   const eight={...pause,lineupSnapshot:[...lineup,{...lineup[1],playerId:"ab-7",slotId:"ab-slot-7"}]};
   const emergencyContact=resolveLateMatchOverload(eight,contactOpts);
   check("3.3 keeper contact injury uses emergency choice",emergencyContact.pendingMatchInjury?.injury.kind==="contact"&&emergencyContact.pendingMatchInjury?.allowedEmergencyKeeperIds.length===7);
+  const tackleOpts={playerId:"x",playedMinutes:20,rng:()=>0,tackleInjuries:true,mechanismRng:()=>0.1};
+  const tackled=liveContactInjuryCandidate(tackleOpts);
+  check("3.4 tackle mechanism recorded only for actual injury",tackled.injury?.kind==="tackle"&&tackled.injury.mechanism==="simulated_tackle");
+  check("3.4 tackle does not add a separate injury probability",tackled.chance===hit.chance&&tackled.injury.weeksOut===hit.injury.weeksOut);
+  check("3.4 other collisions remain distinct",liveContactInjuryCandidate({...tackleOpts,mechanismRng:()=>0.8}).injury?.kind==="contact");
+  check("3.4 disabled tackle option preserves contact draw",liveContactInjuryCandidate({...tackleOpts,tackleInjuries:false,mechanismRng:()=>{throw Error("disabled")}}).injury?.kind==="contact");
+  check("3.4 no mechanism draw on healthy interval",!liveContactInjuryCandidate({...tackleOpts,rng:()=>1,mechanismRng:()=>{throw Error("no injury")}}).injury);
+  const tackleStop=resolveLateMatchOverload(pause,{...contactOpts,tackleInjuries:true,tackleRng:()=>0.1});
+  check("3.4 tackle injury uses terminal withdrawal",tackleStop.abandonment?.playersRemaining===6&&tackleStop.injuryWithdrawals[0]?.injury.kind==="tackle");
+  check("3.4 tackle injury survives abandoned record",createAbandonedMatchRecord(tackleStop)?.injuryWithdrawals[0]?.injury.mechanism==="simulated_tackle");
+  const tackleKeeper=resolveLateMatchOverload(eight,{...contactOpts,tackleInjuries:true,tackleRng:()=>0.1});
+  check("3.4 keeper tackle injury uses emergency replacement",tackleKeeper.pendingMatchInjury?.injury.kind==="tackle");
+  check("3.4 reload never draws tackle mechanism twice",(()=>{const saved=JSON.parse(JSON.stringify(tackleKeeper));return resolveLateMatchOverload(saved,{...contactOpts,tackleInjuries:true,tackleRng:()=>{throw Error("redraw")}})===saved})());
+  check("3.4 no fictitious foul or card in injury metadata",!Object.hasOwn(tackled.injury,"offenderId")&&!Object.hasOwn(tackled.injury,"card"));
+
 
 
 
