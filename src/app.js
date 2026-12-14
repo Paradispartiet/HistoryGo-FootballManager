@@ -12901,13 +12901,13 @@ function appendMatchSubstitutions(card, session) {
   }
   const { bench, onPitch, remaining } = availableSubstitutions(session);
   const vacancy=session.emergencyVacancy;
-  if(vacancy&&session.liveMinute===vacancy.minute&&remaining>0){
+  if(vacancy&&getSessionEventIndex(session)!==null&&session.liveMinute>=vacancy.minute&&session.liveMinute===currentPeriodEndMinute(session)&&session.liveMinute<90&&remaining>0){
     const candidates=bench.filter(p=>Number.isFinite(p.fitBySlot?.[vacancy.slotId]?.matchScore));
     if(candidates.length){
       const panel=document.createElement("aside");
       panel.className="matchday-decision-entry";
       appendMatchdaySubheading(panel,"Fyll ledig uteposisjon");
-      appendMatchdayMeta(panel,"Nødkeeperen blir i mål. Du kan bruke ett innbytte for å gjenopprette elleveren nå.");
+      appendMatchdayMeta(panel,"Nødkeeperen blir i mål. Du kan bruke ett innbytte for å fylle den ledige posisjonen ved denne kamppausen.");
       for(const player of candidates){
         const button=document.createElement("button");
         button.type="button";
