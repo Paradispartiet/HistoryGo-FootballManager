@@ -30,6 +30,7 @@ import { normalizeCompetitionHistory, observeCompetitionHistory, getPositionComp
 import { normalizeIntegration, observeIntegration, integrationReport, integrationLines } from "./football-player-integration.js";
 import { summarizeCollectiveMotivation, collectiveReport } from "./football-collective-motivation.js";
 import { normalizeDevelopmentTarget, completedDevelopmentPlans } from "./football-player-development.js";
+import { obsoletePlayerChoices, playerCareerMemory, careerMemoryLines } from "./football-career-memory.js";
 
 const VERSION = "historygo-football-manager.inbox.v1";
 
@@ -1890,7 +1891,8 @@ export function integrateInboxThreads(inboxState, context) {
     const motivation=getPlayerMotivation(motivationHistory,stamped.playerId,date,getSimulatedPersonality(stamped.playerId)?.traits,score);
     const relationContext=stamped.eventKind==="role_changed"?getRelationContext(relationHistory,stamped.playerId,date):null;
     const competition=stamped.eventKind==="unused_regular"?competitionReport(getPositionCompetition(competitionHistory,stamped.playerId,date)):[];
-    return {...stamped,choices,trustBand:band,motivationBand:motivation?.band || null,relationContext,body:[...stamped.body,...competition],sourceSignals:uniqueStrings([...stamped.sourceSignals,...(competition.length?["observed-role-competition"]:[])])};
+    const career=context?.mailEconomy===true?careerMemoryLines(playerCareerMemory(state.threads,promiseUpdate.promises,stamped.playerId,date)):[];
+    return {...stamped,choices,trustBand:band,motivationBand:motivation?.band || null,relationContext,body:[...stamped.body,...competition,...career],sourceSignals:uniqueStrings([...stamped.sourceSignals,...(competition.length?["observed-role-competition"]:[]),...(career.length?["player-career-memory"]:[])])};
   }));
   for(const p of promiseUpdate.settled){
     const id="inbox:promise:"+p.id;
@@ -1915,7 +1917,8 @@ export function integrateInboxThreads(inboxState, context) {
         normalizeMailDate({season:m.deliveredSeason,week:m.deliveredWeek,day:m.deliveredDay})) &&
       ((t.eventKind === "unused_regular" && m.eventKind === "playing_return") ||
        (t.eventKind === "role_changed" && m.eventKind === "role_changed")))).map(t => t.id);
-  const superseded = uniqueStrings([...delivery.superseded, ...retired]);
+  const expiredChoices=context?.mailEconomy===true?obsoletePlayerChoices(state.threads,promiseDate):[];
+  const superseded = uniqueStrings([...delivery.superseded, ...retired,...expiredChoices]);
   return {
     ...state,
     threads: [...state.threads.map(t => superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
@@ -1953,6 +1956,7 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
     return { inboxState: state, offPitchEvent: null, thread: null, choice: null };
   }
 
+  if(obsoletePlayerChoices([thread],context?.decisionDate).length)return {inboxState:state,offPitchEvent:null,thread:null,choice:null};
   if(choice.id==="plan_role_training"){
     const date=normalizeMailDate(context?.decisionDate),delivered=normalizeMailDate({season:thread.deliveredSeason,week:thread.deliveredWeek,day:thread.deliveredDay});
     if(!date||!delivered||date.season!==delivered.season||mailDateBefore(date,delivered)||!thread.developmentTarget)return {inboxState:state,offPitchEvent:null,thread:null,choice:null};
