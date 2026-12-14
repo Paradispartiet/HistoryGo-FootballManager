@@ -345,17 +345,19 @@ export function liveLoadAdvice(conditions, { lineup = [], minute, intensity = 1 
 }
 
 // Reserve a fraction of the existing match injury risk for a revealed pause.
-export function liveInjuryCandidate(condition, {playerId, minutes, intensity=1, rng=Math.random} = {}) {
+export function liveInjuryCandidate(condition, {playerId, minutes, intensity=1, rng=Math.random, reserved=0, fraction=0.5} = {}) {
   if (!playerId || !Number.isFinite(minutes) || minutes <= 0 || isInjured(condition)) return null;
   const projected = conditionFor(applyMatchLoad([condition || createCondition(playerId)], {
     played:[{playerId,minutes}], intensity
   }),playerId);
-  const chance = injuryChanceFor(projected,minutes) * 0.5;
+  const prior=clamp(num(reserved),0,0.025);
+  const target=Math.max(prior,injuryChanceFor(projected,minutes)*clamp(num(fraction,0.5),0,0.5));
+  const chance=(target-prior)/(1-prior);
   if (chance <= 0) return null;
   const draw = rng();
   const relapse = num(projected.returnWeeks)>0;
   const severe = !relapse && projected.load>=98 && projected.consecutiveFullMatches>=8 && draw<chance*0.15;
-  return {playerId, chance, injury:draw<chance ? {
+  return {playerId, chance:target, injury:draw<chance ? {
     weeksOut:relapse ? (projected.load>=80?4:2) : severe?6:projected.load>=90?3:projected.load>=80?2:1,
     kind:relapse?"relapse":severe?"severe-overload":"overload",
     reason:relapse?"Tilbakefall under kamp etter skade":"Belastningsskade under kamp"
