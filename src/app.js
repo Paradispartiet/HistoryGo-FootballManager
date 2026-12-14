@@ -1,3 +1,4 @@
+import { completeContactExposure } from "./football-contact-injuries.js";
 import { canUseLeagueAbandonmentPilot, leagueInjuryPilotOptions, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "./football-abandonment-league-pilot.js";
 import { classifyClubMessage } from "./football-club-communication.js";
 import { buildGlimtHistoricalPreview, renderGlimtHistoricalPreview } from "./football-glimt-historical-preview.js";
@@ -4192,6 +4193,7 @@ function registerMatchInPlayerCondition(lastMatch) {
     intensity: getMatchIntensityFactor(),
     liveExposure: lastMatch.liveInjuryExposure,
     injuryWithdrawals: lastMatch.injuryWithdrawals,
+    postMatchContactInjuries: lastMatch.postMatchContactInjuries,
     activePlayerIds: getUnlockedPlayers().map(player=>player.id)
   });
   state.playerConditionMatchIds = [...(state.playerConditionMatchIds || []), matchId].slice(-60);
@@ -4983,6 +4985,13 @@ function commitCompletedMatchday(session) {
   if(state.matchday?.session!==session)return false;
   const result=finalizeMatchdaySession(session);
   if(!result)return false;
+  const injuryOptions=leagueInjuryPilotOptions({mode:state.modeEnvelope?.activeMode,season:state.leagueSeason,playoff:state.leaguePlayoff,session});
+  if(injuryOptions.contactInjuries){
+    const completion=completeContactExposure({enabled:true,matchId:session.id,played:result.playerStats?.appearances||[],
+      liveExposure:result.liveContactExposure,withdrawals:result.injuryWithdrawals,conditions:getPlayerCondition()});
+    result.liveContactExposure=completion.exposure;
+    result.postMatchContactInjuries=completion.diagnoses;
+  }
     // Siste hendelse besvart: avslutt kampen og vis sluttrapporten.
     // Fang terminlistekonteksten FØR completeLeagueRound() flytter serien til
     // neste runde. Rapporten må aldri blande forrige motstander med neste
@@ -13174,6 +13183,13 @@ function renderMatchdayReport(container, lastMatch) {
   const card = document.createElement("article");
   card.className = "matchday-result-card matchday-report-card";
 
+  if(lastMatch?.postMatchContactInjuries?.length){
+    const medical=document.createElement("aside");medical.className="matchday-decision-entry";medical.dataset.postMatchContactInjuries="true";
+    appendMatchdaySubheading(medical,"Skader konstatert etter kampen");
+    for(const event of lastMatch.postMatchContactInjuries)appendMatchdayMeta(medical,
+      `${event.name||event.playerId}: ${event.injury.kind==="tackle"?"taklingsskade":"kontaktskade"} · anslått fravær ${event.injury.weeksOut} uker.`);
+    card.append(medical);
+  }
   const safeOutcome = ["win", "draw", "loss"].includes(report.outcome) ? report.outcome : "draw";
   const safeOutcomeLabel = { win: "Seier", draw: "Uavgjort", loss: "Tap" }[safeOutcome];
 

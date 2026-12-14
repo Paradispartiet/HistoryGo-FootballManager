@@ -490,7 +490,7 @@ export function applyTrainingInjuries(conditions, { week, playerIds = [], rested
 
 // Hele etterkamp-steget i ett: belastning, form og skaderisiko, i den
 // rekkefølgen. Skaderisikoen leser belastningen kampen nettopp la på.
-export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng, liveExposure=[], injuryWithdrawals=[], activePlayerIds=[] } = {}) {
+export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng, liveExposure=[], injuryWithdrawals=[], postMatchContactInjuries=[], activePlayerIds=[] } = {}) {
   let next = applyMatchLoad(conditions, { played, intensity });
   next = applyMatchForm(next, { played, goals, outcome });
   next = applyMatchWorkloadReactions(conditions,next,{played,activePlayerIds,intensity});
@@ -502,6 +502,13 @@ export function applyMatchToConditions(conditions, { played, goals, outcome, int
     condition.injury={...event.injury};
     condition.returnWeeks=0;
     recordInjury(condition,"live-match",{minute:event.minute});
+  }
+  for(const event of asArray(postMatchContactInjuries)){
+    const c=map.get(event?.playerId);
+    if(!c||isInjured(c)||!asArray(played).some(p=>p?.playerId===event.playerId&&num(p.minutes)>0)||
+      !["contact","tackle"].includes(event?.injury?.kind)||!Number.isInteger(event.injury.weeksOut)||event.injury.weeksOut<1||event.injury.weeksOut>4)continue;
+    c.injury={...event.injury};c.returnWeeks=0;
+    recordInjury(c,"post-match-contact");
   }
   return rollInjuries([...map.values()], { played, rng, liveExposure });
 }
