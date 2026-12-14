@@ -1,4 +1,4 @@
-import { allowsCompetitionResult, administrativeResultMetadata } from "./football-match-adjudication.js";
+import { allowsCompetitionResult, administrativeResultMetadata, validSavedAdministrativeResults, alreadyUsedAdministrativeDecision } from "./football-match-adjudication.js";
 // HG Football Manager — Tournament v1 (EM / VM for landslagsmodus)
 //
 // Landslagsmodus hadde spillere, men ingenting å spille om. Denne motoren gir
@@ -425,6 +425,7 @@ export function applyTournamentMatchResult(state, matchdayResult) {
   const fixture = getCurrentTournamentMatch(state);
   if (!fixture) return state;
   if(!allowsCompetitionResult(matchdayResult,"tournament",fixture.id))return state;
+  if(alreadyUsedAdministrativeDecision(matchdayResult,state.fixtures.map(f=>f.result?.administrative)))return state;
   // An administrative draw in a knockout cannot invent a penalty shootout.
   if(matchdayResult?.status==="adjudicated_abandonment"&&state.stage!=="group"&&matchdayResult.score.for===matchdayResult.score.against)return state;
 
@@ -569,5 +570,8 @@ export function normalizeTournamentState(value) {
   if (!isNonEmptyString(value.managerTeamId) || !Array.isArray(value.teams) || !Array.isArray(value.fixtures)) {
     return null;
   }
+  if(!validSavedAdministrativeResults(value.fixtures.map(f=>({metadata:f.result?.administrative,fixtureId:f.id,
+    completed:f.status==="completed",managerInvolved:f.homeId===value.managerTeamId||f.awayId===value.managerTeamId,
+    score:f.homeId===value.managerTeamId?{for:f.result?.homeGoals,against:f.result?.awayGoals}:{for:f.result?.awayGoals,against:f.result?.homeGoals}})),"tournament"))return null;
   return structuredClone(value);
 }
