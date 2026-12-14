@@ -55,3 +55,24 @@ export function alreadyUsedAdministrativeDecision(result,metadata){
   return result?.status==="adjudicated_abandonment"&&metadata.some(m=>
     m&&(m.decisionId===result.decisionId||m.recordId===result.id));
 }
+
+
+// IFAB Law 3 establishes the seven-player threshold, not a universal
+// administrative score. The simulation must supply an explicit competition
+// policy and an explicit determination of responsibility.
+export function resolveAbandonmentByPolicy(record,policy,{responsibleSide,decisionId}={}){
+  if(policy?.version!==1||policy?.basis!=="simulation_rule"||
+    policy.competition!==record?.competition||!modes.includes(policy.competition)||
+    responsibleSide!=="manager"||!validId(policy.id)||!validId(decisionId)||
+    !validScore(policy.forfeitScore)||policy.forfeitScore.for>=policy.forfeitScore.against)return null;
+  const score=policy.forfeitScore;
+  const observed=record.observedScore;
+  if(!validScore(observed))return null;
+  const officialScore=policy.keepWorseObservedDefeat===true&&
+    observed.against-observed.for>score.against-score.for?observed:score;
+  return createAdministrativeMatchResult(record,{
+    competition:policy.competition,fixtureId:record.fixtureId,decisionId,
+    reason:`Simulert konkurranseavgjørelse (${policy.id}): laget kunne ikke fortsette.`,
+    officialScore
+  });
+}
