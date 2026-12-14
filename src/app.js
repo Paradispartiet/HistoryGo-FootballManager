@@ -1,4 +1,4 @@
-import { canUseLeagueAbandonmentPilot, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "./football-abandonment-league-pilot.js";
+import { canUseLeagueAbandonmentPilot, leagueInjuryPilotOptions, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "./football-abandonment-league-pilot.js";
 import { classifyClubMessage } from "./football-club-communication.js";
 import { buildGlimtHistoricalPreview, renderGlimtHistoricalPreview } from "./football-glimt-historical-preview.js";
 import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
@@ -11988,9 +11988,9 @@ function stopMatchLive() {
 function resolveVisibleLateMatchInjury() {
   const session=state.matchday?.session;
   if (!session) return false;
-  const allowAbandonment=canUseLeagueAbandonmentPilot({mode:state.modeEnvelope?.activeMode,
+  const injuryOptions=leagueInjuryPilotOptions({mode:state.modeEnvelope?.activeMode,
     season:state.leagueSeason,playoff:state.leaguePlayoff,session});
-  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor(),multiPause:true,emergencyKeeper:true,allowAbandonment});
+  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor(),multiPause:true,emergencyKeeper:true,...injuryOptions});
   if(next.abandonment&&!validateAbandonedMatchSave(next))return false;
   if (next===session) return false;
   if (next.matchClockVersion===2 && !validateFineClockSave(next)) return false;

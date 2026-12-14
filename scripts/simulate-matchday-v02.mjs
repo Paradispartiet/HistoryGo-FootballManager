@@ -1,4 +1,4 @@
-import { canUseLeagueAbandonmentPilot, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "../src/football-abandonment-league-pilot.js";
+import { canUseLeagueAbandonmentPilot, leagueInjuryPilotOptions, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "../src/football-abandonment-league-pilot.js";
 import { settleAbandonedMatch } from "../src/football-abandoned-match-settlement.js";
 import { resolveAbandonmentByPolicy } from "../src/football-match-adjudication.js";
 import { applyAbandonedMatchToConditions } from "../src/football-player-condition.js";
@@ -1932,6 +1932,32 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("RC7 other mode remains unchanged",persisted?.sessions.national.test==="preserved");
   check("RC7 failed save leaves old terminal state",persistLeagueAbandonmentSnapshot({setItem:()=>{throw Error("quota")}},envelope,planned)===null&&envelope.sessions.league.matchday.session===pilotSession);
   check("RC7 completed snapshot cannot settle twice",prepareLeagueAbandonmentSnapshot(JSON.parse(writes[0][1]).sessions.league)===null);
+
+  // 4.0 RC5: actual league activation options, terminal save and medical settlement.
+  const injuryPilotSession={...pause,opponent:pilotSession.opponent};
+  const injuryPilotArgs={...args,session:injuryPilotSession};
+  const enabledOptions=leagueInjuryPilotOptions(injuryPilotArgs);
+  check("RC5 league activation enables both contact mechanisms",enabledOptions.allowAbandonment&&enabledOptions.contactInjuries&&enabledOptions.tackleInjuries);
+  check("RC5 activation excluded for national, playoff, final round and unrelated fixture",
+    [{...injuryPilotArgs,mode:"national"},{...injuryPilotArgs,playoff:{status:"active"}},
+      {...injuryPilotArgs,season:{...pilotLeague,currentRound:2}},
+      {...injuryPilotArgs,session:{...injuryPilotSession,opponent:{...pilotSession.opponent,matchId:"wrong"}}}]
+    .every(input=>Object.values(leagueInjuryPilotOptions(input)).every(value=>value===false)));
+  const rc5Options={conditions:[],multiPause:true,emergencyKeeper:true,...enabledOptions,rng:()=>1,contactRng:()=>0};
+  const rc5Contact=resolveLateMatchOverload(injuryPilotSession,{...rc5Options,tackleRng:()=>0.8});
+  const rc5Tackle=resolveLateMatchOverload(injuryPilotSession,{...rc5Options,tackleRng:()=>0.1});
+  check("RC5 contact and tackle lead to valid terminal saves",
+    validateAbandonedMatchSave(rc5Contact)&&validateAbandonedMatchSave(rc5Tackle)&&
+    rc5Contact.injuryWithdrawals[0]?.injury.kind==="contact"&&rc5Tackle.injuryWithdrawals[0]?.injury.kind==="tackle");
+  const rc5Restored=JSON.parse(JSON.stringify(rc5Tackle));
+  check("RC5 reloaded terminal tackle never rerolls",
+    resolveLateMatchOverload(rc5Restored,{...rc5Options,contactRng:()=>{throw Error("contact redraw")}})===rc5Restored);
+  const rc5Settled=prepareLeagueAbandonmentSnapshot({...pilotState,matchday:{...pilotState.matchday,session:rc5Restored}});
+  check("RC5 tackle survives league settlement and medical accounting",
+    rc5Settled?.playerCondition.find(p=>p.playerId===rc5Tackle.abandonment?.playerId)?.injury?.kind==="tackle"&&
+    rc5Settled?.matchday.lastMatch.injuryWithdrawals[0]?.injury.mechanism==="simulated_tackle");
+  check("RC5 disabled scope cannot draw contact",
+    resolveLateMatchOverload(injuryPilotSession,{...rc5Options,...leagueInjuryPilotOptions({...injuryPilotArgs,mode:"national"}),contactRng:()=>{throw Error("disabled draw")}})===injuryPilotSession);
 
   // 3.3: independent contact risk for rested players; existing injury lifecycle.
   const chance=contactInjuryChance(90);
