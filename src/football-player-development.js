@@ -18,10 +18,10 @@ export function completedDevelopmentPlans(threads,event){
     const plans=threads.filter(t=>{
       const target=normalizeDevelopmentTarget(t?.developmentTarget),answered=date(t?.resolvedAt);
       const delivered=date({season:t?.deliveredSeason,week:t?.deliveredWeek,day:t?.deliveredDay});
-      return t?.type==="assistant"&&t.eventKind==="role_changed"&&id(t.id)&&t.id.startsWith("inbox:selection:")&&t.playerId===m.playerId&&id(t.playerName)&&target?.roleId===m.targetId&&t.resolvedChoiceId==="plan_role_training"&&Array.isArray(t.choices)&&t.choices.some(c=>c.id==="plan_role_training")&&delivered&&answered&&delivered.season===answered.season&&!before(answered,delivered)&&before(answered,d)&&!done.has("development-plan:"+t.id);
+      return t?.type==="assistant"&&t.eventKind==="role_changed"&&id(t.id)&&t.id.startsWith("inbox:selection:")&&t.playerId===m.playerId&&id(t.playerName)&&target?.roleId===m.targetId&&t.resolvedChoiceId==="plan_role_training"&&Array.isArray(t.choices)&&t.choices.some(c=>c.id==="plan_role_training")&&delivered&&answered&&delivered.season===answered.season&&!before(answered,delivered)&&before(answered,d);
     }).sort((a,b)=>b.resolvedAt.week-a.resolvedAt.week||b.resolvedAt.day-a.resolvedAt.day);
     const p=plans[0];
-    if(!p||plans.slice(1).some(t=>t.resolvedAt.week===p.resolvedAt.week&&t.resolvedAt.day===p.resolvedAt.day)||used.has(p.id))continue;
+    if(!p||done.has("development-plan:"+p.id)||plans.slice(1).some(t=>t.resolvedAt.week===p.resolvedAt.week&&t.resolvedAt.day===p.resolvedAt.day)||used.has(p.id))continue;
     used.add(p.id);
     result.push({planId:p.id,playerId:p.playerId,playerName:p.playerName,roleId:m.targetId,roleName:p.developmentTarget.roleName,before:m.before,after:m.after,date:d});
   }
