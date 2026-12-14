@@ -1033,6 +1033,22 @@ check("indeks over lang karriere beholder alle meldinger",buildMailboxIndex(norm
   const result=integrateInboxThreads(integrateInboxThreads(createInboxState(),ctx),recovered);
   check("resolved physical concern archives rest request",!getActiveInboxThreads(result).some(t=>t.id.startsWith("inbox:medical:squad:")));
 }
+// Integration with the newer league mail economy and dated seasons.
+{
+  const context={season:2,week:6,phase:"training",mailEconomy:true,
+    activePlayerIds:["actual"],playerConditions:[{playerId:"actual",name:"Aktiv",load:95}]};
+  const first=integrateInboxThreads(createInboxState(),context);
+  const report=first.threads.find(t=>t.id.startsWith("inbox:medical:squad:"));
+  check("league economy still delivers factual medical report",report?.priority==="urgent"&&report.deliveredWeek===6&&report.deliveredSeason===2);
+  check("league economy does not duplicate unchanged medical report",integrateInboxThreads(first,context).threads.filter(t=>t.id.startsWith("inbox:medical:squad:")).length===1);
+  const read=markInboxThreadRead(first,report.id);
+  check("medical read state preserved in league economy",integrateInboxThreads(read,context).threads.find(t=>t.id===report.id)?.status==="read");
+  const next=integrateInboxThreads(read,{...context,season:3});
+  check("identical medical issue next season has distinct ID",getActiveInboxThreads(next).some(t=>t.id.startsWith("inbox:medical:squad:")&&t.id!==report.id));
+  check("old medical report archived across seasons",getArchivedInboxThreads(next).some(t=>t.id===report.id));
+  const healed=integrateInboxThreads(next,{...context,season:3,playerConditions:[{playerId:"actual",load:30}]});
+  check("healthy squad archives medical report without affecting other families",!getActiveInboxThreads(healed).some(t=>t.id.startsWith("inbox:medical:squad:")));
+}
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
