@@ -1,6 +1,8 @@
 import { settleAbandonedMatch } from "../src/football-abandoned-match-settlement.js";
 import { resolveAbandonmentByPolicy } from "../src/football-match-adjudication.js";
 import { applyAbandonedMatchToConditions } from "../src/football-player-condition.js";
+import { individualInjuryRisk, injuryChanceFor as individualChance, liveLoadAdvice as individualAdvice, createCondition as individualCondition } from "../src/football-player-condition.js";
+import { contactInjuryChance, liveContactInjuryCandidate, CONTACT_INJURY_RATE_PER_90 } from "../src/football-contact-injuries.js";
 import { normalizeLeagueSeason as reloadAwardLeague, LEAGUE_SEASON_VERSION as awardLeagueVersion } from "../src/football-league-season.js";
 import { normalizeLeaguePlayoff as reloadAwardPlayoff, LEAGUE_PLAYOFF_VERSION as awardPlayoffVersion } from "../src/football-league-playoff.js";
 import { normalizeTournamentState as reloadAwardTournament, TOURNAMENT_VERSION as awardTournamentVersion } from "../src/football-tournament.js";
@@ -1905,6 +1907,46 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   const tiedStop=abandonMatchForInjury(tied,event);
   check("3.2.2 RC3 exact log minute even with existing entry",tiedStop.minuteLog.at(-1).minute===minute&&validateAbandonedMatchSave(tiedStop));
   check("3.2.2 RC3 terminal injury cannot be changed",applyConfirmedMatchInjuryWithdrawal(automatic,event)===automatic);
+  // 3.3: independent contact risk for rested players; existing injury lifecycle.
+  const chance=contactInjuryChance(90);
+  check("3.3 calibrated per-90 contact probability",Math.abs(chance-CONTACT_INJURY_RATE_PER_90)<1e-12);
+  check("3.3 exposure independent of number of pauses",Math.abs((1-contactInjuryChance(20))*(1-contactInjuryChance(25))*(1-contactInjuryChance(45))-(1-chance))<1e-12);
+  check("3.3 no exposure for unused substitute",contactInjuryChance(0)===0&&liveContactInjuryCandidate({playerId:"x",playedMinutes:0})===null);
+  check("3.3 already injured player cannot be drawn",liveContactInjuryCandidate({playerId:"x",playedMinutes:20,alreadyInjured:true})===null);
+  check("3.3 duplicate checked minutes cannot reroll",liveContactInjuryCandidate({playerId:"x",playedMinutes:20,checkedMinutes:20,rng:()=>{throw Error("redraw")}})===null);
+  const hit=liveContactInjuryCandidate({playerId:"x",playedMinutes:20,rng:()=>0});
+  check("3.3 collision can cause independent withdrawal",hit?.injury?.kind==="contact"&&hit.injury.weeksOut===4);
+  check("3.3 short absence available",liveContactInjuryCandidate({playerId:"x",playedMinutes:20,rng:()=>contactInjuryChance(20)*0.8})?.injury?.weeksOut===1);
+  check("3.3 subsequent check uses only new minutes",Math.abs(liveContactInjuryCandidate({playerId:"x",playedMinutes:45,checkedMinutes:20,rng:()=>1}).chance-contactInjuryChance(25))<1e-12);
+  const contactOpts={conditions:[],multiPause:true,emergencyKeeper:true,allowAbandonment:true,contactInjuries:true,rng:()=>1,contactRng:()=>0};
+  const contactStop=resolveLateMatchOverload(pause,contactOpts);
+  check("3.3 rested player contact injury can cause abandonment",contactStop.abandonment?.playersRemaining===6&&contactStop.injuryWithdrawals[0]?.injury.kind==="contact");
+  check("3.3 contact and overload ledgers separate",contactStop.liveContactExposure?.[0]?.checkedMinutes===minute&&!contactStop.liveInjuryExposure?.length);
+  check("3.3 stopped match reload cannot redraw contact",(()=>{const saved=JSON.parse(JSON.stringify(contactStop));return resolveLateMatchOverload(saved,{...contactOpts,contactRng:()=>{throw Error("redraw")}})===saved})());
+  const noContact=resolveLateMatchOverload(pause,{...contactOpts,contactRng:()=>1});
+  check("3.3 no-hit pause preserves all seven",!noContact.abandonment&&noContact.lineupSnapshot.length===7&&noContact.liveContactExposure?.length===7);
+  check("3.3 no-hit reload cannot redraw",resolveLateMatchOverload(noContact,{...contactOpts,contactRng:()=>{throw Error("redraw")}})===noContact);
+  const disabled=resolveLateMatchOverload(pause,{...contactOpts,contactInjuries:false,contactRng:()=>{throw Error("disabled")}})
+  check("3.3 disabled pilot leaves existing gameplay unchanged",!disabled.abandonment&&!disabled.liveContactExposure);
+  const eight={...pause,lineupSnapshot:[...lineup,{...lineup[1],playerId:"ab-7",slotId:"ab-slot-7"}]};
+  const emergencyContact=resolveLateMatchOverload(eight,contactOpts);
+  check("3.3 keeper contact injury uses emergency choice",emergencyContact.pendingMatchInjury?.injury.kind==="contact"&&emergencyContact.pendingMatchInjury?.allowedEmergencyKeeperIds.length===7);
+  const tackleOpts={playerId:"x",playedMinutes:20,rng:()=>0,tackleInjuries:true,mechanismRng:()=>0.1};
+  const tackled=liveContactInjuryCandidate(tackleOpts);
+  check("3.4 tackle mechanism recorded only for actual injury",tackled.injury?.kind==="tackle"&&tackled.injury.mechanism==="simulated_tackle");
+  check("3.4 tackle does not add a separate injury probability",tackled.chance===hit.chance&&tackled.injury.weeksOut===hit.injury.weeksOut);
+  check("3.4 other collisions remain distinct",liveContactInjuryCandidate({...tackleOpts,mechanismRng:()=>0.8}).injury?.kind==="contact");
+  check("3.4 disabled tackle option preserves contact draw",liveContactInjuryCandidate({...tackleOpts,tackleInjuries:false,mechanismRng:()=>{throw Error("disabled")}}).injury?.kind==="contact");
+  check("3.4 no mechanism draw on healthy interval",!liveContactInjuryCandidate({...tackleOpts,rng:()=>1,mechanismRng:()=>{throw Error("no injury")}}).injury);
+  const tackleStop=resolveLateMatchOverload(pause,{...contactOpts,tackleInjuries:true,tackleRng:()=>0.1});
+  check("3.4 tackle injury uses terminal withdrawal",tackleStop.abandonment?.playersRemaining===6&&tackleStop.injuryWithdrawals[0]?.injury.kind==="tackle");
+  check("3.4 tackle injury survives abandoned record",createAbandonedMatchRecord(tackleStop)?.injuryWithdrawals[0]?.injury.mechanism==="simulated_tackle");
+  const tackleKeeper=resolveLateMatchOverload(eight,{...contactOpts,tackleInjuries:true,tackleRng:()=>0.1});
+  check("3.4 keeper tackle injury uses emergency replacement",tackleKeeper.pendingMatchInjury?.injury.kind==="tackle");
+  check("3.4 reload never draws tackle mechanism twice",(()=>{const saved=JSON.parse(JSON.stringify(tackleKeeper));return resolveLateMatchOverload(saved,{...contactOpts,tackleInjuries:true,tackleRng:()=>{throw Error("redraw")}})===saved})());
+  check("3.4 no fictitious foul or card in injury metadata",!Object.hasOwn(tackled.injury,"offenderId")&&!Object.hasOwn(tackled.injury,"card"));
+
+
 
 
 }
@@ -1989,6 +2031,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   tWrong.fixtures[0].result.administrative.playedMinutes=90;
   check("RC5 tournament invalid administrative minutes rejected",reloadAwardTournament(tWrong)===null);
   check("RC5 ordinary legacy competition save remains compatible",reloadAwardLeague({...season,version:awardLeagueVersion})!==null&&reloadAwardPlayoff({...playoff,version:awardPlayoffVersion})!==null&&reloadAwardTournament({...tournament,version:awardTournamentVersion})!==null);
+
   // RC6: explicit policy selection and independent medical accounting.
   const rule={version:1,id:"league-simulation-v1",basis:"simulation_rule",competition:"league",forfeitScore:{for:0,against:3},keepWorseObservedDefeat:true};
   const responsibility={responsibleSide:"manager",decisionId:"decision-policy"};
@@ -2031,5 +2074,27 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
 
 
 
+}
+// 3.5: transparent individual career risk and shared manager advice.
+{
+  const rested={...individualCondition("a"),load:20,injuryCount:8,relapseCount:2};
+  const normal={...individualCondition("b"),load:78,consecutiveFullMatches:2};
+  const recurring={...normal,injuryCount:4,relapseCount:1};
+  const returning={...normal,returnWeeks:2};
+  const r=individualInjuryRisk(recurring);
+  check("3.5 rested history alone cannot create overload risk",individualInjuryRisk(rested).total===0);
+  check("3.5 repeated simulated injury changes eligible risk",r.total>individualInjuryRisk(normal).total&&r.historyExtra>0);
+  check("3.5 history multiplier capped",individualInjuryRisk({...normal,injuryCount:100,relapseCount:100}).historyFactor===1.25);
+  check("3.5 comeback risk is additional and time sensitive",individualInjuryRisk(returning).relapseRisk>individualInjuryRisk(returning,45).relapseRisk);
+  check("3.5 no minutes no risk",individualInjuryRisk(returning,0).total===0);
+  check("3.5 already injured no new risk",individualInjuryRisk({...returning,injury:{weeksOut:2}}).total===0);
+  check("3.5 no player reputation or ability input",individualInjuryRisk({...normal,overall:99,age:40,name:"Celebrity"}).total===individualInjuryRisk(normal).total);
+  check("3.5 breakdown matches engine exactly",r.total===individualChance(recurring)&&Math.abs(r.total-r.overloadRisk-r.historyExtra-r.relapseRisk)<1e-12);
+  check("3.5 total risk bounded",individualInjuryRisk({...returning,load:100,injuryCount:50}).total<=0.05);
+  check("3.5 history explanation reflects real multiplier",r.reasons.includes("Tidligere skader i denne karrieren")&&!individualInjuryRisk(rested).reasons.length);
+  const saved=JSON.stringify(returning);
+  const advice=individualAdvice([returning],{lineup:[{playerId:"b",name:"B",onFrom:0}],minute:45,intensity:1});
+  check("3.5 manager receives career risk explanation",advice[0]?.riskReasons.includes("Belastning kort tid etter skade"));
+  check("3.5 advisory is read-only",JSON.stringify(returning)===saved);
 }
 process.exit(failures === 0 ? 0 : 1);
