@@ -425,6 +425,8 @@ export function applyTournamentMatchResult(state, matchdayResult) {
   const fixture = getCurrentTournamentMatch(state);
   if (!fixture) return state;
   if(!allowsCompetitionResult(matchdayResult,"tournament",fixture.id))return state;
+  // An administrative draw in a knockout cannot invent a penalty shootout.
+  if(matchdayResult?.status==="adjudicated_abandonment"&&state.stage!=="group"&&matchdayResult.score.for===matchdayResult.score.against)return state;
 
   const next = structuredClone(state);
   const managerId = next.managerTeamId;
