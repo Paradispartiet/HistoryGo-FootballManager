@@ -7195,6 +7195,8 @@ function getMiniSeasonNextOpponent() {
 // registreringen idempotent (reload/dobbeltkall gir aldri dobbel registrering).
 // Selve uke-rullen skjer når Club Week går fra oppsummering til ny uke.
 function registerMatchInMiniSeason(lastMatch) {
+  // Abandoned records must use the dedicated administrative path, not this normal match pipeline.
+  if(lastMatch?.status==="abandoned"||lastMatch?.status==="adjudicated_abandonment"||lastMatch?.abandonment)return;
   if (isNationalModeActive()) {
     registerMatchInTournament(lastMatch);
     return;
