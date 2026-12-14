@@ -30,6 +30,9 @@ import { adaptHgFormations } from "../src/hg-football-formation-adapter.js";
 import {
   simulateMatchday,
   applyConfirmedMatchInjuryWithdrawal,
+  abandonMatchForInjury,
+  createAbandonedMatchRecord,
+  advanceMatchClockBlock,
   resolveLateMatchOverload,
   resolveEmergencyKeeper,
   applyEmergencyVacancySubstitution,
@@ -1823,5 +1826,38 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   const deferredReport=finalizeMatchdaySession(deferredFilled);
   check("3.2.3 substitute minutes start at later pause",deferredReport.playerStats.appearances.find(p=>p.playerId==="em-bench")?.minutes===90-secondMinute);
   check("3.2.3 original keeper minutes unaffected by delayed replacement",deferredReport.playerStats.appearances.find(p=>p.playerId==="em-0")?.minutes===pause.liveMinute);
+}
+// 3.2.2: explicit terminal injury state, no competition result invented.
+{
+  const base=createMatchdaySession({teamFit:strongFit,formation:getFormationById("classic_442"),tactic,opponent});
+  const lineup=Array.from({length:7},(_,i)=>({playerId:"ab-"+i,name:"Player "+i,slotId:"ab-slot-"+i,position:i===0?"GK":"CM",onFrom:0,matchScore:70}));
+  const first=advanceMatchClock({...base,phase:"event_1",lineupSnapshot:lineup,benchSnapshot:[],playedPlayers:[],substitutions:[]});
+  const minute=first.timeline.at(-1).range.to;
+  const pause={...first,liveMinute:minute};
+  const injury={weeksOut:3};
+  const event={playerId:"ab-0",injury};
+  const previous=JSON.stringify(pause);
+  const stopped=abandonMatchForInjury(pause,event);
+  check("3.2.2 seven down to six terminates match",stopped.abandonment?.playersRemaining===6&&stopped.lineupSnapshot.length===6);
+  check("3.2.2 keeper injury needs no emergency selection after abandonment",stopped.pendingMatchInjury===null&&stopped.abandonment?.playerId==="ab-0");
+  check("3.2.2 source session unmodified",JSON.stringify(pause)===previous);
+  check("3.2.2 no score or played timeline changes",JSON.stringify(stopped.score)===JSON.stringify(pause.score)&&JSON.stringify(stopped.timeline)===JSON.stringify(pause.timeline));
+  check("3.2.2 injury recorded exactly once",stopped.injuryWithdrawals?.length===1&&stopped.injuryWithdrawals[0].injury.weeksOut===3);
+  check("3.2.2 all actual appearances end at abandonment minute",stopped.playedPlayers.length===7&&stopped.playedPlayers.every(p=>p.to===minute));
+  check("3.2.2 no further clock movement",advanceMatchClock(stopped)===stopped&&advanceMatchClockBlock(stopped)===stopped);
+  check("3.2.2 normal finalization forbidden",finalizeMatchdaySession(stopped)===null);
+  check("3.2.2 reload cannot repeat terminal injury",(()=>{const restored=JSON.parse(JSON.stringify(stopped));return abandonMatchForInjury(restored,event)===restored})());
+  check("3.2.2 unrevealed pause rejected",(()=>{const hidden={...pause,liveMinute:minute-1};return abandonMatchForInjury(hidden,event)===hidden})());
+  check("3.2.2 eight players do not trigger abandonment",(()=>{const eight={...pause,lineupSnapshot:[...lineup,{...lineup[1],playerId:"ab-7",slotId:"ab-slot-7"}]};return abandonMatchForInjury(eight,event)===eight})());
+  const reserve={playerId:"ab-res",name:"Reserve",naturalPositions:["GK"],fitBySlot:{"ab-slot-0":{matchScore:65}}};
+  check("3.2.2 unused substitution defers abandonment",(()=>{const bench={...pause,benchSnapshot:[reserve]};return abandonMatchForInjury(bench,event)===bench})());
+  check("3.2.2 exhausted substitution quota permits abandonment",abandonMatchForInjury({...pause,benchSnapshot:[reserve],substitutions:[{inPlayerId:"used1"},{inPlayerId:"used2"},{inPlayerId:"used3"}]},event).abandonment?.playersRemaining===6);
+  check("3.2.2 outfield injury also terminates at six",abandonMatchForInjury(pause,{playerId:"ab-1",injury}).abandonment?.playerId==="ab-1");
+  const record=createAbandonedMatchRecord(stopped);
+  check("3.2.2 separate pending administrative record",record?.status==="abandoned"&&record.officialScore===null&&record.outcome===null&&record.abandonment.adjudication==="pending");
+  check("3.2.2 observed score and actual time preserved",record?.playedMinutes===minute&&JSON.stringify(record.observedScore)===JSON.stringify(pause.score));
+  check("3.2.2 no invented 90 minute appearances",record?.playerStats.appearances.length===7&&record.playerStats.appearances.every(p=>p.minutes===minute));
+  check("3.2.2 stable record identity on reload",record?.id===createAbandonedMatchRecord(JSON.parse(JSON.stringify(stopped)))?.id);
+  check("3.2.2 ordinary session cannot produce abandoned record",createAbandonedMatchRecord(pause)===null);
 }
 process.exit(failures === 0 ? 0 : 1);
