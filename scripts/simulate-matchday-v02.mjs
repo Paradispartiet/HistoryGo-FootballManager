@@ -1,3 +1,6 @@
+import { normalizeLeagueSeason as reloadAwardLeague, LEAGUE_SEASON_VERSION as awardLeagueVersion } from "../src/football-league-season.js";
+import { normalizeLeaguePlayoff as reloadAwardPlayoff, LEAGUE_PLAYOFF_VERSION as awardPlayoffVersion } from "../src/football-league-playoff.js";
+import { normalizeTournamentState as reloadAwardTournament, TOURNAMENT_VERSION as awardTournamentVersion } from "../src/football-tournament.js";
 import { createAdministrativeMatchResult as createAward, allowsCompetitionResult as allowsAward } from "../src/football-match-adjudication.js";
 import { completeLeagueRound as awardLeagueRound, createLeagueTable as awardLeagueTable } from "../src/football-league-season.js";
 import { completePlayoffLeg as awardPlayoffLeg } from "../src/football-league-playoff.js";
@@ -1946,5 +1949,43 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   const mini={status:"active"};
   check("RC4 mini season blocks pending record",awardMiniSeason(mini,pending)===mini);
   check("RC4 mini season blocks unsupported administrative award",awardMiniSeason(mini,award)===mini);
+  // RC5: round-trip actual competition saves and reject replay/tampering.
+  const roundTrip=value=>JSON.parse(JSON.stringify(value));
+  const savedLeague=roundTrip({...completed,version:awardLeagueVersion});
+  const loadedLeague=reloadAwardLeague(savedLeague);
+  check("RC5 league administrative metadata survives reload",loadedLeague?.fixtures[0].matches[0].result.administrative?.fixtureId==="f1"&&loadedLeague.fixtures[0].matches[0].result.administrative.officialScore.against===3);
+  check("RC5 league table unchanged after reload",JSON.stringify(awardLeagueTable(loadedLeague))===JSON.stringify(awardLeagueTable(completed)));
+  const wrongScore=roundTrip(savedLeague);
+  wrongScore.fixtures[0].matches[0].result.homeGoals=4;
+  check("RC5 mismatched administrative league score rejected",reloadAwardLeague(wrongScore)===null);
+  const wrongFixture=roundTrip(savedLeague);
+  wrongFixture.fixtures[0].matches[0].result.administrative.fixtureId="f2";
+  check("RC5 administrative fixture tampering rejected",reloadAwardLeague(wrongFixture)===null);
+  const award2=createAward({...pending,id:"abandoned-second",fixtureId:"f2"},{...decision,fixtureId:"f2"});
+  check("RC5 duplicate decision id cannot complete another league match",awardLeagueRound(loadedLeague,award2)===loadedLeague);
+  const reusedRecord=createAward({...pending,fixtureId:"f2"},{...decision,fixtureId:"f2",decisionId:"decision-2"});
+  check("RC5 duplicate record id cannot complete another league match",awardLeagueRound(loadedLeague,reusedRecord)===loadedLeague);
+  const distinct=createAward({...pending,id:"abandoned-second",fixtureId:"f2"},{...decision,fixtureId:"f2",decisionId:"decision-2"});
+  const second=awardLeagueRound(loadedLeague,distinct);
+  check("RC5 distinct decision can complete next fixture",second.status==="completed"&&awardLeagueTable(second).find(r=>r.clubId==="b").points===6);
+  const duplicate=roundTrip(second);
+  duplicate.fixtures[1].matches[0].result.administrative.decisionId="decision-1";
+  check("RC5 duplicate decision in persisted league rejected",reloadAwardLeague(duplicate)===null);
+  const pSaved=roundTrip({...pDone,version:awardPlayoffVersion});
+  const pLoaded=reloadAwardPlayoff(pSaved);
+  check("RC5 playoff metadata survives reload",pLoaded?.rounds[0].legs[0].administrative?.officialScore.against===3);
+  const pWrong=roundTrip(pSaved);
+  pWrong.rounds[0].legs[0].score.against=2;
+  check("RC5 playoff inconsistent administrative score rejected",reloadAwardPlayoff(pWrong)===null);
+  const pSecond=createAward({...pRecord,id:"abandoned-p2",fixtureId:"p-kval-r1-k2"},{...decision,competition:"playoff",fixtureId:"p-kval-r1-k2"});
+  check("RC5 playoff duplicate decision after reload rejected",awardPlayoffLeg(pLoaded,pSecond)===pLoaded);
+  const tSaved=roundTrip({...tDone,version:awardTournamentVersion});
+  const tLoaded=reloadAwardTournament(tSaved);
+  check("RC5 tournament administrative result survives reload",tLoaded?.fixtures[0].result.administrative?.fixtureId==="tf"&&tLoaded.fixtures[0].result.winnerId==="b");
+  const tWrong=roundTrip(tSaved);
+  tWrong.fixtures[0].result.administrative.playedMinutes=90;
+  check("RC5 tournament invalid administrative minutes rejected",reloadAwardTournament(tWrong)===null);
+  check("RC5 ordinary legacy competition save remains compatible",reloadAwardLeague({...season,version:awardLeagueVersion})!==null&&reloadAwardPlayoff({...playoff,version:awardPlayoffVersion})!==null&&reloadAwardTournament({...tournament,version:awardTournamentVersion})!==null);
+
 }
 process.exit(failures === 0 ? 0 : 1);
