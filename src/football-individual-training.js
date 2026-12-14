@@ -191,7 +191,8 @@ export function resolveIndividualTrainingWeek({
   conditionsById = {},
   staffCategories = [],
   playsRoleThisWeek = {},
-  weaknessesByPlayerId = {}
+  weaknessesByPlayerId = {},
+  learningFactorsByPlayerId = {}
 } = {}) {
   const loadDeltas = {};
   const formDeltas = {};
@@ -233,6 +234,9 @@ export function resolveIndividualTrainingWeek({
 
     const support = individualStaffSupport(track, staffCategories);
     const explanation = [];
+    const supplied = learningFactorsByPlayerId?.[playerId];
+    const learningFactor = Number.isFinite(supplied) && Number.isFinite(condition?.load) && condition.load >= 0 && condition.load <= 100 && !condition.injury
+      ? clamp(supplied, 0.85, condition.load >= 65 ? 1 : 1.15) : 1;
 
     if (track.loadDelta !== 0) {
       const delta = Math.round(track.loadDelta * (track.loadDelta < 0 ? support.factor : 1) * 10) / 10;
@@ -253,7 +257,8 @@ export function resolveIndividualTrainingWeek({
     if (track.familiarityGrowth > 0 && assignment.roleId) {
       // Trener han rollen han faktisk skal spille? Da fester læringen seg.
       const usesRole = str(playsRoleThisWeek[playerId]) === str(assignment.roleId);
-      const growth = Math.round(track.familiarityGrowth * support.factor * (usesRole ? 1 : 0.6));
+      const baseGrowth = track.familiarityGrowth * support.factor * (usesRole ? 1 : 0.6);
+      const growth = Math.min(Math.max(9, Math.round(baseGrowth)), Math.round(baseGrowth * learningFactor));
       familiarityGains.push({ playerId, roleId: assignment.roleId, growth });
       explanation.push(usesRole
         ? `Rollefortrolighet +${growth} — og han spiller rollen på lørdag, så den festes.`
@@ -263,13 +268,16 @@ export function resolveIndividualTrainingWeek({
     if (track.requires === "weakness" && assignment.attributeId) {
       const weakness = asArray(weaknessesByPlayerId[playerId])
         .find((entry) => str(entry?.attributeId) === str(assignment.attributeId)) || null;
-      weaknessTargets.push({ playerId, attributeId: assignment.attributeId, staffFactor: support.factor });
+      weaknessTargets.push({ playerId, attributeId: assignment.attributeId, staffFactor: support.factor, ...(learningFactor !== 1 ? { learningFactor } : {}) });
       explanation.push(weakness
         ? `Jobber med «${weakness.label.toLowerCase()}». ${weakness.note || ""}`.trim()
         : "Jobber med en av hans svake sider.");
       explanation.push("Dette gjør ham ikke bedre — det åpner rollene som krever det. Uttellingen kommer når du bruker ham der.");
     }
 
+    if (learningFactor !== 1 && (track.familiarityGrowth > 0 && assignment.roleId || track.requires === "weakness" && assignment.attributeId)) {
+      explanation.push(learningFactor < 1 ? "Simulert arbeidsmotivasjon demper læringsutbyttet noe." : "Simulert arbeidsmotivasjon kan styrke læringsutbyttet noe.");
+    }
     explanation.push(`Stabsstøtte: ${support.label.toLowerCase()}. ${track.managerNote}`);
 
     reports.push({
