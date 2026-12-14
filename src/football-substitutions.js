@@ -486,7 +486,7 @@ export function applyUnreplacedInjuryWithdrawal(session, { playerId, minute, inj
 // emergency keeper stays in goal; no player leaves twice and no minutes are invented.
 export function fillEmergencyVacancy(session,{inPlayerId,minute}={}) {
   const v=session?.emergencyVacancy;
-  if(!v||session.pendingMatchInjury||!Number.isInteger(minute)||minute!==v.minute||
+  if(!v||session.pendingMatchInjury||!Number.isInteger(minute)||!Number.isInteger(v.minute)||minute<v.minute||
       minute<=0||minute>=90||asArray(session.lineupSnapshot).length>=11||
       asArray(session.lineupSnapshot).some(p=>p.slotId===v.slotId)||
       !asArray(session.lineupSnapshot).some(p=>p.position==="GK"&&p.emergencyKeeper))return session;
@@ -511,7 +511,7 @@ export function fillEmergencyVacancy(session,{inPlayerId,minute}={}) {
     lineupSnapshot:[...session.lineupSnapshot,player],
     substitutions:[...asArray(session.substitutions),substitution],
     playedPlayers:[...asArray(session.playedPlayers),{playerId:incoming.playerId,name:incoming.name,position:v.position,from:minute,to:null}],
-    injuryWithdrawals:session.injuryWithdrawals.map(e=>e===event?{...e,replacementId:inPlayerId}:e)};
+    injuryWithdrawals:session.injuryWithdrawals.map(e=>e===event?{...e,replacementId:inPlayerId,replacementMinute:minute}:e)};
 }
 
 // Hvem spilte kampen, og hvor lenge? Brukes av spillerstatistikken, så en
