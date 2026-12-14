@@ -1,3 +1,4 @@
+import { normalizeIntegration, observeIntegration, integrationReport, integrationLines } from "../src/football-player-integration.js";
 import { normalizeCompetitionHistory, observeCompetitionHistory, getPositionCompetition, competitionReport } from "../src/football-position-competition.js";
 import { getLeadershipContext, leadershipReport } from "../src/football-leadership-context.js";
 import { getGroupDynamics, groupReport } from "../src/football-group-dynamics.js";
@@ -666,6 +667,36 @@ const competitionMail=competitionInbox.threads.find(t=>t.playerId==="p1"&&t.even
 check("eksisterende spilletidsmelding får faktisk konkurransekontekst",competitionMail?.sourceSignals.includes("observed-role-competition"));
 check("konkurransekontekst navngir faktisk alternativ",competitionMail?.body.some(s=>s.includes("Spiller B")&&s.includes("Spiss")));
 check("konkurransekontekst overlever lagring",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(competitionInbox))).threads.find(t=>t.id===competitionMail?.id)?.body)===JSON.stringify(competitionMail?.body));
+
+// FM 7.4.3: actual selected-squad additions, not transfers inferred from the pool.
+const onboardingDate=(week,day=7,season=1)=>({season,week,day});
+const onboardingPool=["p1","p2","p3","p4"].map(id=>({id,name:"Spiller "+id,naturalPositions:[id==="p3"?"GK":"ST"]}));
+const onboardingCtx=(ids,key="onboarding-season-1")=>({key,pool:onboardingPool,squad:onboardingPool.filter(p=>ids.includes(p.id)),minSquad:2});
+const onboardingBase=observeIntegration(null,onboardingCtx(["p1","p3"]),onboardingDate(1));
+check("oppstart etablerer grunnlinje uten nykommerpåstand",onboardingBase.players.length===0);
+check("spillerpool alene registreres ikke som troppstilgang",observeIntegration(onboardingBase,{...onboardingCtx(["p1","p3"]),pool:[...onboardingPool,{id:"extra",name:"Extra",naturalPositions:["ST"]}]},onboardingDate(2)).players.length===0);
+const onboardingNew=observeIntegration(onboardingBase,onboardingCtx(["p1","p2","p3"]),onboardingDate(2));
+check("faktisk troppstilgang registreres med dato",onboardingNew.players.length===1&&onboardingNew.players[0].playerId==="p2"&&onboardingNew.players[0].joined.week===2);
+check("identisk tropp gjentar ikke nykommerregistrering",observeIntegration(onboardingNew,onboardingCtx(["p1","p2","p3"]),onboardingDate(3)).players[0].joined.week===2);
+check("ny sesongs nøkkel etablerer ny grunnlinje",observeIntegration(onboardingNew,onboardingCtx(["p1","p2","p3"],"onboarding-season-2"),onboardingDate(1,7,2)).players.length===0);
+check("fjernet spiller inngår ikke i aktiv oppfølging",observeIntegration(onboardingNew,onboardingCtx(["p1","p3"]),onboardingDate(3)).players.length===0);
+check("ufullstendig troppsgrunnlag endrer ikke status",JSON.stringify(observeIntegration(onboardingNew,{key:onboardingNew.key,squad:[]},onboardingDate(3)))===JSON.stringify(onboardingNew));
+check("tidligere dato kan ikke omskrive troppshistorikk",JSON.stringify(observeIntegration(onboardingNew,onboardingCtx(["p1","p3"]),onboardingDate(1)))===JSON.stringify(onboardingNew));
+check("troppstilgang overlever lagring",JSON.stringify(normalizeIntegration(JSON.parse(JSON.stringify(onboardingNew))))===JSON.stringify(onboardingNew));
+let onboardingMatches=[];
+for(let w=1;w<=5;w++)onboardingMatches=observeCompetitionHistory(onboardingMatches,competitionMatch(w,false,true),onboardingDate(w));
+const onboardingProgress=integrationReport(onboardingNew,onboardingMatches,onboardingDate(5))[0];
+check("kun kamper strengt etter registrert troppstilgang teller",onboardingProgress?.starts===3);
+check("gjentatte starter er dokumentert sportslig fremgang",onboardingProgress?.stage==="repeated-starts");
+check("tidligere kamper gir ikke feilaktig integreringsstatus",integrationReport(onboardingNew,onboardingMatches,onboardingDate(2))[0]?.stage==="awaiting-evidence");
+check("oppfølging er avgrenset til fire uker etter troppsendringen",integrationReport(onboardingNew,onboardingMatches,onboardingDate(7)).length===0);
+check("rapporten omtaler ikke troppsendring som faktisk overgang",integrationLines([onboardingProgress]).some(l=>l.includes("ikke i seg selv en dokumentert overgang")));
+const onboardingInbox=integrateInboxThreads(createInboxState(),{season:1,week:1,phase:"review",recruitment:onboardingCtx(["p1","p3"])});
+const onboardingNext=integrateInboxThreads(onboardingInbox,{season:1,week:2,phase:"review",recruitment:onboardingCtx(["p1","p2","p3"]),offPitchState:groupMood});
+const onboardingMail=onboardingNext.threads.find(t=>t.type==="squad");
+check("eksisterende garderobemelding får troppstilgangskontekst",onboardingMail?.sourceSignals.includes("observed-squad-integration")&&onboardingMail.body.some(s=>s.includes("Spiller p2")));
+check("troppstilgang alene lager ingen ekstra garderobemelding",!integrateInboxThreads(onboardingInbox,{season:1,week:2,phase:"review",recruitment:onboardingCtx(["p1","p2","p3"])}).threads.some(t=>t.type==="squad"));
+check("lagring bevarer integreringsstatus i innboksen",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(onboardingNext))).playerIntegration)===JSON.stringify(onboardingNext.playerIntegration));
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
