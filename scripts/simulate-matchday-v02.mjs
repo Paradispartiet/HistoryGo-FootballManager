@@ -1,3 +1,4 @@
+import { contactInjuryChance, liveContactInjuryCandidate, CONTACT_INJURY_RATE_PER_90 } from "../src/football-contact-injuries.js";
 import { normalizeLeagueSeason as reloadAwardLeague, LEAGUE_SEASON_VERSION as awardLeagueVersion } from "../src/football-league-season.js";
 import { normalizeLeaguePlayoff as reloadAwardPlayoff, LEAGUE_PLAYOFF_VERSION as awardPlayoffVersion } from "../src/football-league-playoff.js";
 import { normalizeTournamentState as reloadAwardTournament, TOURNAMENT_VERSION as awardTournamentVersion } from "../src/football-tournament.js";
@@ -1902,6 +1903,31 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   const tiedStop=abandonMatchForInjury(tied,event);
   check("3.2.2 RC3 exact log minute even with existing entry",tiedStop.minuteLog.at(-1).minute===minute&&validateAbandonedMatchSave(tiedStop));
   check("3.2.2 RC3 terminal injury cannot be changed",applyConfirmedMatchInjuryWithdrawal(automatic,event)===automatic);
+  // 3.3: independent contact risk for rested players; existing injury lifecycle.
+  const chance=contactInjuryChance(90);
+  check("3.3 calibrated per-90 contact probability",Math.abs(chance-CONTACT_INJURY_RATE_PER_90)<1e-12);
+  check("3.3 exposure independent of number of pauses",Math.abs((1-contactInjuryChance(20))*(1-contactInjuryChance(25))*(1-contactInjuryChance(45))-(1-chance))<1e-12);
+  check("3.3 no exposure for unused substitute",contactInjuryChance(0)===0&&liveContactInjuryCandidate({playerId:"x",playedMinutes:0})===null);
+  check("3.3 already injured player cannot be drawn",liveContactInjuryCandidate({playerId:"x",playedMinutes:20,alreadyInjured:true})===null);
+  check("3.3 duplicate checked minutes cannot reroll",liveContactInjuryCandidate({playerId:"x",playedMinutes:20,checkedMinutes:20,rng:()=>{throw Error("redraw")}})===null);
+  const hit=liveContactInjuryCandidate({playerId:"x",playedMinutes:20,rng:()=>0});
+  check("3.3 collision can cause independent withdrawal",hit?.injury?.kind==="contact"&&hit.injury.weeksOut===4);
+  check("3.3 short absence available",liveContactInjuryCandidate({playerId:"x",playedMinutes:20,rng:()=>contactInjuryChance(20)*0.8})?.injury?.weeksOut===1);
+  check("3.3 subsequent check uses only new minutes",Math.abs(liveContactInjuryCandidate({playerId:"x",playedMinutes:45,checkedMinutes:20,rng:()=>1}).chance-contactInjuryChance(25))<1e-12);
+  const contactOpts={conditions:[],multiPause:true,emergencyKeeper:true,allowAbandonment:true,contactInjuries:true,rng:()=>1,contactRng:()=>0};
+  const contactStop=resolveLateMatchOverload(pause,contactOpts);
+  check("3.3 rested player contact injury can cause abandonment",contactStop.abandonment?.playersRemaining===6&&contactStop.injuryWithdrawals[0]?.injury.kind==="contact");
+  check("3.3 contact and overload ledgers separate",contactStop.liveContactExposure?.[0]?.checkedMinutes===minute&&!contactStop.liveInjuryExposure?.length);
+  check("3.3 stopped match reload cannot redraw contact",(()=>{const saved=JSON.parse(JSON.stringify(contactStop));return resolveLateMatchOverload(saved,{...contactOpts,contactRng:()=>{throw Error("redraw")}})===saved})());
+  const noContact=resolveLateMatchOverload(pause,{...contactOpts,contactRng:()=>1});
+  check("3.3 no-hit pause preserves all seven",!noContact.abandonment&&noContact.lineupSnapshot.length===7&&noContact.liveContactExposure?.length===7);
+  check("3.3 no-hit reload cannot redraw",resolveLateMatchOverload(noContact,{...contactOpts,contactRng:()=>{throw Error("redraw")}})===noContact);
+  const disabled=resolveLateMatchOverload(pause,{...contactOpts,contactInjuries:false,contactRng:()=>{throw Error("disabled")}})
+  check("3.3 disabled pilot leaves existing gameplay unchanged",!disabled.abandonment&&!disabled.liveContactExposure);
+  const eight={...pause,lineupSnapshot:[...lineup,{...lineup[1],playerId:"ab-7",slotId:"ab-slot-7"}]};
+  const emergencyContact=resolveLateMatchOverload(eight,contactOpts);
+  check("3.3 keeper contact injury uses emergency choice",emergencyContact.pendingMatchInjury?.injury.kind==="contact"&&emergencyContact.pendingMatchInjury?.allowedEmergencyKeeperIds.length===7);
+
 
 
 }
