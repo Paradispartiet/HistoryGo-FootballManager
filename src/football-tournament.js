@@ -1,3 +1,4 @@
+import { allowsCompetitionResult, administrativeResultMetadata } from "./football-match-adjudication.js";
 // HG Football Manager — Tournament v1 (EM / VM for landslagsmodus)
 //
 // Landslagsmodus hadde spillere, men ingenting å spille om. Denne motoren gir
@@ -423,6 +424,7 @@ export function applyTournamentMatchResult(state, matchdayResult) {
   if (!state || state.status !== "active") return state;
   const fixture = getCurrentTournamentMatch(state);
   if (!fixture) return state;
+  if(!allowsCompetitionResult(matchdayResult,"tournament",fixture.id))return state;
 
   const next = structuredClone(state);
   const managerId = next.managerTeamId;
@@ -437,7 +439,8 @@ export function applyTournamentMatchResult(state, matchdayResult) {
       ? {
           homeGoals: managerHome ? score.goalsFor : score.goalsAgainst,
           awayGoals: managerHome ? score.goalsAgainst : score.goalsFor,
-          simulated: false
+          simulated: false,
+          ...administrativeResultMetadata(matchdayResult)
         }
       : simulateFixture(next, entry);
     entry.result = next.stage === "group" ? base : resolveKnockout(next, entry, base);
