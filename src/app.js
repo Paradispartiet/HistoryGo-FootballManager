@@ -253,6 +253,7 @@ import {
   summarizeIndividualTraining
 } from "./football-individual-training.js";
 import { sanitizeMedicalRehabilitationPlan } from "./football-medical-decision-learning.js";
+import { buildTrainingLearningFactors } from "./football-training-motivation.js";
 import { buildStaffIdentitySummary } from "./football-staff-identity-engine.js";
 import { createClubCommunicationTimeline, normalizeClubMailSignal } from "./football-club-communication.js";
 import { createClubMailReader } from "./ui/manager-club-mail-reader.js";
@@ -13551,8 +13552,11 @@ function applyIndividualTrainingWeek(completedWeek = Number(state.clubWeekState?
   const playersById = {};
   getUnlockedPlayers().forEach((player) => { playersById[player.id] = player; });
 
+  const learningFactorsByPlayerId = isLeagueModeActive() && state.leagueSeason?.status === "active"
+    ? buildTrainingLearningFactors(getInboxState(), assignments, conditionsById, Number(state.leagueSeason.seasonNumber) || 1, completedWeek) : {};
   const resolved = resolveIndividualTrainingWeek({
     catalogue: state.individualTrainingCatalogue,
+    learningFactorsByPlayerId,
     assignments,
     playersById,
     conditionsById,
@@ -13580,7 +13584,7 @@ function applyIndividualTrainingWeek(completedWeek = Number(state.clubWeekState?
     const gains = resolved.weaknessTargets.map((target) => ({
       playerId: target.playerId,
       attributeId: target.attributeId,
-      growth: weeklyWeaknessGrowth(state.weaknessCatalogue, target.attributeId, target.staffFactor)
+      growth: weeklyWeaknessGrowth(state.weaknessCatalogue, target.attributeId, target.staffFactor, target.learningFactor)
     }));
     state.teamMerits.weaknessProgress = applyWeaknessTraining(getWeaknessProgressStore(), gains);
     saveTeamMerits();
