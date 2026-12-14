@@ -281,16 +281,16 @@ export function calculateMatchStrength({ teamFit, formation, activeClassificatio
 //   - desimaldelen er sjansen for +1 mål,
 //   - litt ekstra sjanse for et bonusmål når xG er høy (> 1.6),
 //   - klampes til 0-6 for å holde resultatene realistiske.
-function rollGoals(xg) {
+function rollGoals(xg, rng = Math.random) {
   const safeXg = clampRange(num(xg), 0, 6);
   let goals = Math.floor(safeXg);
   const fractional = safeXg - goals;
 
-  if (Math.random() < fractional) {
+  if (rng() < fractional) {
     goals += 1;
   }
 
-  if (safeXg > 1.6 && Math.random() < 0.18) {
+  if (safeXg > 1.6 && rng() < 0.18) {
     goals += 1;
   }
 
@@ -430,9 +430,9 @@ function computeBaseExpectedGoals({ tp, historicalScore, opponent, teamStrength,
 }
 
 // Simulerer én kampdag for det valgte systemet og returnerer ett resultat.
-export function simulateMatchday({ teamFit, formation, activeClassifications, opponent } = {}) {
+export function simulateMatchday({ teamFit, formation, activeClassifications, opponent, conditionPenalty, motivationModifier, rngFor = Math.random, rngAgainst = Math.random } = {}) {
   const matchOpponent = opponent || createDefaultOpponent();
-  const strength = calculateMatchStrength({ teamFit, formation, activeClassifications });
+  const strength = calculateMatchStrength({ teamFit, formation, activeClassifications, conditionPenalty, motivationModifier });
   const tp = strength.tacticalProfile;
   const formationProfile = strength.formationProfile;
 
@@ -456,8 +456,8 @@ export function simulateMatchday({ teamFit, formation, activeClassifications, op
   const expectedGoalsFor = clampRange(round2(baseXg.expectedGoalsFor), 0.2, 4.0);
   const expectedGoalsAgainst = clampRange(round2(baseXg.expectedGoalsAgainst), 0.1, 4.0);
 
-  const goalsFor = rollGoals(expectedGoalsFor);
-  const goalsAgainst = rollGoals(expectedGoalsAgainst);
+  const goalsFor = rollGoals(expectedGoalsFor, rngFor);
+  const goalsAgainst = rollGoals(expectedGoalsAgainst, rngAgainst);
 
   let outcome = "draw";
   if (goalsFor > goalsAgainst) {
