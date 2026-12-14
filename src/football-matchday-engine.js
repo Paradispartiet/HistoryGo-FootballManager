@@ -1868,7 +1868,7 @@ export function resolveMatchdayDecision({ event, option, tacticalProfile, matchE
 export const MATCH_MARKING_SYSTEMS=Object.freeze(["zonal","man_oriented","hybrid"]);
 
 export function applyMatchMarkingSystem(session,system) {
-  if(session?.causalDefensiveMarkingSystemVersion!==1||session.phase==="resolved"||
+  if(session?.abandonment||session?.causalDefensiveMarkingSystemVersion!==1||session.phase==="resolved"||
     !MATCH_MARKING_SYSTEMS.includes(system)||session.markingSystem===system)return session;
   return discardInvalidIndividualMarking({...session,markingSystem:system,markingSystemChanges:[...asArray(session.markingSystemChanges),
     {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]});
@@ -2272,7 +2272,7 @@ export function projectMatchPlanTacticalProfile(tacticalProfile, currentTeamFit,
 // eller den samme sesjonen når byttet ikke gir mening (ferdig kamp, samme plan).
 export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamFit, nextTeamFit, currentPlanData, players, roles } = {}) {
   if (!session || typeof session !== "object") return session;
-  if (session.phase === "resolved") return session;
+  if (session.phase === "resolved" || session.abandonment) return session;
 
   const storedPlan = session.activePlanSnapshot || session.tacticSnapshot || null;
   // Resolve the complete canonical plan when available. Older saved matches
@@ -3604,6 +3604,7 @@ export function currentMatchMinute(session) {
 // Explicit confirmed injury at an already revealed decision pause. Not a
 // stochastic live trigger. Keeper replacement and abandonment remain separate.
 export function applyConfirmedMatchInjuryWithdrawal(session, {playerId, injury, emergencyKeeperId} = {}) {
+  if(session?.abandonment)return session;
   if (getSessionEventIndex(session) === null || !Array.isArray(session.timeline)) return session;
   const minute = currentMatchMinute(session);
   if (session.liveMinute !== minute || minute <= 0 || minute >= 90) return session;
@@ -3820,8 +3821,13 @@ export function abandonMatchForInjury(session,{playerId,injury}={}) {
     playedPlayers:[...played.values()],pendingMatchInjury:null,
     injuryWithdrawals:[...previous,{playerId,name:player.name,slotId:player.slotId,minute,injury:{...injury}}],
     abandonment:{reason:"below_minimum_players",minute,playerId,playersRemaining:6,adjudication:"pending"}};
-  return logMatchMoment(next,{minute,type:"injury",side:"for",
-    detail:`${player.name||playerId} må ut. Kampen avbrytes: færre enn sju spillere.`});
+  // The terminal event is at the actual stop minute, even if another log
+  // entry already exists at that minute. The legacy log helper shifts ties.
+  const log=asArray(session.minuteLog);
+  if(log.some(e=>!Number.isInteger(e.minute)||e.minute>minute))return session;
+  return {...next,minuteLog:[...log,{minute,type:"injury",side:"for",
+    detail:`${player.name||playerId} må ut. Kampen avbrytes: færre enn sju spillere.`,
+    scoreAfter:{...session.score}}]};
 }
 
 // Keep the observed result separate from any awarded competition result.

@@ -1,3 +1,4 @@
+import { validateAbandonedMatchSave } from "../src/football-match-clock-save.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
 import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
 import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking, summarizeIndividualMarkingReview, individualMarkingPeriodAudit, summarizeIndividualMarkingInstructions } from "../src/football-individual-marking.js";
@@ -1876,6 +1877,24 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("3.2.2 RC2 exhausted quota triggers automatic abandonment",resolveLateMatchOverload({...pause,benchSnapshot:[reserve],substitutions:[{inPlayerId:"used1"},{inPlayerId:"used2"},{inPlayerId:"used3"}]},opts).abandonment?.playersRemaining===6);
   check("3.2.2 RC2 hidden pause cannot trigger",(()=>{const hidden={...pause,liveMinute:minute-1};return resolveLateMatchOverload(hidden,opts)===hidden})());
   check("3.2.2 RC2 official record remains pending",createAbandonedMatchRecord(automatic)?.officialScore===null);
+  // RC3: validate actual terminal save data, including duplicate timestamps.
+  const copy=value=>JSON.parse(JSON.stringify(value));
+  const patch=(key,value)=>({...copy(automatic),[key]:value});
+  check("3.2.2 RC3 valid terminal save survives reload",validateAbandonedMatchSave(copy(automatic)));
+  check("3.2.2 RC3 ordinary match is not a terminal save",!validateAbandonedMatchSave(pause));
+  check("3.2.2 RC3 changed reveal minute rejected",!validateAbandonedMatchSave(patch("liveMinute",minute+1)));
+  check("3.2.2 RC3 wrong player count rejected",!validateAbandonedMatchSave(patch("lineupSnapshot",lineup)));
+  check("3.2.2 RC3 duplicate player rejected",!validateAbandonedMatchSave(patch("lineupSnapshot",Array(6).fill(automatic.lineupSnapshot[0]))));
+  check("3.2.2 RC3 missing injury rejected",!validateAbandonedMatchSave(patch("injuryWithdrawals",[])));
+  check("3.2.2 RC3 90 minute appearance rejected",!validateAbandonedMatchSave(patch("playedPlayers",automatic.playedPlayers.map(p=>({...p,to:90})))));
+  check("3.2.2 RC3 pending injury dialog rejected",!validateAbandonedMatchSave(patch("pendingMatchInjury",{playerId:"ab-0"})));
+  check("3.2.2 RC3 fictitious administrative award rejected",!validateAbandonedMatchSave(patch("abandonment",{...automatic.abandonment,adjudication:"awarded"})));
+  check("3.2.2 RC3 future log rejected",!validateAbandonedMatchSave(patch("minuteLog",[...automatic.minuteLog,{minute:minute+1,type:"injury",scoreAfter:automatic.score}])));
+  const tied={...pause,minuteLog:[...pause.minuteLog,{minute,type:"manager",scoreAfter:pause.score}]};
+  const tiedStop=abandonMatchForInjury(tied,event);
+  check("3.2.2 RC3 exact log minute even with existing entry",tiedStop.minuteLog.at(-1).minute===minute&&validateAbandonedMatchSave(tiedStop));
+  check("3.2.2 RC3 terminal injury cannot be changed",applyConfirmedMatchInjuryWithdrawal(automatic,event)===automatic);
+
 
 }
 process.exit(failures === 0 ? 0 : 1);
