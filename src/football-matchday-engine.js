@@ -2822,7 +2822,7 @@ function fineClockNextBlock(session) {
   return block;
 }
 export function advanceMatchClockBlock(session) {
-  if(session?.pendingMatchInjury)return session;
+  if(session?.pendingMatchInjury||session?.abandonment)return session;
   if(session?.matchClockVersion!==2) return advanceMatchClock(session);
   const block=fineClockNextBlock(session);
   if(!block) return session;
@@ -2842,7 +2842,7 @@ function buildFineClockChances(xg,range,side) {
   });
 }
 export function advanceMatchClock(session) {
-  if(session?.pendingMatchInjury)return session;
+  if(session?.pendingMatchInjury||session?.abandonment)return session;
   if (!session || typeof session !== "object") return session;
   const fineClock=session.matchClockVersion===2;
   const finePeriod=fineClock?fineClockNextBlock(session)?.[0]:null;
@@ -3651,7 +3651,7 @@ export function applyConfirmedMatchInjuryWithdrawal(session, {playerId, injury, 
 // in the session so reloads never create additional injury opportunities.
 export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng=Math.random,multiPause=false,emergencyKeeper=false}={}) {
   const index=getSessionEventIndex(session);
-  if (!session || session.lateInjuryChecked || session.pendingMatchInjury || index===null ||
+  if (!session || session.abandonment || session.lateInjuryChecked || session.pendingMatchInjury || index===null ||
       (!multiPause && index!==asArray(session.events).length-1) ||
       asArray(session.injuryPauseChecks).includes(index) ||
       session.liveMinute!==currentMatchMinute(session) || session.liveMinute<=0 || session.liveMinute>=90 ||
@@ -3706,6 +3706,7 @@ export function resolveEmergencyKeeper(session, {playerId}={}) {
 }
 
 export function applyEmergencyVacancySubstitution(session,{inPlayerId}={}) {
+  if(session?.abandonment)return session;
   const minute=currentMatchMinute(session);
   if(getSessionEventIndex(session)===null||session.liveMinute!==minute)return session;
   const strength=session.strengthSnapshot;
@@ -3731,6 +3732,7 @@ export function applyEmergencyVacancySubstitution(session,{inPlayerId}={}) {
 }
 
 export function applyMatchdaySubstitution(session, { outPlayerId, inPlayerId, minute, gameState } = {}) {
+  if(session?.abandonment)return session;
   const pending=session?.pendingMatchInjury;
   if(pending && (Array.isArray(pending.allowedEmergencyKeeperIds) || outPlayerId!==pending.playerId || minute!==pending.minute ||
       session.liveMinute!==pending.minute ||
@@ -3783,8 +3785,59 @@ function goalCreditsForResult(session, goalsFor) {
   return out;
 }
 
+// Explicit confirmed injury at a revealed decision pause, with no replacement
+// available. Do not activate this in the app until competition adjudication
+// and persistence are integrated. A stopped match is not a 90-minute result.
+export function abandonMatchForInjury(session,{playerId,injury}={}) {
+  const minute=currentMatchMinute(session);
+  if(!session||session.abandonment||session.pendingMatchInjury||
+      getSessionEventIndex(session)===null||session.liveMinute!==minute||
+      !Number.isInteger(minute)||minute<=0||minute>=90||
+      !Number.isInteger(injury?.weeksOut)||injury.weeksOut<1)return session;
+  const lineup=asArray(session.lineupSnapshot);
+  if(lineup.length!==7||new Set(lineup.map(p=>p.playerId)).size!==7)return session;
+  const player=lineup.find(p=>p.playerId===playerId);
+  if(!player||minute<=num(player.onFrom))return session;
+  const available=availableSubstitutions(session);
+  // Conservative pilot: any unused bench with quota left defers adjudication.
+  if(available.remaining>0&&available.bench.length>0)return session;
+  const previous=asArray(session.injuryWithdrawals);
+  if(previous.some(e=>e.playerId===playerId||e.minute>minute))return session;
+  const played=new Map(asArray(session.playedPlayers).map(p=>[p.playerId,{...p}]));
+  for(const p of lineup)if(!played.has(p.playerId))
+    played.set(p.playerId,{playerId:p.playerId,name:p.name,position:p.position,from:num(p.onFrom),to:null});
+  if(lineup.some(p=>played.get(p.playerId).to!=null||num(played.get(p.playerId).from)>=minute))return session;
+  for(const p of lineup)played.get(p.playerId).to=minute;
+  const next={...session,lineupSnapshot:lineup.filter(p=>p.playerId!==playerId),
+    playedPlayers:[...played.values()],pendingMatchInjury:null,
+    injuryWithdrawals:[...previous,{playerId,name:player.name,slotId:player.slotId,minute,injury:{...injury}}],
+    abandonment:{reason:"below_minimum_players",minute,playerId,playersRemaining:6,adjudication:"pending"}};
+  return logMatchMoment(next,{minute,type:"injury",side:"for",
+    detail:`${player.name||playerId} må ut. Kampen avbrytes: færre enn sju spillere.`});
+}
+
+// Keep the observed result separate from any awarded competition result.
+// In particular, never synthesize goals or assign an official outcome here.
+export function createAbandonedMatchRecord(session) {
+  const a=session?.abandonment;
+  if(!a||a.reason!=="below_minimum_players"||a.adjudication!=="pending"||
+      a.minute!==session.liveMinute||a.minute!==currentMatchMinute(session)||
+      a.playersRemaining!==6||asArray(session.lineupSnapshot).length!==6||
+      typeof session.id!=="string"||!session.id||
+      !["for","against"].every(k=>Number.isInteger(session.score?.[k])&&session.score[k]>=0))return null;
+  const timeline=asArray(session.timeline);
+  const credits=asArray(session.goalCredits).filter(g=>Number.isFinite(g.minute)&&g.minute<=a.minute);
+  return {id:`abandoned-${session.id}`,status:"abandoned",playedMinutes:a.minute,
+    observedScore:{...session.score},officialScore:null,outcome:null,
+    abandonment:{...a},timeline:timeline.map(p=>({...p})),
+    expectedGoals:Object.fromEntries(["for","against"].map(k=>[k,round2(timeline.reduce((n,p)=>n+num(p.expectedGoals?.[k]),0))])),
+    playerStats:createMatchPlayerStats(playedPlayersFor(session,a.minute),credits),
+    injuryWithdrawals:asArray(session.injuryWithdrawals).map(e=>({...e,injury:{...e.injury}})),
+    minuteLog:asArray(session.minuteLog).map(e=>({...e}))};
+}
+
 export function finalizeMatchdaySession(session) {
-  if (session?.pendingMatchInjury) return null;
+  if (session?.pendingMatchInjury||session?.abandonment) return null;
   if (!session || typeof session !== "object") {
     return null;
   }
