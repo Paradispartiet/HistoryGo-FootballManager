@@ -472,7 +472,16 @@ export function applyAbandonedMatchToConditions(conditions,record,{intensity=1}=
     new Set(played.map(p=>p?.playerId)).size!==played.length||
     played.some(p=>!p?.playerId||!Number.isInteger(p.minutes)||p.minutes<=0||p.minutes>minute)||
     !Array.isArray(record.injuryWithdrawals))return conditions;
-  const map=toMap(applyMatchLoad(conditions,{played,intensity}));
+  // Older or partially initialized condition rows may lack counters.
+  // Repair only this accounting input; never add time to a missing/NaN counter.
+  const normalized=asArray(conditions).filter(c=>c?.playerId).map(c=>({
+    ...createCondition(c.playerId,c.name),...c,
+    load:clamp(num(c.load),0,100),
+    matchesPlayed:Math.max(0,Math.trunc(num(c.matchesPlayed))),
+    minutesPlayed:Math.max(0,num(c.minutesPlayed)),
+    consecutiveFullMatches:Math.max(0,Math.trunc(num(c.consecutiveFullMatches)))
+  }));
+  const map=toMap(applyMatchLoad(normalized,{played,intensity}));
   for(const event of record.injuryWithdrawals){
     const c=map.get(event?.playerId);
     const appearance=played.find(p=>p.playerId===event?.playerId);
