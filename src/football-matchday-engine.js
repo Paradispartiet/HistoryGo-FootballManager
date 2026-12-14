@@ -3843,7 +3843,7 @@ export function createAbandonedMatchRecord(session) {
   const credits=asArray(session.goalCredits).filter(g=>Number.isFinite(g.minute)&&g.minute<=a.minute);
   const opponent=session.opponent;
   const fixtureId=typeof opponent?.matchId==="string"&&opponent.matchId?opponent.matchId:null;
-  const competition=fixtureId?(opponent.isPlayoff===true?"playoff":typeof opponent.stage==="string"?"tournament":opponent.isClubProfile===true?"league":null):null;
+  const competition=fixtureId?(opponent.isPlayoff===true?"playoff":typeof opponent.tournamentStage==="string"?"tournament":opponent.isClubProfile===true?"league":null):null;
   return {id:`abandoned-${session.id}`,status:"abandoned",playedMinutes:a.minute,fixtureId,competition,
     observedScore:{...session.score},officialScore:null,outcome:null,
     abandonment:{...a},timeline:timeline.map(p=>({...p})),
