@@ -32,6 +32,7 @@ import {
   applyConfirmedMatchInjuryWithdrawal,
   resolveLateMatchOverload,
   resolveEmergencyKeeper,
+  applyEmergencyVacancySubstitution,
   applyMatchdaySubstitution,
   createMatchReport,
   OPPONENT_PROFILES,
@@ -1788,5 +1789,22 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("3.2 bench without keeper still permits emergency role",withBench.pendingMatchInjury?.allowedEmergencyKeeperIds?.includes("em-2"));
   check("3.2 normal substitution cannot bypass emergency decision",applyMatchdaySubstitution(withBench,{outPlayerId:"em-0",inPlayerId:"em-bench",minute:pause.liveMinute})===withBench);
   check("3.2 emergency choice works with unused outfield bench",resolveEmergencyKeeper(withBench,{playerId:"em-2"}).pendingMatchInjury===null);
+  const fitReserve={...outfieldReserve,fitBySlot:{...outfieldReserve.fitBySlot,"em-slot-2":{matchScore:65}}};
+  const availablePending=resolveLateMatchOverload({...pause,benchSnapshot:[fitReserve]},opts);
+  const vacancy=resolveEmergencyKeeper(availablePending,{playerId:"em-2"});
+  const filled=applyEmergencyVacancySubstitution(vacancy,{inPlayerId:"em-bench"});
+  check("3.2 vacancy filling restores eleven players",filled.lineupSnapshot.length===11);
+  check("3.2 vacancy filling keeps emergency keeper in goal",filled.lineupSnapshot.some(p=>p.playerId==="em-2"&&p.position==="GK"&&p.emergencyKeeper));
+  check("3.2 vacancy filling restores vacant slot with actual bench player",filled.lineupSnapshot.some(p=>p.playerId==="em-bench"&&p.slotId==="em-slot-2"&&p.position==="CM"));
+  check("3.2 vacancy filling consumes exactly one substitution",filled.substitutions.length===1&&filled.substitutions[0].outPlayerId==="em-0");
+  check("3.2 vacancy filling removes only missing-player penalty",filled.strengthSnapshot.modifiers.missing===0&&filled.strengthSnapshot.modifiers.incompletePenalty===0);
+  check("3.2 no duplicate vacancy filling",applyEmergencyVacancySubstitution(filled,{inPlayerId:"em-bench"})===filled);
+  check("3.2 unknown reserve rejected",applyEmergencyVacancySubstitution(vacancy,{inPlayerId:"invalid"})===vacancy);
+  check("3.2 vacancy cannot be filled with exhausted quota",applyEmergencyVacancySubstitution({...vacancy,substitutions:[{inPlayerId:"used1"},{inPlayerId:"used2"},{inPlayerId:"used3"}]},{inPlayerId:"em-bench"}).lineupSnapshot.length===10);
+  check("3.2 vacancy filling preserves past score and timeline",JSON.stringify(filled.timeline)===JSON.stringify(pause.timeline)&&JSON.stringify(filled.score)===JSON.stringify(pause.score));
+  const filledReport=finalizeMatchdaySession(advanceMatchClock({...filled,phase:"event_2"}));
+  check("3.2 filled reserve receives actual playing minutes",filledReport.playerStats.appearances.find(p=>p.playerId==="em-bench")?.minutes===90-pause.liveMinute);
+  check("3.2 replacement recorded with injury",filledReport.injuryWithdrawals[0].replacementId==="em-bench");
+  check("3.2 original injured keeper minutes unchanged",filledReport.playerStats.appearances.find(p=>p.playerId==="em-0")?.minutes===pause.liveMinute);
 }
 process.exit(failures === 0 ? 0 : 1);
