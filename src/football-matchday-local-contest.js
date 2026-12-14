@@ -87,12 +87,17 @@ export function resolveContestPoke(c,xi,race,end){
    crossing[h.axis]=h.line;
    target={x:ball.x+u.x*length,y:ball.y+u.y*length};
    const other=h.axis==="y"?"x":"y",limit=h.axis==="y"?c.width:c.length;
-   if(Math.min(crossing[other],target[other])<=.11||Math.max(crossing[other],target[other])>=limit-.11)return null;
+   // V46: near a corner, proximity to the adjacent line alone does not
+   // mean the ball has crossed it. Accept only a monotone segment whose
+   // center stays within the other axis throughout the entire flight.
+   // A second center crossing remains rejected by the hits check above.
+   const nearCorner=Math.min(crossing[other],target[other])<=.11||Math.max(crossing[other],target[other])>=limit-.11;
+   if(nearCorner&&(Math.min(ball[other],target[other])<0||Math.max(ball[other],target[other])>limit))return null;
    if(h.axis==="y"&&Math.min(crossing.x,target.x)<=c.width/2+3.9&&Math.max(crossing.x,target.x)>=c.width/2-3.9)return null;
    boundary={basis:h.axis==="y"?"whole_ball_goal_line_clear_poke":"whole_ball_touchline_clear_poke",
     ...(h.axis==="y"?{defendingSide:h.line===0?"for":"against"}:{}),
     lastTouch:{id:actor.id,side:actor.side},crossing,outside:target,ballRadius:.11,
-    seconds:start+flight,centerSeconds:start+Math.max(0,h.center)/speed};
+    seconds:start+flight,centerSeconds:start+Math.max(0,h.center)/speed,...(nearCorner?{adjacentLineWitness:{axis:other,minimum:Math.min(ball[other],target[other]),maximum:Math.max(ball[other],target[other]),limit}}:{})};
  }
  // During the short release, rival distance grows faster than its maximum
  // possible travel from rest. The centered actor cannot catch its own poke.
