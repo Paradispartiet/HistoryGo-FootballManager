@@ -3,7 +3,7 @@ import { buildGlimtHistoricalPreview, renderGlimtHistoricalPreview } from "./foo
 import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "./football-manager-choice-register.js";
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
-import { validateFineClockSave } from "./football-match-clock-save.js";
+import { validateFineClockSave, validateAbandonedMatchSave } from "./football-match-clock-save.js";
 import { reviewLeaguePlans, describePlanEvidence, normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
@@ -49,6 +49,7 @@ import {
   advanceMatchClockBlock,
   resolveLateMatchOverload,
   resolveEmergencyKeeper,
+  createAbandonedMatchRecord,
   applyEmergencyVacancySubstitution,
   logMatchMoment,
   applyMatchPlanChange,
@@ -4086,6 +4087,7 @@ function sanitizeStoredMatchdaySession(session) {
   // Fine-clock saves are explicit; never silently reinterpret as old clock.
   if (session.phase==="final_playback" && session.matchClockVersion!==2) return null;
   if (session.matchClockVersion===2 && !validateFineClockSave(session)) return null;
+  if (session.abandonment && !validateAbandonedMatchSave(session)) return null;
   if (Object.hasOwn(session,"opponentIdentity") && !readOpponentFixtureIdentity(session)) {
     const {opponentIdentity:discarded,...rest}=session;
     return discardInvalidIndividualMarking(rest);
@@ -4764,7 +4766,7 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   // before accepting the manager's next decision, even in automatic mode.
   if (resolveVisibleLateMatchInjury()) {renderApp();return;}
   let session = state.matchday.session;
-  if(session?.pendingMatchInjury)return;
+  if(session?.pendingMatchInjury||session?.abandonment)return;
   const eventIndex = getSessionEventIndex(session);
 
   if (session === null || eventIndex === null) {
@@ -11991,7 +11993,7 @@ function resolveVisibleLateMatchInjury() {
 function startMatchLive() {
   stopMatchLive();
   const session = state.matchday?.session;
-  if (!session || session.phase === "resolved") return;
+  if (!session || session.abandonment || session.phase === "resolved") return;
   const target = currentPeriodEndMinute(session);
   if (Number(session.liveMinute) >= target) {
     if (resolveVisibleLateMatchInjury()) {renderApp();return;}
@@ -12032,7 +12034,7 @@ function persistFineClockPlayback(){
 function skipMatchLive() {
   stopMatchLive();
   const session = state.matchday?.session;
-  if (!session) return;
+  if (!session || session.abandonment) return;
   session.liveMinute = currentPeriodEndMinute(session);
   resolveVisibleLateMatchInjury();
   saveMatchdayState();
@@ -13420,9 +13422,25 @@ function renderMatchday(teamFit) {
   container.textContent = "";
   const commandContainer = elements.matchdayCommand || container;
   if (commandContainer !== container) commandContainer.textContent = "";
-  renderMatchdayGate(commandContainer, teamFit);
-
   const session = state.matchday?.session || null;
+  if(session?.abandonment){
+    const record=validateAbandonedMatchSave(session)?createAbandonedMatchRecord(session):null;
+    const card=document.createElement("article");
+    card.className="matchday-result-card matchday-report-card";
+    card.dataset.matchAbandoned="true";
+    const heading=document.createElement("h3");
+    heading.textContent="Kampen er avbrutt";
+    const detail=document.createElement("p");
+    detail.textContent=record
+      ?`${record.playedMinutes}′ · ${record.observedScore.for}–${record.observedScore.against} ved avbruddet · seks spillere igjen.`
+      :"Avbruddsrapporten kunne ikke valideres.";
+    const status=document.createElement("p");
+    status.textContent="Offisielt resultat avventer administrativ avgjørelse. Ingen tabellpoeng er registrert.";
+    card.append(heading,detail,status);
+    container.append(card);
+    return;
+  }
+  renderMatchdayGate(commandContainer, teamFit);
 
   if (session) {
     if (session.phase === "pre_match") {
@@ -20039,6 +20057,7 @@ function hydrateModeSessions() {
   }
   if(state.matchday?.session?.matchClockVersion===2 &&
       !validateFineClockSave(state.matchday.session))state.matchday.session=null;
+  if(state.matchday?.session?.abandonment&&!validateAbandonedMatchSave(state.matchday.session))state.matchday.session=null;
   state.medicalRehabilitationPlan = sanitizeMedicalRehabilitationPlan(state.medicalRehabilitationPlan);
   state.gameStartState = normalizeGameStartState({ ...state.gameStartState, selectedMode: mode });
   // Availability er klubb- og modusavhengig. hydratePersistedUiState() kan ha
