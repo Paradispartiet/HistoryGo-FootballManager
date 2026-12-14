@@ -11978,7 +11978,7 @@ function stopMatchLive() {
 function resolveVisibleLateMatchInjury() {
   const session=state.matchday?.session;
   if (!session) return false;
-  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor()});
+  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor(),multiPause:true});
   if (next===session) return false;
   if (next.matchClockVersion===2 && !validateFineClockSave(next)) return false;
   state.matchday.session=next;
@@ -12863,6 +12863,7 @@ function appendMatchSubstitutions(card, session) {
     appendMatchdayMeta(panel,`${pending.minute}′ ${pending.name || pending.playerId} er skadet. Anslått fravær: ${pending.injury.weeksOut} uker. Velg erstatter før kampen fortsetter.`);
     const ranked=rankSubstitutionsForSlot({session,outPlayerId:pending.playerId,minute:pending.minute,gameState:visibleMatchGameState(session).state});
     for(const entry of ranked){
+      if(Array.isArray(pending.allowedReplacementIds)&&!pending.allowedReplacementIds.includes(entry.inPlayerId))continue;
       const button=document.createElement("button");
       button.type="button";
       button.className="match-subs-player";
