@@ -13,7 +13,7 @@ import { validRestartScenario, resolveRestartPhase } from "./football-matchday-r
 import { validOwnCornerScenario, resolveOwnCorner, annotateOwnCornerChances } from "./football-matchday-own-corner.js";
 import { createLineupSnapshot, attributeGoal, createMatchPlayerStats, sourcedRecoverySkillsForPlayer, sourcedDefensiveReactionSkillsForPlayer, sourcedCreativeSkillsForPlayer, sourcedAerialSkillsForPlayer, sourcedHoldUpSkillsForPlayer, sourcedReceivingSkillsForPlayer } from "./football-player-stats.js";
 import { liveInjuryCandidate, conditionFor } from "./football-player-condition.js";
-import { applySubstitution, availableSubstitutions, rankSubstitutionsForSlot, applyUnreplacedInjuryWithdrawal, aggregateSourcedMetricBonuses, createBenchSnapshot, playedPlayersFor, sourcedMetricBonusesForAssignment } from "./football-substitutions.js";
+import { applySubstitution, availableSubstitutions, rankSubstitutionsForSlot, applyUnreplacedInjuryWithdrawal, fillEmergencyVacancy, aggregateSourcedMetricBonuses, createBenchSnapshot, playedPlayersFor, sourcedMetricBonusesForAssignment } from "./football-substitutions.js";
 import { evaluateTrainingDecisionSupport } from "./football-training-week.js";
 import { buildMatchExplanation } from "./football-match-explanation-engine.js";
 import { evaluateHistoricalOpponentMatchup } from "./football-historical-opponent-profiles.js";
@@ -3703,6 +3703,31 @@ export function resolveEmergencyKeeper(session, {playerId}={}) {
       session.liveMinute!==pending.minute||currentMatchMinute(session)!==pending.minute)return session;
   const next=applyConfirmedMatchInjuryWithdrawal(session,{playerId:pending.playerId,injury:pending.injury,emergencyKeeperId:playerId});
   return next===session?session:{...next,pendingMatchInjury:null};
+}
+
+export function applyEmergencyVacancySubstitution(session,{inPlayerId}={}) {
+  const minute=currentMatchMinute(session);
+  if(getSessionEventIndex(session)===null||session.liveMinute!==minute)return session;
+  const strength=session.strengthSnapshot;
+  if(!Number.isFinite(strength?.finalStrength)||!Number.isInteger(strength?.modifiers?.missing)||strength.modifiers.missing<1)return session;
+  const next=fillEmergencyVacancy(session,{inPlayerId,minute});
+  if(next===session)return session;
+  const missing=strength.modifiers.missing-1;
+  const incompletePenalty=missing?Math.min(45,6+missing*5):0;
+  const oldBonuses=aggregateSourcedMetricBonuses(session.lineupSnapshot),newBonuses=aggregateSourcedMetricBonuses(next.lineupSnapshot);
+  const oldProfile=session.teamFitSnapshot?.tacticalProfile;
+  let tacticalProfile=oldProfile;
+  if(oldProfile&&session.sourcedSubstitutionVersion>=1){
+    const baseline=session.sourcedSubstitutionVersion===2?session.sourcedSubstitutionBaseline:null;
+    tacticalProfile={...oldProfile};
+    for(const key of Object.keys(newBonuses))tacticalProfile[key]=baseline?.tacticalProfile&&baseline?.bonuses
+      ?clamp(num(baseline.tacticalProfile[key])+newBonuses[key]-num(baseline.bonuses[key]))
+      :clamp(num(oldProfile[key])+newBonuses[key]-oldBonuses[key]);
+  }
+  const updated={...next,strengthSnapshot:{...strength,finalStrength:clamp(strength.finalStrength+num(strength.modifiers.incompletePenalty)-incompletePenalty),
+    modifiers:{...strength.modifiers,missing,incompletePenalty}},teamFitSnapshot:{...session.teamFitSnapshot,tacticalProfile}};
+  if(tacticalProfile&&session.planMatchup)updated.planMatchup=evaluatePlanVsOpponent(session.activePlanSnapshot||session.tacticSnapshot,session.opponent,{tacticalProfile});
+  return logMatchMoment(discardInvalidIndividualMarking(updated),{minute,type:"substitution",side:"for",detail:next.substitutions.at(-1).summary});
 }
 
 export function applyMatchdaySubstitution(session, { outPlayerId, inPlayerId, minute, gameState } = {}) {
