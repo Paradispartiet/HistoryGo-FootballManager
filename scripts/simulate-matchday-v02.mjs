@@ -1,3 +1,4 @@
+import { individualInjuryRisk, injuryChanceFor as individualChance, liveLoadAdvice as individualAdvice, createCondition as individualCondition } from "../src/football-player-condition.js";
 import { contactInjuryChance, liveContactInjuryCandidate, CONTACT_INJURY_RATE_PER_90 } from "../src/football-contact-injuries.js";
 import { normalizeLeagueSeason as reloadAwardLeague, LEAGUE_SEASON_VERSION as awardLeagueVersion } from "../src/football-league-season.js";
 import { normalizeLeaguePlayoff as reloadAwardPlayoff, LEAGUE_PLAYOFF_VERSION as awardPlayoffVersion } from "../src/football-league-playoff.js";
@@ -2028,5 +2029,27 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("RC5 tournament invalid administrative minutes rejected",reloadAwardTournament(tWrong)===null);
   check("RC5 ordinary legacy competition save remains compatible",reloadAwardLeague({...season,version:awardLeagueVersion})!==null&&reloadAwardPlayoff({...playoff,version:awardPlayoffVersion})!==null&&reloadAwardTournament({...tournament,version:awardTournamentVersion})!==null);
 
+}
+// 3.5: transparent individual career risk and shared manager advice.
+{
+  const rested={...individualCondition("a"),load:20,injuryCount:8,relapseCount:2};
+  const normal={...individualCondition("b"),load:78,consecutiveFullMatches:2};
+  const recurring={...normal,injuryCount:4,relapseCount:1};
+  const returning={...normal,returnWeeks:2};
+  const r=individualInjuryRisk(recurring);
+  check("3.5 rested history alone cannot create overload risk",individualInjuryRisk(rested).total===0);
+  check("3.5 repeated simulated injury changes eligible risk",r.total>individualInjuryRisk(normal).total&&r.historyExtra>0);
+  check("3.5 history multiplier capped",individualInjuryRisk({...normal,injuryCount:100,relapseCount:100}).historyFactor===1.25);
+  check("3.5 comeback risk is additional and time sensitive",individualInjuryRisk(returning).relapseRisk>individualInjuryRisk(returning,45).relapseRisk);
+  check("3.5 no minutes no risk",individualInjuryRisk(returning,0).total===0);
+  check("3.5 already injured no new risk",individualInjuryRisk({...returning,injury:{weeksOut:2}}).total===0);
+  check("3.5 no player reputation or ability input",individualInjuryRisk({...normal,overall:99,age:40,name:"Celebrity"}).total===individualInjuryRisk(normal).total);
+  check("3.5 breakdown matches engine exactly",r.total===individualChance(recurring)&&Math.abs(r.total-r.overloadRisk-r.historyExtra-r.relapseRisk)<1e-12);
+  check("3.5 total risk bounded",individualInjuryRisk({...returning,load:100,injuryCount:50}).total<=0.05);
+  check("3.5 history explanation reflects real multiplier",r.reasons.includes("Tidligere skader i denne karrieren")&&!individualInjuryRisk(rested).reasons.length);
+  const saved=JSON.stringify(returning);
+  const advice=individualAdvice([returning],{lineup:[{playerId:"b",name:"B",onFrom:0}],minute:45,intensity:1});
+  check("3.5 manager receives career risk explanation",advice[0]?.riskReasons.includes("Belastning kort tid etter skade"));
+  check("3.5 advisory is read-only",JSON.stringify(returning)===saved);
 }
 process.exit(failures === 0 ? 0 : 1);
