@@ -132,7 +132,7 @@ export function createDefaultOpponent() {
 //   - historisk formasjonsfit gir en liten bonus/penalty,
 //   - matchEngineEffects gir kun en liten tendens,
 //   - aktive lagklasser gir en liten bonus.
-export function calculateMatchStrength({ teamFit, formation, activeClassifications, formationMatchup, roleFamiliarityBonus, conditionPenalty, weaknessWorkBonus } = {}) {
+export function calculateMatchStrength({ teamFit, formation, activeClassifications, formationMatchup, roleFamiliarityBonus, conditionPenalty, weaknessWorkBonus, motivationModifier } = {}) {
   const fit = teamFit || {};
   const metrics = fit.metrics || {};
   const completeCount = num(fit.completeCount);
@@ -241,6 +241,8 @@ export function calculateMatchStrength({ teamFit, formation, activeClassificatio
   // sier at treneren har åpnet en dør og gått gjennom den.
   const weaknessBonus = clampRange(num(weaknessWorkBonus), 0, 4);
 
+  const motivation = missing === 0 && completeCount === 11 && totalSlots === 11 && Number.isFinite(motivationModifier)
+    ? clampRange(Math.round(motivationModifier), -2, fatiguePenalty > 0 ? 0 : 2) : 0;
   let finalStrength = baseTeamScore;
   finalStrength -= fatiguePenalty;
   finalStrength -= incompletePenalty;
@@ -250,6 +252,7 @@ export function calculateMatchStrength({ teamFit, formation, activeClassificatio
   finalStrength += classificationBonus;
   finalStrength += familiarityBonus;
   finalStrength += weaknessBonus;
+  finalStrength += motivation;
   finalStrength = clamp(Math.round(finalStrength));
 
   return {
@@ -265,6 +268,7 @@ export function calculateMatchStrength({ teamFit, formation, activeClassificatio
       classificationBonus,
       roleFamiliarityBonus: familiarityBonus,
       weaknessWorkBonus: weaknessBonus,
+      ...(motivation !== 0 ? { motivationModifier: motivation } : {}),
       fatiguePenalty,
       missing
     }
@@ -1897,7 +1901,7 @@ export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan, c
   return {basis:"league_home_press_escape", ...(decisionPlans?{decisionPlans,wingVersion:1}:{}), nextPlan, directResponseVersion:1, returnVersion:1, rotationVersion:1};
 }
 
-export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario, opponentIdentityContext } = {}) {
+export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, motivationModifier, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario, opponentIdentityContext } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
   // Formasjons-matchup mot motstanderens spillestil (Formation Knowledge Engine).
@@ -1921,7 +1925,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
       })
     : null;
 
-  const strength = calculateMatchStrength({ teamFit, formation, activeClassifications, formationMatchup, roleFamiliarityBonus, weaknessWorkBonus, conditionPenalty });
+  const strength = calculateMatchStrength({ teamFit, formation, activeClassifications, formationMatchup, roleFamiliarityBonus, weaknessWorkBonus, conditionPenalty, motivationModifier });
   const tp = strength.tacticalProfile;
 
   // roleFitAverage trengs av flere hendelses-sjekker, men er ikke del av v1-
