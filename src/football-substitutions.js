@@ -473,11 +473,45 @@ export function applyUnreplacedInjuryWithdrawal(session, { playerId, minute, inj
       sourcedAerialSkills:[],sourcedHoldUpSkills:[],sourcedReceivingSkills:[],sourcedMetricBonuses:{}
     }),
     playedPlayers: [...played.values()],
+    ...(emergency?{emergencyVacancy:{slotId:emergency.slotId,position:emergency.position,roleId:emergency.roleId,roleName:emergency.roleName,
+      injuredPlayerId:playerId,injuredName:player.name,minute}}:{}),
     injuryWithdrawals: [...previous, {
       playerId, name: player.name, slotId: player.slotId, minute,
       injury: {...injury},...(emergency?{emergencyKeeperId:emergency.playerId}:{})
     }]
   };
+}
+
+// Complete the injured keeper's replacement with an outfield reserve. The
+// emergency keeper stays in goal; no player leaves twice and no minutes are invented.
+export function fillEmergencyVacancy(session,{inPlayerId,minute}={}) {
+  const v=session?.emergencyVacancy;
+  if(!v||session.pendingMatchInjury||!Number.isInteger(minute)||minute!==v.minute||
+      minute<=0||minute>=90||asArray(session.lineupSnapshot).length>=11||
+      asArray(session.lineupSnapshot).some(p=>p.slotId===v.slotId)||
+      !asArray(session.lineupSnapshot).some(p=>p.position==="GK"&&p.emergencyKeeper))return session;
+  const available=availableSubstitutions(session);
+  const incoming=available.bench.find(p=>p.playerId===inPlayerId);
+  const fit=incoming?.fitBySlot?.[v.slotId];
+  if(available.remaining<=0||!fit||!Number.isFinite(fit.matchScore)||
+      asArray(session.playedPlayers).some(p=>p.playerId===inPlayerId))return session;
+  const event=asArray(session.injuryWithdrawals).find(e=>e.playerId===v.injuredPlayerId&&e.minute===v.minute&&e.emergencyKeeperId);
+  if(!event||event.replacementId)return session;
+  const player={playerId:incoming.playerId,name:incoming.name,slotId:v.slotId,position:v.position,
+    roleId:v.roleId,roleName:v.roleName,matchScore:fit.matchScore,matchFitKnown:true,onFrom:minute,cameOnAsSub:true,
+    startFreshness:incoming.startFreshness,sourcedMetricBonuses:{...fit.sourcedMetricBonuses}};
+  for(const key of ["sourcedRecoverySkills","sourcedDefensiveReactionSkills","sourcedCreativeSkills","sourcedAerialSkills","sourcedHoldUpSkills","sourcedReceivingSkills"])
+    player[key]=[...asArray(incoming[key])];
+  const substitution={minute,slotId:v.slotId,position:v.position,roleName:v.roleName,
+    outPlayerId:event.playerId,outName:event.name,inPlayerId:incoming.playerId,inName:incoming.name,
+    fitDelta:0,improvement:0,tone:"neutral",summary:`${incoming.name||incoming.playerId} inn i den ledige uteposisjonen etter keeperskade.`,
+    reasons:["Fyller ledig posisjon; nødkeeperen blir i mål."],
+    effects:{eventScoreDelta:0,xgDeltaFor:0,xgDeltaAgainst:0,momentumDelta:0,riskDelta:0,tacticalClarityDelta:0}};
+  return {...session,emergencyVacancy:null,
+    lineupSnapshot:[...session.lineupSnapshot,player],
+    substitutions:[...asArray(session.substitutions),substitution],
+    playedPlayers:[...asArray(session.playedPlayers),{playerId:incoming.playerId,name:incoming.name,position:v.position,from:minute,to:null}],
+    injuryWithdrawals:session.injuryWithdrawals.map(e=>e===event?{...e,replacementId:inPlayerId}:e)};
 }
 
 // Hvem spilte kampen, og hvor lenge? Brukes av spillerstatistikken, så en
