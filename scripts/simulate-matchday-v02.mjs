@@ -1859,5 +1859,23 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("3.2.2 no invented 90 minute appearances",record?.playerStats.appearances.length===7&&record.playerStats.appearances.every(p=>p.minutes===minute));
   check("3.2.2 stable record identity on reload",record?.id===createAbandonedMatchRecord(JSON.parse(JSON.stringify(stopped)))?.id);
   check("3.2.2 ordinary session cannot produce abandoned record",createAbandonedMatchRecord(pause)===null);
+  // RC2: opt-in automatic trigger only, before the app can enable it.
+  const conditions=lineup.map(p=>({playerId:p.playerId,load:100,consecutiveFullMatches:8,injury:null}));
+  const opts={conditions,multiPause:true,emergencyKeeper:true,allowAbandonment:true,rng:()=>0};
+  const automatic=resolveLateMatchOverload(pause,opts);
+  check("3.2.2 RC2 automatic seventh player injury stops match",automatic.abandonment?.playersRemaining===6&&automatic.lineupSnapshot.length===6);
+  check("3.2.2 RC2 terminal injury takes precedence over emergency keeper",automatic.abandonment?.playerId==="ab-0"&&!automatic.pendingMatchInjury);
+  check("3.2.2 RC2 records actual automatic injury",automatic.injuryWithdrawals?.length===1&&automatic.injuryWithdrawals[0].injury.weeksOut>=1);
+  check("3.2.2 RC2 records exposure and pause",automatic.injuryPauseChecks?.length===1&&automatic.liveInjuryExposure?.some(e=>e.playerId==="ab-0"));
+  const restored=JSON.parse(JSON.stringify(automatic));
+  check("3.2.2 RC2 reload never redraws injury",resolveLateMatchOverload(restored,{...opts,rng:()=>{throw Error("unexpected redraw")}})===restored);
+  check("3.2.2 RC2 non-opt-in caller preserves previous behavior",resolveLateMatchOverload(pause,{...opts,allowAbandonment:false})===pause);
+  const safe=resolveLateMatchOverload(pause,{...opts,rng:()=>1});
+  check("3.2.2 RC2 no injury means no abandonment",!safe.abandonment&&safe.lineupSnapshot.length===7);
+  check("3.2.2 RC2 available bench defers terminal policy",(()=>{const bench={...pause,benchSnapshot:[reserve]};return resolveLateMatchOverload(bench,opts)===bench})());
+  check("3.2.2 RC2 exhausted quota triggers automatic abandonment",resolveLateMatchOverload({...pause,benchSnapshot:[reserve],substitutions:[{inPlayerId:"used1"},{inPlayerId:"used2"},{inPlayerId:"used3"}]},opts).abandonment?.playersRemaining===6);
+  check("3.2.2 RC2 hidden pause cannot trigger",(()=>{const hidden={...pause,liveMinute:minute-1};return resolveLateMatchOverload(hidden,opts)===hidden})());
+  check("3.2.2 RC2 official record remains pending",createAbandonedMatchRecord(automatic)?.officialScore===null);
+
 }
 process.exit(failures === 0 ? 0 : 1);
