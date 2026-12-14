@@ -24,9 +24,13 @@ export function summarizeMatchMotivation(inbox,lineup,conditions,season,week){
     const state=getPlayerMotivation(history,playerId,date,p.traits,score);
     if(!state||state.observations<3)continue;
     observed++;
-    total+=Math.min(fit?50:0,Math.max(-50,state.motivation-50));
+    // Workload trust is a relationship signal, not another physical penalty.
+    // Old saves without the signal stay neutral (the condition engine uses 75).
+    const confidence=Number.isFinite(condition.workloadTrust)?Math.max(0,Math.min(100,condition.workloadTrust)):75;
+    const management=Math.max(-15,Math.min(5,(confidence-75)*0.15));
+    total+=Math.min(fit?50:0,Math.max(-50,state.motivation-50+management));
   }
   if(observed<6)return {observed,modifier:0};
-  const raw=Math.round(total/11/20);
+  const raw=Math.sign(total)*Math.round(Math.abs(total)/11/10);
   return {observed,modifier:Math.max(-2,Math.min(allFit?2:0,raw))};
 }
