@@ -1,3 +1,5 @@
+import { summarizeMatchMotivation } from "../src/football-match-motivation.js";
+import { calculateMatchStrength } from "../src/football-matchday-engine.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
 import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
 import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking, summarizeIndividualMarkingReview, individualMarkingPeriodAudit, summarizeIndividualMarkingInstructions } from "../src/football-individual-marking.js";
@@ -1628,5 +1630,37 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     assert.ok(validateFineClockSave({...saved,liveMinute:20}));
   }finally{Math.random=old;}
   console.log("OK: local ball episode seconds, receipt, interception, regain, shot ownership and no cross-bucket possession");
+}
+// FM 7.7: pre-match simulated motivation never changes the tactical profile.
+{
+ const lineup=Array.from({length:11},(_,i)=>({playerId:"mot-"+i}));
+ const conditions=lineup.map(p=>({...p,load:20,injury:null}));
+ const history=(minutes,count=3)=>lineup.flatMap(p=>Array.from({length:count},(_,i)=>({playerId:p.playerId,matchId:"mot-match-"+i,date:{season:1,week:i+1,day:7},minutes})));
+ const low={motivationHistory:history(0),threads:[],playerPromises:[]};
+ const high={...low,motivationHistory:history(90)};
+ const a=summarizeMatchMotivation(low,lineup,conditions,1,4),b=summarizeMatchMotivation(high,lineup,conditions,1,4);
+ check("motivasjonsgrunnlag krever seks observerte startere",summarizeMatchMotivation({...low,motivationHistory:low.motivationHistory.filter(r=>lineup.slice(0,5).some(p=>p.playerId===r.playerId))},lineup,conditions,1,4).modifier===0);
+ check("udokumentert motivasjon er nøytral",summarizeMatchMotivation({},lineup,conditions,1,4).modifier===0);
+ check("tre tidligere kamper kreves per spiller",summarizeMatchMotivation({...low,motivationHistory:history(0,2)},lineup,conditions,1,4).observed===0);
+ check("ufullstendig lag gir ingen motivasjonsfaktor",summarizeMatchMotivation(high,lineup.slice(0,10),conditions,1,4).modifier===0);
+ check("duplikat spiller avvises",summarizeMatchMotivation(high,[...lineup.slice(0,10),lineup[0]],conditions,1,4).modifier===0);
+ check("høyere spilletid kan forbedre arbeidsmotivasjonen",a.observed===11&&b.observed===11&&a.modifier<=b.modifier);
+ check("motivasjonsfaktor begrenses til to styrkepoeng",Math.abs(a.modifier)<=2&&Math.abs(b.modifier)<=2);
+ check("høy belastning blokkerer positiv faktor",summarizeMatchMotivation(high,lineup,[{...conditions[0],load:70},...conditions.slice(1)],1,4).modifier<=0);
+ check("skade blokkerer positiv faktor",summarizeMatchMotivation(high,lineup,[{...conditions[0],injury:{weeksOut:2}},...conditions.slice(1)],1,4).modifier<=0);
+ check("manglende fysisk tilstand blokkerer positiv faktor",summarizeMatchMotivation(high,lineup,conditions.slice(1),1,4).modifier<=0);
+ check("annen sesong gir ikke historisk motivasjonsbonus",summarizeMatchMotivation(high,lineup,conditions,2,4).modifier===0);
+ check("fremtidig kamp gir ikke tilbakevirkende motivasjon",JSON.stringify(summarizeMatchMotivation({...low,motivationHistory:[...low.motivationHistory,...history(90).map(r=>({...r,matchId:r.matchId+"future",date:{...r.date,week:4}}))]},lineup,conditions,1,4))===JSON.stringify(a));
+ const input={teamFit:strongFit,formation:wmFormation,activeClassifications:[]};
+ const base=calculateMatchStrength(input),plus=calculateMatchStrength({...input,motivationModifier:100}),minus=calculateMatchStrength({...input,motivationModifier:-100});
+ check("kampstyrkemotoren klamper positiv og negativ faktor",plus.finalStrength===base.finalStrength+2&&minus.finalStrength===base.finalStrength-2);
+ check("taktisk profil forblir identisk",JSON.stringify(base.tacticalProfile)===JSON.stringify(plus.tacticalProfile)&&JSON.stringify(base.tacticalProfile)===JSON.stringify(minus.tacticalProfile));
+ check("nøytral faktor bevarer tidligere snapshot",JSON.stringify(calculateMatchStrength({...input,motivationModifier:0}))===JSON.stringify(base));
+ check("slitasjestraff kan ikke kompenseres med motivasjonsbonus",JSON.stringify(calculateMatchStrength({...input,conditionPenalty:3,motivationModifier:2}))===JSON.stringify(calculateMatchStrength({...input,conditionPenalty:3})));
+ check("ufullstendig lag får ikke motivasjonsbonus i kampstyrkemotoren",JSON.stringify(calculateMatchStrength({...input,teamFit:{...strongFit,completeCount:10},motivationModifier:2}))===JSON.stringify(calculateMatchStrength({...input,teamFit:{...strongFit,completeCount:10}})));
+ const sessionInput={...input,tactic,coachContext:strongCoach,opponent:pickOpponentProfile(1)};
+ const motNeutralSession=createMatchdaySession(sessionInput),motBoostedSession=createMatchdaySession({...sessionInput,motivationModifier:2});
+ check("kampstart fryser motivasjonsfaktoren i eksisterende snapshot",motBoostedSession.strengthSnapshot.modifiers.motivationModifier===2&&motBoostedSession.strengthSnapshot.finalStrength===motNeutralSession.strengthSnapshot.finalStrength+2);
+ check("motivasjonssnapshot bevares ved JSON-lagring",JSON.parse(JSON.stringify(motBoostedSession)).strengthSnapshot.modifiers.motivationModifier===2);
 }
 process.exit(failures === 0 ? 0 : 1);
