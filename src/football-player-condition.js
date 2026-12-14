@@ -1,4 +1,4 @@
-// Spillerform og slitasje v1 — troppen mellom kampene
+// Spillerform og slitasje — troppen mellom kampene (overbelastning og gradvis retur v2)
 //
 // Innbytte gjorde benken til en mulighet. Men det var fortsatt gratis å la
 // stjernen stå 90 minutter hver eneste kamp: ingen ble sliten, ingen ble skadet,
@@ -46,6 +46,10 @@ const TIRED_THRESHOLD = 50;
 
 // Over dette blir skaderisikoen reell.
 const INJURY_THRESHOLD = 70;
+// Gameplay calibration, not a medical probability or diagnosis.
+const RETURN_WINDOW_WEEKS = 2;
+const RETURN_RISK_THRESHOLD = 55;
+const INJURY_HISTORY_LIMIT = 24;
 
 function num(value, fallback = 0) {
   const n = Number(value);
@@ -79,7 +83,13 @@ export function createCondition(playerId, name = "") {
     // Kamper på rad med full spilletid. Det er DETTE som forklarer slitasjen
     // for manageren — ikke et abstrakt tall.
     consecutiveFullMatches: 0,
-    injury: null
+    injury: null,
+    returnWeeks: 0,
+    injuryHistory: [],
+    injuryCount: 0,
+    relapseCount: 0,
+    workloadTrust: 75,
+    overloadDecisions: 0
   };
 }
 
@@ -88,6 +98,70 @@ function ensure(map, playerId, name) {
   const entry = map.get(playerId);
   if (name && !entry.name) entry.name = name;
   return entry;
+}
+
+// History describes simulated events only. Older saves without a ledger
+// receive no invented diagnoses or retrospective injury count.
+export function injuryHistorySummary(condition) {
+  const entries=asArray(condition?.injuryHistory).filter(e=>e && Number.isInteger(e.weeksOut) && e.weeksOut>0);
+  const total=Math.max(entries.length,Math.trunc(num(condition?.injuryCount)));
+  const relapses=Math.min(total,Math.max(entries.filter(e=>e.kind==="relapse").length,Math.trunc(num(condition?.relapseCount))));
+  return {total,relapses,recent:entries.slice(-INJURY_HISTORY_LIMIT).map(e=>({...e}))};
+}
+
+// A small bounded game modifier, and only where load already gives risk.
+// No persistent penalty on rested players; no attribution to real-world traits.
+export function injuryHistoryRiskFactor(condition) {
+  const history=injuryHistorySummary(condition);
+  return 1+Math.min(0.25,Math.max(0,history.total-1)*0.05+history.relapses*0.05);
+}
+
+function recordInjury(condition, source, context={}) {
+  if(!isInjured(condition))return;
+  const history=injuryHistorySummary(condition);
+  const injury=condition.injury;
+  condition.injuryCount=history.total+1;
+  condition.relapseCount=history.relapses+(injury.kind==="relapse"?1:0);
+  condition.injuryHistory=[...history.recent,{
+    source,kind:str(injury.kind)||"overload",weeksOut:injury.weeksOut,
+    reason:str(injury.reason),load:round1(num(condition.load)),
+    ...(Number.isInteger(context.week)&&context.week>0?{week:context.week}:{}),
+    ...(Number.isFinite(context.minute)&&context.minute>0?{minute:context.minute}:{})
+  }].slice(-INJURY_HISTORY_LIMIT);
+}
+
+// Trust concerns physical workload decisions only. It is not player skill,
+ // general morale, or a claim about the real person.
+export function workloadReaction(condition) {
+  const trust=clamp(num(condition?.workloadTrust,75),0,100);
+  return {trust,overloadDecisions:Math.max(0,Math.trunc(num(condition?.overloadDecisions))),
+    requestsRest:trust<=55 && !isInjured(condition) && (num(condition?.load)>=55||num(condition?.returnWeeks)>0),
+    label:trust<=35?"Lav tillit til belastningsstyringen":trust<=55?"Bekymret for belastningen":trust>=85?"God tillit til belastningsstyringen":"Normal tillit til belastningsstyringen"};
+}
+function changeWorkloadTrust(condition,delta) {
+  const before=workloadReaction(condition);
+  condition.workloadTrust=clamp(before.trust+delta,0,100);
+  condition.overloadDecisions=before.overloadDecisions+(delta<0?1:0);
+}
+export function applyMatchWorkloadReactions(before,after,{played=[],activePlayerIds=[]}={}) {
+  const map=toMap(after);
+  const minutes=new Map(asArray(played).filter(e=>e?.playerId).map(e=>[e.playerId,clamp(num(e.minutes),0,120)]));
+  const eligible=new Set([...asArray(activePlayerIds),...minutes.keys()]);
+  for(const [id,condition] of map){
+    if(!eligible.has(id))continue;
+    const prior=conditionFor(before,id);
+    if(isInjured(prior))continue;
+    const playedMinutes=minutes.get(id)||0;
+    const returning=num(prior.returnWeeks)>0;
+    const warned=num(prior.load)>=70||returning;
+    if(!warned)continue;
+    if(playedMinutes>=60 && (returning||num(condition.load)>=80)){
+      changeWorkloadTrust(condition,returning?-9:-6);
+    }else if(playedMinutes<=30){
+      changeWorkloadTrust(condition,4);
+    }
+  }
+  return [...map.values()];
 }
 
 function toMap(conditions) {
@@ -145,6 +219,12 @@ export function describeCondition(condition) {
   }
   const fresh = freshnessFor(condition);
   const runs = num(condition?.consecutiveFullMatches);
+  if (num(condition?.returnWeeks) > 0) {
+    return `Nylig tilbake fra skade — friskhet ${fresh}. Gradvis kampbruk anbefales de neste ${num(condition.returnWeeks)} ukene; høy belastning øker faren for tilbakefall.`;
+  }
+  if (num(condition?.load) >= INJURY_THRESHOLD) {
+    return `Skadefare: ${runs} fulle kamper på rad, friskhet ${fresh}. Avlast spilleren før neste kamp.`;
+  }
   if (fresh < 45) {
     return `Kjørt hardt: ${runs} fulle kamper på rad. Friskhet ${fresh} — han trenger avlastning, ikke en ny 90-er.`;
   }
@@ -221,45 +301,162 @@ export function applyMatchForm(conditions, { played, goals = [], outcome = "draw
 //
 // Bare spillere som nettopp spilte kan pådra seg en skade — ingen blir skadet
 // på benken.
-export function rollInjuries(conditions, { played, rng = Math.random } = {}) {
+// Same baseline curve as v1; recently injured players need a gradual return.
+export function injuryChanceFor(condition, minutes = 90) {
+  if (isInjured(condition) || num(minutes) <= 0) return 0;
+  const load = clamp(num(condition?.load), 0, 100);
+  const over = Math.max(0, (load - INJURY_THRESHOLD) / (100 - INJURY_THRESHOLD));
+  const streak = clamp(num(condition?.consecutiveFullMatches) / 8, 0, 1);
+  const base = load >= INJURY_THRESHOLD ? clamp(over * over * 0.05 + streak * 0.01, 0, 0.025) : 0;
+  const returnOver = Math.max(0, (load - RETURN_RISK_THRESHOLD) / (100 - RETURN_RISK_THRESHOLD));
+  const extra = num(condition?.returnWeeks) > 0 ? 0.025 * returnOver * clamp(num(minutes) / 90, 0, 1) : 0;
+  return clamp(base * injuryHistoryRiskFactor(condition),0,0.025) + extra;
+}
+
+// Read-only advisory: project load with the same match-load formula. Never
+// roll an injury or mutate season state merely because the manager opens a view.
+export function liveLoadAdvice(conditions, { lineup = [], minute, intensity = 1 } = {}) {
+  if (!Number.isFinite(minute) || minute <= 0 || minute >= 90) return [];
+  const result = [];
+  for (const entry of asArray(lineup)) {
+    if (!entry?.playerId) continue;
+    const start = clamp(num(entry.onFrom), 0, 90);
+    if (start > minute) continue;
+    const original = conditionFor(conditions, entry.playerId);
+    if (isInjured(original)) continue;
+    const elapsed = minute - start;
+    const full = 90 - start;
+    const estimate = (minutes) => conditionFor(applyMatchLoad([original], {
+      played: [{ playerId: entry.playerId, minutes }], intensity
+    }), entry.playerId);
+    const current = estimate(elapsed);
+    const finish = estimate(full);
+    const risk = injuryChanceFor(finish, full);
+    const riskIfOff = injuryChanceFor(current, elapsed);
+    if (risk <= 0 && finish.load <= TIRED_THRESHOLD && num(original.returnWeeks) <= 0) continue;
+    result.push({
+      playerId: entry.playerId, name: entry.name || original.name || entry.playerId,
+      minutes: elapsed, loadNow: current.load, loadAtFullTime: finish.load,
+      riskIfOff, riskIfStays: risk, recentlyInjured: num(original.returnWeeks) > 0,
+      recommendation: risk > riskIfOff && risk > 0 ? "Vurder å bytte nå" : "Følg belastningen"
+    });
+  }
+  return result.sort((a,b) => b.riskIfStays - a.riskIfStays || b.loadAtFullTime - a.loadAtFullTime || a.playerId.localeCompare(b.playerId));
+}
+
+// Reserve a fraction of the existing match injury risk for a revealed pause.
+export function liveInjuryCandidate(condition, {playerId, minutes, intensity=1, rng=Math.random} = {}) {
+  if (!playerId || !Number.isFinite(minutes) || minutes <= 0 || isInjured(condition)) return null;
+  const projected = conditionFor(applyMatchLoad([condition || createCondition(playerId)], {
+    played:[{playerId,minutes}], intensity
+  }),playerId);
+  const chance = injuryChanceFor(projected,minutes) * 0.5;
+  if (chance <= 0) return null;
+  const draw = rng();
+  const relapse = num(projected.returnWeeks)>0;
+  const severe = !relapse && projected.load>=98 && projected.consecutiveFullMatches>=8 && draw<chance*0.15;
+  return {playerId, chance, injury:draw<chance ? {
+    weeksOut:relapse ? (projected.load>=80?4:2) : severe?6:projected.load>=90?3:projected.load>=80?2:1,
+    kind:relapse?"relapse":severe?"severe-overload":"overload",
+    reason:relapse?"Tilbakefall under kamp etter skade":"Belastningsskade under kamp"
+  }:null};
+}
+
+export function rollInjuries(conditions, { played, rng = Math.random, liveExposure = [] } = {}) {
   const map = toMap(conditions);
-  const playedIds = new Set(asArray(played).map((entry) => entry?.playerId).filter(Boolean));
+  const playedMinutes = new Map(asArray(played).filter((entry) => entry?.playerId)
+    .map((entry) => [entry.playerId, num(entry.minutes)]));
 
+  const exposure = new Map(asArray(liveExposure).filter(entry=>entry?.playerId && Number.isFinite(entry.chance))
+    .map(entry=>[entry.playerId,clamp(entry.chance,0,0.025)]));
   map.forEach((condition) => {
-    if (!playedIds.has(condition.playerId) || isInjured(condition)) return;
+    const minutes = playedMinutes.get(condition.playerId) || 0;
+    const reserved = exposure.get(condition.playerId) || 0;
+    // Conditional remaining probability: p + (1-p)*q = original risk.
+    const chance = Math.max(0,(injuryChanceFor(condition, minutes)-reserved)/(1-reserved));
+    if (chance <= 0) return;
+    const draw = rng();
+    if (draw >= chance) return;
+
     const load = num(condition.load);
-    if (load < INJURY_THRESHOLD) return;
-
-    // Skader er SJELDNE. Selv en helt utkjørt spiller har rundt 2,5 % risiko i
-    // én enkelt kamp — og under det stiger kurven kvadratisk, så en spiller som
-    // så vidt er over terskelen nesten aldri ryker.
-    //
-    // Kurven ble målt, ikke gjettet. Med en lineær kurve og 10 % tak ble det
-    // ~10 skader per sesong for en manager som kjørte press hver uke: hele
-    // elleveren ute, flere ganger. Nå er det ~3 i det verste tilfellet og
-    // ~0,2 ved normal drift — altså én skade hvert femte år hvis du styrer
-    // belastningen.
-    const over = (load - INJURY_THRESHOLD) / (100 - INJURY_THRESHOLD);
-    const streak = clamp(num(condition.consecutiveFullMatches) / 8, 0, 1);
-    const chance = clamp(over * over * 0.05 + streak * 0.01, 0, 0.025);
-    if (rng() >= chance) return;
-
-    const weeksOut = load >= 90 ? 3 : load >= 80 ? 2 : 1;
+    const runs = num(condition.consecutiveFullMatches);
+    const relapse = num(condition.returnWeeks) > 0;
+    // Same draw, no additional RNG. Severe outcomes require prolonged overload.
+    const severe = !relapse && load >= 98 && runs >= 8 && draw < chance * 0.15;
+    const weeksOut = relapse ? (load >= 80 ? 4 : 2)
+      : severe ? 6 : load >= 90 ? 3 : load >= 80 ? 2 : 1;
+    const kind = relapse ? "relapse" : severe ? "severe-overload" : "overload";
     condition.injury = {
       weeksOut,
-      reason: `${condition.consecutiveFullMatches} fulle kamper på rad uten avlastning`
+      kind,
+      reason: relapse ? "Tilbakefall etter høy belastning kort tid etter skade"
+        : runs > 0 ? `${runs} fulle kamper på rad uten avlastning`
+          : "Opparbeidet belastning uten tilstrekkelig avlastning"
     };
+    condition.returnWeeks = 0;
+    recordInjury(condition,"post-match");
   });
 
   return [...map.values()];
 }
 
+// Training does not add a second load charge: weekly recovery already accounts
+// for the chosen program. Only observed carried load and actual training intensity
+// determine this additional, deliberately bounded gameplay injury opportunity.
+export function trainingInjuryChanceFor(condition, intensity = 1) {
+  if (isInjured(condition)) return 0;
+  const effort = clamp((num(intensity, 1) - 1.15) / 0.45, 0, 1);
+  const threshold = num(condition?.returnWeeks) > 0 ? 55 : 70;
+  const over = clamp((num(condition?.load) - threshold) / (100 - threshold), 0, 1);
+  return Math.min(0.012,0.012 * effort * over * over * injuryHistoryRiskFactor(condition));
+}
+
+export function applyTrainingInjuries(conditions, { week, playerIds = [], restedIds = [], intensity = 1, rng = Math.random } = {}) {
+  const map = toMap(conditions);
+  if (!Number.isInteger(week) || week < 1) return [...map.values()];
+  const eligible = new Set(asArray(playerIds));
+  const rested = new Set(asArray(restedIds));
+  map.forEach((condition) => {
+    if (!eligible.has(condition.playerId) || condition.lastTrainingInjuryWeek === week) return;
+    condition.lastTrainingInjuryWeek = week;
+    if (isInjured(condition)) return;
+    const warned=num(condition.load)>=70||num(condition.returnWeeks)>0;
+    if (rested.has(condition.playerId)) {
+      if(warned)changeWorkloadTrust(condition,4);
+      return;
+    }
+    if(warned&&num(intensity,1)>1.32)changeWorkloadTrust(condition,-5);
+    else if(warned&&num(intensity,1)<=0.9)changeWorkloadTrust(condition,3);
+    const chance = trainingInjuryChanceFor(condition, intensity);
+    if (chance <= 0 || rng() >= chance) return;
+    const relapse = num(condition.returnWeeks) > 0;
+    condition.injury = {
+      weeksOut: relapse ? 3 : num(condition.load) >= 90 ? 3 : 2,
+      kind: relapse ? "relapse" : "training-overload",
+      reason: relapse ? "Tilbakefall under hard trening" : "Overbelastning under hard treningsuke"
+    };
+    condition.returnWeeks = 0;
+    recordInjury(condition,"training",{week});
+  });
+  return [...map.values()];
+}
+
 // Hele etterkamp-steget i ett: belastning, form og skaderisiko, i den
 // rekkefølgen. Skaderisikoen leser belastningen kampen nettopp la på.
-export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng } = {}) {
+export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng, liveExposure=[], injuryWithdrawals=[], activePlayerIds=[] } = {}) {
   let next = applyMatchLoad(conditions, { played, intensity });
   next = applyMatchForm(next, { played, goals, outcome });
-  return rollInjuries(next, { played, rng });
+  next = applyMatchWorkloadReactions(conditions,next,{played,activePlayerIds});
+  const map=toMap(next);
+  for (const event of asArray(injuryWithdrawals)) {
+    const condition=map.get(event?.playerId);
+    const appearance=asArray(played).find(entry=>entry?.playerId===event?.playerId && num(entry.minutes)>0);
+    if (!condition || !appearance || isInjured(condition) || !Number.isInteger(event?.injury?.weeksOut) || event.injury.weeksOut<1 || event.injury.weeksOut>6) continue;
+    condition.injury={...event.injury};
+    condition.returnWeeks=0;
+    recordInjury(condition,"live-match",{minute:event.minute});
+  }
+  return rollInjuries([...map.values()], { played, rng, liveExposure });
 }
 
 // ---------------------------------------------------------------------------
@@ -279,7 +476,12 @@ export function applyWeeklyRecovery(conditions, { trainingIntensity = 1 } = {}) 
       const weeksOut = num(condition.injury.weeksOut) - 1;
       condition.injury = weeksOut > 0 ? { ...condition.injury, weeksOut } : null;
       // Tilbake fra skade betyr ikke tilbake i toppform.
-      if (!condition.injury) condition.form = round2(clamp(condition.form - 0.4, -3, 3));
+      if (!condition.injury) {
+        condition.form = round2(clamp(condition.form - 0.4, -3, 3));
+        condition.returnWeeks = RETURN_WINDOW_WEEKS;
+      }
+    } else if (num(condition.returnWeeks) > 0) {
+      condition.returnWeeks = Math.max(0, num(condition.returnWeeks) - 1);
     }
   });
 
@@ -314,7 +516,10 @@ export function applyIndividualTrainingEffects(conditions, { loadDeltas = {}, fo
       const weeksOut = num(condition.injury.weeksOut) - weeks;
       condition.injury = weeksOut > 0 ? { ...condition.injury, weeksOut } : null;
       // Samme regel som ellers: tilbake fra skade er ikke tilbake i toppform.
-      if (!condition.injury) condition.form = round2(clamp(condition.form - 0.4, -3, 3));
+      if (!condition.injury) {
+        condition.form = round2(clamp(condition.form - 0.4, -3, 3));
+        condition.returnWeeks = RETURN_WINDOW_WEEKS;
+      }
     }
   });
 
@@ -337,7 +542,9 @@ export function applySummerBreak(conditions) {
     form: round2(num(entry?.form) * 0.35),
     matchesPlayed: 0,
     minutesPlayed: 0,
-    injury: null
+    injury: null,
+    returnWeeks: 0,
+    lastTrainingInjuryWeek: null
   }));
 }
 
@@ -357,7 +564,7 @@ export function injuredPlayerIds(conditions) {
 // Sorteres på hvem som har mest å tjene på hvile.
 export function playersNeedingRest(conditions, { threshold = TIRED_THRESHOLD } = {}) {
   return asArray(conditions)
-    .filter((entry) => !isInjured(entry) && num(entry.load) > threshold)
+    .filter((entry) => !isInjured(entry) && (num(entry.load) > threshold || num(entry.returnWeeks) > 0))
     .sort((a, b) => num(b.load) - num(a.load))
     .map((entry) => ({
       playerId: entry.playerId,
