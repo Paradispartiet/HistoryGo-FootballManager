@@ -1,3 +1,4 @@
+import { settleAbandonedMatch } from "../src/football-abandoned-match-settlement.js";
 import { resolveAbandonmentByPolicy } from "../src/football-match-adjudication.js";
 import { applyAbandonedMatchToConditions } from "../src/football-player-condition.js";
 import { normalizeLeagueSeason as reloadAwardLeague, LEAGUE_SEASON_VERSION as awardLeagueVersion } from "../src/football-league-season.js";
@@ -2010,6 +2011,24 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("RC6 medical input unmodified",before[0].load===20&&!before[0].injury);
   check("RC6 administrative award cannot enter medical path",applyAbandonedMatchToConditions(before,award)===before);
   check("RC6 fictitious ninety-minute appearance rejected",applyAbandonedMatchToConditions(before,{...med,playerStats:{appearances:[{playerId:"medical-a",minutes:90}]}})===before);
+  // RC6.2: one snapshot or no changes, including restart and rejected fixtures.
+  const snapshot={competition:"league",competitionState:season,conditions:before,receipts:[]};
+  const opts={...responsibility,intensity:1};
+  const settled=settleAbandonedMatch(snapshot,med,rule,opts);
+  check("RC6.2 complete settlement returns new snapshot",settled!==snapshot&&settled.receipts?.length===1);
+  check("RC6.2 medical injury and official score committed together",settled.conditions.find(p=>p.playerId==="medical-a")?.injury?.weeksOut===3&&settled.competitionState.fixtures[0].matches[0].result?.homeGoals===3);
+  check("RC6.2 original snapshot is unchanged",snapshot.receipts.length===0&&snapshot.competitionState.currentRound===1&&snapshot.conditions[0].load===20);
+  check("RC6.2 receipt retains observed score and actual minutes",settled.receipts[0]?.observedScore.for===2&&settled.receipts[0]?.playedMinutes===70&&settled.receipts[0]?.officialScore.against===3);
+  check("RC6.2 duplicate settlement returns same snapshot",settleAbandonedMatch(settled,med,rule,opts)===settled);
+  const resumed=JSON.parse(JSON.stringify(settled));
+  check("RC6.2 duplicate settlement after reload blocked",settleAbandonedMatch(resumed,med,rule,opts)===resumed);
+  check("RC6.2 wrong fixture makes no medical or league change",settleAbandonedMatch(snapshot,{...med,fixtureId:"f2"},rule,opts)===snapshot);
+  check("RC6.2 invalid medical minutes make no league change",settleAbandonedMatch(snapshot,{...med,playerStats:{appearances:[{playerId:"medical-a",minutes:90}]}},rule,opts)===snapshot);
+  check("RC6.2 no policy leaves snapshot unchanged",settleAbandonedMatch(snapshot,med,null,opts)===snapshot);
+  check("RC6.2 reusing decision ID for another match blocked",settleAbandonedMatch(resumed,{...med,id:"abandoned-other",fixtureId:"f2"},rule,opts)===resumed);
+  const nextSettlement=settleAbandonedMatch(resumed,{...med,id:"abandoned-other",fixtureId:"f2"},rule,{...opts,decisionId:"policy-second"});
+  check("RC6.2 distinct decision processes next match once",nextSettlement.receipts.length===2&&nextSettlement.competitionState.status==="completed"&&nextSettlement.conditions.find(p=>p.playerId==="medical-a").minutesPlayed===140);
+
 
 
 }
