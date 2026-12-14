@@ -1,3 +1,4 @@
+import { completedDevelopmentPlans } from "../src/football-player-development.js";
 import { summarizeCollectiveMotivation, collectiveReport } from "../src/football-collective-motivation.js";
 import { normalizeIntegration, observeIntegration, integrationReport, integrationLines } from "../src/football-player-integration.js";
 import { normalizeCompetitionHistory, observeCompetitionHistory, getPositionCompetition, competitionReport } from "../src/football-position-competition.js";
@@ -732,6 +733,38 @@ check("eksisterende svarvalg og spilleffekter er uendret",JSON.stringify(collect
 check("kollektiv rapport overlever lagring",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(collectiveReportInbox))).threads.find(t=>t.id===collectiveMail?.id)?.body)===JSON.stringify(collectiveMail?.body));
 check("manglende aktuell tropp gir ikke kollektiv rapport",!integrateInboxThreads(collectiveInbox,{season:1,week:4,phase:"review",offPitchState:groupMood}).threads.find(t=>t.type==="squad")?.sourceSignals.includes("simulated-collective-motivation"));
 check("ugyldig spillerpool kan ikke gjenbruke gammelt troppsgrunnlag",!integrateInboxThreads(collectiveInbox,{season:1,week:4,phase:"review",recruitment:{...collectiveRecruitment,pool:[]},offPitchState:groupMood}).threads.find(t=>t.type==="squad")?.sourceSignals.includes("simulated-collective-motivation"));
+
+// FM 7.5: explicit individual role development goals, followed by real applied training.
+const developmentDate=w=>({season:1,week:w,day:7});
+const developmentMatch=(w,roleId)=>({matchId:"development-"+w,selectionSnapshot:[{playerId:"dev-p1",name:"Spiller A",started:true,available:true,roleId,roleName:roleId==="new"?"Ny rolle":"Tidligere rolle"},{playerId:"dev-p2",name:"Spiller B",started:true,available:true,roleId:"keeper",roleName:"Keeper"}],appearances:[{playerId:"dev-p1",minutes:90},{playerId:"dev-p2",minutes:90}]});
+let developmentInbox=createInboxState();
+for(let w=1;w<=4;w++)developmentInbox=integrateInboxThreads(developmentInbox,{season:1,week:w,phase:"review",mailEconomy:true,matchdayResult:developmentMatch(w,w===4?"new":"old")});
+const developmentMail=developmentInbox.threads.find(t=>t.playerId==="dev-p1"&&t.eventKind==="role_changed");
+check("reell rolleendring gir eksplisitt utviklingsmål",developmentMail?.developmentTarget?.roleId==="new"&&developmentMail?.choices.some(c=>c.id==="plan_role_training"));
+check("utviklingsmål krever beslutningsdato",applyInboxChoice(developmentInbox,developmentMail?.id,"plan_role_training",{}).choice===null);
+check("utviklingsmål kan ikke tilbakedateres",applyInboxChoice(developmentInbox,developmentMail?.id,"plan_role_training",{decisionDate:developmentDate(3)}).choice===null);
+const developmentAnswer=applyInboxChoice(developmentInbox,developmentMail?.id,"plan_role_training",{decisionDate:developmentDate(4)});
+check("valg registrerer mål uten automatisk treningseffekt",developmentAnswer.choice?.id==="plan_role_training"&&developmentAnswer.offPitchEvent===null);
+check("utviklingsmålet får simulert svar",getPlayerDialogue(developmentAnswer.inboxState.threads.find(t=>t.id===developmentMail?.id))?.response.includes("treningsmål"));
+const developmentEvent={kind:"training_completed",scope:"development-career",season:"1",week:5,day:7,milestones:[{type:"role",playerId:"dev-p1",playerName:"Spiller A",targetId:"new",targetName:"Ny rolle",before:21,after:27}]};
+const developmentSource=developmentAnswer.inboxState;
+check("liten dokumentert treningsfremgang under milepæl teller",completedDevelopmentPlans(developmentSource.threads,developmentEvent).length===1);
+check("ubesvart utviklingsmål gir ingen oppfølging",completedDevelopmentPlans(developmentInbox.threads,developmentEvent).length===0);
+check("annen rolle gir ingen oppfølging",completedDevelopmentPlans(developmentSource.threads,{...developmentEvent,milestones:[{...developmentEvent.milestones[0],targetId:"old"}]}).length===0);
+check("annen spiller gir ingen oppfølging",completedDevelopmentPlans(developmentSource.threads,{...developmentEvent,milestones:[{...developmentEvent.milestones[0],playerId:"dev-p2"}]}).length===0);
+check("ingen fremgang gir ingen oppfylt oppfølging",completedDevelopmentPlans(developmentSource.threads,{...developmentEvent,milestones:[{...developmentEvent.milestones[0],after:21}]}).length===0);
+check("samme dato gir ikke sikker tidsrekkefølge",completedDevelopmentPlans(developmentSource.threads,{...developmentEvent,week:4}).length===0);
+check("annen sesong gir ingen oppfølging",completedDevelopmentPlans(developmentSource.threads,{...developmentEvent,season:"2"}).length===0);
+const developmentDone=recordStaffTrainingMail(developmentSource,developmentEvent);
+const developmentFollow=developmentDone.threads.find(t=>t.eventKind==="development-followup");
+check("trenerteamet sender én oppfølgingsmelding med faktisk fremgang",developmentFollow?.body.some(s=>s.includes("21 → 27"))&&developmentFollow?.sourceSignals.includes("development-plan:"+developmentMail.id));
+check("oppfølging er datert og knyttet til riktig spiller",developmentFollow?.deliveredSeason===1&&developmentFollow?.deliveredWeek===5&&developmentFollow?.playerId==="dev-p1");
+check("gjentatt treningsoppgjør gir ingen ny oppfølging",JSON.stringify(recordStaffTrainingMail(developmentDone,developmentEvent))===JSON.stringify(developmentDone));
+check("oppfølgingsmelding og mål overlever lagring",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(developmentDone))).threads)===JSON.stringify(developmentDone.threads));
+const developmentOlder={...developmentSource.threads.find(t=>t.id===developmentMail.id),id:developmentMail.id+":older",deliveredWeek:2,resolvedAt:developmentDate(3)};
+check("eldre mål overtar ikke etter at nyeste er fulgt opp",completedDevelopmentPlans([...developmentDone.threads,developmentOlder],developmentEvent).length===0);
+const developmentDuplicate={...developmentSource.threads.find(t=>t.id===developmentMail.id),id:developmentMail.id+":same-date"};
+check("tvetydige samtidige mål gir ingen oppdiktet oppfølging",completedDevelopmentPlans([...developmentSource.threads,developmentDuplicate],developmentEvent).length===0);
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
