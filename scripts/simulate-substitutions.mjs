@@ -475,9 +475,12 @@ console.log("\nSkadeuttak uten tilgjengelig innbytter");
   check("oppbrukt byttekvote tillater skadeuttak",applyUnreplacedInjuryWithdrawal(exhausted,event).lineupSnapshot.length===10);
   let seven=next;
   for(let i=0;i<3 && seven.lineupSnapshot.length>7;i++){
-    seven=applyUnreplacedInjuryWithdrawal(seven,{...event,playerId:seven.lineupSnapshot[0].playerId,minute:75});
+    const outfield=seven.lineupSnapshot.find(p=>p.position!=="GK");
+    seven=applyUnreplacedInjuryWithdrawal(seven,{...event,playerId:outfield.playerId,minute:75});
   }
-  check("motoren tillater ikke videre spill med seks",applyUnreplacedInjuryWithdrawal(seven,{...event,playerId:seven.lineupSnapshot[0].playerId,minute:80})===seven);
+  check("motoren tillater ikke videre spill med seks",seven.lineupSnapshot.length===7&&applyUnreplacedInjuryWithdrawal(seven,{...event,playerId:seven.lineupSnapshot.find(p=>p.position!=="GK").playerId,minute:80})===seven);
+  const goalkeeper=next.lineupSnapshot.find(p=>p.position==="GK");
+  check("keeperuttak krever faktisk nødkeeper",applyUnreplacedInjuryWithdrawal(next,{...event,playerId:goalkeeper.playerId,minute:75})===next);
   check("tidligere skadeuttak beholdes",seven.injuryWithdrawals.length===4);
   const withSub=applySubstitution(original,{outPlayerId:player.playerId,inPlayerId:original.benchSnapshot[0].playerId,minute:45});
   const subId=original.benchSnapshot[0].playerId;
