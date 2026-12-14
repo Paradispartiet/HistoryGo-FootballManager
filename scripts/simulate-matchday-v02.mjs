@@ -1709,4 +1709,44 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("live risk ledger survives report",report.liveInjuryExposure?.length===1);
   check("final report has real minutes for injury",report.playerStats.appearances.find(p=>p.playerId==="late-1")?.minutes===pause.liveMinute);
 }
+// 3.1: three revealed pauses with cumulative exposure and reserve keeper.
+{
+  const base=createMatchdaySession({teamFit:strongFit,formation:getFormationById("classic_442"),tactic,opponent});
+  const lineup=Array.from({length:11},(_,i)=>({playerId:"multi-"+i,name:"Player "+i,slotId:"multi-slot-"+i,position:i===0?"GK":"CM",onFrom:0,matchScore:70}));
+  const conditions=lineup.map(p=>({playerId:p.playerId,name:p.name,load:100,form:0,consecutiveFullMatches:8,injury:null}));
+  const first=advanceMatchClock({...base,phase:"event_1",lineupSnapshot:lineup,benchSnapshot:[]});
+  const pause={...first,liveMinute:first.timeline.at(-1).range.to};
+  const opts={conditions,multiPause:true,rng:()=>0.99};
+  const miss=resolveLateMatchOverload(pause,opts);
+  check("3.1 first revealed pause gets injury check",miss.injuryPauseChecks?.join(",")==="0");
+  check("3.1 first pause reserves partial risk",miss.liveInjuryExposure.length===10&&miss.liveInjuryExposure.every(e=>e.chance>0&&e.chance<0.0125));
+  const reload=JSON.parse(JSON.stringify(miss));
+  check("3.1 reload cannot reroll a checked pause",resolveLateMatchOverload(reload,{...opts,rng:()=>0})===reload);
+  const second=advanceMatchClock({...miss,phase:"event_2"});
+  const secondPause={...second,liveMinute:second.timeline.at(-1).range.to};
+  const secondMiss=resolveLateMatchOverload(secondPause,opts);
+  check("3.1 second pause adds incremental exposure",secondMiss.injuryPauseChecks.join(",")==="0,1"&&secondMiss.liveInjuryExposure.every(e=>e.chance>miss.liveInjuryExposure.find(p=>p.playerId===e.playerId).chance));
+  const third=advanceMatchClock({...secondMiss,phase:"event_3"});
+  const thirdPause={...third,liveMinute:third.timeline.at(-1).range.to};
+  const thirdMiss=resolveLateMatchOverload(thirdPause,opts);
+  check("3.1 last pause retains original total risk cap",thirdMiss.injuryPauseChecks.join(",")==="0,1,2"&&thirdMiss.liveInjuryExposure.every(e=>e.chance<=0.0125));
+  check("3.1 no duplicate per-player probability records",new Set(thirdMiss.liveInjuryExposure.map(e=>e.playerId)).size===thirdMiss.liveInjuryExposure.length);
+  const hit=resolveLateMatchOverload(pause,{...opts,rng:()=>0});
+  check("3.1 early injury changes active lineup",hit.lineupSnapshot.length===10&&hit.injuryWithdrawals[0].minute===pause.liveMinute);
+  check("3.1 early injury leaves elapsed score intact",JSON.stringify(hit.score)===JSON.stringify(pause.score));
+  check("3.1 early injury leaves elapsed timeline intact",JSON.stringify(hit.timeline)===JSON.stringify(pause.timeline));
+  const keeperBench=[{playerId:"reserve-gk",name:"Reserve GK",naturalPositions:["GK"],fitBySlot:{"multi-slot-0":{matchScore:65}}},{playerId:"reserve-cm",name:"Reserve CM",naturalPositions:["CM"],fitBySlot:{"multi-slot-0":{matchScore:30}}}];
+  const keeperPause={...pause,benchSnapshot:keeperBench};
+  const keeper=resolveLateMatchOverload(keeperPause,{...opts,rng:()=>0});
+  check("3.1 reserve keeper enables keeper injury",keeper.pendingMatchInjury?.playerId==="multi-0");
+  check("3.1 keeper replacement is restricted to natural keeper",keeper.pendingMatchInjury?.allowedReplacementIds?.join(",")==="reserve-gk");
+  check("3.1 outfield replacement of injured keeper is rejected",applyMatchdaySubstitution(keeper,{outPlayerId:"multi-0",inPlayerId:"reserve-cm",minute:pause.liveMinute})===keeper);
+  const replacement=applyMatchdaySubstitution(keeper,{outPlayerId:"multi-0",inPlayerId:"reserve-gk",minute:pause.liveMinute});
+  check("3.1 reserve keeper clears mandatory injury",replacement.pendingMatchInjury===null&&replacement.lineupSnapshot.some(p=>p.playerId==="reserve-gk"&&p.position==="GK"));
+  check("3.1 injury keeper substitution preserves eleven players",replacement.lineupSnapshot.length===11&&replacement.substitutions.length===1);
+  check("3.1 keeper injury record retains actual replacement",replacement.injuryWithdrawals[0].replacementId==="reserve-gk");
+  const withoutKeeper=resolveLateMatchOverload({...pause,benchSnapshot:[keeperBench[1]]},{...opts,rng:()=>0});
+  check("3.1 no reserve keeper leaves emergency case deferred",!withoutKeeper.pendingMatchInjury&&withoutKeeper.lineupSnapshot.some(p=>p.playerId==="multi-0"));
+  check("3.1 unrevealed pause never changes injury state",resolveLateMatchOverload({...pause,liveMinute:0},opts).injuryPauseChecks===undefined);
+}
 process.exit(failures === 0 ? 0 : 1);
