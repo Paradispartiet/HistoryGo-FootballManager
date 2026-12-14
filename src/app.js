@@ -5500,6 +5500,7 @@ function getTournamentMatchdayOpponent() {
 // er kampen allerede registrert, returnerer den samme state.
 function registerMatchInTournament(lastMatch) {
   if (!isNationalModeActive() || !isTournamentActive() || !lastMatch) return;
+  if(lastMatch.status==="abandoned"||lastMatch.status==="adjudicated_abandonment"||lastMatch.abandonment)return;
   const before = state.tournament;
   const updated = applyTournamentMatchResult(before, lastMatch);
   if (updated === before) return;
@@ -7195,12 +7196,12 @@ function getMiniSeasonNextOpponent() {
 // registreringen idempotent (reload/dobbeltkall gir aldri dobbel registrering).
 // Selve uke-rullen skjer når Club Week går fra oppsummering til ny uke.
 function registerMatchInMiniSeason(lastMatch) {
-  // Abandoned records must use the dedicated administrative path, not this normal match pipeline.
-  if(lastMatch?.status==="abandoned"||lastMatch?.status==="adjudicated_abandonment"||lastMatch?.abandonment)return;
   if (isNationalModeActive()) {
     registerMatchInTournament(lastMatch);
     return;
   }
+  // Abandoned records must use the dedicated administrative path.
+  if(lastMatch?.status==="abandoned"||lastMatch?.status==="adjudicated_abandonment"||lastMatch?.abandonment)return;
   // Kvalifiseringen først: er den aktiv, er det den som skal ha resultatet.
   if (isLeagueModeActive() && state.leaguePlayoff?.status === "active" && lastMatch) {
     const updatedPlayoff = completePlayoffLeg(state.leaguePlayoff, lastMatch);
