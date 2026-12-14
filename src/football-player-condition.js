@@ -143,7 +143,20 @@ function changeWorkloadTrust(condition,delta) {
   condition.workloadTrust=clamp(before.trust+delta,0,100);
   condition.overloadDecisions=before.overloadDecisions+(delta<0?1:0);
 }
-export function applyMatchWorkloadReactions(before,after,{played=[],activePlayerIds=[]}={}) {
+// Simulated return-to-play guidance, not a real medical clearance.
+// Limit is a recommendation, not a forced substitution or new injury draw.
+export function returnToPlayAdvice(condition,{intensity=1}={}){
+  const weeks=Math.max(0,Math.trunc(num(condition?.returnWeeks)));
+  if(isInjured(condition))return {stage:"injured",recommendedMinutes:0,weeksOut:num(condition.injury.weeksOut)};
+  if(!weeks)return {stage:"normal",recommendedMinutes:90};
+  const stageLimit=weeks>=2?30:60;
+  const factor=clamp(num(intensity,1),0.6,1.6);
+  const load=clamp(num(condition?.load),0,100);
+  const budget=Math.max(0,Math.floor(((75-load)*90/(LOAD_PER_FULL_MATCH*factor))/5)*5);
+  return {stage:weeks>=2?"limited_return":"progressive_return",weeksRemaining:weeks,
+    stageLimit,recommendedMinutes:Math.min(stageLimit,budget),load};
+}
+export function applyMatchWorkloadReactions(before,after,{played=[],activePlayerIds=[],intensity=1}={}) {
   const map=toMap(after);
   const minutes=new Map(asArray(played).filter(e=>e?.playerId).map(e=>[e.playerId,clamp(num(e.minutes),0,120)]));
   const eligible=new Set([...asArray(activePlayerIds),...minutes.keys()]);
@@ -155,8 +168,19 @@ export function applyMatchWorkloadReactions(before,after,{played=[],activePlayer
     const returning=num(prior.returnWeeks)>0;
     const warned=num(prior.load)>=70||returning;
     if(!warned)continue;
-    if(playedMinutes>=60 && (returning||num(condition.load)>=80)){
-      changeWorkloadTrust(condition,returning?-9:-6);
+    if(returning){
+      const advice=returnToPlayAdvice(prior,{intensity});
+      condition.lastReturnExposure={stage:advice.stage,recommendedMinutes:advice.recommendedMinutes,
+        actualMinutes:playedMinutes,exceeded:playedMinutes>advice.recommendedMinutes};
+      if(playedMinutes>advice.recommendedMinutes){
+        changeWorkloadTrust(condition,-9);
+      }else if(playedMinutes<=30){
+        changeWorkloadTrust(condition,4);
+      }
+      continue;
+    }
+    if(playedMinutes>=60 && num(condition.load)>=80){
+      changeWorkloadTrust(condition,-6);
     }else if(playedMinutes<=30){
       changeWorkloadTrust(condition,4);
     }
@@ -220,7 +244,7 @@ export function describeCondition(condition) {
   const fresh = freshnessFor(condition);
   const runs = num(condition?.consecutiveFullMatches);
   if (num(condition?.returnWeeks) > 0) {
-    return `Nylig tilbake fra skade — friskhet ${fresh}. Gradvis kampbruk anbefales de neste ${num(condition.returnWeeks)} ukene; høy belastning øker faren for tilbakefall.`;
+    return `Nylig tilbake fra skade — friskhet ${fresh}. Gradvis kampbruk anbefales de neste ${num(condition.returnWeeks)} ukene; høy belastning øker faren for tilbakefall. Anbefalt kampbruk nå: opptil ${returnToPlayAdvice(condition).recommendedMinutes} minutter.`;
   }
   if (num(condition?.load) >= INJURY_THRESHOLD) {
     return `Skadefare: ${runs} fulle kamper på rad, friskhet ${fresh}. Avlast spilleren før neste kamp.`;
@@ -347,6 +371,7 @@ export function liveLoadAdvice(conditions, { lineup = [], minute, intensity = 1 
     }), entry.playerId);
     const current = estimate(elapsed);
     const finish = estimate(full);
+    const returnAdvice=returnToPlayAdvice(original,{intensity});
     const riskProfile = individualInjuryRisk(finish, full);
     const risk = riskProfile.total;
     const riskIfOff = injuryChanceFor(current, elapsed);
@@ -356,7 +381,9 @@ export function liveLoadAdvice(conditions, { lineup = [], minute, intensity = 1 
       minutes: elapsed, loadNow: current.load, loadAtFullTime: finish.load,
       riskIfOff, riskIfStays: risk, recentlyInjured: num(original.returnWeeks) > 0,
       riskReasons:riskProfile.reasons, simulatedInjuryCount:riskProfile.simulatedInjuryCount,
-      recommendation: risk > riskIfOff && risk > 0 ? "Vurder å bytte nå" : "Følg belastningen"
+      ...(returnAdvice.stage!=="normal"?{returnAdvice:{...returnAdvice,remainingMinutes:Math.max(0,returnAdvice.recommendedMinutes-elapsed)}}:{}),
+      recommendation: returnAdvice.stage!=="normal"&&elapsed>=returnAdvice.recommendedMinutes?"Anbefalt returtid nådd – vurder innbytte"
+        : risk > riskIfOff && risk > 0 ? "Vurder å bytte nå" : "Følg belastningen"
     });
   }
   return result.sort((a,b) => b.riskIfStays - a.riskIfStays || b.loadAtFullTime - a.loadAtFullTime || a.playerId.localeCompare(b.playerId));
@@ -466,7 +493,7 @@ export function applyTrainingInjuries(conditions, { week, playerIds = [], rested
 export function applyMatchToConditions(conditions, { played, goals, outcome, intensity, rng, liveExposure=[], injuryWithdrawals=[], activePlayerIds=[] } = {}) {
   let next = applyMatchLoad(conditions, { played, intensity });
   next = applyMatchForm(next, { played, goals, outcome });
-  next = applyMatchWorkloadReactions(conditions,next,{played,activePlayerIds});
+  next = applyMatchWorkloadReactions(conditions,next,{played,activePlayerIds,intensity});
   const map=toMap(next);
   for (const event of asArray(injuryWithdrawals)) {
     const condition=map.get(event?.playerId);
@@ -564,7 +591,8 @@ export function applySummerBreak(conditions) {
     minutesPlayed: 0,
     injury: null,
     returnWeeks: 0,
-    lastTrainingInjuryWeek: null
+    lastTrainingInjuryWeek: null,
+    lastReturnExposure: null
   }));
 }
 

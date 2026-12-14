@@ -12847,7 +12847,10 @@ function appendLiveLoadAdvice(card, session) {
     if(entry.riskReasons?.length){
       appendMatchdayMeta(panel,"Risikofaktorer i denne karrieren: "+entry.riskReasons.join(" · ")+".");
     }
-    if (entry.riskIfStays > entry.riskIfOff && available.remaining > 0 && available.bench.length > 0) {
+    if(entry.returnAdvice){
+      appendMatchdayMeta(panel,`Gradvis retur: anbefalt opptil ${entry.returnAdvice.recommendedMinutes} minutter i denne kampen. ${entry.returnAdvice.remainingMinutes} anbefalte minutter igjen.`);
+    }
+    if ((entry.riskIfStays > entry.riskIfOff || (entry.returnAdvice&&entry.returnAdvice.remainingMinutes===0)) && available.remaining > 0 && available.bench.length > 0) {
       const action = document.createElement("button");
       action.type = "button";
       action.className = "match-subs-player";
