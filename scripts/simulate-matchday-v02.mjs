@@ -1,3 +1,6 @@
+import "./simulate-career-sporting-v792.mjs";
+import { summarizeMatchMotivation } from "../src/football-match-motivation.js";
+import { calculateMatchStrength } from "../src/football-matchday-engine.js";
 import { normalizeLeagueSeason as reloadAwardLeague, LEAGUE_SEASON_VERSION as awardLeagueVersion } from "../src/football-league-season.js";
 import { normalizeLeaguePlayoff as reloadAwardPlayoff, LEAGUE_PLAYOFF_VERSION as awardPlayoffVersion } from "../src/football-league-playoff.js";
 import { normalizeTournamentState as reloadAwardTournament, TOURNAMENT_VERSION as awardTournamentVersion } from "../src/football-tournament.js";
@@ -1987,5 +1990,72 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("RC5 tournament invalid administrative minutes rejected",reloadAwardTournament(tWrong)===null);
   check("RC5 ordinary legacy competition save remains compatible",reloadAwardLeague({...season,version:awardLeagueVersion})!==null&&reloadAwardPlayoff({...playoff,version:awardPlayoffVersion})!==null&&reloadAwardTournament({...tournament,version:awardTournamentVersion})!==null);
 
+}
+// FM 7.7: pre-match simulated motivation never changes the tactical profile.
+{
+ const lineup=Array.from({length:11},(_,i)=>({playerId:"mot-"+i}));
+ const conditions=lineup.map(p=>({...p,load:20,injury:null}));
+ const history=(minutes,count=3)=>lineup.flatMap(p=>Array.from({length:count},(_,i)=>({playerId:p.playerId,matchId:"mot-match-"+i,date:{season:1,week:i+1,day:7},minutes})));
+ const low={motivationHistory:history(0),threads:[],playerPromises:[]};
+ const high={...low,motivationHistory:history(90)};
+ const a=summarizeMatchMotivation(low,lineup,conditions,1,4),b=summarizeMatchMotivation(high,lineup,conditions,1,4);
+ check("motivasjonsgrunnlag krever seks observerte startere",summarizeMatchMotivation({...low,motivationHistory:low.motivationHistory.filter(r=>lineup.slice(0,5).some(p=>p.playerId===r.playerId))},lineup,conditions,1,4).modifier===0);
+ check("udokumentert motivasjon er nøytral",summarizeMatchMotivation({},lineup,conditions,1,4).modifier===0);
+ check("tre tidligere kamper kreves per spiller",summarizeMatchMotivation({...low,motivationHistory:history(0,2)},lineup,conditions,1,4).observed===0);
+ check("ufullstendig lag gir ingen motivasjonsfaktor",summarizeMatchMotivation(high,lineup.slice(0,10),conditions,1,4).modifier===0);
+ check("duplikat spiller avvises",summarizeMatchMotivation(high,[...lineup.slice(0,10),lineup[0]],conditions,1,4).modifier===0);
+ check("høyere spilletid kan forbedre arbeidsmotivasjonen",a.observed===11&&b.observed===11&&a.modifier<=b.modifier);
+ check("motivasjonsfaktor begrenses til to styrkepoeng",Math.abs(a.modifier)<=2&&Math.abs(b.modifier)<=2);
+ const lowTrust=conditions.map(p=>({...p,workloadTrust:0}));
+ const neutralTrust=conditions.map(p=>({...p,workloadTrust:75}));
+ const highTrust=conditions.map(p=>({...p,workloadTrust:100}));
+ check("eldre lagring uten belastningstillit er nøytral",JSON.stringify(summarizeMatchMotivation(high,lineup,neutralTrust,1,4))===JSON.stringify(b));
+ check("samme fysiske tilstand men lav tillit gir svakere motivasjon",summarizeMatchMotivation(high,lineup,lowTrust,1,4).modifier < b.modifier);
+ check("høy tillit gir ikke dårligere motivasjon enn nøytral",summarizeMatchMotivation(high,lineup,highTrust,1,4).modifier>=b.modifier);
+ check("arbeidstillit uten kamphistorikk gir ingen bonus",summarizeMatchMotivation({},lineup,highTrust,1,4).modifier===0);
+ check("sterk tillit omgår ikke fysisk belastning",summarizeMatchMotivation(high,lineup,[{...highTrust[0],load:70},...highTrust.slice(1)],1,4).modifier<=0);
+ check("arbeidstillit er begrenset ved korrupte tall",JSON.stringify(summarizeMatchMotivation(high,lineup,lowTrust.map(p=>({...p,workloadTrust:-999})),1,4))===JSON.stringify(summarizeMatchMotivation(high,lineup,lowTrust,1,4)));
+ check("arbeidstillit erstatter ikke oppdatert sesonggrunnlag",summarizeMatchMotivation(high,lineup,lowTrust,2,4).modifier===0);
+ check("ingen fysisk tilstand eller historikk muteres",JSON.stringify(conditions)===JSON.stringify(lineup.map(p=>({...p,load:20,injury:null}))));
+ check("høy belastning blokkerer positiv faktor",summarizeMatchMotivation(high,lineup,[{...conditions[0],load:70},...conditions.slice(1)],1,4).modifier<=0);
+ check("skade blokkerer positiv faktor",summarizeMatchMotivation(high,lineup,[{...conditions[0],injury:{weeksOut:2}},...conditions.slice(1)],1,4).modifier<=0);
+ check("manglende fysisk tilstand blokkerer positiv faktor",summarizeMatchMotivation(high,lineup,conditions.slice(1),1,4).modifier<=0);
+ check("annen sesong gir ikke historisk motivasjonsbonus",summarizeMatchMotivation(high,lineup,conditions,2,4).modifier===0);
+ check("fremtidig kamp gir ikke tilbakevirkende motivasjon",JSON.stringify(summarizeMatchMotivation({...low,motivationHistory:[...low.motivationHistory,...history(90).map(r=>({...r,matchId:r.matchId+"future",date:{...r.date,week:4}}))]},lineup,conditions,1,4))===JSON.stringify(a));
+ const input={teamFit:strongFit,formation:wmFormation,activeClassifications:[]};
+ const base=calculateMatchStrength(input),plus=calculateMatchStrength({...input,motivationModifier:100}),minus=calculateMatchStrength({...input,motivationModifier:-100});
+ check("kampstyrkemotoren klamper positiv og negativ faktor",plus.finalStrength===base.finalStrength+2&&minus.finalStrength===base.finalStrength-2);
+ check("taktisk profil forblir identisk",JSON.stringify(base.tacticalProfile)===JSON.stringify(plus.tacticalProfile)&&JSON.stringify(base.tacticalProfile)===JSON.stringify(minus.tacticalProfile));
+ check("nøytral faktor bevarer tidligere snapshot",JSON.stringify(calculateMatchStrength({...input,motivationModifier:0}))===JSON.stringify(base));
+ check("slitasjestraff kan ikke kompenseres med motivasjonsbonus",JSON.stringify(calculateMatchStrength({...input,conditionPenalty:3,motivationModifier:2}))===JSON.stringify(calculateMatchStrength({...input,conditionPenalty:3})));
+ check("ufullstendig lag får ikke motivasjonsbonus i kampstyrkemotoren",JSON.stringify(calculateMatchStrength({...input,teamFit:{...strongFit,completeCount:10},motivationModifier:2}))===JSON.stringify(calculateMatchStrength({...input,teamFit:{...strongFit,completeCount:10}})));
+ const sessionInput={...input,tactic,coachContext:strongCoach,opponent:pickOpponentProfile(1)};
+ const motNeutralSession=createMatchdaySession(sessionInput),motBoostedSession=createMatchdaySession({...sessionInput,motivationModifier:2});
+ check("kampstart fryser motivasjonsfaktoren i eksisterende snapshot",motBoostedSession.strengthSnapshot.modifiers.motivationModifier===2&&motBoostedSession.strengthSnapshot.finalStrength===motNeutralSession.strengthSnapshot.finalStrength+2);
+ check("motivasjonssnapshot bevares ved JSON-lagring",JSON.parse(JSON.stringify(motBoostedSession)).strengthSnapshot.modifiers.motivationModifier===2);
+}
+// FM 7.9.2: full generic clock regression; paired phase-specific random streams.
+{
+ const baseInput={teamFit:strongFit,formation:wmFormation,tactic,coachContext:strongCoach,activeClassifications:[]};
+ const withRng=(seed,fn)=>{const original=Math.random;let x=seed>>>0;Math.random=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296};try{return fn()}finally{Math.random=original}};
+ const play=(round,modifier)=>{
+  let session=withRng(round,()=>createMatchdaySession({...baseInput,opponent:pickOpponentProfile((round-1)%5),motivationModifier:modifier}));
+  session.id="sporting-calibration-"+round;
+  for(let segment=0;segment<session.events.length+1;segment++){
+   const previous=session.timeline.length;
+   session=withRng(round*1000+segment,()=>advanceMatchClock(session));
+   if(session.timeline.length!==previous+1)throw Error("Clock did not advance");
+  }
+  const result=withRng(round+100,()=>finalizeMatchdaySession(session));
+  return {score:result.score,xg:result.expectedGoals,periods:session.timeline.length,observedScore:session.score};
+ };
+ let wins=0,neutralWins=0;
+ for(let round=1;round<=30;round++){
+  const a=play(round,0),repeat=play(round,0),b=play(round,-2);
+  check("kalibreringsrunde "+round+" reproduserer hele generiske kampklokken",JSON.stringify(a)===JSON.stringify(repeat));
+  check("kalibreringsrunde "+round+" beholder faktisk sluttstilling",JSON.stringify(b.score)===JSON.stringify(b.observedScore)&&b.periods===4);
+  wins+=b.score.for>b.score.against?1:0;neutralWins+=a.score.for>a.score.against?1:0;
+ }
+ console.log("FM 7.9.2 generic clock wins "+JSON.stringify({neutralWins,wins}));
 }
 process.exit(failures === 0 ? 0 : 1);

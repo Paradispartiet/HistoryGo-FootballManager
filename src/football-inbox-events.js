@@ -32,6 +32,10 @@ import { summarizeCollectiveMotivation, collectiveReport } from "./football-coll
 
 import { isInjured, describeCondition, workloadReaction } from "./football-player-condition.js";
 
+import { normalizeDevelopmentTarget, completedDevelopmentPlans } from "./football-player-development.js";
+
+import { obsoletePlayerChoices, playerCareerMemory, careerMemoryLines } from "./football-career-memory.js";
+
 const VERSION = "historygo-football-manager.inbox.v1";
 
 const HISTORY_LIMIT = 24; // hvor mange valg vi tar vare på i history.
@@ -226,6 +230,7 @@ export function createInboxState() {
     signalEpisodes: {},
     playerMailObservations: [],
     selectionMailObservations: [],
+    selectionObservationSeason: null,
     selectionMailMatchIds: [],
     playerPromises: [],
     motivationHistory: [],
@@ -296,7 +301,8 @@ const PLAYER_DIALOGUE = Object.freeze({
   role_changed:{opening:"Hva vil du at vi skal vurdere etter kampen i den nye rollen?",responses:{
     review_new_role:"Da bruker vi kampobservasjonene til å snakke om den nye rollen.",
     compare_roles:"Da sammenligner vi oppgavene i de to rollene før neste avklaring.",
-    keep_options_open:"Da forbereder jeg meg på begge rollealternativene."
+    keep_options_open:"Da forbereder jeg meg på begge rollealternativene.",
+    plan_role_training:"Da har vi et konkret treningsmål. Vi kan vurdere fremgangen når treningen er gjennomført."
   }},
   playing_return:{opening:"Hvordan ønsker du å følge opp spilletiden etter denne kampen?",responses:{
     review_return:"Da vurderer vi kampminuttene og formen før neste avklaring.",
@@ -387,6 +393,7 @@ function normalizeThread(thread) {
     trustBand: ["strained","neutral","developing","established"].includes(t.trustBand) ? t.trustBand : null,
     motivationBand: ["unknown","concerned","steady","content"].includes(t.motivationBand) ? t.motivationBand : null,
     relationContext: normalizeRelationContext(t.relationContext?.playerId===t.playerId?null:t.relationContext),
+    developmentTarget: normalizeDevelopmentTarget(t.developmentTarget),
     conversationId: str(t.conversationId, "") || null,
     eventKind: str(t.eventKind, "") || null,
     milestoneIds: uniqueStrings(t.milestoneIds),
@@ -458,6 +465,7 @@ export function normalizeInboxState(state) {
     signalEpisodes: Object.fromEntries(Object.entries(isObject(src.signalEpisodes) ? src.signalEpisodes : {}).filter(([id, count]) => id.startsWith("inbox:") && Number.isSafeInteger(count) && count > 0)),
     playerMailObservations: normalizePlayerMailObservations(src.playerMailObservations),
     selectionMailObservations: normalizeSelectionMailObservations(src.selectionMailObservations),
+    selectionObservationSeason: Number.isSafeInteger(src.selectionObservationSeason)&&src.selectionObservationSeason>0?src.selectionObservationSeason:null,
     selectionMailMatchIds: uniqueStrings(src.selectionMailMatchIds),
     playerPromises: normalizePlayerPromises(src.playerPromises),
     motivationHistory: normalizeMotivationHistory(src.motivationHistory),
@@ -1259,6 +1267,7 @@ function observeSelectionMail(state, context) {
       fresh.push(makeThread({
         id: key + ":" + encodeURIComponent(matchId) + ":" + kind,
         playerId: id, playerName: name, personalityVersion: Object.hasOwn(PLAYER_DIALOGUE,kind) ? 1 : null, conversationId: key + ":" + (["unused_regular", "playing_return"].includes(kind) ? "minutes" : kind === "role_changed" ? "roles" : "performance"),
+        developmentTarget:kind==="role_changed"?{roleId:role,roleName}:null,
         eventKind: kind, type, priority, title: subject, summary, body,
         sender: "Assistenttrener",
         tags: ["Kampoppfølging"], sourceSignals: ["matchday", kind],
@@ -1625,6 +1634,12 @@ export function recordStaffTrainingMail(inboxState, event) {
         title, achievements.length + " registrerte treningsmilepæler.", body, "training", "Trenerteamet", achievements.map(m => m.key));
     }
   }
+  for(const plan of completedDevelopmentPlans(state.threads,event)){
+    const id=prefix+"development:"+encodeURIComponent(plan.planId);
+    if(known.has(id))continue;
+    known.add(id);
+    fresh.push(makeThread({id,type:"training",priority:"low",sender:"Trenerteamet",playerId:plan.playerId,playerName:plan.playerName,conversationId:"inbox:selection:"+encodeURIComponent(plan.playerId)+":roles",eventKind:"development-followup",title:plan.playerName+" – avtalt rolletrening fulgt opp",summary:"Registrert fremgang i "+plan.roleName+".",body:["Det avtalte utviklingsmålet er fulgt opp gjennom individuell rolletrening.","Rollefortrolighet: "+plan.before+" → "+plan.after+".","Vurder den videre bruken i kamp. Dette er ikke en generell ferdighetsøkning."],sourceSignals:["development-plan:"+plan.planId],tags:["Individuell trening"],deliveredSeason:plan.date.season,deliveredWeek:plan.date.week,deliveredDay:plan.date.day,createdAtLabel:"Uke "+plan.date.week+", dag "+plan.date.day}));
+  }
   return fresh.length ? normalizeInboxState({ ...state, threads: [...state.threads, ...fresh] }) : state;
 }
 
@@ -1860,7 +1875,10 @@ export function integrateInboxThreads(inboxState, context) {
   const previous = new Set((state.lastGeneratedContextHash || "").split("|").filter(Boolean));
   const signalEpisodes = { ...state.signalEpisodes };
   const playerMail = observePlayerMail(state, context);
-  const selectionMail = observeSelectionMail(state, context);
+  const selectionSeason=context?.mailEconomy===true&&Number.isSafeInteger(context?.season)&&context.season>0?context.season:null;
+  const newSelectionSeason=selectionSeason!==null&&state.selectionObservationSeason!==null&&selectionSeason>state.selectionObservationSeason;
+  const oldSelectionSeason=selectionSeason!==null&&state.selectionObservationSeason!==null&&selectionSeason<state.selectionObservationSeason;
+  const selectionMail=oldSelectionSeason?{observations:state.selectionMailObservations,matchIds:state.selectionMailMatchIds,fresh:[]}:observeSelectionMail(newSelectionSeason?{...state,selectionMailObservations:[]}:state,context);
   const recruitmentMail = observeRecruitmentMail(state, context);
   const tacticalMail = observeTacticalMail(state, context);
   const fresh = [];
@@ -1922,11 +1940,13 @@ export function integrateInboxThreads(inboxState, context) {
     const score=(trust?.score??50)+adjustment;
     const band=!trust?null:score<50?"strained":score>=65?"established":score>50?"developing":"neutral";
     const canPromise=stamped.eventKind==="unused_regular"&&context?.mailEconomy===true&&promiseDate&&!promiseUpdate.promises.some(p=>p.playerId===stamped.playerId&&p.status==="active"&&p.opened.season===promiseDate.season);
-    const choices=canPromise?[...stamped.choices,normalizeChoice({id:"promise_minutes_30",label:"Lov minst 30 minutter totalt i de neste tre tilgjengelige kampene",resultText:["Spilletidsløfte registrert. Skadefravær teller ikke."]})]:stamped.choices;
+    const choices=canPromise?[...stamped.choices,normalizeChoice({id:"promise_minutes_30",label:"Lov minst 30 minutter totalt i de neste tre tilgjengelige kampene",resultText:["Spilletidsløfte registrert. Skadefravær teller ikke."]})]:[...stamped.choices];
+    if(stamped.eventKind==="role_changed"&&context?.mailEconomy===true&&promiseDate&&stamped.developmentTarget)choices.push(normalizeChoice({id:"plan_role_training",label:"Avtal individuell rolletrening: "+stamped.developmentTarget.roleName,resultText:["Utviklingsmål registrert. Velg og gjennomfør rolletreningen i den ordinære treningsplanen."]}));
     const motivation=getPlayerMotivation(motivationHistory,stamped.playerId,date,getSimulatedPersonality(stamped.playerId)?.traits,score);
     const relationContext=stamped.eventKind==="role_changed"?getRelationContext(relationHistory,stamped.playerId,date):null;
     const competition=stamped.eventKind==="unused_regular"?competitionReport(getPositionCompetition(competitionHistory,stamped.playerId,date)):[];
-    return {...stamped,choices,trustBand:band,motivationBand:motivation?.band || null,relationContext,body:[...stamped.body,...competition],sourceSignals:uniqueStrings([...stamped.sourceSignals,...(competition.length?["observed-role-competition"]:[])])};
+    const career=context?.mailEconomy===true?careerMemoryLines(playerCareerMemory(state.threads,promiseUpdate.promises,stamped.playerId,date)):[];
+    return {...stamped,choices,trustBand:band,motivationBand:motivation?.band || null,relationContext,body:[...stamped.body,...competition,...career],sourceSignals:uniqueStrings([...stamped.sourceSignals,...(competition.length?["observed-role-competition"]:[]),...(career.length?["player-career-memory"]:[])])};
   }));
   for(const p of promiseUpdate.settled){
     const id="inbox:promise:"+p.id;
@@ -1954,13 +1974,15 @@ export function integrateInboxThreads(inboxState, context) {
   const currentMedical=new Set(rawCandidates.filter(t=>t.id.startsWith("inbox:medical:squad:")).map(t=>t.id));
   const obsoleteMedical=Array.isArray(context?.playerConditions)&&Array.isArray(context?.activePlayerIds)
     ? state.threads.filter(t=>t.id.startsWith("inbox:medical:squad:")&&!currentMedical.has(t.id)).map(t=>t.id):[];
-  const superseded = uniqueStrings([...delivery.superseded, ...retired,...obsoleteMedical]);
+  const expiredChoices=context?.mailEconomy===true?obsoletePlayerChoices(state.threads,promiseDate):[];
+  const superseded = uniqueStrings([...delivery.superseded, ...retired,...obsoleteMedical,...expiredChoices]);
   return {
     ...state,
     threads: [...state.threads.map(t => superseded.includes(t.id) ? { ...t, status: "archived" } : t), ...fresh],
     archivedThreadIds: uniqueStrings([...state.archivedThreadIds, ...superseded]),
     playerMailObservations: playerMail.observations,
     selectionMailObservations: selectionMail.observations,
+    selectionObservationSeason: oldSelectionSeason?state.selectionObservationSeason:selectionSeason??state.selectionObservationSeason,
     selectionMailMatchIds: selectionMail.matchIds,
     playerPromises: promiseUpdate.promises,
     motivationHistory,
@@ -1992,6 +2014,11 @@ export function applyInboxChoice(inboxState, threadId, choiceId, context) {
     return { inboxState: state, offPitchEvent: null, thread: null, choice: null };
   }
 
+  if(obsoletePlayerChoices([thread],context?.decisionDate).length)return {inboxState:state,offPitchEvent:null,thread:null,choice:null};
+  if(choice.id==="plan_role_training"){
+    const date=normalizeMailDate(context?.decisionDate),delivered=normalizeMailDate({season:thread.deliveredSeason,week:thread.deliveredWeek,day:thread.deliveredDay});
+    if(!date||!delivered||date.season!==delivered.season||mailDateBefore(date,delivered)||!thread.developmentTarget)return {inboxState:state,offPitchEvent:null,thread:null,choice:null};
+  }
   const promises=choice.id==="promise_minutes_30"?openPlayerPromise(state.playerPromises,thread,context?.decisionDate):state.playerPromises;
   if(!promises)return {inboxState:state,offPitchEvent:null,thread:null,choice:null};
   const hasEffects = Object.keys(choice.effects).length > 0;
