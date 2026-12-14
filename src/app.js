@@ -48,6 +48,7 @@ import {
   getSessionEventIndex,
   advanceMatchClockBlock,
   resolveLateMatchOverload,
+  resolveEmergencyKeeper,
   logMatchMoment,
   applyMatchPlanChange,
   applyMatchMarkingSystem,
@@ -11978,7 +11979,7 @@ function stopMatchLive() {
 function resolveVisibleLateMatchInjury() {
   const session=state.matchday?.session;
   if (!session) return false;
-  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor(),multiPause:true});
+  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor(),multiPause:true,emergencyKeeper:true});
   if (next===session) return false;
   if (next.matchClockVersion===2 && !validateFineClockSave(next)) return false;
   state.matchday.session=next;
@@ -12859,6 +12860,29 @@ function appendMatchSubstitutions(card, session) {
     const panel=document.createElement("aside");
     panel.className="matchday-decision-entry";
     panel.dataset.forcedInjurySubstitution="true";
+    if(Array.isArray(pending.allowedEmergencyKeeperIds)){
+      appendMatchdaySubheading(panel,"Velg nødkeeper");
+      appendMatchdayMeta(panel,`${pending.minute}′ ${pending.name||pending.playerId} er skadet. Ingen tilgjengelig reservekeeper. Velg en utespiller som overtar målet. Laget fortsetter i undertall.`);
+      for(const player of session.lineupSnapshot.filter(p=>pending.allowedEmergencyKeeperIds.includes(p.playerId))){
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="match-subs-player";
+        button.textContent=`${player.name||player.playerId} (${player.position}) som nødkeeper`;
+        button.addEventListener("click",()=>{
+          const current=state.matchday?.session;
+          if(current?.id!==session.id||current?.phase!==session.phase)return;
+          const next=resolveEmergencyKeeper(current,{playerId:player.playerId});
+          if(next===current)return;
+          if(next.matchClockVersion===2&&!validateFineClockSave(next))return;
+          state.matchday.session=next;
+          saveMatchdayState();
+          renderApp();
+        });
+        panel.append(button);
+      }
+      card.append(panel);
+      return;
+    }
     appendMatchdaySubheading(panel,"Påkrevd skadeinnbytte");
     appendMatchdayMeta(panel,`${pending.minute}′ ${pending.name || pending.playerId} er skadet. Anslått fravær: ${pending.injury.weeksOut} uker. Velg erstatter før kampen fortsetter.`);
     const ranked=rankSubstitutionsForSlot({session,outPlayerId:pending.playerId,minute:pending.minute,gameState:visibleMatchGameState(session).state});
