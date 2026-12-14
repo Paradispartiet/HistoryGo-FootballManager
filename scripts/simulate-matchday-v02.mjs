@@ -1,3 +1,4 @@
+import "./simulate-career-sporting-v792.mjs";
 import { summarizeMatchMotivation } from "../src/football-match-motivation.js";
 import { calculateMatchStrength } from "../src/football-matchday-engine.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
@@ -1753,5 +1754,29 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
  const motNeutralSession=createMatchdaySession(sessionInput),motBoostedSession=createMatchdaySession({...sessionInput,motivationModifier:2});
  check("kampstart fryser motivasjonsfaktoren i eksisterende snapshot",motBoostedSession.strengthSnapshot.modifiers.motivationModifier===2&&motBoostedSession.strengthSnapshot.finalStrength===motNeutralSession.strengthSnapshot.finalStrength+2);
  check("motivasjonssnapshot bevares ved JSON-lagring",JSON.parse(JSON.stringify(motBoostedSession)).strengthSnapshot.modifiers.motivationModifier===2);
+}
+// FM 7.9.2: full generic clock regression; paired phase-specific random streams.
+{
+ const baseInput={teamFit:strongFit,formation:wmFormation,tactic,coachContext:strongCoach,activeClassifications:[]};
+ const withRng=(seed,fn)=>{const original=Math.random;let x=seed>>>0;Math.random=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296};try{return fn()}finally{Math.random=original}};
+ const play=(round,modifier)=>{
+  let session=withRng(round,()=>createMatchdaySession({...baseInput,opponent:pickOpponentProfile((round-1)%5),motivationModifier:modifier}));
+  session.id="sporting-calibration-"+round;
+  for(let segment=0;segment<session.events.length+1;segment++){
+   const previous=session.timeline.length;
+   session=withRng(round*1000+segment,()=>advanceMatchClock(session));
+   if(session.timeline.length!==previous+1)throw Error("Clock did not advance");
+  }
+  const result=withRng(round+100,()=>finalizeMatchdaySession(session));
+  return {score:result.score,xg:result.expectedGoals,periods:session.timeline.length,observedScore:session.score};
+ };
+ let wins=0,neutralWins=0;
+ for(let round=1;round<=30;round++){
+  const a=play(round,0),repeat=play(round,0),b=play(round,-2);
+  check("kalibreringsrunde "+round+" reproduserer hele generiske kampklokken",JSON.stringify(a)===JSON.stringify(repeat));
+  check("kalibreringsrunde "+round+" beholder faktisk sluttstilling",JSON.stringify(b.score)===JSON.stringify(b.observedScore)&&b.periods===4);
+  wins+=b.score.for>b.score.against?1:0;neutralWins+=a.score.for>a.score.against?1:0;
+ }
+ console.log("FM 7.9.2 generic clock wins "+JSON.stringify({neutralWins,wins}));
 }
 process.exit(failures === 0 ? 0 : 1);
