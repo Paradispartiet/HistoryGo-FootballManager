@@ -12844,7 +12844,13 @@ function appendLiveLoadAdvice(card, session) {
       `${entry.minutes} min spilt · belastning ${entry.loadNow} → ${entry.loadAtFullTime} ved fulltid. ${entry.recentlyInjured ? "Nylig tilbake fra skade. " : ""}${entry.recommendation}.`
     ));
     panel.append(row);
-    if (entry.riskIfStays > entry.riskIfOff && available.remaining > 0 && available.bench.length > 0) {
+    if(entry.riskReasons?.length){
+      appendMatchdayMeta(panel,"Risikofaktorer i denne karrieren: "+entry.riskReasons.join(" · ")+".");
+    }
+    if(entry.returnAdvice){
+      appendMatchdayMeta(panel,`Gradvis retur: anbefalt opptil ${entry.returnAdvice.recommendedMinutes} minutter i denne kampen. ${entry.returnAdvice.remainingMinutes} anbefalte minutter igjen.`);
+    }
+    if ((entry.riskIfStays > entry.riskIfOff || (entry.returnAdvice&&entry.returnAdvice.remainingMinutes===0)) && available.remaining > 0 && available.bench.length > 0) {
       const action = document.createElement("button");
       action.type = "button";
       action.className = "match-subs-player";
