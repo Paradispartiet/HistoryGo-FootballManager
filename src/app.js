@@ -254,6 +254,7 @@ import {
 } from "./football-individual-training.js";
 import { sanitizeMedicalRehabilitationPlan } from "./football-medical-decision-learning.js";
 import { buildTrainingLearningFactors } from "./football-training-motivation.js";
+import { summarizeMatchMotivation } from "./football-match-motivation.js";
 import { buildStaffIdentitySummary } from "./football-staff-identity-engine.js";
 import { createClubCommunicationTimeline, normalizeClubMailSignal } from "./football-club-communication.js";
 import { createClubMailReader } from "./ui/manager-club-mail-reader.js";
@@ -4545,6 +4546,8 @@ function playMatchday() {
     // startet sliten er tom tidligere.
     conditionPenalty: getSquadFatiguePenalty(teamFit),
     conditionByPlayerId: getFreshnessByPlayerId(),
+    motivationModifier: isLeagueModeActive() && isLeagueSeasonActive()
+      ? summarizeMatchMotivation(getInboxState(), createLineupSnapshot(teamFit), getPlayerCondition(), Number(state.leagueSeason?.seasonNumber) || 1, Number(state.clubWeekState?.week)).modifier : 0,
     // Role Familiarity Engine v1: liten, klampet kampstyrke-bonus for kontinuitet
     // i rollene. Beregnet utenfor fit-motoren og matet inn additivt.
     roleFamiliarityBonus: getLineupFamiliaritySummary(teamFit).bonus,
@@ -11334,6 +11337,8 @@ function renderMatchdaySessionPreMatch(container, session) {
   if (familiarityBonus > 0) {
     planLines.push(`Rolleerfaring: +${familiarityBonus} lagstyrke fra kontinuitet i rollene`);
   }
+  const motivationModifier = Number(session.strengthSnapshot?.modifiers?.motivationModifier) || 0;
+  if (motivationModifier !== 0) planLines.push(`Simulert arbeidsmotivasjon: ${motivationModifier > 0 ? "+" : ""}${motivationModifier} lagstyrke`);
   const coach = session.coachSnapshot;
   if (coach) {
     planLines.push(
