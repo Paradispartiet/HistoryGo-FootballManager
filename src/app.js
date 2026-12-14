@@ -12844,6 +12844,9 @@ function appendLiveLoadAdvice(card, session) {
       `${entry.minutes} min spilt · belastning ${entry.loadNow} → ${entry.loadAtFullTime} ved fulltid. ${entry.recentlyInjured ? "Nylig tilbake fra skade. " : ""}${entry.recommendation}.`
     ));
     panel.append(row);
+    if(entry.riskReasons?.length){
+      appendMatchdayMeta(panel,"Risikofaktorer i denne karrieren: "+entry.riskReasons.join(" · ")+".");
+    }
     if (entry.riskIfStays > entry.riskIfOff && available.remaining > 0 && available.bench.length > 0) {
       const action = document.createElement("button");
       action.type = "button";
