@@ -357,7 +357,8 @@ export function applySubstitution(session, { outPlayerId, inPlayerId, minute = 0
           startFreshness: Number.isFinite(incoming?.startFreshness) ? incoming.startFreshness : undefined,
           // Den som kommer inn har spilt fra dette minuttet — ikke fra avspark.
           onFrom: num(minute),
-          cameOnAsSub: true
+          cameOnAsSub: true,
+          ...(entry.emergencyKeeper?{emergencyKeeper:!asArray(incoming?.naturalPositions).includes("GK"),roleName:asArray(incoming?.naturalPositions).includes("GK")?"Keeper":"Nødkeeper"}:{})
         }
   );
 
@@ -438,14 +439,19 @@ function mergePlayed(session, evaluation, minute) {
 // Foundation for a confirmed injury withdrawal when no replacement is possible.
 // NOT called by the live clock yet: depleted-team tactical profiles, goalkeeper
 // reassignment and abandonment below seven must be integrated before activation.
-export function applyUnreplacedInjuryWithdrawal(session, { playerId, minute, injury } = {}) {
+export function applyUnreplacedInjuryWithdrawal(session, { playerId, minute, injury, emergencyKeeperId } = {}) {
   if (!session || !Number.isInteger(minute) || minute <= 0 || minute >= 90 ||
       !Number.isInteger(injury?.weeksOut) || injury.weeksOut < 1) return session;
   const lineup = asArray(session.lineupSnapshot);
   const player = lineup.find(entry => entry.playerId === playerId);
   if (!player || lineup.length <= 7 || minute <= num(player.onFrom)) return session;
   const available = availableSubstitutions(session);
-  if (available.remaining > 0 && available.bench.length > 0) return session;
+  const emergency=emergencyKeeperId?lineup.find(p=>p.playerId===emergencyKeeperId&&p.position&&p.position!=="GK"):null;
+  if(emergencyKeeperId && (!emergency||player.position!=="GK"))return session;
+  if (available.remaining > 0 && available.bench.length > 0) {
+    if(!emergency||available.bench.some(b=>asArray(b.naturalPositions).includes("GK")&&b.fitBySlot?.[player.slotId]))return session;
+  }
+  if(player.position==="GK"&&!emergency)return session;
   const previous = asArray(session.injuryWithdrawals);
   if (previous.some(entry => entry.playerId === playerId || entry.minute > minute)) return session;
   const played = new Map(asArray(session.playedPlayers).map(entry => [entry.playerId, {...entry}]));
@@ -460,11 +466,16 @@ export function applyUnreplacedInjuryWithdrawal(session, { playerId, minute, inj
   outgoing.to = minute;
   return {
     ...session,
-    lineupSnapshot: lineup.filter(entry => entry.playerId !== playerId),
+    lineupSnapshot: lineup.filter(entry => entry.playerId !== playerId).map(entry=>entry!==emergency?entry:{
+      ...entry,slotId:player.slotId,position:"GK",roleId:player.roleId,roleName:"Nødkeeper",
+      emergencyKeeper:true,matchFitKnown:false,matchScore:30,
+      sourcedRecoverySkills:[],sourcedDefensiveReactionSkills:[],sourcedCreativeSkills:[],
+      sourcedAerialSkills:[],sourcedHoldUpSkills:[],sourcedReceivingSkills:[],sourcedMetricBonuses:{}
+    }),
     playedPlayers: [...played.values()],
     injuryWithdrawals: [...previous, {
       playerId, name: player.name, slotId: player.slotId, minute,
-      injury: {...injury}
+      injury: {...injury},...(emergency?{emergencyKeeperId:emergency.playerId}:{})
     }]
   };
 }
