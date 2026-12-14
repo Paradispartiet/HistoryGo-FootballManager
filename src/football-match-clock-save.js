@@ -81,3 +81,42 @@ export function validateFineClockSave(session) {
     return draws===ep.randomDraws&&["for","against"].every(k=>Math.abs(total[k]-p.dedicatedShotXg[k])<1e-9);
   });
 }
+
+
+// Validate the terminal overlay separately from the normal clock snapshot.
+// No official result is accepted until competition adjudication exists.
+export function validateAbandonedMatchSave(session) {
+  const a=session?.abandonment;
+  if(!a||a.reason!=="below_minimum_players"||a.adjudication!=="pending"||
+      a.playersRemaining!==6||typeof a.playerId!=="string"||!a.playerId||
+      !Number.isInteger(a.minute)||a.minute<=0||a.minute>=90||
+      a.minute!==session.liveMinute||session.pendingMatchInjury||
+      !/^event_[1-9][0-9]*$/.test(session.phase||"")||
+      !Array.isArray(session.events)||Number(session.phase.slice(6))>session.events.length||
+      typeof session.id!=="string"||!session.id||
+      !Array.isArray(session.timeline)||!session.timeline.length||
+      session.timeline.at(-1)?.range?.to!==a.minute||
+      !pair(session.score,true)||!Array.isArray(session.lineupSnapshot)||
+      session.lineupSnapshot.length!==6||!Array.isArray(session.playedPlayers)||
+      !Array.isArray(session.injuryWithdrawals)||!Array.isArray(session.minuteLog))return false;
+  if(session.matchClockVersion===2&&!validateFineClockSave(session))return false;
+  const lineup=session.lineupSnapshot;
+  const ids=lineup.map(p=>p?.playerId);
+  if(ids.some(id=>typeof id!=="string"||!id||id===a.playerId)||new Set(ids).size!==6)return false;
+  const played=session.playedPlayers;
+  const playedIds=played.map(p=>p?.playerId);
+  if(new Set(playedIds).size!==played.length||played.some(p=>
+    typeof p?.playerId!=="string"||!p.playerId||
+    !Number.isInteger(p.from)||!Number.isInteger(p.to)||
+    p.from<0||p.from>=p.to||p.to>a.minute))return false;
+  if([...ids,a.playerId].some(id=>!played.some(p=>p.playerId===id&&p.to===a.minute)))return false;
+  const withdrawals=session.injuryWithdrawals.filter(e=>e?.playerId===a.playerId);
+  if(withdrawals.length!==1||withdrawals[0].minute!==a.minute||
+      !Number.isInteger(withdrawals[0].injury?.weeksOut)||withdrawals[0].injury.weeksOut<1||
+      withdrawals[0].replacementId)return false;
+  if(session.injuryWithdrawals.some(e=>!Number.isInteger(e?.minute)||e.minute<=0||e.minute>a.minute))return false;
+  if(session.minuteLog.some(e=>!Number.isInteger(e?.minute)||e.minute<0||e.minute>a.minute))return false;
+  const last=session.minuteLog.at(-1);
+  return last?.type==="injury"&&last.minute===a.minute&&
+    last.scoreAfter?.for===session.score.for&&last.scoreAfter?.against===session.score.against;
+}
