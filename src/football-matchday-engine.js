@@ -1,3 +1,4 @@
+import { liveContactInjuryCandidate } from "./football-contact-injuries.js";
 import { discardInvalidIndividualMarking, summarizeIndividualMarkingReview, individualMarkingPeriodAudit, summarizeIndividualMarkingInstructions } from "./football-individual-marking.js";
 export { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions } from "./football-individual-marking.js";
 import { createOpponentFixtureIdentity, readOpponentFixtureIdentity } from "./football-opponent-identity.js";
@@ -3650,7 +3651,7 @@ export function applyConfirmedMatchInjuryWithdrawal(session, {playerId, injury, 
 // Pilot: one automatic opportunity at the final revealed manager pause,
 // for outfield players, with mandatory replacement where available. Preserve the risk ledger
 // in the session so reloads never create additional injury opportunities.
-export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng=Math.random,multiPause=false,emergencyKeeper=false,allowAbandonment=false}={}) {
+export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng=Math.random,multiPause=false,emergencyKeeper=false,allowAbandonment=false,contactInjuries=false,contactRng=rng}={}) {
   const index=getSessionEventIndex(session);
   if (!session || session.abandonment || session.lateInjuryChecked || session.pendingMatchInjury || index===null ||
       (!multiPause && index!==asArray(session.events).length-1) ||
@@ -3664,6 +3665,7 @@ export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng
   const terminalCandidate=allowAbandonment&&onPitchCount===7&&!canReplace;
   if(onPitchCount<=7&&!terminalCandidate)return session;
   const exposure=new Map(asArray(session.liveInjuryExposure).map(e=>[e.playerId,e.chance]));
+  const contactExposure=new Map(asArray(session.liveContactExposure).map(e=>[e.playerId,e.checkedMinutes]));
   const fraction=multiPause?Math.min(0.5,0.5*session.liveMinute/70):0.5;
   let next=session;
   for(const player of available.onPitch) {
@@ -3674,10 +3676,19 @@ export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng
       ?available.onPitch.filter(p=>p.playerId!==player.playerId&&p.position&&p.position!=="GK").map(p=>p.playerId):[];
     if(player.position==="GK"&&!eligible.length&&!emergencyIds.length&&!terminalCandidate)continue;
     if(canReplace&&!eligible.length&&!emergencyIds.length)continue;
-    const candidate=liveInjuryCandidate(conditionFor(conditions,player.playerId),{
+    const condition=conditionFor(conditions,player.playerId);
+    const overload=liveInjuryCandidate(condition,{
       playerId:player.playerId,minutes:session.liveMinute-num(player.onFrom),intensity,rng,
       reserved:exposure.get(player.playerId)||0,fraction
     });
+    // Separate draw and exposure; overload retains priority if both could
+    // trigger at a pause. A contact hit uses the same forced withdrawal path.
+    const contact=contactInjuries&&!overload?.injury?liveContactInjuryCandidate({
+      playerId:player.playerId,playedMinutes:session.liveMinute-num(player.onFrom),
+      checkedMinutes:contactExposure.get(player.playerId)||0,
+      alreadyInjured:num(condition?.injury?.weeksOut)>0,rng:contactRng
+    }):null;
+    const candidate=overload?.injury?overload:contact?.injury?contact:overload||contact;
     if(!candidate)continue;
     if(candidate.injury){
       if(terminalCandidate){
@@ -3698,12 +3709,14 @@ export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng
         next=withdrawn;
       }
     }
-    exposure.set(candidate.playerId,candidate.chance);
+    if(overload)exposure.set(overload.playerId,overload.chance);
+    if(contact)contactExposure.set(contact.playerId,contact.checkedMinutes);
     if(candidate.injury)break;
   }
   return {...next,lateInjuryChecked:index===asArray(session.events).length-1,
     ...(multiPause?{injuryPauseChecks:[...asArray(session.injuryPauseChecks),index]}:{}),
-    liveInjuryExposure:[...exposure].map(([playerId,chance])=>({playerId,chance}))};
+    liveInjuryExposure:[...exposure].map(([playerId,chance])=>({playerId,chance})),
+    ...(contactInjuries?{liveContactExposure:[...contactExposure].map(([playerId,checkedMinutes])=>({playerId,checkedMinutes}))}:{})};
 }
 
 export function resolveEmergencyKeeper(session, {playerId}={}) {
@@ -4141,6 +4154,7 @@ export function finalizeMatchdaySession(session) {
     substitutions: substitutions.map((entry) => ({ ...entry })),
     ...(asArray(session.injuryWithdrawals).length ? {injuryWithdrawals:session.injuryWithdrawals.map(entry=>({...entry,injury:{...entry.injury}}))}:{}),
     ...((session.lateInjuryChecked||asArray(session.injuryPauseChecks).length) ? {liveInjuryExposure:asArray(session.liveInjuryExposure).map(entry=>({...entry}))}:{}),
+    ...(Array.isArray(session.liveContactExposure)?{liveContactExposure:session.liveContactExposure.map(entry=>({...entry}))}:{}),
     minuteLog: asArray(session.minuteLog).map((entry) => ({ ...entry })),
     activePlanSnapshot: session.activePlanSnapshot || session.tacticSnapshot || null,
     ...(session.causalDefensiveMarkingSystemVersion===1?{markingSystem:session.markingSystem??null,
