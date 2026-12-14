@@ -1,4 +1,4 @@
-import { allowsCompetitionResult, administrativeResultMetadata } from "./football-match-adjudication.js";
+import { allowsCompetitionResult, administrativeResultMetadata, validSavedAdministrativeResults, alreadyUsedAdministrativeDecision } from "./football-match-adjudication.js";
 // ============================================================================
 // Kvalifisering (opp-/nedrykkskamper) v1
 //
@@ -190,6 +190,7 @@ export function completePlayoffLeg(playoff, managerResult) {
   const leg = round?.legs.find((entry) => entry.status !== "completed");
   if (!leg) return playoff;
   if(!allowsCompetitionResult(managerResult,"playoff",getPlayoffMatchdayOpponent(playoff)?.matchId))return playoff;
+  if(alreadyUsedAdministrativeDecision(managerResult,playoff.rounds.flatMap(r=>r.legs.map(l=>l.administrative))))return playoff;
 
   leg.score = {
     for: Math.max(0, Math.round(num(managerResult?.score?.for ?? managerResult?.goalsFor))),
@@ -273,5 +274,7 @@ export function normalizeLeaguePlayoff(value) {
   if (!value || value.version !== LEAGUE_PLAYOFF_VERSION) return null;
   if (!Array.isArray(value.rounds) || value.rounds.length === 0) return null;
   if (!value.rounds.every((round) => Array.isArray(round.legs) && round.legs.length === 2)) return null;
+  if(!validSavedAdministrativeResults(value.rounds.flatMap(r=>r.legs.map(l=>({metadata:l.administrative,
+    fixtureId:`${value.seed}-kval-r${r.index+1}-k${l.leg}`,completed:l.status==="completed",managerInvolved:true,score:l.score}))),"playoff"))return null;
   return structuredClone(value);
 }
