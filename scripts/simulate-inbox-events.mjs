@@ -1,3 +1,4 @@
+import "./simulate-career-management-v79.mjs";
 import { obsoletePlayerChoices, playerCareerMemory, careerMemoryLines } from "../src/football-career-memory.js";
 import { completedDevelopmentPlans } from "../src/football-player-development.js";
 import { summarizeCollectiveMotivation, collectiveReport } from "../src/football-collective-motivation.js";
@@ -796,6 +797,18 @@ check("ny spillersamtale henter tidligere dokumentert utvikling",careerMail?.sou
 check("karrierehukommelse endrer ikke tidligere levert melding",JSON.stringify(careerNew.threads.find(t=>t.id===developmentMail.id)?.body)===JSON.stringify(developmentDone.threads.find(t=>t.id===developmentMail.id)?.body));
 check("historisk kontekst overlever lagring",JSON.stringify(normalizeInboxState(JSON.parse(JSON.stringify(careerNew))).threads.find(t=>t.id===careerMail?.id)?.body)===JSON.stringify(careerMail?.body));
 check("tidligere karriere gir ikke automatisk ny tillitsbonus",getPlayerTrust(careerNew.threads,"dev-p1",{season:2,week:4,day:7}).score===50);
+
+// FM 7.9: the current selection streak must not cross a known league season boundary.
+let seasonBoundary=createInboxState();
+for(let w=1;w<=6;w++)seasonBoundary=integrateInboxThreads(seasonBoundary,{...rolePlanContext("boundary-"+w,{},90,w),mailEconomy:true});
+const boundaryNext=integrateInboxThreads(seasonBoundary,{season:2,week:1,phase:"review",mailEconomy:true});
+check("bekreftet ny sesong nullstiller startrekken",boundaryNext.selectionObservationSeason===2&&boundaryNext.selectionMailObservations.length===0);
+let boundaryBench=boundaryNext;
+for(let w=1;w<=6;w++)boundaryBench=integrateInboxThreads(boundaryBench,{...rolePlanContext("boundary-bench-"+w,{started:false},0,w),season:2,mailEconomy:true});
+check("forrige sesongs startrekke utløser ikke ny spilletidsklage",!selectEvents(boundaryBench).some(t=>t.deliveredSeason===2&&t.eventKind==="unused_regular"));
+check("sesonggrense beholdes ved lagring",normalizeInboxState(JSON.parse(JSON.stringify(boundaryBench))).selectionObservationSeason===2);
+const boundaryReplay=integrateInboxThreads(boundaryBench,{...rolePlanContext("boundary-replay",{},90,7),mailEconomy:true});
+check("eldre sesong omskriver ikke nåværende startrekke",JSON.stringify(boundaryReplay.selectionMailObservations)===JSON.stringify(boundaryBench.selectionMailObservations)&&boundaryReplay.selectionObservationSeason===2);
 
 // === 14. Styrets faktiske sesongoppfølging ================================
 const boardContext = (played, position, results, extra = {}) => ({
