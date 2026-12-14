@@ -1,3 +1,12 @@
+import { normalizeLeagueSeason as reloadAwardLeague, LEAGUE_SEASON_VERSION as awardLeagueVersion } from "../src/football-league-season.js";
+import { normalizeLeaguePlayoff as reloadAwardPlayoff, LEAGUE_PLAYOFF_VERSION as awardPlayoffVersion } from "../src/football-league-playoff.js";
+import { normalizeTournamentState as reloadAwardTournament, TOURNAMENT_VERSION as awardTournamentVersion } from "../src/football-tournament.js";
+import { createAdministrativeMatchResult as createAward, allowsCompetitionResult as allowsAward } from "../src/football-match-adjudication.js";
+import { completeLeagueRound as awardLeagueRound, createLeagueTable as awardLeagueTable } from "../src/football-league-season.js";
+import { completePlayoffLeg as awardPlayoffLeg } from "../src/football-league-playoff.js";
+import { applyTournamentMatchResult as awardTournament } from "../src/football-tournament.js";
+import { applyMiniSeasonMatchResult as awardMiniSeason } from "../src/football-mini-season.js";
+import { validateAbandonedMatchSave } from "../src/football-match-clock-save.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
 import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
 import { activeIndividualMarking, applyIndividualMarking, individualMarkingOptions, discardInvalidIndividualMarking, summarizeIndividualMarkingReview, individualMarkingPeriodAudit, summarizeIndividualMarkingInstructions } from "../src/football-individual-marking.js";
@@ -1859,5 +1868,124 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("3.2.2 no invented 90 minute appearances",record?.playerStats.appearances.length===7&&record.playerStats.appearances.every(p=>p.minutes===minute));
   check("3.2.2 stable record identity on reload",record?.id===createAbandonedMatchRecord(JSON.parse(JSON.stringify(stopped)))?.id);
   check("3.2.2 ordinary session cannot produce abandoned record",createAbandonedMatchRecord(pause)===null);
+  // RC2: opt-in automatic trigger only, before the app can enable it.
+  const conditions=lineup.map(p=>({playerId:p.playerId,load:100,consecutiveFullMatches:8,injury:null}));
+  const opts={conditions,multiPause:true,emergencyKeeper:true,allowAbandonment:true,rng:()=>0};
+  const automatic=resolveLateMatchOverload(pause,opts);
+  check("3.2.2 RC2 automatic seventh player injury stops match",automatic.abandonment?.playersRemaining===6&&automatic.lineupSnapshot.length===6);
+  check("3.2.2 RC2 terminal injury takes precedence over emergency keeper",automatic.abandonment?.playerId==="ab-0"&&!automatic.pendingMatchInjury);
+  check("3.2.2 RC2 records actual automatic injury",automatic.injuryWithdrawals?.length===1&&automatic.injuryWithdrawals[0].injury.weeksOut>=1);
+  check("3.2.2 RC2 records exposure and pause",automatic.injuryPauseChecks?.length===1&&automatic.liveInjuryExposure?.some(e=>e.playerId==="ab-0"));
+  const restored=JSON.parse(JSON.stringify(automatic));
+  check("3.2.2 RC2 reload never redraws injury",resolveLateMatchOverload(restored,{...opts,rng:()=>{throw Error("unexpected redraw")}})===restored);
+  check("3.2.2 RC2 non-opt-in caller preserves previous behavior",resolveLateMatchOverload(pause,{...opts,allowAbandonment:false})===pause);
+  const safe=resolveLateMatchOverload(pause,{...opts,rng:()=>1});
+  check("3.2.2 RC2 no injury means no abandonment",!safe.abandonment&&safe.lineupSnapshot.length===7);
+  check("3.2.2 RC2 available bench defers terminal policy",(()=>{const bench={...pause,benchSnapshot:[reserve]};return resolveLateMatchOverload(bench,opts)===bench})());
+  check("3.2.2 RC2 exhausted quota triggers automatic abandonment",resolveLateMatchOverload({...pause,benchSnapshot:[reserve],substitutions:[{inPlayerId:"used1"},{inPlayerId:"used2"},{inPlayerId:"used3"}]},opts).abandonment?.playersRemaining===6);
+  check("3.2.2 RC2 hidden pause cannot trigger",(()=>{const hidden={...pause,liveMinute:minute-1};return resolveLateMatchOverload(hidden,opts)===hidden})());
+  check("3.2.2 RC2 official record remains pending",createAbandonedMatchRecord(automatic)?.officialScore===null);
+  // RC3: validate actual terminal save data, including duplicate timestamps.
+  const copy=value=>JSON.parse(JSON.stringify(value));
+  const patch=(key,value)=>({...copy(automatic),[key]:value});
+  check("3.2.2 RC3 valid terminal save survives reload",validateAbandonedMatchSave(copy(automatic)));
+  check("3.2.2 RC3 ordinary match is not a terminal save",!validateAbandonedMatchSave(pause));
+  check("3.2.2 RC3 changed reveal minute rejected",!validateAbandonedMatchSave(patch("liveMinute",minute+1)));
+  check("3.2.2 RC3 wrong player count rejected",!validateAbandonedMatchSave(patch("lineupSnapshot",lineup)));
+  check("3.2.2 RC3 duplicate player rejected",!validateAbandonedMatchSave(patch("lineupSnapshot",Array(6).fill(automatic.lineupSnapshot[0]))));
+  check("3.2.2 RC3 missing injury rejected",!validateAbandonedMatchSave(patch("injuryWithdrawals",[])));
+  check("3.2.2 RC3 90 minute appearance rejected",!validateAbandonedMatchSave(patch("playedPlayers",automatic.playedPlayers.map(p=>({...p,to:90})))));
+  check("3.2.2 RC3 pending injury dialog rejected",!validateAbandonedMatchSave(patch("pendingMatchInjury",{playerId:"ab-0"})));
+  check("3.2.2 RC3 fictitious administrative award rejected",!validateAbandonedMatchSave(patch("abandonment",{...automatic.abandonment,adjudication:"awarded"})));
+  check("3.2.2 RC3 future log rejected",!validateAbandonedMatchSave(patch("minuteLog",[...automatic.minuteLog,{minute:minute+1,type:"injury",scoreAfter:automatic.score}])));
+  const tied={...pause,minuteLog:[...pause.minuteLog,{minute,type:"manager",scoreAfter:pause.score}]};
+  const tiedStop=abandonMatchForInjury(tied,event);
+  check("3.2.2 RC3 exact log minute even with existing entry",tiedStop.minuteLog.at(-1).minute===minute&&validateAbandonedMatchSave(tiedStop));
+  check("3.2.2 RC3 terminal injury cannot be changed",applyConfirmedMatchInjuryWithdrawal(automatic,event)===automatic);
+
+
+}
+// RC4: separate administrative awards from match facts and protect all competitions.
+{
+  const pending={id:"abandoned-test",status:"abandoned",competition:"league",fixtureId:"f1",
+    playedMinutes:70,observedScore:{for:2,against:1},officialScore:null,
+    abandonment:{reason:"below_minimum_players",adjudication:"pending"},playerStats:{appearances:[],goals:[]}};
+  const decision={competition:"league",fixtureId:"f1",decisionId:"decision-1",reason:"Explicit simulated competition decision",officialScore:{for:0,against:3}};
+  const award=createAward(pending,decision);
+  check("RC4 official result differs from observed score",award?.score.against===3&&award.observedScore.for===2&&award.outcome==="loss");
+  check("RC4 awarded goals never enter player stats",award&&!Object.hasOwn(award,"playerStats")&&pending.playerStats.goals.length===0);
+  check("RC4 no default administrative decision",createAward(pending)===null);
+  check("RC4 wrong fixture cannot be adjudicated",createAward(pending,{...decision,fixtureId:"f2"})===null);
+  check("RC4 wrong competition cannot be adjudicated",createAward(pending,{...decision,competition:"playoff"})===null);
+  check("RC4 fractional or negative award rejected",createAward(pending,{...decision,officialScore:{for:0.5,against:-1}})===null);
+  check("RC4 pending record blocked",!allowsAward(pending,"league","f1"));
+  check("RC4 valid explicit award allowed",allowsAward(award,"league","f1"));
+  check("RC4 cross-fixture replay blocked",!allowsAward(award,"league","f2"));
+  check("RC4 ordinary completed matches remain allowed",allowsAward({score:{for:1,against:0}},"league","f1"));
+  check("RC4 mismatched outcome rejected",!allowsAward({...award,outcome:"win"},"league","f1"));
+  const season={status:"active",managerClubId:"a",currentRound:1,competition:{rounds:2},completedMatchIds:[],
+    clubs:[{id:"a",name:"A"},{id:"b",name:"B"}],fixtures:[{round:1,status:"active",matches:[{id:"f1",homeClubId:"b",awayClubId:"a",status:"scheduled"}]},
+    {round:2,status:"scheduled",matches:[{id:"f2",homeClubId:"a",awayClubId:"b",status:"scheduled"}]}]};
+  check("RC4 league pending does not advance or award points",awardLeagueRound(season,pending)===season&&awardLeagueTable(season).every(r=>r.points===0));
+  const completed=awardLeagueRound(season,award);
+  check("RC4 league administrative score respects away orientation",completed.fixtures[0].matches[0].result.homeGoals===3&&completed.fixtures[0].matches[0].result.awayGoals===0);
+  check("RC4 league metadata retains observed score and minutes",completed.fixtures[0].matches[0].result.administrative?.observedScore.for===2&&completed.fixtures[0].matches[0].result.administrative?.playedMinutes===70);
+  check("RC4 administrative league points awarded exactly once",awardLeagueTable(completed).find(r=>r.clubId==="b").points===3&&awardLeagueRound(completed,award)===completed);
+  const playoff={status:"active",seed:"p",currentRoundIndex:0,rounds:[{index:0,opponent:{id:"b"},legs:[{leg:1,homeAway:"home",status:"scheduled"},{leg:2,homeAway:"away",status:"scheduled"}]}]};
+  const pRecord={...pending,competition:"playoff",fixtureId:"p-kval-r1-k1"};
+  const pAward=createAward(pRecord,{...decision,competition:"playoff",fixtureId:pRecord.fixtureId});
+  check("RC4 playoff pending cannot complete leg",awardPlayoffLeg(playoff,pRecord)===playoff);
+  const pDone=awardPlayoffLeg(playoff,pAward);
+  check("RC4 playoff explicit award stored with decision",pDone.rounds[0].legs[0].score.against===3&&pDone.rounds[0].legs[0].administrative?.decisionId==="decision-1");
+  check("RC4 playoff cannot reuse first-leg decision",awardPlayoffLeg(pDone,pAward)===pDone);
+  const tournament={status:"active",stage:"final",managerTeamId:"a",managerNationality:"Norge",name:"Test",seed:"t",log:[],teams:[{id:"a",nationality:"Norge"},{id:"b",nationality:"Sverige"}],fixtures:[{id:"tf",stage:"final",homeId:"a",awayId:"b",status:"scheduled"}]};
+  const tRecord={...pending,competition:"tournament",fixtureId:"tf"};
+  const tDecision={...decision,competition:"tournament",fixtureId:"tf"};
+  const tAward=createAward(tRecord,tDecision);
+  check("RC4 tournament pending cannot finish final",awardTournament(tournament,tRecord)===tournament);
+  check("RC4 administrative knockout draw cannot invent penalties",awardTournament(tournament,createAward(tRecord,{...tDecision,officialScore:{for:1,against:1}}))===tournament);
+  const tDone=awardTournament(tournament,tAward);
+  check("RC4 tournament award determines winner and preserves metadata",tDone.fixtures[0].result.winnerId==="b"&&tDone.fixtures[0].result.administrative?.decisionId==="decision-1");
+  const mini={status:"active"};
+  check("RC4 mini season blocks pending record",awardMiniSeason(mini,pending)===mini);
+  check("RC4 mini season blocks unsupported administrative award",awardMiniSeason(mini,award)===mini);
+  // RC5: round-trip actual competition saves and reject replay/tampering.
+  const roundTrip=value=>JSON.parse(JSON.stringify(value));
+  const savedLeague=roundTrip({...completed,version:awardLeagueVersion});
+  const loadedLeague=reloadAwardLeague(savedLeague);
+  check("RC5 league administrative metadata survives reload",loadedLeague?.fixtures[0].matches[0].result.administrative?.fixtureId==="f1"&&loadedLeague.fixtures[0].matches[0].result.administrative.officialScore.against===3);
+  check("RC5 league table unchanged after reload",JSON.stringify(awardLeagueTable(loadedLeague))===JSON.stringify(awardLeagueTable(completed)));
+  const wrongScore=roundTrip(savedLeague);
+  wrongScore.fixtures[0].matches[0].result.homeGoals=4;
+  check("RC5 mismatched administrative league score rejected",reloadAwardLeague(wrongScore)===null);
+  const wrongFixture=roundTrip(savedLeague);
+  wrongFixture.fixtures[0].matches[0].result.administrative.fixtureId="f2";
+  check("RC5 administrative fixture tampering rejected",reloadAwardLeague(wrongFixture)===null);
+  const award2=createAward({...pending,id:"abandoned-second",fixtureId:"f2"},{...decision,fixtureId:"f2"});
+  check("RC5 duplicate decision id cannot complete another league match",awardLeagueRound(loadedLeague,award2)===loadedLeague);
+  const reusedRecord=createAward({...pending,fixtureId:"f2"},{...decision,fixtureId:"f2",decisionId:"decision-2"});
+  check("RC5 duplicate record id cannot complete another league match",awardLeagueRound(loadedLeague,reusedRecord)===loadedLeague);
+  const distinct=createAward({...pending,id:"abandoned-second",fixtureId:"f2"},{...decision,fixtureId:"f2",decisionId:"decision-2"});
+  const second=awardLeagueRound(loadedLeague,distinct);
+  check("RC5 distinct decision can complete next fixture",second.status==="completed"&&awardLeagueTable(second).find(r=>r.clubId==="b").points===6);
+  const duplicate=roundTrip(second);
+  duplicate.fixtures[1].matches[0].result.administrative.decisionId="decision-1";
+  check("RC5 duplicate decision in persisted league rejected",reloadAwardLeague(duplicate)===null);
+  const pSaved=roundTrip({...pDone,version:awardPlayoffVersion});
+  const pLoaded=reloadAwardPlayoff(pSaved);
+  check("RC5 playoff metadata survives reload",pLoaded?.rounds[0].legs[0].administrative?.officialScore.against===3);
+  const pWrong=roundTrip(pSaved);
+  pWrong.rounds[0].legs[0].score.against=2;
+  check("RC5 playoff inconsistent administrative score rejected",reloadAwardPlayoff(pWrong)===null);
+  const pSecond=createAward({...pRecord,id:"abandoned-p2",fixtureId:"p-kval-r1-k2"},{...decision,competition:"playoff",fixtureId:"p-kval-r1-k2"});
+  check("RC5 playoff duplicate decision after reload rejected",awardPlayoffLeg(pLoaded,pSecond)===pLoaded);
+  const tSaved=roundTrip({...tDone,version:awardTournamentVersion});
+  const tLoaded=reloadAwardTournament(tSaved);
+  check("RC5 tournament administrative result survives reload",tLoaded?.fixtures[0].result.administrative?.fixtureId==="tf"&&tLoaded.fixtures[0].result.winnerId==="b");
+  const tWrong=roundTrip(tSaved);
+  tWrong.fixtures[0].result.administrative.playedMinutes=90;
+  check("RC5 tournament invalid administrative minutes rejected",reloadAwardTournament(tWrong)===null);
+  check("RC5 ordinary legacy competition save remains compatible",reloadAwardLeague({...season,version:awardLeagueVersion})!==null&&reloadAwardPlayoff({...playoff,version:awardPlayoffVersion})!==null&&reloadAwardTournament({...tournament,version:awardTournamentVersion})!==null);
+
 }
 process.exit(failures === 0 ? 0 : 1);

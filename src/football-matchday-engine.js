@@ -1868,7 +1868,7 @@ export function resolveMatchdayDecision({ event, option, tacticalProfile, matchE
 export const MATCH_MARKING_SYSTEMS=Object.freeze(["zonal","man_oriented","hybrid"]);
 
 export function applyMatchMarkingSystem(session,system) {
-  if(session?.causalDefensiveMarkingSystemVersion!==1||session.phase==="resolved"||
+  if(session?.abandonment||session?.causalDefensiveMarkingSystemVersion!==1||session.phase==="resolved"||
     !MATCH_MARKING_SYSTEMS.includes(system)||session.markingSystem===system)return session;
   return discardInvalidIndividualMarking({...session,markingSystem:system,markingSystemChanges:[...asArray(session.markingSystemChanges),
     {from:session.markingSystem??null,to:system,afterSegments:asArray(session.timeline).length}]});
@@ -2272,7 +2272,7 @@ export function projectMatchPlanTacticalProfile(tacticalProfile, currentTeamFit,
 // eller den samme sesjonen når byttet ikke gir mening (ferdig kamp, samme plan).
 export function applyMatchPlanChange(session, nextPlan, { opponent, currentTeamFit, nextTeamFit, currentPlanData, players, roles } = {}) {
   if (!session || typeof session !== "object") return session;
-  if (session.phase === "resolved") return session;
+  if (session.phase === "resolved" || session.abandonment) return session;
 
   const storedPlan = session.activePlanSnapshot || session.tacticSnapshot || null;
   // Resolve the complete canonical plan when available. Older saved matches
@@ -3604,6 +3604,7 @@ export function currentMatchMinute(session) {
 // Explicit confirmed injury at an already revealed decision pause. Not a
 // stochastic live trigger. Keeper replacement and abandonment remain separate.
 export function applyConfirmedMatchInjuryWithdrawal(session, {playerId, injury, emergencyKeeperId} = {}) {
+  if(session?.abandonment)return session;
   if (getSessionEventIndex(session) === null || !Array.isArray(session.timeline)) return session;
   const minute = currentMatchMinute(session);
   if (session.liveMinute !== minute || minute <= 0 || minute >= 90) return session;
@@ -3649,25 +3650,29 @@ export function applyConfirmedMatchInjuryWithdrawal(session, {playerId, injury, 
 // Pilot: one automatic opportunity at the final revealed manager pause,
 // for outfield players, with mandatory replacement where available. Preserve the risk ledger
 // in the session so reloads never create additional injury opportunities.
-export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng=Math.random,multiPause=false,emergencyKeeper=false}={}) {
+export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng=Math.random,multiPause=false,emergencyKeeper=false,allowAbandonment=false}={}) {
   const index=getSessionEventIndex(session);
   if (!session || session.abandonment || session.lateInjuryChecked || session.pendingMatchInjury || index===null ||
       (!multiPause && index!==asArray(session.events).length-1) ||
       asArray(session.injuryPauseChecks).includes(index) ||
-      session.liveMinute!==currentMatchMinute(session) || session.liveMinute<=0 || session.liveMinute>=90 ||
-      asArray(session.lineupSnapshot).length<=7) return session;
+      session.liveMinute!==currentMatchMinute(session) || session.liveMinute<=0 || session.liveMinute>=90) return session;
   const available=availableSubstitutions(session);
   const canReplace=available.remaining>0 && available.bench.length>0;
+  const onPitchCount=available.onPitch.length;
+  // Only opt-in callers may enter the new terminal state. With an unused
+  // bench at seven, defer until the atomic replacement policy is integrated.
+  const terminalCandidate=allowAbandonment&&onPitchCount===7&&!canReplace;
+  if(onPitchCount<=7&&!terminalCandidate)return session;
   const exposure=new Map(asArray(session.liveInjuryExposure).map(e=>[e.playerId,e.chance]));
   const fraction=multiPause?Math.min(0.5,0.5*session.liveMinute/70):0.5;
   let next=session;
   for(const player of available.onPitch) {
-    if (!player.position || (player.position==="GK"&&!multiPause)) continue;
+    if (!player.position || (player.position==="GK"&&!multiPause&&!terminalCandidate)) continue;
     const ranked=canReplace?rankSubstitutionsForSlot({session,outPlayerId:player.playerId,minute:session.liveMinute}):[];
     const eligible=player.position==="GK"?ranked.filter(e=>available.bench.some(b=>b.playerId===e.inPlayerId&&asArray(b.naturalPositions).includes("GK"))):ranked;
     const emergencyIds=player.position==="GK"&&!eligible.length&&emergencyKeeper
       ?available.onPitch.filter(p=>p.playerId!==player.playerId&&p.position&&p.position!=="GK").map(p=>p.playerId):[];
-    if(player.position==="GK"&&!eligible.length&&!emergencyIds.length)continue;
+    if(player.position==="GK"&&!eligible.length&&!emergencyIds.length&&!terminalCandidate)continue;
     if(canReplace&&!eligible.length&&!emergencyIds.length)continue;
     const candidate=liveInjuryCandidate(conditionFor(conditions,player.playerId),{
       playerId:player.playerId,minutes:session.liveMinute-num(player.onFrom),intensity,rng,
@@ -3675,7 +3680,11 @@ export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng
     });
     if(!candidate)continue;
     if(candidate.injury){
-      if(emergencyIds.length){
+      if(terminalCandidate){
+        const stopped=abandonMatchForInjury(next,candidate);
+        if(stopped===next)continue;
+        next=stopped;
+      }else if(emergencyIds.length){
         next=logMatchMoment({...next,pendingMatchInjury:{playerId:player.playerId,name:player.name,slotId:player.slotId,minute:session.liveMinute,injury:{...candidate.injury},allowedEmergencyKeeperIds:emergencyIds}},{
           type:"injury",side:"for",detail:`${player.name||player.playerId} må ut. Velg en utespiller som nødkeeper.`
         });
@@ -3812,8 +3821,13 @@ export function abandonMatchForInjury(session,{playerId,injury}={}) {
     playedPlayers:[...played.values()],pendingMatchInjury:null,
     injuryWithdrawals:[...previous,{playerId,name:player.name,slotId:player.slotId,minute,injury:{...injury}}],
     abandonment:{reason:"below_minimum_players",minute,playerId,playersRemaining:6,adjudication:"pending"}};
-  return logMatchMoment(next,{minute,type:"injury",side:"for",
-    detail:`${player.name||playerId} må ut. Kampen avbrytes: færre enn sju spillere.`});
+  // The terminal event is at the actual stop minute, even if another log
+  // entry already exists at that minute. The legacy log helper shifts ties.
+  const log=asArray(session.minuteLog);
+  if(log.some(e=>!Number.isInteger(e.minute)||e.minute>minute))return session;
+  return {...next,minuteLog:[...log,{minute,type:"injury",side:"for",
+    detail:`${player.name||playerId} må ut. Kampen avbrytes: færre enn sju spillere.`,
+    scoreAfter:{...session.score}}]};
 }
 
 // Keep the observed result separate from any awarded competition result.
@@ -3827,7 +3841,10 @@ export function createAbandonedMatchRecord(session) {
       !["for","against"].every(k=>Number.isInteger(session.score?.[k])&&session.score[k]>=0))return null;
   const timeline=asArray(session.timeline);
   const credits=asArray(session.goalCredits).filter(g=>Number.isFinite(g.minute)&&g.minute<=a.minute);
-  return {id:`abandoned-${session.id}`,status:"abandoned",playedMinutes:a.minute,
+  const opponent=session.opponent;
+  const fixtureId=typeof opponent?.matchId==="string"&&opponent.matchId?opponent.matchId:null;
+  const competition=fixtureId?(opponent.isPlayoff===true?"playoff":typeof opponent.tournamentStage==="string"?"tournament":opponent.isClubProfile===true?"league":null):null;
+  return {id:`abandoned-${session.id}`,status:"abandoned",playedMinutes:a.minute,fixtureId,competition,
     observedScore:{...session.score},officialScore:null,outcome:null,
     abandonment:{...a},timeline:timeline.map(p=>({...p})),
     expectedGoals:Object.fromEntries(["for","against"].map(k=>[k,round2(timeline.reduce((n,p)=>n+num(p.expectedGoals?.[k]),0))])),
