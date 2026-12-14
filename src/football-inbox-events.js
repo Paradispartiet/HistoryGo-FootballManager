@@ -230,6 +230,7 @@ export function createInboxState() {
     signalEpisodes: {},
     playerMailObservations: [],
     selectionMailObservations: [],
+    selectionObservationSeason: null,
     selectionMailMatchIds: [],
     playerPromises: [],
     motivationHistory: [],
@@ -464,6 +465,7 @@ export function normalizeInboxState(state) {
     signalEpisodes: Object.fromEntries(Object.entries(isObject(src.signalEpisodes) ? src.signalEpisodes : {}).filter(([id, count]) => id.startsWith("inbox:") && Number.isSafeInteger(count) && count > 0)),
     playerMailObservations: normalizePlayerMailObservations(src.playerMailObservations),
     selectionMailObservations: normalizeSelectionMailObservations(src.selectionMailObservations),
+    selectionObservationSeason: Number.isSafeInteger(src.selectionObservationSeason)&&src.selectionObservationSeason>0?src.selectionObservationSeason:null,
     selectionMailMatchIds: uniqueStrings(src.selectionMailMatchIds),
     playerPromises: normalizePlayerPromises(src.playerPromises),
     motivationHistory: normalizeMotivationHistory(src.motivationHistory),
@@ -1873,7 +1875,10 @@ export function integrateInboxThreads(inboxState, context) {
   const previous = new Set((state.lastGeneratedContextHash || "").split("|").filter(Boolean));
   const signalEpisodes = { ...state.signalEpisodes };
   const playerMail = observePlayerMail(state, context);
-  const selectionMail = observeSelectionMail(state, context);
+  const selectionSeason=context?.mailEconomy===true&&Number.isSafeInteger(context?.season)&&context.season>0?context.season:null;
+  const newSelectionSeason=selectionSeason!==null&&state.selectionObservationSeason!==null&&selectionSeason>state.selectionObservationSeason;
+  const oldSelectionSeason=selectionSeason!==null&&state.selectionObservationSeason!==null&&selectionSeason<state.selectionObservationSeason;
+  const selectionMail=oldSelectionSeason?{observations:state.selectionMailObservations,matchIds:state.selectionMailMatchIds,fresh:[]}:observeSelectionMail(newSelectionSeason?{...state,selectionMailObservations:[]}:state,context);
   const recruitmentMail = observeRecruitmentMail(state, context);
   const tacticalMail = observeTacticalMail(state, context);
   const fresh = [];
@@ -1977,6 +1982,7 @@ export function integrateInboxThreads(inboxState, context) {
     archivedThreadIds: uniqueStrings([...state.archivedThreadIds, ...superseded]),
     playerMailObservations: playerMail.observations,
     selectionMailObservations: selectionMail.observations,
+    selectionObservationSeason: oldSelectionSeason?state.selectionObservationSeason:selectionSeason??state.selectionObservationSeason,
     selectionMailMatchIds: selectionMail.matchIds,
     playerPromises: promiseUpdate.promises,
     motivationHistory,
