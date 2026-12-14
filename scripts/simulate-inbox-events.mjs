@@ -38,6 +38,7 @@ import {
   getPlayerDialogue,
   normalizeInboxState,
   createInboxThreads,
+  buildSquadMedicalThread,
   createInboxThreadFromOffPitchSignal,
   createInboxThreadFromTrainingProgram,
   createInboxThreadFromMatchday,
@@ -986,6 +987,52 @@ check("hele samtalen flyttes til arkiv når alle brev arkiveres",filterMailboxIn
 check("indeksen endrer ikke spillstate",JSON.stringify(mailboxFixture)===JSON.stringify(normalizeInboxState(mailboxFixture)));
 check("indeks over lang karriere beholder alle meldinger",buildMailboxIndex(normalizeInboxState({threads:Array.from({length:120},(_,i)=>({id:"history"+i,title:"Rapport "+i,deliveredWeek:i+1}))})).length===120);
 
+// === 11. Actual squad condition medical report ============================
+{
+  const ctx={clubWeek:6,activePlayerIds:["a","b","c","d"],
+    playerConditions:[
+      {playerId:"a",name:"Anders",load:85,consecutiveFullMatches:5},
+      {playerId:"b",name:"Bjørn",load:30,injury:{weeksOut:3,reason:"Belastningsskade under kamp"}},
+      {playerId:"c",name:"Carl",load:40,returnWeeks:2},
+      {playerId:"d",name:"David",load:10},
+      {playerId:"x",name:"Utenfor troppen",load:100}
+    ]};
+  const before=JSON.stringify(ctx);
+  const report=buildSquadMedicalThread(ctx);
+  check("real injury gives urgent medical report",report.type==="medical"&&report.priority==="urgent");
+  check("report names injured player and actual absence",report.body.some(line=>line.includes("Bjørn")&&line.includes("3 uker")));
+  check("report names overloaded player",report.body.some(line=>line.includes("Anders")&&line.includes("Skadefare")));
+  check("report identifies gradual return",report.body.some(line=>line.includes("Carl")&&line.includes("Nylig tilbake")));
+  check("healthy player and inactive pool excluded",!report.body.some(line=>/David|Utenfor troppen/.test(line)));
+  check("reading report cannot alter player condition",report.choices.length===0&&JSON.stringify(ctx)===before);
+  check("medical report links to recovery training",report.linkedAction.kind==="rest");
+  check("deterministic ID independent of player array order",buildSquadMedicalThread({...ctx,playerConditions:[...ctx.playerConditions].reverse()}).id===report.id);
+  const first=integrateInboxThreads(createInboxState(),ctx);
+  const second=integrateInboxThreads(first,ctx);
+  check("same medical report not duplicated",second.threads.filter(t=>t.id===report.id).length===1);
+  const read=markInboxThreadRead(second,report.id);
+  check("reading is preserved on refresh",integrateInboxThreads(read,ctx).threads.find(t=>t.id===report.id).status==="read");
+  const nextCtx={...ctx,clubWeek:7,playerConditions:ctx.playerConditions.map(c=>c.playerId==="b"?{...c,injury:{...c.injury,weeksOut:2}}:c)};
+  const next=integrateInboxThreads(read,nextCtx);
+  check("new week gives updated actual duration",getActiveInboxThreads(next).some(t=>t.id.startsWith("inbox:medical:squad:7:")&&t.body.some(l=>l.includes("Bjørn")&&l.includes("2 uker"))));
+  check("outdated report preserved in archive",getArchivedInboxThreads(next).some(t=>t.id===report.id));
+  const healthy=integrateInboxThreads(next,{...nextCtx,playerConditions:[]});
+  check("no active medical report for healthy squad",!getActiveInboxThreads(healthy).some(t=>t.id.startsWith("inbox:medical:squad:")));
+  check("missing context cannot falsely archive current report",!getArchivedInboxThreads(integrateInboxThreads(next,{})).some(t=>t.id.startsWith("inbox:medical:squad:7:")));
+  check("no generic medical warning fabricated for unknown players",buildSquadMedicalThread({playerConditions:ctx.playerConditions})===null);
+}
+{
+  const ctx={clubWeek:9,activePlayerIds:["a","b"],playerConditions:[
+    {playerId:"a",name:"Anders",load:60,workloadTrust:49,overloadDecisions:4},
+    {playerId:"b",name:"Bjørn",load:60,workloadTrust:75}
+  ]};
+  const report=buildSquadMedicalThread(ctx);
+  check("individual rest request produces medical report below overload threshold",report?.summary.includes("1 ber om avlastning"));
+  check("report names only player requesting rest",report?.body.some(l=>l.includes("Anders")&&l.includes("ber om avlastning"))&&!report.body.some(l=>l.includes("Bjørn")));
+  const recovered={...ctx,playerConditions:ctx.playerConditions.map(c=>({...c,load:30}))};
+  const result=integrateInboxThreads(integrateInboxThreads(createInboxState(),ctx),recovered);
+  check("resolved physical concern archives rest request",!getActiveInboxThreads(result).some(t=>t.id.startsWith("inbox:medical:squad:")));
+}
 // --- Rapport ---------------------------------------------------------------
 console.log("\nEksempel — aktive tråder ved tung uke + styrepress:");
 const demo = integrateInboxThreads(createInboxState(), {
