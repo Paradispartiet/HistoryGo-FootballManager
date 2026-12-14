@@ -8,7 +8,8 @@ import { summarizeMatchMotivation } from "../src/football-match-motivation.js";
 import { normalizeIndividualTrainingCatalogue, resolveIndividualTrainingWeek } from "../src/football-individual-training.js";
 import { applyTrainingRoleGrowth, getRoleFamiliarity } from "../src/football-role-familiarity-engine.js";
 
-export function runCareerCalibration(){
+export function runCareerCalibration({seeds=6,seedOffset=0}={}){
+ if(!Number.isSafeInteger(seeds)||seeds<1||seeds>100||!Number.isSafeInteger(seedOffset)||seedOffset<0)throw Error('Invalid calibration seed range');
  const ids=Array.from({length:18},(_,i)=>"cal-career-"+i);
  const players=Object.fromEntries(ids.map(id=>[id,{id,name:id}]));
  const catalogue=normalizeIndividualTrainingCatalogue({tracks:[{id:"role",name:"Rolletrening",requires:"role",familiarityGrowth:7,loadDelta:3,relatedStaffTypes:["coach"]}]});
@@ -75,15 +76,17 @@ export function runCareerCalibration(){
   check(playedInjured===0,"never select injured player");
   return {injuries:conditions.reduce((n,p)=>n+injuryHistorySummary(p).total,0),unavailable,load:load/90,trust:conditions.reduce((n,p)=>n+workloadReaction(p).trust,0)/18,fulfilled:career.fulfilled,broken:career.broken,expired:career.expired,positive,negative,modifierMean:modifiers/90,learning,shortLineups};
  };
- const seeds=3,results={};
+ const results={};
  for(const policy of policies){
-  const rows=Array.from({length:seeds},(_,i)=>run(policy,i+1));
+  const rows=Array.from({length:seeds},(_,i)=>run(policy,seedOffset+i+1));
   results[policy.name]=Object.fromEntries(Object.keys(rows[0]).map(k=>[k,rows.reduce((sum,r)=>sum+r[k],0)/seeds]));
  }
  check(results.rotation.load<results.overload.load,"rotation reduces load");
  check(results.rotation.trust>results.overload.trust,"rotation preserves workload trust");
  check(results.rotation.fulfilled>results.overload.fulfilled,"explicit playing-time priority fulfils more promises");
- return {checks,seeds,policies:3,seasons:27,rounds:810,results};
+ check(results.overload.negative>results.rotation.negative,'repeated overload has a stronger adverse motivation signal');
+ check(results.overload.positive===0,'overload policy cannot gain a positive motivation bonus in this fixture');
+ return {checks,seeds,seedOffset,policies:3,seasons:9*seeds,rounds:270*seeds,results};
 }
 const result=runCareerCalibration();
 console.log("CAREER_79_JSON "+JSON.stringify(result));
