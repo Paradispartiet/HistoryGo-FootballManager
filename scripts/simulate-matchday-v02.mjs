@@ -1,9 +1,9 @@
 import { canUseLeagueAbandonmentPilot, leagueInjuryPilotOptions, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "../src/football-abandonment-league-pilot.js";
 import { settleAbandonedMatch } from "../src/football-abandoned-match-settlement.js";
 import { resolveAbandonmentByPolicy } from "../src/football-match-adjudication.js";
-import { applyAbandonedMatchToConditions } from "../src/football-player-condition.js";
+import { applyMatchToConditions as rc6ApplyConditions, applyAbandonedMatchToConditions } from "../src/football-player-condition.js";
 import { individualInjuryRisk, injuryChanceFor as individualChance, liveLoadAdvice as individualAdvice, createCondition as individualCondition } from "../src/football-player-condition.js";
-import { contactInjuryChance, liveContactInjuryCandidate, CONTACT_INJURY_RATE_PER_90 } from "../src/football-contact-injuries.js";
+import { completeContactExposure, contactInjuryChance, liveContactInjuryCandidate, CONTACT_INJURY_RATE_PER_90 } from "../src/football-contact-injuries.js";
 import { normalizeLeagueSeason as reloadAwardLeague, LEAGUE_SEASON_VERSION as awardLeagueVersion } from "../src/football-league-season.js";
 import { normalizeLeaguePlayoff as reloadAwardPlayoff, LEAGUE_PLAYOFF_VERSION as awardPlayoffVersion } from "../src/football-league-playoff.js";
 import { normalizeTournamentState as reloadAwardTournament, TOURNAMENT_VERSION as awardTournamentVersion } from "../src/football-tournament.js";
@@ -1958,6 +1958,21 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     rc5Settled?.matchday.lastMatch.injuryWithdrawals[0]?.injury.mechanism==="simulated_tackle");
   check("RC5 disabled scope cannot draw contact",
     resolveLateMatchOverload(injuryPilotSession,{...rc5Options,...leagueInjuryPilotOptions({...injuryPilotArgs,mode:"national"}),contactRng:()=>{throw Error("disabled draw")}})===injuryPilotSession);
+
+  // RC6: remaining exposure at full time; no retrospective withdrawal or score changes.
+  const rc6Played=[{playerId:"starter",minutes:90},{playerId:"subbed",minutes:40},{playerId:"injured",minutes:20},{playerId:"checked",minutes:70}];
+  const rc6Args={enabled:true,matchId:"rc6-match",played:rc6Played,liveExposure:[{playerId:"starter",checkedMinutes:70},{playerId:"subbed",checkedMinutes:20},{playerId:"checked",checkedMinutes:70}],withdrawals:[{playerId:"injured"}]};
+  const rc6Calls=[];
+  const rc6Result=completeContactExposure({...rc6Args,rng:id=>{rc6Calls.push(id);return 0},mechanismRng:id=>id==="starter"?0.1:0.8});
+  check("RC6 remaining exposure includes late minutes and substituted player",JSON.stringify(rc6Calls)===JSON.stringify(["starter","subbed"])&&rc6Result.exposure.some(e=>e.playerId==="starter"&&e.checkedMinutes===90)&&rc6Result.exposure.some(e=>e.playerId==="subbed"&&e.checkedMinutes===40));
+  check("RC6 diagnosed contact and tackle do not fabricate injury minute",rc6Result.diagnoses.length===2&&rc6Result.diagnoses[0].injury.kind==="tackle"&&rc6Result.diagnoses[1].injury.kind==="contact"&&rc6Result.diagnoses.every(e=>!Object.hasOwn(e,"minute")));
+  check("RC6 completed ledger never redraws",completeContactExposure({...rc6Args,liveExposure:rc6Result.exposure,rng:()=>{throw Error("redraw")}}).diagnoses.length===0);
+  check("RC6 disabled scope never draws",completeContactExposure({...rc6Args,enabled:false,rng:()=>{throw Error("disabled")}}).diagnoses.length===0);
+  check("RC6 completion is deterministic across reload",JSON.stringify(completeContactExposure(rc6Args))===JSON.stringify(completeContactExposure(JSON.parse(JSON.stringify(rc6Args)))));
+  const rc6Medical=rc6ApplyConditions([], {played:rc6Played,postMatchContactInjuries:rc6Result.diagnoses,rng:()=>1});
+  check("RC6 diagnoses persist without changing appearance minutes",rc6Medical.find(p=>p.playerId==="starter")?.injury?.kind==="tackle"&&rc6Medical.find(p=>p.playerId==="starter")?.minutesPlayed===90&&rc6Medical.find(p=>p.playerId==="subbed")?.injury?.kind==="contact");
+  check("RC6 diagnosis counted once",rc6Medical.find(p=>p.playerId==="starter")?.injuryCount===1);
+  check("RC6 already injured excluded from completion",completeContactExposure({...rc6Args,conditions:[{playerId:"starter",injury:{weeksOut:2}}],rng:()=>0}).diagnoses.every(e=>e.playerId!=="starter"));
 
   // 3.3: independent contact risk for rested players; existing injury lifecycle.
   const chance=contactInjuryChance(90);
