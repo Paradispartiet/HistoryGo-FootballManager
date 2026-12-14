@@ -1,5 +1,5 @@
 // FM 7.9: paired synthetic career experiment, not a browser league or score simulation.
-import { createCondition, isInjured, applyTrainingInjuries, applyMatchToConditions, applyWeeklyRecovery, applyIndividualTrainingEffects, applySummerBreak, injuryHistorySummary, workloadReaction } from "../src/football-player-condition.js";
+import { createCondition, isInjured, applyTrainingInjuries, applyMatchToConditions, applyWeeklyRecovery, applyIndividualTrainingEffects, applySummerBreak, injuryHistorySummary, workloadReaction, fatigueFactorFor } from "../src/football-player-condition.js";
 import { openPlayerPromise, advancePlayerPromises } from "../src/football-player-promises.js";
 import { observeMotivationHistory } from "../src/football-player-motivation.js";
 import { playerCareerMemory } from "../src/football-career-memory.js";
@@ -8,7 +8,7 @@ import { summarizeMatchMotivation } from "../src/football-match-motivation.js";
 import { normalizeIndividualTrainingCatalogue, resolveIndividualTrainingWeek } from "../src/football-individual-training.js";
 import { applyTrainingRoleGrowth, getRoleFamiliarity } from "../src/football-role-familiarity-engine.js";
 
-export function runCareerCalibration({seeds=6,seedOffset=0}={}){
+export function runCareerCalibration({seeds=6,seedOffset=0,matchRunner=null}={}){
  if(!Number.isSafeInteger(seeds)||seeds<1||seeds>100||!Number.isSafeInteger(seedOffset)||seedOffset<0)throw Error('Invalid calibration seed range');
  const ids=Array.from({length:18},(_,i)=>"cal-career-"+i);
  const players=Object.fromEntries(ids.map(id=>[id,{id,name:id}]));
@@ -20,6 +20,7 @@ export function runCareerCalibration({seeds=6,seedOffset=0}={}){
  const run=(policy,seed)=>{
   let conditions=ids.map(id=>createCondition(id,id)),history=[],promises=[],threads=[],familiarity={};
   let load=0,unavailable=0,playedInjured=0,modifiers=0,positive=0,negative=0,shortLineups=0,learning=0;
+  let points=0,neutralPoints=0,wins=0,draws=0,losses=0,goalsFor=0,goalsAgainst=0,xgFor=0,xgAgainst=0,neutralXgFor=0,neutralXgAgainst=0,appliedMotivation=0;
   for(let season=1;season<=3;season++){
    if(season>1){
     const prior=playerCareerMemory(threads,promises,ids[17],{season,week:1,day:1});
@@ -46,7 +47,23 @@ export function runCareerCalibration({seeds=6,seedOffset=0}={}){
     check(!starters.some(p=>p.load>=65)&&starters.length===11||modifier.modifier<=0,"no bonus with high load or incomplete lineup");
     if(week<=3)check(modifier.modifier===0,"no new season bonus before sufficient evidence");
     modifiers+=modifier.modifier;if(modifier.modifier>0)positive++;if(modifier.modifier<0)negative++;
-    conditions=applyMatchToConditions(conditions,{played,activePlayerIds:ids,intensity:policy.intensity,rng:rngFor(seed,season,week,2)});
+    let outcome="draw";
+    if(typeof matchRunner==="function"){
+      const conditionPenalty=starters.length?Math.round((1-starters.reduce((n,p)=>n+fatigueFactorFor(p),0)/starters.length)*27):0;
+      const args={season,week,completeCount:starters.length,conditionPenalty,motivationModifier:modifier.modifier,rngFor:()=>rngFor(seed,season,week,3),rngAgainst:()=>rngFor(seed,season,week,4)};
+      const actual=matchRunner(args),neutral=matchRunner({...args,motivationModifier:0});
+      const point=r=>r.outcome==="win"?3:r.outcome==="draw"?1:0;
+      check(["win","draw","loss"].includes(actual.outcome),"valid sporting outcome");
+      check(Number.isFinite(actual.expectedGoals.for)&&Number.isFinite(actual.expectedGoals.against),"finite expected goals");
+      const applied=actual.teamStrength-neutral.teamStrength;
+      check(Math.abs(applied)<=2&&(!conditionPenalty||applied<=0),"bounded applied modifier");
+      if(applied===0)check(JSON.stringify(actual.score)===JSON.stringify(neutral.score)&&JSON.stringify(actual.expectedGoals)===JSON.stringify(neutral.expectedGoals),"common streams preserve neutral counterfactual");
+      points+=point(actual);neutralPoints+=point(neutral);appliedMotivation+=applied;
+      wins+=actual.outcome==="win"?1:0;draws+=actual.outcome==="draw"?1:0;losses+=actual.outcome==="loss"?1:0;
+      goalsFor+=actual.score.for;goalsAgainst+=actual.score.against;xgFor+=actual.expectedGoals.for;xgAgainst+=actual.expectedGoals.against;
+      neutralXgFor+=neutral.expectedGoals.for;neutralXgAgainst+=neutral.expectedGoals.against;outcome=actual.outcome;
+    }
+    conditions=applyMatchToConditions(conditions,{played,activePlayerIds:ids,intensity:policy.intensity,rng:rngFor(seed,season,week,2),outcome});
     const updated=advancePlayerPromises(promises,match,date);promises=updated.promises;
     check(JSON.stringify(advancePlayerPromises(promises,match,date).promises)===JSON.stringify(promises),"promise replay is idempotent");
     history=observeMotivationHistory(history,match,date);
@@ -74,7 +91,8 @@ export function runCareerCalibration({seeds=6,seedOffset=0}={}){
   const career=playerCareerMemory(threads,promises,ids[17],{season:4,week:1,day:1});
   check(career?.decisions===3,"three seasons of promises retained");
   check(playedInjured===0,"never select injured player");
-  return {injuries:conditions.reduce((n,p)=>n+injuryHistorySummary(p).total,0),unavailable,load:load/90,trust:conditions.reduce((n,p)=>n+workloadReaction(p).trust,0)/18,fulfilled:career.fulfilled,broken:career.broken,expired:career.expired,positive,negative,modifierMean:modifiers/90,learning,shortLineups};
+  if(typeof matchRunner==="function")check(wins+draws+losses===90&&points===wins*3+draws,"consistent three-season points ledger");
+  return {...(typeof matchRunner==="function"?{points,neutralPoints,wins,draws,losses,goalsFor,goalsAgainst,xgFor,xgAgainst,neutralXgFor,neutralXgAgainst,appliedMotivation}:{}),injuries:conditions.reduce((n,p)=>n+injuryHistorySummary(p).total,0),unavailable,load:load/90,trust:conditions.reduce((n,p)=>n+workloadReaction(p).trust,0)/18,fulfilled:career.fulfilled,broken:career.broken,expired:career.expired,positive,negative,modifierMean:modifiers/90,learning,shortLineups};
  };
  const results={};
  for(const policy of policies){
