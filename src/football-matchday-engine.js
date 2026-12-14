@@ -3648,24 +3648,33 @@ export function applyConfirmedMatchInjuryWithdrawal(session, {playerId, injury} 
 // Pilot: one automatic opportunity at the final revealed manager pause,
 // for outfield players, with mandatory replacement where available. Preserve the risk ledger
 // in the session so reloads never create additional injury opportunities.
-export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng=Math.random}={}) {
-  if (!session || session.lateInjuryChecked || getSessionEventIndex(session)!==asArray(session.events).length-1 ||
+export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng=Math.random,multiPause=false}={}) {
+  const index=getSessionEventIndex(session);
+  if (!session || session.lateInjuryChecked || session.pendingMatchInjury || index===null ||
+      (!multiPause && index!==asArray(session.events).length-1) ||
+      asArray(session.injuryPauseChecks).includes(index) ||
       session.liveMinute!==currentMatchMinute(session) || session.liveMinute<=0 || session.liveMinute>=90 ||
       asArray(session.lineupSnapshot).length<=7) return session;
   const available=availableSubstitutions(session);
   const canReplace=available.remaining>0 && available.bench.length>0;
-  const exposure=[];
+  const exposure=new Map(asArray(session.liveInjuryExposure).map(e=>[e.playerId,e.chance]));
+  const fraction=multiPause?Math.min(0.5,0.5*session.liveMinute/70):0.5;
   let next=session;
   for(const player of available.onPitch) {
-    if (!player.position || player.position==="GK") continue;
-    if(canReplace && !rankSubstitutionsForSlot({session,outPlayerId:player.playerId,minute:session.liveMinute}).length) continue;
+    if (!player.position || (player.position==="GK"&&!multiPause)) continue;
+    const ranked=canReplace?rankSubstitutionsForSlot({session,outPlayerId:player.playerId,minute:session.liveMinute}):[];
+    const eligible=player.position==="GK"?ranked.filter(e=>available.bench.some(b=>b.playerId===e.inPlayerId&&asArray(b.naturalPositions).includes("GK"))):ranked;
+    // Keeper injuries need a reserve keeper; emergency outfield keeper is a separate rule.
+    if(player.position==="GK"&&!eligible.length)continue;
+    if(canReplace&&!eligible.length)continue;
     const candidate=liveInjuryCandidate(conditionFor(conditions,player.playerId),{
-      playerId:player.playerId,minutes:session.liveMinute-num(player.onFrom),intensity,rng
+      playerId:player.playerId,minutes:session.liveMinute-num(player.onFrom),intensity,rng,
+      reserved:exposure.get(player.playerId)||0,fraction
     });
     if(!candidate)continue;
     if(candidate.injury){
       if(canReplace){
-        next=logMatchMoment({...next,pendingMatchInjury:{playerId:player.playerId,name:player.name,slotId:player.slotId,minute:session.liveMinute,injury:{...candidate.injury}}},{
+        next=logMatchMoment({...next,pendingMatchInjury:{playerId:player.playerId,name:player.name,slotId:player.slotId,minute:session.liveMinute,injury:{...candidate.injury},...(player.position==="GK"?{allowedReplacementIds:eligible.map(e=>e.inPlayerId)}:{})}},{
           type:"injury",side:"for",detail:`${player.name || player.playerId} må erstattes på grunn av skade.`
         });
       }else{
@@ -3674,16 +3683,19 @@ export function resolveLateMatchOverload(session, {conditions=[],intensity=1,rng
         next=withdrawn;
       }
     }
-    exposure.push({playerId:candidate.playerId,chance:candidate.chance});
+    exposure.set(candidate.playerId,candidate.chance);
     if(candidate.injury)break;
   }
-  return {...next,lateInjuryChecked:true,liveInjuryExposure:exposure};
+  return {...next,lateInjuryChecked:index===asArray(session.events).length-1,
+    ...(multiPause?{injuryPauseChecks:[...asArray(session.injuryPauseChecks),index]}:{}),
+    liveInjuryExposure:[...exposure].map(([playerId,chance])=>({playerId,chance}))};
 }
 
 export function applyMatchdaySubstitution(session, { outPlayerId, inPlayerId, minute, gameState } = {}) {
   const pending=session?.pendingMatchInjury;
   if(pending && (outPlayerId!==pending.playerId || minute!==pending.minute ||
       session.liveMinute!==pending.minute ||
+      (Array.isArray(pending.allowedReplacementIds)&&!pending.allowedReplacementIds.includes(inPlayerId)) ||
       !availableSubstitutions(session).bench.some(p=>p.playerId===inPlayerId))) return session;
   // Byttet skjer «nå»: der perioden som nettopp ble spilt sluttet. Uten det
   // ville minuttet i loggen og minuttet spilleren faktisk kom inn spriket, og
@@ -4019,7 +4031,7 @@ export function finalizeMatchdaySession(session) {
     // lese hva omstillingen kostet og ga.
     substitutions: substitutions.map((entry) => ({ ...entry })),
     ...(asArray(session.injuryWithdrawals).length ? {injuryWithdrawals:session.injuryWithdrawals.map(entry=>({...entry,injury:{...entry.injury}}))}:{}),
-    ...(session.lateInjuryChecked ? {liveInjuryExposure:asArray(session.liveInjuryExposure).map(entry=>({...entry}))}:{}),
+    ...((session.lateInjuryChecked||asArray(session.injuryPauseChecks).length) ? {liveInjuryExposure:asArray(session.liveInjuryExposure).map(entry=>({...entry}))}:{}),
     minuteLog: asArray(session.minuteLog).map((entry) => ({ ...entry })),
     activePlanSnapshot: session.activePlanSnapshot || session.tacticSnapshot || null,
     ...(session.causalDefensiveMarkingSystemVersion===1?{markingSystem:session.markingSystem??null,
