@@ -1,3 +1,4 @@
+import { allowsCompetitionResult, administrativeResultMetadata } from "./football-match-adjudication.js";
 // ============================================================================
 // Kvalifisering (opp-/nedrykkskamper) v1
 //
@@ -188,11 +189,13 @@ export function completePlayoffLeg(playoff, managerResult) {
   const round = next.rounds[next.currentRoundIndex];
   const leg = round?.legs.find((entry) => entry.status !== "completed");
   if (!leg) return playoff;
+  if(!allowsCompetitionResult(managerResult,"playoff",getPlayoffMatchdayOpponent(playoff)?.matchId))return playoff;
 
   leg.score = {
     for: Math.max(0, Math.round(num(managerResult?.score?.for ?? managerResult?.goalsFor))),
     against: Math.max(0, Math.round(num(managerResult?.score?.against ?? managerResult?.goalsAgainst)))
   };
+  Object.assign(leg,administrativeResultMetadata(managerResult));
   leg.status = "completed";
 
   if (round.legs.every((entry) => entry.status === "completed")) {

@@ -1,3 +1,8 @@
+import { createAdministrativeMatchResult as createAward, allowsCompetitionResult as allowsAward } from "../src/football-match-adjudication.js";
+import { completeLeagueRound as awardLeagueRound, createLeagueTable as awardLeagueTable } from "../src/football-league-season.js";
+import { completePlayoffLeg as awardPlayoffLeg } from "../src/football-league-playoff.js";
+import { applyTournamentMatchResult as awardTournament } from "../src/football-tournament.js";
+import { applyMiniSeasonMatchResult as awardMiniSeason } from "../src/football-mini-season.js";
 import { validateAbandonedMatchSave } from "../src/football-match-clock-save.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "../src/football-manager-choice-register.js";
 import { resolveOpponentRunSequence } from "../src/football-matchday-sequence-v8.js";
@@ -1896,5 +1901,50 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("3.2.2 RC3 terminal injury cannot be changed",applyConfirmedMatchInjuryWithdrawal(automatic,event)===automatic);
 
 
+}
+// RC4: separate administrative awards from match facts and protect all competitions.
+{
+  const pending={id:"abandoned-test",status:"abandoned",competition:"league",fixtureId:"f1",
+    playedMinutes:70,observedScore:{for:2,against:1},officialScore:null,
+    abandonment:{reason:"below_minimum_players",adjudication:"pending"},playerStats:{appearances:[],goals:[]}};
+  const decision={competition:"league",fixtureId:"f1",decisionId:"decision-1",reason:"Explicit simulated competition decision",officialScore:{for:0,against:3}};
+  const award=createAward(pending,decision);
+  check("RC4 official result differs from observed score",award?.score.against===3&&award.observedScore.for===2&&award.outcome==="loss");
+  check("RC4 awarded goals never enter player stats",award&&!Object.hasOwn(award,"playerStats")&&pending.playerStats.goals.length===0);
+  check("RC4 no default administrative decision",createAward(pending)===null);
+  check("RC4 wrong fixture cannot be adjudicated",createAward(pending,{...decision,fixtureId:"f2"})===null);
+  check("RC4 wrong competition cannot be adjudicated",createAward(pending,{...decision,competition:"playoff"})===null);
+  check("RC4 fractional or negative award rejected",createAward(pending,{...decision,officialScore:{for:0.5,against:-1}})===null);
+  check("RC4 pending record blocked",!allowsAward(pending,"league","f1"));
+  check("RC4 valid explicit award allowed",allowsAward(award,"league","f1"));
+  check("RC4 cross-fixture replay blocked",!allowsAward(award,"league","f2"));
+  check("RC4 ordinary completed matches remain allowed",allowsAward({score:{for:1,against:0}},"league","f1"));
+  check("RC4 mismatched outcome rejected",!allowsAward({...award,outcome:"win"},"league","f1"));
+  const season={status:"active",managerClubId:"a",currentRound:1,competition:{rounds:2},completedMatchIds:[],
+    clubs:[{id:"a",name:"A"},{id:"b",name:"B"}],fixtures:[{round:1,status:"active",matches:[{id:"f1",homeClubId:"b",awayClubId:"a",status:"scheduled"}]},
+    {round:2,status:"scheduled",matches:[{id:"f2",homeClubId:"a",awayClubId:"b",status:"scheduled"}]}]};
+  check("RC4 league pending does not advance or award points",awardLeagueRound(season,pending)===season&&awardLeagueTable(season).every(r=>r.points===0));
+  const completed=awardLeagueRound(season,award);
+  check("RC4 league administrative score respects away orientation",completed.fixtures[0].matches[0].result.homeGoals===3&&completed.fixtures[0].matches[0].result.awayGoals===0);
+  check("RC4 league metadata retains observed score and minutes",completed.fixtures[0].matches[0].result.administrative?.observedScore.for===2&&completed.fixtures[0].matches[0].result.administrative?.playedMinutes===70);
+  check("RC4 administrative league points awarded exactly once",awardLeagueTable(completed).find(r=>r.clubId==="b").points===3&&awardLeagueRound(completed,award)===completed);
+  const playoff={status:"active",seed:"p",currentRoundIndex:0,rounds:[{index:0,opponent:{id:"b"},legs:[{leg:1,homeAway:"home",status:"scheduled"},{leg:2,homeAway:"away",status:"scheduled"}]}]};
+  const pRecord={...pending,competition:"playoff",fixtureId:"p-kval-r1-k1"};
+  const pAward=createAward(pRecord,{...decision,competition:"playoff",fixtureId:pRecord.fixtureId});
+  check("RC4 playoff pending cannot complete leg",awardPlayoffLeg(playoff,pRecord)===playoff);
+  const pDone=awardPlayoffLeg(playoff,pAward);
+  check("RC4 playoff explicit award stored with decision",pDone.rounds[0].legs[0].score.against===3&&pDone.rounds[0].legs[0].administrative?.decisionId==="decision-1");
+  check("RC4 playoff cannot reuse first-leg decision",awardPlayoffLeg(pDone,pAward)===pDone);
+  const tournament={status:"active",stage:"final",managerTeamId:"a",managerNationality:"Norge",name:"Test",seed:"t",log:[],teams:[{id:"a",nationality:"Norge"},{id:"b",nationality:"Sverige"}],fixtures:[{id:"tf",stage:"final",homeId:"a",awayId:"b",status:"scheduled"}]};
+  const tRecord={...pending,competition:"tournament",fixtureId:"tf"};
+  const tDecision={...decision,competition:"tournament",fixtureId:"tf"};
+  const tAward=createAward(tRecord,tDecision);
+  check("RC4 tournament pending cannot finish final",awardTournament(tournament,tRecord)===tournament);
+  check("RC4 administrative knockout draw cannot invent penalties",awardTournament(tournament,createAward(tRecord,{...tDecision,officialScore:{for:1,against:1}}))===tournament);
+  const tDone=awardTournament(tournament,tAward);
+  check("RC4 tournament award determines winner and preserves metadata",tDone.fixtures[0].result.winnerId==="b"&&tDone.fixtures[0].result.administrative?.decisionId==="decision-1");
+  const mini={status:"active"};
+  check("RC4 mini season blocks pending record",awardMiniSeason(mini,pending)===mini);
+  check("RC4 mini season blocks unsupported administrative award",awardMiniSeason(mini,award)===mini);
 }
 process.exit(failures === 0 ? 0 : 1);

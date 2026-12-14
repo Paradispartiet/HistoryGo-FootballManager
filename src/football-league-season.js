@@ -1,3 +1,4 @@
+import { allowsCompetitionResult, administrativeResultMetadata } from "./football-match-adjudication.js";
 // Real League Season v3. Pure competition state layered over the existing
 // matchday result contract. It owns fixtures/table progression, not football
 // simulation, tactics, players or History Go unlocks.
@@ -170,13 +171,14 @@ export function completeLeagueRound(season, managerResult) {
   if (!season || season.status !== "active") return season;
   const fixture = getManagerFixture(season);
   if (!fixture || fixture.status === "completed" || season.completedMatchIds?.includes(fixture.id)) return season;
+  if(!allowsCompetitionResult(managerResult,"league",fixture.id))return season;
   const score = scoreFromResult(managerResult);
   const next = structuredClone(season);
   const round = getLeagueRound(next);
   round.matches.forEach((match) => {
     if (match.id === fixture.id) {
       const managerHome = match.homeClubId === next.managerClubId;
-      match.result = { homeGoals: managerHome ? score.goalsFor : score.goalsAgainst, awayGoals: managerHome ? score.goalsAgainst : score.goalsFor, simulated: false };
+      match.result = { homeGoals: managerHome ? score.goalsFor : score.goalsAgainst, awayGoals: managerHome ? score.goalsAgainst : score.goalsFor, simulated: false, ...administrativeResultMetadata(managerResult) };
     } else match.result = simulateFixture(next, match);
     match.status = "completed";
     next.completedMatchIds.push(match.id);

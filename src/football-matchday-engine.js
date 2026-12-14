@@ -3841,7 +3841,10 @@ export function createAbandonedMatchRecord(session) {
       !["for","against"].every(k=>Number.isInteger(session.score?.[k])&&session.score[k]>=0))return null;
   const timeline=asArray(session.timeline);
   const credits=asArray(session.goalCredits).filter(g=>Number.isFinite(g.minute)&&g.minute<=a.minute);
-  return {id:`abandoned-${session.id}`,status:"abandoned",playedMinutes:a.minute,
+  const opponent=session.opponent;
+  const fixtureId=typeof opponent?.matchId==="string"&&opponent.matchId?opponent.matchId:null;
+  const competition=fixtureId?(opponent.isPlayoff===true?"playoff":typeof opponent.stage==="string"?"tournament":opponent.isClubProfile===true?"league":null):null;
+  return {id:`abandoned-${session.id}`,status:"abandoned",playedMinutes:a.minute,fixtureId,competition,
     observedScore:{...session.score},officialScore:null,outcome:null,
     abandonment:{...a},timeline:timeline.map(p=>({...p})),
     expectedGoals:Object.fromEntries(["for","against"].map(k=>[k,round2(timeline.reduce((n,p)=>n+num(p.expectedGoals?.[k]),0))])),
