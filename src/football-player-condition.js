@@ -461,6 +461,30 @@ export function applyMatchToConditions(conditions, { played, goals, outcome, int
   return rollInjuries([...map.values()], { played, rng, liveExposure });
 }
 
+// Medical accounting of a stopped match is separate from competition points.
+// Apply actual minutes and confirmed injuries; no invented win/loss morale or
+// additional post-match injury draw. Caller must persist an idempotency key.
+export function applyAbandonedMatchToConditions(conditions,record,{intensity=1}={}){
+  const played=record?.playerStats?.appearances;
+  const minute=record?.playedMinutes;
+  if(record?.status!=="abandoned"||record.abandonment?.reason!=="below_minimum_players"||
+    !Number.isInteger(minute)||minute<=0||minute>=90||!Array.isArray(played)||played.length===0||
+    new Set(played.map(p=>p?.playerId)).size!==played.length||
+    played.some(p=>!p?.playerId||!Number.isInteger(p.minutes)||p.minutes<=0||p.minutes>minute)||
+    !Array.isArray(record.injuryWithdrawals))return conditions;
+  const map=toMap(applyMatchLoad(conditions,{played,intensity}));
+  for(const event of record.injuryWithdrawals){
+    const c=map.get(event?.playerId);
+    const appearance=played.find(p=>p.playerId===event?.playerId);
+    if(!c||!appearance||isInjured(c)||!Number.isInteger(event?.minute)||event.minute<=0||event.minute>minute||
+      !Number.isInteger(event.injury?.weeksOut)||event.injury.weeksOut<1||event.injury.weeksOut>6)continue;
+    c.injury={...event.injury};
+    c.returnWeeks=0;
+    recordInjury(c,"live-match",{minute:event.minute});
+  }
+  return [...map.values()];
+}
+
 // ---------------------------------------------------------------------------
 // Uka etter: hvile
 // ---------------------------------------------------------------------------
