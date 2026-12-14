@@ -30,5 +30,28 @@ export function allowsCompetitionResult(result,competition,fixtureId){
 export function administrativeResultMetadata(result){
   if(result?.status!=="adjudicated_abandonment")return {};
   return {administrative:{recordId:result.id,decisionId:result.decisionId,reason:result.reason,
+    competition:result.competition,fixtureId:result.fixtureId,officialScore:{...result.score},
     playedMinutes:result.playedMinutes,observedScore:{...result.observedScore}}};
+}
+
+// Validate fixture-bound administrative metadata without changing ordinary
+// saved results. Never infer an administrative result from a score alone.
+export function validSavedAdministrativeResults(entries,competition){
+  const decisions=new Set(),records=new Set();
+  for(const {metadata,fixtureId,score,completed,managerInvolved} of entries){
+    if(metadata===undefined)continue;
+    if(!metadata||!completed||!managerInvolved||
+      metadata.competition!==competition||metadata.fixtureId!==fixtureId||!validId(fixtureId)||
+      !validId(metadata.recordId)||!validId(metadata.decisionId)||!validId(metadata.reason)||
+      !validScore(metadata.observedScore)||!validScore(metadata.officialScore)||!validScore(score)||
+      metadata.officialScore.for!==score.for||metadata.officialScore.against!==score.against||
+      !Number.isInteger(metadata.playedMinutes)||metadata.playedMinutes<=0||metadata.playedMinutes>=90||
+      decisions.has(metadata.decisionId)||records.has(metadata.recordId))return false;
+    decisions.add(metadata.decisionId);records.add(metadata.recordId);
+  }
+  return true;
+}
+export function alreadyUsedAdministrativeDecision(result,metadata){
+  return result?.status==="adjudicated_abandonment"&&metadata.some(m=>
+    m&&(m.decisionId===result.decisionId||m.recordId===result.id));
 }
