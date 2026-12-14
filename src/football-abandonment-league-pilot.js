@@ -17,6 +17,12 @@ export function canUseLeagueAbandonmentPilot({mode,season,playoff,session}={}){
     session?.opponent?.isClubProfile===true&&!session.opponent.isPlayoff&&
     typeof session.opponent.matchId==="string"&&getManagerFixture(season)?.id===session.opponent.matchId;
 }
+// Contact and tackle activation follows the same bounded league pilot.
+// Only revealed manager pauses are covered; final playback is not a new draw.
+export function leagueInjuryPilotOptions(args){
+  const enabled=canUseLeagueAbandonmentPilot(args);
+  return {allowAbandonment:enabled,contactInjuries:enabled,tackleInjuries:enabled};
+}
 // Calculate a whole mode snapshot, including report and actual player stats.
 // No ordinary result pipeline is called; no administrative goals are credited.
 export function prepareLeagueAbandonmentSnapshot(snapshot,{intensity=1}={}){
