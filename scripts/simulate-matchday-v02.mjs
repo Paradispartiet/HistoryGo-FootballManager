@@ -1,3 +1,4 @@
+import { canUseLeagueAbandonmentPilot, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "../src/football-abandonment-league-pilot.js";
 import { settleAbandonedMatch } from "../src/football-abandoned-match-settlement.js";
 import { resolveAbandonmentByPolicy } from "../src/football-match-adjudication.js";
 import { applyAbandonedMatchToConditions } from "../src/football-player-condition.js";
@@ -1907,6 +1908,31 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   const tiedStop=abandonMatchForInjury(tied,event);
   check("3.2.2 RC3 exact log minute even with existing entry",tiedStop.minuteLog.at(-1).minute===minute&&validateAbandonedMatchSave(tiedStop));
   check("3.2.2 RC3 terminal injury cannot be changed",applyConfirmedMatchInjuryWithdrawal(automatic,event)===automatic);
+  const pilotSession={...automatic,opponent:{id:"opp",name:"Opponent",isClubProfile:true,matchId:"pilot-f1"}};
+  const pilotLeague={status:"active",managerClubId:"own",currentRound:1,competition:{rounds:2},completedMatchIds:[],
+    clubs:[{id:"own",name:"Own"},{id:"opp",name:"Opponent"}],
+    fixtures:[{round:1,matches:[{id:"pilot-f1",homeClubId:"own",awayClubId:"opp",status:"scheduled"}]},
+      {round:2,matches:[{id:"pilot-f2",homeClubId:"opp",awayClubId:"own",status:"scheduled"}]}]};
+  const pilotState={leagueSeason:pilotLeague,matchday:{session:pilotSession,lastMatch:null},
+    playerCondition:[],playerConditionMatchIds:[],playerSeasonStats:{rows:[],matchIds:[]},clubWeekState:{week:1}};
+  const args={mode:"league",season:pilotLeague,session:pilotSession};
+  check("RC7 scope allows current ordinary league fixture",canUseLeagueAbandonmentPilot(args));
+  check("RC7 scope blocks national and last league round",!canUseLeagueAbandonmentPilot({...args,mode:"national"})&&!canUseLeagueAbandonmentPilot({...args,season:{...pilotLeague,currentRound:2}}));
+  check("RC7 scope blocks active playoff",!canUseLeagueAbandonmentPilot({...args,playoff:{status:"active"}}));
+  const planned=prepareLeagueAbandonmentSnapshot(pilotState);
+  check("RC7 plan settles competition and ends active session",planned?.leagueSeason.currentRound===2&&planned.matchday.session===null);
+  check("RC7 plan records actual injury and one receipt",planned?.playerCondition.find(p=>p.playerId==="ab-0")?.injury&&planned.matchday.abandonmentReceipts.length===1);
+  check("RC7 report separates actual and awarded score",planned?.matchday.lastMatch.status==="adjudicated_abandonment"&&planned.matchday.lastMatch.playedMinutes===minute&&JSON.stringify(planned.matchday.lastMatch.observedScore)===JSON.stringify(pilotSession.score));
+  check("RC7 actual player stats credited once",planned?.playerSeasonStats.matchIds.length===1&&planned.playerSeasonStats.rows.every(p=>p.minutes===minute));
+  check("RC7 original pending snapshot unchanged",pilotState.matchday.session===pilotSession&&pilotState.leagueSeason.currentRound===1);
+  const envelope={activeMode:"league",sessions:{league:pilotState,national:{test:"preserved"}}};
+  const writes=[];
+  const persisted=persistLeagueAbandonmentSnapshot({setItem:(k,v)=>writes.push([k,v])},envelope,planned);
+  check("RC7 entire settlement stored in exactly one write",writes.length===1&&persisted?.sessions.league.matchday.session===null);
+  check("RC7 other mode remains unchanged",persisted?.sessions.national.test==="preserved");
+  check("RC7 failed save leaves old terminal state",persistLeagueAbandonmentSnapshot({setItem:()=>{throw Error("quota")}},envelope,planned)===null&&envelope.sessions.league.matchday.session===pilotSession);
+  check("RC7 completed snapshot cannot settle twice",prepareLeagueAbandonmentSnapshot(JSON.parse(writes[0][1]).sessions.league)===null);
+
   // 3.3: independent contact risk for rested players; existing injury lifecycle.
   const chance=contactInjuryChance(90);
   check("3.3 calibrated per-90 contact probability",Math.abs(chance-CONTACT_INJURY_RATE_PER_90)<1e-12);
