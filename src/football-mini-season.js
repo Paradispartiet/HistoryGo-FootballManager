@@ -1,3 +1,4 @@
+import { isAbandonmentResult } from "./football-match-adjudication.js";
 // src/football-mini-season.js
 //
 // Mini Season v1 / League Loop v1 — bygger oppå eksisterende Club Week og
@@ -565,6 +566,8 @@ export function isCurrentMiniSeasonMatchPlayed(state) {
 // Returnerer alltid en ny, normalisert state — input muteres aldri.
 // ----------------------------------------------------------------------------
 export function applyMiniSeasonMatchResult(state, matchdayResult, context = {}) {
+  // Mini-season has no verified fixture-bound administrative adapter yet.
+  if(isAbandonmentResult(matchdayResult))return state;
   const s = normalizeMiniSeasonState(state);
   if (!s || s.status !== "active") {
     return s;
