@@ -1,3 +1,6 @@
+import { settleAbandonedMatch } from "../src/football-abandoned-match-settlement.js";
+import { resolveAbandonmentByPolicy } from "../src/football-match-adjudication.js";
+import { applyAbandonedMatchToConditions } from "../src/football-player-condition.js";
 import { normalizeLeagueSeason as reloadAwardLeague, LEAGUE_SEASON_VERSION as awardLeagueVersion } from "../src/football-league-season.js";
 import { normalizeLeaguePlayoff as reloadAwardPlayoff, LEAGUE_PLAYOFF_VERSION as awardPlayoffVersion } from "../src/football-league-playoff.js";
 import { normalizeTournamentState as reloadAwardTournament, TOURNAMENT_VERSION as awardTournamentVersion } from "../src/football-tournament.js";
@@ -1986,6 +1989,47 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   tWrong.fixtures[0].result.administrative.playedMinutes=90;
   check("RC5 tournament invalid administrative minutes rejected",reloadAwardTournament(tWrong)===null);
   check("RC5 ordinary legacy competition save remains compatible",reloadAwardLeague({...season,version:awardLeagueVersion})!==null&&reloadAwardPlayoff({...playoff,version:awardPlayoffVersion})!==null&&reloadAwardTournament({...tournament,version:awardTournamentVersion})!==null);
+  // RC6: explicit policy selection and independent medical accounting.
+  const rule={version:1,id:"league-simulation-v1",basis:"simulation_rule",competition:"league",forfeitScore:{for:0,against:3},keepWorseObservedDefeat:true};
+  const responsibility={responsibleSide:"manager",decisionId:"decision-policy"};
+  check("RC6 no implicit competition policy",resolveAbandonmentByPolicy(pending,null,responsibility)===null);
+  check("RC6 responsibility must be explicit",resolveAbandonmentByPolicy(pending,rule,{decisionId:"d"})===null);
+  check("RC6 policy is scoped to competition",resolveAbandonmentByPolicy(pending,{...rule,competition:"playoff"},responsibility)===null);
+  check("RC6 explicit simulated award uses configured score",resolveAbandonmentByPolicy(pending,rule,responsibility)?.score.against===3);
+  check("RC6 configured worse observed defeat can be retained",resolveAbandonmentByPolicy({...pending,observedScore:{for:1,against:5}},rule,responsibility)?.score.against===5);
+  check("RC6 no automatic worse-result override without policy flag",resolveAbandonmentByPolicy({...pending,observedScore:{for:1,against:5}},{...rule,keepWorseObservedDefeat:false},responsibility)?.score.against===3);
+  check("RC6 invalid winning forfeit policy rejected",resolveAbandonmentByPolicy(pending,{...rule,forfeitScore:{for:3,against:0}},responsibility)===null);
+  const med={...pending,playerStats:{appearances:[{playerId:"medical-a",minutes:70},{playerId:"medical-b",minutes:25}],goals:[]},
+    injuryWithdrawals:[{playerId:"medical-a",minute:70,injury:{kind:"overload",weeksOut:3,reason:"Belastning"}}]};
+  const before=[{playerId:"medical-a",load:20,form:1},{playerId:"medical-b",load:20,form:1},{playerId:"medical-c",load:20,form:1}];
+  const after=applyAbandonedMatchToConditions(before,med);
+  const ma=after.find(p=>p.playerId==="medical-a"),mb=after.find(p=>p.playerId==="medical-b"),mc=after.find(p=>p.playerId==="medical-c");
+  check("RC6 medical ledger uses actual playing minutes",ma.minutesPlayed===70&&mb.minutesPlayed===25&&mc.minutesPlayed===0);
+  check("RC6 actual workload charged proportionally",ma.load>mb.load&&mb.load>mc.load);
+  check("RC6 confirmed injury retained independently of award",ma.injury?.weeksOut===3&&ma.injuryHistory?.at(-1)?.minute===70);
+  check("RC6 no invented win/loss form or fresh injury draw",ma.form===1&&mb.form===1&&!mb.injury);
+  check("RC6 medical input unmodified",before[0].load===20&&!before[0].injury);
+  check("RC6 administrative award cannot enter medical path",applyAbandonedMatchToConditions(before,award)===before);
+  check("RC6 fictitious ninety-minute appearance rejected",applyAbandonedMatchToConditions(before,{...med,playerStats:{appearances:[{playerId:"medical-a",minutes:90}]}})===before);
+  // RC6.2: one snapshot or no changes, including restart and rejected fixtures.
+  const snapshot={competition:"league",competitionState:season,conditions:before,receipts:[]};
+  const opts={...responsibility,intensity:1};
+  const settled=settleAbandonedMatch(snapshot,med,rule,opts);
+  check("RC6.2 complete settlement returns new snapshot",settled!==snapshot&&settled.receipts?.length===1);
+  check("RC6.2 medical injury and official score committed together",settled.conditions.find(p=>p.playerId==="medical-a")?.injury?.weeksOut===3&&settled.competitionState.fixtures[0].matches[0].result?.homeGoals===3);
+  check("RC6.2 original snapshot is unchanged",snapshot.receipts.length===0&&snapshot.competitionState.currentRound===1&&snapshot.conditions[0].load===20);
+  check("RC6.2 receipt retains observed score and actual minutes",settled.receipts[0]?.observedScore.for===2&&settled.receipts[0]?.playedMinutes===70&&settled.receipts[0]?.officialScore.against===3);
+  check("RC6.2 duplicate settlement returns same snapshot",settleAbandonedMatch(settled,med,rule,opts)===settled);
+  const resumed=JSON.parse(JSON.stringify(settled));
+  check("RC6.2 duplicate settlement after reload blocked",settleAbandonedMatch(resumed,med,rule,opts)===resumed);
+  check("RC6.2 wrong fixture makes no medical or league change",settleAbandonedMatch(snapshot,{...med,fixtureId:"f2"},rule,opts)===snapshot);
+  check("RC6.2 invalid medical minutes make no league change",settleAbandonedMatch(snapshot,{...med,playerStats:{appearances:[{playerId:"medical-a",minutes:90}]}},rule,opts)===snapshot);
+  check("RC6.2 no policy leaves snapshot unchanged",settleAbandonedMatch(snapshot,med,null,opts)===snapshot);
+  check("RC6.2 reusing decision ID for another match blocked",settleAbandonedMatch(resumed,{...med,id:"abandoned-other",fixtureId:"f2"},rule,opts)===resumed);
+  const nextSettlement=settleAbandonedMatch(resumed,{...med,id:"abandoned-other",fixtureId:"f2"},rule,{...opts,decisionId:"policy-second"});
+  check("RC6.2 distinct decision processes next match once",nextSettlement.receipts.length===2&&nextSettlement.competitionState.status==="completed"&&nextSettlement.conditions.find(p=>p.playerId==="medical-a").minutesPlayed===140);
+
+
 
 }
 process.exit(failures === 0 ? 0 : 1);
