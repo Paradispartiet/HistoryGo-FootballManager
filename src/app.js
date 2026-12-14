@@ -5491,6 +5491,7 @@ function getTournamentMatchdayOpponent() {
     // Utslagskamp er alltid en «må vinne»-ramme; gruppespill tåler et poeng.
     boardExpectation: next.knockout ? "win" : "avoid_loss",
     narrativeHook: next.narrativeHook,
+    matchId: next.matchId,
     tournamentStage: next.stage,
     tournamentStageLabel: next.stageLabel
   };
