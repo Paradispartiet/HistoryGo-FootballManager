@@ -1726,6 +1726,17 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
  check("duplikat spiller avvises",summarizeMatchMotivation(high,[...lineup.slice(0,10),lineup[0]],conditions,1,4).modifier===0);
  check("høyere spilletid kan forbedre arbeidsmotivasjonen",a.observed===11&&b.observed===11&&a.modifier<=b.modifier);
  check("motivasjonsfaktor begrenses til to styrkepoeng",Math.abs(a.modifier)<=2&&Math.abs(b.modifier)<=2);
+ const lowTrust=conditions.map(p=>({...p,workloadTrust:0}));
+ const neutralTrust=conditions.map(p=>({...p,workloadTrust:75}));
+ const highTrust=conditions.map(p=>({...p,workloadTrust:100}));
+ check("eldre lagring uten belastningstillit er nøytral",JSON.stringify(summarizeMatchMotivation(high,lineup,neutralTrust,1,4))===JSON.stringify(b));
+ check("samme fysiske tilstand men lav tillit gir svakere motivasjon",summarizeMatchMotivation(high,lineup,lowTrust,1,4).modifier < b.modifier);
+ check("høy tillit gir ikke dårligere motivasjon enn nøytral",summarizeMatchMotivation(high,lineup,highTrust,1,4).modifier>=b.modifier);
+ check("arbeidstillit uten kamphistorikk gir ingen bonus",summarizeMatchMotivation({},lineup,highTrust,1,4).modifier===0);
+ check("sterk tillit omgår ikke fysisk belastning",summarizeMatchMotivation(high,lineup,[{...highTrust[0],load:70},...highTrust.slice(1)],1,4).modifier<=0);
+ check("arbeidstillit er begrenset ved korrupte tall",JSON.stringify(summarizeMatchMotivation(high,lineup,lowTrust.map(p=>({...p,workloadTrust:-999})),1,4))===JSON.stringify(summarizeMatchMotivation(high,lineup,lowTrust,1,4)));
+ check("arbeidstillit erstatter ikke oppdatert sesonggrunnlag",summarizeMatchMotivation(high,lineup,lowTrust,2,4).modifier===0);
+ check("ingen fysisk tilstand eller historikk muteres",JSON.stringify(conditions)===JSON.stringify(lineup.map(p=>({...p,load:20,injury:null}))));
  check("høy belastning blokkerer positiv faktor",summarizeMatchMotivation(high,lineup,[{...conditions[0],load:70},...conditions.slice(1)],1,4).modifier<=0);
  check("skade blokkerer positiv faktor",summarizeMatchMotivation(high,lineup,[{...conditions[0],injury:{weeksOut:2}},...conditions.slice(1)],1,4).modifier<=0);
  check("manglende fysisk tilstand blokkerer positiv faktor",summarizeMatchMotivation(high,lineup,conditions.slice(1),1,4).modifier<=0);
