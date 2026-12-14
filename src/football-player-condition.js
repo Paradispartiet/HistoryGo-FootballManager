@@ -302,15 +302,31 @@ export function applyMatchForm(conditions, { played, goals = [], outcome = "draw
 // Bare spillere som nettopp spilte kan pådra seg en skade — ingen blir skadet
 // på benken.
 // Same baseline curve as v1; recently injured players need a gradual return.
+// The same risk calculation serves both the engine and the manager advisory.
+// All individual inputs come from the simulated career, never real-life
+// medical assumptions, identity, age, reputation or overall player ability.
+export function individualInjuryRisk(condition,minutes=90){
+  const load=clamp(num(condition?.load),0,100);
+  const streak=clamp(num(condition?.consecutiveFullMatches)/8,0,1);
+  const history=injuryHistorySummary(condition);
+  const historyFactor=injuryHistoryRiskFactor(condition);
+  const returning=num(condition?.returnWeeks)>0;
+  const eligible=!isInjured(condition)&&num(minutes)>0;
+  const over=Math.max(0,(load-INJURY_THRESHOLD)/(100-INJURY_THRESHOLD));
+  const base=eligible&&load>=INJURY_THRESHOLD?clamp(over*over*0.05+streak*0.01,0,0.025):0;
+  const adjusted=clamp(base*historyFactor,0,0.025);
+  const returnOver=Math.max(0,(load-RETURN_RISK_THRESHOLD)/(100-RETURN_RISK_THRESHOLD));
+  const relapseRisk=eligible&&returning?0.025*returnOver*clamp(num(minutes)/90,0,1):0;
+  return {eligible,load,fullMatchStreak:Math.max(0,Math.trunc(num(condition?.consecutiveFullMatches))),
+    simulatedInjuryCount:history.total,simulatedRelapseCount:history.relapses,historyFactor,
+    overloadRisk:base,historyExtra:Math.max(0,adjusted-base),relapseRisk,
+    total:adjusted+relapseRisk,returning,
+    reasons:[...(base>0?["Høy belastning"]:[]),...(base>0&&streak>0?["Flere fulle kamper på rad"]:[]),
+      ...(adjusted>base?["Tidligere skader i denne karrieren"]:[]),
+      ...(relapseRisk>0?["Belastning kort tid etter skade"]:[])]};
+}
 export function injuryChanceFor(condition, minutes = 90) {
-  if (isInjured(condition) || num(minutes) <= 0) return 0;
-  const load = clamp(num(condition?.load), 0, 100);
-  const over = Math.max(0, (load - INJURY_THRESHOLD) / (100 - INJURY_THRESHOLD));
-  const streak = clamp(num(condition?.consecutiveFullMatches) / 8, 0, 1);
-  const base = load >= INJURY_THRESHOLD ? clamp(over * over * 0.05 + streak * 0.01, 0, 0.025) : 0;
-  const returnOver = Math.max(0, (load - RETURN_RISK_THRESHOLD) / (100 - RETURN_RISK_THRESHOLD));
-  const extra = num(condition?.returnWeeks) > 0 ? 0.025 * returnOver * clamp(num(minutes) / 90, 0, 1) : 0;
-  return clamp(base * injuryHistoryRiskFactor(condition),0,0.025) + extra;
+  return individualInjuryRisk(condition,minutes).total;
 }
 
 // Read-only advisory: project load with the same match-load formula. Never
@@ -331,13 +347,15 @@ export function liveLoadAdvice(conditions, { lineup = [], minute, intensity = 1 
     }), entry.playerId);
     const current = estimate(elapsed);
     const finish = estimate(full);
-    const risk = injuryChanceFor(finish, full);
+    const riskProfile = individualInjuryRisk(finish, full);
+    const risk = riskProfile.total;
     const riskIfOff = injuryChanceFor(current, elapsed);
     if (risk <= 0 && finish.load <= TIRED_THRESHOLD && num(original.returnWeeks) <= 0) continue;
     result.push({
       playerId: entry.playerId, name: entry.name || original.name || entry.playerId,
       minutes: elapsed, loadNow: current.load, loadAtFullTime: finish.load,
       riskIfOff, riskIfStays: risk, recentlyInjured: num(original.returnWeeks) > 0,
+      riskReasons:riskProfile.reasons, simulatedInjuryCount:riskProfile.simulatedInjuryCount,
       recommendation: risk > riskIfOff && risk > 0 ? "Vurder å bytte nå" : "Følg belastningen"
     });
   }
