@@ -1806,5 +1806,22 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("3.2 filled reserve receives actual playing minutes",filledReport.playerStats.appearances.find(p=>p.playerId==="em-bench")?.minutes===90-pause.liveMinute);
   check("3.2 replacement recorded with injury",filledReport.injuryWithdrawals[0].replacementId==="em-bench");
   check("3.2 original injured keeper minutes unchanged",filledReport.playerStats.appearances.find(p=>p.playerId==="em-0")?.minutes===pause.liveMinute);
+  // 3.2.3: retain a vacancy across subsequent revealed pauses and reload.
+  const deferred=advanceMatchClock({...vacancy,phase:"event_2"});
+  const secondMinute=deferred.timeline.at(-1).range.to;
+  const secondPause=JSON.parse(JSON.stringify({...deferred,liveMinute:secondMinute}));
+  check("3.2.3 no replacement before later pause is revealed",applyEmergencyVacancySubstitution({...secondPause,liveMinute:secondMinute-1},{inPlayerId:"em-bench"}).lineupSnapshot.length===10);
+  check("3.2.3 no replacement outside a decision pause",applyEmergencyVacancySubstitution({...secondPause,phase:"resolved"},{inPlayerId:"em-bench"}).lineupSnapshot.length===10);
+  const deferredFilled=applyEmergencyVacancySubstitution(secondPause,{inPlayerId:"em-bench"});
+  check("3.2.3 later pause restores eleven after reload",secondMinute>pause.liveMinute&&deferredFilled.lineupSnapshot.length===11);
+  check("3.2.3 substitution uses actual later minute",deferredFilled.substitutions.at(-1)?.minute===secondMinute);
+  check("3.2.3 injury timestamp remains distinct from replacement",deferredFilled.injuryWithdrawals[0]?.minute===pause.liveMinute&&deferredFilled.injuryWithdrawals[0]?.replacementMinute===secondMinute);
+  check("3.2.3 later replacement does not rewrite played periods",JSON.stringify(deferredFilled.timeline)===JSON.stringify(secondPause.timeline)&&JSON.stringify(deferredFilled.score)===JSON.stringify(secondPause.score));
+  check("3.2.3 later replacement consumes one substitution",deferredFilled.substitutions.length===1);
+  check("3.2.3 later replacement removes only missing-player penalty",deferredFilled.strengthSnapshot.modifiers.missing===0&&deferredFilled.lineupSnapshot.some(p=>p.playerId==="em-2"&&p.emergencyKeeper));
+  check("3.2.3 later replacement cannot repeat",applyEmergencyVacancySubstitution(deferredFilled,{inPlayerId:"em-bench"})===deferredFilled);
+  const deferredReport=finalizeMatchdaySession(deferredFilled);
+  check("3.2.3 substitute minutes start at later pause",deferredReport.playerStats.appearances.find(p=>p.playerId==="em-bench")?.minutes===90-secondMinute);
+  check("3.2.3 original keeper minutes unaffected by delayed replacement",deferredReport.playerStats.appearances.find(p=>p.playerId==="em-0")?.minutes===pause.liveMinute);
 }
 process.exit(failures === 0 ? 0 : 1);
