@@ -80,13 +80,34 @@ export function recentDirectPokeReceipt(actions,carrier,seconds,contestSeconds){
    const p=a.contestPoke,age=seconds-a.after?.seconds;
    if(a.result!=="controlled_recovery"||a.after?.playerId!==carrier||
      !["for","against"].includes(a.after?.control)||!finite(age)||age<0||age>2||
-     !p||p.actorId!==carrier||!p.rivalId||p.directionChoice||p.repeatEscape||p.dualPressure||
+     !p||p.actorId!==carrier||!p.rivalId||p.directionChoice||p.dualPressure||
      !recent.slice(i+1).every(q=>["carry","defensive_duel"].includes(q.kind))||
      !Array.isArray(a.candidates))return null;
    const own=a.candidates.find(q=>q.id===carrier&&q.side===a.after.control)?.time;
    const opp=Math.min(...a.candidates.filter(q=>q.side!==a.after.control&&finite(q.time)).map(q=>q.time));
    const lead=opp-own;
    if(!finite(lead)||lead<=contestSeconds||lead>2*contestSeconds)return null;
+   // V60: a qualified straight adaptive touch can continue an already
+   // verified direct-rechallenge episode. Do not widen eligibility to
+   // arbitrary earlier repeat escapes or cross a change of possession.
+   if(p.repeatEscape){
+     let prior=null;
+     for(let j=actions.length-1;j>=0;j--){
+       const prev=actions[j],elapsed=seconds-prev.after?.seconds;
+       if(!finite(elapsed)||elapsed<0||elapsed>8)break;
+       if(["for","against"].includes(prev.after.control)&&
+         (prev.after.control!==a.after.control||prev.after.playerId!==carrier))break;
+       const proof=prev.contestResolution,ctx=proof?.directRechallenge;
+       if(proof?.basis==="nominal_exclusive_poke_receipt"&&ctx?.carrierId===carrier&&
+         ctx.rivalId===p.rivalId&&proof.winnerId===carrier&&proof.winnerSide===a.after.control&&
+         proof.endSeconds===prev.after.seconds&&Array.isArray(proof.clearance)&&
+         proof.clearance.length>0&&proof.clearance.every(q=>finite(q.margin)&&q.margin>1e-8)){
+         prior=prev;break;
+       }
+     }
+     if(!prior)return null;
+     return {carrierId:carrier,rivalId:p.rivalId,priorLead:lead,episodeReceiptSeconds:prior.after.seconds};
+   }
    return {carrierId:carrier,rivalId:p.rivalId,priorLead:lead};
  }
  return null;
