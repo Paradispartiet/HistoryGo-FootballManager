@@ -40,6 +40,30 @@ export function chooseLocalCarry(space,config,xi,state,end,pass){
    startSeconds:start,releaseSeconds:release,arrivalSeconds:best.arrival,origin,target:best.target,
    progress:best.progress,observedClearance:best.clearance};
 }
+
+// V62: a controlled player can keep the ball for the final subsecond
+// when no complete pass or carry is feasible before the period boundary.
+// The same continuous opponent-contact solver must witness the entire
+// interval, not just the start/end points. Never pad unknown time.
+export function chooseClosingProtection(space,config,xi,state,end){
+ if(config?.fullMatchPolicy!=="audited_half_prefix_v1"||
+   config.carryPolicy!=="controlled_ground_carry_v1"||end!==2700||
+   !["for","against"].includes(state?.control)||!finite(state.seconds))return null;
+ const remaining=end-state.seconds;
+ if(remaining<=1e-6||remaining>1||!Array.isArray(config.players))return null;
+ const p=config.players.find(p=>p.id===state.playerId&&p.side===state.control);
+ if(!p||p.isKeeper||state.control==="for"&&!xi.some(q=>q.playerId===p.id&&q.matchFitKnown===true&&finite(q.matchScore)))return null;
+ const origin=space.pos(p.id,state.seconds);
+ if(!finite(origin?.x)||!finite(origin?.y)||origin.x<0||origin.x>config.width||
+   origin.y<0||origin.y>config.length||!finite(config.contactRadius)||config.contactRadius<=0||
+   config.players.some(q=>[state.seconds,end].some(t=>{
+     const at=space.pos(q.id,t);return !finite(at?.x)||!finite(at?.y);
+   }))||space.traceBall(state.control,origin,origin,state.seconds,end))return null;
+ return {basis:"simulated_verified_closing_protection",carrierId:p.id,side:p.side,
+   startSeconds:state.seconds,releaseSeconds:state.seconds+Math.min(.25,remaining/2),
+   arrivalSeconds:end,origin,target:{...origin},progress:0,observedClearance:0};
+}
+
 export function executeLocalCarry(space,config,cue){
  if(!cue)return null;
  // The carrier waits until committing, then follows a continuous bounded

@@ -8,7 +8,7 @@ import {continuityLimits,continuityKey,continuousShotRoll,sealCheckpoint,readChe
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
 import {validTransitionPolicy,chooseLossResponse} from "./football-matchday-local-transition.js";
 import {validLocalDuel,resolveLocalDefensiveDuel} from "./football-matchday-local-duel.js";
-import {chooseLocalCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
+import {chooseLocalCarry,chooseClosingProtection,executeLocalCarry} from "./football-matchday-local-carry.js";
 import {allocateLocalOrganization} from "./football-matchday-local-organization.js";
 import {chooseLocalShot,resolveLocalShot} from "./football-matchday-local-shot.js";
 // Local, explicitly simulated movement in metres and seconds. One shared
@@ -404,6 +404,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
           origin,target:origin,progress:0,observedClearance:0};
       }
     }
+    if(!quick&&!a&&!carry)carry=chooseClosingProtection(space,config,xi,state,end);
     if(carry){
       const before={...state},move=executeLocalCarry(space,config,carry);
       const duel=move.contact&&validLocalDuel(config)?resolveLocalDefensiveDuel(space,config,move,before,end):null;
