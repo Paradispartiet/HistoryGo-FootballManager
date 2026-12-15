@@ -2123,7 +2123,24 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(angled48.contestPoke.directionChoice.radialSeparationSpeed>angled48.contestPoke.directionChoice.rivalSpeedCap);
       assert.ok(angled48.contestPoke.clearance.every(p=>p.margin>0));
       assert.ok(audit37.coveredSeconds>1712.2978104522235);
-      console.log("V48 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      console.log("V48+ audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      const receipt49=audit37.result.actions.find(a=>a.contestResolution?.basis==="nominal_exclusive_poke_receipt");
+      assert.ok(receipt49);
+      assert.equal(receipt49.result,"controlled_after_contest");
+      assert.equal(receipt49.after.playerId,receipt49.contestResolution.winnerId);
+      assert.ok(receipt49.contestPoke.directionChoice);
+      assert.ok(receipt49.contestResolution.receiverDistance<=fullCfg36.receiveRadius+1e-8);
+      assert.ok(receipt49.contestResolution.clearance.every(p=>p.margin>0));
+      assert.equal(receipt49.contestResolution.randomDraws,0);
+      const {resolveExclusivePokeReceipt:receive49}=await import("../src/football-matchday-local-contest.js");
+      const coords49=[["bh5",27.660422985495853,31.607699094610737,0.8798526516056118],["bh4",40.47846051668248,27.191807111611624,1],["bh0",27.977499691053914,7.783369971131157,1],["d1",27.99198328397721,97.21608392142929,1],["d2",56.00814890108872,84.09737149601482,1],["d3",24.052362099500822,83.24080204410069,1],["bh1",52.95343054155554,26.927383172118752,1],["bh2",11.1039556162508,27.073091990319543,1],["bh3",35.400763347718105,32.795737914071694,0.9849993050149964],["bh6",18.496357180956874,30.272269109481563,1],["bh7",2.2831640873308676,31.192603844959947,1],["bh8",27.69294482655652,30.196196804419763,0.9988101341741139],["bh9",54.805175334848805,53.855731644163214,0.9944048765996981],["bh10",48.849361757630845,26.98442901234774,1],["d4",0.9698229471612764,87.7360383568479,1],["d5",27.990876342070198,89.2161071434469,1],["d6",33.059981282353824,80.16340521678497,1],["d7",27.59420071021032,30.53296993545734,0.9851402656017023],["d8",66.5853047353268,79.82636514992483,1],["d9",24.67012012785771,76.84540784958602,1],["d10",30.607708621771003,83.81206427341344,1],["d11",66.65953412964255,84.27971084292061,1]];
+      const cfg49={...fullCfg36,players:coords49.map(([id,x,y,readiness])=>({...fullCfg36.players.find(p=>p.id===id),x,y,capacity:{...fullCfg36.players.find(p=>p.id===id).capacity,readiness}}))};
+      const ball49={x:27.049079365032537,y:31.048084213099912};
+      const race49={result:"contested_recovery",contestId:"bh5",terminal:{control:"loose",playerId:null,seconds:1713.30665969617},ballPosition:ball49,space:{pos:id=>cfg49.players.find(p=>p.id===id)}};
+      assert.equal(receive49(cfg49,fullXi36,race49,2700).terminal.playerId,"d7");
+      for(const d of [.75,.76])assert.equal(receive49(cfg49,fullXi36,{...race49,space:{pos:id=>id==="bh5"?{x:ball49.x+d,y:ball49.y}:race49.space.pos(id)}},2700),null);
+      assert.ok(audit37.coveredSeconds>1713.32665969617);
+      console.log("V49 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.

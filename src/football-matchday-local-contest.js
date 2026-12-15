@@ -137,3 +137,38 @@ export function resolveContestPoke(c,xi,race,end){
  options.sort((a,b)=>progress(b)-progress(a)||margin(b)-margin(a)||a.evidence.target.x-b.evidence.target.x);
  return options[0]??null;
 }
+
+ // V49: after an independently witnessed poke, inspect the attained
+ // stationary-ball positions rather than awarding the predicted winner.
+ // A unique actor already inside the standard reception radius may
+ // settle for 20 ms only if all other actors lack even speed-cap access
+ // to that radius throughout the interval. This is the existing
+ // controlled-foot proxy, not a measured first-touch technique.
+export function resolveExclusivePokeReceipt(c,xi,race,end){
+ if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
+   race?.result!=="contested_recovery"||!race.contestId||race.terminal?.control!=="loose"||!race.space)return null;
+ const ball=race.ballPosition,start=race.terminal.seconds,settle=.02;
+ if(!finite(start)||!finite(end)||!finite(ball?.x)||!finite(ball?.y)||
+   ball.x<=.11||ball.x>=c.width-.11||ball.y<=.11||ball.y>=c.length-.11||start+settle>=end)return null;
+ const rows=c.players.map(p=>{
+  const from=race.space.pos(p.id,start),cap=localCapacity(c,p.id);
+  return from&&cap&&finite(from.x)&&finite(from.y)?{id:p.id,side:p.side,from:{x:from.x,y:from.y},cap,d:dist(from,ball)}:null;
+ });
+ if(rows.some(p=>!p))return null;
+ const reached=rows.filter(p=>p.d<=c.receiveRadius+1e-8);
+ if(reached.length!==1)return null;
+ const winner=reached[0];
+ if(winner.side==="for"&&!xi.some(x=>x.playerId===winner.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
+ const clearance=rows.filter(p=>p!==winner).map(p=>({id:p.id,distance:p.d,speedCap:p.cap.speed,
+  margin:p.d-p.cap.speed*settle-c.receiveRadius}));
+ if(clearance.some(p=>p.margin<=1e-8))return null;
+ // Hold the attained positions during this nominal reception interval.
+ // The existing receipt radius is the controlled-foot abstraction.
+ const positions=rows.map(p=>({id:p.id,...p.from}));
+ const seconds=start+settle;
+ return {terminal:{control:winner.side,playerId:winner.id,seconds},
+  space:{pos:id=>positions.find(p=>p.id===id)??null},
+  evidence:{basis:"nominal_exclusive_poke_receipt",startSeconds:start,endSeconds:seconds,
+   winnerId:winner.id,winnerSide:winner.side,ballPosition:{...ball},settleSeconds:settle,
+   receiveRadius:c.receiveRadius,receiverDistance:winner.d,clearance,positions,randomDraws:0}};
+}

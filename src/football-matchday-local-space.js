@@ -2,7 +2,7 @@ import {validFatiguePolicy,initialFatigue,fatigueStep,fatigueMeters,fatigueSnaps
 import {validPenaltyPolicy,prepareLocalPenalty} from "./football-matchday-local-penalty.js";
 import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-foul.js";
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
-import {validContestContinuation,resolveContestedAccess,resolveContestPoke} from "./football-matchday-local-contest.js";
+import {validContestContinuation,resolveContestedAccess,resolveContestPoke,resolveExclusivePokeReceipt} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
 import {continuityLimits,continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
@@ -612,5 +612,9 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   if(poke.boundary)return {result:"out_of_play",terminal:poke.terminal,space:poke.space,ballPosition:poke.ballPosition,candidates:[],boundary:poke.boundary,contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
   const next=resolveLooseBallRace(config,xi,poke.space,poke.terminal,poke.ballPosition,{x:0,y:0},end,{disableContestPoke:true});
   if(!next)return race;
-  return {...next,contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
+  // Restrict the additional receipt rule to the angled escape that
+  // has already been independently witnessed and reached its endpoint.
+  const receipt=poke.evidence.directionChoice?resolveExclusivePokeReceipt(config,xi,next,end):null;
+  return {...next,...(receipt?{result:"controlled_after_contest",terminal:receipt.terminal,space:receipt.space,contestResolution:receipt.evidence}:{}),
+    contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
 }
