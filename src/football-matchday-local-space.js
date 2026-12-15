@@ -255,6 +255,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   if(context.checkpoint&&!saved)return null;
   const baseConfig=config;
   let fatigue=saved?.fatigue??initialFatigue(config);
+  // V64: never silently turn off workload when a half-time seed is invalid.
+  if(config.fatiguePolicy!==undefined&&!fatigue)return null;
   if(fatigue)config=applyFatigue(baseConfig,fatigue);
   let state=saved?.state??{...initial};
   const previousSnapshot=saved?{pos:id=>{const p=saved.positions.find(p=>p.id===id);return p?{x:p.x,y:p.y}:null;}}:null;

@@ -16,6 +16,7 @@ export function continuityKey(config,xi,initial,end,context){
    config.organizationPolicy!=="complementary_targets_v1"||
    config.shotLedgerPolicy!=="ordered_local_shots_v1"||
    !finite(initial?.seconds)||!finite(end)||end<=initial.seconds||end>5400||
+   (config.halftimeCarryover!==undefined&&(initial.seconds!==2700||end!==5400||context.period!==1))||
    typeof context.continuitySeed!=="string"||!context.continuitySeed||context.continuitySeed.length>256)return null;
  return JSON.stringify([config,xi,initial,end,context.continuitySeed,context.planId??null,context.eventId??null,context.period??null]);
 }

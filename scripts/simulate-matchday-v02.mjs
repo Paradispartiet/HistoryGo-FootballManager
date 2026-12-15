@@ -2449,6 +2449,32 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.ok(p.meters>=prior.meters);
         assert.ok(Math.abs(p.knownSeconds+p.unknownSeconds-match63.coveredSeconds)<1e-7);
       }
+      // V64: global journal preserves every action and local shot ID
+      // while separating periods and the explicit zero-clock interval.
+      const {buildMatchJournal:journal64}=await import("../src/football-matchday-full-match-audit.js");
+      const journal=match63.journal;
+      assert.ok(journal);
+      assert.equal(journal.events.length,match63.first.result.actions.length+match63.second.result.actions.length+1);
+      assert.equal(new Set(journal.events.map(e=>e.id)).size,journal.events.length);
+      assert.equal(new Set(journal.shots.map(e=>e.id)).size,match63.shotCount);
+      assert.deepEqual(journal.score,match63.score);
+      assert.equal(journal.coveredSeconds,match63.coveredSeconds);
+      assert.ok(journal.events.every((e,i)=>e.ordinal===i+1&&(!i||e.seconds>=journal.events[i-1].seconds)));
+      const pause64=journal.events.findIndex(e=>e.kind==="halftime");
+      assert.equal(pause64,match63.first.result.actions.length);
+      assert.equal(journal.events[pause64].seconds,2700);
+      assert.deepEqual(journal.events[pause64].score,match63.first.score);
+      assert.equal(journal.events[pause64+1].half,2);
+      assert.deepEqual(journal64(fullCfg36,match63.first,match63.second,match63.halftime),journal);
+      assert.equal(journal64(fullCfg36,match63.first,match63.second,{...match63.halftime,clockAdvanceSeconds:900}),null);
+      const wrongShot64=JSON.parse(JSON.stringify(match63.first));
+      wrongShot64.result.shots[0].localShotOrdinal=999;
+      assert.equal(journal64(fullCfg36,wrongShot64,match63.second,match63.halftime),null);
+      assert.equal(journal64(fullCfg36,match63.first,match63.second,{...match63.halftime,secondInitial:{...match63.halftime.secondInitial,playerId:"bad"}}),null);
+      const invalidCarry64={...ready63.secondConfig,halftimeCarryover:{...ready63.secondConfig.halftimeCarryover,players:[]}};
+      assert.equal(resolveReactiveExchange(invalidCarry64,fullXi36,ready63.secondInitial,5400,{...direct37,period:1}),null);
+      assert.equal(resolveReactiveExchange(ready63.secondConfig,fullXi36,ready63.secondInitial,5400,{...direct37,period:0}),null);
+      console.log("V64 journal:",journal.events.length,"events,",journal.shots.length,"globally identified shots");
       console.log("V63 audited two-half prefix:",match63.coveredSeconds,"seconds,",match63.first.result.actions.length+match63.second.result.actions.length,"actions,",match63.blocker,JSON.stringify({score:match63.score,xg:match63.xg,shotCount:match63.shotCount,secondTerminal:match63.second.result.terminal,positions:match63.second.result.terminalPositions,fatigue:match63.fatigue.players,actions:match63.second.result.actions.slice(-4)}));
 
       console.log("V52 terminal diagnostic:",JSON.stringify({terminal:audit37.result.terminal,positions:audit37.result.terminalPositions,

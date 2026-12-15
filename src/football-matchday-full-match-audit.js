@@ -112,11 +112,72 @@ export function auditSecondHalf(config,xi,initial,firstResult,context={}){
  if(!second)return null;
  const coveredSeconds=result.terminal.seconds,complete=coveredSeconds===5400;
  const add=(a,b)=>({for:a.for+b.for,against:a.against+b.against});
+ const journal=buildMatchJournal(config,first,second,halftime);
+ if(!journal)return null;
  return {basis:"audited_two_half_prefix_not_authoritative_match",targetSeconds:5400,
   coveredSeconds,unmodeledSeconds:5400-coveredSeconds,firstHalfComplete:true,secondHalfComplete:complete,
   fullMatchComplete:complete,blocker:complete?null:result.stop,
   score:add(first.score,second.score),xg:add(first.xg,second.xg),
   shotCount:first.shotCount+second.shotCount,
   halftime,first,second:{...second,coveredSeconds:coveredSeconds-2700},
-  fatigue:result.fatigue};
+  fatigue:result.fatigue,journal};
+}
+
+// V64: one chronological match journal, retaining the original local
+// actions and local shot ordinals. Global references never overwrite
+// the source evidence. The interval is a zero-clock administrative event.
+export function buildMatchJournal(config,first,second,halftime){
+ if(!first?.firstHalfComplete||first.coveredSeconds!==2700||
+  halftime?.seconds!==2700||halftime.clockAdvanceSeconds!==0||
+  halftime.physicalPitchRotationDegrees!==180||
+  !Array.isArray(first.result?.actions)||!Array.isArray(second?.result?.actions)||
+  !Array.isArray(first.result.shots)||!Array.isArray(second.result.shots)||
+  !["for","against"].includes(halftime.secondInitial?.control)||
+  halftime.secondInitial.seconds!==2700||
+  JSON.stringify(halftime.firstTerminal)!==JSON.stringify(first.result.terminal))return null;
+ const events=[],shots=[],score={for:0,against:0},xg={for:0,against:0};
+ let lastSeconds=0;
+ const same=(a,b)=>a?.seconds===b?.seconds&&a?.control===b?.control&&a?.playerId===b?.playerId;
+ for(const [i,period] of [first,second].entries()){
+  const half=i+1,source=period.result;
+  if(i===1){
+   events.push({id:"halftime",ordinal:events.length+1,kind:"halftime",half:0,seconds:2700,
+    before:{...halftime.firstTerminal},after:{...halftime.secondInitial},score:{...score}});
+  }
+  let prior=i===0?source.actions[0]?.before:halftime.secondInitial,localShot=0;
+  if(prior?.seconds!==i*2700)return null;
+  for(const [j,a] of source.actions.entries()){
+   if(!same(a.before,prior)||!finite(a.after?.seconds)||a.after.seconds<lastSeconds||a.after.seconds>half*2700)return null;
+   const id="h"+half+":action:"+(j+1),entry={id,ordinal:events.length+1,half,kind:a.kind,
+     startSeconds:a.before.seconds,seconds:a.after.seconds,actionIndex:j};
+   if(a.kind==="finish"){
+    localShot++;
+    const f=source.shots[localShot-1],q=f?.evidence?.duelShot;
+    if(f?.localShotOrdinal!==localShot||a.localShotOrdinal!==localShot||
+      f.resolvedSeconds!==a.after.seconds||!["for","against"].includes(q?.side)||
+      !finite(q.quality)||q.quality<0||q.quality>1||q.scored!==(q.outcome==="goal")||
+      q.side!==a.before.control||q.outcome!==a.result)return null;
+    const shotId="h"+half+":shot:"+localShot;
+    xg[q.side]+=q.quality;
+    if(q.scored)score[q.side]++;
+    shots.push({id:shotId,ordinal:shots.length+1,half,localShotOrdinal:localShot,
+      eventId:id,seconds:a.after.seconds,side:q.side,outcome:q.outcome,xg:q.quality,score:{...score}});
+    entry.shotId=shotId;
+   }
+   if(a.sourceShotOrdinal!==undefined){
+    const f=shots.find(s=>s.half===half&&s.localShotOrdinal===a.sourceShotOrdinal);
+    if(!f||source.actions[j-1]?.localShotOrdinal!==a.sourceShotOrdinal||
+      (a.kind==="restart"?f.outcome!=="goal":a.kind==="goal_kick"?f.outcome!=="missed":true))return null;
+    entry.sourceShotId=f.id;
+   }
+   events.push(entry);
+   prior=a.after;lastSeconds=a.after.seconds;
+  }
+  if(!same(prior,source.terminal)||localShot!==source.shots.length)return null;
+  if(i===0&&(lastSeconds!==2700||score.for!==first.score.for||score.against!==first.score.against))return null;
+ }
+ if(score.for!==first.score.for+second.score.for||score.against!==first.score.against+second.score.against||
+   Math.abs(xg.for-first.xg.for-second.xg.for)>1e-8||Math.abs(xg.against-first.xg.against-second.xg.against)>1e-8)return null;
+ return {basis:"ordered_two_half_match_journal",events,shots,score,xg,coveredSeconds:lastSeconds,
+   physicalPitch:{width:config.width,length:config.length,firstHalfRotation:0,secondHalfRotation:180}};
 }
