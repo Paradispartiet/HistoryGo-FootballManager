@@ -2413,6 +2413,44 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.equal(audit37.fullMatchComplete,false);
       assert.equal(audit37.blocker,"halftime_restart_not_modeled");
       console.log("V62 audited first half:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"closing protections:",actual62.length);
+      // V63: prepare an explicit opposite-side kickoff from the audited
+      // first half; retain the load ledger and the two shot namespaces.
+      const {prepareSecondHalf:prepare63,auditSecondHalf:audit63}=await import("../src/football-matchday-full-match-audit.js");
+      const {initialFatigue:initial63}=await import("../src/football-matchday-local-fatigue.js");
+      const ready63=prepare63(fullCfg36,fullXi36,fullInit36,audit37.result);
+      assert.ok(ready63);
+      assert.deepEqual(ready63.secondInitial,{control:"against",playerId:fullCfg36.kickoff.against.kickerId,seconds:2700});
+      assert.equal(ready63.halftime.assignments.length,22);
+      assert.equal(ready63.halftime.clockAdvanceSeconds,0);
+      assert.equal(ready63.halftime.physicalPitchRotationDegrees,180);
+      assert.deepEqual(initial63(ready63.secondConfig),audit37.result.fatigue);
+      assert.deepEqual(prepare63(fullCfg36,fullXi36,fullInit36,JSON.parse(JSON.stringify(audit37.result))),ready63);
+      assert.equal(prepare63(fullCfg36,fullXi36,fullInit36,{...audit37.result,stop:"no_known_pass_window"}),null);
+      assert.equal(prepare63(fullCfg36,fullXi36,fullInit36,{...audit37.result,terminal:{...audit37.result.terminal,seconds:2699}}),null);
+      const tampered63=JSON.parse(JSON.stringify(audit37.result));
+      tampered63.fatigue.players[0].meters+=1;
+      assert.equal(prepare63(fullCfg36,fullXi36,fullInit36,tampered63),null);
+      assert.equal(auditFirstHalf(ready63.secondConfig,fullXi36,fullInit36,direct37),null);
+      const match63=audit63(fullCfg36,fullXi36,fullInit36,audit37.result,direct37);
+      assert.ok(match63);
+      assert.equal(match63.first.coveredSeconds,2700);
+      assert.ok(match63.coveredSeconds>2700&&match63.coveredSeconds<=5400);
+      assert.equal(match63.coveredSeconds+match63.unmodeledSeconds,5400);
+      assert.equal(match63.fullMatchComplete,match63.coveredSeconds===5400);
+      assert.deepEqual(match63.second.result.actions[0].before,ready63.secondInitial);
+      assert.equal(match63.shotCount,match63.first.shotCount+match63.second.shotCount);
+      for(const side of ["for","against"]){
+        assert.equal(match63.score[side],match63.first.score[side]+match63.second.score[side]);
+        assert.equal(match63.xg[side],match63.first.xg[side]+match63.second.xg[side]);
+      }
+      for(let i=0;i<22;i++){
+        const p=match63.fatigue.players[i],prior=audit37.result.fatigue.players[i];
+        assert.equal(p.id,prior.id);
+        assert.ok(p.meters>=prior.meters);
+        assert.ok(Math.abs(p.knownSeconds+p.unknownSeconds-match63.coveredSeconds)<1e-7);
+      }
+      console.log("V63 audited two-half prefix:",match63.coveredSeconds,"seconds,",match63.first.result.actions.length+match63.second.result.actions.length,"actions,",match63.blocker,JSON.stringify({score:match63.score,xg:match63.xg,shotCount:match63.shotCount,secondTerminal:match63.second.result.terminal,positions:match63.second.result.terminalPositions,fatigue:match63.fatigue.players,actions:match63.second.result.actions.slice(-4)}));
+
       console.log("V52 terminal diagnostic:",JSON.stringify({terminal:audit37.result.terminal,positions:audit37.result.terminalPositions,
         fatigue:audit37.result.fatigue?.players,actions:audit37.result.actions.slice(-4).map(a=>({kind:a.kind,before:a.before,after:a.after,
         result:a.result,ballPosition:a.ballPosition,candidates:a.candidates,contestPoke:a.contestPoke,contestResolution:a.contestResolution,geometry:a.geometry}))}));
