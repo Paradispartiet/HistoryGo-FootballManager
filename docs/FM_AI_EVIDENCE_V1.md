@@ -13,3 +13,7 @@ Run `npm run sim:manager-evidence`. Next increment: integrate live game snapshot
 ## 8.1 office integration
 
 The active league office now supplies the current roster, conditions, inbox, club-week date and tactical fit. Advice is an expandable, read-only briefing. Missing physical records are counted separately. No advice is rendered outside the active league season. The existing office simulation adds 12 checks for the briefing model. Browser verification of the new panel is still required.
+
+## 8.2 interactive questions
+
+The active inbox now hosts the expandable briefing instead of the hidden legacy office. Topic and player selectors filter the same evidence snapshot without side effects. Tactics remains a team question. Missing evidence and unsupported queries are explicit. 12 additional model checks and a browser scenario are included. No free-text model inference yet.

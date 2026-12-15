@@ -441,3 +441,21 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   await expect(previous).not.toContainText("Arkivert prøvemelding");
   await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-a"] .manager-club-mail-prior')).toHaveCount(0);
 });
+
+ test("AHA FM-rådgivning er tilgjengelig i aktiv Innboks og kan filtreres", async ({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost details");
+  await expect(brief).toBeVisible();
+  await brief.locator("summary").click();
+  const topic=brief.getByLabel("Spør AHA FM om");
+  const player=brief.getByLabel("Velg spiller");
+  await expect(topic).toBeVisible();
+  await topic.selectOption("tactics");
+  await expect(player).toBeDisabled();
+  await expect(brief.locator('[aria-live="polite"]')).not.toBeEmpty();
+  await topic.selectOption("physical");
+  await expect(player).toBeEnabled();
+  await expectNoHorizontalOverflow(page);
+  await page.setViewportSize({width:390,height:844});
+  await expectNoHorizontalOverflow(page);
+});

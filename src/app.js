@@ -29,7 +29,7 @@ import { getTrainingWorkspaceTarget, syncTrainingWorkspace } from "./ui/training
 import { compactPlayerName, describeTacticalFit } from "./ui/manager-lineup-presentation.js";
 import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState, createMatchdaySceneModel, renderManagerMatchdayCommand, syncMatchdaySceneScoreboard } from "./ui/manager-matchday-presentation.js";
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
-import { createOfficeSceneModel, renderOfficeCommand } from "./ui/manager-office-presentation.js";
+import { createOfficeSceneModel, renderOfficeCommand, renderManagerEvidenceBrief } from "./ui/manager-office-presentation.js";
 import { buildManagerEvidence } from "./football-manager-evidence.js";
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
 import { createManagerTrainingSceneModel, renderManagerTrainingCommand } from "./ui/manager-training-presentation.js";
@@ -6277,6 +6277,8 @@ function appendManagerChoiceRegister(parent) {
 }
 function renderOfficeScene(teamFit) {
   const container = elements.officeCommand;
+  const assistantHost = document.getElementById("managerEvidenceHost");
+  if (assistantHost) { assistantHost.replaceChildren(); assistantHost.hidden = true; }
   if (!container) return;
   if (!isLeagueModeActive() || !isLeagueSeasonActive()) {
     container.textContent = "";
@@ -6330,7 +6332,11 @@ function renderOfficeScene(teamFit) {
       weaknessWorkBonus:getLineupWeaknessWork(teamFit).bonus,
       motivationModifier:summarizeMatchMotivation(inbox,createLineupSnapshot(teamFit),conditions,asOf.season,asOf.week).modifier }
   });
-  renderOfficeCommand(container, model, { onOpenArea: (target) => activateTab(target), managerEvidence });
+  renderOfficeCommand(container, model, { onOpenArea: (target) => activateTab(target) });
+  if (assistantHost) {
+    const briefing = renderManagerEvidenceBrief(managerEvidence);
+    if (briefing) { assistantHost.append(briefing); assistantHost.hidden = false; }
+  }
 }
 
 function renderModeIsolation() {

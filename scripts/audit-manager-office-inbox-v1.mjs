@@ -49,7 +49,10 @@ check("innboksmotoren forblir sannhetskilde i dokumentasjonen", /football-inbox-
 check("dokumentasjonen sier ingen ny motor", /ingen ny motor/i.test(docs) && /MANAGER_CALENDAR_V1\.md/.test(docs));
 
 // Permanente porter.
-check("ren inbox-simulering finnes", existsSync(join(root, "scripts/simulate-manager-office-inbox-v1.mjs")) && /18\/18/.test(execFileSync(process.execPath, [join(root, "scripts/simulate-manager-office-inbox-v1.mjs")], { encoding: "utf8" })));
+const officeSimulation = join(root, "scripts/simulate-manager-office-inbox-v1.mjs");
+const officeResult = existsSync(officeSimulation) && execFileSync(process.execPath,[officeSimulation],{encoding:"utf8"});
+const officeCounts = typeof officeResult === "string" && officeResult.match(/Manager Office & Inbox v1: (\d+)\/(\d+) kontroller bestått\./);
+check("ren inbox-simulering finnes", Boolean(officeCounts && Number(officeCounts[1])===Number(officeCounts[2]) && Number(officeCounts[2])>=42));
 check("simulering og audit er i package", /sim:manager-office-inbox-v1/.test(packageJson) && /audit:manager-office-inbox-v1/.test(packageJson));
 check("simulering og audit kjører i CI", /npm run sim:manager-office-inbox-v1/.test(workflow) && /npm run audit:manager-office-inbox-v1/.test(workflow));
 check("nettleservakten dekker melding, trening og mobil", /inboxThreadList/.test(browser) && /managerCalendarMessageDrawer/.test(browser) && /team-training/.test(browser) && /width: 390/.test(browser) && /scrollWidth - document\.documentElement\.clientWidth/.test(browser));

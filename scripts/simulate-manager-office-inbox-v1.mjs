@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { createOfficeSceneModel, createManagerEvidenceBrief } from "../src/ui/manager-office-presentation.js";
+import { createOfficeSceneModel, createManagerEvidenceBrief, queryManagerEvidence } from "../src/ui/manager-office-presentation.js";
 
 let checks = 0;
 const check = (condition, message) => { assert.ok(condition, message); checks += 1; };
@@ -76,4 +76,16 @@ check(brief.limitations[0]==="Simulert","begrensning synlig");
 check(JSON.stringify(snapshot)===before,"kontormodell muterer ikke data");
 check(createManagerEvidenceBrief(null)===null,"ingen ny flate uten snapshot");
 check(createManagerEvidenceBrief({version:"unknown"})===null,"ukjent versjon avvises");
+check(queryManagerEvidence(snapshot,{topic:"physical"}).advice.length===1,"fysisk filtrering");
+check(queryManagerEvidence(snapshot,{topic:"physical"}).missing===1,"fysisk datamangel synlig");
+check(queryManagerEvidence(snapshot,{topic:"tactics"}).advice.length===1,"taktisk filtrering");
+check(queryManagerEvidence(snapshot,{topic:"tactics"}).missing===0,"ikke irrelevant fysisk datamangel");
+check(queryManagerEvidence(snapshot,{playerId:"p"}).advice.length===1,"spillerspesifikt råd");
+check(queryManagerEvidence(snapshot,{playerId:"q"}).advice.length===0,"ingen andre spilleres råd");
+check(queryManagerEvidence(snapshot,{playerId:"missing"}).status==="unknown_player","ukjent spiller avvises");
+check(queryManagerEvidence(snapshot,{topic:"psychology"}).status==="insufficient_evidence","psykologi uten data avstår");
+check(queryManagerEvidence(snapshot,{topic:"career"}).status==="insufficient_evidence","karriere uten data avstår");
+check(queryManagerEvidence(snapshot,{topic:"unknown"}).status==="unsupported","ukjent emne avvises");
+check(queryManagerEvidence(snapshot,{topic:"tactics",playerId:"p"}).advice.length===0,"lagtaktikk ikke individuell diagnose");
+check(JSON.stringify(snapshot)===before,"spørsmål muterer ikke data");
 console.log(`Manager Office & Inbox v1: ${checks}/${checks} kontroller bestått.`);
