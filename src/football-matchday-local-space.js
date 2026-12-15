@@ -73,11 +73,11 @@ export function createLocalSpace(g,xi,start,end){
   };
   // At observation time only the present snapshot is available. Future
   // motion is not silently disclosed to the ball carrier.
-  function observe(carrierId,target,t,radius=g.contactRadius){
+  function observe(carrierId,target,t,radius=g.contactRadius,ballOrigin=null){
     const side=g.players.find(p=>p.id===carrierId)?.side;
     if(!side)return null;
-    const a=pos(carrierId,t);
-    if(!a||!inside(target))return null;
+    const foot=pos(carrierId,t),a=ballOrigin??foot;
+    if(!foot||!inside(a)||distance(foot,a)>g.receiveRadius+1e-8||!inside(target))return null;
     const dx=target.x-a.x,dy=target.y-a.y,len=dx*dx+dy*dy;
     if(len===0)return null;
     const blocked=g.players.filter(p=>p.side!==side).some(p=>{
@@ -86,9 +86,9 @@ export function createLocalSpace(g,xi,start,end){
     });
     return blocked?"covered":"open";
   }
-  function evaluatePass(carrierId,receiverId,target,release,arrival,radius=g.contactRadius){
-    const a=pos(carrierId,release),receiver=pos(receiverId,arrival);
-    if(!a||!receiver||!inside(target)||arrival<=release||distance(a,target)/(arrival-release)>40||
+  function evaluatePass(carrierId,receiverId,target,release,arrival,radius=g.contactRadius,ballOrigin=null){
+    const foot=pos(carrierId,release),a=ballOrigin??foot,receiver=pos(receiverId,arrival);
+    if(!foot||!inside(a)||distance(foot,a)>g.receiveRadius+1e-8||!receiver||!inside(target)||arrival<=release||distance(a,target)/(arrival-release)>40||
       distance(a,target)===0)return null;
     const ballAt=t=>mix(a,target,(t-release)/(arrival-release));
     const side=g.players.find(p=>p.id===carrierId)?.side;
@@ -186,11 +186,11 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
 // Limit this pilot to passes where offside can be excluded from the local
 // geometry alone (own half or not beyond the ball at release). No claim
 // about the unseen second-last opponent in incomplete local snapshots.
-export function chooseReactivePassWindow(space,config,xi,state,end,quick=false){
+export function chooseReactivePassWindow(space,config,xi,state,end,quick=false,ballOrigin=null){
   const at=state.seconds,decision=at+(quick?.05:.25),release=at+(quick?.10:.5);
   if(release>=end)return null;
-  const carrier=space.pos(state.playerId,release);
-  if(!carrier)return null;
+  const foot=space.pos(state.playerId,release),carrier=ballOrigin??foot;
+  if(!foot||distance(foot,carrier)>config.receiveRadius+1e-8)return null;
   const candidates=[],side=state.control,direction=side==="for"?1:-1;
   if(side!=="for"&&!(config.twoSided===true&&side==="against"))return null;
   for(const p of config.players.filter(p=>p.side===side&&p.id!==state.playerId)){
@@ -208,7 +208,7 @@ export function chooseReactivePassWindow(space,config,xi,state,end,quick=false){
       flight=distance(carrier,target)/space.model.ballSpeed;
     }
     if(!finite(flight)||flight<.1||release+flight>end)continue;
-    const observed=space.observe(state.playerId,target,at,quick?config.model.tackleRadius:undefined);
+    const observed=space.observe(state.playerId,target,at,quick?config.model.tackleRadius:undefined,ballOrigin);
     if(observed!=="open")continue;
     candidates.push({receiverId:p.id,target,releaseSeconds:release,flightSeconds:flight,
       offside:"clear",defenderContact:"unknown",progress:direction*(target.y-carrier.y),dist:distance(carrier,target)});
@@ -376,9 +376,20 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const shot=finish&&!multi?null:chooseLocalShot(space,config,state,end);
     if(shot){if(!processShot(shot))break;continue;}
     const adaptation=repeatedPressure(),origin=space.pos(state.playerId,state.seconds);
-    const quickWindow=adaptation&&origin?chooseReactivePassWindow(space,config,xi,state,end,true):null;
-    const quickRelease=state.seconds+.10;
-    const quick=!!(quickWindow&&quickRelease<end&&!space.traceBall(state.control,origin,origin,state.seconds,quickRelease,[],config.model.tackleRadius));
+    const latest=actions.at(-1),quickRelease=state.seconds+.10;
+    // V56: an independently recovered ball may be within reach but not
+    // at the player's centre. Preserve that witnessed point for a
+    // prepared pass only; no immunity to an actual tackle.
+    const receipt=adaptation?.rivalIds&&latest?.kind==="loose_ball"&&latest.result==="controlled_recovery"&&
+      latest.contestPoke?.repeatEscape&&latest.after.playerId===state.playerId&&latest.after.seconds===state.seconds?
+      latest.ballPosition:null;
+    const receiptOrigin=receipt&&origin&&finite(receipt.x)&&finite(receipt.y)&&distance(origin,receipt)<=config.receiveRadius+1e-8?receipt:null;
+    const firstTouchWindow=receiptOrigin&&quickRelease<end&&
+      !space.traceBall(state.control,receiptOrigin,receiptOrigin,state.seconds,quickRelease,[],config.model.tackleRadius)?
+      chooseReactivePassWindow(space,config,xi,state,end,true,receiptOrigin):null;
+    const quickWindow=firstTouchWindow??(adaptation&&origin?chooseReactivePassWindow(space,config,xi,state,end,true):null);
+    const quickOrigin=firstTouchWindow?receiptOrigin:origin;
+    const quick=!!(quickWindow&&quickRelease<end&&!space.traceBall(state.control,quickOrigin,quickOrigin,state.seconds,quickRelease,[],config.model.tackleRadius));
     const a=quick?quickWindow:chooseReactivePassWindow(space,config,xi,state,end);
     let carry=quick?null:chooseLocalCarry(space,config,xi,state,end,a);
     if(!quick&&!carry&&config.fullMatchPolicy==="audited_half_prefix_v1"&&validLocalDuel(config)){
@@ -446,11 +457,11 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       space=next;continue;
     }
     if(!a){stop="no_known_pass_window";break;}
-    const pressure=quick?(space.traceBall(state.control,origin,origin,state.seconds,end,[],config.model.tackleRadius)?.seconds??end):(space.pressure(state.playerId,state.seconds,end)??end);
+    const pressure=quick?(space.traceBall(state.control,quickOrigin,quickOrigin,state.seconds,end,[],config.model.tackleRadius)?.seconds??end):(space.pressure(state.playerId,state.seconds,end)??end);
     const chosen=[a.forward,a.support].find(p=>p&&p.releaseSeconds<pressure);
     if(!chosen){stop="pressure_before_release";break;}
     const arrival=chosen.releaseSeconds+chosen.flightSeconds;
-    const geometry=space.evaluatePass(state.playerId,chosen.receiverId,chosen.target,chosen.releaseSeconds,arrival,quick?config.model.tackleRadius:undefined);
+    const geometry=space.evaluatePass(state.playerId,chosen.receiverId,chosen.target,chosen.releaseSeconds,arrival,quick?config.model.tackleRadius:undefined,quick&&firstTouchWindow?receiptOrigin:null);
     if(!geometry){stop="invalid_ball_path";break;}
     const hit=geometry.firstContact,before={...state},side=state.control,other=side==="for"?"against":"for";
     let result,ballPosition;
@@ -468,7 +479,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       state={control:"loose",playerId:null,seconds:arrival};result="unresolved_receipt";ballPosition=geometry.target;
     }
     pushAction({kind:"pass",route:chosen===a.forward?"forward":"support",before,after:{...state},
-      result,ballPosition,geometry,pressureSeconds:pressure,...(quick?{pressureAdaptation:{...adaptation,basis:"nominal_prepared_quick_release",contactRadius:config.model.tackleRadius}}:{}),
+      result,ballPosition,geometry,pressureSeconds:pressure,...(quick?{pressureAdaptation:{...adaptation,basis:firstTouchWindow?"nominal_witnessed_receipt_quick_release":"nominal_prepared_quick_release",contactRadius:config.model.tackleRadius,...(firstTouchWindow?{receiptOrigin:{...receiptOrigin},carrierOrigin:{...origin}}:{})}}:{}),
       movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}},space);
     if(state.control==="loose"){
       if(config.looseBallPolicy!=="bounded_ground_roll_v1"){stop="unresolved_ball_contact";break;}
