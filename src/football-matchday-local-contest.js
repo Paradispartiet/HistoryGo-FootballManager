@@ -95,6 +95,12 @@ export function secondaryPressClearance(ball,u,speed,flight,q,tackleRadius,recei
  return {id:q.id,margin:Math.min(early,late),earlyMargin:early,reactionMargin:late,
    reactionSeconds:q.cap.reaction,basis:"nominal_secondary_press_reach_envelope"};
 }
+// V54: refine only a failed coarse secondary-pressure search, without
+// changing any already qualified coarse release or the independent race.
+export function repeatPressGrid(refine=false){
+ const angles=refine?[-37.5,-22.5,-7.5,7.5,22.5,37.5]:[-45,-30,-15,0,15,30,45];
+ return [.15,.25,.35,.45,.55].flatMap(duration=>angles.map(degrees=>({duration,degrees})));
+}
 export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
@@ -183,9 +189,9 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  // evaluate safe release directions and lengths against observed access.
  // The selected path still has to pass the independent recovery solver.
  if(repeatEscape){
-   const choices=[.15,.25,.35,.45,.55].flatMap(duration=>
-     [-45,-30,-15,0,15,30,45].map(deg=>duration===.25&&deg===0?direct:attempt(deg*Math.PI/180,duration))).filter(p=>p&&!p.boundary);
-   const evaluated=choices.map(p=>{
+   const optionsFor=grid=>grid.map(({duration,degrees})=>duration===.25&&degrees===0?
+     direct:attempt(degrees*Math.PI/180,duration)).filter(p=>p&&!p.boundary);
+   const evaluate=choices=>choices.map(p=>{
      const target=p.ballPosition;
      const access=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>{
        const at=p.space.pos(q.id);
@@ -195,12 +201,20 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
      const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
      return {p,own,opp,lead:opp-own};
    }).filter(q=>finite(q.own)&&finite(q.opp)&&q.p.terminal.seconds+q.own<end&&q.lead>c.model.contestSeconds+1e-8);
+   let choices=optionsFor(repeatPressGrid()),evaluated=evaluate(choices),candidateGridSize=35;
+   if(!evaluated.length&&rows.some(p=>p!==actor&&p!==rival&&p.side!==actor.side&&
+       p.d>c.model.tackleRadius&&p.d<=c.receiveRadius)){
+     const refined=optionsFor(repeatPressGrid(true));
+     choices=[...choices,...refined];
+     evaluated=evaluate(refined);
+     candidateGridSize=65;
+   }
    evaluated.sort((a,b)=>b.lead-a.lead||a.p.terminal.seconds-b.p.terminal.seconds||
      a.p.ballPosition.x-b.p.ballPosition.x||a.p.ballPosition.y-b.p.ballPosition.y);
    if(evaluated.length){
      const {p,own,opp,lead}=evaluated[0];
      return {...p,evidence:{...p.evidence,repeatEscape:{basis:"nominal_repeated_press_access_choice",
-       candidateGridSize:35,clearCandidates:choices.length,candidates:evaluated.length,ownArrival:own,opponentArrival:opp,lead,threshold:c.model.contestSeconds}}};
+       candidateGridSize,clearCandidates:choices.length,candidates:evaluated.length,ownArrival:own,opponentArrival:opp,lead,threshold:c.model.contestSeconds}}};
    }
  }
  if(direct||!blockedDirect)return direct;
