@@ -76,6 +76,55 @@ export function resolveShortThrow(c,xi,race,end){
  const own=rows.filter(p=>p.side===side&&!p.keeper&&(side==="against"||
    xi.some(x=>x.playerId===p.id&&x.matchFitKnown===true&&finite(x.matchScore))));
  const nearest=(rows,point)=>[...rows].sort((a,b)=>dist(a.from,point)-dist(b.from,point)||a.id.localeCompare(b.id))[0];
+ // V47: a normal throw may wait for the required two-metre retreat.
+ // Preserve the original route when possible. The fallback selects
+ // a short ground-receipt proxy from actual players and bounded paths.
+ const fallback=()=>{
+   if(c.fullMatchPolicy!=="audited_half_prefix_v1")return null;
+   const candidates=[],inward=ball.x===0?1:-1;
+   const retreat=p=>{
+     const d=dist(p.from,ball);
+     if(d>=2.1)return p.from;
+     const points=Array.from({length:33},(_,i)=>{
+       const angle=-Math.PI/2+i*Math.PI/32;
+       return {x:ball.x+inward*2.1*Math.cos(angle),y:ball.y+2.1*Math.sin(angle)};
+     }).filter(q=>q.x>=0&&q.x<=c.width&&q.y>=0&&q.y<=c.length);
+     return points.sort((a,b)=>dist(a,p.from)-dist(b,p.from)||a.y-b.y)[0];
+   };
+   for(const depth of [3,5,7])for(const dy of [-8,-5,0,5,8]){
+     const dest={x:ball.x+inward*depth,y:ball.y+dy};
+     if(dest.y<.11||dest.y>c.length-.11)continue;
+     const flight=dist(ball,dest)/10;
+     for(const t of own)for(const recv of own.filter(p=>p!==t)){
+       const assignments=rows.map(p=>{
+         const q=p===t?ball:p===recv?dest:p.side!==side?retreat(p):p.from;
+         if(!q)return null;
+         return {id:p.id,side:p.side,from:{...p.from},target:{...q},
+           readySeconds:start+capacityArrival(localCapacity(c,p.id),dist(p.from,q))};
+       });
+       if(assignments.some(p=>!p)||assignments.some(p=>p.side!==side&&dist(p.target,ball)<2-1e-8))continue;
+       const releaseSeconds=Math.max(...assignments.map(p=>p.readySeconds))+2;
+       const arrivalSeconds=releaseSeconds+flight;
+       if(arrivalSeconds>=end)continue;
+       // All non-receivers start from rest at the modeled restart.
+       // Bound possible interception using the same acceleration model.
+       const clearance=assignments.filter(p=>p.id!==t.id&&p.id!==recv.id).map(p=>({
+         id:p.id,margin:segmentDistance(p.target,ball,dest)-capacityDistance(localCapacity(c,p.id),flight)-c.contactRadius}));
+       if(clearance.some(p=>p.margin<=0))continue;
+       candidates.push({t,recv,dest,assignments,releaseSeconds,arrivalSeconds,clearance});
+     }
+   }
+   candidates.sort((a,b)=>a.arrivalSeconds-b.arrivalSeconds||a.t.id.localeCompare(b.t.id)||a.recv.id.localeCompare(b.recv.id)||a.dest.x-b.dest.x||a.dest.y-b.dest.y);
+   const selected=candidates[0];
+   if(!selected)return null;
+   const {t,recv,dest,assignments,releaseSeconds,arrivalSeconds,clearance}=selected;
+   return {terminal:{control:side,playerId:recv.id,seconds:arrivalSeconds},
+     space:{pos:id=>assignments.find(p=>p.id===id)?.target??null},
+     geometry:{basis:"nominal_legal_short_throw_clear_receipt",boundary:b,restartSide:side,
+       throwerId:t.id,receiverId:recv.id,ball,target:dest,releaseSeconds,arrivalSeconds,assignments,clearance,
+       selection:{basis:"nominal_legal_throw_options",feasibleCount:candidates.length,
+         retreatedIds:assignments.filter(p=>p.side!==side&&dist(p.from,p.target)>0).map(p=>p.id)},randomDraws:0}};
+ };
  const thrower=nearest(own,ball),receiver=nearest(own.filter(p=>p!==thrower),target);
  if(!thrower||!receiver)return null;
  const assignments=rows.map(p=>{
@@ -85,13 +134,13 @@ export function resolveShortThrow(c,xi,race,end){
  });
  // Others hold their modeled out-of-play positions. Reject layouts with
  // close opponents rather than silently forcing their legal retreat.
- if(assignments.some(p=>p.side!==side&&dist(p.target,ball)<2))return null;
+ if(assignments.some(p=>p.side!==side&&dist(p.target,ball)<2))return fallback();
  const releaseSeconds=Math.max(...assignments.map(p=>p.readySeconds))+2;
  const flight=dist(ball,target)/10,arrivalSeconds=releaseSeconds+flight;
  if(arrivalSeconds>=end)return null;
  const clearance=assignments.filter(p=>p.id!==thrower.id&&p.id!==receiver.id).map(p=>({
   id:p.id,margin:segmentDistance(p.target,ball,target)-localCapacity(c,p.id).speed*flight-c.contactRadius}));
- if(clearance.some(p=>p.margin<=0))return null;
+ if(clearance.some(p=>p.margin<=0))return fallback();
  return {terminal:{control:side,playerId:receiver.id,seconds:arrivalSeconds},
   space:{pos:id=>assignments.find(p=>p.id===id)?.target??null},
   geometry:{basis:"nominal_legal_short_throw_clear_receipt",boundary:b,restartSide:side,
