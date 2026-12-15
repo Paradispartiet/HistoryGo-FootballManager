@@ -92,14 +92,21 @@ export function recentDirectPokeReceipt(actions,carrier,seconds,contestSeconds){
    // arbitrary earlier repeat escapes or cross a change of possession.
    if(p.repeatEscape){
      let prior=null;
-     for(let j=actions.length-1;j>=0;j--){
+     // V61: only look behind this recovery, never across a different
+     // football action or a different recorded contest opponent.
+     for(let j=actions.length-recent.length+i-1;j>=0;j--){
        const prev=actions[j],elapsed=seconds-prev.after?.seconds;
-       if(!finite(elapsed)||elapsed<0||elapsed>8)break;
+       if(!finite(elapsed)||elapsed<0||elapsed>8||prev.after.seconds>a.after.seconds)break;
+       if(!["loose_ball","carry","defensive_duel"].includes(prev.kind))break;
        if(["for","against"].includes(prev.after.control)&&
          (prev.after.control!==a.after.control||prev.after.playerId!==carrier))break;
+       if(prev.kind==="loose_ball"&&prev.contestPoke?.rivalId&&prev.contestPoke.rivalId!==p.rivalId)break;
        const proof=prev.contestResolution,ctx=proof?.directRechallenge;
-       if(proof?.basis==="nominal_exclusive_poke_receipt"&&ctx?.carrierId===carrier&&
-         ctx.rivalId===p.rivalId&&proof.winnerId===carrier&&proof.winnerSide===a.after.control&&
+       if(prev.kind==="loose_ball"&&prev.result==="controlled_after_contest"&&
+         prev.after.playerId===carrier&&prev.after.control===a.after.control&&
+         proof?.basis==="nominal_exclusive_poke_receipt"&&ctx?.carrierId===carrier&&
+         ctx.rivalId===p.rivalId&&prev.contestPoke?.rivalId===p.rivalId&&
+         proof.winnerId===carrier&&proof.winnerSide===a.after.control&&
          proof.endSeconds===prev.after.seconds&&Array.isArray(proof.clearance)&&
          proof.clearance.length>0&&proof.clearance.every(q=>finite(q.margin)&&q.margin>1e-8)){
          prior=prev;break;
