@@ -2380,6 +2380,39 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
 
 
 
+      // V62: reproduce the 44:59.0529 controlled receipt with all
+      // observed terminal players; check continuous contact, not a clock snap.
+      const {chooseClosingProtection:closing62,executeLocalCarry:execute62}=await import("../src/football-matchday-local-carry.js");
+      const coords62=[["bh5",.1726096218850336,102.70481817659454],["bh4",29.588638670221044,79.47058257668826],["bh0",28.05313404987345,6.500084683681339],["d1",33.726032242238404,98.84555098142516],["d2",32.03747511182426,92.22524181997358],["d3",26.038350931066784,95.8999234253875],["bh1",10.415682818496201,100.04449468199009],["bh2",19.529091303536713,92.64154731792118],["bh3",49.78755618500708,82.66364320969892],["bh6",61.159063987095706,82.61981598197863],["bh7",5.965493931808212,102.51133392528058],["bh8",.8889077725805709,98.0158680953058],["bh9",29.228069286594565,102.02050200793322],["bh10",56.809951501127706,82.63440523574026],["d4",2.346702091320174,101.12821082668445],["d5",5.943733874790959,104.95668555383432],["d6",56.57406614248226,95.73350126755402],["d7",52.67286989361999,92.59311661639629],["d8",8.823494394132606,100.44560519654348],["d9",29.386968366602837,101.07024053133787],["d10",67.75217191926397,95.77432699951831],["d11",61.26267129063591,95.53558204341381]];
+      const state62={control:"against",playerId:"d2",seconds:2699.0529237130386};
+      const ball62={x:32.03747511182426,y:92.22524181997358};
+      const cfg62={...fullCfg36,players:coords62.map(([id,x,y])=>({...fullCfg36.players.find(p=>p.id===id),x,y}))};
+      const path62=(cross=false)=>createLocalSpace({...cfg62,basis:"authored_local_trajectories",players:cfg62.players.map(p=>({id:p.id,side:p.side,
+        path:cross&&p.id==="bh4"?[{seconds:state62.seconds,x:ball62.x-2,y:ball62.y},{seconds:2700,x:ball62.x+2,y:ball62.y}]:
+          [{seconds:state62.seconds,x:p.x,y:p.y},{seconds:2700,x:p.x,y:p.y}]}))},fullXi36,state62.seconds,2700);
+      const space62=path62(),hold62=closing62(space62,cfg62,fullXi36,state62,2700);
+      assert.equal(hold62?.arrivalSeconds,2700);
+      assert.deepEqual(hold62.origin,ball62);
+      assert.deepEqual(hold62.target,ball62);
+      const done62=execute62(space62,cfg62,hold62);
+      assert.deepEqual(done62.terminal,{...state62,seconds:2700});
+      assert.equal(done62.contact,null);
+      assert.equal(closing62(path62(true),cfg62,fullXi36,state62,2700),null);
+      assert.equal(closing62(space62,cfg62,fullXi36,{...state62,seconds:2698},2700),null);
+      assert.equal(closing62(space62,cfg62,fullXi36,{...state62,control:"loose"},2700),null);
+      assert.equal(closing62(space62,{...cfg62,fullMatchPolicy:undefined},fullXi36,state62,2700),null);
+      assert.equal(closing62(space62,cfg62,fullXi36,state62,2699.9),null);
+      const actual62=audit37.result.actions.filter(a=>a.geometry?.basis==="simulated_verified_closing_protection");
+      for(const a of actual62){
+        assert.equal(a.after.seconds,2700);
+        assert.equal(a.after.playerId,a.before.playerId);
+        assert.equal(a.geometry.firstContact,null);
+        assert.deepEqual(a.geometry.origin,a.geometry.actualPoint);
+      }
+      assert.equal(audit37.firstHalfComplete,true);
+      assert.equal(audit37.fullMatchComplete,false);
+      assert.equal(audit37.blocker,"halftime_restart_not_modeled");
+      console.log("V62 audited first half:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"closing protections:",actual62.length);
       console.log("V52 terminal diagnostic:",JSON.stringify({terminal:audit37.result.terminal,positions:audit37.result.terminalPositions,
         fatigue:audit37.result.fatigue?.players,actions:audit37.result.actions.slice(-4).map(a=>({kind:a.kind,before:a.before,after:a.after,
         result:a.result,ballPosition:a.ballPosition,candidates:a.candidates,contestPoke:a.contestPoke,contestResolution:a.contestResolution,geometry:a.geometry}))}));
