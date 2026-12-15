@@ -1,0 +1,19 @@
+# FM AI 8.0 — evidence adapter
+
+First increment, not a trained model or user-facing assistant. Reads caller-supplied game snapshots and reuses existing engines. No storage, model API, gameplay changes or automatic decisions. Explicitly separates simulation from real player assessments.
+
+- Physical: source engine minutes, overload/relapse risk and reasons; missing/duplicate records abstain. Contact injuries are not predicted by this risk value.
+- Psychology: minimum three prior match observations; excludes same-day and future matches; uses existing trust, personality, motivation and promise logic.
+- Career: prior-season memory only, not current trust.
+- Tactics: complete measured lineup, engine-derived strength and lowest measured dimension; no universal optimal tactic claimed.
+- Recommendations: priority orders physical eligibility ahead of psychology and tactics. Evidence is structured for later AHA AI integration, with explicit limitations. No new game mechanics.
+
+Run `npm run sim:manager-evidence`. Next increment: integrate live game snapshots and a read-only manager UI, then connect AHA AI with validated structured answers and manager confirmation for any action.
+
+## 8.1 office integration
+
+The active league office now supplies the current roster, conditions, inbox, club-week date and tactical fit. Advice is an expandable, read-only briefing. Missing physical records are counted separately. No advice is rendered outside the active league season. The existing office simulation adds 12 checks for the briefing model. Browser verification of the new panel is still required.
+
+## 8.2 interactive questions
+
+The active inbox now hosts the expandable briefing instead of the hidden legacy office. Topic and player selectors filter the same evidence snapshot without side effects. Tactics remains a team question. Missing evidence and unsupported queries are explicit. 12 additional model checks and a browser scenario are included. No free-text model inference yet.
