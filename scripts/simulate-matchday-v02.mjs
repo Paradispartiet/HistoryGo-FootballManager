@@ -2241,6 +2241,33 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.ok(support55.rivalIds.every(id=>Math.hypot(outlet.x-actors55.find(p=>p.id===id).at.x,outlet.y-actors55.find(p=>p.id===id).at.y)>Math.hypot(outlet.x-ball53.x,outlet.y-ball53.y)));
       }
       console.log("V55 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      const {createLocalSpace:space56,chooseReactivePassWindow:window56}=await import("../src/football-matchday-local-space.js");
+      const static56=[["d7","against",34,52],["d6","against",23,52],["bh5","for",34.2,52]];
+      const geometry56={...cfg54,basis:"authored_local_trajectories",players:static56.map(([id,side,x,y])=>({
+        id,side,path:[{seconds:10,x,y},{seconds:20,x,y}]}))};
+      const scene56={...space56(geometry56,fullXi36,10,20),model:cfg54.model};
+      const received56={x:33.3,y:52},state56={seconds:10,playerId:"d7",control:"against"};
+      const cfgPass56={...cfg54,players:geometry56.players};
+      assert.equal(scene56.observe("d7",{x:23,y:52},10,.45),"covered");
+      assert.equal(scene56.observe("d7",{x:23,y:52},10,.45,received56),"open");
+      assert.equal(scene56.traceBall("against",received56,received56,10,10.1,[],.45),null);
+      assert.equal(window56(scene56,cfgPass56,fullXi36,state56,20,true),null);
+      const choice56=window56(scene56,cfgPass56,fullXi36,state56,20,true,received56);
+      assert.equal(choice56?.support?.receiverId,"d6");
+      const p56=choice56.support,pass56=scene56.evaluatePass("d7","d6",p56.target,p56.releaseSeconds,p56.releaseSeconds+p56.flightSeconds,.45,received56);
+      assert.deepEqual(pass56.start,received56);
+      assert.equal(pass56.firstContact,null);
+      assert.equal(pass56.receiverReady,true);
+      assert.equal(scene56.evaluatePass("d7","d6",p56.target,10.1,11,.45,{x:32,y:52}),null);
+      assert.equal(scene56.observe("d7",p56.target,10,.45,{x:32,y:52}),null);
+      const actual56=audit37.result.actions.filter(a=>a.pressureAdaptation?.basis==="nominal_witnessed_receipt_quick_release");
+      for(const p of actual56){
+        assert.deepEqual(p.geometry.start,p.pressureAdaptation.receiptOrigin);
+        assert.ok(Math.hypot(p.geometry.start.x-p.pressureAdaptation.carrierOrigin.x,p.geometry.start.y-p.pressureAdaptation.carrierOrigin.y)<=fullCfg36.receiveRadius+1e-8);
+        assert.ok(p.geometry.releaseSeconds<p.pressureSeconds);
+      }
+      console.log("V56 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"receipt releases:",actual56.length);
+
 
 
 
