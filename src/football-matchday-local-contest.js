@@ -69,6 +69,32 @@ export function hasRepeatPressRecovery(actions,carrier,seconds){
  }
  return false;
 }
+// V53: a second opponent may start inside the reception radius but
+// outside tackle reach. Before reaction, require a clear tackle path;
+// after reaction, require reception-radius clearance against the entire
+// from-rest reach envelope. Interval minima, not frame-point sampling.
+export function secondaryPressClearance(ball,u,speed,flight,q,tackleRadius,receiveRadius){
+ if(!finite(flight)||flight<=0||!finite(q?.cap?.reaction)||q.cap.reaction<=0||
+   !finite(q.from?.x)||!finite(q.from?.y)||!finite(speed)||speed<=0||
+   !finite(u?.x)||!finite(u?.y)||Math.abs(Math.hypot(u.x,u.y)-1)>1e-8)return null;
+ const at=t=>({x:ball.x+u.x*speed*t,y:ball.y+u.y*speed*t});
+ const projected=((q.from.x-ball.x)*u.x+(q.from.y-ball.y)*u.y)/speed;
+ const minimum=(lo,hi)=>dist(q.from,at(Math.max(lo,Math.min(hi,projected))));
+ const react=Math.min(flight,q.cap.reaction);
+ const early=minimum(0,react)-tackleRadius;
+ if(!(early>1e-8))return null;
+ let late=dist(q.from,at(react))-receiveRadius;
+ if(!(late>1e-8))return null;
+ for(let a=react;a<flight;){
+   const b=Math.min(flight,a+.01);
+   if(b<=a)return null;
+   late=Math.min(late,minimum(a,b)-capacityDistance(q.cap,b)-receiveRadius);
+   if(!(late>1e-8))return null;
+   a=b;
+ }
+ return {id:q.id,margin:Math.min(early,late),earlyMargin:early,reactionMargin:late,
+   reactionSeconds:q.cap.reaction,basis:"nominal_secondary_press_reach_envelope"};
+}
 export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
@@ -129,8 +155,16 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  if(Math.max(actor.cap.speed,rival.cap.speed)>=speed)return null;
  const segmentDistance=p=>{const t=Math.max(0,Math.min(length,(p.x-ball.x)*u.x+(p.y-ball.y)*u.y));
   return dist(p,{x:ball.x+u.x*t,y:ball.y+u.y*t});};
- const clearance=rows.filter(p=>p!==actor&&p!==rival).map(p=>({id:p.id,
-  margin:segmentDistance(p.from)-capacityDistance(p.cap,flight)-c.receiveRadius}));
+ const clearance=rows.filter(p=>p!==actor&&p!==rival).map(p=>{
+  const margin=segmentDistance(p.from)-capacityDistance(p.cap,flight)-c.receiveRadius;
+  // Only the immediate repeat-press diagnostic may use this narrower
+  // reaction witness; every other actor retains the previous envelope.
+  if(margin<=0&&repeatEscape&&!boundary&&p.side!==actor.side&&p.d>c.model.tackleRadius&&p.d<=c.receiveRadius){
+    const witness=secondaryPressClearance(ball,u,speed,flight,p,c.model.tackleRadius,c.receiveRadius);
+    if(witness)return witness;
+  }
+  return {id:p.id,margin};
+ });
  if(clearance.some(p=>p.margin<=0)){if(angle===0&&duration===.25)blockedDirect=true;return null;}
  // Players chase the moving ball toward its known endpoint in this
  // explicitly nominal short interval; no one is assigned possession.
