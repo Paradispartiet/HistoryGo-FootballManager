@@ -21,3 +21,7 @@ The active inbox now hosts the expandable briefing instead of the hidden legacy 
 ## 8.3 Norwegian free-text pilot
 
 A bounded question interpreter maps Norwegian text to existing evidence queries. Full names and unambiguous aliases, explicit player selection, one-step pronoun follow-up, multiple topics and refusal on unknown/ambiguous scope are supported. No LLM, action execution or forecasting. Follow-up scope lives only inside the currently rendered panel. Twenty-five parser checks and a browser interaction test are included. This is a stacked development branch so 8.2 can complete CI independently.
+
+## 8.4 minute counterfactuals
+
+Read-only alternatives for zero, 30, 60, 90 and engine-recommended minutes. Calls the existing match-load, return-to-play, injury-risk and workload-trust engines, not parallel formulas. No injury draw, real-person assessment, match outcome or recovery claim. Ineligible injured-player options never receive projected performance. Adds 22 unit assertions and a browser scenario. Also disambiguates 8.3's two live regions with dedicated selectors; leaves unrelated matchday tests untouched.

@@ -444,15 +444,15 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
 
  test("AHA FM-rådgivning er tilgjengelig i aktiv Innboks og kan filtreres", async ({page})=>{
   await openOffice(page);
-  const brief=page.locator("#managerEvidenceHost details");
+  const brief=page.locator("#managerEvidenceHost > details");
   await expect(brief).toBeVisible();
-  await brief.locator("summary").click();
+  await brief.locator(":scope > summary").click();
   const topic=brief.getByLabel("Spør AHA FM om");
   const player=brief.getByLabel("Velg spiller");
   await expect(topic).toBeVisible();
   await topic.selectOption("tactics");
   await expect(player).toBeDisabled();
-  await expect(brief.locator('[aria-live="polite"]')).not.toBeEmpty();
+  await expect(brief.locator('[data-manager-evidence-results]')).not.toBeEmpty();
   await topic.selectOption("physical");
   await expect(player).toBeEnabled();
   await expectNoHorizontalOverflow(page);
@@ -462,14 +462,29 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
 
  test("AHA FM svarer på avgrensede fritekstspørsmål uten handling", async ({page})=>{
   await openOffice(page);
-  const brief=page.locator("#managerEvidenceHost details");
-  await brief.locator("summary").click();
+  const brief=page.locator("#managerEvidenceHost > details");
+  await brief.locator(":scope > summary").click();
   const question=brief.getByLabel("Skriv spørsmål til AHA FM");
   await question.fill("Hvem bør hvile?");
   await brief.getByRole("button",{name:"Spør",exact:true}).click();
-  await expect(brief.locator('form + [aria-live="polite"]')).toContainText("Hvem bør hvile");
+  await expect(brief.locator('[data-manager-question-results]')).toContainText("Hvem bør hvile");
   await question.fill("Vinner vi neste kamp?");
   await brief.getByRole("button",{name:"Spør",exact:true}).click();
-  await expect(brief.locator('form + [aria-live="polite"]')).toContainText("ikke utføre handlinger");
+  await expect(brief.locator('[data-manager-question-results]')).toContainText("ikke utføre handlinger");
+  await expectNoHorizontalOverflow(page);
+});
+
+ test("AHA FM sammenligner hypotetisk spilletid i aktiv tropp", async ({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");
+  await brief.locator(":scope > summary").click();
+  const compare=brief.locator("[data-manager-minute-comparison]");
+  await compare.locator("summary").click();
+  const select=compare.getByLabel("Spiller for sammenligning");
+  await expect(select).toBeVisible();
+  await expect(compare.locator("[data-manager-comparison-results]")).toContainText("Velg en spiller");
+  const options=await select.locator("option").count();
+  if(options>1){await select.selectOption({index:1});await expect(compare.locator("[data-manager-comparison-results]")).not.toBeEmpty();}
+  await page.setViewportSize({width:390,height:844});
   await expectNoHorizontalOverflow(page);
 });
