@@ -2104,7 +2104,18 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(fullEdge46);
       assert.equal(fullEdge46.result,"out_of_play");
       assert.ok(audit37.coveredSeconds>1434.2958772114168);
-      console.log("V46 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      console.log("V46+ audited prefix:",audit37.coveredSeconds,"seconds,",audit37.blocker);
+      const throw47=audit37.result.actions.find(a=>a.geometry?.selection?.basis==="nominal_legal_throw_options");
+      assert.ok(throw47);
+      assert.equal(throw47.kind,"throw_in");
+      assert.equal(throw47.geometry.restartSide,"for");
+      assert.ok(throw47.geometry.selection.retreatedIds.includes("d8"));
+      assert.ok(throw47.geometry.assignments.filter(p=>p.side!==throw47.geometry.restartSide).every(p=>
+        Math.hypot(p.target.x-throw47.geometry.ball.x,p.target.y-throw47.geometry.ball.y)>=2-1e-8));
+      assert.ok(throw47.geometry.clearance.every(p=>p.margin>0));
+      assert.ok(throw47.geometry.assignments.every(p=>p.readySeconds<=throw47.geometry.releaseSeconds));
+      assert.ok(audit37.coveredSeconds>1497.6916798902012);
+      console.log("V47 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
