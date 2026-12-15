@@ -69,11 +69,11 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    relocated.push(p.id);
  }
  if(supportActor){
-   const rival=defend.find(p=>p.id===adaptation.rivalId);
+   const rivals=defend.filter(p=>(adaptation.rivalIds??[adaptation.rivalId]).includes(p.id));
    const cells=[spacing*1.5,spacing*2].flatMap(r=>Array.from({length:16},(_,i)=>point(ball.x+r*Math.cos(i*Math.PI/8),ball.y+r*Math.sin(i*Math.PI/8))))
-     .filter(q=>free(supportActor,q)&&dist(q,ball)>=spacing&&(!rival||dist(q,rival.at)>dist(q,ball)));
+     .filter(q=>free(supportActor,q)&&dist(q,ball)>=spacing&&rivals.every(rival=>dist(q,rival.at)>dist(q,ball)));
    cells.sort((a,b)=>dist(supportActor.at,a)-dist(supportActor.at,b)||a.x-b.x||a.y-b.y);
-   if(cells.length){reserve(supportActor,cells[0],"hold","pressure_support");pressSupport={id:supportActor.id,rivalId:adaptation.rivalId,count:adaptation.count};}
+   if(cells.length){reserve(supportActor,cells[0],"hold","pressure_support");pressSupport={id:supportActor.id,rivalId:adaptation.rivalId,count:adaptation.count,...(adaptation.rivalIds?{rivalIds:[...adaptation.rivalIds]}:{})};}
    else if(!fixed(supportActor,"hold","anchor"))return null;
  }
  for(const p of defend.filter(p=>p.isKeeper)){

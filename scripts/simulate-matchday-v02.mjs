@@ -2218,6 +2218,30 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.equal(poke54(cfg54,fullXi36,race54,2700,false),null);
       console.log("V54 exact V52 incident:",JSON.stringify({selection:escape54.evidence.repeatEscape,terminal:actual54.terminal}));
       console.log("V54 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      const {repeatedPressSupport:memory55}=await import("../src/football-matchday-local-contest.js");
+      const recovery55=(seconds,rivalId,secondary=false)=>({kind:"loose_ball",result:"controlled_recovery",
+        after:{seconds,playerId:"d7",control:"against"},contestPoke:{actorId:"d7",rivalId,
+          ...(secondary?{repeatEscape:{lead:.15},clearance:[{id:"bh5",basis:"nominal_secondary_press_reach_envelope"}]}:{})}});
+      const pair55=[recovery55(10,"bh5"),recovery55(11,"bh8",true)];
+      const memoryState55={seconds:11,playerId:"d7",control:"against"};
+      const support55=memory55(pair55,memoryState55);
+      assert.equal(support55.count,2);
+      assert.deepEqual(new Set(support55.rivalIds),new Set(["bh5","bh8"]));
+      assert.equal(memory55([pair55[0],{after:{seconds:10.5,playerId:"bh5",control:"for"}},pair55[1]],memoryState55),null);
+      assert.equal(memory55(pair55,{...memoryState55,seconds:20}),null);
+      assert.equal(memory55([pair55[0],recovery55(11,"bh8")],memoryState55),null);
+      assert.deepEqual(memory55([pair55[0],recovery55(11,"bh5")],memoryState55),{carrierId:"d7",rivalId:"bh5",count:2});
+      const actors55=cfg54.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+      const shape55=allocate39(cfg54,actors55,"d7",null,null,support55);
+      assert.ok(shape55);
+      assert.equal(shape55.targets.length,22);
+      if(shape55.pressSupport){
+        assert.deepEqual(new Set(shape55.pressSupport.rivalIds),new Set(["bh5","bh8"]));
+        const outlet=shape55.targets.find(p=>p.id===shape55.pressSupport.id).target;
+        assert.ok(support55.rivalIds.every(id=>Math.hypot(outlet.x-actors55.find(p=>p.id===id).at.x,outlet.y-actors55.find(p=>p.id===id).at.y)>Math.hypot(outlet.x-ball53.x,outlet.y-ball53.y)));
+      }
+      console.log("V55 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+
 
 
       console.log("V52 terminal diagnostic:",JSON.stringify({terminal:audit37.result.terminal,positions:audit37.result.terminalPositions,
