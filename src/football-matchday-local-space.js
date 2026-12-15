@@ -429,7 +429,10 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         }
       }
       if(state.control==="loose"){
-        const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,loosePoint,{x:0,y:0},end);
+        const repeatEscape=config.fullMatchPolicy==="audited_half_prefix_v1"&&actions.slice(-5).some(a=>
+          a.contestResolution?.basis==="nominal_exclusive_poke_receipt"&&a.after.playerId===before.playerId&&
+          state.seconds-a.after.seconds<=2);
+        const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,loosePoint,{x:0,y:0},end,repeatEscape?{repeatEscape:true}:null);
         if(!race){stop="unresolved_carry_contact";break;}
         state=race.terminal;
         pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
@@ -607,7 +610,7 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   if(resumed)return {...race,result:"controlled_after_contest",terminal:resumed.terminal,space:resumed.space,contestResolution:resumed.evidence};
   // Only one extra poke per race; a new simultaneous contact remains
   // unresolved rather than recursing indefinitely or forcing ownership.
-  const poke=lastTouch?.disableContestPoke?null:resolveContestPoke(config,xi,race,end);
+  const poke=lastTouch?.disableContestPoke?null:resolveContestPoke(config,xi,race,end,lastTouch?.repeatEscape===true);
   if(!poke)return race;
   if(poke.boundary)return {result:"out_of_play",terminal:poke.terminal,space:poke.space,ballPosition:poke.ballPosition,candidates:[],boundary:poke.boundary,contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
   const next=resolveLooseBallRace(config,xi,poke.space,poke.terminal,poke.ballPosition,{x:0,y:0},end,{disableContestPoke:true});

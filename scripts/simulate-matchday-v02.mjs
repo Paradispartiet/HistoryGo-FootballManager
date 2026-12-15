@@ -2140,7 +2140,15 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.equal(receive49(cfg49,fullXi36,race49,2700).terminal.playerId,"d7");
       for(const d of [.75,.76])assert.equal(receive49(cfg49,fullXi36,{...race49,space:{pos:id=>id==="bh5"?{x:ball49.x+d,y:ball49.y}:race49.space.pos(id)}},2700),null);
       assert.ok(audit37.coveredSeconds>1713.32665969617);
-      console.log("V49 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      console.log("V49+ audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      const escape50=audit37.result.actions.find(a=>a.contestPoke?.repeatEscape);
+      assert.ok(escape50);
+      assert.ok(escape50.contestPoke.repeatEscape.lead>escape50.contestPoke.repeatEscape.threshold);
+      assert.ok(escape50.contestPoke.clearance.every(p=>p.margin>0));
+      assert.equal(escape50.contestPoke.randomDraws,0);
+      assert.equal(escape50.result,"controlled_recovery");
+      assert.ok(audit37.coveredSeconds>1714.4854737250978);
+      console.log("V50 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
