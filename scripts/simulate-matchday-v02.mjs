@@ -2173,6 +2173,31 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(audit37.coveredSeconds>=1715.2113460954672-1e-8);
       // Log the actual next blocker and its full position/load context, not a synthetic guess.
       console.log("V52 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      const {secondaryPressClearance:secondary53}=await import("../src/football-matchday-local-contest.js");
+      // Actual second presser geometry from V52, with nominal from-rest
+      // capacity. Check the entire short ray and both exclusion radii.
+      const ball53={x:27.18553492133677,y:30.719493909850904};
+      const presser53={id:"bh5",from:{x:27.31871933296757,y:31.39820949955273},
+        cap:{speed:3.5213644238000596,acceleration:3.5,reaction:.15}};
+      const west53={x:-1,y:0};
+      const clear53=secondary53(ball53,west53,6,.15,presser53,.45,.75);
+      assert.ok(clear53?.margin>0);
+      assert.ok(clear53.earlyMargin>0&&clear53.reactionMargin>0);
+      const len53=Math.hypot(presser53.from.x-ball53.x,presser53.from.y-ball53.y);
+      const toward53={x:(presser53.from.x-ball53.x)/len53,y:(presser53.from.y-ball53.y)/len53};
+      assert.equal(secondary53(ball53,toward53,6,.15,presser53,.45,.75),null);
+      assert.equal(secondary53(ball53,west53,6,.005,presser53,.45,.75),null);
+      assert.equal(secondary53(ball53,west53,6,.15,{...presser53,from:{x:ball53.x+.1,y:ball53.y}},.45,.75),null);
+      assert.equal(secondary53({x:0,y:0},{x:-1,y:0},1,.8,
+        {id:"fast",from:{x:.7,y:0},cap:{speed:8,acceleration:10,reaction:.15}},.45,.75),null);
+      const double53=audit37.result.actions.find(a=>a.contestPoke?.clearance.some(p=>p.basis==="nominal_secondary_press_reach_envelope"));
+      if(double53){
+        assert.ok(double53.contestPoke.clearance.every(p=>p.margin>0));
+        assert.ok(double53.after.seconds>=double53.contestPoke.endSeconds);
+        assert.equal(double53.contestPoke.randomDraws,0);
+      }
+      console.log("V53 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"secondary press witnessed:",!!double53);
+
       console.log("V52 terminal diagnostic:",JSON.stringify({terminal:audit37.result.terminal,positions:audit37.result.terminalPositions,
         fatigue:audit37.result.fatigue?.players,actions:audit37.result.actions.slice(-4).map(a=>({kind:a.kind,before:a.before,after:a.after,
         result:a.result,ballPosition:a.ballPosition,candidates:a.candidates,contestPoke:a.contestPoke,contestResolution:a.contestResolution,geometry:a.geometry}))}));
