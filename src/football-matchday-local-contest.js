@@ -97,6 +97,31 @@ export function secondaryPressClearance(ball,u,speed,flight,q,tackleRadius,recei
 }
 // V54: refine only a failed coarse secondary-pressure search, without
 // changing any already qualified coarse release or the independent race.
+// V55: recognise a repeated press episode even when the nearest
+// opponent changes. Use only completed recoveries on the current side
+// and keep the old single-rival contract for ordinary duels.
+export function repeatedPressSupport(actions,state){
+ if(!Array.isArray(actions)||!state?.playerId||!finite(state.seconds))return null;
+ const latest=actions.at(-1);
+ if(!latest?.contestPoke||latest.after?.playerId!==state.playerId||
+   latest.after.control!==state.control)return null;
+ const rival=latest.contestPoke.rivalId;
+ if(!rival)return null;
+ const recent=[];
+ for(let i=actions.length-1;i>=0;i--){
+   const a=actions[i],age=state.seconds-a.after?.seconds;
+   if(!finite(age)||age<0||age>8)break;
+   if(["for","against"].includes(a.after.control)&&a.after.control!==state.control)break;
+   if(a.contestPoke?.actorId===state.playerId&&a.after.playerId===state.playerId&&a.after.control===state.control)recent.push(a);
+ }
+ const same=recent.filter(a=>a.contestPoke.rivalId===rival);
+ const rivals=[...new Set(recent.flatMap(a=>[a.contestPoke.rivalId,
+   ...(a.contestPoke.clearance??[]).filter(p=>p.basis==="nominal_secondary_press_reach_envelope").map(p=>p.id)]).filter(Boolean))];
+ if(recent.length>=2&&rivals.length>=2&&recent.some(a=>a.contestPoke.repeatEscape&&
+   a.contestPoke.clearance?.some(p=>p.basis==="nominal_secondary_press_reach_envelope")))
+   return {carrierId:state.playerId,rivalId:rival,rivalIds:rivals,count:recent.length};
+ return same.length>=2?{carrierId:state.playerId,rivalId:rival,count:same.length}:null;
+}
 export function repeatPressGrid(refine=false){
  const angles=refine?[-37.5,-22.5,-7.5,7.5,22.5,37.5]:[-45,-30,-15,0,15,30,45];
  return [.15,.25,.35,.45,.55].flatMap(duration=>angles.map(degrees=>({duration,degrees})));
