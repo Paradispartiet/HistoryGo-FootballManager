@@ -2158,6 +2158,25 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.equal(escape50.result,"controlled_recovery");
       assert.ok(audit37.coveredSeconds>1714.4854737250978);
       console.log("V50 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      const {hasRepeatPressRecovery:repeat52}=await import("../src/football-matchday-local-contest.js");
+      const receipt52={kind:"loose_ball",result:"controlled_recovery",after:{playerId:"d7",control:"against",seconds:10},
+        contestPoke:{repeatEscape:{lead:.15}}};
+      const challenge52=[receipt52,{kind:"carry"},{kind:"defensive_duel"}];
+      assert.equal(repeat52(challenge52,"d7",11),true);
+      assert.equal(repeat52(challenge52,"d7",12),true);
+      assert.equal(repeat52(challenge52,"d7",12.01),false);
+      assert.equal(repeat52(challenge52,"d7",9),false);
+      assert.equal(repeat52(challenge52,"d8",11),false);
+      assert.equal(repeat52([...challenge52,{kind:"pass"}],"d7",11),false);
+      assert.equal(repeat52([...challenge52,{kind:"loose_ball",after:{control:"loose",seconds:11}}],"d7",11),false);
+      assert.equal(repeat52([{...receipt52,contestPoke:undefined}],"d7",11),false);
+      assert.ok(audit37.coveredSeconds>=1715.2113460954672-1e-8);
+      // Log the actual next blocker and its full position/load context, not a synthetic guess.
+      console.log("V52 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      console.log("V52 terminal diagnostic:",JSON.stringify({terminal:audit37.result.terminal,positions:audit37.result.terminalPositions,
+        fatigue:audit37.result.fatigue?.players,actions:audit37.result.actions.slice(-4).map(a=>({kind:a.kind,before:a.before,after:a.after,
+        result:a.result,ballPosition:a.ballPosition,candidates:a.candidates,contestPoke:a.contestPoke,contestResolution:a.contestResolution,geometry:a.geometry}))}));
+
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
