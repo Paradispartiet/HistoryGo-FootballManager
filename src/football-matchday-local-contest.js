@@ -69,6 +69,28 @@ export function hasRepeatPressRecovery(actions,carrier,seconds){
  }
  return false;
 }
+// V58: remember a narrowly won straight release only until the next
+// immediate challenge of the same carrier. This is contextual eligibility,
+// not a claim that the subsequent touch will be won.
+export function recentDirectPokeReceipt(actions,carrier,seconds,contestSeconds){
+ if(!Array.isArray(actions)||!carrier||!finite(seconds)||!finite(contestSeconds)||contestSeconds<=0)return null;
+ const recent=actions.slice(-5);
+ for(let i=recent.length-1;i>=0;i--){
+   const a=recent[i];if(a.kind!=="loose_ball")continue;
+   const p=a.contestPoke,age=seconds-a.after?.seconds;
+   if(a.result!=="controlled_recovery"||a.after?.playerId!==carrier||
+     !["for","against"].includes(a.after?.control)||!finite(age)||age<0||age>2||
+     !p||p.actorId!==carrier||!p.rivalId||p.directionChoice||p.repeatEscape||p.dualPressure||
+     !recent.slice(i+1).every(q=>["carry","defensive_duel"].includes(q.kind))||
+     !Array.isArray(a.candidates))return null;
+   const own=a.candidates.find(q=>q.id===carrier&&q.side===a.after.control)?.time;
+   const opp=Math.min(...a.candidates.filter(q=>q.side!==a.after.control&&finite(q.time)).map(q=>q.time));
+   const lead=opp-own;
+   if(!finite(lead)||lead<=contestSeconds||lead>2*contestSeconds)return null;
+   return {carrierId:carrier,rivalId:p.rivalId,priorLead:lead};
+ }
+ return null;
+}
 // V53: a second opponent may start inside the reception radius but
 // outside tackle reach. Before reaction, require a clear tackle path;
 // after reaction, require reception-radius clearance against the entire

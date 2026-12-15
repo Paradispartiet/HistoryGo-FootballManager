@@ -2292,6 +2292,29 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       }
       console.log("V57 exact V53 incident:",JSON.stringify({selection:touch57.evidence.repeatEscape,terminal:received57.terminal}));
       console.log("V57 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"dual releases:",dual57.length);
+      const {recentDirectPokeReceipt:direct58,resolveExclusivePokeReceipt:receive58}=await import("../src/football-matchday-local-contest.js");
+      const prior58={kind:"loose_ball",result:"controlled_recovery",after:{control:"for",playerId:"bh5",seconds:1945.586081071273},
+        contestPoke:{actorId:"bh5",rivalId:"d7"},candidates:[{id:"bh5",side:"for",time:.7880254737100844},{id:"d7",side:"against",time:.9203141621133383}]};
+      const seq58=[prior58,{kind:"carry"},{kind:"defensive_duel"}],context58=direct58(seq58,"bh5",1945.736081071273,.12);
+      assert.equal(context58.carrierId,"bh5");assert.equal(context58.rivalId,"d7");
+      assert.ok(context58.priorLead>.12&&context58.priorLead<.24);
+      assert.equal(direct58(seq58,"bh5",1948,.12),null);
+      assert.equal(direct58(seq58,"d7",1945.736081071273,.12),null);
+      assert.equal(direct58([...seq58,{kind:"pass"}],"bh5",1945.736081071273,.12),null);
+      assert.equal(direct58([{...prior58,contestPoke:{...prior58.contestPoke,directionChoice:{}}}],"bh5",1945.736081071273,.12),null);
+      const coords58=[["bh5",29.00198115960533,25.72249302819971,.8993514792504825],["bh4",40.673775163641665,17.362935079085887,.9998635164066246],["bh0",28.27504084925371,7.218528605564257,1],["d1",39.731445600312675,97.60178468420477,1],["d2",59.61558829372061,77.71151417286966,1],["d3",23.909967565619898,78.97089246398741,1],["bh1",34.736770466993974,7.861730946431594,1],["bh2",1.6155828377255386,6.801250693544364,1],["bh3",33.61892904187447,17.24061062340343,.9997246088081013],["bh6",7.58683986117126,9.288117336830265,1],["bh7",8.200263712395602,17.247342679107227,1],["bh8",28.67541484422544,20.16242709191923,.9806137599053574],["bh9",40.76507903344298,9.195346618421116,1],["bh10",37.09293995720533,13.628953409466215,1],["d4",.7507241661417707,81.04306029071908,1],["d5",40.11981985346551,89.6087656735078,1],["d6",51.33372249602344,75.81731751619544,1],["d7",29.29327654948417,25.71048352893176,.9940306114649716],["d8",66.96690473503945,74.35033887006054,1],["d9",.9969183742136303,62.79682818706497,1],["d10",30.186943376037906,77.39612795837334,1],["d11",67.02162417152714,78.76569546489816,1]];
+      const cfg58={...fullCfg36,players:coords58.map(([id,x,y,readiness])=>{const p=fullCfg36.players.find(p=>p.id===id);return {...p,x,y,capacity:{...p.capacity,readiness}};})};
+      const ball58={x:28.252617750811446,y:25.753387713189685};
+      const race58={result:"contested_recovery",contestId:"d7",terminal:{control:"loose",playerId:null,seconds:1946.7740619760457},ballPosition:ball58,space:{pos:id=>cfg58.players.find(p=>p.id===id)}};
+      const receipt58=receive58(cfg58,fullXi36,race58,2700);
+      assert.equal(receipt58?.terminal.playerId,"bh5");
+      assert.ok(receipt58.evidence.clearance.every(p=>p.margin>0));
+      assert.equal(receive58(cfg58,fullXi36,{...race58,space:{pos:id=>id==="d7"?{x:ball58.x+.76,y:ball58.y}:race58.space.pos(id)}},2700),null);
+      const actual58=audit37.result.actions.filter(a=>a.contestResolution?.directRechallenge);
+      for(const a of actual58){assert.equal(a.result,"controlled_after_contest");assert.ok(a.contestResolution.clearance.every(p=>p.margin>0));}
+      console.log("V58 exact V57 incident:",JSON.stringify({terminal:receipt58.terminal,minClearance:Math.min(...receipt58.evidence.clearance.map(p=>p.margin))}));
+      console.log("V58 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"direct receipts:",actual58.length);
+
 
 
 
