@@ -134,7 +134,7 @@ export function createDefaultOpponent() {
 //   - historisk formasjonsfit gir en liten bonus/penalty,
 //   - matchEngineEffects gir kun en liten tendens,
 //   - aktive lagklasser gir en liten bonus.
-export function calculateMatchStrength({ teamFit, formation, activeClassifications, formationMatchup, roleFamiliarityBonus, conditionPenalty, weaknessWorkBonus } = {}) {
+export function calculateMatchStrength({ teamFit, formation, activeClassifications, formationMatchup, roleFamiliarityBonus, conditionPenalty, weaknessWorkBonus, motivationModifier } = {}) {
   const fit = teamFit || {};
   const metrics = fit.metrics || {};
   const completeCount = num(fit.completeCount);
@@ -243,6 +243,8 @@ export function calculateMatchStrength({ teamFit, formation, activeClassificatio
   // sier at treneren har åpnet en dør og gått gjennom den.
   const weaknessBonus = clampRange(num(weaknessWorkBonus), 0, 4);
 
+  const motivation = missing === 0 && completeCount === 11 && totalSlots === 11 && Number.isFinite(motivationModifier)
+    ? clampRange(Math.round(motivationModifier), -2, fatiguePenalty > 0 ? 0 : 2) : 0;
   let finalStrength = baseTeamScore;
   finalStrength -= fatiguePenalty;
   finalStrength -= incompletePenalty;
@@ -252,6 +254,7 @@ export function calculateMatchStrength({ teamFit, formation, activeClassificatio
   finalStrength += classificationBonus;
   finalStrength += familiarityBonus;
   finalStrength += weaknessBonus;
+  finalStrength += motivation;
   finalStrength = clamp(Math.round(finalStrength));
 
   return {
@@ -267,6 +270,7 @@ export function calculateMatchStrength({ teamFit, formation, activeClassificatio
       classificationBonus,
       roleFamiliarityBonus: familiarityBonus,
       weaknessWorkBonus: weaknessBonus,
+      ...(motivation !== 0 ? { motivationModifier: motivation } : {}),
       fatiguePenalty,
       missing
     }
@@ -278,16 +282,16 @@ export function calculateMatchStrength({ teamFit, formation, activeClassificatio
 //   - desimaldelen er sjansen for +1 mål,
 //   - litt ekstra sjanse for et bonusmål når xG er høy (> 1.6),
 //   - klampes til 0-6 for å holde resultatene realistiske.
-function rollGoals(xg) {
+function rollGoals(xg, rng = Math.random) {
   const safeXg = clampRange(num(xg), 0, 6);
   let goals = Math.floor(safeXg);
   const fractional = safeXg - goals;
 
-  if (Math.random() < fractional) {
+  if (rng() < fractional) {
     goals += 1;
   }
 
-  if (safeXg > 1.6 && Math.random() < 0.18) {
+  if (safeXg > 1.6 && rng() < 0.18) {
     goals += 1;
   }
 
@@ -427,9 +431,9 @@ function computeBaseExpectedGoals({ tp, historicalScore, opponent, teamStrength,
 }
 
 // Simulerer én kampdag for det valgte systemet og returnerer ett resultat.
-export function simulateMatchday({ teamFit, formation, activeClassifications, opponent } = {}) {
+export function simulateMatchday({ teamFit, formation, activeClassifications, opponent, conditionPenalty, motivationModifier, rngFor = Math.random, rngAgainst = Math.random } = {}) {
   const matchOpponent = opponent || createDefaultOpponent();
-  const strength = calculateMatchStrength({ teamFit, formation, activeClassifications });
+  const strength = calculateMatchStrength({ teamFit, formation, activeClassifications, conditionPenalty, motivationModifier });
   const tp = strength.tacticalProfile;
   const formationProfile = strength.formationProfile;
 
@@ -453,8 +457,8 @@ export function simulateMatchday({ teamFit, formation, activeClassifications, op
   const expectedGoalsFor = clampRange(round2(baseXg.expectedGoalsFor), 0.2, 4.0);
   const expectedGoalsAgainst = clampRange(round2(baseXg.expectedGoalsAgainst), 0.1, 4.0);
 
-  const goalsFor = rollGoals(expectedGoalsFor);
-  const goalsAgainst = rollGoals(expectedGoalsAgainst);
+  const goalsFor = rollGoals(expectedGoalsFor, rngFor);
+  const goalsAgainst = rollGoals(expectedGoalsAgainst, rngAgainst);
 
   let outcome = "draw";
   if (goalsFor > goalsAgainst) {
@@ -1899,7 +1903,7 @@ export function createLeaguePressEscapePolicy(opponent, initialPlan, nextPlan, c
   return {basis:"league_home_press_escape", ...(decisionPlans?{decisionPlans,wingVersion:1}:{}), nextPlan, directResponseVersion:1, returnVersion:1, rotationVersion:1};
 }
 
-export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario, opponentIdentityContext } = {}) {
+export function createMatchdaySession({ teamFit, formation, tactic, activeClassifications, coachContext, opponent, trainingFocus, formationKnowledge, offPitchContext, relationships, staffIdentity, roleFamiliarityBonus, weaknessWorkBonus, benchPlayers, roles, conditionPenalty, conditionByPlayerId, motivationModifier, opponentAnalysisPlan, ownCornerScenario, restartScenario, ownFreeKickScenario, penaltyScenario, finishingScenario, phaseResponsibilityPlan, autonomousPlanScenario, opponentIdentityContext } = {}) {
   const matchOpponent = opponent || pickOpponentProfile();
 
   // Formasjons-matchup mot motstanderens spillestil (Formation Knowledge Engine).
@@ -1923,7 +1927,7 @@ export function createMatchdaySession({ teamFit, formation, tactic, activeClassi
       })
     : null;
 
-  const strength = calculateMatchStrength({ teamFit, formation, activeClassifications, formationMatchup, roleFamiliarityBonus, weaknessWorkBonus, conditionPenalty });
+  const strength = calculateMatchStrength({ teamFit, formation, activeClassifications, formationMatchup, roleFamiliarityBonus, weaknessWorkBonus, conditionPenalty, motivationModifier });
   const tp = strength.tacticalProfile;
 
   // roleFitAverage trengs av flere hendelses-sjekker, men er ikke del av v1-
