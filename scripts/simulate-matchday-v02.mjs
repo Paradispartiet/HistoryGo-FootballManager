@@ -2115,7 +2115,15 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(throw47.geometry.clearance.every(p=>p.margin>0));
       assert.ok(throw47.geometry.assignments.every(p=>p.readySeconds<=throw47.geometry.releaseSeconds));
       assert.ok(audit37.coveredSeconds>1497.6916798902012);
-      console.log("V47 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      console.log("V47+ audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
+      const angled48=audit37.result.actions.find(a=>a.contestPoke?.directionChoice);
+      assert.ok(angled48);
+      assert.equal(angled48.contestPoke.directionChoice.directBlocked,true);
+      assert.ok(Math.abs(angled48.contestPoke.directionChoice.angleDegrees)===45);
+      assert.ok(angled48.contestPoke.directionChoice.radialSeparationSpeed>angled48.contestPoke.directionChoice.rivalSpeedCap);
+      assert.ok(angled48.contestPoke.clearance.every(p=>p.margin>0));
+      assert.ok(audit37.coveredSeconds>1712.2978104522235);
+      console.log("V48 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker);
     }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.

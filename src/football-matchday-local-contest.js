@@ -56,8 +56,7 @@ export function resolveContestPoke(c,xi,race,end){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
  const ball=race.ballPosition,start=race.terminal.seconds,speed=6;
- let flight=.25,length=flight*speed,boundary=null;
- if(!finite(ball?.x)||!finite(ball?.y)||start+flight>=end)return null;
+ if(!finite(ball?.x)||!finite(ball?.y)||start+.25>=end)return null;
  const rows=c.players.map(p=>{const from=race.space.pos(p.id,start),cap=localCapacity(c,p.id);
   return from&&cap?{id:p.id,side:p.side,from,cap,d:dist(from,ball)}:null;});
  if(rows.some(p=>!p))return null;
@@ -66,8 +65,16 @@ export function resolveContestPoke(c,xi,race,end){
  const actor=centered[0],near=rows.filter(p=>p!==actor&&p.d<=c.model.tackleRadius+1e-8);
  if(near.length!==1||near[0].side===actor.side||near[0].d<=.05||
   actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
- const rival=near[0],u={x:(ball.x-rival.from.x)/rival.d,y:(ball.y-rival.from.y)/rival.d},
-  intended={x:ball.x+u.x*length,y:ball.y+u.y*length};
+ const rival=near[0],away={x:(ball.x-rival.from.x)/rival.d,y:(ball.y-rival.from.y)/rival.d};
+ let blockedDirect=false;
+ function attempt(angle){
+ let flight=.25,length=flight*speed,boundary=null;
+ const u={x:away.x*Math.cos(angle)-away.y*Math.sin(angle),y:away.x*Math.sin(angle)+away.y*Math.cos(angle)};
+ // The radial separation rate is at least speed*cos(angle) along
+ // the ray. It must exceed the rival's full speed cap even during a
+ // rotated release. No contact immunity or assumed dribble success.
+ if(speed*Math.cos(angle)<=rival.cap.speed)return null;
+ const intended={x:ball.x+u.x*length,y:ball.y+u.y*length};
  let target=intended;
  if(target.x<=.11||target.x>=c.width-.11||target.y<=.11||target.y>=c.length-.11){
    // V44: the ball can be on a line and still in play. Only a complete
@@ -106,7 +113,7 @@ export function resolveContestPoke(c,xi,race,end){
   return dist(p,{x:ball.x+u.x*t,y:ball.y+u.y*t});};
  const clearance=rows.filter(p=>p!==actor&&p!==rival).map(p=>({id:p.id,
   margin:segmentDistance(p.from)-capacityDistance(p.cap,flight)-c.receiveRadius}));
- if(clearance.some(p=>p.margin<=0))return null;
+ if(clearance.some(p=>p.margin<=0)){if(angle===0)blockedDirect=true;return null;}
  // Players chase the moving ball toward its known endpoint in this
  // explicitly nominal short interval; no one is assigned possession.
  const chase=boundary?boundary.crossing:target;
@@ -115,5 +122,18 @@ export function resolveContestPoke(c,xi,race,end){
  return {terminal:{control:"loose",playerId:null,seconds:start+flight},ballPosition:boundary?.crossing??target,...(boundary?{boundary}:{}),
   space:{pos:id=>positions.find(p=>p.id===id)??null},
   evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:rival.id,startSeconds:start,
-   endSeconds:start+flight,origin:ball,target,speed,clearance,positions,...(boundary?{boundary}:{}),randomDraws:0}};
+   endSeconds:start+flight,origin:ball,target,speed,clearance,positions,...(boundary?{boundary}:{}),
+   ...(angle!==0?{directionChoice:{basis:"nominal_clear_angled_contest_release",angleDegrees:angle*180/Math.PI,
+     radialSeparationSpeed:speed*Math.cos(angle),rivalSpeedCap:rival.cap.speed,directBlocked:true}}:{}),randomDraws:0}};
+ }
+ const direct=attempt(0);
+ if(direct||!blockedDirect)return direct;
+ // Only a blocked direct ray triggers alternatives. Both rays move
+ // away from the tackler; compare clear routes by progress, clearance,
+ // then coordinates. Unknown/blocked rays remain unmodeled.
+ const options=[-Math.PI/4,Math.PI/4].map(attempt).filter(Boolean);
+ const progress=p=>(actor.side==="for"?1:-1)*(p.evidence.target.y-ball.y);
+ const margin=p=>Math.min(...p.evidence.clearance.map(q=>q.margin));
+ options.sort((a,b)=>progress(b)-progress(a)||margin(b)-margin(a)||a.evidence.target.x-b.evidence.target.x);
+ return options[0]??null;
 }
