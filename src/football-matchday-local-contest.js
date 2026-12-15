@@ -126,6 +126,61 @@ export function repeatPressGrid(refine=false){
  const angles=refine?[-37.5,-22.5,-7.5,7.5,22.5,37.5]:[-45,-30,-15,0,15,30,45];
  return [.15,.25,.35,.45,.55].flatMap(duration=>angles.map(degrees=>({duration,degrees})));
 }
+// V57: nominal simultaneous two-presser release. Unique centered
+// actor may touch, but both rivals must be separating throughout flight.
+// Their initial tackle proximity is NOT evidence of exclusive control.
+function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end){
+ const speed=6;
+ if(near.length!==2||actor.cap.speed>=speed||near.some(q=>q.side===actor.side||q.d<=.05))return null;
+ const rad=near.map(q=>({q,x:(ball.x-q.from.x)/q.d,y:(ball.y-q.from.y)/q.d}));
+ const sum={x:rad.reduce((v,r)=>v+r.x,0),y:rad.reduce((v,r)=>v+r.y,0)};
+ if(Math.hypot(sum.x,sum.y)<1e-8)return null;
+ const base=Math.atan2(sum.y,sum.x),options=[];
+ for(const duration of [.15,.25,.35,.45,.55])for(let degrees=-60;degrees<=60;degrees+=7.5){
+   if(start+duration>=end)continue;
+   const angle=base+degrees*Math.PI/180,u={x:Math.cos(angle),y:Math.sin(angle)};
+   const at=t=>({x:ball.x+speed*t*u.x,y:ball.y+speed*t*u.y});
+   const target=at(duration);
+   if(target.x<=.11||target.x>=c.width-.11||target.y<=.11||target.y>=c.length-.11)continue;
+   const close=rad.map(({q,x,y})=>{
+     const radialSpeed=speed*(x*u.x+y*u.y);
+     const maxRunningSpeed=Math.min(q.cap.speed,q.cap.acceleration*Math.max(0,duration-q.cap.reaction));
+     const deadline=Math.min(duration,q.cap.reaction);
+     const margin=dist(q.from,at(deadline))-capacityDistance(q.cap,deadline)-c.receiveRadius;
+     return {id:q.id,margin,radialSpeed,maxRunningSpeed,deadline,
+       basis:"nominal_dual_tackle_separation"};
+   });
+   // Positive radial derivative and increasing distance minus reachable
+   // radius prove no re-entry after the reaction/endpoint deadline.
+   if(close.some(q=>q.radialSpeed<=q.maxRunningSpeed+1e-8||q.margin<=1e-8))continue;
+   const clearance=rows.filter(q=>q!==actor&&!near.includes(q)).map(q=>{
+     const along=Math.max(0,Math.min(speed*duration,(q.from.x-ball.x)*u.x+(q.from.y-ball.y)*u.y));
+     return {id:q.id,margin:dist(q.from,{x:ball.x+along*u.x,y:ball.y+along*u.y})-capacityDistance(q.cap,duration)-c.receiveRadius};
+   });
+   if(clearance.some(q=>q.margin<=1e-8))continue;
+   const positions=rows.map(q=>{
+     const d=dist(q.from,target),f=d?Math.min(1,capacityDistance(q.cap,duration)/d):0;
+     return {id:q.id,x:q.from.x+(target.x-q.from.x)*f,y:q.from.y+(target.y-q.from.y)*f};
+   });
+   const access=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>({
+     side:q.side,time:capacityArrival(q.cap,Math.max(0,dist(positions.find(p=>p.id===q.id),target)-c.receiveRadius))
+   }));
+   const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
+   const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
+   if(!finite(own)||!finite(opp)||start+duration+own>=end||opp-own<=c.model.contestSeconds+1e-8)continue;
+   options.push({duration,degrees,target,positions,clearance:[...close,...clearance],own,opp,lead:opp-own});
+ }
+ options.sort((a,b)=>b.lead-a.lead||a.duration-b.duration||a.target.x-b.target.x||a.target.y-b.target.y);
+ const p=options[0];if(!p)return null;
+ return {terminal:{control:"loose",playerId:null,seconds:start+p.duration},ballPosition:p.target,
+  space:{pos:id=>p.positions.find(q=>q.id===id)??null},
+  evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:near[0].id,
+   startSeconds:start,endSeconds:start+p.duration,origin:ball,target:p.target,speed,
+   clearance:p.clearance,positions:p.positions,randomDraws:0,
+   dualPressure:{basis:"nominal_dual_tackle_separation",rivalIds:near.map(q=>q.id),angleDegrees:p.degrees},
+   repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
+     ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}}};
+}
 export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
@@ -137,8 +192,9 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  const centered=rows.filter(p=>p.d<=.05);
  if(centered.length!==1)return null;
  const actor=centered[0],near=rows.filter(p=>p!==actor&&p.d<=c.model.tackleRadius+1e-8);
- if(near.length!==1||near[0].side===actor.side||near[0].d<=.05||
-  actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
+ if(actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
+ if(repeatEscape&&near.length===2)return resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end);
+ if(near.length!==1||near[0].side===actor.side||near[0].d<=.05)return null;
  const rival=near[0],away={x:(ball.x-rival.from.x)/rival.d,y:(ball.y-rival.from.y)/rival.d};
  let blockedDirect=false;
  function attempt(angle,duration=.25){
