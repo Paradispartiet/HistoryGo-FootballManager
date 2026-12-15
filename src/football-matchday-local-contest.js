@@ -52,7 +52,7 @@ export function resolveContestedAccess(c,xi,race,end){
 // tackle reach, and the ball moves strictly away from that opponent.
 // From-rest reaction/acceleration are the existing contest assumptions.
 // Reject other actors who could intercept the ray; no arbitrary tie break.
-export function resolveContestPoke(c,xi,race,end){
+export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
  const ball=race.ballPosition,start=race.terminal.seconds,speed=6;
@@ -67,8 +67,9 @@ export function resolveContestPoke(c,xi,race,end){
   actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
  const rival=near[0],away={x:(ball.x-rival.from.x)/rival.d,y:(ball.y-rival.from.y)/rival.d};
  let blockedDirect=false;
- function attempt(angle){
- let flight=.25,length=flight*speed,boundary=null;
+ function attempt(angle,duration=.25){
+ let flight=duration,length=flight*speed,boundary=null;
+ if(start+flight>=end)return null;
  const u={x:away.x*Math.cos(angle)-away.y*Math.sin(angle),y:away.x*Math.sin(angle)+away.y*Math.cos(angle)};
  // The radial separation rate is at least speed*cos(angle) along
  // the ray. It must exceed the rival's full speed cap even during a
@@ -124,9 +125,33 @@ export function resolveContestPoke(c,xi,race,end){
   evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:rival.id,startSeconds:start,
    endSeconds:start+flight,origin:ball,target,speed,clearance,positions,...(boundary?{boundary}:{}),
    ...(angle!==0?{directionChoice:{basis:"nominal_clear_angled_contest_release",angleDegrees:angle*180/Math.PI,
-     radialSeparationSpeed:speed*Math.cos(angle),rivalSpeedCap:rival.cap.speed,directBlocked:true}}:{}),randomDraws:0}};
+     radialSeparationSpeed:speed*Math.cos(angle),rivalSpeedCap:rival.cap.speed,directBlocked:blockedDirect}}:{}),randomDraws:0}};
  }
  const direct=attempt(0);
+ // V50: after an immediate re-challenge following an exclusive receipt,
+ // evaluate safe release directions and lengths against observed access.
+ // The selected path still has to pass the independent recovery solver.
+ if(repeatEscape){
+   const choices=[direct,...[.15,.25,.35,.45,.55].flatMap(duration=>
+     [-45,-30,-15,0,15,30,45].map(deg=>attempt(deg*Math.PI/180,duration)))].filter(p=>p&&!p.boundary);
+   const evaluated=choices.map(p=>{
+     const target=p.ballPosition;
+     const access=rows.map(q=>{
+       const at=p.space.pos(q.id);
+       return {id:q.id,side:q.side,time:Math.max(q.cap.reaction,capacityArrival(q.cap,Math.max(0,dist(at,target)-c.receiveRadius)))};
+     });
+     const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
+     const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
+     return {p,own,opp,lead:opp-own};
+   }).filter(q=>q.lead>c.model.contestSeconds+1e-8);
+   evaluated.sort((a,b)=>b.lead-a.lead||a.p.terminal.seconds-b.p.terminal.seconds||
+     a.p.ballPosition.x-b.p.ballPosition.x||a.p.ballPosition.y-b.p.ballPosition.y);
+   if(evaluated.length){
+     const {p,own,opp,lead}=evaluated[0];
+     return {...p,evidence:{...p.evidence,repeatEscape:{basis:"nominal_repeated_press_access_choice",
+       candidates:evaluated.length,ownArrival:own,opponentArrival:opp,lead,threshold:c.model.contestSeconds}}};
+   }
+ }
  if(direct||!blockedDirect)return direct;
  // Only a blocked direct ray triggers alternatives. Both rays move
  // away from the tackler; compare clear routes by progress, clearance,
