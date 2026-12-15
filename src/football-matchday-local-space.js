@@ -2,7 +2,7 @@ import {validFatiguePolicy,initialFatigue,fatigueStep,fatigueMeters,fatigueSnaps
 import {validPenaltyPolicy,prepareLocalPenalty} from "./football-matchday-local-penalty.js";
 import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-foul.js";
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
-import {validContestContinuation,resolveContestedAccess,resolveContestPoke,resolveExclusivePokeReceipt} from "./football-matchday-local-contest.js";
+import {validContestContinuation,resolveContestedAccess,resolveContestPoke,resolveExclusivePokeReceipt,hasRepeatPressRecovery} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
 import {continuityLimits,continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
@@ -429,9 +429,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         }
       }
       if(state.control==="loose"){
-        const repeatEscape=config.fullMatchPolicy==="audited_half_prefix_v1"&&actions.slice(-5).some(a=>
-          a.contestResolution?.basis==="nominal_exclusive_poke_receipt"&&a.after.playerId===before.playerId&&
-          state.seconds-a.after.seconds<=2);
+        const repeatEscape=config.fullMatchPolicy==="audited_half_prefix_v1"&&
+          hasRepeatPressRecovery(actions,before.playerId,state.seconds);
         const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,loosePoint,{x:0,y:0},end,repeatEscape?{repeatEscape:true}:null);
         if(!race){stop="unresolved_carry_contact";break;}
         state=race.terminal;

@@ -52,6 +52,23 @@ export function resolveContestedAccess(c,xi,race,end){
 // tackle reach, and the ball moves strictly away from that opponent.
 // From-rest reaction/acceleration are the existing contest assumptions.
 // Reject other actors who could intercept the ray; no arbitrary tie break.
+// V52: propagate the same bounded release choice to an immediately
+// re-challenged, independently recovered ball, not only V49 receipts.
+export function hasRepeatPressRecovery(actions,carrier,seconds){
+ if(!carrier||!finite(seconds)||!Array.isArray(actions))return false;
+ const recent=actions.slice(-5);
+ for(let i=recent.length-1;i>=0;i--){
+   const a=recent[i];
+   if(a.kind!=="loose_ball")continue;
+   const elapsed=seconds-a.after?.seconds;
+   return a.after?.playerId===carrier&&["for","against"].includes(a.after.control)&&
+     finite(elapsed)&&elapsed>=0&&elapsed<=2&&
+     (a.contestResolution?.basis==="nominal_exclusive_poke_receipt"||
+       a.result==="controlled_recovery"&&!!a.contestPoke?.repeatEscape)&&
+     recent.slice(i+1).every(q=>["carry","defensive_duel"].includes(q.kind));
+ }
+ return false;
+}
 export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
