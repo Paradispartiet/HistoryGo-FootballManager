@@ -91,6 +91,23 @@ export function recentDirectPokeReceipt(actions,carrier,seconds,contestSeconds){
  }
  return null;
 }
+// V59: the independently witnessed reception point remains available
+// for the immediate prepared pass after a direct rechallenge as well.
+// Never reconstruct an older ball location or assume possession.
+export function witnessedPressureReceipt(action,state,adaptation){
+ if(action?.kind!=="loose_ball"||!state?.playerId||!finite(state.seconds)||
+   action.after?.playerId!==state.playerId||action.after?.control!==state.control||
+   !["for","against"].includes(state.control)||action.after.seconds!==state.seconds)return null;
+ const multi=adaptation?.rivalIds&&action.result==="controlled_recovery"&&action.contestPoke?.repeatEscape;
+ const proof=action.contestResolution,context=proof?.directRechallenge;
+ const direct=action.result==="controlled_after_contest"&&proof?.basis==="nominal_exclusive_poke_receipt"&&
+   context?.carrierId===state.playerId&&proof.winnerId===state.playerId&&proof.winnerSide===state.control&&
+   proof.endSeconds===state.seconds&&context.rivalId===action.contestPoke?.rivalId&&
+   Array.isArray(proof.clearance)&&proof.clearance.length>0&&proof.clearance.every(q=>finite(q.margin)&&q.margin>1e-8);
+ const ball=multi?action.ballPosition:direct?proof.ballPosition:null;
+ if(!finite(ball?.x)||!finite(ball?.y))return null;
+ return {x:ball.x,y:ball.y};
+}
 // V53: a second opponent may start inside the reception radius but
 // outside tackle reach. Before reaction, require a clear tackle path;
 // after reaction, require reception-radius clearance against the entire
