@@ -56,7 +56,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
  const ball=race.ballPosition,start=race.terminal.seconds,speed=6;
- if(!finite(ball?.x)||!finite(ball?.y)||start+.25>=end)return null;
+ if(!finite(ball?.x)||!finite(ball?.y)||start+(repeatEscape?.15:.25)>=end)return null;
  const rows=c.players.map(p=>{const from=race.space.pos(p.id,start),cap=localCapacity(c,p.id);
   return from&&cap?{id:p.id,side:p.side,from,cap,d:dist(from,ball)}:null;});
  if(rows.some(p=>!p))return null;
@@ -114,7 +114,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
   return dist(p,{x:ball.x+u.x*t,y:ball.y+u.y*t});};
  const clearance=rows.filter(p=>p!==actor&&p!==rival).map(p=>({id:p.id,
   margin:segmentDistance(p.from)-capacityDistance(p.cap,flight)-c.receiveRadius}));
- if(clearance.some(p=>p.margin<=0)){if(angle===0)blockedDirect=true;return null;}
+ if(clearance.some(p=>p.margin<=0)){if(angle===0&&duration===.25)blockedDirect=true;return null;}
  // Players chase the moving ball toward its known endpoint in this
  // explicitly nominal short interval; no one is assigned possession.
  const chase=boundary?boundary.crossing:target;
@@ -132,31 +132,31 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  // evaluate safe release directions and lengths against observed access.
  // The selected path still has to pass the independent recovery solver.
  if(repeatEscape){
-   const choices=[direct,...[.15,.25,.35,.45,.55].flatMap(duration=>
-     [-45,-30,-15,0,15,30,45].map(deg=>attempt(deg*Math.PI/180,duration)))].filter(p=>p&&!p.boundary);
+   const choices=[.15,.25,.35,.45,.55].flatMap(duration=>
+     [-45,-30,-15,0,15,30,45].map(deg=>duration===.25&&deg===0?direct:attempt(deg*Math.PI/180,duration))).filter(p=>p&&!p.boundary);
    const evaluated=choices.map(p=>{
      const target=p.ballPosition;
-     const access=rows.map(q=>{
+     const access=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>{
        const at=p.space.pos(q.id);
        return {id:q.id,side:q.side,time:Math.max(q.cap.reaction,capacityArrival(q.cap,Math.max(0,dist(at,target)-c.receiveRadius)))};
      });
      const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
      const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
      return {p,own,opp,lead:opp-own};
-   }).filter(q=>q.lead>c.model.contestSeconds+1e-8);
+   }).filter(q=>finite(q.own)&&finite(q.opp)&&q.p.terminal.seconds+q.own<end&&q.lead>c.model.contestSeconds+1e-8);
    evaluated.sort((a,b)=>b.lead-a.lead||a.p.terminal.seconds-b.p.terminal.seconds||
      a.p.ballPosition.x-b.p.ballPosition.x||a.p.ballPosition.y-b.p.ballPosition.y);
    if(evaluated.length){
      const {p,own,opp,lead}=evaluated[0];
      return {...p,evidence:{...p.evidence,repeatEscape:{basis:"nominal_repeated_press_access_choice",
-       candidates:evaluated.length,ownArrival:own,opponentArrival:opp,lead,threshold:c.model.contestSeconds}}};
+       candidateGridSize:35,clearCandidates:choices.length,candidates:evaluated.length,ownArrival:own,opponentArrival:opp,lead,threshold:c.model.contestSeconds}}};
    }
  }
  if(direct||!blockedDirect)return direct;
  // Only a blocked direct ray triggers alternatives. Both rays move
  // away from the tackler; compare clear routes by progress, clearance,
  // then coordinates. Unknown/blocked rays remain unmodeled.
- const options=[-Math.PI/4,Math.PI/4].map(attempt).filter(Boolean);
+ const options=[-Math.PI/4,Math.PI/4].map(angle=>attempt(angle,.25)).filter(Boolean);
  const progress=p=>(actor.side==="for"?1:-1)*(p.evidence.target.y-ball.y);
  const margin=p=>Math.min(...p.evidence.clearance.map(q=>q.margin));
  options.sort((a,b)=>progress(b)-progress(a)||margin(b)-margin(a)||a.evidence.target.x-b.evidence.target.x);
