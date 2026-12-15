@@ -1631,6 +1631,125 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
     const corrupt=JSON.parse(JSON.stringify({...multiRun,liveMinute:20}));
     corrupt.minuteLog.find(a=>a.localShotOrdinal===2).localShotOrdinal=1;
     assert.equal(validateFineClockSave(corrupt),false);
+    // V24: carry changes the actual ball position before a new shot.
+    const carryConfig={...multiConfig,carryPolicy:"controlled_ground_carry_v1",
+      model:{...multiConfig.model,carrySpeed:3,carryDistance:5},
+      players:multiConfig.players.map(p=>p.id==="bh5"?{...p,y:73}:
+        p.id==="bh4"?{...p,y:67}:p.id==="d2"?{...p,x:52,y:97}:p)};
+    const carried=resolveReactiveExchange(carryConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(carried.actions[0].kind,"carry");assert.equal(carried.actions[0].result,"carry_retained");
+    assert.ok(carried.actions[0].geometry.actualPoint.y>73);
+    const nextAction=carried.actions[1];
+    assert.deepEqual(nextAction.movement.targets.find(p=>p.id==="bh5").from,carried.actions[0].geometry.actualPoint);
+    assert.ok(carried.shots.length);
+    const challenged=resolveReactiveExchange({...carryConfig,model:{...carryConfig.model,defenderSpeed:6},
+      players:carryConfig.players.map(p=>p.id==="d2"?{...p,x:31,y:74,defendDuty:"press"}:p)},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(challenged.actions[0].result,"carry_challenged");
+    assert.equal(challenged.actions[0].after.control,"loose");
+    assert.equal(challenged.actions[1].source,"carry_challenge");
+    assert.ok(challenged.actions[0].after.seconds<challenged.actions[0].geometry.arrivalSeconds);
+    const carryStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:11,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:carryConfig}}});
+    const carryRun=advanceMatchClockBlock(carryStart),cp=carryRun.timeline[3],ce=get(cp);
+    assert.equal(ce.actions[0].kind,"carry");
+    assert.ok(ce.shots.length);
+    assert.ok(validateFineClockSave({...carryRun,liveMinute:20}));
+    assert.equal(carryRun.minuteLog.filter(a=>a.localShotOrdinal!==undefined).length,ce.shots.length);
+    // V25: pressure radius is not the radius of actual ball access.
+    const duelConfig={...carryConfig,duelPolicy:"pressure_and_ball_access_v1",
+      model:{...carryConfig.model,defenderSpeed:7,tackleRadius:0.35,shieldSpeed:2,shieldSeconds:.5},
+      players:carryConfig.players.map(p=>p.id==="d2"?{...p,x:31,y:72,defendDuty:"press"}:p)};
+    const shielded=resolveReactiveExchange(duelConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(shielded.actions[0].result,"carry_under_pressure");
+    assert.equal(shielded.actions[0].after.control,"for");
+    assert.equal(shielded.actions[1].kind,"defensive_duel");
+    assert.equal(shielded.actions[1].result,"shielded_retained");
+    assert.equal(shielded.actions[1].geometry.ballContact,null);
+    assert.deepEqual(shielded.actions[2].movement.targets.find(p=>p.id==="bh5").from,shielded.actions[1].geometry.point);
+    const tackled=resolveReactiveExchange({...duelConfig,model:{...duelConfig.model,defenderSpeed:7,tackleRadius:0.8},
+      players:duelConfig.players.map(p=>p.id==="d2"?{...p,x:31,y:73}:p)},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(tackled.actions[1].result,"ball_challenged");
+    assert.equal(tackled.actions[1].after.control,"loose");
+    assert.equal(tackled.actions[2].kind,"loose_ball");
+    assert.equal(tackled.actions[2].source,"defensive_duel");
+    assert.equal(resolveReactiveExchange({...duelConfig,model:{...duelConfig.model,tackleRadius:1}},
+      xi,{control:"for",playerId:"bh5",seconds:4},20,ctx),null);
+    const duelStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:12,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:duelConfig}}});
+    const duelRun=advanceMatchClockBlock(duelStart),dp=duelRun.timeline[3],de=get(dp);
+    assert.equal(de.actions[1].result,"shielded_retained");
+    assert.ok(validateFineClockSave({...duelRun,liveMinute:20}));
+    assert.equal(duelRun.minuteLog.filter(a=>a.localShotOrdinal!==undefined).length,de.shots.length);
+    // V26: transitions are triggered by confirmed side changes, not
+    // a loose touch, a clock bucket, or another roll.
+    const transitionConfig={...carryConfig,duelPolicy:"pressure_and_ball_access_v1",
+      transitionPolicy:"loss_reaction_v1",transition:{windowSeconds:3,pressSeconds:1.2,supportSeconds:2,fallDepth:8},
+      model:{...carryConfig.model,tackleRadius:.45,shieldSpeed:2,shieldSeconds:.5}};
+    const transitionRun=resolveReactiveExchange(transitionConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.ok(transitionRun.transitions.length);
+    const firstTransition=transitionRun.transitions[0];
+    assert.equal(firstTransition.choice,"fall");
+    assert.equal(firstTransition.lossSeconds,transitionRun.actions.find(a=>a.after.control==="against").after.seconds);
+    assert.ok(transitionRun.transitions.every(z=>z.decisionSeconds-z.lossSeconds<3));
+    assert.ok(transitionRun.actions.some(a=>a.movement?.targets.some(p=>p.slot==="recovery_depth")));
+    const {chooseLossResponse}=await import("../src/football-matchday-local-transition.js");
+    const fixture={...transitionConfig,players:transitionConfig.players.map(p=>p.id==="bh5"?{...p,x:30,y:40}:p.id==="bh4"?{...p,x:30,y:35}:p.id==="d2"?{...p,x:30,y:42}:p)};
+    const points=fixture.players.map(p=>({...p,at:{x:p.x,y:p.y}})),carrier=points.find(p=>p.id==="d2");
+    const transitionLoss={seconds:5,winner:"against"};
+    assert.equal(chooseLossResponse(fixture,points,carrier,xi,5,transitionLoss).choice,"counterpress");
+    const noCover=points.map(p=>p.id==="bh4"?{...p,at:{x:55,y:60}}:p);
+    assert.equal(chooseLossResponse(fixture,noCover,carrier,xi,5,transitionLoss).choice,"delay");
+    const far=noCover.map(p=>p.id==="bh5"?{...p,at:{x:60,y:80}}:p);
+    assert.equal(chooseLossResponse(fixture,far,carrier,xi,5,transitionLoss).choice,"fall");
+    assert.equal(chooseLossResponse(fixture,points,carrier,xi,8,transitionLoss),null);
+    const transitionStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:13,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:transitionConfig}}});
+    const transitionMatch=advanceMatchClockBlock(transitionStart);
+    assert.ok(get(transitionMatch.timeline[3]).transitions.length);
+    assert.ok(validateFineClockSave({...transitionMatch,liveMinute:20}));
+    // V27: identical geometry, different declared effective capacity.
+    const capacityConfig={...transitionConfig,capacityPolicy:"individual_task_capacity_v1",
+      players:transitionConfig.players.map(p=>({...p,capacity:{basis:"nominal_task_capacity",evidence:"supported",
+        speedCap:4,acceleration:4,reactionSeconds:.15,readiness:1}}))};
+    const capacityRun=resolveReactiveExchange(capacityConfig,xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    const reduced=resolveReactiveExchange({...capacityConfig,players:capacityConfig.players.map(p=>p.id==="bh5"?
+      {...p,capacity:{...p.capacity,readiness:.5}}:p)},xi,{control:"for",playerId:"bh5",seconds:4},20,ctx);
+    assert.equal(capacityRun.actions[0].result,"carry_retained");
+    assert.equal(reduced.actions[0].result,"carry_retained");
+    assert.deepEqual(reduced.actions[0].geometry.actualPoint,capacityRun.actions[0].geometry.actualPoint);
+    assert.ok(reduced.actions[0].after.seconds>capacityRun.actions[0].after.seconds);
+    assert.equal(resolveReactiveExchange({...capacityConfig,players:capacityConfig.players.map(p=>p.id==="bh5"?
+      {...p,capacity:undefined}:p)},xi,{control:"for",playerId:"bh5",seconds:4},20,ctx),null);
+    const capacityStart=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+      openPlayEpisode:{version:14,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:capacityConfig}}});
+    const capacityMatch=advanceMatchClockBlock(capacityStart);
+    assert.equal(get(capacityMatch.timeline[3]).actions[0].result,"carry_retained");
+    assert.ok(validateFineClockSave({...capacityMatch,liveMinute:20}));
+    // V28: serialized completed-action checkpoints reproduce the
+    // uninterrupted event stream, including shot ordinals and RNG.
+    {
+      const cfg28={...capacityConfig,continuationPolicy:"resumable_live_play_v1"};
+      const ctx28={...ctx,continuitySeed:"v28-fixture"};
+      const {resolveContinuousPlay}=await import("../src/football-matchday-local-space.js");
+      const init28={control:"for",playerId:"bh5",seconds:4};
+      const full28=resolveReactiveExchange(cfg28,xi,init28,90,{...ctx28,actionBudget:120});
+      const pause28=resolveReactiveExchange(cfg28,xi,init28,90,{...ctx28,actionBudget:1});
+      assert.equal(pause28.stop,"checkpoint");
+      const saved28=JSON.parse(JSON.stringify(pause28.continuity.checkpoint));
+      const resumed28=resolveContinuousPlay(cfg28,xi,init28,90,{...ctx28,actionBudget:1,checkpoint:saved28});
+      assert.deepEqual(resumed28,full28);
+      assert.ok(full28.actions.length>12);
+      const altered28=JSON.parse(JSON.stringify(saved28));altered28.positions[0].x+=1;
+      assert.equal(resolveReactiveExchange(cfg28,xi,init28,90,{...ctx28,checkpoint:altered28}),null);
+      assert.equal(resolveReactiveExchange(cfg28,xi,init28,90,{...ctx28,continuitySeed:"another-seed",checkpoint:saved28}),null);
+      const start28=kickoff({id:"restart_rule_scenario",restartScenario:{...restart,
+        openPlayEpisode:{version:15,basis:"authored_scenario",evidence:"supported",endSeconds:20,geometry:cfg28}}});
+      const match28=advanceMatchClockBlock(start28);
+      assert.equal(get(match28.timeline[3]).continuity.checkpoint,null);
+      assert.ok(validateFineClockSave({...match28,liveMinute:20}));
+    }
     // A keeper save is the first shot; an actual subsequent attack can
     // finish once, within the same local episode, with both shots booked.
     let keeperId;

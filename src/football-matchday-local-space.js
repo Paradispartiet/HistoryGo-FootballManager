@@ -1,3 +1,8 @@
+import {continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
+import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
+import {validTransitionPolicy,chooseLossResponse} from "./football-matchday-local-transition.js";
+import {validLocalDuel,resolveLocalDefensiveDuel} from "./football-matchday-local-duel.js";
+import {chooseLocalCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
 import {allocateLocalOrganization} from "./football-matchday-local-organization.js";
 import {chooseLocalShot,resolveLocalShot} from "./football-matchday-local-shot.js";
 // Local, explicitly simulated movement in metres and seconds. One shared
@@ -53,9 +58,9 @@ export function createLocalSpace(g,xi,start,end){
     }
     return null;
   }
-  const firstContact=(from,to,ballAt,side="for",excluded=[])=>{
+  const firstContact=(from,to,ballAt,side="for",excluded=[],radius=g.contactRadius)=>{
     const defenders=side==="for"?opponents:g.players.filter(p=>p.side==="for");
-    const hits=defenders.filter(p=>!excluded.includes(p.id)).map(p=>({id:p.id,seconds:contact(p.id,from,to,ballAt,g.contactRadius)}))
+    const hits=defenders.filter(p=>!excluded.includes(p.id)).map(p=>({id:p.id,seconds:contact(p.id,from,to,ballAt,radius)}))
       .filter(h=>h.seconds!==null).sort((a,b)=>a.seconds-b.seconds||a.id.localeCompare(b.id));
     if(!hits.length)return null;
     return {seconds:hits[0].seconds,unitIds:hits.filter(h=>Math.abs(h.seconds-hits[0].seconds)<1e-8).map(h=>h.id)};
@@ -98,7 +103,7 @@ export function createLocalSpace(g,xi,start,end){
     }
     return null;
   }
-  const traceBall=(side,a,b,from,to,excluded=[])=>firstContact(from,to,t=>mix(a,b,(t-from)/(to-from)),side,excluded);
+  const traceBall=(side,a,b,from,to,excluded=[],radius=g.contactRadius)=>firstContact(from,to,t=>mix(a,b,(t-from)/(to-from)),side,excluded,radius);
   return {pos,observe,evaluatePass,pressure,traceBall};
 }
 
@@ -106,7 +111,7 @@ export function createLocalSpace(g,xi,start,end){
 // model constants are authored, not historical tracking or player ratings.
 // Replan only when actual ball control changes; all participants react to
 // the same observed carrier, never to a candidate future pass.
-export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=null){
+export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=null,loss=null){
   const m=config?.model,players=config?.players,twoSided=config?.twoSided===true,
     coordinated=config?.organizationPolicy==="complementary_targets_v1";
   if(config?.basis!=="authored_local_initial_state"||config.evidence!=="supported"||
@@ -132,10 +137,11 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const sign=p=>p.x<config.width/2?-1:1;
   const pressers=current.filter(p=>p.side!==side&&duty(p)==="press"&&!(config.shotPolicy==="ground_shot_v1"&&p.isKeeper===true))
     .sort((a,b)=>distance(a.at,ball)-distance(b.at,ball)||a.id.localeCompare(b.id));
-  const presser=pressers[0]?.id;
+  const transition=chooseLossResponse(config,current,carrier,xi,start,loss);
+  const presser=transition?transition.pressId:pressers[0]?.id;
   // One local presser, other defenders screen; supporting runners choose
   // width/depth relative to the current ball and retain their side.
-  const organization=coordinated?allocateLocalOrganization(config,current,carrierId,presser):null;
+  const organization=coordinated?allocateLocalOrganization(config,current,carrierId,presser,transition):null;
   if(coordinated&&!organization)return null;
   const targets=organization?.targets??current.map(p=>{
     let target=p.at;
@@ -151,6 +157,8 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
     return {id:p.id,side:p.side,duty:duty(p),from:p.at,target:bound(target)};
   });
   const trajectories=targets.map(p=>{
+    const capacity=localCapacity(config,p.id);
+    if(capacity)return {id:p.id,side:p.side,path:capacityPath(p.from,p.target,start,end,capacity)};
     const speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
     const react=Math.min(end,start+m.reactionSeconds),d=distance(p.from,p.target);
     const arrival=react+d/speed,stop=Math.min(end,arrival);
@@ -163,7 +171,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const space=createLocalSpace({...config,basis:"authored_local_trajectories",players:trajectories},xi,start,end);
   if(!space)return null;
   return {...space,targets,presser:presser??null,model:{...m},
-    side,...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
+    side,...(config.capacityPolicy?{capacityBasis:"declared_effective_task_capacity_not_tracking"}:{}),...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
       presserId:organization.presserId,coverId:organization.coverId,spacing:organization.spacing,
       unallocated:organization.unallocated}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
 }
@@ -219,13 +227,36 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   const m=config?.model;
   if(config?.twoSided!==true||!m||!finite(m.controlBallSpeed)||m.controlBallSpeed<5||m.controlBallSpeed>25||
     !finite(m.contestRadius)||m.contestRadius<=0||m.contestRadius>3||
-    !["for","against"].includes(initial?.control))return null;
-  let state={...initial},space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId);
+    !["for","against"].includes(initial?.control)||
+    (config.duelPolicy!==undefined&&!validLocalDuel(config))||
+    (config.transitionPolicy!==undefined&&!validTransitionPolicy(config))||
+    (config.capacityPolicy!==undefined&&!validateLocalCapacity(config)))return null;
+  const resumable=config.continuationPolicy==="resumable_live_play_v1";
+  const key=resumable?continuityKey(config,xi,initial,end,context):null;
+  if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
+  const budget=resumable?(context.actionBudget??12):12;
+  if(!Number.isInteger(budget)||budget<1||budget>120)return null;
+  const saved=context.checkpoint?readCheckpoint(key,context.checkpoint,config,initial,end):null;
+  if(context.checkpoint&&!saved)return null;
+  let state=saved?.state??{...initial};
+  const previousSnapshot=saved?{pos:id=>{const p=saved.positions.find(p=>p.id===id);return p?{x:p.x,y:p.y}:null;}}:null;
+  let loss=saved?.loss??null,lastControlledSide=saved?.lastControlledSide??initial.control;
+  let space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,previousSnapshot,loss);
   if(!space)return null;
-  const actions=[],shots=[];
+  const actions=saved?.actions??[],shots=saved?.shots??[];
   const multi=config.shotLedgerPolicy==="ordered_local_shots_v1";
-  let stop="action_limit",finish=null;
-  for(let i=0;i<12;i++){
+  let stop="action_limit",finish=saved?.finish??null,steps=saved?.steps??0;
+  const transitions=saved?.transitions??[];
+  function replan(){
+    if(["for","against"].includes(state.control)&&state.control!==lastControlledSide){
+      loss={seconds:state.seconds,winner:state.control};lastControlledSide=state.control;
+    }
+    const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space,loss);
+    if(next?.transition)transitions.push(next.transition);
+    return next;
+  }
+  for(let i=0;i<budget&&(!resumable||steps<120);i++){
+    steps++;
     if(state.seconds>=end){stop="episode_end";break;}
     // V7: shot selection precedes the pass fallback. Only a supported
     // local opening creates a shot; the existing ledger owns its xG.
@@ -234,7 +265,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       const ordinal=shots.length+1;
       if(ordinal>4){stop="local_shot_limit";break;}
       const resolved=resolveLocalShot(space,config,shot,{...context,
-        ...(multi?{rng:()=> (context.rng??Math.random)(ordinal)}:{})});
+        ...(multi?{rng:()=>resumable?continuousShotRoll(key,ordinal):(context.rng??Math.random)(ordinal)}:{})});
       if(!resolved){stop="invalid_shot";break;}
       finish=resolved;
       if(multi)shots.push({...finish,localShotOrdinal:ordinal});
@@ -247,7 +278,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         {control:block?"loose":"unknown",playerId:null,seconds:finish.resolvedSeconds};
       actions.push({kind:"finish",before,after:{...state},result:finish.status,geometry:finish.evidence.geometry,
         ...(multi?{localShotOrdinal:ordinal}:{}),
-        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{})}});
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
       if(!response&&!block){stop="shot";break;}
       // Override only the keeper at the actual contact instant; all
       // other actors retain the positions reached on the same clock.
@@ -267,7 +298,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         space=race.space;
       }
       if(state.seconds>=end){stop="episode_end";break;}
-      const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space);
+      const next=replan();
       if(!next){stop="invalid_reactive_state";break;}
       space=next;
       // V10 can choose another shot only after a new controlled receipt.
@@ -275,6 +306,35 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       continue;
     }
     const a=chooseReactivePassWindow(space,config,xi,state,end);
+    const carry=chooseLocalCarry(space,config,xi,state,end,a);
+    if(carry){
+      const before={...state},move=executeLocalCarry(space,config,carry);
+      const duel=move.contact&&validLocalDuel(config)?resolveLocalDefensiveDuel(space,config,move,before,end):null;
+      state=duel?{...before,seconds:move.terminal.seconds}:move.terminal;
+      actions.push({kind:"carry",before,after:{...state},result:duel?"carry_under_pressure":move.result,
+        geometry:{...carry,actualPoint:move.point,firstContact:move.contact},
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
+      space=move.space;
+      let loosePoint=move.point;
+      if(duel){
+        const duelBefore={...state},{space:duelSpace,terminal,result,...geometry}=duel;
+        state=terminal;space=duelSpace;loosePoint=duel.point;
+        actions.push({kind:"defensive_duel",before:duelBefore,after:{...state},result,geometry});
+      }
+      if(state.control==="loose"){
+        const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,loosePoint,{x:0,y:0},end);
+        if(!race){stop="unresolved_carry_contact";break;}
+        state=race.terminal;
+        actions.push({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
+          ballPosition:race.ballPosition,candidates:race.candidates,contestId:race.contestId??null,source:duel?"defensive_duel":"carry_challenge"});
+        if(state.control==="loose"){stop=race.result;break;}
+        space=race.space;
+      }
+      if(state.seconds>=end){stop="episode_end";break;}
+      const next=replan();
+      if(!next){stop="invalid_reactive_state";break;}
+      space=next;continue;
+    }
     if(!a){stop="no_known_pass_window";break;}
     const pressure=space.pressure(state.playerId,state.seconds,end)??end;
     const chosen=[a.forward,a.support].find(p=>p&&p.releaseSeconds<pressure);
@@ -299,7 +359,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     }
     actions.push({kind:"pass",route:chosen===a.forward?"forward":"support",before,after:{...state},
       result,ballPosition,geometry,pressureSeconds:pressure,
-      movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{})}});
+      movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}});
     if(state.control==="loose"){
       if(config.looseBallPolicy!=="bounded_ground_roll_v1"){stop="unresolved_ball_contact";break;}
       const looseBefore={...state},velocity=hit?{x:0,y:0}:{x:geometry.target.x-geometry.start.x,y:geometry.target.y-geometry.start.y};
@@ -312,11 +372,28 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       space=race.space;
     }
     if(state.seconds>=end){stop="episode_end";break;}
-    const next=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,space);
+    const next=replan();
     if(!next){stop="invalid_reactive_state";break;}
     space=next;
   }
-  return {actions,terminal:state,stop,...(finish?{finish}:{}) ,...(multi?{shots}:{})};
+  let checkpoint=null;
+  if(resumable&&stop==="action_limit"&&steps<120&&state.seconds<end&&["for","against"].includes(state.control)){
+    const positions=config.players.map(p=>({id:p.id,...space.pos(p.id,state.seconds)}));
+    checkpoint=sealCheckpoint(key,{steps,state,positions,lastControlledSide,loss,actions,shots,finish,transitions});
+    stop="checkpoint";
+  }else if(resumable&&stop==="action_limit"&&steps>=120)stop="continuity_step_limit";
+  return {actions,terminal:state,stop,...(finish?{finish}:{}) ,...(multi?{shots}:{}),...(validTransitionPolicy(config)?{transitions}:{}),
+    ...(resumable?{continuity:{steps,coveredSeconds:state.seconds-initial.seconds,checkpoint}}:{})};
+}
+// Consume only verified controlled-play checkpoints. A goal, miss or
+// unresolved ball is not a new kickoff.
+export function resolveContinuousPlay(config,xi,initial,end,context={}){
+ if(config?.continuationPolicy!=="resumable_live_play_v1")return null;
+ let result=resolveReactiveExchange(config,xi,initial,end,context);
+ for(let i=0;i<120&&result?.continuity?.checkpoint;i++){
+   result=resolveReactiveExchange(config,xi,initial,end,{...context,checkpoint:result.continuity.checkpoint});
+ }
+ return result;
 }
 
 // V6: explicit residual ground-roll hypothesis after an unsuccessful
@@ -345,13 +422,15 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   const reaction=Math.max(.05,m.reactionSeconds);
   // Exact first reach of a moving point by a runner whose travel radius
   // expands after reaction: solve quadratic inequality per linear segment.
-  function earliest(p,speed){
-    const radius=config.receiveRadius;
-    const cuts=[0,...[reaction,roll].filter(x=>x>0&&x<horizon).sort((a,b)=>a-b),horizon];
+  function earliest(p,speed,capacity){
+    const radius=config.receiveRadius,react=capacity?.reaction??reaction;
+    const cuts=capacity?[...capacityKnots(capacity,horizon),roll].filter(t=>t>=react&&t<=horizon).sort((a,b)=>a-b):
+      [0,...[reaction,roll].filter(x=>x>0&&x<horizon).sort((a,b)=>a-b),horizon];
     for(let i=1;i<cuts.length;i++){
       const a=cuts[i-1],b=cuts[i];if(b<=a)continue;
       const q=at(a),w=a<roll?v:{x:0,y:0};
-      const r=radius+speed*Math.max(0,a-reaction),dr=a>=reaction?speed:0;
+      const travel=t=>capacity?capacityLinearDistance(capacity,t):speed*Math.max(0,t-react);
+      const r=radius+travel(a),dr=(travel(b)-travel(a))/(b-a);
       const dx=q.x-p.x,dy=q.y-p.y,A=w.x*w.x+w.y*w.y-dr*dr,
         B=2*(dx*w.x+dy*w.y-r*dr),C=dx*dx+dy*dy-r*r;
       if(C<=1e-10)return a;
@@ -367,12 +446,14 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
     const from=previous.pos(p.id,start);
     if(!from)return null;
     if(p.side==="for"&&!xi.some(x=>x.playerId===p.id&&x.matchFitKnown===true&&finite(x.matchScore)))continue;
-    const speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
-    // Control can only be awarded after a nonzero reaction interval.
-    const reach=earliest(from,speed);
-    const time=reach===null?null:Math.max(reaction,reach);
+    const capacity=localCapacity(config,p.id),speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
+    // For V27 the analytic solver uses linear radius growth between
+    // acceleration knots; verify against the same physical reach budget.
+    const reach=earliest(from,speed,capacity);
+    const time=reach===null?null:Math.max(capacity?.reaction??reaction,reach);
+    const travel=capacity?capacityLinearDistance(capacity,time??0):speed*Math.max(0,(time??0)-reaction);
     if(time!==null&&time<=horizon&&Math.hypot(at(time).x-from.x,at(time).y-from.y)<=
-      config.receiveRadius+speed*Math.max(0,time-reaction)+1e-8)candidates.push({id:p.id,side:p.side,from,time,target:at(time)});
+      config.receiveRadius+travel+1e-8)candidates.push({id:p.id,side:p.side,from,time,target:at(time)});
   }
   candidates.sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id));
   const winner=candidates[0];
@@ -383,6 +464,8 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   const paths=config.players.map(p=>{
     const from=previous.pos(p.id,start),candidate=candidates.find(x=>x.id===p.id);
     const target=candidate?.target??ballPosition,speed=p.side==="for"?m.ownSpeed:m.defenderSpeed;
+    const capacity=localCapacity(config,p.id);
+    if(capacity)return {id:p.id,side:p.side,path:capacityPath(from,target,start,finish,capacity)};
     const d=distance(from,target),travel=Math.max(0,elapsed-reaction),fraction=d===0?0:Math.min(1,travel*speed/d);
     const to=mix(from,target,fraction),path=[{seconds:start,...from}];
     if(reaction<elapsed)path.push({seconds:start+reaction,...from});
