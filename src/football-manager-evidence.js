@@ -6,6 +6,7 @@ import { getSimulatedPersonality } from "./football-player-personality.js";
 import { promiseTrustAdjustment } from "./football-player-promises.js";
 import { playerCareerMemory } from "./football-career-memory.js";
 import { calculateMatchStrength } from "./football-matchday-engine.js";
+import { comparePlayerMinutes } from "./football-manager-decisions.js";
 
 const rows = value => Array.isArray(value) ? value : [];
 const id = value => typeof value === "string" && value.trim().length > 0;
@@ -63,7 +64,7 @@ export function buildManagerEvidence({players=[],conditions=[],inbox={},asOf=nul
     const condition=conditionEvidence(physical.get(playerId),intensity);
     const psychology=psychologyEvidence(inbox,playerId,asOf);
     const memory=validDate(asOf)?playerCareerMemory(inbox?.threads,inbox?.playerPromises,playerId,asOf):null;
-    evidence.push({playerId,name:typeof player.name==="string"?player.name:playerId,condition,psychology,careerMemory:memory});
+    evidence.push({playerId,name:typeof player.name==="string"?player.name:playerId,condition,psychology,careerMemory:memory,minuteComparison:condition?comparePlayerMinutes(physical.get(playerId),{intensity}):null});
     if (!condition) push(playerId,1,"verify_condition","football-player-condition","Fysisk tilstand mangler eller er ugyldig.");
     else if (condition.injured) push(playerId,0,"exclude_from_selection",condition.source,"Spilleren er registrert skadet.");
     else if (condition.recommendedMinutes<90) push(playerId,1,"limit_minutes",condition.source,"Motorens anbefalte kampbruk: "+condition.recommendedMinutes+" minutter.");
