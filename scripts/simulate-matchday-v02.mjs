@@ -2475,6 +2475,36 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.equal(resolveReactiveExchange(invalidCarry64,fullXi36,ready63.secondInitial,5400,{...direct37,period:1}),null);
       assert.equal(resolveReactiveExchange(ready63.secondConfig,fullXi36,ready63.secondInitial,5400,{...direct37,period:0}),null);
       console.log("V64 journal:",journal.events.length,"events,",journal.shots.length,"globally identified shots");
+      // V65: actual V64 terminal three-player contest. A teammate
+      // inside the reception radius must not be treated as a free ray.
+      const coords65=[["bh5",33.90211870801914,65.78209898592354,.8621571704429137],["bh4",34,69.66121164246223,.9996517900473352],["bh0",34,19.30395820969342,1],["d1",34,85.69604179030665,1],["d2",34,65.5642102673756,.9848912822377142],["d3",34,70.08461335459845,.9981568533604275],["bh1",15.092367938476523,32.68690434656577,1],["bh2",20.98665461170241,33.80730305372061,1],["bh3",41.59307680414691,34.62124397682353,.9956238352460934],["bh6",47.0133453882976,33.80730305372061,1],["bh7",16.674592227869315,41.726200828832006,.9934792255334122],["bh8",22.53661735600432,43.35182197232,1],["bh9",40.42024955842375,44.71103341020504,1],["bh10",45.46338264399568,43.35182197232,1],["d4",21.411313847096633,70.96333761904435,1],["d5",28.35154933466132,69.81352292420897,1],["d6",34.45575880470784,69.82683183347157,1],["d7",46.588686152903385,70.96333761904435,1],["d8",18.76385900747569,78.53011387889346,1],["d9",24.844380365135574,76.73495202961917,1],["d10",38.18353642035766,74.74050281777426,1],["d11",49.2361409925243,78.53011387889345,1]];
+      const cfg65={...fullCfg36,players:coords65.map(([id,x,y,readiness])=>{const p=fullCfg36.players.find(p=>p.id===id);return {...p,x,y,capacity:{...p.capacity,readiness}};})};
+      const ball65={x:34,y:70.08461335459845},state65={control:"loose",playerId:null,seconds:3805.7005014094643};
+      const race65={result:"contested_recovery",terminal:state65,ballPosition:ball65,contestId:"d3",space:{pos:id=>cfg65.players.find(p=>p.id===id)}};
+      const prior65={kind:"loose_ball",result:"controlled_recovery",after:{control:"against",playerId:"d3",seconds:3805.5505014094642},
+        contestPoke:{actorId:"d3",rivalId:"bh4"},
+        candidates:[{id:"d3",side:"against",time:.7547694414219414},{id:"d6",side:"against",time:.8874072912081544},{id:"bh4",side:"for",time:.9099676292538409}]};
+      const ctx65=direct58([prior65,{kind:"carry"},{kind:"defensive_duel"}],"d3",prior65.after.seconds,.12);
+      assert.equal(ctx65?.rivalId,"bh4");
+      const poke65=poke46(cfg65,fullXi36,race65,5400,false,ctx65);
+      assert.ok(poke65);
+      assert.equal(poke65.terminal.control,"loose");
+      const clear65=poke65.evidence.clearance.find(q=>q.id==="d6");
+      assert.equal(clear65?.basis,"nominal_teammate_release_reach_envelope");
+      assert.ok(clear65.margin>0&&clear65.earlyMargin>0&&clear65.reactionMargin>0);
+      assert.ok(poke65.evidence.clearance.every(q=>q.margin>0));
+      assert.equal(poke46(cfg65,fullXi36,race65,5400,false,null),null);
+      assert.equal(poke46(cfg65,fullXi36,race65,5400,false,{...ctx65,rivalId:"bh5"}),null);
+      assert.equal(poke46(cfg65,fullXi36,race65,5400,false,{...ctx65,priorLead:.1}),null);
+      assert.equal(poke46(cfg65,fullXi36,{...race65,space:{pos:id=>id==="d6"?{x:ball65.x+.2,y:ball65.y}:race65.space.pos(id)}},5400,false,ctx65),null);
+      const next65=resolveLooseBallRace(cfg65,fullXi36,poke65.space,poke65.terminal,poke65.ballPosition,{x:0,y:0},5400,{disableContestPoke:true});
+      assert.ok(next65);
+      assert.ok(next65.terminal.seconds>state65.seconds);
+      const used65=match63.second.result.actions.filter(a=>a.contestPoke?.clearance?.some(q=>q.basis==="nominal_teammate_release_reach_envelope"));
+      for(const a of used65){assert.ok(a.contestPoke.clearance.every(q=>q.margin>0));assert.ok(a.after.seconds>=a.contestPoke.endSeconds);}
+      console.log("V65 exact V64 incident:",JSON.stringify({terminal:next65.terminal,clearance:clear65}));
+      console.log("V65 two-half prefix:",match63.coveredSeconds,"seconds,",match63.blocker,"teammate release witnesses:",used65.length);
+
       console.log("V63 audited two-half prefix:",match63.coveredSeconds,"seconds,",match63.first.result.actions.length+match63.second.result.actions.length,"actions,",match63.blocker,JSON.stringify({score:match63.score,xg:match63.xg,shotCount:match63.shotCount,secondTerminal:match63.second.result.terminal,positions:match63.second.result.terminalPositions,fatigue:match63.fatigue.players,actions:match63.second.result.actions.slice(-4)}));
 
       console.log("V52 terminal diagnostic:",JSON.stringify({terminal:audit37.result.terminal,positions:audit37.result.terminalPositions,

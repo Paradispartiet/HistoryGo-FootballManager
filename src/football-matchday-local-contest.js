@@ -248,7 +248,7 @@ function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end){
    repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
      ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}}};
 }
-export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
+export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
  const ball=race.ballPosition,start=race.terminal.seconds,speed=6;
@@ -263,6 +263,13 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
  if(repeatEscape&&near.length===2)return resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end);
  if(near.length!==1||near[0].side===actor.side||near[0].d<=.05)return null;
  const rival=near[0],away={x:(ball.x-rival.from.x)/rival.d,y:(ball.y-rival.from.y)/rival.d};
+ // V65: a recent narrowly won straight touch can be challenged while
+ // a teammate is already inside reception (but outside tackle) reach.
+ // Only the exact same carrier/rival episode qualifies; the teammate
+ // remains a physical obstacle and must clear the entire release ray.
+ const witnessedTeamContact=directReceipt?.carrierId===actor.id&&directReceipt.rivalId===rival.id&&
+   finite(directReceipt.priorLead)&&directReceipt.priorLead>c.model.contestSeconds&&
+   directReceipt.priorLead<=2*c.model.contestSeconds;
  let blockedDirect=false;
  function attempt(angle,duration=.25){
  let flight=duration,length=flight*speed,boundary=null;
@@ -316,6 +323,11 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false){
   if(margin<=0&&repeatEscape&&!boundary&&p.side!==actor.side&&p.d>c.model.tackleRadius&&p.d<=c.receiveRadius){
     const witness=secondaryPressClearance(ball,u,speed,flight,p,c.model.tackleRadius,c.receiveRadius);
     if(witness)return witness;
+  }
+  if(margin<=0&&witnessedTeamContact&&!boundary&&angle===0&&p.side===actor.side&&
+     p.d>c.model.tackleRadius&&p.d<=c.receiveRadius){
+    const witness=secondaryPressClearance(ball,u,speed,flight,p,c.model.tackleRadius,c.receiveRadius);
+    if(witness)return {...witness,basis:"nominal_teammate_release_reach_envelope"};
   }
   return {id:p.id,margin};
  });
