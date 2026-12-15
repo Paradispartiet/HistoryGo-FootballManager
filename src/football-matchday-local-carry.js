@@ -47,7 +47,8 @@ export function chooseLocalCarry(space,config,xi,state,end,pass){
 // interval, not just the start/end points. Never pad unknown time.
 export function chooseClosingProtection(space,config,xi,state,end){
  if(config?.fullMatchPolicy!=="audited_half_prefix_v1"||
-   config.carryPolicy!=="controlled_ground_carry_v1"||end!==2700||
+   config.carryPolicy!=="controlled_ground_carry_v1"||
+   !(end===2700&&config.halftimeCarryover===undefined||end===5400&&config.halftimeCarryover!==undefined)||
    !["for","against"].includes(state?.control)||!finite(state.seconds))return null;
  const remaining=end-state.seconds;
  if(remaining<=1e-6||remaining>1||!Array.isArray(config.players))return null;

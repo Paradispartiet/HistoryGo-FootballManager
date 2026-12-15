@@ -11,7 +11,21 @@ export function validFatiguePolicy(c){
 export function initialFatigue(c){
  if(!validFatiguePolicy(c))return null;
  const initial=c.players.map(p=>({id:p.id,baseReadiness:p.capacity.readiness}));
- return fromInitial(initial);
+ const fresh=fromInitial(initial);
+ if(c.halftimeCarryover===undefined)return fresh;
+ // V63: second-half seed is derived from the separately audited first half.
+ // Keep the original readiness baseline, cumulative distance and load.
+ const prior=c.halftimeCarryover;
+ if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!fresh||
+   prior?.basis!==fresh.basis||JSON.stringify(prior.initial)!==JSON.stringify(fresh.initial)||
+   !Array.isArray(prior.players)||prior.players.length!==initial.length||
+   prior.players.some((p,i)=>p?.id!==initial[i].id||
+     !finite(p.meters)||p.meters<0||p.meters>2700*13+1e-7||
+     !finite(p.knownSeconds)||p.knownSeconds<0||!finite(p.unknownSeconds)||p.unknownSeconds<0||
+     Math.abs(p.knownSeconds+p.unknownSeconds-2700)>1e-7||
+     !finite(p.load)||p.load<0||p.load>.5||
+     p.readiness!==Math.max(.5,initial[i].baseReadiness*(1-p.load))))return null;
+ return JSON.parse(JSON.stringify(prior));
 }
 function fromInitial(initial){
  if(!Array.isArray(initial)||initial.length<3||initial.length>22||
