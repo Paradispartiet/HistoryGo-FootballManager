@@ -2504,6 +2504,31 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       for(const a of used65){assert.ok(a.contestPoke.clearance.every(q=>q.margin>0));assert.ok(a.after.seconds>=a.contestPoke.endSeconds);}
       console.log("V65 exact V64 incident:",JSON.stringify({terminal:next65.terminal,clearance:clear65}));
       console.log("V65 two-half prefix:",match63.coveredSeconds,"seconds,",match63.blocker,"teammate release witnesses:",used65.length);
+      // V66: keep the actual receipt point after a qualified teammate
+      // release. Use independent race evidence, not the proposed touch.
+      const {witnessedTeammateRecovery:witness66}=await import("../src/football-matchday-local-contest.js");
+      const valid66={kind:"loose_ball",result:"controlled_recovery",after:{control:"against",playerId:"d3",seconds:poke65.terminal.seconds+.75},
+        ballPosition:poke65.ballPosition,contestPoke:poke65.evidence,candidates:[
+          {id:"d3",side:"against",time:.75,target:poke65.ballPosition},
+          {id:"d6",side:"against",time:.88,target:poke65.ballPosition},
+          {id:"bh4",side:"for",time:.91,target:poke65.ballPosition}]};
+      assert.deepEqual(witness66(valid66,valid66.after,cfg65),poke65.ballPosition);
+      assert.deepEqual(witness59(valid66,valid66.after,null,cfg65),poke65.ballPosition);
+      assert.equal(witness66({...valid66,result:"contested_recovery"},valid66.after,cfg65),null);
+      assert.equal(witness66({...valid66,ballPosition:ball65},valid66.after,cfg65),null);
+      assert.equal(witness66({...valid66,candidates:valid66.candidates.map(q=>q.id==="bh4"?{...q,time:.8}:q)},valid66.after,cfg65),null);
+      assert.equal(witness66({...valid66,candidates:valid66.candidates.map(q=>q.id==="d6"?{...q,time:.74}:q)},valid66.after,cfg65),null);
+      assert.equal(witness66({...valid66,contestPoke:{...valid66.contestPoke,clearance:valid66.contestPoke.clearance.slice(1)}},valid66.after,cfg65),null);
+      assert.equal(witness66({...valid66,contestPoke:{...valid66.contestPoke,clearance:valid66.contestPoke.clearance.map(q=>q.id==="d6"?{...q,earlyMargin:0}:q)}},valid66.after,cfg65),null);
+      assert.equal(witness66(valid66,{...valid66.after,seconds:valid66.after.seconds+.01},cfg65),null);
+      assert.equal(witness66(valid66,valid66.after,{...cfg65,fullMatchPolicy:undefined}),null);
+      const actual66={kind:"loose_ball",...next65,after:next65.terminal,contestPoke:poke65.evidence};
+      if(next65.result==="controlled_recovery"&&next65.terminal.playerId==="d3"){
+        assert.deepEqual(witness66(actual66,actual66.after,cfg65),next65.ballPosition);
+      }
+      console.log("V66 receipt regression:",JSON.stringify({actualRace:next65.result,terminal:next65.terminal,
+        witnessed:!!witness66(actual66,actual66.after,cfg65)}));
+
 
       console.log("V63 audited two-half prefix:",match63.coveredSeconds,"seconds,",match63.first.result.actions.length+match63.second.result.actions.length,"actions,",match63.blocker,JSON.stringify({score:match63.score,xg:match63.xg,shotCount:match63.shotCount,secondTerminal:match63.second.result.terminal,positions:match63.second.result.terminalPositions,fatigue:match63.fatigue.players,actions:match63.second.result.actions.slice(-4)}));
 

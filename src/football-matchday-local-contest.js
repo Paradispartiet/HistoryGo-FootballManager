@@ -122,7 +122,41 @@ export function recentDirectPokeReceipt(actions,carrier,seconds,contestSeconds){
 // V59: the independently witnessed reception point remains available
 // for the immediate prepared pass after a direct rechallenge as well.
 // Never reconstruct an older ball location or assume possession.
-export function witnessedPressureReceipt(action,state,adaptation){
+// V66: a straight release involving a near teammate may enable a
+// prepared pass only after the independent race has actually recovered
+// the ball. The current receipt point, not an earlier foot position,
+// is used; the ordinary pass solver still decides contact and outcome.
+export function witnessedTeammateRecovery(action,state,c){
+ if(c?.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
+   !["for","against"].includes(state?.control)||!finite(state.seconds)||
+   action?.kind!=="loose_ball"||action.result!=="controlled_recovery"||
+   action.after?.playerId!==state.playerId||action.after.control!==state.control||action.after.seconds!==state.seconds)return null;
+ const p=action.contestPoke,ball=action.ballPosition,threshold=c.model.contestSeconds;
+ const actor=c.players.find(q=>q.id===state.playerId&&q.side===state.control),
+   rival=c.players.find(q=>q.id===p?.rivalId&&q.side!==state.control);
+ if(!actor||!rival||p.actorId!==actor.id||p.basis!=="nominal_contested_toe_poke_not_tracking"||
+   p.directionChoice||p.dualPressure||p.boundary||p.randomDraws!==0||
+   !finite(p.endSeconds)||!finite(p.startSeconds)||p.endSeconds<=p.startSeconds||
+   state.seconds<=p.endSeconds||state.seconds-p.endSeconds>2||
+   !finite(ball?.x)||!finite(ball?.y)||!finite(p.target?.x)||!finite(p.target?.y)||dist(ball,p.target)>1e-8||
+   !finite(threshold)||threshold<=0||!Array.isArray(p.clearance)||!Array.isArray(action.candidates))return null;
+ const others=c.players.filter(q=>q.id!==actor.id&&q.id!==rival.id);
+ if(p.clearance.length!==others.length||new Set(p.clearance.map(q=>q.id)).size!==others.length||
+   !others.every(q=>p.clearance.some(r=>r.id===q.id&&finite(r.margin)&&r.margin>1e-8)))return null;
+ const witness=p.clearance.filter(q=>q.basis==="nominal_teammate_release_reach_envelope");
+ if(!witness.length||witness.some(q=>!others.some(r=>r.id===q.id&&r.side===actor.side)||
+   !finite(q.earlyMargin)||q.earlyMargin<=1e-8||!finite(q.reactionMargin)||q.reactionMargin<=1e-8))return null;
+ const candidates=action.candidates;
+ if(new Set(candidates.map(q=>q.id)).size!==candidates.length||
+   candidates.some(q=>!finite(q.time)||q.time<0||!c.players.some(r=>r.id===q.id&&r.side===q.side)))return null;
+ const own=candidates.find(q=>q.id===actor.id),opp=Math.min(...candidates.filter(q=>q.side!==actor.side).map(q=>q.time));
+ if(!own||!finite(opp)||opp-own.time<=threshold||
+   candidates.some(q=>q.id!==actor.id&&q.time<=own.time)||
+   Math.abs(state.seconds-p.endSeconds-own.time)>1e-8||
+   !finite(own.target?.x)||!finite(own.target?.y)||dist(own.target,ball)>1e-8)return null;
+ return {x:ball.x,y:ball.y};
+}
+export function witnessedPressureReceipt(action,state,adaptation,config=null){
  if(action?.kind!=="loose_ball"||!state?.playerId||!finite(state.seconds)||
    action.after?.playerId!==state.playerId||action.after?.control!==state.control||
    !["for","against"].includes(state.control)||action.after.seconds!==state.seconds)return null;
@@ -132,7 +166,7 @@ export function witnessedPressureReceipt(action,state,adaptation){
    context?.carrierId===state.playerId&&proof.winnerId===state.playerId&&proof.winnerSide===state.control&&
    proof.endSeconds===state.seconds&&context.rivalId===action.contestPoke?.rivalId&&
    Array.isArray(proof.clearance)&&proof.clearance.length>0&&proof.clearance.every(q=>finite(q.margin)&&q.margin>1e-8);
- const ball=multi?action.ballPosition:direct?proof.ballPosition:null;
+ const ball=multi?action.ballPosition:direct?proof.ballPosition:witnessedTeammateRecovery(action,state,config);
  if(!finite(ball?.x)||!finite(ball?.y))return null;
  return {x:ball.x,y:ball.y};
 }

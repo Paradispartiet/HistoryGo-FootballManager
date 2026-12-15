@@ -383,7 +383,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     // at the player's centre. Preserve that witnessed point for a
     // prepared pass only; no immunity to an actual tackle.
     const receipt=config.fullMatchPolicy==="audited_half_prefix_v1"?
-      witnessedPressureReceipt(latest,state,adaptation):null;
+      witnessedPressureReceipt(latest,state,adaptation,config):null;
     const receiptOrigin=receipt&&origin&&finite(receipt.x)&&finite(receipt.y)&&distance(origin,receipt)<=config.receiveRadius+1e-8?receipt:null;
     const firstTouchWindow=receiptOrigin&&quickRelease<end&&
       !space.traceBall(state.control,receiptOrigin,receiptOrigin,state.seconds,quickRelease,[],config.model.tackleRadius)?
