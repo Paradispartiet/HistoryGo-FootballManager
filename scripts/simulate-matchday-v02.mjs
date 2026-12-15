@@ -2120,6 +2120,9 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(angled48);
       assert.equal(angled48.contestPoke.directionChoice.directBlocked,true);
       assert.ok(Math.abs(angled48.contestPoke.directionChoice.angleDegrees)===45);
+      // Both legacy angled options must use the nominal .25 s duration;
+      // Array.map's index must never become the flight duration.
+      assert.ok(Math.abs(angled48.contestPoke.endSeconds-angled48.contestPoke.startSeconds-.25)<1e-8);
       assert.ok(angled48.contestPoke.directionChoice.radialSeparationSpeed>angled48.contestPoke.directionChoice.rivalSpeedCap);
       assert.ok(angled48.contestPoke.clearance.every(p=>p.margin>0));
       assert.ok(audit37.coveredSeconds>1712.2978104522235);
@@ -2144,6 +2147,12 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const escape50=audit37.result.actions.find(a=>a.contestPoke?.repeatEscape);
       assert.ok(escape50);
       assert.ok(escape50.contestPoke.repeatEscape.lead>escape50.contestPoke.repeatEscape.threshold);
+      const grid51=escape50.contestPoke.repeatEscape;
+      assert.equal(grid51.candidateGridSize,35);
+      assert.ok(grid51.candidates>0&&grid51.candidates<=grid51.clearCandidates&&grid51.clearCandidates<=35);
+      assert.ok(Number.isFinite(grid51.ownArrival)&&Number.isFinite(grid51.opponentArrival));
+      assert.ok(escape50.contestPoke.endSeconds+grid51.ownArrival<2700);
+      assert.ok([.15,.25,.35,.45,.55].some(t=>Math.abs(escape50.contestPoke.endSeconds-escape50.contestPoke.startSeconds-t)<1e-8));
       assert.ok(escape50.contestPoke.clearance.every(p=>p.margin>0));
       assert.equal(escape50.contestPoke.randomDraws,0);
       assert.equal(escape50.result,"controlled_recovery");
