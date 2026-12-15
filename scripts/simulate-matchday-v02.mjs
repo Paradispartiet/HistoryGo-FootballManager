@@ -2267,6 +2267,32 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.ok(p.geometry.releaseSeconds<p.pressureSeconds);
       }
       console.log("V56 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"receipt releases:",actual56.length);
+      const coords57=[["bh5",26.81182054668277,31.232727415316415,.8809356307355772],["bh4",39.4493262807374,27.467203343502874,1],["bh0",27.901672642733597,8.84593320614696,1],["d1",27.965212733413054,96.1510689789615,1],["d2",55.48848587135703,83.16735815334049,1],["d3",24.09866908111771,82.17646469505692,1],["bh1",51.90019654882785,27.087667924836033,1],["bh2",12.135780258140166,27.338197924197278,1],["bh3",34.37134207127946,32.589928797395196,.9860548424669692],["bh6",19.55728330655341,30.3688223188164,1],["bh7",3.3484828428403137,31.18318170526203,1],["bh8",26.76507449971726,30.698527800483415,.9998620672096425],["bh9",53.978892860655804,53.19199862183545,.9954579593404804],["bh10",47.80037706397066,27.170495344865206,1],["d4",1.40438145025241,86.76334381268282,1],["d5",27.96044419313401,88.15119406578937,1],["d6",32.91547433139234,79.10790937215687,1],["d7",26.603887528681785,30.860351361792958,.986195766265105],["d8",65.90774386019534,79.00423868786972,1],["d9",24.708547632692955,75.78076268598426,1],["d10",30.52166006477945,82.75020047232962,1],["d11",66.01669057623377,83.43016169015932,1]];
+      const cfg57={...fullCfg36,players:coords57.map(([id,x,y,readiness])=>{const p=fullCfg36.players.find(p=>p.id===id);return {...p,x,y,capacity:{...p.capacity,readiness}};})};
+      const ball57={x:26.603887528681785,y:30.860351361792958};
+      const race57={result:"contested_recovery",contestId:"bh5",terminal:{control:"loose",playerId:null,seconds:1718.5576623497807},
+        ballPosition:ball57,space:{pos:id=>cfg57.players.find(p=>p.id===id)}};
+      const touch57=poke54(cfg57,fullXi36,race57,2700,true);
+      assert.ok(touch57?.evidence.dualPressure);
+      assert.deepEqual(new Set(touch57.evidence.dualPressure.rivalIds),new Set(["bh5","bh8"]));
+      assert.equal(touch57.terminal.control,"loose");
+      assert.equal(touch57.evidence.repeatEscape.candidateGridSize,85);
+      assert.ok(touch57.evidence.clearance.every(p=>p.margin>0));
+      assert.ok(touch57.evidence.clearance.filter(p=>p.basis==="nominal_dual_tackle_separation").every(p=>p.radialSpeed>p.maxRunningSpeed));
+      const received57=resolveLooseBallRace(cfg57,fullXi36,touch57.space,touch57.terminal,touch57.ballPosition,{x:0,y:0},2700,{disableContestPoke:true});
+      assert.equal(received57?.result,"controlled_recovery");
+      assert.equal(received57.terminal.playerId,"d7");
+      assert.equal(poke54(cfg57,fullXi36,race57,2700,false),null);
+      assert.equal(poke54(cfg57,fullXi36,{...race57,space:{pos:id=>id==="bh5"?ball57:race57.space.pos(id)}},2700,true),null);
+      assert.equal(poke54(cfg57,fullXi36,race57,race57.terminal.seconds+.14,true),null);
+      const dual57=audit37.result.actions.filter(a=>a.contestPoke?.dualPressure);
+      for(const a of dual57){
+        assert.ok(a.contestPoke.clearance.every(p=>p.margin>0));
+        assert.ok(a.after.seconds>=a.contestPoke.endSeconds);
+      }
+      console.log("V57 exact V53 incident:",JSON.stringify({selection:touch57.evidence.repeatEscape,terminal:received57.terminal}));
+      console.log("V57 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"dual releases:",dual57.length);
+
 
 
 
