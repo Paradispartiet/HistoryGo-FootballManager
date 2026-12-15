@@ -2,7 +2,7 @@ import {validFatiguePolicy,initialFatigue,fatigueStep,fatigueMeters,fatigueSnaps
 import {validPenaltyPolicy,prepareLocalPenalty} from "./football-matchday-local-penalty.js";
 import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-foul.js";
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
-import {validContestContinuation,resolveContestedAccess,resolveContestPoke,resolveExclusivePokeReceipt,hasRepeatPressRecovery,repeatedPressSupport} from "./football-matchday-local-contest.js";
+import {validContestContinuation,resolveContestedAccess,resolveContestPoke,resolveExclusivePokeReceipt,hasRepeatPressRecovery,repeatedPressSupport,recentDirectPokeReceipt} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
 import {continuityLimits,continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
@@ -438,7 +438,10 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       if(state.control==="loose"){
         const repeatEscape=config.fullMatchPolicy==="audited_half_prefix_v1"&&
           hasRepeatPressRecovery(actions,before.playerId,state.seconds);
-        const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,loosePoint,{x:0,y:0},end,repeatEscape?{repeatEscape:true}:null);
+        const directReceipt=config.fullMatchPolicy==="audited_half_prefix_v1"?
+          recentDirectPokeReceipt(actions,before.playerId,state.seconds,config.model.contestSeconds):null;
+        const looseBefore={...state},race=resolveLooseBallRace(config,xi,space,state,loosePoint,{x:0,y:0},end,
+          repeatEscape||directReceipt?{repeatEscape:!!repeatEscape,directReceipt}:null);
         if(!race){stop="unresolved_carry_contact";break;}
         state=race.terminal;
         pushAction({kind:"loose_ball",before:looseBefore,after:{...state},result:race.result,
@@ -623,7 +626,10 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   if(!next)return race;
   // Restrict the additional receipt rule to the angled escape that
   // has already been independently witnessed and reached its endpoint.
-  const receipt=poke.evidence.directionChoice?resolveExclusivePokeReceipt(config,xi,next,end):null;
+  const repeatDirect=lastTouch?.directReceipt&&lastTouch.directReceipt.carrierId===poke.evidence.actorId&&
+    lastTouch.directReceipt.rivalId===poke.evidence.rivalId&&!poke.evidence.directionChoice&&!poke.evidence.dualPressure;
+  const receipt=poke.evidence.directionChoice||repeatDirect?resolveExclusivePokeReceipt(config,xi,next,end):null;
+  if(receipt&&repeatDirect)receipt.evidence={...receipt.evidence,directRechallenge:{...lastTouch.directReceipt}};
   return {...next,...(receipt?{result:"controlled_after_contest",terminal:receipt.terminal,space:receipt.space,contestResolution:receipt.evidence}:{}),
     contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
 }
