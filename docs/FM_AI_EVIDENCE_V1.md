@@ -9,3 +9,7 @@ First increment, not a trained model or user-facing assistant. Reads caller-supp
 - Recommendations: priority orders physical eligibility ahead of psychology and tactics. Evidence is structured for later AHA AI integration, with explicit limitations. No new game mechanics.
 
 Run `npm run sim:manager-evidence`. Next increment: integrate live game snapshots and a read-only manager UI, then connect AHA AI with validated structured answers and manager confirmation for any action.
+
+## 8.1 office integration
+
+The active league office now supplies the current roster, conditions, inbox, club-week date and tactical fit. Advice is an expandable, read-only briefing. Missing physical records are counted separately. No advice is rendered outside the active league season. The existing office simulation adds 12 checks for the briefing model. Browser verification of the new panel is still required.

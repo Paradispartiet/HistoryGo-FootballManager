@@ -123,7 +123,62 @@ function createActionButton(item, onOpenArea) {
   return button;
 }
 
-export function renderOfficeCommand(container, model, { onOpenArea } = {}) {
+// Present only evidence supplied by the read-only manager module.
+const adviceLabels = {
+  exclude_from_selection:"Ikke ta ut til kamp", limit_minutes:"Begrens spilletiden",
+  consider_rotation:"Vurder rotasjon", discuss_role:"Vurder spillersamtale",
+  review_previous_promises:"Gjennomgå tidligere løfter",
+  review_tactical_dimension:"Undersøk taktisk dimensjon"
+};
+const metricLabels = {balanceScore:"Balanse",widthScore:"Bredde",depthScore:"Dybde",
+  buildUpScore:"Oppbygging",pressScore:"Press",restDefenseScore:"Sikringsspill"};
+
+export function createManagerEvidenceBrief(snapshot) {
+  if (snapshot?.version !== "fm-ai-evidence.v1") return null;
+  const evidence = asArray(snapshot.evidence), names = new Map(evidence.map(row=>[row.playerId,row.name]));
+  const recommendations = asArray(snapshot.recommendations);
+  const missing = recommendations.filter(r=>r.action==="verify_condition").length;
+  const advice = recommendations.filter(r=>Object.hasOwn(adviceLabels,r.action)).map(r=>{
+    const tactical=r.action==="review_tactical_dimension";
+    const weakest=snapshot.tactics?.weakest;
+    return { title:(r.playerId ? (names.get(r.playerId)||r.playerId)+": " : "")+adviceLabels[r.action],
+      reason:tactical&&weakest? (metricLabels[weakest.key]||weakest.key)+": "+weakest.value+"/100. Vurder i lys av spillestilen.":r.reason,
+      source:r.source, priority:r.priority };
+  });
+  return { rosterCount:evidence.length, missing, advice,
+    date:snapshot.asOf ? "Sesong "+snapshot.asOf.season+" · uke "+snapshot.asOf.week+" · dag "+snapshot.asOf.day : "Ukjent tidspunkt",
+    limitations:asArray(snapshot.limitations).slice() };
+}
+function renderManagerEvidenceBrief(snapshot) {
+  const brief=createManagerEvidenceBrief(snapshot);
+  if(!brief)return null;
+  const details=document.createElement("details");
+  details.className="office-assistant-brief";
+  const summary=document.createElement("summary");
+  summary.textContent="AHA FM · "+brief.advice.length+" råd";
+  const scope=document.createElement("p");
+  scope.textContent=brief.date+" · "+brief.rosterCount+" spillere vurdert";
+  details.append(summary,scope);
+  if(brief.missing){
+    const missing=document.createElement("p");
+    missing.textContent=brief.missing+" spillere mangler gyldig fysisk tilstand. Ingen fysisk vurdering for disse.";
+    details.append(missing);
+  }
+  if(!brief.advice.length){
+    const empty=document.createElement("p");empty.textContent="Ingen konkrete råd fra tilgjengelig grunnlag.";details.append(empty);
+  }
+  for(const row of brief.advice){
+    const item=document.createElement("p"), title=document.createElement("strong"), reason=document.createElement("span"), source=document.createElement("small");
+    title.textContent=row.title;reason.textContent=" — "+row.reason;source.textContent=" · Grunnlag: "+row.source;
+    item.append(title,reason,source);details.append(item);
+  }
+  const note=document.createElement("small");
+  note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
+  details.append(note);
+  return details;
+}
+
+export function renderOfficeCommand(container, model, { onOpenArea, managerEvidence } = {}) {
   if (!container) return;
   container.textContent = "";
   container.dataset.phase = String(model.phaseLabel || "").toLowerCase();
@@ -208,4 +263,6 @@ export function renderOfficeCommand(container, model, { onOpenArea } = {}) {
   briefing.append(assistant, season);
 
   container.append(head, main, statusGrid, briefing);
+  const evidenceBrief=renderManagerEvidenceBrief(managerEvidence);
+  if(evidenceBrief)container.append(evidenceBrief);
 }
