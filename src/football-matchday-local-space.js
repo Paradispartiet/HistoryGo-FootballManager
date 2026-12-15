@@ -2,7 +2,7 @@ import {validFatiguePolicy,initialFatigue,fatigueStep,fatigueMeters,fatigueSnaps
 import {validPenaltyPolicy,prepareLocalPenalty} from "./football-matchday-local-penalty.js";
 import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-foul.js";
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
-import {validContestContinuation,resolveContestedAccess,resolveContestPoke,resolveExclusivePokeReceipt,hasRepeatPressRecovery} from "./football-matchday-local-contest.js";
+import {validContestContinuation,resolveContestedAccess,resolveContestPoke,resolveExclusivePokeReceipt,hasRepeatPressRecovery,repeatedPressSupport} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
 import {continuityLimits,continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
@@ -264,11 +264,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   // replay needs no extra random state or hidden tactical knowledge.
   function repeatedPressure(){
     if(config.fullMatchPolicy!=="audited_half_prefix_v1")return null;
-    const latest=actions.at(-1);
-    if(!latest?.contestPoke||latest.after.playerId!==state.playerId)return null;
-    const rival=latest.contestPoke.rivalId;
-    const recent=actions.filter(a=>a.contestPoke?.actorId===state.playerId&&a.contestPoke.rivalId===rival&&state.seconds-a.after.seconds<=8&&a.after.control===state.control);
-    return recent.length>=2?{carrierId:state.playerId,rivalId:rival,count:recent.length}:null;
+    return repeatedPressSupport(actions,state);
   }
   let space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,previousSnapshot,loss,repeatedPressure());
   if(!space)return null;
