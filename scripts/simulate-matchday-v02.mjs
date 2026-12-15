@@ -2314,6 +2314,28 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       for(const a of actual58){assert.equal(a.result,"controlled_after_contest");assert.ok(a.contestResolution.clearance.every(p=>p.margin>0));}
       console.log("V58 exact V57 incident:",JSON.stringify({terminal:receipt58.terminal,minClearance:Math.min(...receipt58.evidence.clearance.map(p=>p.margin))}));
       console.log("V58 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"direct receipts:",actual58.length);
+      const {witnessedPressureReceipt:witness59}=await import("../src/football-matchday-local-contest.js");
+      const state59=receipt58.terminal;
+      const action59={kind:"loose_ball",result:"controlled_after_contest",after:state59,
+        ballPosition:{x:0,y:0},contestPoke:{actorId:"bh5",rivalId:"d7"},
+        contestResolution:{...receipt58.evidence,directRechallenge:context58}};
+      assert.deepEqual(witness59(action59,state59,null),ball58);
+      assert.equal(witness59(action59,{...state59,seconds:state59.seconds+.01},null),null);
+      assert.equal(witness59(action59,{...state59,control:"against"},null),null);
+      assert.equal(witness59({...action59,contestPoke:{actorId:"bh5",rivalId:"d8"}},state59,null),null);
+      assert.equal(witness59({...action59,contestResolution:{...action59.contestResolution,clearance:[{id:"d7",margin:0}]}},state59,null),null);
+      assert.equal(witness59({...action59,contestResolution:{...action59.contestResolution,directRechallenge:undefined}},state59,null),null);
+      const old59={kind:"loose_ball",result:"controlled_recovery",after:state59,ballPosition:ball58,contestPoke:{repeatEscape:{lead:.15}}};
+      assert.deepEqual(witness59(old59,state59,{rivalIds:["d7","d8"]}),ball58);
+      assert.equal(witness59(old59,state59,null),null);
+      const direct59=audit37.result.actions.filter(a=>a.pressureAdaptation?.directRechallenge);
+      for(const p of direct59){
+        assert.equal(p.pressureAdaptation.basis,"nominal_witnessed_receipt_quick_release");
+        assert.deepEqual(p.geometry.start,p.pressureAdaptation.receiptOrigin);
+        assert.ok(p.geometry.releaseSeconds<p.pressureSeconds);
+      }
+      console.log("V59 audited prefix:",audit37.coveredSeconds,"seconds,",audit37.result.actions.length,"actions,",audit37.blocker,"direct receipt passes:",direct59.length);
+
 
 
 
