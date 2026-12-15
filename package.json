@@ -73,6 +73,7 @@
     "sim:manager-evidence": "node scripts/simulate-manager-evidence.mjs",
     "sim:manager-question": "node scripts/simulate-manager-question.mjs",
     "sim:manager-decisions": "node scripts/simulate-manager-decisions.mjs",
+    "sim:manager-review": "node scripts/simulate-manager-review.mjs",
     "sim:injury-season-calibration": "node scripts/simulate-injury-season-calibration.mjs",
     "sim:medical-rehabilitation-v2": "node scripts/simulate-medical-rehabilitation-v2.mjs",
     "audit:scenarios": "node scripts/audit-scenarios.mjs",

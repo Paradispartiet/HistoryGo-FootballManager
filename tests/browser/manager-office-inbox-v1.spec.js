@@ -488,3 +488,18 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   await page.setViewportSize({width:390,height:844});
   await expectNoHorizontalOverflow(page);
 });
+
+ test("AHA FM viser beslutningshistorikk uten å endre karrieren", async ({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");
+  await brief.locator(":scope > summary").click();
+  const review=brief.locator("[data-manager-decision-review]");
+  await review.locator("summary").click();
+  const select=review.getByLabel("Spiller for beslutningshistorikk");
+  await expect(select).toBeVisible();
+  await expect(review.locator("[data-manager-review-results]")).toContainText("Velg en spiller");
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  if(await select.locator("option").count()>1){await select.selectOption({index:1});await expect(review.locator("[data-manager-review-results]")).not.toBeEmpty();}
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
