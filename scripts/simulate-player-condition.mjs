@@ -1,3 +1,4 @@
+import { returnToPlayAdvice } from "../src/football-player-condition.js";
 // Spillerform og slitasje v1 — simulering
 //
 // Kjører den rene motoren (`src/football-player-condition.js`) med injisert rng,
@@ -661,6 +662,31 @@ console.log("\n18. Full season workload policy calibration");
   check("overload produces more ignored workload decisions",c.warnings>b.warnings&&c.warnings>a.warnings);
   check("paired experiment is reproducible",JSON.stringify(run(policies[2],17))===JSON.stringify(run(policies[2],17)));
   check("trust stays in bounds",Object.values(results).every(r=>r.trust>=0&&r.trust<=100));
+}
+console.log("\n19. Gradual return to play");
+{
+  const p={...createCondition("returning"),load:30,returnWeeks:2};
+  const early=returnToPlayAdvice(p),later=returnToPlayAdvice({...p,returnWeeks:1});
+  check("3.6 early return recommends maximum 30 minutes",early.stage==="limited_return"&&early.recommendedMinutes===30);
+  check("3.6 second stage increases recommended time",later.stage==="progressive_return"&&later.recommendedMinutes===60);
+  check("3.6 active injury is not cleared for play",returnToPlayAdvice({...p,injury:{weeksOut:1}}).recommendedMinutes===0);
+  check("3.6 ordinary player not artificially restricted",returnToPlayAdvice({...p,returnWeeks:0}).recommendedMinutes===90);
+  check("3.6 high load tightens recommendation",returnToPlayAdvice({...p,load:70}).recommendedMinutes===20);
+  check("3.6 intensity tightens same load budget",returnToPlayAdvice({...p,load:70},{intensity:1.6}).recommendedMinutes===10);
+  check("3.6 no negative minute budget",returnToPlayAdvice({...p,load:90}).recommendedMinutes===0);
+  const safe=applyMatchToConditions([p],{played:fullMatch(["returning"],25),rng:()=>1})[0];
+  const excess=applyMatchToConditions([p],{played:fullMatch(["returning"],45),rng:()=>1})[0];
+  check("3.6 actual exposure is recorded, not projected",safe.lastReturnExposure?.actualMinutes===25&&safe.lastReturnExposure.recommendedMinutes===30&&!safe.lastReturnExposure.exceeded);
+  check("3.6 exceeding recommendation affects workload trust",excess.lastReturnExposure?.exceeded&&workloadReaction(excess).trust===66);
+  check("3.6 respecting recommendation supports trust",workloadReaction(safe).trust===79);
+  const live=liveLoadAdvice([p],{lineup:[{playerId:p.playerId,onFrom:0}],minute:30});
+  check("3.6 manager receives warning at recommended minutes",live[0]?.returnAdvice.remainingMinutes===0&&live[0].recommendation.includes("innbytte"));
+  check("3.6 read-only advice leaves medical state untouched",!p.lastReturnExposure&&p.returnWeeks===2);
+  const healed=applyWeeklyRecovery([{...p,injury:{weeksOut:1},returnWeeks:0}])[0];
+  check("3.6 recovery begins limited return stage",returnToPlayAdvice(healed).stage==="limited_return");
+  check("3.6 weekly progression reaches ordinary stage",returnToPlayAdvice(applyWeeklyRecovery(applyWeeklyRecovery([healed]))[0]).stage==="normal");
+  check("3.6 exposure survives save roundtrip",JSON.parse(JSON.stringify(excess)).lastReturnExposure.exceeded===true);
+  check("3.6 new season clears obsolete exposure",applySummerBreak([excess])[0].lastReturnExposure===null);
 }
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {

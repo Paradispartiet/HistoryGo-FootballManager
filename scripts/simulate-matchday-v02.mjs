@@ -1,3 +1,9 @@
+import { canUseLeagueAbandonmentPilot, leagueInjuryPilotOptions, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "../src/football-abandonment-league-pilot.js";
+import { settleAbandonedMatch } from "../src/football-abandoned-match-settlement.js";
+import { resolveAbandonmentByPolicy } from "../src/football-match-adjudication.js";
+import { applyMatchToConditions as rc6ApplyConditions, applyAbandonedMatchToConditions } from "../src/football-player-condition.js";
+import { individualInjuryRisk, injuryChanceFor as individualChance, liveLoadAdvice as individualAdvice, createCondition as individualCondition } from "../src/football-player-condition.js";
+import { completeContactExposure, contactInjuryChance, liveContactInjuryCandidate, CONTACT_INJURY_RATE_PER_90 } from "../src/football-contact-injuries.js";
 import "./simulate-career-sporting-v792.mjs";
 import { summarizeMatchMotivation } from "../src/football-match-motivation.js";
 import { calculateMatchStrength } from "../src/football-matchday-engine.js";
@@ -1905,6 +1911,112 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   const tiedStop=abandonMatchForInjury(tied,event);
   check("3.2.2 RC3 exact log minute even with existing entry",tiedStop.minuteLog.at(-1).minute===minute&&validateAbandonedMatchSave(tiedStop));
   check("3.2.2 RC3 terminal injury cannot be changed",applyConfirmedMatchInjuryWithdrawal(automatic,event)===automatic);
+  const pilotSession={...automatic,opponent:{id:"opp",name:"Opponent",isClubProfile:true,matchId:"pilot-f1"}};
+  const pilotLeague={status:"active",managerClubId:"own",currentRound:1,competition:{rounds:2},completedMatchIds:[],
+    clubs:[{id:"own",name:"Own"},{id:"opp",name:"Opponent"}],
+    fixtures:[{round:1,matches:[{id:"pilot-f1",homeClubId:"own",awayClubId:"opp",status:"scheduled"}]},
+      {round:2,matches:[{id:"pilot-f2",homeClubId:"opp",awayClubId:"own",status:"scheduled"}]}]};
+  const pilotState={leagueSeason:pilotLeague,matchday:{session:pilotSession,lastMatch:null},
+    playerCondition:[],playerConditionMatchIds:[],playerSeasonStats:{rows:[],matchIds:[]},clubWeekState:{week:1}};
+  const args={mode:"league",season:pilotLeague,session:pilotSession};
+  check("RC7 scope allows current ordinary league fixture",canUseLeagueAbandonmentPilot(args));
+  check("RC7 scope blocks national and last league round",!canUseLeagueAbandonmentPilot({...args,mode:"national"})&&!canUseLeagueAbandonmentPilot({...args,season:{...pilotLeague,currentRound:2}}));
+  check("RC7 scope blocks active playoff",!canUseLeagueAbandonmentPilot({...args,playoff:{status:"active"}}));
+  const planned=prepareLeagueAbandonmentSnapshot(pilotState);
+  check("RC7 plan settles competition and ends active session",planned?.leagueSeason.currentRound===2&&planned.matchday.session===null);
+  check("RC7 plan records actual injury and one receipt",planned?.playerCondition.find(p=>p.playerId==="ab-0")?.injury&&planned.matchday.abandonmentReceipts.length===1);
+  check("RC7 report separates actual and awarded score",planned?.matchday.lastMatch.status==="adjudicated_abandonment"&&planned.matchday.lastMatch.playedMinutes===minute&&JSON.stringify(planned.matchday.lastMatch.observedScore)===JSON.stringify(pilotSession.score));
+  check("RC7 actual player stats credited once",planned?.playerSeasonStats.matchIds.length===1&&planned.playerSeasonStats.rows.every(p=>p.minutes===minute));
+  check("RC7 original pending snapshot unchanged",pilotState.matchday.session===pilotSession&&pilotState.leagueSeason.currentRound===1);
+  const envelope={activeMode:"league",sessions:{league:pilotState,national:{test:"preserved"}}};
+  const writes=[];
+  const persisted=persistLeagueAbandonmentSnapshot({setItem:(k,v)=>writes.push([k,v])},envelope,planned);
+  check("RC7 entire settlement stored in exactly one write",writes.length===1&&persisted?.sessions.league.matchday.session===null);
+  check("RC7 other mode remains unchanged",persisted?.sessions.national.test==="preserved");
+  check("RC7 failed save leaves old terminal state",persistLeagueAbandonmentSnapshot({setItem:()=>{throw Error("quota")}},envelope,planned)===null&&envelope.sessions.league.matchday.session===pilotSession);
+  check("RC7 completed snapshot cannot settle twice",prepareLeagueAbandonmentSnapshot(JSON.parse(writes[0][1]).sessions.league)===null);
+
+  // 4.0 RC5: actual league activation options, terminal save and medical settlement.
+  const injuryPilotSession={...pause,opponent:pilotSession.opponent};
+  const injuryPilotArgs={...args,session:injuryPilotSession};
+  const enabledOptions=leagueInjuryPilotOptions(injuryPilotArgs);
+  check("RC5 league activation enables both contact mechanisms",enabledOptions.allowAbandonment&&enabledOptions.contactInjuries&&enabledOptions.tackleInjuries);
+  check("RC5 activation excluded for national, playoff, final round and unrelated fixture",
+    [{...injuryPilotArgs,mode:"national"},{...injuryPilotArgs,playoff:{status:"active"}},
+      {...injuryPilotArgs,season:{...pilotLeague,currentRound:2}},
+      {...injuryPilotArgs,session:{...injuryPilotSession,opponent:{...pilotSession.opponent,matchId:"wrong"}}}]
+    .every(input=>Object.values(leagueInjuryPilotOptions(input)).every(value=>value===false)));
+  const rc5Options={conditions:[],multiPause:true,emergencyKeeper:true,...enabledOptions,rng:()=>1,contactRng:()=>0};
+  const rc5Contact=resolveLateMatchOverload(injuryPilotSession,{...rc5Options,tackleRng:()=>0.8});
+  const rc5Tackle=resolveLateMatchOverload(injuryPilotSession,{...rc5Options,tackleRng:()=>0.1});
+  check("RC5 contact and tackle lead to valid terminal saves",
+    validateAbandonedMatchSave(rc5Contact)&&validateAbandonedMatchSave(rc5Tackle)&&
+    rc5Contact.injuryWithdrawals[0]?.injury.kind==="contact"&&rc5Tackle.injuryWithdrawals[0]?.injury.kind==="tackle");
+  const rc5Restored=JSON.parse(JSON.stringify(rc5Tackle));
+  check("RC5 reloaded terminal tackle never rerolls",
+    resolveLateMatchOverload(rc5Restored,{...rc5Options,contactRng:()=>{throw Error("contact redraw")}})===rc5Restored);
+  const rc5Settled=prepareLeagueAbandonmentSnapshot({...pilotState,matchday:{...pilotState.matchday,session:rc5Restored}});
+  check("RC5 tackle survives league settlement and medical accounting",
+    rc5Settled?.playerCondition.find(p=>p.playerId===rc5Tackle.abandonment?.playerId)?.injury?.kind==="tackle"&&
+    rc5Settled?.matchday.lastMatch.injuryWithdrawals[0]?.injury.mechanism==="simulated_tackle");
+  check("RC5 disabled scope cannot draw contact",
+    resolveLateMatchOverload(injuryPilotSession,{...rc5Options,...leagueInjuryPilotOptions({...injuryPilotArgs,mode:"national"}),contactRng:()=>{throw Error("disabled draw")}})===injuryPilotSession);
+
+  // RC6: remaining exposure at full time; no retrospective withdrawal or score changes.
+  const rc6Played=[{playerId:"starter",minutes:90},{playerId:"subbed",minutes:40},{playerId:"injured",minutes:20},{playerId:"checked",minutes:70}];
+  const rc6Args={enabled:true,matchId:"rc6-match",played:rc6Played,liveExposure:[{playerId:"starter",checkedMinutes:70},{playerId:"subbed",checkedMinutes:20},{playerId:"checked",checkedMinutes:70}],withdrawals:[{playerId:"injured"}]};
+  const rc6Calls=[];
+  const rc6Result=completeContactExposure({...rc6Args,rng:id=>{rc6Calls.push(id);return 0},mechanismRng:id=>id==="starter"?0.1:0.8});
+  check("RC6 remaining exposure includes late minutes and substituted player",JSON.stringify(rc6Calls)===JSON.stringify(["starter","subbed"])&&rc6Result.exposure.some(e=>e.playerId==="starter"&&e.checkedMinutes===90)&&rc6Result.exposure.some(e=>e.playerId==="subbed"&&e.checkedMinutes===40));
+  check("RC6 diagnosed contact and tackle do not fabricate injury minute",rc6Result.diagnoses.length===2&&rc6Result.diagnoses[0].injury.kind==="tackle"&&rc6Result.diagnoses[1].injury.kind==="contact"&&rc6Result.diagnoses.every(e=>!Object.hasOwn(e,"minute")));
+  check("RC6 completed ledger never redraws",completeContactExposure({...rc6Args,liveExposure:rc6Result.exposure,rng:()=>{throw Error("redraw")}}).diagnoses.length===0);
+  check("RC6 disabled scope never draws",completeContactExposure({...rc6Args,enabled:false,rng:()=>{throw Error("disabled")}}).diagnoses.length===0);
+  check("RC6 completion is deterministic across reload",JSON.stringify(completeContactExposure(rc6Args))===JSON.stringify(completeContactExposure(JSON.parse(JSON.stringify(rc6Args)))));
+  const rc6Medical=rc6ApplyConditions([], {played:rc6Played,postMatchContactInjuries:rc6Result.diagnoses,rng:()=>1});
+  check("RC6 diagnoses persist without changing appearance minutes",rc6Medical.find(p=>p.playerId==="starter")?.injury?.kind==="tackle"&&rc6Medical.find(p=>p.playerId==="starter")?.minutesPlayed===90&&rc6Medical.find(p=>p.playerId==="subbed")?.injury?.kind==="contact");
+  check("RC6 diagnosis counted once",rc6Medical.find(p=>p.playerId==="starter")?.injuryCount===1);
+  check("RC6 already injured excluded from completion",completeContactExposure({...rc6Args,conditions:[{playerId:"starter",injury:{weeksOut:2}}],rng:()=>0}).diagnoses.every(e=>e.playerId!=="starter"));
+
+  // 3.3: independent contact risk for rested players; existing injury lifecycle.
+  const chance=contactInjuryChance(90);
+  check("3.3 calibrated per-90 contact probability",Math.abs(chance-CONTACT_INJURY_RATE_PER_90)<1e-12);
+  check("3.3 exposure independent of number of pauses",Math.abs((1-contactInjuryChance(20))*(1-contactInjuryChance(25))*(1-contactInjuryChance(45))-(1-chance))<1e-12);
+  check("3.3 no exposure for unused substitute",contactInjuryChance(0)===0&&liveContactInjuryCandidate({playerId:"x",playedMinutes:0})===null);
+  check("3.3 already injured player cannot be drawn",liveContactInjuryCandidate({playerId:"x",playedMinutes:20,alreadyInjured:true})===null);
+  check("3.3 duplicate checked minutes cannot reroll",liveContactInjuryCandidate({playerId:"x",playedMinutes:20,checkedMinutes:20,rng:()=>{throw Error("redraw")}})===null);
+  const hit=liveContactInjuryCandidate({playerId:"x",playedMinutes:20,rng:()=>0});
+  check("3.3 collision can cause independent withdrawal",hit?.injury?.kind==="contact"&&hit.injury.weeksOut===4);
+  check("3.3 short absence available",liveContactInjuryCandidate({playerId:"x",playedMinutes:20,rng:()=>contactInjuryChance(20)*0.8})?.injury?.weeksOut===1);
+  check("3.3 subsequent check uses only new minutes",Math.abs(liveContactInjuryCandidate({playerId:"x",playedMinutes:45,checkedMinutes:20,rng:()=>1}).chance-contactInjuryChance(25))<1e-12);
+  const contactOpts={conditions:[],multiPause:true,emergencyKeeper:true,allowAbandonment:true,contactInjuries:true,rng:()=>1,contactRng:()=>0};
+  const contactStop=resolveLateMatchOverload(pause,contactOpts);
+  check("3.3 rested player contact injury can cause abandonment",contactStop.abandonment?.playersRemaining===6&&contactStop.injuryWithdrawals[0]?.injury.kind==="contact");
+  check("3.3 contact and overload ledgers separate",contactStop.liveContactExposure?.[0]?.checkedMinutes===minute&&!contactStop.liveInjuryExposure?.length);
+  check("3.3 stopped match reload cannot redraw contact",(()=>{const saved=JSON.parse(JSON.stringify(contactStop));return resolveLateMatchOverload(saved,{...contactOpts,contactRng:()=>{throw Error("redraw")}})===saved})());
+  const noContact=resolveLateMatchOverload(pause,{...contactOpts,contactRng:()=>1});
+  check("3.3 no-hit pause preserves all seven",!noContact.abandonment&&noContact.lineupSnapshot.length===7&&noContact.liveContactExposure?.length===7);
+  check("3.3 no-hit reload cannot redraw",resolveLateMatchOverload(noContact,{...contactOpts,contactRng:()=>{throw Error("redraw")}})===noContact);
+  const disabled=resolveLateMatchOverload(pause,{...contactOpts,contactInjuries:false,contactRng:()=>{throw Error("disabled")}})
+  check("3.3 disabled pilot leaves existing gameplay unchanged",!disabled.abandonment&&!disabled.liveContactExposure);
+  const eight={...pause,lineupSnapshot:[...lineup,{...lineup[1],playerId:"ab-7",slotId:"ab-slot-7"}]};
+  const emergencyContact=resolveLateMatchOverload(eight,contactOpts);
+  check("3.3 keeper contact injury uses emergency choice",emergencyContact.pendingMatchInjury?.injury.kind==="contact"&&emergencyContact.pendingMatchInjury?.allowedEmergencyKeeperIds.length===7);
+  const tackleOpts={playerId:"x",playedMinutes:20,rng:()=>0,tackleInjuries:true,mechanismRng:()=>0.1};
+  const tackled=liveContactInjuryCandidate(tackleOpts);
+  check("3.4 tackle mechanism recorded only for actual injury",tackled.injury?.kind==="tackle"&&tackled.injury.mechanism==="simulated_tackle");
+  check("3.4 tackle does not add a separate injury probability",tackled.chance===hit.chance&&tackled.injury.weeksOut===hit.injury.weeksOut);
+  check("3.4 other collisions remain distinct",liveContactInjuryCandidate({...tackleOpts,mechanismRng:()=>0.8}).injury?.kind==="contact");
+  check("3.4 disabled tackle option preserves contact draw",liveContactInjuryCandidate({...tackleOpts,tackleInjuries:false,mechanismRng:()=>{throw Error("disabled")}}).injury?.kind==="contact");
+  check("3.4 no mechanism draw on healthy interval",!liveContactInjuryCandidate({...tackleOpts,rng:()=>1,mechanismRng:()=>{throw Error("no injury")}}).injury);
+  const tackleStop=resolveLateMatchOverload(pause,{...contactOpts,tackleInjuries:true,tackleRng:()=>0.1});
+  check("3.4 tackle injury uses terminal withdrawal",tackleStop.abandonment?.playersRemaining===6&&tackleStop.injuryWithdrawals[0]?.injury.kind==="tackle");
+  check("3.4 tackle injury survives abandoned record",createAbandonedMatchRecord(tackleStop)?.injuryWithdrawals[0]?.injury.mechanism==="simulated_tackle");
+  const tackleKeeper=resolveLateMatchOverload(eight,{...contactOpts,tackleInjuries:true,tackleRng:()=>0.1});
+  check("3.4 keeper tackle injury uses emergency replacement",tackleKeeper.pendingMatchInjury?.injury.kind==="tackle");
+  check("3.4 reload never draws tackle mechanism twice",(()=>{const saved=JSON.parse(JSON.stringify(tackleKeeper));return resolveLateMatchOverload(saved,{...contactOpts,tackleInjuries:true,tackleRng:()=>{throw Error("redraw")}})===saved})());
+  check("3.4 no fictitious foul or card in injury metadata",!Object.hasOwn(tackled.injury,"offenderId")&&!Object.hasOwn(tackled.injury,"card"));
+
+
 
 
 }
@@ -1990,6 +2102,70 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
   check("RC5 tournament invalid administrative minutes rejected",reloadAwardTournament(tWrong)===null);
   check("RC5 ordinary legacy competition save remains compatible",reloadAwardLeague({...season,version:awardLeagueVersion})!==null&&reloadAwardPlayoff({...playoff,version:awardPlayoffVersion})!==null&&reloadAwardTournament({...tournament,version:awardTournamentVersion})!==null);
 
+  // RC6: explicit policy selection and independent medical accounting.
+  const rule={version:1,id:"league-simulation-v1",basis:"simulation_rule",competition:"league",forfeitScore:{for:0,against:3},keepWorseObservedDefeat:true};
+  const responsibility={responsibleSide:"manager",decisionId:"decision-policy"};
+  check("RC6 no implicit competition policy",resolveAbandonmentByPolicy(pending,null,responsibility)===null);
+  check("RC6 responsibility must be explicit",resolveAbandonmentByPolicy(pending,rule,{decisionId:"d"})===null);
+  check("RC6 policy is scoped to competition",resolveAbandonmentByPolicy(pending,{...rule,competition:"playoff"},responsibility)===null);
+  check("RC6 explicit simulated award uses configured score",resolveAbandonmentByPolicy(pending,rule,responsibility)?.score.against===3);
+  check("RC6 configured worse observed defeat can be retained",resolveAbandonmentByPolicy({...pending,observedScore:{for:1,against:5}},rule,responsibility)?.score.against===5);
+  check("RC6 no automatic worse-result override without policy flag",resolveAbandonmentByPolicy({...pending,observedScore:{for:1,against:5}},{...rule,keepWorseObservedDefeat:false},responsibility)?.score.against===3);
+  check("RC6 invalid winning forfeit policy rejected",resolveAbandonmentByPolicy(pending,{...rule,forfeitScore:{for:3,against:0}},responsibility)===null);
+  const med={...pending,playerStats:{appearances:[{playerId:"medical-a",minutes:70},{playerId:"medical-b",minutes:25}],goals:[]},
+    injuryWithdrawals:[{playerId:"medical-a",minute:70,injury:{kind:"overload",weeksOut:3,reason:"Belastning"}}]};
+  const before=[{playerId:"medical-a",load:20,form:1},{playerId:"medical-b",load:20,form:1},{playerId:"medical-c",load:20,form:1}];
+  const after=applyAbandonedMatchToConditions(before,med);
+  const ma=after.find(p=>p.playerId==="medical-a"),mb=after.find(p=>p.playerId==="medical-b"),mc=after.find(p=>p.playerId==="medical-c");
+  check("RC6 medical ledger uses actual playing minutes",ma.minutesPlayed===70&&mb.minutesPlayed===25&&mc.minutesPlayed===0);
+  check("RC6 actual workload charged proportionally",ma.load>mb.load&&mb.load>mc.load);
+  check("RC6 confirmed injury retained independently of award",ma.injury?.weeksOut===3&&ma.injuryHistory?.at(-1)?.minute===70);
+  check("RC6 no invented win/loss form or fresh injury draw",ma.form===1&&mb.form===1&&!mb.injury);
+  check("RC6 medical input unmodified",before[0].load===20&&!before[0].injury);
+  check("RC6 administrative award cannot enter medical path",applyAbandonedMatchToConditions(before,award)===before);
+  check("RC6 fictitious ninety-minute appearance rejected",applyAbandonedMatchToConditions(before,{...med,playerStats:{appearances:[{playerId:"medical-a",minutes:90}]}})===before);
+  // RC6.2: one snapshot or no changes, including restart and rejected fixtures.
+  const snapshot={competition:"league",competitionState:season,conditions:before,receipts:[]};
+  const opts={...responsibility,intensity:1};
+  const settled=settleAbandonedMatch(snapshot,med,rule,opts);
+  check("RC6.2 complete settlement returns new snapshot",settled!==snapshot&&settled.receipts?.length===1);
+  check("RC6.2 medical injury and official score committed together",settled.conditions.find(p=>p.playerId==="medical-a")?.injury?.weeksOut===3&&settled.competitionState.fixtures[0].matches[0].result?.homeGoals===3);
+  check("RC6.2 original snapshot is unchanged",snapshot.receipts.length===0&&snapshot.competitionState.currentRound===1&&snapshot.conditions[0].load===20);
+  check("RC6.2 receipt retains observed score and actual minutes",settled.receipts[0]?.observedScore.for===2&&settled.receipts[0]?.playedMinutes===70&&settled.receipts[0]?.officialScore.against===3);
+  check("RC6.2 duplicate settlement returns same snapshot",settleAbandonedMatch(settled,med,rule,opts)===settled);
+  const resumed=JSON.parse(JSON.stringify(settled));
+  check("RC6.2 duplicate settlement after reload blocked",settleAbandonedMatch(resumed,med,rule,opts)===resumed);
+  check("RC6.2 wrong fixture makes no medical or league change",settleAbandonedMatch(snapshot,{...med,fixtureId:"f2"},rule,opts)===snapshot);
+  check("RC6.2 invalid medical minutes make no league change",settleAbandonedMatch(snapshot,{...med,playerStats:{appearances:[{playerId:"medical-a",minutes:90}]}},rule,opts)===snapshot);
+  check("RC6.2 no policy leaves snapshot unchanged",settleAbandonedMatch(snapshot,med,null,opts)===snapshot);
+  check("RC6.2 reusing decision ID for another match blocked",settleAbandonedMatch(resumed,{...med,id:"abandoned-other",fixtureId:"f2"},rule,opts)===resumed);
+  const nextSettlement=settleAbandonedMatch(resumed,{...med,id:"abandoned-other",fixtureId:"f2"},rule,{...opts,decisionId:"policy-second"});
+  check("RC6.2 distinct decision processes next match once",nextSettlement.receipts.length===2&&nextSettlement.competitionState.status==="completed"&&nextSettlement.conditions.find(p=>p.playerId==="medical-a").minutesPlayed===140);
+
+
+
+}
+// 3.5: transparent individual career risk and shared manager advice.
+{
+  const rested={...individualCondition("a"),load:20,injuryCount:8,relapseCount:2};
+  const normal={...individualCondition("b"),load:78,consecutiveFullMatches:2};
+  const recurring={...normal,injuryCount:4,relapseCount:1};
+  const returning={...normal,returnWeeks:2};
+  const r=individualInjuryRisk(recurring);
+  check("3.5 rested history alone cannot create overload risk",individualInjuryRisk(rested).total===0);
+  check("3.5 repeated simulated injury changes eligible risk",r.total>individualInjuryRisk(normal).total&&r.historyExtra>0);
+  check("3.5 history multiplier capped",individualInjuryRisk({...normal,injuryCount:100,relapseCount:100}).historyFactor===1.25);
+  check("3.5 comeback risk is additional and time sensitive",individualInjuryRisk(returning).relapseRisk>individualInjuryRisk(returning,45).relapseRisk);
+  check("3.5 no minutes no risk",individualInjuryRisk(returning,0).total===0);
+  check("3.5 already injured no new risk",individualInjuryRisk({...returning,injury:{weeksOut:2}}).total===0);
+  check("3.5 no player reputation or ability input",individualInjuryRisk({...normal,overall:99,age:40,name:"Celebrity"}).total===individualInjuryRisk(normal).total);
+  check("3.5 breakdown matches engine exactly",r.total===individualChance(recurring)&&Math.abs(r.total-r.overloadRisk-r.historyExtra-r.relapseRisk)<1e-12);
+  check("3.5 total risk bounded",individualInjuryRisk({...returning,load:100,injuryCount:50}).total<=0.05);
+  check("3.5 history explanation reflects real multiplier",r.reasons.includes("Tidligere skader i denne karrieren")&&!individualInjuryRisk(rested).reasons.length);
+  const saved=JSON.stringify(returning);
+  const advice=individualAdvice([returning],{lineup:[{playerId:"b",name:"B",onFrom:0}],minute:45,intensity:1});
+  check("3.5 manager receives career risk explanation",advice[0]?.riskReasons.includes("Belastning kort tid etter skade"));
+  check("3.5 advisory is read-only",JSON.stringify(returning)===saved);
 }
 // FM 7.7: pre-match simulated motivation never changes the tactical profile.
 {

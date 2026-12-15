@@ -1,3 +1,5 @@
+import { completeContactExposure } from "./football-contact-injuries.js";
+import { canUseLeagueAbandonmentPilot, leagueInjuryPilotOptions, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "./football-abandonment-league-pilot.js";
 import { classifyClubMessage } from "./football-club-communication.js";
 import { buildGlimtHistoricalPreview, renderGlimtHistoricalPreview } from "./football-glimt-historical-preview.js";
 import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
@@ -4193,6 +4195,7 @@ function registerMatchInPlayerCondition(lastMatch) {
     intensity: getMatchIntensityFactor(),
     liveExposure: lastMatch.liveInjuryExposure,
     injuryWithdrawals: lastMatch.injuryWithdrawals,
+    postMatchContactInjuries: lastMatch.postMatchContactInjuries,
     activePlayerIds: getUnlockedPlayers().map(player=>player.id)
   });
   state.playerConditionMatchIds = [...(state.playerConditionMatchIds || []), matchId].slice(-60);
@@ -4720,7 +4723,7 @@ function saveChoiceRegister(register) {
 function tryAutomaticMatchdayChoice() {
   if (!isLeagueModeActive() || document.querySelector('[data-tab-section="kamp"]')?.hidden !== false) return;
   const session=state.matchday?.session, index=getSessionEventIndex(session);
-  if (!session || session.pendingMatchInjury || index===null || !session.timeline?.length ||
+  if (!session || session.abandonment || session.pendingMatchInjury || index===null || !session.timeline?.length ||
       !Number.isFinite(session.liveMinute) || session.liveMinute<currentPeriodEndMinute(session)) return;
   // A plan-capable pause must remain visible until the manager advances it.
   // Reuse the saved event with one Continue click, without re-answering it.
@@ -4986,6 +4989,13 @@ function commitCompletedMatchday(session) {
   if(state.matchday?.session!==session)return false;
   const result=finalizeMatchdaySession(session);
   if(!result)return false;
+  const injuryOptions=leagueInjuryPilotOptions({mode:state.modeEnvelope?.activeMode,season:state.leagueSeason,playoff:state.leaguePlayoff,session});
+  if(injuryOptions.contactInjuries){
+    const completion=completeContactExposure({enabled:true,matchId:session.id,played:result.playerStats?.appearances||[],
+      liveExposure:result.liveContactExposure,withdrawals:result.injuryWithdrawals,conditions:getPlayerCondition()});
+    result.liveContactExposure=completion.exposure;
+    result.postMatchContactInjuries=completion.diagnoses;
+  }
     // Siste hendelse besvart: avslutt kampen og vis sluttrapporten.
     // Fang terminlistekonteksten FØR completeLeagueRound() flytter serien til
     // neste runde. Rapporten må aldri blande forrige motstander med neste
@@ -5214,6 +5224,7 @@ function applyMatchdayConsequences(lastMatch, session) {
 
 // Nullstill kampdag: fjern både siste kamp og eventuell pågående sesjon.
 function resetMatchday() {
+  if(state.matchday?.session?.abandonment)return;
   // Nullstilling stopper også klokka.
   stopMatchLive();
   ensureMatchdayState();
@@ -11992,7 +12003,10 @@ function stopMatchLive() {
 function resolveVisibleLateMatchInjury() {
   const session=state.matchday?.session;
   if (!session) return false;
-  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor(),multiPause:true,emergencyKeeper:true});
+  const injuryOptions=leagueInjuryPilotOptions({mode:state.modeEnvelope?.activeMode,
+    season:state.leagueSeason,playoff:state.leaguePlayoff,session});
+  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor(),multiPause:true,emergencyKeeper:true,...injuryOptions});
+  if(next.abandonment&&!validateAbandonedMatchSave(next))return false;
   if (next===session) return false;
   if (next.matchClockVersion===2 && !validateFineClockSave(next)) return false;
   state.matchday.session=next;
@@ -12850,7 +12864,13 @@ function appendLiveLoadAdvice(card, session) {
       `${entry.minutes} min spilt · belastning ${entry.loadNow} → ${entry.loadAtFullTime} ved fulltid. ${entry.recentlyInjured ? "Nylig tilbake fra skade. " : ""}${entry.recommendation}.`
     ));
     panel.append(row);
-    if (entry.riskIfStays > entry.riskIfOff && available.remaining > 0 && available.bench.length > 0) {
+    if(entry.riskReasons?.length){
+      appendMatchdayMeta(panel,"Risikofaktorer i denne karrieren: "+entry.riskReasons.join(" · ")+".");
+    }
+    if(entry.returnAdvice){
+      appendMatchdayMeta(panel,`Gradvis retur: anbefalt opptil ${entry.returnAdvice.recommendedMinutes} minutter i denne kampen. ${entry.returnAdvice.remainingMinutes} anbefalte minutter igjen.`);
+    }
+    if ((entry.riskIfStays > entry.riskIfOff || (entry.returnAdvice&&entry.returnAdvice.remainingMinutes===0)) && available.remaining > 0 && available.bench.length > 0) {
       const action = document.createElement("button");
       action.type = "button";
       action.className = "match-subs-player";
@@ -13148,6 +13168,15 @@ function switchMatchPlanDuringMatch(planId) {
 // v0.2-feltene (managergrep, beste/svakeste grep, systemdom, avgjørende
 // lagdel, råd og History Go-hint) når de finnes.
 function renderMatchdayReport(container, lastMatch) {
+  if(lastMatch?.status==="adjudicated_abandonment"){
+    const card=document.createElement("article");card.className="matchday-result-card matchday-report-card";
+    card.dataset.matchAbandoned="settled";
+    const heading=document.createElement("h3");heading.textContent="Kampavbrudd – administrativt avgjort";
+    const detail=document.createElement("p");
+    detail.textContent=`${lastMatch.playedMinutes}′ · faktisk stilling ${lastMatch.observedScore.for}–${lastMatch.observedScore.against}. Administrativt resultat ${lastMatch.score.for}–${lastMatch.score.against}.`;
+    const explanation=document.createElement("p");explanation.textContent="Tabellen er oppdatert. Faktiske spilleminutter og skader er registrert.";
+    card.append(heading,detail,explanation);container.append(card);return;
+  }
   const report = createMatchReport(lastMatch);
   if (!report || typeof report !== "object") {
     const empty = document.createElement("p");
@@ -13160,6 +13189,13 @@ function renderMatchdayReport(container, lastMatch) {
   const card = document.createElement("article");
   card.className = "matchday-result-card matchday-report-card";
 
+  if(lastMatch?.postMatchContactInjuries?.length){
+    const medical=document.createElement("aside");medical.className="matchday-decision-entry";medical.dataset.postMatchContactInjuries="true";
+    appendMatchdaySubheading(medical,"Skader konstatert etter kampen");
+    for(const event of lastMatch.postMatchContactInjuries)appendMatchdayMeta(medical,
+      `${event.name||event.playerId}: ${event.injury.kind==="tackle"?"taklingsskade":"kontaktskade"} · anslått fravær ${event.injury.weeksOut} uker.`);
+    card.append(medical);
+  }
   const safeOutcome = ["win", "draw", "loss"].includes(report.outcome) ? report.outcome : "draw";
   const safeOutcomeLabel = { win: "Seier", draw: "Uavgjort", loss: "Tap" }[safeOutcome];
 
@@ -13447,6 +13483,26 @@ function renderMatchday(teamFit) {
     const status=document.createElement("p");
     status.textContent="Offisielt resultat avventer administrativ avgjørelse. Ingen tabellpoeng er registrert.";
     card.append(heading,detail,status);
+    if(record&&canUseLeagueAbandonmentPilot({mode:state.modeEnvelope?.activeMode,season:state.leagueSeason,playoff:state.leaguePlayoff,session})){
+      const resolve=document.createElement("button");
+      resolve.type="button";resolve.textContent="Registrer administrativt kampresultat";
+      resolve.addEventListener("click",()=>{
+        if(state.matchday?.session!==session)return;
+        const snapshot=prepareLeagueAbandonmentSnapshot(captureModeSession(state),{intensity:getMatchIntensityFactor()});
+        const envelope=persistLeagueAbandonmentSnapshot(localStorage,state.modeEnvelope,snapshot);
+        if(!envelope){status.textContent="Oppgjøret kunne ikke lagres. Kampavbruddet er beholdt; prøv igjen.";return;}
+        state.modeEnvelope=envelope;
+        applyModeSession(state,envelope.sessions.league);
+        stopMatchLive();
+        // Legacy mirrors are secondary; the authoritative envelope is already saved.
+        saveLeagueSeason();savePlayerCondition();savePlayerSeasonStats();saveMatchdayState();
+        invalidateAvailability();
+        renderApp();focusCompletedMatchday();
+      });
+      const rule=document.createElement("p");
+      rule.textContent="Spillets foreløpige ligaregel: administrativt tap 0–3, eller behold en større faktisk tapsmargin.";
+      card.append(rule,resolve);
+    }
     container.append(card);
     return;
   }
