@@ -17,3 +17,7 @@ The active league office now supplies the current roster, conditions, inbox, clu
 ## 8.2 interactive questions
 
 The active inbox now hosts the expandable briefing instead of the hidden legacy office. Topic and player selectors filter the same evidence snapshot without side effects. Tactics remains a team question. Missing evidence and unsupported queries are explicit. 12 additional model checks and a browser scenario are included. No free-text model inference yet.
+
+## 8.3 Norwegian free-text pilot
+
+A bounded question interpreter maps Norwegian text to existing evidence queries. Full names and unambiguous aliases, explicit player selection, one-step pronoun follow-up, multiple topics and refusal on unknown/ambiguous scope are supported. No LLM, action execution or forecasting. Follow-up scope lives only inside the currently rendered panel. Twenty-five parser checks and a browser interaction test are included. This is a stacked development branch so 8.2 can complete CI independently.

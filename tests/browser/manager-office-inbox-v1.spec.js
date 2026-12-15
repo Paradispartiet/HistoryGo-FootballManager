@@ -459,3 +459,17 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   await page.setViewportSize({width:390,height:844});
   await expectNoHorizontalOverflow(page);
 });
+
+ test("AHA FM svarer på avgrensede fritekstspørsmål uten handling", async ({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost details");
+  await brief.locator("summary").click();
+  const question=brief.getByLabel("Skriv spørsmål til AHA FM");
+  await question.fill("Hvem bør hvile?");
+  await brief.getByRole("button",{name:"Spør",exact:true}).click();
+  await expect(brief.locator('form + [aria-live="polite"]')).toContainText("Hvem bør hvile");
+  await question.fill("Vinner vi neste kamp?");
+  await brief.getByRole("button",{name:"Spør",exact:true}).click();
+  await expect(brief.locator('form + [aria-live="polite"]')).toContainText("ikke utføre handlinger");
+  await expectNoHorizontalOverflow(page);
+});
