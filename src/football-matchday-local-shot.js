@@ -59,7 +59,7 @@ export function chooseLocalShot(space,config,state,end){
    origin:releasePoint,target,goalDistance:releaseDistance,angleRadians:angle,
    openRays:open.length,totalRays:options.length,options,nearestDefenderDistance:finite(nearest)?nearest:null,quality};
 }
-export function resolveLocalShot(space,config,candidate,{rng=Math.random,planId,eventId,period}={}){
+export function resolveLocalShot(space,config,candidate,{rng=Math.random,planId,eventId,period,shotHorizon}={}){
  if(!candidate||!planId)return null;
  const {side,shooterId,keeperId,releaseSeconds,arrivalSeconds,origin,target,quality}=candidate;
  // Trace the intended ground-shot ray. A detected block/save is an
@@ -71,14 +71,38 @@ export function resolveLocalShot(space,config,candidate,{rng=Math.random,planId,
  const reaction=dynamic?resolveKeeperReaction(space,config,candidate):null;
  // If outfield contact is simultaneous or earlier it owns the outcome.
  const keeperWins=reaction&&(!outfieldHit||reaction.seconds<outfieldHit.seconds-1e-8);
- const hit=keeperWins?{seconds:reaction.seconds,unitIds:[keeperId]}:outfieldHit;
- const keeperResponse=keeperWins?reaction:null;
+ let hit=keeperWins?{seconds:reaction.seconds,unitIds:[keeperId]}:outfieldHit;
+ let keeperResponse=keeperWins?reaction:null,actual=candidate,exit=null;
  let outcome,randomDraws=0;
  if(hit){
    outcome=hit.unitIds.length===1&&hit.unitIds[0]===keeperId?"saved":"blocked";
  }else{
    const roll=rng();if(!finite(roll)||roll<0||roll>=1)return null;
    randomDraws=1;outcome=roll<quality?"goal":"missed";
+   // V37: conditional nominal wide miss, only for the audited full-match
+   // route. The same execution draw chooses the miss; no additional RNG.
+   // Trace the actual ray again: a defender/keeper can intercept even a
+   // misplaced shot. Entire ball must clear the line before a restart.
+   if(outcome==="missed"&&config.fullMatchPolicy==="audited_half_prefix_v1"&&finite(shotHorizon)){
+     const goalY=side==="for"?config.length:0,dir=side==="for"?1:-1;
+     const depth=dir*(goalY-origin.y),wideX=config.width/2+(target.x<config.width/2?-5.5:5.5);
+     if(depth>0){
+       const beyond=.110001,wide={x:wideX+(wideX-origin.x)*beyond/depth,y:goalY+dir*beyond};
+       const travel=distance(origin,wide)/config.model.shotSpeed,arrival=releaseSeconds+travel;
+       if(wide.x>.11&&wide.x<config.width-.11&&arrival<shotHorizon){
+         actual={...candidate,target:wide,arrivalSeconds:arrival,intendedTarget:target,execution:"nominal_wide_miss_ray"};
+         const field=space.traceBall(side,origin,wide,releaseSeconds,arrival,dynamic?[keeperId]:[]);
+         const reaction2=dynamic?resolveKeeperReaction(space,config,actual):null;
+         const keeperFirst=reaction2&&(!field||reaction2.seconds<field.seconds-1e-8);
+         hit=keeperFirst?{seconds:reaction2.seconds,unitIds:[keeperId]}:field;
+         keeperResponse=keeperFirst?reaction2:null;
+         if(hit)outcome=hit.unitIds.length===1&&hit.unitIds[0]===keeperId?"saved":"blocked";
+         else exit={basis:"whole_ball_goal_line_clear_shot",lastTouch:{id:shooterId,side},
+           defendingSide:side==="for"?"against":"for",crossing:{x:wideX,y:goalY},outside:wide,
+           ballRadius:.11,seconds:arrival,centerSeconds:releaseSeconds+travel*depth/(depth+beyond)};
+       }
+     }
+   }
  }
  const duelShot={side,quality,scored:outcome==="goal",outcome,
    shooterPlayerId:side==="for"?shooterId:null};
@@ -89,8 +113,8 @@ export function resolveLocalShot(space,config,candidate,{rng=Math.random,planId,
    cause,steps:[{order:1,action:"Vurder ballkontroll, synlig målrom og press",result:"completed"},
      {order:2,action:"Velg avslutning mot åpent målrom",result:"shot"},{order:3,action:cause,result:outcome}],
    evidence:{basis:"simulated_local_shot_game_prior_not_observed",eventId,period,side,duelShot,
-     geometry:{...candidate,firstContact:hit,...(keeperResponse?{keeperResponse}:{})},eventCount:1,randomDraws},
-   resolvedSeconds:hit?.seconds??arrivalSeconds};
+     geometry:{...actual,firstContact:hit,...(keeperResponse?{keeperResponse}:{}),...(exit?{exit}:{})},eventCount:1,randomDraws},
+   resolvedSeconds:hit?.seconds??actual.arrivalSeconds};
 }
 
 
