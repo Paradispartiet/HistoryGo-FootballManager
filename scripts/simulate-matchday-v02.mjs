@@ -2629,6 +2629,13 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.deepEqual(runs69(fixed69.map((a,i)=>i%3===2?{...a,before:{...a.before,seconds:i+.1}}:a)),[]);
       const quality69=dynamics69(match63);
       assert.ok(quality69);
+      const firstQuality71=dynamics69(match63.first);
+      assert.ok(firstQuality71);
+      assert.equal(firstQuality71.coveredSeconds,2700);
+      assert.equal(firstQuality71.actions,match63.first.result.actions.length);
+      assert.equal(firstQuality71.shots,match63.first.shotCount);
+      assert.equal(firstQuality71.bins.slice(3).reduce((n,b)=>n+b.coveredSeconds+b.actions+b.shots,0),0);
+      assert.equal(dynamics69({...match63.first,coveredSeconds:2699}),null);
       assert.equal(quality69.coveredSeconds,5400);
       assert.equal(quality69.actions,match63.first.result.actions.length+match63.second.result.actions.length);
       assert.equal(quality69.bins.reduce((n,b)=>n+b.coveredSeconds,0),5400);
@@ -2678,7 +2685,23 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const covered70=second70?.coveredSeconds??first70?.coveredSeconds??0;
       assert.ok(Number.isFinite(covered70)&&covered70>=0&&covered70<=5400);
       const actual70=[...(first70?.result?.actions??[]),...(second70?.second?.result?.actions??[])].filter(a=>a.movement?.recyclePressure);
-      console.log("V70 experimental match:",JSON.stringify({coveredSeconds:covered70,blocker:second70?second70.blocker:first70?.blocker??"first_half_not_audited",pressActions:actual70.length,quality:second70?dynamics69(second70):null}));
+      console.log("V70 experimental match:",JSON.stringify({coveredSeconds:covered70,blocker:second70?second70.blocker:first70?.blocker??"first_half_not_audited",pressActions:actual70.length,quality:dynamics69(second70??first70)}));
+      // V71: preserve coverage, and expose the exact terminal evidence for
+      // partial matches rather than comparing a short run to 90 minutes.
+      function report71(first,second){
+        const audit=second??first,result=second?.second?.result??first?.result;
+        const quality=dynamics69(audit);
+        assert.ok(quality,"V71 requires an auditable prefix");
+        assert.equal(quality.bins.reduce((n,b)=>n+b.coveredSeconds,0),audit.coveredSeconds);
+        assert.equal(quality.bins.reduce((n,b)=>n+b.actions,0),quality.actions);
+        assert.equal(quality.shots,audit.shotCount);
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        return {quality,blocker:audit.blocker,complete:audit.fullMatchComplete,
+          pressActions:actions.filter(a=>a.movement?.recyclePressure).length,
+          terminal:result.terminal,positions:result.terminalPositions,
+          tail:result.actions.slice(-3).map(a=>({kind:a.kind,before:a.before,after:a.after,result:a.result,geometry:a.geometry,pressureSeconds:a.pressureSeconds}))};
+      }
+      console.log("V71 main comparison:",JSON.stringify({baseline:report71(match63.first,match63),experiment:report71(first70,second70)}));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -2689,7 +2712,10 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         if(second69)assert.equal(second69.fullMatchComplete,covered69===5400);
         console.log("V69 variation:",JSON.stringify({name,coveredSeconds:covered69,
           blocker:second69?second69.blocker:first69?.blocker??"first_half_not_audited",
-          secondHalfAudited:!!second69,quality:second69?dynamics69(second69):null}));
+          secondHalfAudited:!!second69,quality:dynamics69(second69??first69)}));
+        const first71=auditFirstHalf(experiment70,fullXi36,fullInit36,alternative);
+        const second71=first71?.firstHalfComplete?audit63(experiment70,fullXi36,fullInit36,first71.result,alternative):null;
+        console.log("V71 alternative comparison:",JSON.stringify({name,baseline:report71(first69,second69),experiment:report71(first71,second71)}));
       }
 
 
