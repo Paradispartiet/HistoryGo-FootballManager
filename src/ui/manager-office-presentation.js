@@ -1,4 +1,5 @@
 import { createManagerConversation } from "../football-manager-conversation.js";
+import { getLineupAdvisorOptions, compareLineupSwap } from "../football-manager-lineup-advisor.js";
 import { createManagerConsultation, assessManagerConsultation } from "../football-manager-consultation.js";
 import { requestLocalAhaConsultation, validLocalAhaToken } from "../football-manager-aha-client.js";
 import { readPortablePromiseModel, diagnosePortablePromises } from "../football-manager-portable-model.js";
@@ -185,7 +186,7 @@ export function queryManagerEvidence(snapshot,{topic="all",playerId=""}={}) {
   return {status:advice.length?"advice":coverage?"no_advice":"insufficient_evidence",advice,missing,coverage,scopeCount:scoped.length};
 }
 
-export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId=null}={}) {
+export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId=null,lineupContext=null}={}) {
   const session=conversation||createManagerConversation();
   session.sync(snapshot,careerId);
   const brief=createManagerEvidenceBrief(snapshot);
@@ -442,6 +443,49 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
   });
   const exportNote=document.createElement("small");exportNote.textContent="Eksporten er en lokal fil med begrensede simulerte fakta, uten spillernavn eller ID-er. Ingen automatisk opplasting eller ekstern analyse.";
   consult.append(consultTitle,consultLabel,minuteLabel,consultResults,exportButton,exportNote,connection,portablePanel);chooseMinutes();details.append(consult);
+  const strategy=document.createElement("details");strategy.dataset.managerLineupAdvisor="true";
+  const strategyTitle=document.createElement("summary");strategyTitle.textContent="Sammenlign alternative laguttak";
+  const strategyNote=document.createElement("p");strategyNote.textContent="Prøv ett hypotetisk spillerbytte i startelleveren, med samme rolle, formasjon og kampplan. Ingen endringer gjennomføres.";
+  const slotLabel=document.createElement("label"),slotSelect=document.createElement("select");
+  slotLabel.textContent="Plass i startelleveren: ";slotSelect.setAttribute("aria-label","Plass for laguttakssammenligning");slotLabel.append(slotSelect);
+  const candidateLabel=document.createElement("label"),candidateSelect=document.createElement("select");
+  candidateLabel.textContent="Alternativ spiller: ";candidateSelect.setAttribute("aria-label","Alternativ spiller i laguttak");candidateLabel.append(candidateSelect);
+  const compareButton=document.createElement("button");compareButton.type="button";compareButton.textContent="Beregn alternativt laguttak";
+  const strategyResult=document.createElement("div");strategyResult.dataset.managerLineupResults="true";strategyResult.setAttribute("aria-live","polite");
+  const available=getLineupAdvisorOptions(snapshot,lineupContext?.teamFit);
+  const addOption=(select,value,label)=>{const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o);};
+  addOption(slotSelect,"","Velg plass");addOption(candidateSelect,"","Velg spiller");
+  for(const s of available?.slots||[])addOption(slotSelect,s.slotId,s.position+" · "+s.name);
+  for(const c of available?.candidates||[])addOption(candidateSelect,c.playerId,c.name);
+  const clearStrategy=()=>{
+    strategyResult.textContent=!available?"En gyldig startellever kreves.":!available.candidates.length?"Ingen andre spillere i aktiv tropp.":"Velg en plass og en alternativ spiller.";
+    slotSelect.disabled=!available||!available.candidates.length;candidateSelect.disabled=slotSelect.disabled;
+    compareButton.disabled=!available||!slotSelect.value||!candidateSelect.value;
+  };
+  slotSelect.addEventListener("change",clearStrategy);candidateSelect.addEventListener("change",clearStrategy);
+  compareButton.addEventListener("click",()=>{
+    if(!strategy.isConnected||compareButton.disabled)return;
+    const r=compareLineupSwap({snapshot,teamFit:lineupContext?.teamFit,slotId:slotSelect.value,candidateId:candidateSelect.value,evaluate:lineupContext?.evaluate});
+    strategyResult.replaceChildren();
+    const add=(tag,t)=>{const n=document.createElement(tag);n.textContent=t;strategyResult.append(n);};
+    if(r.status!=="comparison"){add("p",r.reason);return;}
+    const metricNames={teamScore:"Lagfit",balanceScore:"Balanse",widthScore:"Bredde",depthScore:"Dybde",buildUpScore:"Oppbygging",pressScore:"Press",restDefenseScore:"Sikringsspill"};
+    add("strong",r.changed[0].name+" → "+r.changed[1].name);
+    add("p","Individuell rollefit: "+r.fit.before+" → "+r.fit.after+"/100");
+    for(const m of r.metrics)add("p",metricNames[m.key]+": "+m.before+" → "+m.after+" ("+(m.delta>0?"+":"")+m.delta+")");
+    const load=x=>x.meanProjectedLoad===null?"Ufullstendig ("+x.projectionCoverage+"/11)":x.meanProjectedLoad+"/100";
+    add("strong","Belastning ved hypotetiske 90 minutter per starter");
+    add("p","Registrert skadet: "+r.before.blocked+" → "+r.after.blocked+" · Over anbefalt kampdose: "+r.before.overGuidance+" → "+r.after.overGuidance+" · Uavklart: "+r.before.unknown+" → "+r.after.unknown);
+    add("p","Gjennomsnittlig beregnet belastning for startelleveren: "+load(r.before)+" → "+load(r.after)+". Gjennomsnittet gjelder ulike spillergrupper.");
+    for(const c of r.changed){
+      add("strong",c.name+" · "+c.before.minutes+" → "+c.after.minutes+" minutter");
+      add("p","Anbefalt maksimal kampdose: "+(c.after.recommendedMinutes??"ukjent")+" · Motivasjonssignal: "+({concerned:"misnøye",steady:"stabil",content:"tilfreds"}[c.after.motivationBand]||"ukjent"));
+      if(c.after.openPromises===null)add("p","Løftehistorikk: uavklart.");
+      else for(const p of c.after.openPromises)add("p","Åpent løfte: "+p.remainingMinutes+" minutter gjenstår i "+p.remainingOpportunities+" tilgjengelige kampmuligheter. Valgt kampdose er hypotetisk; løftet er uendret.");
+    }
+    add("small",r.limitation);
+  });
+  strategy.append(strategyTitle,strategyNote,slotLabel,candidateLabel,compareButton,strategyResult);clearStrategy();details.append(strategy);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);

@@ -79,6 +79,7 @@
     "sim:manager-portable-model": "node scripts/simulate-manager-portable-model.mjs",
     "sim:manager-bundled-model": "node scripts/simulate-manager-bundled-model.mjs",
     "sim:manager-conversation": "node scripts/simulate-manager-conversation.mjs",
+    "sim:manager-lineup-advisor": "node scripts/simulate-manager-lineup-advisor.mjs",
     "sim:injury-season-calibration": "node scripts/simulate-injury-season-calibration.mjs",
     "sim:medical-rehabilitation-v2": "node scripts/simulate-medical-rehabilitation-v2.mjs",
     "audit:scenarios": "node scripts/audit-scenarios.mjs",

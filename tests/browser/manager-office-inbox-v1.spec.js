@@ -581,3 +581,19 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
+
+ test("AHA FM alternative laguttak er lesebasert og avgrenset til aktiv tropp",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const advisor=brief.locator("[data-manager-lineup-advisor]");await advisor.locator("summary").click();
+  const slots=advisor.getByLabel("Plass for laguttakssammenligning"),candidates=advisor.getByLabel("Alternativ spiller i laguttak");
+  const button=advisor.getByRole("button",{name:"Beregn alternativt laguttak"});
+  await expect(button).toBeDisabled();
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  if(await slots.locator("option").count()>1&&await candidates.locator("option").count()>1){
+    await slots.selectOption({index:1});await candidates.selectOption({index:1});await expect(button).toBeEnabled();await button.click();
+    await expect(advisor.locator("[data-manager-lineup-results]")).toContainText(/Lagfit|laggrunnlaget har endret seg/);
+  }else await expect(advisor.locator("[data-manager-lineup-results]")).toContainText(/gyldig startellever|Ingen andre spillere/);
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
