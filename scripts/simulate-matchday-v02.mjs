@@ -2613,6 +2613,42 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       assert.ok(relocated68.length>0,"V68 keeper clearance must occur in the audited match");
       console.log("V68 keeper clearance pressure:",JSON.stringify({target:press68.target,keeper:keeper68.target,actualMatchActions:relocated68.length,coveredSeconds:match63.coveredSeconds,blocker:match63.blocker}));
 
+      // V69: diagnose static reciprocal passing separately from clock coverage.
+      const {reciprocalPassRuns:runs69,auditMatchDynamics:dynamics69}=await import("../src/football-matchday-full-match-audit.js");
+      const pass69=(i,x= i%2===0?67.5:61.5)=>({kind:"pass",result:"received",
+        before:{control:"for",playerId:i%2===0?"a":"b",seconds:i},
+        after:{control:"for",playerId:i%2===0?"b":"a",seconds:i+1},ballPosition:{x,y:104.5}});
+      const fixed69=Array.from({length:8},(_,i)=>pass69(i));
+      const repeated69=runs69(fixed69);
+      assert.equal(repeated69.length,1);
+      assert.equal(repeated69[0].passes,8);
+      assert.equal(repeated69[0].durationSeconds,8);
+      assert.deepEqual(runs69(fixed69.slice(0,3)),[]);
+      assert.deepEqual(runs69(Array.from({length:8},(_,i)=>pass69(i,i*2))),[]);
+      assert.deepEqual(runs69(fixed69.map((a,i)=>i%3===2?{...a,kind:"carry"}:a)),[]);
+      assert.deepEqual(runs69(fixed69.map((a,i)=>i%3===2?{...a,before:{...a.before,seconds:i+.1}}:a)),[]);
+      const quality69=dynamics69(match63);
+      assert.ok(quality69);
+      assert.equal(quality69.coveredSeconds,5400);
+      assert.equal(quality69.actions,match63.first.result.actions.length+match63.second.result.actions.length);
+      assert.equal(quality69.bins.reduce((n,b)=>n+b.coveredSeconds,0),5400);
+      assert.equal(quality69.bins.reduce((n,b)=>n+b.actions,0),quality69.actions);
+      assert.equal(quality69.bins.reduce((n,b)=>n+b.shots,0),match63.shotCount);
+      assert.ok(quality69.reciprocalSeconds<=quality69.coveredSeconds);
+      console.log("V69 actual match dynamics:",JSON.stringify(quality69));
+      // Two changed deterministic match contexts; keep partial outcomes visible.
+      for(const name of ["v69-variation-a","v69-variation-b"]){
+        const alternative={...direct37,eventId:name,continuitySeed:name};
+        const first69=auditFirstHalf(fullCfg36,fullXi36,fullInit36,alternative);
+        const second69=first69?.firstHalfComplete?audit63(fullCfg36,fullXi36,fullInit36,first69.result,alternative):null;
+        const covered69=second69?.coveredSeconds??first69?.coveredSeconds??0;
+        assert.ok(Number.isFinite(covered69)&&covered69>=0&&covered69<=5400);
+        if(second69)assert.equal(second69.fullMatchComplete,covered69===5400);
+        console.log("V69 variation:",JSON.stringify({name,coveredSeconds:covered69,
+          blocker:second69?second69.blocker:first69?.blocker??"first_half_not_audited",
+          secondHalfAudited:!!second69,quality:second69?dynamics69(second69):null}));
+      }
+
 
 
 
