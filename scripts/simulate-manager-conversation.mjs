@@ -50,4 +50,8 @@ check("bounded transcript",()=>{const c=create();for(let i=0;i<12;i++)ask(c,"Ola
 check("clear preserves active career",()=>{const c=create();ask(c,"Ola Nordmann: skader?");c.clear();assert.equal(c.view().turns.length,0);assert.equal(c.view().active,true);});
 check("view isolated",()=>{const c=create();ask(c,"Ola Nordmann: skader?");const v=c.view();v.turns[0].sections[0].lines[0].text="changed";assert.notEqual(c.view().turns[0].sections[0].lines[0].text,"changed");});
 check("no source mutation",()=>assert.equal(JSON.stringify(snap),before));
+check("three connected minute proposals rejected",()=>assert.equal(ask(create(),"Ola Nordmann: 15 og 30 og 60 minutter?").status,"invalid_question"));
+check("minute abbreviation",()=>{const c=create();ask(c,"Ola Nordmann: skader?");const t=ask(c,"Hva med 30 min?");assert.equal(t.subject,"Ola Nordmann");assert.ok(t.sections.some(s=>s.title==="Hypotetisk kampbruk · 30 minutter"));});
+check("possessive min does not become a minute query",()=>assert.equal(ask(create(),"Hvordan er min spiller?").status,"unsupported"));
+check("multi-domain conflict grounded in the same snapshot",()=>{const t=ask(create(),"Ola Nordmann: skader og løfter?");assert.ok(t.sections.some(s=>s.title==="Samlet beslutningsvurdering"&&s.lines.some(l=>l.source==="football-player-condition + football-player-promises")));});
 console.log("FM AI conversation checks: "+checks+"/"+checks);

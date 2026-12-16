@@ -16,8 +16,10 @@ const line=(text,source=null,kind="fact")=>({text,source,kind});
 function parseMinutes(q){
   if(!/\b(?:minutt(?:er)?|min)\b/u.test(q))return {values:[],invalid:false};
   if(/\d\s*[.,]\s*\d|\d\s*[-–—]\s*\d|\b\d+\s+til\s+\d+|[-–—]\s*\d+\s*(?:minutter|min)\b/u.test(q))return {values:[],invalid:true};
-  const found=[...q.matchAll(/(\d+)\s*(?:minutt(?:er)?|min)\b/gu)].map(m=>Number(m[1]));
-  for(const m of q.matchAll(/(\d+)\s+(?:eller|og)\s+\d+\s*(?:minutt(?:er)?|min)\b/gu))found.push(Number(m[1]));
+  const found=[];
+  for(const match of q.matchAll(/((?:\d+\s+(?:eller|og)\s+)*\d+)\s*(?:minutt(?:er)?|min)\b/gu)){
+    found.push(...match[1].match(/\d+/gu).map(Number));
+  }
   const values=[...new Set(found)].sort((a,b)=>a-b);
   return {values,invalid:values.length>2||values.some(n=>!Number.isSafeInteger(n)||n<0||n>90)};
 }
@@ -41,7 +43,8 @@ function individual(snapshot,parsed,minutes,model){
     if(!h)body.push(line("Ingen validert beslutningshistorikk tilgjengelig.",null,"unknown"));
     else{
       if(!h.promises.length)body.push(line("Ingen dokumenterte spilletidsløfter i grunnlaget.","football-manager-review"));
-      for(const v of h.promises)body.push(line(statuses[v.engineStatus]+": "+v.observedMinutes+"/"+v.targetMinutes+" minutter i "+v.observedMatches+"/"+v.targetMatches+" tilgjengelige kamper (sesong "+v.openedSeason+").","football-player-promises"));
+      for(const v of h.promises.slice(0,12))body.push(line(statuses[v.engineStatus]+": "+v.observedMinutes+"/"+v.targetMinutes+" minutter i "+v.observedMatches+"/"+v.targetMatches+" tilgjengelige kamper (sesong "+v.openedSeason+").","football-player-promises"));
+      if(h.promises.length>12)body.push(line("Viser 12 av "+h.promises.length+" dokumenterte løfter. Se beslutningshistorikken for resten.",null,"limitation"));
       if(h.developmentPlans)body.push(line(h.developmentFollowups+"/"+h.developmentPlans+" rolletreningsplaner har dokumentert oppfølging.","football-manager-review"));
       if(model&&h.promises.length){
         try{const d=diagnosePortablePromises(model,p);body.push(line("Lokal nevral spesialist: "+d.filter(x=>x.modelStatus==="agreement").length+" samsvar, "+d.filter(x=>x.modelStatus==="disagreement").length+" avvik, "+d.filter(x=>x.modelStatus==="outside_model_scope").length+" utenfor modellgrunnlaget. Motorstatus beholdes.","AHA FM 10.3","diagnostic"));}
@@ -65,9 +68,12 @@ function individual(snapshot,parsed,minutes,model){
     }
     add("Hypotetisk kampbruk · "+m+" minutter",body);
   }
-  if(all&&!minutes.length){
+  if((all||topics.size>1)&&!minutes.length){
     const r=assessManagerConsultation(p);
-    const f=r.findings.filter(x=>["promise_physical_conflict","open_promise","motivation","training_followup","broken_history","team_tactics"].includes(x.code));
+    const relevant=new Set(all?["promise_physical_conflict","open_promise","motivation","training_followup","broken_history","team_tactics"]:
+      [...(topics.has("physical")&&topics.has("career")?["promise_physical_conflict","open_promise"]:[]),
+       ...(topics.has("psychology")?["motivation"]:[]),...(topics.has("career")?["training_followup","broken_history"]:[])]);
+    const f=r.findings.filter(x=>relevant.has(x.code));
     if(f.length)add("Samlet beslutningsvurdering",f.map(x=>line(x.text,x.source,"assessment")));
   }
   return sections;
@@ -106,7 +112,7 @@ export function createManagerConversation(){
     const q=typeof question==="string"?question.trim():"",text=normalize(q);
     const context=follow.test(text)||pronoun.test(text);
     const selected=context?(focus||selectedPlayerId):selectedTopic.test(text)?selectedPlayerId:"";
-    const parsed=interpretManagerQuestion(snapshot,q.replace(/\bmin\b/giu,"minutter"),{selectedPlayerId:selected,previousPlayerId:focus});
+    const parsed=interpretManagerQuestion(snapshot,q.replace(/(\d+)\s*min\b/giu,"$1 minutter"),{selectedPlayerId:selected,previousPlayerId:focus});
     const m=parseMinutes(text);let status=parsed.status,message=parsed.message,sections=[];
     if(status==="ok"&&m.invalid){status="invalid_question";message="Bruk én eller to hele kampdoser fra 0 til 90 minutter.";}
     if(status==="ok"&&m.values.length&&!parsed.playerId){status="clarify_player";message="Velg én spiller for å sammenligne kampdoser.";}
