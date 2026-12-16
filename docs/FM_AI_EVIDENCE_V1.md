@@ -25,3 +25,7 @@ A bounded question interpreter maps Norwegian text to existing evidence queries.
 ## 8.4 minute counterfactuals
 
 Read-only alternatives for zero, 30, 60, 90 and engine-recommended minutes. Calls the existing match-load, return-to-play, injury-risk and workload-trust engines, not parallel formulas. No injury draw, real-person assessment, match outcome or recovery claim. Ineligible injured-player options never receive projected performance. Adds 22 unit assertions and a browser scenario. Also disambiguates 8.3's two live regions with dedicated selectors; leaves unrelated matchday tests untouched.
+
+## 8.5 retrospective evidence review
+
+Reads the last recorded return-to-play exposure, explicitly linked and dated playing-time promises, and role-training followups. Promise outcomes are recomputed from only observations before the review date. Duplicate or mismatched IDs are rejected. Undated physical exposure is explicitly undated; no claim about causing an injury or an assistant recommendation being seen. Missing followup is not proof of failure. No save writes, gameplay changes, or language-model training. Adds 27 unit checks plus a browser scenario. Stacked separately while 8.3–8.4 CI runs.

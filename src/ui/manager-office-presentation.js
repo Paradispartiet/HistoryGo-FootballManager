@@ -284,6 +284,40 @@ export function renderManagerEvidenceBrief(snapshot) {
   }
   comparePlayer.addEventListener("change",renderComparison);
   comparison.append(compareTitle,compareLabel,compareResults);renderComparison();details.append(comparison);
+  const reviewPanel=document.createElement("details");reviewPanel.dataset.managerDecisionReview="true";
+  const reviewTitle=document.createElement("summary");reviewTitle.textContent="Tidligere managerbeslutninger";
+  const reviewLabel=document.createElement("label"), reviewPlayer=document.createElement("select");
+  reviewLabel.textContent="Spiller: ";reviewPlayer.setAttribute("aria-label","Spiller for beslutningshistorikk");
+  const reviewPlaceholder=document.createElement("option");reviewPlaceholder.value="";reviewPlaceholder.textContent="Velg spiller";reviewPlayer.append(reviewPlaceholder);
+  for(const row of asArray(snapshot.evidence)){
+    const option=document.createElement("option");option.value=row.playerId;option.textContent=row.name;reviewPlayer.append(option);
+  }
+  reviewLabel.append(reviewPlayer);
+  const reviewResults=document.createElement("div");reviewResults.dataset.managerReviewResults="true";reviewResults.setAttribute("aria-live","polite");
+  function renderReview(){
+    reviewResults.replaceChildren();
+    const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;reviewResults.append(node);};
+    if(!reviewPlayer.value){add("p","Velg en spiller for å gjennomgå registrerte beslutninger.");return;}
+    const review=asArray(snapshot.evidence).find(p=>p.playerId===reviewPlayer.value)?.decisionReview;
+    if(!review){add("p","Ingen dokumenterte beslutningsutfall funnet.");return;}
+    if(review.medical){
+      const m=review.medical;
+      add("strong","Siste registrerte kampbruk ved skaderetur");
+      add("p","Anbefalt "+m.recommendedMinutes+" min · faktisk "+m.actualMinutes+" min · "+(m.exceeded?m.overMinutes+" min over anbefalingen":"innenfor anbefalingen"));
+      add("small",m.limitation);
+    }
+    const status={fulfilled:"Oppfylt",broken:"Brutt",active:"Åpent eller uavklart",expired:"Registrert utløpt"};
+    for(const p of review.promises){
+      add("p","Sesong "+p.opened.season+", uke "+p.opened.week+" · Spilletidsløfte: "+status[p.status]+" · "+p.actualMinutes+"/"+p.targetMinutes+" min i "+p.observedAvailableMatches+"/"+p.targetMatches+" tilgjengelige kamper");
+    }
+    for(const p of review.development){
+      add("p","Sesong "+p.opened.season+", uke "+p.opened.week+" · Rolletrening: "+(p.followup?"Oppfølging registrert i uke "+p.followup.date.week:"Ingen dokumentert oppfølging"));
+    }
+    for(const lesson of review.lessons)add("p",lesson);
+    add("small",review.limitation);
+  }
+  reviewPlayer.addEventListener("change",renderReview);
+  reviewPanel.append(reviewTitle,reviewLabel,reviewResults);renderReview();details.append(reviewPanel);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);
