@@ -3,7 +3,10 @@ import { createManagerConsultation, assessManagerConsultation } from "../footbal
 import { requestLocalAhaConsultation, validLocalAhaToken } from "../football-manager-aha-client.js";
 import { readPortablePromiseModel, diagnosePortablePromises } from "../football-manager-portable-model.js";
 
-let portableAhaModel=null;
+import { loadBundledPromiseModel } from "../football-manager-bundled-model.js";
+
+let portableAhaModel=loadBundledPromiseModel();
+let portableModelOrigin=portableAhaModel?"bundled":null;
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];
@@ -344,16 +347,17 @@ export function renderManagerEvidenceBrief(snapshot) {
   let packet=null,activeRequest=null;
   let portableLoadVersion=0;
   const portablePanel=document.createElement("details");portablePanel.dataset.managerAhaPortable="true";
-  const portableTitle=document.createElement("summary");portableTitle.textContent="AHA på enheten (prøve)";
-  const portableNote=document.createElement("p");portableNote.textContent="Last en kompatibel AHA-modellfil én gang per sideøkt. Vurderingene kjøres på enheten, uten server eller opplasting av karrieredata. Modellen er eksperimentell; motorstatus er alltid fasit.";
+  const portableTitle=document.createElement("summary");portableTitle.textContent="AHA på enheten";
+  const portableNote=document.createElement("p");portableNote.textContent="Den verifiserte AHA-spesialisten følger med spillet. Ingen modellfil, server eller tilgangsnøkkel er nødvendig. Vurderingene kjøres på enheten. Modellen er eksperimentell; motorstatus er alltid fasit. Du kan slå modellen av eller prøve en egen kompatibel forskningsfil.";
   const modelLabel=document.createElement("label"),modelFile=document.createElement("input");modelLabel.textContent="Lokal AHA-modell: ";modelFile.type="file";modelFile.accept=".json,application/json";modelFile.setAttribute("aria-label","Lokal AHA-modellfil");modelLabel.append(modelFile);
-  const clearModel=document.createElement("button");clearModel.type="button";clearModel.textContent="Fjern lokal modell";
+  const clearModel=document.createElement("button");clearModel.type="button";clearModel.textContent="Slå av lokal modell";
+  const restoreModel=document.createElement("button");restoreModel.type="button";restoreModel.textContent="Bruk innebygd AHA-modell";
   const modelResult=document.createElement("div");modelResult.dataset.managerAhaPortableResults="true";modelResult.setAttribute("aria-live","polite");
   function renderPortable(){
-    modelResult.replaceChildren();clearModel.disabled=!portableAhaModel;
+    modelResult.replaceChildren();clearModel.disabled=!portableAhaModel;restoreModel.disabled=portableModelOrigin==="bundled"&&!!portableAhaModel;
     const add=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;modelResult.append(n);};
     if(!portableAhaModel){add("p","Ingen lokal modell lastet.");return;}
-    add("strong","Lokal forskningsmodell · "+portableAhaModel.parameters+" parametere");
+    add("strong",(portableModelOrigin==="bundled"?"Innebygd AHA-forskningsmodell":"Importert forskningsmodell")+" · "+portableAhaModel.parameters+" parametere");
     if(!packet){add("p","Velg en spiller for å vurdere registrerte løfter.");return;}
     const rows=diagnosePortablePromises(portableAhaModel,packet),labels={fulfilled:"Oppfylt",broken:"Brutt",active:"Åpent",expired:"Utløpt"};
     if(!rows.length)add("p","Ingen dokumenterte løfter i dette grunnlaget.");
@@ -367,11 +371,12 @@ export function renderManagerEvidenceBrief(snapshot) {
       if(file.size>24000)throw Error("size");
       const model=readPortablePromiseModel(await file.text());
       if(version!==portableLoadVersion||!portablePanel.isConnected)return;
-      portableAhaModel=model;renderPortable();
+      portableAhaModel=model;portableModelOrigin="imported";renderPortable();
     }catch{if(version===portableLoadVersion&&portablePanel.isConnected){renderPortable();const n=document.createElement("p");n.textContent="Modellfilen kunne ikke valideres. Tidligere lokal modell er uendret.";modelResult.append(n);}}
   });
-  clearModel.addEventListener("click",()=>{portableLoadVersion++;portableAhaModel=null;renderPortable();});
-  portablePanel.append(portableTitle,portableNote,modelLabel,clearModel,modelResult);
+  clearModel.addEventListener("click",()=>{portableLoadVersion++;portableAhaModel=null;portableModelOrigin=null;renderPortable();});
+  restoreModel.addEventListener("click",()=>{portableLoadVersion++;portableAhaModel=loadBundledPromiseModel();portableModelOrigin=portableAhaModel?"bundled":null;renderPortable();});
+  portablePanel.append(portableTitle,portableNote,clearModel,restoreModel,modelLabel,modelResult);
   const updateSend=()=>{send.disabled=!packet||!validLocalAhaToken(key.value)||!!activeRequest;};
   function resetRemote(){
     if(activeRequest)activeRequest.abort();
