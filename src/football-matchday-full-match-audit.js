@@ -181,3 +181,55 @@ export function buildMatchJournal(config,first,second,halftime){
  return {basis:"ordered_two_half_match_journal",events,shots,score,xg,coveredSeconds:lastSeconds,
    physicalPitch:{width:config.width,length:config.length,firstHalfRotation:0,secondHalfRotation:180}};
 }
+
+ // V69: temporal coverage is not evidence of varied or realistic play.
+ // Identify consecutive reciprocal passes to approximately fixed endpoints.
+ // This is a diagnostic, not a rule that forbids legitimate recycling.
+export function reciprocalPassRuns(actions,{minPasses=4,radius=.5}={}){
+ if(!Array.isArray(actions)||!Number.isInteger(minPasses)||minPasses<4||!finite(radius)||radius<0)return null;
+ const runs=[];let run=null;
+ const flush=()=>{if(run&&run.count>=minPasses)runs.push({players:run.players,side:run.side,
+  startSeconds:run.startSeconds,endSeconds:run.endSeconds,passes:run.count,
+  durationSeconds:run.endSeconds-run.startSeconds});run=null;};
+ for(const a of actions){
+  const from=a?.before,to=a?.after,p=a?.ballPosition;
+  if(a?.kind!=="pass"||a.result!=="received"||!["for","against"].includes(from?.control)||
+   from.control!==to?.control||typeof from.playerId!=="string"||typeof to.playerId!=="string"||
+   from.playerId===to.playerId||!finite(from.seconds)||!finite(to.seconds)||to.seconds<=from.seconds||
+   !finite(p?.x)||!finite(p?.y)){flush();continue;}
+  const canExtend=run&&run.side===from.control&&run.lastFrom===to.playerId&&run.lastTo===from.playerId&&
+   run.endSeconds===from.seconds&&(!run.points.has(to.playerId)||dist(run.points.get(to.playerId),p)<=radius);
+  if(!canExtend){flush();run={players:[from.playerId,to.playerId].sort(),side:from.control,
+   startSeconds:from.seconds,count:0,points:new Map()};}
+  if(!run.points.has(to.playerId))run.points.set(to.playerId,{x:p.x,y:p.y});
+  run.lastFrom=from.playerId;run.lastTo=to.playerId;run.endSeconds=to.seconds;run.count++;
+ }
+ flush();return runs;
+}
+
+// Aggregate the audited action stream, separating the two halves. Count
+// actions by completion time and never describe unmodeled time as play.
+export function auditMatchDynamics(match){
+ const covered=match?.coveredSeconds,first=match?.first?.result,second=match?.second?.result;
+ if(!finite(covered)||covered<2700||covered>5400||!Array.isArray(first?.actions)||
+  !Array.isArray(second?.actions)||!Array.isArray(match.journal?.shots)||
+  match.journal.coveredSeconds!==covered||first.terminal?.seconds!==2700||
+  second.terminal?.seconds!==covered)return null;
+ const actions=[...first.actions,...second.actions],runs=[
+  ...reciprocalPassRuns(first.actions).map(r=>({...r,half:1})),
+  ...reciprocalPassRuns(second.actions).map(r=>({...r,half:2}))];
+ const bins=Array.from({length:6},(_,i)=>({startSeconds:i*900,endSeconds:(i+1)*900,
+  coveredSeconds:Math.max(0,Math.min(900,covered-i*900)),actions:0,shots:0,kinds:{}}));
+ const at=t=>bins[Math.max(0,Math.min(5,Math.ceil(t/900)-1))];
+ for(const a of actions){if(!finite(a.after?.seconds)||a.after.seconds<0||a.after.seconds>covered)return null;
+  const b=at(a.after.seconds);b.actions++;b.kinds[a.kind]=(b.kinds[a.kind]??0)+1;}
+ let lastShot=null;
+ for(const shot of match.journal.shots){if(!finite(shot.seconds)||shot.seconds<0||shot.seconds>covered)return null;
+  at(shot.seconds).shots++;lastShot=Math.max(lastShot??0,shot.seconds);}
+ const longest=runs.reduce((best,r)=>!best||r.durationSeconds>best.durationSeconds?r:best,null);
+ return {basis:"audited_play_variation_diagnostic",coveredSeconds:covered,actions:actions.length,
+  shots:match.journal.shots.length,bins,lastShotSeconds:lastShot,
+  secondsSinceLastShot:lastShot===null?covered:covered-lastShot,
+  reciprocalRuns:runs.length,reciprocalPasses:runs.reduce((n,r)=>n+r.passes,0),
+  reciprocalSeconds:runs.reduce((n,r)=>n+r.durationSeconds,0),longestReciprocalRun:longest};
+}
