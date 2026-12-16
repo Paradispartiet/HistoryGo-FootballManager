@@ -212,6 +212,7 @@ jobs:
           npm run sim:manager-review
           npm run sim:manager-consultation
           npm run sim:manager-aha-client
+          npm run sim:manager-portable-model
           npm run sim:injury-season-calibration
           npm run sim:medical-rehabilitation-v2
           npm run sim:scenarios
