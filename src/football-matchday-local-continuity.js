@@ -18,7 +18,16 @@ export function continuityKey(config,xi,initial,end,context){
    !finite(initial?.seconds)||!finite(end)||end<=initial.seconds||end>5400||
    (config.halftimeCarryover!==undefined&&(initial.seconds!==2700||end!==5400||context.period!==1))||
    typeof context.continuitySeed!=="string"||!context.continuitySeed||context.continuitySeed.length>256)return null;
- return JSON.stringify([config,xi,initial,end,context.continuitySeed,context.planId??null,context.eventId??null,context.period??null]);
+ const parts=[config,xi,initial,end,context.continuitySeed,context.planId??null,context.eventId??null,context.period??null];
+ if(context.pairedRecyclePressureRolls===true)parts.push("paired_recycle_pressure_rolls_v1");
+ return JSON.stringify(parts);
+}
+// V72: keep the checkpoint bound to the complete policy, while the
+// experimental shot stream excludes the two experimental policy switches.
+export function continuousShotKey(config,xi,initial,end,context){
+ if(context.pairedRecyclePressureRolls!==true)return continuityKey(config,xi,initial,end,context);
+ const {recyclePressurePolicy,escapeCarryPolicy,...baseline}=config;
+ return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false});
 }
 export function continuousShotRoll(key,ordinal){return hash(key+":shot:"+ordinal)/4294967296;}
 export function sealCheckpoint(key,data){

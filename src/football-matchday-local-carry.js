@@ -89,3 +89,39 @@ export function executeLocalCarry(space,config,cue){
  return {result:contact?"carry_challenged":"carry_retained",terminal:{control:contact?"loose":side,
    playerId:contact?null:carrierId,seconds},point,contact,space:moved};
 }
+
+// V72: an optional escape when forward play and a known pass are absent.
+// A retreat is not a successful dribble: the normal swept contact solver
+// and defender duel still own the result. No keeper or invented receiver.
+export function choosePressureEscapeCarry(space,config,xi,state,end){
+ if(config?.escapeCarryPolicy!=="lateral_retreat_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||
+  config.carryPolicy!=="controlled_ground_carry_v1"||!["for","against"].includes(state?.control))return null;
+ const p=config.players.find(q=>q.id===state.playerId&&q.side===state.control);
+ if(!p||p.isKeeper||state.control==="for"&&!xi.some(q=>q.playerId===p.id&&q.matchFitKnown===true&&finite(q.matchScore)))return null;
+ const speed=config.model.carrySpeed,cap=localCapacity(config,p.id,speed);
+ const start=state.seconds,release=start+.25,origin=space.pos(p.id,start),dir=state.control==="for"?1:-1;
+ if(!cap||!finite(origin?.x)||!finite(origin?.y)||release>=end)return null;
+ const opponents=config.players.filter(q=>q.side!==state.control).map(q=>space.pos(q.id,start));
+ if(!opponents.length||opponents.some(q=>!finite(q?.x)||!finite(q?.y)))return null;
+ const nearest=q=>Math.min(...opponents.map(o=>distance(q,o)));
+ const initialClearance=nearest(origin),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),options=[];
+ for(const length of [2,3,4])for(const angle of [-Math.PI/2,-Math.PI/4,0,Math.PI/4,Math.PI/2]){
+  const target={x:clamp(origin.x+length*Math.sin(angle),.5,config.width-.5),
+   y:clamp(origin.y-dir*length*Math.cos(angle),.5,config.length-.5)};
+  const d=distance(origin,target),progress=dir*(target.y-origin.y);
+  if(d<1||progress>1e-8||d>length+1e-8||nearest(target)<initialClearance+.5)continue;
+  const arrival=release+capacityArrival(cap,d);
+  if(!finite(arrival)||arrival>end)continue;
+  const clearance=Math.min(...opponents.map(o=>{
+   const u=clamp(((o.x-origin.x)*(target.x-origin.x)+(o.y-origin.y)*(target.y-origin.y))/(d*d),0,1);
+   return distance(o,mix(origin,target,u));
+  }));
+  if(clearance<Math.min(initialClearance,config.contactRadius)-1e-8)continue;
+  options.push({target,progress,clearance,arrival,gain:nearest(target)-initialClearance});
+ }
+ options.sort((a,b)=>b.gain-a.gain||a.arrival-b.arrival||a.target.x-b.target.x||a.target.y-b.target.y);
+ const best=options[0];if(!best)return null;
+ return {basis:"simulated_observed_pressure_escape_carry",carrierId:p.id,side:state.control,
+  startSeconds:start,releaseSeconds:release,arrivalSeconds:best.arrival,origin,target:best.target,
+  progress:best.progress,observedClearance:best.clearance};
+}
