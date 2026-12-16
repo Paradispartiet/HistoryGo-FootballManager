@@ -1,6 +1,12 @@
 import { interpretManagerQuestion } from "../football-manager-question.js";
 import { createManagerConsultation, assessManagerConsultation } from "../football-manager-consultation.js";
 import { requestLocalAhaConsultation, validLocalAhaToken } from "../football-manager-aha-client.js";
+import { readPortablePromiseModel, diagnosePortablePromises } from "../football-manager-portable-model.js";
+
+import { loadBundledPromiseModel } from "../football-manager-bundled-model.js";
+
+let portableAhaModel=loadBundledPromiseModel();
+let portableModelOrigin=portableAhaModel?"bundled":null;
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];
@@ -339,6 +345,38 @@ export function renderManagerEvidenceBrief(snapshot) {
   const send=document.createElement("button");send.type="button";send.textContent="Analyser lokalt";send.disabled=true;
   const remote=document.createElement("div");remote.dataset.managerAhaResults="true";remote.setAttribute("aria-live","polite");
   let packet=null,activeRequest=null;
+  let portableLoadVersion=0;
+  const portablePanel=document.createElement("details");portablePanel.dataset.managerAhaPortable="true";
+  const portableTitle=document.createElement("summary");portableTitle.textContent="AHA på enheten";
+  const portableNote=document.createElement("p");portableNote.textContent="Den verifiserte AHA-spesialisten følger med spillet. Ingen modellfil, server eller tilgangsnøkkel er nødvendig. Vurderingene kjøres på enheten. Modellen er eksperimentell; motorstatus er alltid fasit. Du kan slå modellen av eller prøve en egen kompatibel forskningsfil.";
+  const modelLabel=document.createElement("label"),modelFile=document.createElement("input");modelLabel.textContent="Lokal AHA-modell: ";modelFile.type="file";modelFile.accept=".json,application/json";modelFile.setAttribute("aria-label","Lokal AHA-modellfil");modelLabel.append(modelFile);
+  const clearModel=document.createElement("button");clearModel.type="button";clearModel.textContent="Slå av lokal modell";
+  const restoreModel=document.createElement("button");restoreModel.type="button";restoreModel.textContent="Bruk innebygd AHA-modell";
+  const modelResult=document.createElement("div");modelResult.dataset.managerAhaPortableResults="true";modelResult.setAttribute("aria-live","polite");
+  function renderPortable(){
+    modelResult.replaceChildren();clearModel.disabled=!portableAhaModel;restoreModel.disabled=portableModelOrigin==="bundled"&&!!portableAhaModel;
+    const add=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;modelResult.append(n);};
+    if(!portableAhaModel){add("p","Ingen lokal modell lastet.");return;}
+    add("strong",(portableModelOrigin==="bundled"?"Innebygd AHA-forskningsmodell":"Importert forskningsmodell")+" · "+portableAhaModel.parameters+" parametere");
+    if(!packet){add("p","Velg en spiller for å vurdere registrerte løfter.");return;}
+    const rows=diagnosePortablePromises(portableAhaModel,packet),labels={fulfilled:"Oppfylt",broken:"Brutt",active:"Åpent",expired:"Utløpt"};
+    if(!rows.length)add("p","Ingen dokumenterte løfter i dette grunnlaget.");
+    for(const row of rows)add("p","Løfte "+row.record+": "+labels[row.engineStatus]+" · "+(row.modelStatus==="agreement"?"Samsvar":row.modelStatus==="disagreement"?"Avvik – motorstatus beholdes":"Utenfor modellens grunnlag")+(row.prediction?" · modell: "+labels[row.prediction]:""));
+    add("small","Lokal diagnose, ikke automatisk managerhandling eller generell språkmodell.");
+  }
+  modelFile.addEventListener("change",async()=>{
+    const file=modelFile.files?.[0],version=++portableLoadVersion;modelFile.value="";
+    if(!file)return;
+    try{
+      if(file.size>24000)throw Error("size");
+      const model=readPortablePromiseModel(await file.text());
+      if(version!==portableLoadVersion||!portablePanel.isConnected)return;
+      portableAhaModel=model;portableModelOrigin="imported";renderPortable();
+    }catch{if(version===portableLoadVersion&&portablePanel.isConnected){renderPortable();const n=document.createElement("p");n.textContent="Modellfilen kunne ikke valideres. Tidligere lokal modell er uendret.";modelResult.append(n);}}
+  });
+  clearModel.addEventListener("click",()=>{portableLoadVersion++;portableAhaModel=null;portableModelOrigin=null;renderPortable();});
+  restoreModel.addEventListener("click",()=>{portableLoadVersion++;portableAhaModel=loadBundledPromiseModel();portableModelOrigin=portableAhaModel?"bundled":null;renderPortable();});
+  portablePanel.append(portableTitle,portableNote,clearModel,restoreModel,modelLabel,modelResult);
   const updateSend=()=>{send.disabled=!packet||!validLocalAhaToken(key.value)||!!activeRequest;};
   function resetRemote(){
     if(activeRequest)activeRequest.abort();
@@ -371,15 +409,15 @@ export function renderManagerEvidenceBrief(snapshot) {
   function renderConsultation(){
     consultResults.replaceChildren();packet=null;exportButton.disabled=true;resetRemote();
     const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;consultResults.append(node);};
-    if(!consultPlayer.value){add("p","Velg en spiller for å vurdere fysisk tilstand, motivasjon, løfter og laggrunnlag sammen.");return;}
+    if(!consultPlayer.value){add("p","Velg en spiller for å vurdere fysisk tilstand, motivasjon, løfter og laggrunnlag sammen.");renderPortable();return;}
     packet=createManagerConsultation(snapshot,consultPlayer.value,minute.value===""?null:Number(minute.value));
     const result=assessManagerConsultation(packet);
-    if(!result){add("p","For lite dokumentert grunnlag.");return;}
+    if(!result){add("p","For lite dokumentert grunnlag.");renderPortable();return;}
     const status={blocked:"Skadebegrensning",over_guidance:"Over anbefalt kampdose",insufficient_evidence:"Uavklart grunnlag",review:"Til manuell vurdering"};
     add("strong",status[result.status]);
     for(const f of result.findings)add("p",f.text+" · Grunnlag: "+f.source);
     if(result.unknown.length)add("p","Mangler: "+result.unknown.join(", "));
-    add("small",result.limitation);exportButton.disabled=false;updateSend();
+    add("small",result.limitation);exportButton.disabled=false;updateSend();renderPortable();
   }
   function chooseMinutes(){
     minute.replaceChildren();
@@ -397,7 +435,7 @@ export function renderManagerEvidenceBrief(snapshot) {
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
   const exportNote=document.createElement("small");exportNote.textContent="Eksporten er en lokal fil med begrensede simulerte fakta, uten spillernavn eller ID-er. Ingen automatisk opplasting eller ekstern analyse.";
-  consult.append(consultTitle,consultLabel,minuteLabel,consultResults,exportButton,exportNote,connection);chooseMinutes();details.append(consult);
+  consult.append(consultTitle,consultLabel,minuteLabel,consultResults,exportButton,exportNote,connection,portablePanel);chooseMinutes();details.append(consult);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);

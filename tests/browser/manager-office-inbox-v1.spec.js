@@ -545,3 +545,23 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   }
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
+
+ test("AHA FM lokal modell kan lastes og fjernes uten nettverk eller karriereendringer",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const consult=brief.locator("[data-manager-consultation]");await consult.locator(":scope > summary").click();
+  const portable=consult.locator("[data-manager-aha-portable]");await portable.locator("summary").click();
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("Innebygd AHA-forskningsmodell");
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  const weights=Buffer.alloc(2324*4);
+  const fixture={format:"aha-fm-promise-portable.v1",mode:"synthetic-only",sourceCommit:"9ccec38ee72acfe50ff98f91ee3bb9138a6ebb37",arm:"relations",seed:42,steps:240,labels:["fulfilled","broken","active","expired"],architecture:[12,48,32,4],encoding:"float32-le-base64",parameters:2324,weights:weights.toString("base64")};
+  await portable.getByLabel("Lokal AHA-modellfil").setInputFiles({name:"fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))});
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("2324 parametere");
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("Importert forskningsmodell");
+  await portable.getByRole("button",{name:"Slå av lokal modell"}).click();
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("Ingen lokal modell");
+  await portable.getByRole("button",{name:"Bruk innebygd AHA-modell"}).click();
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("Innebygd AHA-forskningsmodell");
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
