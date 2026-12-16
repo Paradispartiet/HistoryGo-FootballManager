@@ -304,9 +304,14 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  const witnessedTeamContact=directReceipt?.carrierId===actor.id&&directReceipt.rivalId===rival.id&&
    finite(directReceipt.priorLead)&&directReceipt.priorLead>c.model.contestSeconds&&
    directReceipt.priorLead<=2*c.model.contestSeconds;
- const secondaryCandidates=rows.filter(p=>p!==actor&&p!==rival&&p.side!==actor.side&&
-   p.d>c.model.tackleRadius&&p.d<=c.receiveRadius);
- const firstContest=c.contestEscapePolicy==="observed_secondary_press_v1"&&!repeatEscape&&secondaryCandidates.length>0;
+ // V75: a secondary presser just outside the reception circle can
+ // still reach it during the longest candidate flight. Use the actual
+ // acceleration/reaction budget, not a fixed tolerance or free control.
+ const reachAware=c.contestEscapePolicy==="reachable_secondary_press_v1";
+ const observedSecondary=p=>p.d>c.model.tackleRadius&&
+   (p.d<=c.receiveRadius||(reachAware&&p.d<=c.receiveRadius+capacityDistance(p.cap,.55)));
+ const secondaryCandidates=rows.filter(p=>p!==actor&&p!==rival&&p.side!==actor.side&&observedSecondary(p));
+ const firstContest=(reachAware||c.contestEscapePolicy==="observed_secondary_press_v1")&&!repeatEscape&&secondaryCandidates.length>0;
  let expandedFirst=false,blockedDirect=false;
  function attempt(angle,duration=.25){
  let flight=duration,length=flight*speed,boundary=null;
@@ -355,9 +360,10 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
   return dist(p,{x:ball.x+u.x*t,y:ball.y+u.y*t});};
  const clearance=rows.filter(p=>p!==actor&&p!==rival).map(p=>{
   const margin=segmentDistance(p.from)-capacityDistance(p.cap,flight)-c.receiveRadius;
-  // Only the immediate repeat-press diagnostic may use this narrower
-  // reaction witness; every other actor retains the previous envelope.
-  if(margin<=0&&(repeatEscape||expandedFirst)&&!boundary&&p.side!==actor.side&&p.d>c.model.tackleRadius&&p.d<=c.receiveRadius){
+  // A secondary press witness must prove the complete ray. V75 widens
+  // only first-contest eligibility, leaving repeat and default rules intact.
+  if(margin<=0&&!boundary&&p.side!==actor.side&&
+     ((repeatEscape&&p.d>c.model.tackleRadius&&p.d<=c.receiveRadius)||(expandedFirst&&observedSecondary(p)))){
     const witness=secondaryPressClearance(ball,u,speed,flight,p,c.model.tackleRadius,c.receiveRadius);
     if(witness)return witness;
   }
@@ -447,6 +453,8 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  return {...best.p,evidence:{...best.p.evidence,firstContestEscape:{
    basis:"nominal_observed_secondary_press_access_choice",candidateGridSize:grid.length,
    candidates:candidates.length,secondaryIds:secondaryCandidates.map(q=>q.id),
+   ...(reachAware?{reachAware:true,secondaryReach:secondaryCandidates.map(q=>({id:q.id,distance:q.d,
+     receptionRadius:c.receiveRadius,maximumTravel:capacityDistance(q.cap,.55)}))}:{}),
    ownArrival:best.own,opponentArrival:best.opp,lead:best.lead,threshold:c.model.contestSeconds}}};
 }
 
