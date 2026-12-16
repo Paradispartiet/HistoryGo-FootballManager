@@ -71,12 +71,18 @@ async function prepareAndOpenPreMatch(page) {
 }
 
 test.beforeEach(async ({ page }, testInfo) => {
-  const isExpandedClock = testInfo.tags.includes("@fine-clock-expanded");
+  const specialistFixture=[{id:"lillestrom",name:"Lillestrøm"},{id:"hamkam",name:"HamKam"},{id:"sandefjord",name:"Sandefjord"}]
+    .find(c=>testInfo.tags.includes("@fine-clock-set-piece-"+c.id));
+  const isExpandedClock = Boolean(specialistFixture)||testInfo.tags.includes("@fine-clock-expanded");
   const isFineClock = isExpandedClock || testInfo.tags.includes("@fine-clock-pilot");
   const isBrannPilot = !isExpandedClock && (isFineClock || testInfo.tags.includes("@brann-pilot"));
   const season=seededSeason(isBrannPilot);
   if(isExpandedClock){
-    const swap=id=>id==="viking"?"molde":id==="molde"?"viking":id;
+    const swap=id=>specialistFixture?(id==="viking"?specialistFixture.id:id):id==="viking"?"molde":id==="molde"?"viking":id;
+    if(specialistFixture){
+      const club=season.clubs.find(c=>c.id==="viking");
+      Object.assign(club,{id:specialistFixture.id,name:specialistFixture.name,ground:""});
+    }
     for(const round of season.fixtures) for(const match of round.matches){
       match.homeClubId=swap(match.homeClubId);
       match.awayClubId=swap(match.awayClubId);
@@ -88,7 +94,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   });
   await page.setViewportSize(isBrannPilot || isExpandedClock ? { width: 820, height: 1180 } : { width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(({ season, isBrannPilot, isFineClock, isExpandedClock }) => {
+  await page.addInitScript(({ season, isBrannPilot, isFineClock, isExpandedClock, specialistFixture }) => {
     // Init scripts run on every reload. Seed only the first navigation so
     // reload tests can verify actual persistence rather than reset the save.
     if (localStorage.getItem("hgfm.matchdaySceneFixtureSeeded.v1") === "1") return;
@@ -129,15 +135,15 @@ test.beforeEach(async ({ page }, testInfo) => {
           opponentAnalysisPlan: {
             version: "opponent-analysis.v1",
             fixtureId: "matchday-r2-0",
-            opponentId: isExpandedClock ? "molde" : isBrannPilot ? "brann" : "viking",
-            opponentName: isExpandedClock ? "Molde" : isBrannPilot ? "Brann" : "Viking",
+            opponentId: specialistFixture?.id ?? (isExpandedClock ? "molde" : isBrannPilot ? "brann" : "viking"),
+            opponentName: specialistFixture?.name ?? (isExpandedClock ? "Molde" : isBrannPilot ? "Brann" : "Viking"),
             round: 2,
             week: 1,
             focusId: "press",
             focusLabel: "Presset deres",
             question: "Hvor starter presset, og hvilken pasning forsøker de å tvinge fram?",
             hypothesis: "Behold en fri spiller bak første pressledd.",
-            evidence: [isExpandedClock ? "Molde har en oppbyggingsprofil" : isBrannPilot ? "Brann presser høyt" : "Viking presser høyt"],
+            evidence: [specialistFixture ? "Test av planlagte dødballsituasjoner" : isExpandedClock ? "Molde har en oppbyggingsprofil" : isBrannPilot ? "Brann presser høyt" : "Viking presser høyt"],
             countermeasureId: "free_player",
             countermeasureLabel: "Skap en fri spiller",
             target: "system",
@@ -153,7 +159,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       }
     }));
     localStorage.setItem("hgfm.matchdaySceneFixtureSeeded.v1", "1");
-  }, { season, isBrannPilot, isFineClock, isExpandedClock });
+  }, { season, isBrannPilot, isFineClock, isExpandedClock, specialistFixture:specialistFixture??null });
   await page.goto(isExpandedClock ? "/?clock=2" : isBrannPilot && !isFineClock ? "/?clock=1" : "/");
   await expect(page.locator("#formationSelect option").first()).toBeAttached();
   await expect(page.locator("#onboardingScreen")).toBeHidden();
@@ -1440,7 +1446,10 @@ test("Valgregister V6: treningsfokus velges eksplisitt og registreres én gang v
 
 for(const fixture of [
   {name:"Brann hjemme, standard",tag:"@fine-clock-pilot",opponent:"brann",venue:"home"},
-  {name:"Molde borte, eksplisitt pilot",tag:"@fine-clock-expanded",opponent:"molde",venue:"away"}
+  {name:"Molde borte, eksplisitt pilot",tag:"@fine-clock-expanded",opponent:"molde",venue:"away"},
+  ...[{id:"lillestrom",name:"Lillestrøm"},{id:"hamkam",name:"HamKam"},{id:"sandefjord",name:"Sandefjord"}].map(c=>({
+    name:c.name+" borte, dødballpilot",tag:"@fine-clock-set-piece-"+c.id,opponent:c.id,venue:"away",specialist:true
+  }))
 ]){
 test("femminutters ligapilot spiller 90 minutter og gjenopptar siste blokk: "+fixture.name, {tag:fixture.tag}, async ({page})=>{
   test.setTimeout(120000);
@@ -1452,12 +1461,16 @@ test("femminutters ligapilot spiller 90 minutter og gjenopptar siste blokk: "+fi
   expect(pre.session.opponent.id).toBe(fixture.opponent);
   expect(pre.session.opponent.homeAway).toBe(fixture.venue);
   expect(pre.session.events).toHaveLength(3);
-  expect(pre.session.events.some(e=>/scenario|opp_set_piece/.test(e.id))).toBe(false);
+  const scheduledSetPieces=pre.session.events.filter(e=>["opp_set_piece_threat","opp_set_piece_second_ball"].includes(e.id));
+  expect(pre.session.events.some(e=>/scenario/.test(e.id))).toBe(false);
+  if(fixture.specialist)expect(scheduledSetPieces.length).toBeGreaterThan(0);
+  else expect(scheduledSetPieces).toHaveLength(0);
   await page.locator(".matchday-kickoff-button").click();
   const result=page.locator("#matchdayResult");
   for(const [i,end,count] of [[0,20,4],[1,45,9],[2,70,14]]){
     const s=(await read()).session;
     expect(s.matchClockVersion).toBe(2);
+    expect(s.fineClockSpecialistsVersion).toBe(fixture.specialist?1:undefined);
     expect(s.timeline).toHaveLength(count);
     expect(s.timeline.at(-1).range.to).toBe(end);
     expect(s.decisions).toHaveLength(i);
@@ -1473,6 +1486,19 @@ test("femminutters ligapilot spiller 90 minutter og gjenopptar siste blokk: "+fi
   expect(pending.session.timeline).toHaveLength(18);
   expect(pending.session.decisions).toHaveLength(3);
   expect(pending.session.timeline.at(-1).range.to).toBe(90);
+  if(fixture.specialist){
+    const specialistPhases=pending.session.timeline.filter(p=>p.tacticalPhase?.situation==="opponent_set_piece");
+    const documented=["historical_delivery_box_duel","historical_set_piece_focus"].includes(pre.session.opponent.tacticalBehaviour?.setPiecePattern);
+    expect(specialistPhases).toHaveLength(documented?scheduledSetPieces.length:0);
+    for(const p of specialistPhases){
+      expect(p.endsManagerBlock).toBe(true);
+      expect(p.tacticalPhase.evidence.eventCount).toBe(1);
+    }
+    for(const p of pending.session.timeline)for(const side of ["for","against"]){
+      expect(p.dedicatedShotXg[side]).toBe(0);
+      expect(p.expectedGoals[side]).toBeCloseTo(p.nonDedicatedBudgetXg[side],8);
+    }
+  }
   expect(pending.lastMatch?.id??null).toBe(pre.lastMatch?.id??null);
   await page.reload();
   await expect(page.locator("#onboardingScreen")).toBeHidden();
@@ -1488,6 +1514,7 @@ test("femminutters ligapilot spiller 90 minutter og gjenopptar siste blokk: "+fi
   const done=await read();
   expect(done.session).toBeNull();
   expect(done.lastMatch.matchClockVersion).toBe(2);
+  expect(done.lastMatch.fineClockSpecialistsVersion).toBe(fixture.specialist?1:undefined);
   expect(done.lastMatch.score).toEqual(pending.session.score);
   expect(done.lastMatch.timeline).toHaveLength(18);
   await expectNoHorizontalOverflow(page);
