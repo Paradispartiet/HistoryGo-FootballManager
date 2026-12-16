@@ -565,3 +565,19 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
+
+ test("AHA FM samtalen husker spørsmål og kan nullstilles uten lagringsendringer",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const question=brief.getByLabel("Skriv spørsmål til AHA FM"),submit=brief.getByRole("button",{name:"Spør",exact:true});
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  await question.fill("Hvem bør hvile?");await submit.click();
+  await question.fill("Hva bør jeg undersøke taktisk?");await submit.click();
+  const turns=brief.locator("[data-manager-conversation-turn]");
+  await expect(turns).toHaveCount(2);await expect(turns.first()).toContainText("Hvem bør hvile?");
+  await expect(turns.last()).toContainText("Hva bør jeg undersøke taktisk?");
+  await brief.getByRole("button",{name:"Ny managersamtale"}).click();
+  await expect(turns).toHaveCount(0);
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
