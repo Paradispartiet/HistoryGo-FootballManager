@@ -80,7 +80,21 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    if(!fixed(p,"keeper","keeper"))return null;
  }
  const presser=defend.find(p=>p.id===presserId&&!p.isKeeper);
- if(presser&&!fixed(presser,"press","first_pressure",point(ball.x,ball.y)))return null;
+ if(presser&&!fixed(presser,"press","first_pressure",point(ball.x,ball.y))){
+   // V68: the keeper's reserved target can overlap the nominal press
+   // destination. Preserve that target and choose the closest legal
+   // pressure approach; the ordinary contact solver still owns tackles.
+   if(!reorganization)return null;
+   const keeper=defend.find(p=>p.isKeeper);
+   if(!keeper||dist(keeper.at,ball)>=spacing-1e-8)return null;
+   const cells=[spacing/2,spacing,spacing*1.5].flatMap(r=>
+     Array.from({length:32},(_,i)=>point(ball.x+r*Math.cos(i*Math.PI/16),ball.y+r*Math.sin(i*Math.PI/16))));
+   const candidates=cells.filter(q=>dist(q,ball)<=spacing*1.5+1e-8&&free(presser,q));
+   candidates.sort((a,b)=>dist(a,ball)-dist(b,ball)||dist(a,presser.at)-dist(b,presser.at)||a.x-b.x||a.y-b.y);
+   if(!candidates.length)return null;
+   reserve(presser,candidates[0],"press","keeper_clearance_pressure");
+   relocated.push(presser.id);
+ }
  // Cover must remain goal-side of the ball and separated from the presser.
  // Allocate one eligible screen/secondary presser; retain other screen
  // duties for the remainder. No extra player or double assignment.
