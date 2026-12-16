@@ -304,7 +304,10 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  const witnessedTeamContact=directReceipt?.carrierId===actor.id&&directReceipt.rivalId===rival.id&&
    finite(directReceipt.priorLead)&&directReceipt.priorLead>c.model.contestSeconds&&
    directReceipt.priorLead<=2*c.model.contestSeconds;
- let blockedDirect=false;
+ const secondaryCandidates=rows.filter(p=>p!==actor&&p!==rival&&p.side!==actor.side&&
+   p.d>c.model.tackleRadius&&p.d<=c.receiveRadius);
+ const firstContest=c.contestEscapePolicy==="observed_secondary_press_v1"&&!repeatEscape&&secondaryCandidates.length>0;
+ let expandedFirst=false,blockedDirect=false;
  function attempt(angle,duration=.25){
  let flight=duration,length=flight*speed,boundary=null;
  if(start+flight>=end)return null;
@@ -354,7 +357,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
   const margin=segmentDistance(p.from)-capacityDistance(p.cap,flight)-c.receiveRadius;
   // Only the immediate repeat-press diagnostic may use this narrower
   // reaction witness; every other actor retains the previous envelope.
-  if(margin<=0&&repeatEscape&&!boundary&&p.side!==actor.side&&p.d>c.model.tackleRadius&&p.d<=c.receiveRadius){
+  if(margin<=0&&(repeatEscape||expandedFirst)&&!boundary&&p.side!==actor.side&&p.d>c.model.tackleRadius&&p.d<=c.receiveRadius){
     const witness=secondaryPressClearance(ball,u,speed,flight,p,c.model.tackleRadius,c.receiveRadius);
     if(witness)return witness;
   }
@@ -419,7 +422,32 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  const progress=p=>(actor.side==="for"?1:-1)*(p.evidence.target.y-ball.y);
  const margin=p=>Math.min(...p.evidence.clearance.map(q=>q.margin));
  options.sort((a,b)=>progress(b)-progress(a)||margin(b)-margin(a)||a.evidence.target.x-b.evidence.target.x);
- return options[0]??null;
+ if(options.length||!firstContest)return options[0]??null;
+ // V74: the second presser is already observable at the first contest.
+ // Reuse the time-dependent clearance witness, not fictitious earlier
+ // recoveries. All other players retain their existing physical envelope.
+ expandedFirst=true;
+ const grid=[...repeatPressGrid(),...repeatPressGrid(true)];
+ const candidates=grid.map(({duration,degrees})=>attempt(degrees*Math.PI/180,duration))
+   .filter(p=>p&&!p.boundary&&p.evidence.clearance.some(q=>q.basis==="nominal_secondary_press_reach_envelope"))
+   .map(p=>{
+     const target=p.ballPosition;
+     const access=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>{
+       const at=p.space.pos(q.id);
+       return {side:q.side,time:Math.max(q.cap.reaction,capacityArrival(q.cap,Math.max(0,dist(at,target)-c.receiveRadius)))};
+     });
+     const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
+     const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
+     return {p,own,opp,lead:Math.abs(opp-own)};
+   }).filter(q=>finite(q.own)&&finite(q.opp)&&q.p.terminal.seconds+Math.min(q.own,q.opp)<end&&q.lead>c.model.contestSeconds+1e-8);
+ candidates.sort((a,b)=>b.lead-a.lead||a.p.terminal.seconds-b.p.terminal.seconds||
+   a.p.ballPosition.x-b.p.ballPosition.x||a.p.ballPosition.y-b.p.ballPosition.y);
+ const best=candidates[0];
+ if(!best)return null;
+ return {...best.p,evidence:{...best.p.evidence,firstContestEscape:{
+   basis:"nominal_observed_secondary_press_access_choice",candidateGridSize:grid.length,
+   candidates:candidates.length,secondaryIds:secondaryCandidates.map(q=>q.id),
+   ownArrival:best.own,opponentArrival:best.opp,lead:best.lead,threshold:c.model.contestSeconds}}};
 }
 
  // V49: after an independently witnessed poke, inspect the attained

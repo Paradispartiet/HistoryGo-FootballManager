@@ -4,11 +4,11 @@ import {validFoulPolicy,resolveHoldingRestart} from "./football-matchday-local-f
 import {validThrowPolicy,witnessTouchline,resolveShortThrow,validGoalLinePolicy,witnessGoalLine,resolveGoalLineRestart} from "./football-matchday-local-throw.js";
 import {validContestContinuation,resolveContestedAccess,resolveContestPoke,resolveExclusivePokeReceipt,hasRepeatPressRecovery,repeatedPressSupport,recentDirectPokeReceipt,witnessedPressureReceipt,witnessedTeammateRecovery} from "./football-matchday-local-contest.js";
 import {validGoalRestart,resolveGoalKickoff} from "./football-matchday-local-restart.js";
-import {continuityLimits,continuityKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
+import {continuityLimits,continuityKey,continuousShotKey,continuousShotRoll,sealCheckpoint,readCheckpoint} from "./football-matchday-local-continuity.js";
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
 import {validTransitionPolicy,chooseLossResponse} from "./football-matchday-local-transition.js";
 import {validLocalDuel,resolveLocalDefensiveDuel} from "./football-matchday-local-duel.js";
-import {chooseLocalCarry,chooseClosingProtection,executeLocalCarry} from "./football-matchday-local-carry.js";
+import {chooseLocalCarry,chooseClosingProtection,choosePressureEscapeCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
 import {allocateLocalOrganization} from "./football-matchday-local-organization.js";
 import {chooseLocalShot,resolveLocalShot} from "./football-matchday-local-shot.js";
 // Local, explicitly simulated movement in metres and seconds. One shared
@@ -117,6 +117,30 @@ export function createLocalSpace(g,xi,start,end){
 // model constants are authored, not historical tracking or player ratings.
 // Replan only when actual ball control changes; all participants react to
 // the same observed carrier, never to a candidate future pass.
+// V70: repeated, spatially static reciprocal passes are an observable
+// trigger for a screen defender to close the ball, not a forced turnover.
+export function reciprocalPressureCue(actions,state){
+  if(!Array.isArray(actions)||!["for","against"].includes(state?.control))return null;
+  const tail=actions.slice(-4);
+  if(tail.length!==4)return null;
+  const first=tail[0],last=tail[3],a=first.before?.playerId,b=first.after?.playerId;
+  if(!a||!b||a===b||last.after?.playerId!==state.playerId||
+    last.after?.seconds!==state.seconds)return null;
+  const points=new Map();
+  for(let i=0;i<tail.length;i++){
+    const q=tail[i],from=q.before,to=q.after,p=q.ballPosition;
+    if(q.kind!=="pass"||q.result!=="received"||from?.control!==state.control||to?.control!==state.control||
+      from.playerId!==(i%2?b:a)||to.playerId!==(i%2?a:b)||
+      !finite(from.seconds)||!finite(to.seconds)||to.seconds<=from.seconds||
+      (i&&tail[i-1].after.seconds!==from.seconds)||!finite(p?.x)||!finite(p?.y))return null;
+    if(points.has(to.playerId)&&distance(points.get(to.playerId),p)>.5)return null;
+    if(!points.has(to.playerId))points.set(to.playerId,p);
+  }
+  if(state.seconds-first.before.seconds<3)return null;
+  return {carrierId:state.playerId,side:state.control,passes:4,
+    sinceSeconds:first.before.seconds,untilSeconds:state.seconds,players:[a,b].sort()};
+}
+
 export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=null,loss=null,adaptation=null){
   const m=config?.model,players=config?.players,twoSided=config?.twoSided===true,
     coordinated=config?.organizationPolicy==="complementary_targets_v1";
@@ -144,7 +168,13 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const pressers=current.filter(p=>p.side!==side&&duty(p)==="press"&&!(config.shotPolicy==="ground_shot_v1"&&p.isKeeper===true))
     .sort((a,b)=>distance(a.at,ball)-distance(b.at,ball)||a.id.localeCompare(b.id));
   const transition=chooseLossResponse(config,current,carrier,xi,start,loss);
-  const presser=transition?transition.pressId:pressers[0]?.id;
+  const ordinaryPresser=transition?transition.pressId:pressers[0]?.id;
+  const recycle=config.fullMatchPolicy==="audited_half_prefix_v1"&&config.recyclePressurePolicy==="static_reciprocal_press_v1"&&
+    adaptation?.recyclePressure?.carrierId===carrierId&&adaptation.recyclePressure.side===side&&
+    adaptation.recyclePressure.untilSeconds===start&&adaptation.recyclePressure.passes===4?adaptation.recyclePressure:null;
+  const recyclePresser=!ordinaryPresser&&recycle?current.filter(p=>p.side!==side&&!p.isKeeper&&duty(p)==="screen"&&
+    localCapacity(config,p.id)).sort((a,b)=>distance(a.at,ball)-distance(b.at,ball)||a.id.localeCompare(b.id))[0]?.id:null;
+  const presser=ordinaryPresser??recyclePresser;
   // One local presser, other defenders screen; supporting runners choose
   // width/depth relative to the current ball and retain their side.
   const organization=coordinated?allocateLocalOrganization(config,current,carrierId,presser,transition,adaptation):null;
@@ -177,7 +207,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const space=createLocalSpace({...config,basis:"authored_local_trajectories",players:trajectories},xi,start,end);
   if(!space)return null;
   return {...space,targets,presser:presser??null,model:{...m},
-    side,...(config.capacityPolicy?{capacityBasis:"declared_effective_task_capacity_not_tracking"}:{}),...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
+    side,...(recyclePresser?{recyclePressure:{...recycle,presserId:recyclePresser}}:{}),...(config.capacityPolicy?{capacityBasis:"declared_effective_task_capacity_not_tracking"}:{}),...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
       presserId:organization.presserId,coverId:organization.coverId,spacing:organization.spacing,
       unallocated:organization.unallocated,...(organization.relocated?{relocated:organization.relocated}:{}),...(organization.pressSupport?{pressSupport:organization.pressSupport}:{})}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
 }
@@ -244,10 +274,20 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.foulPolicy!==undefined&&!validFoulPolicy(config))||
     (config.penaltyPolicy!==undefined&&!validPenaltyPolicy(config))||
     (config.fatiguePolicy!==undefined&&!validFatiguePolicy(config))||
+    (config.contestEscapePolicy!==undefined&&(config.contestEscapePolicy!=="observed_secondary_press_v1"||
+      config.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(config)))||
+    (config.cornerRestartPolicy!==undefined&&(config.cornerRestartPolicy!=="bounded_corner_retreat_v1"||
+      config.fullMatchPolicy!=="audited_half_prefix_v1"||!validGoalLinePolicy(config)))||
+    (config.escapeCarryPolicy!==undefined&&(config.escapeCarryPolicy!=="lateral_retreat_v1"||
+      config.fullMatchPolicy!=="audited_half_prefix_v1"||config.carryPolicy!=="controlled_ground_carry_v1"))||
+    (config.recyclePressurePolicy!==undefined&&(config.recyclePressurePolicy!=="static_reciprocal_press_v1"||
+      config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"))||
     (config.fullMatchPolicy!==undefined&&(config.fullMatchPolicy!=="audited_half_prefix_v1"||!validFatiguePolicy(config))))return null;
   const resumable=config.continuationPolicy==="resumable_live_play_v1";
   const key=resumable?continuityKey(config,xi,initial,end,context):null;
   if((resumable&&!key)||(!resumable&&context.checkpoint))return null;
+  const drawKey=resumable?continuousShotKey(config,xi,initial,end,context):null;
+  if(resumable&&!drawKey)return null;
   const limits=continuityLimits(config);
   const budget=resumable?(context.actionBudget??12):12;
   if(!Number.isInteger(budget)||budget<1||budget>120)return null;
@@ -266,7 +306,9 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
   // replay needs no extra random state or hidden tactical knowledge.
   function repeatedPressure(){
     if(config.fullMatchPolicy!=="audited_half_prefix_v1")return null;
-    return repeatedPressSupport(actions,state);
+    const support=repeatedPressSupport(actions,state);
+    const recycle=config.recyclePressurePolicy==="static_reciprocal_press_v1"?reciprocalPressureCue(actions,state):null;
+    return recycle?{...support,recyclePressure:recycle}:support;
   }
   let space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,previousSnapshot,loss,repeatedPressure());
   if(!space)return null;
@@ -297,7 +339,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       const ordinal=shots.length+1;
       if(ordinal>limits.shots){stop="local_shot_limit";return false;}
       const resolved=resolveLocalShot(space,config,shot,{...context,shotHorizon:end,
-        ...(multi?{rng:()=>resumable?continuousShotRoll(key,ordinal):(context.rng??Math.random)(ordinal)}:{})});
+        ...(multi?{rng:()=>resumable?continuousShotRoll(drawKey,ordinal):(context.rng??Math.random)(ordinal)}:{})});
       if(!resolved){stop="invalid_shot";return false;}
       finish=resolved;
       if(multi)shots.push({...finish,localShotOrdinal:ordinal});
@@ -310,7 +352,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         {control:block?"loose":"unknown",playerId:null,seconds:finish.resolvedSeconds};
       pushAction({kind:"finish",before,after:{...state},result:finish.status,geometry:finish.evidence.geometry,
         ...(multi?{localShotOrdinal:ordinal}:{}),
-        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}},response?{pos:(id,t)=>id===response.keeperId?response.keeperPosition:space.pos(id,t)}:space);
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{}),...(space.recyclePressure?{recyclePressure:space.recyclePressure}:{})}},response?{pos:(id,t)=>id===response.keeperId?response.keeperPosition:space.pos(id,t)}:space);
       if(!response&&!block){
         if(finish.status==="goal"&&validGoalRestart(config)){
           const restarted=resolveGoalKickoff(config,space,state,finish,end);
@@ -408,13 +450,14 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       }
     }
     if(!quick&&!a&&!carry)carry=chooseClosingProtection(space,config,xi,state,end);
+    if(!quick&&!a&&!carry)carry=choosePressureEscapeCarry(space,config,xi,state,end);
     if(carry){
       const before={...state},move=executeLocalCarry(space,config,carry);
       const duel=move.contact&&validLocalDuel(config)?resolveLocalDefensiveDuel(space,config,move,before,end):null;
       state=duel?{...before,seconds:move.terminal.seconds}:move.terminal;
       pushAction({kind:"carry",before,after:{...state},result:duel?"carry_under_pressure":move.result,
         geometry:{...carry,actualPoint:move.point,firstContact:move.contact},
-        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}},move.space);
+        movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{}),...(space.recyclePressure?{recyclePressure:space.recyclePressure}:{})}},move.space);
       space=move.space;
       let loosePoint=move.point;
       if(duel){
@@ -486,7 +529,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     }
     pushAction({kind:"pass",route:chosen===a.forward?"forward":"support",before,after:{...state},
       result,ballPosition,geometry,pressureSeconds:pressure,...(quick?{pressureAdaptation:{...adaptation,...(firstTouchWindow&&latest.contestResolution?.directRechallenge?{directRechallenge:{...latest.contestResolution.directRechallenge}}:{}),basis:firstTouchWindow?"nominal_witnessed_receipt_quick_release":"nominal_prepared_quick_release",contactRadius:config.model.tackleRadius,...(firstTouchWindow?{receiptOrigin:{...receiptOrigin},carrierOrigin:{...origin},...(teammateReceipt?{teammateRelease:{actorId:latest.contestPoke.actorId,rivalId:latest.contestPoke.rivalId,releaseEndSeconds:latest.contestPoke.endSeconds,receiptSeconds:before.seconds,witnessIds:latest.contestPoke.clearance.filter(q=>q.basis==="nominal_teammate_release_reach_envelope").map(q=>q.id)}}:{})}:{})}}:{}),
-      movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{})}},space);
+      movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{}),...(space.recyclePressure?{recyclePressure:space.recyclePressure}:{})}},space);
     if(state.control==="loose"){
       if(config.looseBallPolicy!=="bounded_ground_roll_v1"){stop="unresolved_ball_contact";break;}
       const looseBefore={...state},velocity=hit?{x:0,y:0}:{x:geometry.target.x-geometry.start.x,y:geometry.target.y-geometry.start.y};
@@ -631,7 +674,7 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   // has already been independently witnessed and reached its endpoint.
   const repeatDirect=lastTouch?.directReceipt&&lastTouch.directReceipt.carrierId===poke.evidence.actorId&&
     lastTouch.directReceipt.rivalId===poke.evidence.rivalId&&!poke.evidence.directionChoice&&!poke.evidence.dualPressure;
-  const receipt=poke.evidence.directionChoice||repeatDirect?resolveExclusivePokeReceipt(config,xi,next,end):null;
+  const receipt=poke.evidence.directionChoice||repeatDirect||poke.evidence.firstContestEscape?resolveExclusivePokeReceipt(config,xi,next,end):null;
   if(receipt&&repeatDirect)receipt.evidence={...receipt.evidence,directRechallenge:{...lastTouch.directReceipt}};
   return {...next,...(receipt?{result:"controlled_after_contest",terminal:receipt.terminal,space:receipt.space,contestResolution:receipt.evidence}:{}),
     contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
