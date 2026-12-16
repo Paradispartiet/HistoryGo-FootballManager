@@ -282,7 +282,7 @@ function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end){
    repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
      ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}}};
 }
-export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null){
+export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null,stationary=false){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
  const ball=race.ballPosition,start=race.terminal.seconds,speed=6;
@@ -291,6 +291,31 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
   return from&&cap?{id:p.id,side:p.side,from,cap,d:dist(from,ball)}:null;});
  if(rows.some(p=>!p))return null;
  const centered=rows.filter(p=>p.d<=.05);
+ // V76: a stationary ball may be approached from the actual attained
+ // reception positions. No possession at the first center arrival.
+ // Only a uniquely reached center can use the existing contested touch.
+ if(!centered.length&&stationary===true&&c.contestEscapePolicy==="stationary_contest_approach_v1"){
+   const arrivals=rows.map(q=>({...q,time:capacityArrival(q.cap,q.d)})).sort((a,b)=>a.time-b.time);
+   const first=arrivals[0],second=arrivals[1];
+   if(!first||!second||!finite(first.time)||first.time<=0||first.time>1||
+     second.time-first.time<=1e-8||first.d>c.receiveRadius+1e-8||
+     start+first.time>=end||!rows.some(q=>q.side!==first.side&&q.d<=c.receiveRadius+capacityDistance(q.cap,first.time)))return null;
+   const positions=rows.map(q=>{
+     const travel=capacityDistance(q.cap,first.time),f=q.d===0?0:Math.min(1,travel/q.d);
+     return {id:q.id,x:q.from.x+(ball.x-q.from.x)*f,y:q.from.y+(ball.y-q.from.y)*f};
+   });
+   const at=id=>positions.find(q=>q.id===id)??null;
+   if(dist(at(first.id),ball)>1e-8||positions.filter(q=>dist(q,ball)<=.05).length!==1)return null;
+   // An earlier center arrival is not exclusive access. Keep the loose
+   // state and require the existing swept clearance and independent race.
+   const advanced={...race,terminal:{control:"loose",playerId:null,seconds:start+first.time},space:{pos:at}};
+   const poke=resolveContestPoke(c,xi,advanced,end,false,null,false);
+   if(!poke)return null;
+   return {...poke,evidence:{...poke.evidence,contestApproach:{
+     basis:"nominal_stationary_contest_center_approach",startSeconds:start,endSeconds:advanced.terminal.seconds,
+     actorId:first.id,ball:{...ball},arrivals:arrivals.map(q=>({id:q.id,side:q.side,time:q.time,from:q.from,
+       travelBudget:capacityDistance(q.cap,first.time)})),positions,randomDraws:0}}};
+ }
  if(centered.length!==1)return null;
  const actor=centered[0],near=rows.filter(p=>p!==actor&&p.d<=c.model.tackleRadius+1e-8);
  if(actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
@@ -307,7 +332,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  // V75: a secondary presser just outside the reception circle can
  // still reach it during the longest candidate flight. Use the actual
  // acceleration/reaction budget, not a fixed tolerance or free control.
- const reachAware=c.contestEscapePolicy==="reachable_secondary_press_v1";
+ const reachAware=["reachable_secondary_press_v1","stationary_contest_approach_v1"].includes(c.contestEscapePolicy);
  const observedSecondary=p=>p.d>c.model.tackleRadius&&
    (p.d<=c.receiveRadius||(reachAware&&p.d<=c.receiveRadius+capacityDistance(p.cap,.55)));
  const secondaryCandidates=rows.filter(p=>p!==actor&&p!==rival&&p.side!==actor.side&&observedSecondary(p));
