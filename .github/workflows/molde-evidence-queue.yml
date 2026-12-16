@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - scripts/audit-molde-evidence-queue.mjs
+      - scripts/molde-affiliation-preview.mjs
       - scripts/audit-molde-research-preview.mjs
       - scripts/audit-molde-historical-expansion.mjs
       - scripts/audit-molde-identity-profiles.mjs

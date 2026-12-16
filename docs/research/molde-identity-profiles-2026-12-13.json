@@ -69,11 +69,18 @@
       "source": "https://www.dagsavisen.no/sport/52-aring-matte-inn-som-keeper-i-2-divisjon/7753038",
       "evidence": "Goalkeeper and twice named keeper of the year; award is not a specific technical trait.",
       "supportingSources": [
-        "https://www.fotball.no/fotballdata/person/profil/?fiksId=2798859"
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=2798859",
+        "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1988"
       ],
       "scope": "molde",
       "approval": "research_only",
-      "publicationAllowed": false
+      "publicationAllowed": false,
+      "additionalEvidence": [
+        {
+          "url": "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1988",
+          "detail": "Archive describes excellent goalkeeping under sustained Moss pressure, with best-player assessments in two papers. This corroborates GK and performance, not a particular durable goalkeeping attribute."
+        }
+      ]
     },
     {
       "candidateId": "sander_svendsen",
@@ -112,12 +119,19 @@
       "evidence": "Named among defenders, substituted for Bjorkly; exact side and centre/fullback role unresolved.",
       "supportingSources": [
         "https://www.moldefk.no/om-klubben/var-historie/1970-1979/1977",
-        "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-totalt-1934-2024-numerisk"
+        "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-totalt-1934-2024-numerisk",
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=1955626"
       ],
       "scope": "molde",
       "approval": "research_only",
       "publicationAllowed": false,
-      "positionEvidence": "1977 senior roster explicitly lists fullback; side unresolved. No CB assignment."
+      "positionEvidence": "1977 senior roster explicitly lists fullback; side unresolved. No CB assignment.",
+      "additionalEvidence": [
+        {
+          "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=1955626",
+          "detail": "NFF records 16 top-flight matches and one goal in 1984; archive coverage is partial, not a career total. No exact fullback side."
+        }
+      ]
     },
     {
       "candidateId": "geir_sperre",
@@ -127,12 +141,24 @@
       "evidence": "Documented wide role in 1986, right-side attack in 1990; no precise natural position yet.",
       "supportingSources": [
         "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1986",
-        "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1990"
+        "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1990",
+        "https://www.fotball.no/fotballdata/kamp/?fiksId=3464068",
+        "https://www.besoccer.com/player/geir-sperre-515630"
       ],
       "scope": "molde",
       "approval": "research_only",
       "publicationAllowed": false,
-      "positionEvidence": "1986 explicitly free flank player and assigned to neutralize Brandhaug in a specific match. No exact natural slot; one man-marking assignment is not a durable marking strength."
+      "positionEvidence": "1986 explicitly free flank player and assigned to neutralize Brandhaug in a specific match. No exact natural slot; one man-marking assignment is not a durable marking strength.",
+      "additionalEvidence": [
+        {
+          "url": "https://www.fotball.no/fotballdata/kamp/?fiksId=3464068",
+          "detail": "NFF's Molde–Moss 1990 lineup names Sperre with shirt 2; shirt number alone is not position evidence."
+        },
+        {
+          "url": "https://www.besoccer.com/player/geir-sperre-515630",
+          "detail": "Secondary database labels him CB; this conflicts with the broad flank role in the club's contemporary archive. Do not resolve the natural position from aggregator or shirt number alone."
+        }
+      ]
     },
     {
       "candidateId": "rune_ulvestad",
@@ -144,12 +170,19 @@
       "evidence": "Reports in two seasons describe exceptional technique and beating defenders; exact attacking position remains unresolved.",
       "supportingSources": [
         "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1983",
-        "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1986"
+        "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1986",
+        "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1981"
       ],
       "scope": "molde",
       "approval": "research_only",
       "publicationAllowed": false,
-      "positionEvidence": "1983 describes him as part of a three-man attack; precise central/wide assignment remains uncertain. Multiple contemporary descriptions support dribbling."
+      "positionEvidence": "1983 describes him as part of a three-man attack; precise central/wide assignment remains uncertain. Multiple contemporary descriptions support dribbling.",
+      "additionalEvidence": [
+        {
+          "url": "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1981",
+          "detail": "The season archive places him in the forward line and describes technical skill and a controlled turn and long shot against Mjølner. Reinforces the existing technical evidence; no exact central/wide position or additional durable trait inferred from one shot."
+        }
+      ]
     },
     {
       "candidateId": "ronald_wenaas",
@@ -174,12 +207,19 @@
       "evidence": "Senior club career confirmed; later leadership outside playing career does not establish player leadership or exact position.",
       "supportingSources": [
         "https://www.moldefk.no/om-klubben/var-historie/1970-1979/1977",
-        "https://www.moldefk.no/om-klubben/var-historie/aeresmedlemskap-klubbens-hoyeste-utmerkelse"
+        "https://www.moldefk.no/om-klubben/var-historie/aeresmedlemskap-klubbens-hoyeste-utmerkelse",
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3391732&p=n"
       ],
       "scope": "molde",
       "approval": "research_only",
       "publicationAllowed": false,
-      "positionEvidence": "1977 roster lists forwards; match reports also show replacement of fullback Bjorkly and midfielder Bjorna. Multi-line use documented, exact natural slot unresolved."
+      "positionEvidence": "1977 roster lists forwards; match reports also show replacement of fullback Bjorkly and midfielder Bjorna. Multi-line use documented, exact natural slot unresolved.",
+      "additionalEvidence": [
+        {
+          "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=3391732&p=n",
+          "detail": "NFF records 39 senior appearances in 1985–86 and five Norway U19 appearances. Molde's own article confirms 127 official A matches across two spells. Neither resolves his natural tactical slot."
+        }
+      ]
     }
   ]
 }

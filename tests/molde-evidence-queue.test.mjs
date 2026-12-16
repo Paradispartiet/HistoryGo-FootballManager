@@ -10,3 +10,13 @@ test("no mutation or publication",()=>{const f=fixture(),before=JSON.stringify(f
 test("duplicate identity fails",()=>{const f=fixture();f.players[1].playerId="base";assert.throws(()=>buildQueue(f),/duplicate Molde identity/);});
 test("coverage mismatch fails",()=>{const f=fixture();f.clubs[0].withStrengths=3;assert.throws(()=>buildQueue(f));});
 test("missing club fails",()=>{const f=fixture();f.clubs=[];assert.throws(()=>buildQueue(f),/Molde missing/);});
+
+import {reconcileMoldeAffiliation} from "../scripts/molde-affiliation-preview.mjs";
+const verifiedAffiliation={clubId:"molde",relation:"played_for",status:"squad_profile",source:"belagt"};
+const playerFixture=(id="test")=>({id,name:id,clubAffiliations:[{clubId:"brann",relation:"played_for",status:"club_profile",source:"belagt"}]});
+const recordFixture=(id="test")=>({playerId:id,name:id,affiliation:{...verifiedAffiliation}});
+test("new verified affiliation is added once; unrelated affiliation preserved",()=>{const p=playerFixture();const old={...p.clubAffiliations[0]};assert.equal(reconcileMoldeAffiliation(p,recordFixture(),new Set()),true);assert.deepEqual(p.clubAffiliations,[old,verifiedAffiliation]);});
+test("exact previously published affiliation is not duplicated or mutated",()=>{const p=playerFixture();p.clubAffiliations.push({...verifiedAffiliation});const before=JSON.stringify(p),seen=new Set();assert.equal(reconcileMoldeAffiliation(p,recordFixture(),seen),false);assert.equal(JSON.stringify(p),before);assert.equal(seen.size,1);});
+test("mixed published and pending records only add missing affiliations",()=>{const a=playerFixture("a"),b=playerFixture("b"),seen=new Set();a.clubAffiliations.push({...verifiedAffiliation});assert.equal([reconcileMoldeAffiliation(a,recordFixture("a"),seen),reconcileMoldeAffiliation(b,recordFixture("b"),seen)].filter(Boolean).length,1);assert.equal(seen.size,2);});
+test("conflicting or duplicate existing affiliations fail closed",()=>{const p=playerFixture();p.clubAffiliations.push({...verifiedAffiliation,source:"utledet"});assert.throws(()=>reconcileMoldeAffiliation(p,recordFixture(),new Set()),/conflicting existing/);p.clubAffiliations=[verifiedAffiliation,verifiedAffiliation];assert.throws(()=>reconcileMoldeAffiliation(p,recordFixture(),new Set()),/conflicting existing/);});
+test("duplicate research records and identity mismatches fail closed",()=>{const p=playerFixture(),seen=new Set();reconcileMoldeAffiliation(p,recordFixture(),seen);assert.throws(()=>reconcileMoldeAffiliation(p,recordFixture(),seen),/duplicate Molde research/);assert.throws(()=>reconcileMoldeAffiliation(p,recordFixture("other"),new Set()),/identity mismatch/);});

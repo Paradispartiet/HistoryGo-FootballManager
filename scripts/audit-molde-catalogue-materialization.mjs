@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {reconcileMoldeAffiliation} from "./molde-affiliation-preview.mjs";
 import {readFileSync,writeFileSync} from "node:fs";
 import {derivePlayerAttributeIndex,normalizeAttributeCatalogue} from "../src/football-player-attributes.js";
 import {listClubPoolPlayers,isSimulationReadyPlayer,buildClubBaseSquad} from "../src/football-club-squad.js";
@@ -10,11 +11,10 @@ const research=read("docs/research/molde-identity-profiles-2026-12-13.json");
 const preview=structuredClone(players),byId=new Map(preview.map(p=>[p.id,p]));
 const reviewed=new Map(research.profiles.map(p=>[p.candidateId,p]));
 const before=listClubPoolPlayers({clubId:"molde",players:preview});
-const affIds=new Set();
+const affIds=new Set(),affRecords=new Set();
 for(const r of [...first.affiliations,...next.affiliations]){
- const p=byId.get(r.playerId);assert.ok(p&&p.name===r.name&&!affIds.has(p.id));
- assert.ok(!p.clubAffiliations.some(a=>a.clubId==="molde"));affIds.add(p.id);
- p.clubAffiliations.push(structuredClone(r.affiliation));
+ const p=byId.get(r.playerId);
+ if(reconcileMoldeAffiliation(p,r,affRecords))affIds.add(p.id);
 }
 const newIds=new Set(),positioned=new Set();
 for(const r of next.identities){
@@ -51,4 +51,4 @@ if(process.argv[2]){
  const candidateRows=preview.filter(p=>newIds.has(p.id));
  writeFileSync(process.argv[2],JSON.stringify({schema:"molde-import-preview-v1",publicationAllowed:false,canonicalWrite:false,affiliations:[...first.affiliations,...next.affiliations],identityPrototypes:candidateRows,generatedAttributeProfiles:candidateRows.filter(p=>positioned.has(p.id)).map(p=>({id:p.id,profile:afterIndex.profiles[p.id],provisional:true}))},null,2)+"\n");
 }
-console.log("MOLDE_CATALOGUE_MATERIALIZATION",JSON.stringify({original:before.length,affiliations:affIds.size,documented:pool.length,positionEligible:playable.length,archiveOnly:newIds.size-positioned.size,newIdentityPrototypes:newIds.size,newPositionEligible:positioned.size,baseSquad:squad.length,attributeProfilesChecked:positioned.size,existingAttributeProfilesPreserved:players.length,unchangedOriginalIdentities:players.length,canonicalWrite:false,fullRatingsApproved:false}));
+console.log("MOLDE_CATALOGUE_MATERIALIZATION",JSON.stringify({original:before.length,affiliations:affIds.size,alreadyImportedAffiliations:affRecords.size-affIds.size,documented:pool.length,positionEligible:playable.length,archiveOnly:newIds.size-positioned.size,newIdentityPrototypes:newIds.size,newPositionEligible:positioned.size,baseSquad:squad.length,attributeProfilesChecked:positioned.size,existingAttributeProfilesPreserved:players.length,unchangedOriginalIdentities:players.length,canonicalWrite:false,fullRatingsApproved:false}));

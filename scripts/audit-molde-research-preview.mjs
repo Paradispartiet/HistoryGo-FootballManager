@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {reconcileMoldeAffiliation} from "./molde-affiliation-preview.mjs";
 import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 import {derivePlayerAttributeIndex,normalizeAttributeCatalogue} from "../src/football-player-attributes.js";
@@ -15,7 +16,7 @@ const pending=new Map(queue.queue.filter(p=>p.reason==="missing_individual_stren
 const preview=structuredClone(original),byId=new Map(preview.map(p=>[p.id,p]));
 const attrs=read("data/football_attributes.json"),catalogue=normalizeAttributeCatalogue(attrs);
 const tokens=new Set(attrs.attributes.map(a=>a.id)),roles=read("data/football_roles.json").roles;
-const checked=new Set(),traitIds=new Set(),affIds=new Set(),alreadyCovered=[];
+const checked=new Set(),traitIds=new Set(),affIds=new Set(),affRecords=new Set(),alreadyCovered=[];
 for(const r of [...review.traits,...review.insufficient]){
  assert.ok(!checked.has(r.playerId));checked.add(r.playerId);
  const p=byId.get(r.playerId);assert.ok(p&&p.name===r.name);
@@ -29,12 +30,10 @@ for(const r of [...review.traits,...review.insufficient]){
  p.strengths=[...r.strengthCandidates];traitIds.add(p.id);
 }
 for(const r of review.affiliations){
- const p=byId.get(r.playerId);assert.ok(p&&p.name===r.name&&!affIds.has(r.playerId));
- assert.ok(!p.clubAffiliations.some(a=>a.clubId==="molde"));
+ const p=byId.get(r.playerId);
  assert.equal(r.approval,"research_only");assert.equal(r.publicationAllowed,false);
  assert.ok(r.source.startsWith("https://www.moldefk.no/")&&r.evidence);
- assert.deepEqual(r.affiliation,{clubId:"molde",relation:"played_for",status:"squad_profile",source:"belagt"});
- p.clubAffiliations.push(structuredClone(r.affiliation));p.clubAffiliations.sort((a,b)=>a.clubId<b.clubId?-1:a.clubId>b.clubId?1:0);affIds.add(p.id);
+ if(reconcileMoldeAffiliation(p,r,affRecords))affIds.add(p.id);
 }
 const before=derivePlayerAttributeIndex(structuredClone(original),{catalogue,roles});
 const after=derivePlayerAttributeIndex(structuredClone(preview),{catalogue,roles});
@@ -56,5 +55,5 @@ assert.equal(pool.length,queue.registered+affIds.size);assert.equal(preview.leng
 assert.equal(execFileSync("git",["status","--porcelain"],{encoding:"utf8"}).trim(),"");
 console.log("MOLDE_RESEARCH_PREVIEW",JSON.stringify({registeredBefore:queue.registered,registeredAfter:pool.length,playableAfter:pool.filter(isSimulationReadyPlayer).length,
  reviewed:checked.size,traitProposals:review.traits.length,traitsAppliedInMemory:traitIds.size,alreadyCovered,insufficient:review.insufficient.length,
- affiliations:affIds.size,positionReview:review.positionReview.length,unaffectedProfiles:unaffected,changedProfiles,changedValues,
+ affiliations:affIds.size,alreadyImportedAffiliations:affRecords.size-affIds.size,positionReview:review.positionReview.length,unaffectedProfiles:unaffected,changedProfiles,changedValues,
  newIdentities:0,canonicalWrite:false,publicationAllowed:false}));
