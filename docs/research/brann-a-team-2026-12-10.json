@@ -1,0 +1,736 @@
+{
+  "purpose": "Brann research snapshot, not canonical or a definitive current registration list. Do not import automatically.",
+  "observedOn": "2026-12-10",
+  "clubId": "brann",
+  "canonicalBlob": "1b4a08a9e4f0aff44022cc2ead62102e183f3c77",
+  "source": "https://www.brann.no/lag",
+  "registrationSource": "https://www.fotball.no/fotballdata/lag/hjem/?fiksId=298",
+  "matchSources": [
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sarpsborg-08-2026b",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-agf",
+    "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden"
+  ],
+  "scope": "27 listed by club; NFF registration and match selections differ. Matchday 6 December corroborates 17 club-listed names plus Sondre Vindenes and Brage Haugen outside club list. Do not conflate loans, reserves, registered players and contract players.",
+  "counts": {
+    "clubListed": 27,
+    "existingCatalogue": 14,
+    "existingBrannAffiliation": 3,
+    "missingAffiliation": 11,
+    "unresolvedIdentity": 13,
+    "canonicalBrannPool": 75
+  },
+  "players": [
+    {
+      "number": 1,
+      "name": "Mathias Dyngeland",
+      "listedGroup": "GK",
+      "catalogueId": "mathias_lonne_dyngeland",
+      "review": "existing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "GK"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 12,
+      "name": "Simen Vidtun Nilsen",
+      "listedGroup": "GK",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": null,
+      "name": "Tom Bramel",
+      "listedGroup": "GK",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 36,
+      "name": "Håkon Hellesøy",
+      "listedGroup": "GK",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 2,
+      "name": "Leo Cornic",
+      "listedGroup": "DEF",
+      "catalogueId": "leo_cornic",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RB"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 3,
+      "name": "Fredrik Pallesen Knudsen",
+      "listedGroup": "DEF",
+      "catalogueId": "fredrik_pallesen_knudsen",
+      "review": "existing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "CB"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 4,
+      "name": "Nana Boakye",
+      "listedGroup": "DEF",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 15,
+      "name": "Jonas Torsvik",
+      "listedGroup": "DEF",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 17,
+      "name": "Joachim Soltvedt",
+      "listedGroup": "DEF",
+      "catalogueId": "joachim_soltvedt",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "LB"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 20,
+      "name": "Vetle Dragsnes",
+      "listedGroup": "DEF",
+      "catalogueId": "vetle_dragsnes",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "LB"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 21,
+      "name": "Neraysho Kasanwirjo",
+      "listedGroup": "DEF",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 23,
+      "name": "Thore Pedersen",
+      "listedGroup": "DEF",
+      "catalogueId": "thore_pedersen",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RB"
+      ]
+    },
+    {
+      "number": 7,
+      "name": "Kjartan Már Kjartansson",
+      "listedGroup": "MID",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 8,
+      "name": "Sondre Tronstad",
+      "listedGroup": "MID",
+      "catalogueId": "sondre_tronstad",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "CM"
+      ]
+    },
+    {
+      "number": 5,
+      "name": "Sakarias Opsahl",
+      "listedGroup": "MID",
+      "catalogueId": "sakarias_opsahl",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "CM"
+      ]
+    },
+    {
+      "number": 14,
+      "name": "Ulrik Mathisen",
+      "listedGroup": "MID",
+      "catalogueId": "ulrik_mathisen",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RW"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 18,
+      "name": "Jacob Lungi Sørensen",
+      "listedGroup": "MID",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    },
+    {
+      "number": 19,
+      "name": "Eggert Aron Gudmundsson",
+      "listedGroup": "MID",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 25,
+      "name": "Niklas Wassberg",
+      "listedGroup": "MID",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 16,
+      "name": "Kristian Eriksen",
+      "listedGroup": "ATT",
+      "catalogueId": "kristian_eriksen",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [
+        "late_runs",
+        "finishing",
+        "box_finishing",
+        "work_rate",
+        "teamwork"
+      ],
+      "rawPositions": [
+        "CM"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 9,
+      "name": "Niklas Castro",
+      "listedGroup": "ATT",
+      "catalogueId": "niklas_castro",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RW"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 11,
+      "name": "Bård Finne",
+      "listedGroup": "ATT",
+      "catalogueId": "bard_finne",
+      "review": "existing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "ST"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 10,
+      "name": "Kristall Ingason",
+      "listedGroup": "ATT",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 22,
+      "name": "Sævar Atli Magnússon",
+      "listedGroup": "ATT",
+      "catalogueId": null,
+      "review": "identity_research_required",
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 29,
+      "name": "Noah Holm",
+      "listedGroup": "ATT",
+      "catalogueId": "noah_jean_holm",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "ST"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 39,
+      "name": "Julian Lægreid",
+      "listedGroup": "ATT",
+      "catalogueId": "julian_laegreid",
+      "review": "missing_brann_affiliation",
+      "rawStrengths": [],
+      "rawPositions": [
+        "RW"
+      ],
+      "matchdaySquad20261206": true
+    },
+    {
+      "number": 30,
+      "name": "Chinedu Cyprain Ononogbo",
+      "listedGroup": "ATT",
+      "catalogueId": null,
+      "review": "identity_research_required"
+    }
+  ],
+  "nffOnly": [
+    "Matteus Hoan Nguyen",
+    "Oliver Persson-Sulen",
+    "Andreas Kilhus Wilhelmsen",
+    "Torjus Østervold Mellingen",
+    "Sondre Blumenfeldt Vindenes",
+    "William Tangen Haugland",
+    "Brage Haugen"
+  ],
+  "clubOnly": [
+    "Tom Bramel",
+    "Nana Boakye",
+    "Kjartan Már Kjartansson",
+    "Sondre Tronstad",
+    "Sakarias Opsahl",
+    "Chinedu Cyprain Ononogbo"
+  ],
+  "evidence": [
+    {
+      "number": 12,
+      "source": "https://www.brann.no/nyheter/ny-keeper-klar-for-brann-",
+      "period": "2026-02-04",
+      "candidatePositions": [
+        "GK"
+      ],
+      "candidateStrengths": [
+        "command_of_area",
+        "distribution"
+      ],
+      "kind": "self_report",
+      "note": "Player singles out area work and ability with ball at feet; distribution mapping provisional, not accuracy or measured rating."
+    },
+    {
+      "number": null,
+      "source": "https://www.brann.no/nyheter/nederlandsk-keeper-klar-for-brann",
+      "period": "2025-08-25",
+      "candidatePositions": [
+        "GK"
+      ],
+      "candidateStrengths": [
+        "shot_stopping",
+        "distribution"
+      ],
+      "kind": "self_report",
+      "note": "Player describes line saves and ball-at-feet ability. Separate loan status check required; not automatically current registered player."
+    },
+    {
+      "number": 15,
+      "source": "https://www.brann.no/nyheter/har-skrevet-ny-kontrakt-ut-2029",
+      "period": "2026-09-22",
+      "candidatePositions": [
+        "LB"
+      ],
+      "candidateStrengths": [
+        "work_rate",
+        "game_reading",
+        "composure"
+      ],
+      "kind": "club_position",
+      "note": "Hassan El Fakiri explicitly praises effort, intelligence and calm on the ball. Historical academy assessment, not current senior rating; 2026 contract confirms left-back identity.",
+      "strengthSource": "https://www.brann.no/nyheter/har-signert-proffkontrakt-med-brann-",
+      "strengthPeriod": "2021-12-07 (academy coach)"
+    },
+    {
+      "number": 21,
+      "source": "https://www.brann.no/nyheter/nederlandsk-forsvarsspiller-klar-for-brann",
+      "period": "2026-08-29",
+      "candidatePositions": [
+        "CB",
+        "RB",
+        "LB",
+        "DM"
+      ],
+      "candidateStrengths": [
+        "strength",
+        "work_rate"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player describes power and hard work; sporting director defensive versatility. CB and DM corroborated in November/December lineups; primary and secondary position hierarchy requires review. No rating inferred."
+    },
+    {
+      "number": 7,
+      "source": "https://www.brann.no/nyheter/islandsk-midtbanespiller-klar-for-brann",
+      "period": "2026-08-13",
+      "candidatePositions": [
+        "CM",
+        "DM"
+      ],
+      "candidateStrengths": [
+        "duels"
+      ],
+      "kind": "self_report",
+      "note": "Player describes physical midfield profile and enjoyment of duels. Candidate role positions need confirmation; preference for simple quick football is not proof of passing accuracy."
+    },
+    {
+      "number": 22,
+      "source": "https://www.brann.no/nyheter/ny-islending-klar-for-brann",
+      "period": "2025-05-27",
+      "candidatePositions": [
+        "CM",
+        "LW",
+        "RW",
+        "LB",
+        "RB"
+      ],
+      "candidateStrengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Describes team-first effort and energy, supported by sporting director. Historical roles not a verified current primary position; no finishing rating from goals."
+    },
+    {
+      "number": 30,
+      "source": "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt",
+      "period": "2026-02-10/13",
+      "candidatePositions": [
+        "LW",
+        "RW"
+      ],
+      "candidateStrengths": [
+        "pace"
+      ],
+      "kind": "club_and_self_report",
+      "note": "Club identifies quick winger and confirms A contract by correction; preferred flank not established. Player describes speed and physicality; only pace carried provisionally."
+    },
+    {
+      "number": 19,
+      "source": "https://www.brann.no/nyheter/bekreftet-islending-klar-for-brann",
+      "period": "2025 signing",
+      "candidatePositions": [
+        "AM"
+      ],
+      "candidateStrengths": [
+        "aggression"
+      ],
+      "kind": "self_report",
+      "note": "Player describes aggressive, high-intensity play and challenging opponents. Map aggression only; fighting for duels does not establish win rate."
+    },
+    {
+      "number": 18,
+      "source": "https://www.brann.no/nyheter/ny-danske-pa-plass",
+      "period": "2025 signing",
+      "candidatePositions": [
+        "DM",
+        "CM",
+        "CB"
+      ],
+      "candidateStrengths": [
+        "tempo_control"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player describes controlling game tempo as holding midfielder; other historical positions and passing mentioned without specific accuracy or range. Confirm flank before adding back position."
+    },
+    {
+      "number": 25,
+      "source": "https://www.brann.no/nyheter/niklas-16-har-signert-ny-kontrakt--tas-opp-pa-a-laget",
+      "period": "2021 academy-to-senior coach assessment",
+      "candidatePositions": [
+        "CM"
+      ],
+      "candidateStrengths": [
+        "stamina"
+      ],
+      "kind": "coach_assessment",
+      "note": "Coach Kåre Ingebrigtsen explicitly identifies running capacity and quick rhythm in play. Map stamina as historical qualitative trait, not current rating; general ball skill too broad."
+    },
+    {
+      "number": 4,
+      "source": "https://www.brann.no/nyheter/na-er-overgangen-bekreftet",
+      "period": "2025-08-29",
+      "candidatePositions": [
+        "CB"
+      ],
+      "candidateStrengths": [
+        "pace",
+        "strength",
+        "duels"
+      ],
+      "kind": "club_position",
+      "note": "Named football editorial directly describes speed, strength and duel power. Qualitative independent opinion, not measured senior ratings.",
+      "strengthSource": "https://rabonapod.no/2026/03/11/klubbguiden-2026-brann/",
+      "strengthPeriod": "2026-03-11 editorial season preview"
+    },
+    {
+      "number": 36,
+      "source": "https://www.brann.no/lag/hakon-melas-hellesoy",
+      "period": "2026 club profile",
+      "candidatePositions": [
+        "GK"
+      ],
+      "candidateStrengths": [],
+      "kind": "club_position",
+      "note": "NFF and club confirm goalkeeper and reserve-team participation; no comparative senior ability claim.",
+      "secondPassNote": "Brann senior profile has 0 first-team minutes; reserve team 1620 minutes in 2026. No verified trait assessment."
+    },
+    {
+      "number": 10,
+      "source": "https://www.brann.no/nyheter/ny-islending-har-signert-for-brann",
+      "period": "2026 signing; Nov 2026 lineup",
+      "candidatePositions": [
+        "CM"
+      ],
+      "candidateStrengths": [
+        "chance_creation"
+      ],
+      "kind": "club_position",
+      "note": "Player explicitly identifies creativity and chance creation; former club describes progress in creative attack. Historical playing style, not measured current skill. No numerical ratings copied.",
+      "secondPassNote": "ScoutingStats model labels finishing and creativity but its sample and algorithm cannot serve as direct source. Keep unverified; 10 league goals in 1669 minutes is outcome, not finishing precision.",
+      "strengthSource": "https://www.rbk.no/nyheter/ingason-klar-for-rosenborg",
+      "secondaryStrengthSource": "https://soenderjyskefodbold.dk/soenderjyske-fodbold-saelger-kristall-ingason/",
+      "strengthPeriod": "2022-07-13 self-report; 2026 Sønderjyske sporting director context"
+    }
+  ],
+  "notes": [
+    "Raw strength lists do not include runtime overlay claims; effective strengths must be audited using existing attribute engine.",
+    "Kristian Eriksen matched exact name and identity, not Lars Kristian Eriksen.",
+    "Tom Bramel was loaned in February 2026; current loan status unresolved.",
+    "Source listed broad group does not override historical natural positions.",
+    "Candidate skills are qualitative, no fabricated values or negative traits. Review each source and identity before materialization.",
+    "Keep Rosenborg PR independent until tests and actual import are complete."
+  ],
+  "evidenceCoverage": {
+    "unresolvedIdentityCandidates": 13,
+    "withPositionEvidence": 13,
+    "withProvisionalStrengths": 12,
+    "skillClaims": 20,
+    "note": "All 13 have source research; no trait fabricated where sources lack specificity.",
+    "researched": 13,
+    "withCandidateStrengths": 12
+  },
+  "existingPlayerEvidence": [
+    {
+      "catalogueId": "ulrik_mathisen",
+      "number": 14,
+      "source": "https://www.brann.no/nyheter/har-signert-trearsavtale",
+      "period": "2023-03-07",
+      "candidateStrengths": [
+        "pace",
+        "stamina"
+      ],
+      "kind": "sporting_director_assessment",
+      "note": "Club sporting director specifically describes good running capacity and quick feet. Contract extension to 2027 corroborates affiliation."
+    },
+    {
+      "catalogueId": "vetle_dragsnes",
+      "number": 20,
+      "source": "https://www.brann.no/nyheter/bekreftet-vetle-dragsnes-blir-brann-spiller",
+      "period": "2025-08-19",
+      "candidateStrengths": [
+        "stamina",
+        "wide_support"
+      ],
+      "candidatePositions": [
+        "LB",
+        "CB"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player explicitly describes running capacity and supporting attacks from full-back. Club confirms central defensive alternative; no inference about crossing or tackling."
+    },
+    {
+      "catalogueId": "sondre_tronstad",
+      "number": 8,
+      "source": "https://www.brann.no/nyheter/sondre-tronstad-er-klar-for-brann",
+      "period": "2026-08-12",
+      "candidateStrengths": [
+        "leadership"
+      ],
+      "kind": "sporting_director_assessment",
+      "note": "Sporting director describes leader and culture bearer; midfielder with multiple roles. No skill inferred from current injury or past club level."
+    },
+    {
+      "catalogueId": "leo_cornic",
+      "number": 2,
+      "source": "https://www.brann.no/nyheter/leo-cornic-klar-for-brann",
+      "period": "2026-08-29",
+      "candidateStrengths": [
+        "pace",
+        "teamwork",
+        "game_reading"
+      ],
+      "candidatePositions": [
+        "RB"
+      ],
+      "kind": "club_affiliation_and_position",
+      "note": "NFF player interview directly names speed, team orientation and football understanding. Historical self-report; 2026 Brann signing verifies affiliation. Do not infer crossing ability from preference.",
+      "strengthSource": "https://www.fotball.no/landslag/norge-gutter-17/2018/presentasjon-av-g17-landslagets-em-tropp/",
+      "strengthPeriod": "2018 G17 self-report"
+    },
+    {
+      "catalogueId": "niklas_castro",
+      "number": 9,
+      "source": "https://www.brann.no/nyheter/castro-klar-for-brann",
+      "secondarySource": "https://www.brann.no/nyheter/har-forlenget-med-tre-ar",
+      "period": "2022-03-28; 2024-10-19",
+      "candidateStrengths": [
+        "flair",
+        "final_pass"
+      ],
+      "candidatePositions": [
+        "RW",
+        "LW",
+        "AM",
+        "ST"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player describes attempting difficult actions, club's 2024 article specifically praises inventive assists. Qualitative flair and final pass, not numerical precision."
+    },
+    {
+      "catalogueId": "mathias_lonne_dyngeland",
+      "number": 1,
+      "source": "https://www.brann.no/nyheter/dyngeland-har-signert--gleder-meg-veldig",
+      "period": "2022-01-12",
+      "candidateStrengths": [
+        "distribution",
+        "positioning"
+      ],
+      "kind": "self_report",
+      "note": "Keeper describes confidence with ball at feet and offensive positioning; qualitative playing style, not measured passing precision."
+    },
+    {
+      "catalogueId": "fredrik_pallesen_knudsen",
+      "number": 3,
+      "source": "https://www.brann.no/lag/fredrik-pallesen-knudsen",
+      "period": "club profile accessed 2026-12-10; career description includes 2016",
+      "candidateStrengths": [
+        "duels"
+      ],
+      "kind": "club_assessment",
+      "note": "Club explicitly identifies a duel-strong centre-back; no automatic heading or strength rating."
+    },
+    {
+      "catalogueId": "joachim_soltvedt",
+      "number": 17,
+      "source": "https://www.bt.no/sport/ballspark/i/5BmGlK/foerst-gjorde-han-seg-til-toppscorer-saa-maatte-joachim-soltvedt-si-unnskyld-for-hodemisten",
+      "secondarySource": "https://www.brann.no/nyheter/klar-for-cupfinalen",
+      "period": "2024 expert assessment; 2026 cup report",
+      "candidateStrengths": [
+        "set_pieces",
+        "combination_play"
+      ],
+      "kind": "expert_assessment_and_match_corroboration",
+      "note": "Expert Renate Blindheim describes accurate left foot and combination qualities; report documents precise corner assist, consistent with identified set-piece role."
+    },
+    {
+      "catalogueId": "thore_pedersen",
+      "number": 23,
+      "source": "https://www.brann.no/nyheter/har-forlenget-med-ett-ar-tp",
+      "period": "2026-01-18",
+      "candidateStrengths": [
+        "work_rate",
+        "stamina",
+        "combination_play"
+      ],
+      "candidatePositions": [
+        "RB",
+        "LB",
+        "CB",
+        "DM",
+        "CM"
+      ],
+      "kind": "club_role_assessment",
+      "note": "Player describes energy, running power and combination play; sporting director corroborates intensity and mentality. Qualitative, not numerical rating. Role hierarchy RB primary as self-described.",
+      "secondPassNote": "Eliteserienstat reports 89% passing and 78/128 duels across 2026 competitions; without comparable role baseline leave specific strength empty. Verified role versatility retained.",
+      "strengthSource": "https://www.brann.no/nyheter/pedersen-har-signert-for-brann",
+      "strengthPeriod": "2023-01-27 self-report and sporting director assessment"
+    },
+    {
+      "catalogueId": "sakarias_opsahl",
+      "number": 5,
+      "source": "https://www.brann.no/nyheter/bekreftet-sakarias-opsahl-har-signert-for-brann",
+      "period": "2024-07-16",
+      "candidateStrengths": [
+        "chance_creation"
+      ],
+      "candidatePositions": [
+        "CM",
+        "DM"
+      ],
+      "kind": "self_report_and_club_assessment",
+      "note": "Player describes setting teammates up in good situations; sporting director confirms deep and central midfield roles. Qualitative creative style, not a measured passing value."
+    },
+    {
+      "catalogueId": "kristian_eriksen",
+      "number": 16,
+      "source": "https://www.brann.no/nyheter/eriksen-er-rod",
+      "period": "2026-03-31 signing",
+      "candidateStrengths": [
+        "work_rate",
+        "teamwork"
+      ],
+      "kind": "sporting_director_assessment",
+      "note": "Sporting director directly describes hard work for the team; corroborates two already existing canonical strengths, not new tokens."
+    },
+    {
+      "catalogueId": "bard_finne",
+      "number": 11,
+      "source": "https://www.aftenposten.no/sport/i/8QE6RQ/gladiatoren-fikk-mye-juling-ga-bort-mye-juling-og-ledet-laget-til-seier",
+      "secondarySource": "https://www.fotball.no/fotballdata/person/profil/?fiksId=2541276&p=n",
+      "period": "2021 press assessment; NFF 2022–2026 goals",
+      "candidateStrengths": [
+        "finishing"
+      ],
+      "kind": "press_assessment",
+      "note": "Press explicitly describes past profile as a pure finisher; career goal counts corroborate scoring output, not an independently measured finishing rating."
+    },
+    {
+      "catalogueId": "noah_jean_holm",
+      "number": 29,
+      "source": "https://www.brann.no/nyheter/-alltid-dromt-a-spille-for-brann",
+      "period": "2025-09-02",
+      "candidateStrengths": [
+        "strength",
+        "pace",
+        "game_reading"
+      ],
+      "kind": "sporting_director_assessment",
+      "note": "Sporting director specifically describes power, speed and football intelligence; qualitative signing assessment, not numerical ratings."
+    },
+    {
+      "catalogueId": "julian_laegreid",
+      "number": 39,
+      "source": "https://kraakenytt.no/spiller/julian-laegreid/",
+      "secondarySource": "https://www.mossfk.no/nyheter/julian-laegreid-klar-for-moss",
+      "membershipSource": "https://www.brann.no/nyheter/har-signert-ut-2030",
+      "period": "2026 Moss loan and August Brann contract",
+      "candidateStrengths": [
+        "pace",
+        "one_vs_one"
+      ],
+      "kind": "football_editorial_and_club_assessment",
+      "note": "Kraakenytt directly describes speed and one-on-one ability; Moss sporting director confirms winger and ball skills. Brann confirms return and contract. Left-wing report conflicts with raw RW; do not silently overwrite."
+    }
+  ],
+  "existingPlayerEvidenceCoverage": {
+    "researched": 14,
+    "withCandidateStrengths": 14,
+    "skillClaims": 27
+  },
+  "totalEvidenceCoverage": {
+    "researched": 27,
+    "withCandidateStrengths": 26,
+    "skillClaims": 47
+  }
+}
