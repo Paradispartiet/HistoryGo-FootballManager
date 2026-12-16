@@ -507,7 +507,7 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
  test("AHA FM helhetlig vurdering og lokal eksport endrer ikke karrieren",async({page})=>{
   await openOffice(page);
   const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
-  const consult=brief.locator("[data-manager-consultation]");await consult.locator("summary").click();
+  const consult=brief.locator("[data-manager-consultation]");await consult.locator(":scope > summary").click();
   const select=consult.getByLabel("Spiller for helhetlig vurdering");
   const exportButton=consult.getByRole("button",{name:"Eksporter analysegrunnlag til lokal AHA"});
   await expect(exportButton).toBeDisabled();
