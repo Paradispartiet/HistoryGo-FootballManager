@@ -2560,6 +2560,30 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       }
       console.log("V67 actual V65 receipt:",JSON.stringify({receiver:option67.receiverId,firstContact:geometry67.firstContact,
         receiverReady:geometry67.receiverReady,actualMatchPasses:proven67.length}));
+      // V68: observed V66 replan failure, with keeper inside the
+      // nominal press destination's same-team spacing radius.
+      const coords68=[["bh5",37.158879538330815,24.97359459074119,0.8470672499511362],["bh4",56.9405907171392,42.96648818973124,0.997065411666678],["bh0",34.101055370143435,20.047417944832436,1],["d1",33.83088462239682,88.79548342848514,1],["d2",29.437276263427254,25.340148618742155,1],["d3",25.64106066614998,89.46099756952373,1],["bh1",32.53084587632177,42.0732033166992,0.9954870196180927],["bh2",62.842991584497724,39.95000500986361,0.9992458040200423],["bh3",29.158879538330815,19.97359459074119,0.9915617133240741],["bh6",50.46719978986322,44.04184865522664,0.9945976681434553],["bh7",28.795333253068364,44.62061165475491,0.9782936650262273],["bh8",22.21682904531721,45.1841485832323,0.9836404913633344],["bh9",62.842991584497724,45.663032415419835,0.9941111158046689],["bh10",68,42.66216651470396,0.9990465925972862],["d4",14.175176131381562,89.98560726234292,1],["d5",20.8509647165902,89.6465883344556,1],["d6",47.94675970819474,88.25223599551651,1],["d7",37.40059778046276,94.72241809845627,1],["d8",7.554926449220039,91.36697781881067,1],["d9",17.565909178165455,95.34494508713162,1],["d10",37.158879538330815,19.97359459074119,0.9913460469897263],["d11",44.07359760171773,91.30986078384302,1]];
+      const cfg68={...fullCfg36,players:coords68.map(([id,x,y,readiness])=>{const p=fullCfg36.players.find(p=>p.id===id);return {...p,x,y,capacity:{...p.capacity,readiness}};})};
+      const at68=4084.7309760305347;
+      const space68=createReactiveLocalSpace(cfg68,fullXi36,at68,5400,"d10");
+      assert.ok(space68);
+      assert.equal(space68.targets.length,22);
+      const press68=space68.targets.find(p=>p.id==="bh5"),keeper68=space68.targets.find(p=>p.id==="bh0");
+      assert.equal(press68.slot,"keeper_clearance_pressure");
+      assert.deepEqual(keeper68.target,keeper68.from);
+      assert.ok(Math.hypot(press68.target.x-keeper68.target.x,press68.target.y-keeper68.target.y)>=cfg68.organization.spacing-1e-8);
+      for(const p of cfg68.players){
+        const q=space68.pos(p.id,at68);
+        assert.deepEqual({x:q.x,y:q.y},{x:p.x,y:p.y});
+      }
+      for(const a of space68.targets)for(const b of space68.targets){
+        if(a.id!==b.id&&a.side===b.side)assert.ok(Math.hypot(a.target.x-b.target.x,a.target.y-b.target.y)>=cfg68.organization.spacing-1e-8);
+      }
+      assert.equal(createReactiveLocalSpace({...cfg68,fullMatchPolicy:undefined},fullXi36,at68,5400,"d10"),null);
+      assert.ok(proven67.length>0);
+      const relocated68=match63.second.result.actions.filter(a=>a.movement?.targets?.some(p=>p.slot==="keeper_clearance_pressure"));
+      console.log("V68 keeper clearance pressure:",JSON.stringify({target:press68.target,keeper:keeper68.target,actualMatchActions:relocated68.length,coveredSeconds:match63.coveredSeconds,blocker:match63.blocker}));
+
 
 
 
