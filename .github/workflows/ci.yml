@@ -214,6 +214,8 @@ jobs:
           npm run sim:manager-aha-client
           npm run sim:manager-portable-model
           npm run sim:manager-bundled-model
+          npm run sim:manager-conversation
+          npm run sim:manager-lineup-advisor
           npm run sim:injury-season-calibration
           npm run sim:medical-rehabilitation-v2
           npm run sim:scenarios

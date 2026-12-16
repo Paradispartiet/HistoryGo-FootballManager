@@ -1,4 +1,5 @@
-import { interpretManagerQuestion } from "../football-manager-question.js";
+import { createManagerConversation } from "../football-manager-conversation.js";
+import { getLineupAdvisorOptions, compareLineupSwap } from "../football-manager-lineup-advisor.js";
 import { createManagerConsultation, assessManagerConsultation } from "../football-manager-consultation.js";
 import { requestLocalAhaConsultation, validLocalAhaToken } from "../football-manager-aha-client.js";
 import { readPortablePromiseModel, diagnosePortablePromises } from "../football-manager-portable-model.js";
@@ -185,7 +186,9 @@ export function queryManagerEvidence(snapshot,{topic="all",playerId=""}={}) {
   return {status:advice.length?"advice":coverage?"no_advice":"insufficient_evidence",advice,missing,coverage,scopeCount:scoped.length};
 }
 
-export function renderManagerEvidenceBrief(snapshot) {
+export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId=null,lineupContext=null}={}) {
+  const session=conversation||createManagerConversation();
+  session.sync(snapshot,careerId);
   const brief=createManagerEvidenceBrief(snapshot);
   if(!brief)return null;
   const details=document.createElement("details");
@@ -238,32 +241,36 @@ export function renderManagerEvidenceBrief(snapshot) {
   questionLabel.append(question);
   const submit=document.createElement("button");submit.type="submit";submit.textContent="Spør";
   const answerHost=document.createElement("div");answerHost.dataset.managerQuestionResults="true";answerHost.setAttribute("aria-live","polite");
-  let previousPlayerId="";
-  form.append(questionLabel,submit);
+  const resetConversation=document.createElement("button");resetConversation.type="button";resetConversation.textContent="Ny managersamtale";
+  const conversationNote=document.createElement("small");conversationNote.textContent="Samtalen huskes i denne sideøkten og den aktive karrieren. Nye svar bruker alltid gjeldende spilldata. Ingen lagring eller ekstern overføring.";
+  function renderConversation(){
+    answerHost.replaceChildren();const state=session.view();resetConversation.disabled=!state.turns.length;
+    const add=(tag,text,parent=answerHost)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;};
+    if(!state.turns.length){add("p","Spør om en spiller, motivasjon, løfter, skader eller lagets taktikk. Følg opp med «Hva med 30 minutter?»");return;}
+    for(const turn of state.turns){
+      const article=document.createElement("article");article.dataset.managerConversationTurn=String(turn.id);
+      if(turn.stale)article.dataset.stale="true";
+      add("strong",turn.question,article);
+      add("small",(turn.subject?turn.subject+" · ":"")+"Sesong "+turn.asOf.season+" · uke "+turn.asOf.week+" · dag "+turn.asOf.day+(turn.stale?" · Tidligere grunnlag – ikke et aktuelt råd":""),article);
+      if(turn.message)add("p",turn.message,article);
+      for(const section of turn.sections){
+        const block=document.createElement("section");add("strong",section.title,block);
+        for(const row of section.lines)add("p",row.text+(row.source?" · Grunnlag: "+row.source:""),block);
+        article.append(block);
+      }
+      answerHost.append(article);
+    }
+  }
+  form.append(questionLabel,submit,resetConversation);
+  resetConversation.addEventListener("click",()=>{if(!details.isConnected)return;session.clear();renderConversation();});
   form.addEventListener("submit",event=>{
-    event.preventDefault();
-    const parsed=interpretManagerQuestion(snapshot,question.value,{selectedPlayerId:player.value,previousPlayerId});
-    answerHost.replaceChildren();
-    const add=(tag,text,parent=answerHost)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
-    if(parsed.status!=="ok"){
-      add("p",parsed.message);
-      if(parsed.candidates)for(const candidate of parsed.candidates)add("p",candidate.name);
-      return;
-    }
-    previousPlayerId=parsed.playerId;
-    if(parsed.message)add("p",parsed.message);
-    for(const q of parsed.queries){
-      const section=document.createElement("section");
-      const name=q.playerId?asArray(snapshot.evidence).find(p=>p.playerId===q.playerId)?.name:"Hele laget";
-      add("strong",questionTopics[q.topic]+" · "+name,section);
-      const answer=queryManagerEvidence(snapshot,q);
-      if(answer.missing)add("p",answer.missing+" spillere mangler gyldig fysisk tilstand.",section);
-      if(!answer.advice.length)add("p",answer.status==="insufficient_evidence"?"For lite dokumentert grunnlag.":"Ingen konkrete råd fra tilgjengelig grunnlag.",section);
-      for(const row of answer.advice)add("p",row.title+" — "+row.reason+" · Grunnlag: "+row.source,section);
-      answerHost.append(section);
-    }
+    event.preventDefault();if(!details.isConnected)return;
+    const t=session.ask(question.value,{selectedPlayerId:player.value,model:portableAhaModel});
+    question.value="";renderConversation();
+    if(!session.view().active)answerHost.textContent=t.message;
   });
-  details.append(form,answerHost);
+  renderConversation();
+  details.append(form,conversationNote,answerHost);
   const comparison=document.createElement("details");comparison.dataset.managerMinuteComparison="true";
   const compareTitle=document.createElement("summary");compareTitle.textContent="Sammenlign spilletid";
   const compareLabel=document.createElement("label"), comparePlayer=document.createElement("select");
@@ -436,6 +443,49 @@ export function renderManagerEvidenceBrief(snapshot) {
   });
   const exportNote=document.createElement("small");exportNote.textContent="Eksporten er en lokal fil med begrensede simulerte fakta, uten spillernavn eller ID-er. Ingen automatisk opplasting eller ekstern analyse.";
   consult.append(consultTitle,consultLabel,minuteLabel,consultResults,exportButton,exportNote,connection,portablePanel);chooseMinutes();details.append(consult);
+  const strategy=document.createElement("details");strategy.dataset.managerLineupAdvisor="true";
+  const strategyTitle=document.createElement("summary");strategyTitle.textContent="Sammenlign alternative laguttak";
+  const strategyNote=document.createElement("p");strategyNote.textContent="Prøv ett hypotetisk spillerbytte i startelleveren, med samme rolle, formasjon og kampplan. Ingen endringer gjennomføres.";
+  const slotLabel=document.createElement("label"),slotSelect=document.createElement("select");
+  slotLabel.textContent="Plass i startelleveren: ";slotSelect.setAttribute("aria-label","Plass for laguttakssammenligning");slotLabel.append(slotSelect);
+  const candidateLabel=document.createElement("label"),candidateSelect=document.createElement("select");
+  candidateLabel.textContent="Alternativ spiller: ";candidateSelect.setAttribute("aria-label","Alternativ spiller i laguttak");candidateLabel.append(candidateSelect);
+  const compareButton=document.createElement("button");compareButton.type="button";compareButton.textContent="Beregn alternativt laguttak";
+  const strategyResult=document.createElement("div");strategyResult.dataset.managerLineupResults="true";strategyResult.setAttribute("aria-live","polite");
+  const available=getLineupAdvisorOptions(snapshot,lineupContext?.teamFit);
+  const addOption=(select,value,label)=>{const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o);};
+  addOption(slotSelect,"","Velg plass");addOption(candidateSelect,"","Velg spiller");
+  for(const s of available?.slots||[])addOption(slotSelect,s.slotId,s.position+" · "+s.name);
+  for(const c of available?.candidates||[])addOption(candidateSelect,c.playerId,c.name);
+  const clearStrategy=()=>{
+    strategyResult.textContent=!available?"En gyldig startellever kreves.":!available.candidates.length?"Ingen andre spillere i aktiv tropp.":"Velg en plass og en alternativ spiller.";
+    slotSelect.disabled=!available||!available.candidates.length;candidateSelect.disabled=slotSelect.disabled;
+    compareButton.disabled=!available||!slotSelect.value||!candidateSelect.value;
+  };
+  slotSelect.addEventListener("change",clearStrategy);candidateSelect.addEventListener("change",clearStrategy);
+  compareButton.addEventListener("click",()=>{
+    if(!strategy.isConnected||compareButton.disabled)return;
+    const r=compareLineupSwap({snapshot,teamFit:lineupContext?.teamFit,slotId:slotSelect.value,candidateId:candidateSelect.value,evaluate:lineupContext?.evaluate});
+    strategyResult.replaceChildren();
+    const add=(tag,t)=>{const n=document.createElement(tag);n.textContent=t;strategyResult.append(n);};
+    if(r.status!=="comparison"){add("p",r.reason);return;}
+    const metricNames={teamScore:"Lagfit",balanceScore:"Balanse",widthScore:"Bredde",depthScore:"Dybde",buildUpScore:"Oppbygging",pressScore:"Press",restDefenseScore:"Sikringsspill"};
+    add("strong",r.changed[0].name+" → "+r.changed[1].name);
+    add("p","Individuell rollefit: "+r.fit.before+" → "+r.fit.after+"/100");
+    for(const m of r.metrics)add("p",metricNames[m.key]+": "+m.before+" → "+m.after+" ("+(m.delta>0?"+":"")+m.delta+")");
+    const load=x=>x.meanProjectedLoad===null?"Ufullstendig ("+x.projectionCoverage+"/11)":x.meanProjectedLoad+"/100";
+    add("strong","Belastning ved hypotetiske 90 minutter per starter");
+    add("p","Registrert skadet: "+r.before.blocked+" → "+r.after.blocked+" · Over anbefalt kampdose: "+r.before.overGuidance+" → "+r.after.overGuidance+" · Uavklart: "+r.before.unknown+" → "+r.after.unknown);
+    add("p","Gjennomsnittlig beregnet belastning for startelleveren: "+load(r.before)+" → "+load(r.after)+". Gjennomsnittet gjelder ulike spillergrupper.");
+    for(const c of r.changed){
+      add("strong",c.name+" · "+c.before.minutes+" → "+c.after.minutes+" minutter");
+      add("p","Anbefalt maksimal kampdose: "+(c.after.recommendedMinutes??"ukjent")+" · Motivasjonssignal: "+({concerned:"misnøye",steady:"stabil",content:"tilfreds"}[c.after.motivationBand]||"ukjent"));
+      if(c.after.openPromises===null)add("p","Løftehistorikk: uavklart.");
+      else for(const p of c.after.openPromises)add("p","Åpent løfte: "+p.remainingMinutes+" minutter gjenstår i "+p.remainingOpportunities+" tilgjengelige kampmuligheter. Valgt kampdose er hypotetisk; løftet er uendret.");
+    }
+    add("small",r.limitation);
+  });
+  strategy.append(strategyTitle,strategyNote,slotLabel,candidateLabel,compareButton,strategyResult);clearStrategy();details.append(strategy);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);
