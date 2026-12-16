@@ -210,6 +210,7 @@ jobs:
           npm run sim:manager-question
           npm run sim:manager-decisions
           npm run sim:manager-review
+          npm run sim:manager-consultation
           npm run sim:injury-season-calibration
           npm run sim:medical-rehabilitation-v2
           npm run sim:scenarios

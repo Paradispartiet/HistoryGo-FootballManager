@@ -1,4 +1,5 @@
 import { interpretManagerQuestion } from "../football-manager-question.js";
+import { createManagerConsultation, assessManagerConsultation } from "../football-manager-consultation.js";
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];
@@ -318,6 +319,48 @@ export function renderManagerEvidenceBrief(snapshot) {
   }
   reviewPlayer.addEventListener("change",renderReview);
   reviewPanel.append(reviewTitle,reviewLabel,reviewResults);renderReview();details.append(reviewPanel);
+  const consult=document.createElement("details");consult.dataset.managerConsultation="true";
+  const consultTitle=document.createElement("summary");consultTitle.textContent="Helhetlig beslutningsvurdering";
+  const consultLabel=document.createElement("label"), consultPlayer=document.createElement("select");
+  consultLabel.textContent="Spiller: ";consultPlayer.setAttribute("aria-label","Spiller for helhetlig vurdering");
+  const cp=document.createElement("option");cp.value="";cp.textContent="Velg spiller";consultPlayer.append(cp);
+  for(const row of asArray(snapshot.evidence)){const o=document.createElement("option");o.value=row.playerId;o.textContent=row.name;consultPlayer.append(o);}
+  consultLabel.append(consultPlayer);
+  const minuteLabel=document.createElement("label"), minute=document.createElement("select");
+  minuteLabel.textContent="Vurder kampdose: ";minute.setAttribute("aria-label","Kampdose for helhetlig vurdering");minuteLabel.append(minute);
+  const consultResults=document.createElement("div");consultResults.dataset.managerConsultationResults="true";consultResults.setAttribute("aria-live","polite");
+  const exportButton=document.createElement("button");exportButton.type="button";exportButton.textContent="Eksporter analysegrunnlag til lokal AHA";exportButton.disabled=true;
+  let packet=null;
+  function renderConsultation(){
+    consultResults.replaceChildren();packet=null;exportButton.disabled=true;
+    const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;consultResults.append(node);};
+    if(!consultPlayer.value){add("p","Velg en spiller for å vurdere fysisk tilstand, motivasjon, løfter og laggrunnlag sammen.");return;}
+    packet=createManagerConsultation(snapshot,consultPlayer.value,minute.value===""?null:Number(minute.value));
+    const result=assessManagerConsultation(packet);
+    if(!result){add("p","For lite dokumentert grunnlag.");return;}
+    const status={blocked:"Skadebegrensning",over_guidance:"Over anbefalt kampdose",insufficient_evidence:"Uavklart grunnlag",review:"Til manuell vurdering"};
+    add("strong",status[result.status]);
+    for(const f of result.findings)add("p",f.text+" · Grunnlag: "+f.source);
+    if(result.unknown.length)add("p","Mangler: "+result.unknown.join(", "));
+    add("small",result.limitation);exportButton.disabled=false;
+  }
+  function chooseMinutes(){
+    minute.replaceChildren();
+    const none=document.createElement("option");none.value="";none.textContent="Ingen valgt kampdose";minute.append(none);
+    const row=asArray(snapshot.evidence).find(r=>r.playerId===consultPlayer.value);
+    const minutes=[...new Set([0,30,60,90,...asArray(row?.minuteComparison?.alternatives).map(a=>a.minutes)])].filter(n=>Number.isInteger(n)&&n>=0&&n<=90).sort((a,b)=>a-b);
+    for(const n of minutes){const o=document.createElement("option");o.value=String(n);o.textContent=n+" minutter";minute.append(o);}
+    minute.disabled=!consultPlayer.value;renderConsultation();
+  }
+  consultPlayer.addEventListener("change",chooseMinutes);minute.addEventListener("change",renderConsultation);
+  exportButton.addEventListener("click",()=>{
+    if(!packet)return;
+    const blob=new Blob([JSON.stringify(packet,null,2)+"\n"],{type:"application/json"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fm-aha-consultation.json";
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  const exportNote=document.createElement("small");exportNote.textContent="Eksporten er en lokal fil med begrensede simulerte fakta, uten spillernavn eller ID-er. Ingen automatisk opplasting eller ekstern analyse.";
+  consult.append(consultTitle,consultLabel,minuteLabel,consultResults,exportButton,exportNote);chooseMinutes();details.append(consult);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);

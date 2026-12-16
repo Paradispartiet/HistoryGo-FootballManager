@@ -503,3 +503,23 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
+
+ test("AHA FM helhetlig vurdering og lokal eksport endrer ikke karrieren",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const consult=brief.locator("[data-manager-consultation]");await consult.locator("summary").click();
+  const select=consult.getByLabel("Spiller for helhetlig vurdering");
+  const exportButton=consult.getByRole("button",{name:"Eksporter analysegrunnlag til lokal AHA"});
+  await expect(exportButton).toBeDisabled();
+  if(await select.locator("option").count()>1){
+    const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+    await select.selectOption({index:1});
+    await consult.getByLabel("Kampdose for helhetlig vurdering").selectOption("30");
+    await expect(consult.locator("[data-manager-consultation-results]")).not.toBeEmpty();
+    await expect(exportButton).toBeEnabled();
+    const downloadPromise=page.waitForEvent("download");await exportButton.click();
+    const download=await downloadPromise;expect(download.suggestedFilename()).toBe("fm-aha-consultation.json");
+    expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  }
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
