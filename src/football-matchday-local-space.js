@@ -274,7 +274,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.foulPolicy!==undefined&&!validFoulPolicy(config))||
     (config.penaltyPolicy!==undefined&&!validPenaltyPolicy(config))||
     (config.fatiguePolicy!==undefined&&!validFatiguePolicy(config))||
-    (config.contestEscapePolicy!==undefined&&(config.contestEscapePolicy!=="observed_secondary_press_v1"||
+    (config.contestEscapePolicy!==undefined&&(!["observed_secondary_press_v1","reachable_secondary_press_v1"].includes(config.contestEscapePolicy)||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(config)))||
     (config.cornerRestartPolicy!==undefined&&(config.cornerRestartPolicy!=="bounded_corner_retreat_v1"||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||!validGoalLinePolicy(config)))||
