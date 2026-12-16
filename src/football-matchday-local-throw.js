@@ -217,6 +217,51 @@ export function resolveGoalLineRestart(c,xi,race,end){
    }
    return null;
  }
+ // V73: optional ordinary corner. A nearby opponent may retreat
+ // during actual setup time; every delivery must still have a clear
+ // nominal ground receipt. Do not change the existing quick route.
+ const adaptiveCorner=()=>{
+   if(!corner||c.fullMatchPolicy!=="audited_half_prefix_v1"||c.cornerRestartPolicy!=="bounded_corner_retreat_v1")return null;
+   const candidates=[],horizontal=left?1:-1,retreatRadius=10.25;
+   const retreat=p=>{
+     if(dist(p.from,flag)>=10.15)return p.from;
+     return Array.from({length:25},(_,i)=>i*Math.PI/48).map(a=>({
+       x:flag.x+horizontal*retreatRadius*Math.cos(a),y:flag.y+inward*retreatRadius*Math.sin(a)
+     })).filter(q=>q.x>=0&&q.x<=c.width&&q.y>=0&&q.y<=c.length)
+       .sort((a,b)=>dist(a,p.from)-dist(b,p.from)||a.x-b.x||a.y-b.y)[0];
+   };
+   for(const depth of [2,4,6,8])for(const width of [2,4,6,8]){
+     const dest={x:ball.x+horizontal*width,y:ball.y+inward*depth};
+     if(dest.x<=0||dest.x>=c.width||dest.y<=0||dest.y>=c.length)continue;
+     const flight=dist(ball,dest)/12;
+     for(const k of own.filter(p=>!p.keeper))for(const recv of own.filter(p=>p!==k&&!p.keeper)){
+       const assignments=rows.map(p=>{
+         const q=p===k?ball:p===recv?dest:p.side!==side?retreat(p):p.from;
+         const cap=localCapacity(c,p.id);
+         if(!q||!cap)return null;
+         const readySeconds=start+capacityArrival(cap,dist(p.from,q));
+         return {id:p.id,side:p.side,from:{...p.from},target:{...q},readySeconds};
+       });
+       if(assignments.some(p=>!p||!finite(p.readySeconds))||
+         assignments.some(p=>p.side!==side&&(dist(p.target,flag)<10.15||dist(p.target,ball)<9.15)))continue;
+       const releaseSeconds=Math.max(...assignments.map(p=>p.readySeconds))+2,arrivalSeconds=releaseSeconds+flight;
+       if(arrivalSeconds>=end)continue;
+       const clearance=assignments.filter(p=>p.id!==k.id&&p.id!==recv.id).map(p=>({
+         id:p.id,margin:segmentDistance(p.target,ball,dest)-localCapacity(c,p.id).speed*flight-c.contactRadius}));
+       if(clearance.some(p=>p.margin<=0))continue;
+       candidates.push({k,recv,dest,assignments,releaseSeconds,arrivalSeconds,clearance});
+     }
+   }
+   candidates.sort((a,b)=>a.arrivalSeconds-b.arrivalSeconds||a.k.id.localeCompare(b.k.id)||a.recv.id.localeCompare(b.recv.id)||a.dest.x-b.dest.x||a.dest.y-b.dest.y);
+   const selected=candidates[0];if(!selected)return null;
+   const {k,recv,dest,assignments,releaseSeconds,arrivalSeconds,clearance}=selected;
+   return {kind:"corner_kick",terminal:{control:side,playerId:recv.id,seconds:arrivalSeconds},
+     space:{pos:id=>assignments.find(p=>p.id===id)?.target??null},
+     geometry:{basis:"nominal_goal_line_short_restart",kind:"corner_kick",boundary:b,restartSide:side,
+       kickerId:k.id,receiverId:recv.id,ball,target:dest,releaseSeconds,arrivalSeconds,assignments,clearance,
+       selection:{basis:"nominal_legal_corner_options",feasibleCount:candidates.length,
+         retreatedIds:assignments.filter(p=>p.side!==side&&dist(p.from,p.target)>0).map(p=>p.id)},randomDraws:0}};
+ };
  const kicker=nearest(own.filter(p=>!corner||!p.keeper),ball),receiver=nearest(own.filter(p=>p!==kicker&&!p.keeper),target);
  if(!kicker||!receiver)return null;
  const assignments=rows.map(p=>{
@@ -224,7 +269,7 @@ export function resolveGoalLineRestart(c,xi,race,end){
   return {id:p.id,side:p.side,from:{x:p.from.x,y:p.from.y},target:{x:dest.x,y:dest.y},
    readySeconds:start+capacityArrival(localCapacity(c,p.id),dist(p.from,dest))};
  });
- const fallback=()=>!corner&&c.fullMatchPolicy==="audited_half_prefix_v1"?resolveGoalLineRestart(c,xi,{...race,adaptiveGoalKick:true},end):null;
+ const fallback=()=>corner?adaptiveCorner():c.fullMatchPolicy==="audited_half_prefix_v1"?resolveGoalLineRestart(c,xi,{...race,adaptiveGoalKick:true},end):null;
  const opponents=assignments.filter(p=>p.side!==side);
  // Corner clearance uses distance from flag minus the 1 m arc radius.
  // Goal-kick opponents remain outside the nominal 16.5 m penalty area.
