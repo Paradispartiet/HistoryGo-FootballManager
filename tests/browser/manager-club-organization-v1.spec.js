@@ -84,6 +84,13 @@ test("Klubben er en romkatalog og den gamle dashboardveggen er demotert", async 
   await expect(page.locator("#managerClubOrganization h2")).toHaveText("Rosenborg");
   await expect(page.locator(".club-organization-group")).toHaveCount(2);
   await expect(page.locator(".club-organization-room")).toHaveCount(8);
+  await expect(page.locator(".club-organization-room .club-room-icon[aria-hidden='true']")).toHaveCount(8);
+  await expect(page.locator(".club-organization-rule")).toContainText("Neste kamp");
+  for (const room of await page.locator(".club-organization-room").all()) {
+    const styles = await room.evaluate(el => ({ radius: getComputedStyle(el).borderRadius, height: el.getBoundingClientRect().height }));
+    expect(styles.radius).toBe("0px");
+    expect(styles.height).toBeGreaterThanOrEqual(44);
+  }
   await expect(page.locator('[data-club-room="coaches"]')).toContainText("Trenerteam");
   await expect(page.locator('[data-club-room="medical"]')).toContainText("Medisinsk apparat");
   await expect(page.locator('[data-club-room="stadium"]')).toContainText("Lerkendal");

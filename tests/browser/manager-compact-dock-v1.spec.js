@@ -21,10 +21,11 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-manager-compact-dock", "mobile");
 });
 
-test("mobilen har én samlet dock, ikke et ekstra navigasjonsfelt over spillet", async ({ page }) => {
+test("mobilen har én integrert hovedmeny i klubbheaderen", async ({ page }) => {
   const nav = page.locator(".main-nav");
   const footer = page.locator("manager-next-action .site-footer");
-  await expect(footer.locator(".main-nav")).toHaveCount(1);
+  await expect(footer.locator(".main-nav")).toHaveCount(0);
+  await expect(page.locator("#clubIdentityHeader .main-nav")).toHaveCount(1);
   await expect(page.locator("body > .main-nav")).toHaveCount(0);
 
   const tabs = nav.locator('.nav-tab[data-nav-modes~="league"]:visible');
@@ -75,15 +76,16 @@ test("dock-faner og dagens neste handling fungerer etter flytting", async ({ pag
   await expect(page.locator('[data-tab-section="calendar"]')).toBeVisible();
 });
 
-test("navigasjonen returnerer til toppen på store skjermer og tilbake ved mobilbredde", async ({ page }) => {
+test("navigasjonen forblir i headeren ved alle skjermbredder", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await expect(page.locator("html")).toHaveAttribute("data-manager-compact-dock", "desktop");
-  await expect(page.locator("body > .main-nav")).toHaveCount(1);
+  await expect(page.locator("#clubIdentityHeader .main-nav")).toHaveCount(1);
   await expect(page.locator("manager-next-action .main-nav")).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("html")).toHaveAttribute("data-manager-compact-dock", "mobile");
-  await expect(page.locator("manager-next-action .main-nav")).toHaveCount(1);
+  await expect(page.locator("#clubIdentityHeader .main-nav")).toHaveCount(1);
+  await expect(page.locator("manager-next-action .main-nav")).toHaveCount(0);
   await page.locator('.main-nav [data-tab-target="tactics"]').click();
   await expect(page.locator('[data-tab-section="tactics"]')).toBeVisible();
 });
@@ -151,7 +153,7 @@ test("360–430px viser kompakt header og arbeidskort uten å krympe handlingene
       };
     });
 
-    expect(layout.headerHeight, `header ${width}px`).toBeLessThanOrEqual(72);
+    expect(layout.headerHeight, `header med hovedmeny ${width}px`).toBeLessThanOrEqual(126);
     expect(layout.buttonsSameRow, `header controls ${width}px`).toBe(true);
     expect(layout.buttonHeights.every((height) => height >= 44)).toBe(true);
     expect(layout.matchMinHeight).toBeLessThanOrEqual(1);

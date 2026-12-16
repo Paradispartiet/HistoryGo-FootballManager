@@ -5,6 +5,7 @@ import {
 
 const STYLE_ID = "managerLineupSlotInspectorV1Style";
 const INSPECTOR_ID = "managerLineupSlotInspector";
+const DOCK_QUERY = "(min-width: 1100px) and (orientation: landscape)";
 const ROLE_DATA_URL = new URL("../../data/football_roles.json", import.meta.url);
 
 let activePitchCard = null;
@@ -101,7 +102,7 @@ function ensureInspector() {
       closeInspector();
       return;
     }
-    if (event.key !== "Tab") return;
+    if (event.key !== "Tab" || inspector.dataset.presentation === "docked") return;
     const items = focusables(inspector);
     if (!items.length) return;
     const first = items[0];
@@ -132,17 +133,27 @@ function slotTitle(card) {
   return aria ? aria.split(/[·,]/)[0].trim() : "Spillerplass";
 }
 
+// The selected slot's current pitch chip is the authoritative rendered
+// assignment. The older team summary can still refer to a different player.
+function currentPitchCard() {
+  const slotId = activePitchCard?.dataset.slotId;
+  if (!slotId) return null;
+  return [...document.querySelectorAll("#lineupSlots .player-chip")]
+    .find(card => card.dataset.slotId === slotId) || null;
+}
+
 function selectedPlayer() {
-  return text(document.getElementById("teamSelectedPlayer")?.textContent, "Ingen spiller valgt");
+  const card = currentPitchCard();
+  return card?.dataset.playerId ? text(card.dataset.playerName, "Ingen spiller valgt") : "Ingen spiller valgt";
 }
 
 function selectedRole() {
-  return text(document.getElementById("teamSelectedRole")?.textContent, "Ingen rolle valgt");
+  const card = currentPitchCard();
+  return text(card?.dataset.roleName, "Ingen rolle valgt");
 }
 
-function selectedPlayerProfileLink() {
-  const selected = document.querySelector("#lineupPlayerChoices .lineup-player-select-action.is-selected, #lineupPlayerChoices [aria-pressed=\"true\"]");
-  return selected?.closest?.(".lineup-player-choice-row")?.querySelector?.(".lineup-player-profile-link") || null;
+function selectedPlayerId() {
+  return text(currentPitchCard()?.dataset.playerId);
 }
 
 function selectedRoleModel() {
@@ -176,27 +187,43 @@ function renderRoleLearning() {
 function syncInspector() {
   const inspector = document.getElementById(INSPECTOR_ID);
   if (!inspector || inspector.hidden || !activePitchCard) return;
-  inspector.dataset.slotId = text(activePitchCard.dataset.slotId);
-  inspector.querySelector("#managerLineupSlotTitle").textContent = slotTitle(activePitchCard);
+  const card = currentPitchCard();
+  if (!card) { closeInspector({ restoreFocus: false }); return; }
+  activePitchCard = card;
+  inspector.dataset.slotId = text(card.dataset.slotId);
+  inspector.querySelector("#managerLineupSlotTitle").textContent = slotTitle(card);
   inspector.querySelector("#managerLineupSlotPlayer").textContent = selectedPlayer();
   inspector.querySelector("#managerLineupSlotRole").textContent = selectedRole();
   const profile = inspector.querySelector('[data-slot-action="profile"]');
-  if (profile) profile.disabled = !selectedPlayerProfileLink();
+  if (profile) profile.disabled = !selectedPlayerId();
   const learn = inspector.querySelector('[data-slot-action="learn-role"]');
   if (learn) learn.disabled = !selectedRoleModel();
   if (!inspector.querySelector("#managerLineupRoleLearning")?.hidden) renderRoleLearning();
+}
+
+function setInspectorPresentation(inspector) {
+  const grid = document.querySelector(".fm-tactics-grid");
+  const dock = Boolean(grid && grid.dataset.layout === "edit" && window.matchMedia(DOCK_QUERY).matches);
+  const parent = dock ? grid : document.body;
+  if (inspector.parentElement !== parent) parent.append(inspector);
+  inspector.dataset.presentation = dock ? "docked" : "modal";
+  inspector.setAttribute("role", dock ? "region" : "dialog");
+  if (dock) inspector.removeAttribute("aria-modal");
+  else inspector.setAttribute("aria-modal", "true");
+  return dock;
 }
 
 async function openInspector(card) {
   if (!(card instanceof HTMLElement)) return;
   activePitchCard = card;
   const inspector = ensureInspector();
+  const docked = setInspectorPresentation(inspector);
   document.documentElement.classList.add("has-manager-lineup-slot-inspector");
   const legacyState = document.getElementById("teamLineupSelectedState");
   if (legacyState) legacyState.dataset.replacedBySlotInspector = "true";
   inspector.hidden = false;
   syncInspector();
-  queueMicrotask(() => inspector.querySelector(".lineup-slot-inspector-close")?.focus());
+  if (!docked) queueMicrotask(() => { if (!inspector.hidden) inspector.querySelector(".lineup-slot-inspector-close")?.focus(); });
   await loadRoles();
   syncInspector();
 }
@@ -209,7 +236,12 @@ function closeInspector({ restoreFocus = true } = {}) {
   document.documentElement.classList.remove("has-manager-lineup-slot-inspector");
   const card = activePitchCard;
   activePitchCard = null;
-  if (restoreFocus && card?.isConnected) card.focus?.();
+  if (inspector.parentElement !== document.body) document.body.append(inspector);
+  inspector.dataset.presentation = "modal";
+  inspector.setAttribute("role", "dialog");
+  inspector.setAttribute("aria-modal", "true");
+  const currentCard = card?.isConnected ? card : [...document.querySelectorAll("#lineupSlots .player-chip")].find(node => node.dataset.slotId === card?.dataset.slotId);
+  if (restoreFocus) currentCard?.focus?.();
 }
 
 function openPlayerChoices() {
@@ -241,10 +273,12 @@ function openRoleChoices() {
 }
 
 function openSelectedProfile() {
-  const link = selectedPlayerProfileLink();
-  if (!link) return;
+  const playerId = selectedPlayerId();
+  if (!playerId) return;
   closeInspector({ restoreFocus: false });
-  link.click();
+  window.dispatchEvent(new CustomEvent("hgfm:open-player-profile", {
+    detail: { playerId, allowLocked: false }
+  }));
 }
 
 function toggleRoleLearning() {
@@ -301,6 +335,17 @@ function install() {
   lineup?.addEventListener("keydown", handlePitchKeydown, true);
   window.addEventListener("hgfm:team-merits-changed", syncInspector);
   window.addEventListener("storage", syncInspector);
+  // Close the presentation when its layout context disappears. The canonical
+  // selected player stays intact across rotation, comparison and navigation.
+  window.matchMedia(DOCK_QUERY).addEventListener("change", () => closeInspector());
+  const section = document.querySelector('[data-tab-section="tactics"]');
+  const grid = section?.querySelector(".office-main");
+  const observer = new MutationObserver(() => {
+    if (!tacticsIsVisible() || grid?.dataset.layout === "phases") closeInspector({ restoreFocus: false });
+  });
+  if (section) observer.observe(section, { attributes: true, attributeFilter: ["hidden"] });
+  if (grid) observer.observe(grid, { attributes: true, attributeFilter: ["data-layout"] });
+  if (lineup) new MutationObserver(syncInspector).observe(lineup, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-player-id", "data-player-name", "data-role-name", "data-role-id"] });
 }
 
 if (typeof document !== "undefined") {

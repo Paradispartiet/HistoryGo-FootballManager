@@ -1,3 +1,4 @@
+import { returnToPlayAdvice } from "../src/football-player-condition.js";
 // Spillerform og slitasje v1 — simulering
 //
 // Kjører den rene motoren (`src/football-player-condition.js`) med injisert rng,
@@ -20,6 +21,16 @@ import {
   formLabelFor,
   freshnessFor,
   injuredPlayerIds,
+  injuryChanceFor,
+  injuryHistorySummary,
+  injuryHistoryRiskFactor,
+  workloadReaction,
+  trainingInjuryChanceFor,
+  applyTrainingInjuries,
+  liveLoadAdvice,
+  liveInjuryCandidate,
+  applyIndividualTrainingEffects,
+  applySummerBreak,
   isInjured,
   playersNeedingRest,
   rollInjuries,
@@ -417,6 +428,266 @@ console.log("\n11. Skalaene stemmer");
   ));
 }
 
+console.log("\n12. Overbelastning og gradvis retur v2");
+{
+  const extreme = {...createCondition("x"), load:100, consecutiveFullMatches:10};
+  const normal = {...extreme, load:95, consecutiveFullMatches:6};
+  const recovered = {...extreme, returnWeeks:2};
+  const roll = (c, draw, minutes=90) => conditionFor(rollInjuries([c], {played:fullMatch(["x"],minutes), rng:()=>draw}),"x");
+  check("ordinær maksimal risiko beholdes", injuryChanceFor(extreme) === 0.025);
+  check("sjeldent alvorlig utfall ved ekstrem langvarig belastning", roll(extreme,0).injury?.weeksOut === 6);
+  check("ordinært utfall ved samme belastning", roll(extreme,0.02).injury?.weeksOut === 3);
+  check("mindre ekstrem belastning gir ikke seks uker", roll(normal,0).injury?.weeksOut === 3);
+  check("tilbakefall øker risikoen", injuryChanceFor(recovered) === 0.05);
+  check("gradvis retur gir mindre risiko", injuryChanceFor(recovered,20) < injuryChanceFor(recovered,90));
+  check("ingen skade uten spilletid", !isInjured(roll(recovered,0,0)));
+  check("tilbakefall gir faktisk fravær", roll(recovered,0.03).injury?.kind === "relapse" && roll(recovered,0.03).injury?.weeksOut === 4);
+  check("lav belastning ved retur gir ingen ekstra risiko", injuryChanceFor({...recovered,load:50}) === 0);
+  const hurt = {...normal, injury:{weeksOut:1,reason:"belastning"}};
+  const cleared = conditionFor(applyWeeklyRecovery([hurt]),"x");
+  check("friskmelding starter to ukers returperiode", !isInjured(cleared) && cleared.returnWeeks === 2);
+  const rehab = conditionFor(applyIndividualTrainingEffects([hurt],{rehabWeeks:{x:1}}),"x");
+  check("opptrening starter samme returperiode", rehab.returnWeeks === 2);
+  const one = conditionFor(applyWeeklyRecovery([cleared]),"x");
+  const zero = conditionFor(applyWeeklyRecovery([one]),"x");
+  check("returperioden avtar per uke", one.returnWeeks === 1 && zero.returnWeeks === 0);
+  check("sommerpause nullstiller returperioden", applySummerBreak([recovered])[0].returnWeeks === 0);
+  check("manager får råd også ved moderat returbelastning", playersNeedingRest([{...recovered,load:40}]).length === 1);
+  check("eldre lagring uten returfelt beholder grunnrisiko", injuryChanceFor({...normal,returnWeeks:undefined}) === injuryChanceFor(normal));
+}
+console.log("\n13. Treningsskader før kamp");
+{
+  const tired = {...createCondition("a"), load:100};
+  const fresh = {...createCondition("b"), load:30};
+  const rested = {...tired, playerId:"c"};
+  const outside = {...tired, playerId:"d"};
+  const already = {...tired, playerId:"e", injury:{weeksOut:4, reason:"Tidligere skade"}};
+  const input = [tired,fresh,rested,outside,already];
+  const params = {week:5, playerIds:["a","b","c","e"], restedIds:["c"], intensity:1.6, rng:()=>0};
+  const after = applyTrainingInjuries(input,params);
+  check("hard trening kan skade en overbelastet spiller", conditionFor(after,"a").injury?.kind === "training-overload");
+  check("skadefravær før kampen", injuredPlayerIds(after).has("a"));
+  check("uthvilt spiller skades ikke av treningsbelastning", !isInjured(conditionFor(after,"b")));
+  check("individuell hvile beskytter mot denne treningsskaden", !isInjured(conditionFor(after,"c")));
+  check("spillere utenfor aktiv tropp rammes ikke", !isInjured(conditionFor(after,"d")));
+  check("eksisterende skade forlenges ikke automatisk", conditionFor(after,"e").injury.weeksOut === 4);
+  check("ingen skade ved normal eller lett treningsuke", trainingInjuryChanceFor(tired,1.15) === 0);
+  check("hardere trening gir høyere risiko", trainingInjuryChanceFor(tired,1.6) > trainingInjuryChanceFor(tired,1.3));
+  check("treningsrisiko er begrenset", trainingInjuryChanceFor(tired,1.6) <= 0.012);
+  check("nylig skadet spiller har lavere belastningsgrense", trainingInjuryChanceFor({...tired,load:65,returnWeeks:2},1.6) > trainingInjuryChanceFor({...tired,load:65},1.6));
+  const noHit = applyTrainingInjuries([tired], {...params,rng:()=>0.99});
+  const repeated = applyTrainingInjuries(noHit,params);
+  check("ingen ny trekking ved gjentatt uke", !isInjured(conditionFor(repeated,"a")));
+  check("ny uke kan gi ny treningsskade", isInjured(conditionFor(applyTrainingInjuries(repeated,{...params,week:6}),"a")));
+  check("trening legger ikke på belastning dobbelt", conditionFor(after,"a").load === tired.load);
+  check("inndata er uendret", !tired.injury && tired.lastTrainingInjuryWeek === undefined);
+  check("sommerferie nullstiller ukemarkør", applySummerBreak(after)[0].lastTrainingInjuryWeek === null);
+  const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  check("treningsskader koblet til fullført trening før kampforberedelse", /previous\.phase === "training" && next\.phase === "match_prep"\) \{\s*applyCompletedTrainingInjuries\(previous\.week\)/.test(app));
+}
+console.log("\n14. Medisinske belastningsvarsler under kamp");
+{
+  const a = {...createCondition("a","A"), load:65, consecutiveFullMatches:5};
+  const b = {...createCondition("b","B"), load:65};
+  const c = {...createCondition("c","C"), load:5};
+  const d = {...createCondition("d","D"), load:60, returnWeeks:2};
+  const lineup = [{playerId:"a",onFrom:0},{playerId:"b",onFrom:55},{playerId:"c",onFrom:0},{playerId:"d",onFrom:0}];
+  const conditions = [a,b,c,d];
+  const before = JSON.stringify(conditions);
+  const advice = liveLoadAdvice(conditions,{lineup,minute:60,intensity:1.2});
+  const row = id => advice.find(e=>e.playerId===id);
+  check("startspilleren har faktisk 60 minutters belastning", row("a")?.minutes === 60 && row("a").loadNow === 82.6);
+  check("innbytteren har bare fem minutters belastning", row("b")?.minutes === 5 && row("b").loadNow < row("a").loadNow);
+  check("frisk spiller får ikke unødvendig advarsel", !row("c"));
+  check("retur fra skade blir synlig", row("d")?.recentlyInjured === true);
+  check("å fortsette gir større risiko enn å gå av", row("a").riskIfStays > row("a").riskIfOff);
+  check("ingen belastning registreres av å vise råd", JSON.stringify(conditions) === before);
+  check("ingen advarsler før avspark eller ved fulltid", liveLoadAdvice(conditions,{lineup,minute:0}).length === 0 && liveLoadAdvice(conditions,{lineup,minute:90}).length === 0);
+  check("spiller som allerede har gått av får ikke nytt råd", !liveLoadAdvice(conditions,{lineup:lineup.slice(1),minute:60}).some(e=>e.playerId==="a"));
+  check("kampintensiteten påvirker anslaget", liveLoadAdvice([a],{lineup:[lineup[0]],minute:60,intensity:1.3})[0].loadAtFullTime > liveLoadAdvice([a],{lineup:[lineup[0]],minute:60,intensity:0.8})[0].loadAtFullTime);
+  check("eksisterende skade gir ikke ny advarsel", liveLoadAdvice([{...a,injury:{weeksOut:2}}],{lineup:[lineup[0]],minute:60}).length === 0);
+}
+console.log("\n15. Live injury risk budget and season handoff");
+{
+  const tired={...createCondition("x","X"),load:100,consecutiveFullMatches:10};
+  const candidate=liveInjuryCandidate(tired,{playerId:"x",minutes:70,rng:()=>0});
+  check("live injury uses half the existing risk",candidate?.chance===0.0125);
+  check("confirmed injury has a duration",candidate?.injury?.weeksOut===3);
+  check("ordinary no-hit retains exposure",liveInjuryCandidate(tired,{playerId:"x",minutes:70,rng:()=>0.9})?.injury===null);
+  check("rested player has no live injury opportunity",liveInjuryCandidate(createCondition("x"),{playerId:"x",minutes:70,rng:()=>0})===null);
+  const hit=applyMatchToConditions([tired],{played:fullMatch(["x"],70),injuryWithdrawals:[{playerId:"x",injury:candidate.injury}],rng:()=>0});
+  check("confirmed injury carries into season unchanged",conditionFor(hit,"x").injury?.weeksOut===3);
+  check("actual playing minutes recorded once",conditionFor(hit,"x").minutesPlayed===70);
+  check("withdrawal makes player unavailable next match",injuredPlayerIds(hit).has("x"));
+  const roll=(rng,liveExposure)=>conditionFor(rollInjuries([tired],{played:fullMatch(["x"]),rng:()=>rng,liveExposure}),"x");
+  check("post-match risk is reduced conditional on no live hit",!isInjured(roll(0.02,[{playerId:"x",chance:0.0125}])));
+  check("remaining post-match risk is not zero",isInjured(roll(0.01,[{playerId:"x",chance:0.0125}])));
+  check("old sessions retain original injury chance",isInjured(roll(0.02,[])));
+  check("live exposure for another player does not change chance",isInjured(roll(0.02,[{playerId:"other",chance:0.0125}])));
+  check("confirmed injury cannot be overwritten by another roll",conditionFor(hit,"x").injury?.reason===candidate.injury.reason);
+  const missing=applyMatchToConditions([tired],{played:[],injuryWithdrawals:[{playerId:"x",injury:candidate.injury}],rng:()=>0});
+  check("nonparticipant cannot receive confirmed match injury",!isInjured(conditionFor(missing,"x")));
+}
+console.log("\n16. Individual simulated injury history");
+{
+  const original={...createCondition("hist"),load:100,consecutiveFullMatches:8};
+  const first=conditionFor(rollInjuries([original],{played:fullMatch(["hist"]),rng:()=>0.02}),"hist");
+  const h=injuryHistorySummary(first);
+  check("post-match injury is recorded once",h.total===1&&h.recent[0].source==="post-match");
+  check("original injury duration is preserved",h.recent[0].weeksOut===first.injury.weeksOut);
+  check("injury history does not mutate original player",original.injuryHistory.length===0);
+  check("already injured player cannot receive duplicate history",injuryHistorySummary(rollInjuries([first],{played:fullMatch(["hist"]),rng:()=>0})[0]).total===1);
+  const healed=conditionFor(applyIndividualTrainingEffects([first],{rehabWeeks:{hist:6}}),"hist");
+  check("rehab preserves initial injury history",!healed.injury&&injuryHistorySummary(healed).recent[0].weeksOut===h.recent[0].weeksOut);
+  const returning={...healed,load:90,returnWeeks:2};
+  const relapse=conditionFor(rollInjuries([returning],{played:fullMatch(["hist"]),rng:()=>0}),"hist");
+  check("relapse increases both history counters",injuryHistorySummary(relapse).total===2&&injuryHistorySummary(relapse).relapses===1);
+  check("summer break preserves history",injuryHistorySummary(applySummerBreak([relapse])[0]).total===2);
+  check("weekly recovery preserves history",injuryHistorySummary(applyWeeklyRecovery([relapse])[0]).total===2);
+  const training=applyTrainingInjuries([original],{week:4,playerIds:["hist"],intensity:1.6,rng:()=>0})[0];
+  check("training injury records source and week",injuryHistorySummary(training).recent[0].source==="training"&&injuryHistorySummary(training).recent[0].week===4);
+  check("repeated training week does not duplicate injury",injuryHistorySummary(applyTrainingInjuries([training],{week:4,playerIds:["hist"],intensity:1.6,rng:()=>0})[0]).total===1);
+  const live=applyMatchToConditions([original],{played:fullMatch(["hist"],70),injuryWithdrawals:[{playerId:"hist",minute:70,injury:{weeksOut:2,kind:"overload",reason:"Belastningsskade"}}],rng:()=>0})[0];
+  check("live injury records actual minute exactly once",injuryHistorySummary(live).total===1&&injuryHistorySummary(live).recent[0].source==="live-match"&&injuryHistorySummary(live).recent[0].minute===70);
+  const repeat={...original,load:78,injuryCount:4,relapseCount:2};
+  check("recorded injuries modify existing overload risk",injuryChanceFor(repeat)>injuryChanceFor({...repeat,injuryCount:0,relapseCount:0}));
+  check("history never creates injury risk at rest",injuryChanceFor({...repeat,load:30})===0);
+  check("normal match risk cap preserved",injuryChanceFor({...repeat,load:100})<=0.025);
+  check("return risk cap preserved",injuryChanceFor({...repeat,load:100,returnWeeks:2})<=0.05);
+  check("training risk cap preserved",trainingInjuryChanceFor({...repeat,load:100},1.6)<=0.012);
+  check("history multiplier is bounded",injuryHistoryRiskFactor({...repeat,injuryCount:100})===1.25);
+  check("older save does not invent history",injuryHistorySummary({playerId:"old",injury:{weeksOut:2}}).total===0);
+  const many={...original,injuryCount:30,injuryHistory:Array.from({length:24},()=>({...h.recent[0]}))};
+  const newest=rollInjuries([many],{played:fullMatch(["hist"]),rng:()=>0.02})[0];
+  check("ledger bounded while cumulative count survives",injuryHistorySummary(newest).total===31&&injuryHistorySummary(newest).recent.length===24);
+  check("history survives JSON serialization",JSON.stringify(injuryHistorySummary(JSON.parse(JSON.stringify(relapse))))===JSON.stringify(injuryHistorySummary(relapse)));
+}
+console.log("\n17. Workload trust and player reactions");
+{
+  const tired={...createCondition("a"),load:85};
+  const healthy={...createCondition("b"),load:10};
+  const before=JSON.stringify([tired,healthy]);
+  const play=(c,minutes)=>applyMatchToConditions(c,{played:fullMatch(["a"],minutes),activePlayerIds:["a","b"],rng:()=>0.99});
+  const first=play([tired,healthy],90);
+  check("ignoring a known high load reduces trust",workloadReaction(first[0]).trust===69);
+  check("overload decisions are recorded",workloadReaction(first[0]).overloadDecisions===1);
+  check("rested team mate is not arbitrarily rewarded",workloadReaction(first[1]).trust===75);
+  check("reaction does not mutate prior conditions",JSON.stringify([tired,healthy])===before);
+  let repeated=first;
+  for(let i=0;i<3;i++)repeated=play(repeated,90);
+  check("repeated overload triggers request for rest",workloadReaction(repeated[0]).requestsRest);
+  const rotated=play(repeated,20);
+  check("short appearance restores some trust",workloadReaction(rotated[0]).trust===workloadReaction(repeated[0]).trust+4);
+  const absent=applyMatchToConditions(repeated,{played:fullMatch(["b"]),activePlayerIds:["a","b"],rng:()=>0.99});
+  check("rest through rotation restores some trust",workloadReaction(absent[0]).trust===workloadReaction(repeated[0]).trust+4);
+  const unknown=applyMatchToConditions(repeated,{played:fullMatch(["b"]),activePlayerIds:["b"],rng:()=>0.99});
+  check("inactive players do not receive rotation credit",workloadReaction(unknown[0]).trust===workloadReaction(repeated[0]).trust);
+  check("returning player resents premature full match",workloadReaction(play([{...tired,returnWeeks:2}],90)[0]).trust===66);
+  check("normal use of fresh player leaves trust neutral",workloadReaction(play([{...tired,load:10}],90)[0]).trust===75);
+  const hard=applyTrainingInjuries([tired],{week:8,playerIds:["a"],intensity:1.6,rng:()=>0.99})[0];
+  check("hard training despite high load lowers trust",workloadReaction(hard).trust===70);
+  check("repeated training call cannot duplicate reaction",workloadReaction(applyTrainingInjuries([hard],{week:8,playerIds:["a"],intensity:1.6,rng:()=>0.99})[0]).trust===70);
+  check("individual rest restores trust",workloadReaction(applyTrainingInjuries([tired],{week:8,playerIds:["a"],restedIds:["a"],intensity:1.6,rng:()=>0.99})[0]).trust===79);
+  check("light training helps an overloaded player",workloadReaction(applyTrainingInjuries([tired],{week:8,playerIds:["a"],intensity:0.8,rng:()=>0.99})[0]).trust===78);
+  check("injured player is not treated as choosing to train",workloadReaction(applyTrainingInjuries([{...tired,injury:{weeksOut:3}}],{week:8,playerIds:["a"],intensity:1.6,rng:()=>0.99})[0]).trust===75);
+  check("trust does not change injury probability directly",injuryChanceFor({...tired,workloadTrust:10})===injuryChanceFor({...tired,workloadTrust:100}));
+  check("trust bounded to zero",workloadReaction(play([{...tired,workloadTrust:2}],90)[0]).trust===0);
+  check("trust bounded to 100",workloadReaction(play([{...tired,workloadTrust:99}],20)[0]).trust===100);
+  check("old saves start at neutral trust",workloadReaction({playerId:"old"}).trust===75);
+  check("summer break preserves workload relationship",workloadReaction(applySummerBreak(repeated)[0]).trust===workloadReaction(repeated[0]).trust);
+}
+console.log("\n18. Full season workload policy calibration");
+{
+  // A paired deterministic experiment: same roster, weeks and phase/slot
+  // random streams for each policy. No injured players selected for matches.
+  // This is a condition-engine season experiment, not a full browser league.
+  const seeds=300,weeks=30,ids=Array.from({length:18},(_,i)=>"cal-"+i);
+  const policies=[
+    {name:"rotation",intensity:1,training:0.85,rotate:true,rest:true},
+    {name:"ordinary",intensity:1,training:1,rotate:false,rest:false},
+    {name:"overload",intensity:1.24,training:1.6,rotate:false,rest:false}
+  ];
+  const run=(policy,seed)=>{
+    let squad=ids.map(id=>createCondition(id));
+    let unavailable=0,loadSum=0,shortLineups=0,playedInjured=0,minutes=0;
+    for(let week=1;week<=weeks;week++){
+      const rngFor=phase=>makeRng((Math.imul(seed,7919)+Math.imul(week,104729)+Math.imul(phase,65537))>>>0);
+      const restedIds=policy.rest?squad.filter(p=>p.load>=55||p.returnWeeks>0).map(p=>p.playerId):[];
+      squad=applyTrainingInjuries(squad,{week,playerIds:ids,restedIds,intensity:policy.training,rng:rngFor(1)});
+      const eligible=squad.filter(p=>!isInjured(p));
+      if(policy.rotate)eligible.sort((a,b)=>a.load-b.load||a.minutesPlayed-b.minutesPlayed||a.playerId.localeCompare(b.playerId));
+      const selected=eligible.slice(0,11);
+      if(selected.length<11)shortLineups++;
+      const bench=eligible.slice(11).filter(p=>!p.returnWeeks).slice(0,3);
+      const played=selected.map(p=>({playerId:p.playerId,minutes:90}));
+      if(policy.rotate){
+        for(let i=0;i<selected.length&&bench.length;i++){
+          if(selected[i].returnWeeks<=0)continue;
+          const replacement=bench.shift();
+          played[i].minutes=30;
+          played.push({playerId:replacement.playerId,minutes:60});
+        }
+      }
+      playedInjured+=played.filter(p=>isInjured(conditionFor(squad,p.playerId))).length;
+      minutes+=played.reduce((n,p)=>n+p.minutes,0);
+      squad=applyMatchToConditions(squad,{played,activePlayerIds:ids,intensity:policy.intensity,rng:rngFor(2)});
+      unavailable+=squad.filter(isInjured).length;
+      loadSum+=squad.reduce((n,p)=>n+p.load,0)/ids.length;
+      squad=applyWeeklyRecovery(squad,{trainingIntensity:policy.training});
+      if(restedIds.length)squad=applyIndividualTrainingEffects(squad,{loadDeltas:Object.fromEntries(restedIds.map(id=>[id,-8]))});
+    }
+    return {injuries:squad.reduce((n,p)=>n+injuryHistorySummary(p).total,0),
+      relapses:squad.reduce((n,p)=>n+injuryHistorySummary(p).relapses,0),
+      unavailable,load:loadSum/weeks,shortLineups,playedInjured,minutes,
+      trust:squad.reduce((n,p)=>n+workloadReaction(p).trust,0)/ids.length,
+      warnings:squad.reduce((n,p)=>n+workloadReaction(p).overloadDecisions,0)};
+  };
+  const results=Object.fromEntries(policies.map(policy=>{
+    const rows=Array.from({length:seeds},(_,i)=>run(policy,i+1));
+    return [policy.name,Object.fromEntries(Object.keys(rows[0]).map(k=>[k,rows.reduce((n,r)=>n+r[k],0)/seeds]))];
+  }));
+  console.log("SEASON_CALIBRATION_JSON "+JSON.stringify({seeds,weeks,players:ids.length,results}));
+  const a=results.rotation,b=results.ordinary,c=results.overload;
+  check("900 simulated seasons use no injured player",Object.values(results).every(r=>r.playedInjured===0));
+  check("rotation keeps a full available lineup",a.shortLineups===0);
+  check("rotation preserves full team playing minutes",a.minutes===weeks*11*90);
+  check("rotation lowers average carried load",a.load<b.load&&b.load<c.load);
+  check("hard policy creates more injuries than ordinary",c.injuries>b.injuries);
+  check("hard policy creates substantially more injuries than rotation",c.injuries>a.injuries+2);
+  check("overload creates more unavailable player-weeks",c.unavailable>b.unavailable&&c.unavailable>a.unavailable);
+  check("overload creates more relapse than rotation",c.relapses>a.relapses);
+  check("ordinary squad retains playable injury rates",b.injuries<12);
+  check("overload is not an automatic injury epidemic",c.injuries<30);
+  check("rotation preserves higher workload trust",a.trust>c.trust);
+  check("overload produces more ignored workload decisions",c.warnings>b.warnings&&c.warnings>a.warnings);
+  check("paired experiment is reproducible",JSON.stringify(run(policies[2],17))===JSON.stringify(run(policies[2],17)));
+  check("trust stays in bounds",Object.values(results).every(r=>r.trust>=0&&r.trust<=100));
+}
+console.log("\n19. Gradual return to play");
+{
+  const p={...createCondition("returning"),load:30,returnWeeks:2};
+  const early=returnToPlayAdvice(p),later=returnToPlayAdvice({...p,returnWeeks:1});
+  check("3.6 early return recommends maximum 30 minutes",early.stage==="limited_return"&&early.recommendedMinutes===30);
+  check("3.6 second stage increases recommended time",later.stage==="progressive_return"&&later.recommendedMinutes===60);
+  check("3.6 active injury is not cleared for play",returnToPlayAdvice({...p,injury:{weeksOut:1}}).recommendedMinutes===0);
+  check("3.6 ordinary player not artificially restricted",returnToPlayAdvice({...p,returnWeeks:0}).recommendedMinutes===90);
+  check("3.6 high load tightens recommendation",returnToPlayAdvice({...p,load:70}).recommendedMinutes===20);
+  check("3.6 intensity tightens same load budget",returnToPlayAdvice({...p,load:70},{intensity:1.6}).recommendedMinutes===10);
+  check("3.6 no negative minute budget",returnToPlayAdvice({...p,load:90}).recommendedMinutes===0);
+  const safe=applyMatchToConditions([p],{played:fullMatch(["returning"],25),rng:()=>1})[0];
+  const excess=applyMatchToConditions([p],{played:fullMatch(["returning"],45),rng:()=>1})[0];
+  check("3.6 actual exposure is recorded, not projected",safe.lastReturnExposure?.actualMinutes===25&&safe.lastReturnExposure.recommendedMinutes===30&&!safe.lastReturnExposure.exceeded);
+  check("3.6 exceeding recommendation affects workload trust",excess.lastReturnExposure?.exceeded&&workloadReaction(excess).trust===66);
+  check("3.6 respecting recommendation supports trust",workloadReaction(safe).trust===79);
+  const live=liveLoadAdvice([p],{lineup:[{playerId:p.playerId,onFrom:0}],minute:30});
+  check("3.6 manager receives warning at recommended minutes",live[0]?.returnAdvice.remainingMinutes===0&&live[0].recommendation.includes("innbytte"));
+  check("3.6 read-only advice leaves medical state untouched",!p.lastReturnExposure&&p.returnWeeks===2);
+  const healed=applyWeeklyRecovery([{...p,injury:{weeksOut:1},returnWeeks:0}])[0];
+  check("3.6 recovery begins limited return stage",returnToPlayAdvice(healed).stage==="limited_return");
+  check("3.6 weekly progression reaches ordinary stage",returnToPlayAdvice(applyWeeklyRecovery(applyWeeklyRecovery([healed]))[0]).stage==="normal");
+  check("3.6 exposure survives save roundtrip",JSON.parse(JSON.stringify(excess)).lastReturnExposure.exceeded===true);
+  check("3.6 new season clears obsolete exposure",applySummerBreak([excess])[0].lastReturnExposure===null);
+}
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
   console.error(`\n✗ Spillerform og slitasje feilet: ${failed} sjekk(er).`);

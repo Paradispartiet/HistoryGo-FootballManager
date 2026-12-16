@@ -57,7 +57,7 @@ const medical = find("medical");
 const training = find("training-follow-up");
 const opponent = find("opponent-plan");
 const press = find("press-brief");
-const post = find("post-match");
+const post = createClubCommunicationTimeline({ ...context, lastMatch: { ...context.lastMatch, playedInClubWeek: 8 } }).messages.find((message) => message.id.endsWith("post-match"));
 const signal = getClubCommunicationMessage(timeline, "captain-week-eight");
 
 check("riktig versjon", timeline.version === CLUB_COMMUNICATION_VERSION, timeline.version);

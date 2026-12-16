@@ -1,3 +1,5 @@
+import { getTrainingLearningFactor, buildTrainingLearningFactors } from "../src/football-training-motivation.js";
+import { weeklyWeaknessGrowth } from "../src/football-player-weaknesses.js";
 // Read-only simulering av Individuell trening v1.
 //
 // Det viktigste steget her er ikke mekanikken, men steg 6: at ingen av sporene
@@ -269,7 +271,12 @@ const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 check("katalogen lastes fra datafil", /individualTraining: "data\/football_individual_training\.json"/.test(app));
 check("ingen spor er hardkodet i app.js", !/role_drills|"sharpness"/.test(app));
-check("uka anvendes fra restitusjonssteget", /applyWeeklyRecovery\([\s\S]{0,220}applyIndividualTrainingWeek\(\)/.test(app));
+{
+  const recovery = app.slice(app.indexOf("function applyWeeklyPlayerRecovery()"), app.indexOf("function getSquadFatiguePenalty"));
+  const recoveryAt = recovery.indexOf("applyWeeklyRecovery(");
+  const trainingAt = recovery.indexOf("applyIndividualTrainingWeek(Number(state.clubWeekState?.week))");
+  check("uka anvendes fra restitusjonssteget", recoveryAt >= 0 && trainingAt > recoveryAt);
+}
 
 // REKKEFØLGE-VAKT. Tildelingene er nøklet på Club Week-uka, og
 // `getIndividualAssignments()` returnerer tom liste hvis uka ikke stemmer.
@@ -302,6 +309,45 @@ check("den gamle popupen er fjernet", !/id="modalIndividualTraining"/.test(html)
 check("tildelinger er modus-isolert", /"individualTraining"/.test(fs.readFileSync(new URL("../src/football-mode-sessions.js", import.meta.url), "utf8")));
 
 // ---------------------------------------------------------------------------
+// FM 7.6: motivation changes learning only, never medical outcomes or workload.
+stage("9. Motivasjon og individuell læring");
+const motState=(motivation,observations=3)=>({source:"simulation",motivation,observations});
+check("neutral læring uten grunnlag",getTrainingLearningFactor(null,{load:20})===1);
+check("tre observasjoner kreves",getTrainingLearningFactor(motState(100,2),{load:20})===1);
+check("høy motivasjon gir maksimalt 15 prosent faktor",getTrainingLearningFactor(motState(100),{load:20})===1.15);
+check("lav motivasjon gir maksimalt 15 prosent reduksjon",getTrainingLearningFactor(motState(0),{load:20})===0.85);
+check("belastet spiller får ingen motivasjonsbonus",getTrainingLearningFactor(motState(100),{load:65})===1);
+check("skade gir ingen læringsbonus",getTrainingLearningFactor(motState(100),{load:20,injury:{weeksOut:2}})===1);
+check("manglende belastningsgrunnlag gir nøytral faktor",getTrainingLearningFactor(motState(100),{})===1);
+const learningArgs={catalogue,assignments,playersById,conditionsById,staffCategories:["fitness_coach","tactical_coach","physio"],playsRoleThisWeek:{learner:"deep_playmaker"}};
+const learningNeutral=resolveIndividualTrainingWeek(learningArgs);
+const learningHigh=resolveIndividualTrainingWeek({...learningArgs,learningFactorsByPlayerId:{learner:1.15,tired:1.15,flat:1.15,broken:1.15}});
+const learningLow=resolveIndividualTrainingWeek({...learningArgs,learningFactorsByPlayerId:{learner:0.85,tired:0.85,flat:0.85,broken:0.85}});
+check("motivasjon kan styrke rolleutbyttet",learningHigh.familiarityGains[0].growth>learningNeutral.familiarityGains[0].growth);
+check("lav motivasjon kan dempe rolleutbyttet",learningLow.familiarityGains[0].growth<learningNeutral.familiarityGains[0].growth);
+check("rollebonus er begrenset",learningHigh.familiarityGains[0].growth<=9);
+for(const key of ["loadDeltas","formDeltas","rehabWeeks"])check("motivasjon endrer ikke "+key,JSON.stringify(learningHigh[key])===JSON.stringify(learningNeutral[key])&&JSON.stringify(learningLow[key])===JSON.stringify(learningNeutral[key]));
+check("ingen faktor endrer gamle resultater",JSON.stringify(resolveIndividualTrainingWeek({...learningArgs,learningFactorsByPlayerId:{learner:1}}))===JSON.stringify(learningNeutral));
+const tiredLearning={...learningArgs,conditionsById:{...conditionsById,learner:{...conditionsById.learner,load:75}}};
+check("motoren avviser bonus ved høy belastning selv med direkte faktor",resolveIndividualTrainingWeek({...tiredLearning,learningFactorsByPlayerId:{learner:99}}).familiarityGains[0].growth===resolveIndividualTrainingWeek(tiredLearning).familiarityGains[0].growth);
+const injuredLearning=resolveIndividualTrainingWeek({...learningArgs,conditionsById:{...conditionsById,learner:{...conditionsById.learner,injury:{weeksOut:2}}},learningFactorsByPlayerId:{learner:1.15}});
+check("motivasjon omgår ikke skadebegrensning",!injuredLearning.familiarityGains.some(p=>p.playerId==="learner"));
+const weaknessArgs={catalogue,assignments:[{playerId:"learner",trackId:"weakness_work",attributeId:"test"}],playersById,conditionsById,weaknessesByPlayerId:{learner:[{attributeId:"test",label:"Test"}]},staffCategories:["coach"]};
+const weaknessBase=resolveIndividualTrainingWeek(weaknessArgs);
+const weaknessMotivated=resolveIndividualTrainingWeek({...weaknessArgs,learningFactorsByPlayerId:{learner:1.15}});
+check("svakhetstrening beholder separat stabsfaktor",weaknessMotivated.weaknessTargets[0]?.staffFactor===weaknessBase.weaknessTargets[0]?.staffFactor&&weaknessMotivated.weaknessTargets[0]?.learningFactor===1.15);
+const testWeaknessCatalogue={attributes:[{id:"test",difficulty:"medium"}],difficulty:{medium:{growthPerWeek:10}}};
+check("svakhetsmotoren anvender separat læringsfaktor",weeklyWeaknessGrowth(testWeaknessCatalogue,"test",1,1.15)>weeklyWeaknessGrowth(testWeaknessCatalogue,"test",1));
+const pastLearningRows=Array.from({length:3},(_,i)=>({playerId:"learner",matchId:"learn-"+i,date:{season:1,week:i+1,day:7},minutes:0}));
+const learningInbox={motivationHistory:pastLearningRows,threads:[],playerPromises:[]};
+const learningAssignments=[{playerId:"learner"}];
+const factors=buildTrainingLearningFactors(learningInbox,learningAssignments,conditionsById,1,4);
+check("tidligere dokumenterte kamper gir gyldig læringsfaktor",Number.isFinite(factors.learner)&&factors.learner>=0.85&&factors.learner<=1.15);
+check("fremtidig kamp påvirker ikke ukens læringsfaktor",JSON.stringify(buildTrainingLearningFactors({...learningInbox,motivationHistory:[...pastLearningRows,{...pastLearningRows[0],matchId:"future",date:{season:1,week:4,day:7},minutes:90}]},learningAssignments,conditionsById,1,4))===JSON.stringify(factors));
+check("annen sesong gir nøytral læring",buildTrainingLearningFactors(learningInbox,learningAssignments,conditionsById,2,4).learner===1);
+check("ukjent dato gir ingen læringsfaktorer",Object.keys(buildTrainingLearningFactors(learningInbox,learningAssignments,conditionsById,1,null)).length===0);
+check("appen bruker samme ukesoppgjør og eksisterende svakhetsmotor",app.includes("buildTrainingLearningFactors(getInboxState(), assignments, conditionsById")&&app.includes("target.staffFactor, target.learningFactor"));
+
 const total = failures;
 console.log(`\n${total === 0 ? "✓" : "✗"} Individuell trening: ${total === 0 ? "alle sjekker bestått" : `${total} feil`}.`);
 process.exit(total === 0 ? 0 : 1);

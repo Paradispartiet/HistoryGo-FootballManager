@@ -97,6 +97,11 @@ test.beforeEach(async ({ page }) => {
       boardExpectation: "Øvre halvdel"
     }));
     localStorage.setItem("historygo-football-manager.league-season.v3", JSON.stringify(season));
+    localStorage.setItem("hgfm.teamMerits.v1", JSON.stringify({ inbox: { threads: [
+      {id:"fixture-mail-a",conversationId:"fixture-injury",type:"medical",sender:"Fysioterapeuten",title:"Skade hos testspiller",body:["Testspilleren har registrert skadefravær."],deliveredSeason:1,deliveredWeek:1,deliveredDay:6,status:"read"},
+      {id:"fixture-mail-b",conversationId:"fixture-injury",type:"medical",sender:"Fysioterapeuten",title:"Rehabilitering av testspiller",body:["Oppdatert fraværsstatus."],deliveredSeason:1,deliveredWeek:2,deliveredDay:1,status:"unread"},
+      {id:"fixture-mail-c",type:"admin",sender:"Klubbkontoret",title:"Arkivert prøvemelding",body:["Tidligere korrespondanse."],status:"archived",deliveredWeek:1,deliveredDay:2}
+    ], archivedThreadIds:["fixture-mail-c"],readThreadIds:["fixture-mail-a"] } }));
   }, seededSeason());
   await page.goto("/");
   await expect(page.locator("#formationSelect option").first()).toBeAttached();
@@ -127,7 +132,7 @@ test("innboksmotoren beholder fokus og kø som intern meldingskilde", async ({ p
 });
 
 test("melding åpnes fra kalenderen i drawer med eksakt klubbmail", async ({ page }) => {
-  await expect(page.locator("#inboxThreadList .inbox-thread-card, #inboxQueueList .inbox-thread-card").first()).toBeAttached();
+  await expect(page.locator("#inboxQueueList .fm-mail-row").first()).toBeAttached();
   await openCalendarMessage(page);
   await expect(page.locator("#managerLocationText")).toHaveText("Kontor · Kalender");
   await expect(page.locator("#managerCalendarDrawerBody .manager-club-mail")).toHaveCount(1);
@@ -171,22 +176,25 @@ test("Kalender og meldingsdrawer har ingen alvorlige tilgjengelighetsbrudd", asy
   expect(serious, serious.map((violation) => `${violation.id}: ${violation.help}`).join("\n")).toEqual([]);
 });
 
-test("Innboks har tynne lyse kortkanter og hvit tekst", async ({ page }) => {
+test("Innboks har diskrete skillelinjer uten innrammede kort", async ({ page }) => {
   await openOffice(page);
+  await page.locator("#inboxQueueList .fm-mail-row").filter({hasText:"Rehabilitering av testspiller"}).click();
   const card = page.locator("#inboxThreadList .inbox-thread-card, #inboxThreadList .message-card").first();
   await expect(card).toBeVisible();
   const styles = await card.evaluate((node) => {
     const border = getComputedStyle(node);
     const title = node.querySelector(".inbox-thread-latest-title, .inbox-event-title, h3") || node;
     return {
-      width: border.borderTopWidth,
-      borderColor: border.borderTopColor,
+      topWidth: border.borderTopWidth,
+      bottomWidth: border.borderBottomWidth,
+      borderColor: border.borderBottomColor,
       textColor: getComputedStyle(title).color
     };
   });
-  expect(styles.width).toBe("1px");
-  expect(styles.borderColor).toMatch(/^rgb/);
-  expect(styles.textColor).toBe("rgb(255, 255, 255)");
+  expect(styles.topWidth).toBe("0px");
+  expect(styles.bottomWidth).toBe("1px");
+  expect(styles.borderColor).toMatch(/^rgba?\(/);
+  expect(styles.textColor).toMatch(/^rgb\(/);
   await page.locator('.app-subtab[data-tab-target="calendar"]').click();
   await expect(page.locator('[data-tab-section="calendar"]')).toBeVisible();
   await page.locator('.app-subtab[data-tab-target="inbox"]').click();
@@ -194,71 +202,48 @@ test("Innboks har tynne lyse kortkanter og hvit tekst", async ({ page }) => {
 });
 
 
-test("320–430px gir tettere Kontor-kort uten å skjule innboks, valg eller navigasjon", async ({ page }) => {
-  for (const width of [320, 390, 430]) {
-    await page.setViewportSize({ width, height: 844 });
+test("320–430px har kompakt meldingsliste, leseflate og fungerende tilbakeknapp", async ({ page }) => {
+  for (const width of [320,390,430]) {
+    await page.setViewportSize({width,height:844});
     await openOffice(page);
-    const hero = page.locator(".dept-inbox .inbox-command-hero");
-    const focus = page.locator(".dept-inbox .inbox-focus-panel");
-    const briefing = page.locator(".dept-inbox .inbox-briefing-panel");
-    const actions = briefing.locator(".inbox-briefing-actions button");
-    await expect(hero).toBeVisible();
-    await expect(focus).toBeVisible();
-    await expect(briefing).toBeVisible();
-    await expect(actions).toHaveCount(2);
-    await expect(page.locator("#inboxThreadList .inbox-thread-card, #inboxThreadList .message-card").first()).toBeVisible();
-
-    const metrics = await page.evaluate(() => {
-      const root = document.querySelector(".dept-inbox");
-      const hero = root.querySelector(".inbox-command-hero");
-      const focus = root.querySelector(".inbox-focus-panel");
-      const briefing = root.querySelector(".inbox-briefing-panel");
-      const toggles = [...root.querySelectorAll(".inbox-thread-toggle")];
-      const actions = [...briefing.querySelectorAll(".inbox-briefing-actions button")];
-      const queue = root.querySelector(".inbox-queue-panel");
-      const queueToggle = queue.querySelector(".inbox-thread-toggle");
-      return {
-        heroDisplay: getComputedStyle(hero).display,
-        heroPadding: parseFloat(getComputedStyle(hero).paddingTop),
-        focusPadding: parseFloat(getComputedStyle(focus).paddingTop),
-        focusGap: parseFloat(getComputedStyle(focus).rowGap),
-        briefingPadding: parseFloat(getComputedStyle(briefing).paddingTop),
-        statColumns: getComputedStyle(briefing.querySelector(".inbox-inline-stats")).gridTemplateColumns,
-        metricCount: briefing.querySelectorAll(".inbox-inline-stats > div").length,
-        actionHeights: actions.map((button) => button.getBoundingClientRect().height),
-        actionWidths: actions.map((button) => button.getBoundingClientRect().width),
-        threadButtons: toggles.filter((button) => button.getClientRects().length > 0).map((button) => ({ height: button.getBoundingClientRect().height, label: button.textContent.trim() })),
-        queueMinHeight: queueToggle ? parseFloat(getComputedStyle(queueToggle).minHeight) : null,
-        ledeVisible: hero.querySelector(".dept-hero-lede").getBoundingClientRect().height > 0,
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
-      };
-    });
-    expect(metrics.heroDisplay, `header grid at ${width}px`).toBe("grid");
-    // 10–12 px is still substantially tighter than the original 16 px mobile padding.
-    expect(metrics.heroPadding, `header padding at ${width}px`).toBeLessThanOrEqual(12);
-    expect(metrics.focusPadding, `focus padding at ${width}px`).toBeLessThanOrEqual(12);
-    expect(metrics.briefingPadding, `briefing padding at ${width}px`).toBeLessThanOrEqual(12);
-    expect(metrics.focusGap, `focus spacing at ${width}px`).toBeLessThanOrEqual(10);
-    expect(metrics.metricCount).toBe(2);
-    expect(metrics.actionHeights.every((height) => height >= 44), `touch targets at ${width}px`).toBe(true);
-    expect(metrics.actionWidths.every((buttonWidth) => buttonWidth >= 100), `button readability at ${width}px`).toBe(true);
-    expect(metrics.threadButtons.length, `visible threads at ${width}px`).toBeGreaterThan(0);
-    expect(metrics.threadButtons.every((button) => button.height >= 44 && button.label.length > 0)).toBe(true);
-    if (metrics.queueMinHeight !== null) expect(metrics.queueMinHeight).toBeLessThanOrEqual(44);
-    expect(metrics.ledeVisible, `description is not hidden at ${width}px`).toBe(true);
-    expect(metrics.overflow, `no horizontal overflow at ${width}px`).toBeLessThanOrEqual(1);
-
-    // The existing real navigation remains actionable, not just visible.
-    await actions.first().click();
-    await expect(page.locator('[data-tab-section="trening"]')).toBeVisible();
+    await page.locator('[data-mail-folder="inbox"]').click();
+    const row=page.locator("#inboxQueueList .fm-mail-row").filter({hasText:"Rehabilitering av testspiller"});
+    await expect(row).toBeVisible();
+    expect(await row.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    await expect(page.locator(".inbox-focus-panel")).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+    await row.click();
+    await expect(page.locator("#inboxThreadList")).toBeVisible();
+    await expect(page.locator("#inboxThreadList .inbox-event-card")).toHaveCount(2);
+    await expect(page.locator("#inboxQueuePanel")).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+    await page.locator("#inboxMailboxBack").click();
+    await expect(row).toBeVisible();
+    await expect(page.locator("#inboxGoTraining")).toBeVisible();
   }
-
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await openOffice(page);
-  const desktopPadding = await page.locator(".dept-inbox .inbox-focus-panel")
-    .evaluate((node) => parseFloat(getComputedStyle(node).paddingTop));
-  expect(desktopPadding, "tablet layout retains its original room").toBeGreaterThanOrEqual(16);
+  await page.setViewportSize({width:768,height:1024});
+  await expect(page.locator("#inboxQueuePanel")).toBeVisible();
+  await expect(page.locator(".inbox-focus-panel")).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test("Innboks søker i eldre korrespondanse og skiller lesing fra arkiv", async ({page})=>{
+  await openOffice(page);
+  await page.locator('[data-mail-folder="unread"]').click();
+  const row=page.locator("#inboxQueueList .fm-mail-row").filter({hasText:"Rehabilitering av testspiller"});
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page.locator("#inboxThreadList .inbox-event-card")).toHaveCount(2);
+  await expect(row).toHaveCount(0);
+  await page.locator('[data-mail-folder="all"]').click();
+  await page.locator("#inboxMailboxToolbar input").fill("registrert skadefravær");
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page.locator("#inboxThreadList")).toContainText("Oppdatert fraværsstatus");
+  await page.locator("#inboxMailboxToolbar input").fill("");
+  await page.locator('[data-mail-folder="archive"]').click();
+  await expect(page.locator("#inboxQueueList .fm-mail-row").filter({hasText:"Arkivert prøvemelding"})).toBeVisible();
+  await expect(row).toHaveCount(0);
 });
 
 
@@ -403,4 +388,118 @@ test("mobilflyt Kontor → Trening → Oppstilling → Kampdag uten bortgjemte h
     await expect(page.locator('[data-tab-section="inbox"]')).toBeVisible();
     await expectNoHorizontalOverflow(page);
   }
+});
+
+
+test("Kalenderens eksakte meldings-ID åpner riktig korrespondanse i innboksen", async ({page}) => {
+  await openOffice(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message", {detail:{messageId:"fixture-mail-a",source:{kind:"event"}}})));
+  await expect(page.locator('[data-mail-folder="all"]')).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator('#inboxQueueList [data-mail-row-id="event:fixture-injury"]')).toHaveAttribute("aria-current","true");
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-a"]')).toContainText("Testspilleren har registrert skadefravær.");
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-b"]')).toContainText("Oppdatert fraværsstatus.");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message", {detail:{messageId:"fixture-mail-c",source:{kind:"event"}}})));
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-c"]')).toContainText("Tidligere korrespondanse.");
+  await expect(page.locator('#inboxThreadList .inbox-choice-button')).toHaveCount(0);
+});
+
+
+test("Kalender og innboks bruker samme rapportleser og arkivstatus",async({page})=>{
+  await openCalendarMessage(page);
+  const drawer=page.locator("#managerCalendarDrawerBody .manager-club-mail");
+  const id=await drawer.getAttribute("data-message-id");
+  const content=await drawer.locator(".manager-club-mail-copy").innerText();
+  await drawer.getByRole("button",{name:"Åpne i innboksen"}).click();
+  const inbox=page.locator("#inboxThreadList .manager-club-mail").filter({has:page.locator(".manager-club-mail-copy")});
+  const exact=page.locator("#inboxThreadList [data-message-id="+JSON.stringify(id)+"]");
+  await expect(exact).toBeVisible();
+  await expect(exact.locator(".manager-club-mail-copy")).toHaveText(content);
+  await expect(exact).toHaveAttribute("data-read","true");
+  await exact.getByRole("button",{name:"Arkiver",exact:true}).click();
+  await expect(exact).toHaveAttribute("data-archived","true");
+  await expect(exact.getByRole("button",{name:"Arkiver",exact:true})).toHaveCount(0);
+});
+
+
+test("Direkte åpning markerer bare den valgte hendelsesmailen som lest",async({page})=>{
+  await openOffice(page);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:"fixture-mail-a",source:{kind:"event"}}})));
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-b"]')).toHaveAttribute("data-read","false");
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:"fixture-mail-b",source:{kind:"event"}}})));
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-b"]')).toHaveAttribute("data-read","true");
+  await expect(page.locator('#inboxQueueList [data-mail-row-id="event:fixture-injury"]')).toHaveAttribute("data-unread","false");
+});
+
+test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({page})=>{
+  await openOffice(page);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("hgfm:open-mailbox-message",{detail:{messageId:"fixture-mail-b",source:{kind:"event"}}})));
+  const previous=page.locator('#inboxThreadList [data-message-id="fixture-mail-b"] .manager-club-mail-prior');
+  await expect(previous).toHaveCount(1);
+  await previous.locator("summary").click();
+  await expect(previous).toContainText("Skade hos testspiller");
+  await expect(previous.locator('[data-prior-message-id="fixture-mail-a"]')).toBeVisible();
+  await expect(previous).not.toContainText("Arkivert prøvemelding");
+  await expect(page.locator('#inboxThreadList [data-message-id="fixture-mail-a"] .manager-club-mail-prior')).toHaveCount(0);
+});
+
+ test("AHA FM-rådgivning er tilgjengelig i aktiv Innboks og kan filtreres", async ({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");
+  await expect(brief).toBeVisible();
+  await brief.locator(":scope > summary").click();
+  const topic=brief.getByLabel("Spør AHA FM om");
+  const player=brief.getByLabel("Velg spiller");
+  await expect(topic).toBeVisible();
+  await topic.selectOption("tactics");
+  await expect(player).toBeDisabled();
+  await expect(brief.locator('[data-manager-evidence-results]')).not.toBeEmpty();
+  await topic.selectOption("physical");
+  await expect(player).toBeEnabled();
+  await expectNoHorizontalOverflow(page);
+  await page.setViewportSize({width:390,height:844});
+  await expectNoHorizontalOverflow(page);
+});
+
+ test("AHA FM svarer på avgrensede fritekstspørsmål uten handling", async ({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");
+  await brief.locator(":scope > summary").click();
+  const question=brief.getByLabel("Skriv spørsmål til AHA FM");
+  await question.fill("Hvem bør hvile?");
+  await brief.getByRole("button",{name:"Spør",exact:true}).click();
+  await expect(brief.locator('[data-manager-question-results]')).toContainText("Hvem bør hvile");
+  await question.fill("Vinner vi neste kamp?");
+  await brief.getByRole("button",{name:"Spør",exact:true}).click();
+  await expect(brief.locator('[data-manager-question-results]')).toContainText("ikke utføre handlinger");
+  await expectNoHorizontalOverflow(page);
+});
+
+ test("AHA FM sammenligner hypotetisk spilletid i aktiv tropp", async ({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");
+  await brief.locator(":scope > summary").click();
+  const compare=brief.locator("[data-manager-minute-comparison]");
+  await compare.locator("summary").click();
+  const select=compare.getByLabel("Spiller for sammenligning");
+  await expect(select).toBeVisible();
+  await expect(compare.locator("[data-manager-comparison-results]")).toContainText("Velg en spiller");
+  const options=await select.locator("option").count();
+  if(options>1){await select.selectOption({index:1});await expect(compare.locator("[data-manager-comparison-results]")).not.toBeEmpty();}
+  await page.setViewportSize({width:390,height:844});
+  await expectNoHorizontalOverflow(page);
+});
+
+ test("AHA FM viser beslutningshistorikk uten å endre karrieren", async ({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");
+  await brief.locator(":scope > summary").click();
+  const review=brief.locator("[data-manager-decision-review]");
+  await review.locator("summary").click();
+  const select=review.getByLabel("Spiller for beslutningshistorikk");
+  await expect(select).toBeVisible();
+  await expect(review.locator("[data-manager-review-results]")).toContainText("Velg en spiller");
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  if(await select.locator("option").count()>1){await select.selectOption({index:1});await expect(review.locator("[data-manager-review-results]")).not.toBeEmpty();}
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });

@@ -246,11 +246,13 @@ export function applyWeaknessTraining(store, gains) {
   return next;
 }
 
-export function weeklyWeaknessGrowth(catalogue, attributeId, staffFactor = 1) {
+export function weeklyWeaknessGrowth(catalogue, attributeId, staffFactor = 1, learningFactor = 1) {
   const attribute = getWeaknessAttribute(catalogue, attributeId);
   if (!attribute) return 0;
   const base = catalogue?.difficulty?.[attribute.difficulty]?.growthPerWeek ?? 6;
-  return Math.max(1, Math.round(base * clamp(num(staffFactor, 1), 0.5, 1.5)));
+  const supported = clamp(num(staffFactor, 1), 0.5, 1.5);
+  const learning = clamp(num(learningFactor, 1), 0.85, 1.15);
+  return Math.max(1, Math.round(base * clamp(supported * learning, 0.5, 1.5)));
 }
 
 const LEVELS = [

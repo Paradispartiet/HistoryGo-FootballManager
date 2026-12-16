@@ -111,16 +111,10 @@ function ensureCompactDockStyle() {
 
 function syncManagerCompactDock() {
   const nav = document.querySelector(".main-nav");
-  const footer = document.querySelector("manager-next-action .site-footer");
-  const desktopAnchor = document.querySelector("#secondaryModeBar");
-  if (!nav || !footer || !desktopAnchor) return;
-  const mobile = window.matchMedia("(max-width: 760px)").matches;
-  if (mobile && nav.parentElement !== footer) footer.append(nav);
-  if (!mobile && nav.parentElement === footer) desktopAnchor.before(nav);
-  const layout = mobile ? "mobile" : "desktop";
-  if (document.documentElement.dataset.managerCompactDock !== layout) {
-    document.documentElement.dataset.managerCompactDock = layout;
-  }
+  const header = document.querySelector("#clubIdentityHeader");
+  if (!nav || !header) return;
+  if (nav.parentElement !== header) header.append(nav);
+  document.documentElement.dataset.managerCompactDock = window.matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop";
 }
 
 function installManagerCompactDock() {
@@ -339,8 +333,7 @@ class ManagerClubHeader extends HTMLElement {
         <div class="header-inner">
           <div class="club-identity-mark" id="headerClubMark" aria-hidden="true">HG</div>
           <div class="header-title">
-            <p class="eyebrow" id="headerClubName">HG Football Manager</p>
-            <h1>Managerkontoret</h1>
+            <h1 id="headerClubName">HG Football Manager</h1>
             <p class="lede" id="headerClubManager">Treneren avgjør. Les klubbens puls, bygg laget på banen og ta de neste beslutningene.</p>
             <p class="club-ground-line" id="headerClubGround" hidden></p>
           </div>

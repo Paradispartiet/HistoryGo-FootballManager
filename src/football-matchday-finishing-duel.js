@@ -129,7 +129,7 @@ export function createDuelChance(phase,range){
   const shot=phase?.situation==="finishing_duel"?phase.evidence.duelShot:null;
   if(!shot)return null;
   return {minute:Math.round((range.from+range.to)/2),side:shot.side,quality:shot.quality,scored:shot.scored,
-    detail:shot.scored?"MÅL":shot.outcome==="saved"?"Keeper redder":"Avslutning utenfor",
+    detail:shot.scored?"MÅL":shot.outcome==="saved"?"Keeper redder":shot.outcome==="blocked"?"Avslutning blokkert":"Avslutning utenfor",
     duelShot:true,duelShooterId:shot.shooterPlayerId,
     tacticalMoment:{kind:"finishing_duel",label:"Avslutningsduell",basis:"simulated_finishing_duel",observed:false,
       side:shot.side,planId:phase.planId,status:shot.outcome,description:phase.cause,

@@ -1,3 +1,5 @@
+import { interpretManagerQuestion } from "../football-manager-question.js";
+
 function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -123,6 +125,205 @@ function createActionButton(item, onOpenArea) {
   return button;
 }
 
+// Present only evidence supplied by the read-only manager module.
+const adviceLabels = {
+  exclude_from_selection:"Ikke ta ut til kamp", limit_minutes:"Begrens spilletiden",
+  consider_rotation:"Vurder rotasjon", discuss_role:"Vurder spillersamtale",
+  review_previous_promises:"Gjennomgå tidligere løfter",
+  review_tactical_dimension:"Undersøk taktisk dimensjon"
+};
+const metricLabels = {balanceScore:"Balanse",widthScore:"Bredde",depthScore:"Dybde",
+  buildUpScore:"Oppbygging",pressScore:"Press",restDefenseScore:"Sikringsspill"};
+
+export function createManagerEvidenceBrief(snapshot) {
+  if (snapshot?.version !== "fm-ai-evidence.v1") return null;
+  const evidence = asArray(snapshot.evidence), names = new Map(evidence.map(row=>[row.playerId,row.name]));
+  const recommendations = asArray(snapshot.recommendations);
+  const missing = recommendations.filter(r=>r.action==="verify_condition").length;
+  const advice = recommendations.filter(r=>Object.hasOwn(adviceLabels,r.action)).map(r=>{
+    const tactical=r.action==="review_tactical_dimension";
+    const weakest=snapshot.tactics?.weakest;
+    return { title:(r.playerId ? (names.get(r.playerId)||r.playerId)+": " : "")+adviceLabels[r.action],
+      reason:tactical&&weakest? (metricLabels[weakest.key]||weakest.key)+": "+weakest.value+"/100. Vurder i lys av spillestilen.":r.reason,
+      source:r.source, priority:r.priority, action:r.action, playerId:r.playerId };
+  });
+  return { rosterCount:evidence.length, missing, advice,
+    date:snapshot.asOf ? "Sesong "+snapshot.asOf.season+" · uke "+snapshot.asOf.week+" · dag "+snapshot.asOf.day : "Ukjent tidspunkt",
+    limitations:asArray(snapshot.limitations).slice() };
+}
+const questionTopics = {
+  all:"Alle råd", physical:"Hvem bør hvile eller få begrenset spilletid?",
+  psychology:"Hvem bør jeg snakke med?", career:"Hvilke tidligere løfter bør jeg følge opp?",
+  tactics:"Hva bør jeg undersøke taktisk?"
+};
+const topicActions = {
+  physical:["exclude_from_selection","limit_minutes","consider_rotation"],
+  psychology:["discuss_role"], career:["review_previous_promises"], tactics:["review_tactical_dimension"]
+};
+
+export function queryManagerEvidence(snapshot,{topic="all",playerId=""}={}) {
+  const brief=createManagerEvidenceBrief(snapshot);
+  if(!brief)return null;
+  if(!Object.hasOwn(questionTopics,topic))return {status:"unsupported",advice:[],missing:0};
+  const roster=asArray(snapshot.evidence);
+  if(playerId&&!roster.some(p=>p.playerId===playerId))return {status:"unknown_player",advice:[],missing:0};
+  const scoped=playerId?roster.filter(p=>p.playerId===playerId):roster;
+  const missing=topic==="all"||topic==="physical"?asArray(snapshot.recommendations).filter(r=>r.action==="verify_condition"&&(!playerId||r.playerId===playerId)).length:0;
+  const advice=brief.advice.filter(r=>(topic==="all"||topicActions[topic].includes(r.action))&&(!playerId||r.playerId===playerId));
+  const coverage=topic==="tactics"?(snapshot.tactics&&!playerId?1:0):
+    topic==="physical"?scoped.filter(p=>p.condition).length:
+    topic==="psychology"?scoped.filter(p=>p.psychology).length:
+    topic==="career"?scoped.filter(p=>p.careerMemory).length:scoped.length;
+  return {status:advice.length?"advice":coverage?"no_advice":"insufficient_evidence",advice,missing,coverage,scopeCount:scoped.length};
+}
+
+export function renderManagerEvidenceBrief(snapshot) {
+  const brief=createManagerEvidenceBrief(snapshot);
+  if(!brief)return null;
+  const details=document.createElement("details");
+  details.className="office-assistant-brief";
+  const summary=document.createElement("summary");
+  summary.textContent="AHA FM · "+brief.advice.length+" råd";
+  const scope=document.createElement("p");
+  scope.textContent=brief.date+" · "+brief.rosterCount+" spillere vurdert";
+  details.append(summary,scope);
+  const controls=document.createElement("div");
+  const topicLabel=document.createElement("label"), topic=document.createElement("select");
+  topicLabel.textContent="Spør om: ";topic.setAttribute("aria-label","Spør AHA FM om");
+  for(const [value,label] of Object.entries(questionTopics)){
+    const option=document.createElement("option");option.value=value;option.textContent=label;topic.append(option);
+  }
+  topicLabel.append(topic);
+  const playerLabel=document.createElement("label"), player=document.createElement("select");
+  playerLabel.textContent="Spiller: ";player.setAttribute("aria-label","Velg spiller");
+  const all=document.createElement("option");all.value="";all.textContent="Hele troppen";player.append(all);
+  for(const row of asArray(snapshot.evidence)){
+    const option=document.createElement("option");option.value=row.playerId;option.textContent=row.name;player.append(option);
+  }
+  playerLabel.append(player);controls.append(topicLabel,playerLabel);
+  const results=document.createElement("div");results.dataset.managerEvidenceResults="true";results.setAttribute("aria-live","polite");
+  function update(){
+    if(topic.value==="tactics"){player.value="";player.disabled=true;}else player.disabled=false;
+    const answer=queryManagerEvidence(snapshot,{topic:topic.value,playerId:player.value});
+    results.replaceChildren();
+    if(answer.missing){
+      const missing=document.createElement("p");missing.textContent=answer.missing+" spillere mangler gyldig fysisk tilstand.";results.append(missing);
+    }
+    if(!answer.advice.length){
+      const empty=document.createElement("p");
+      empty.textContent=answer.status==="insufficient_evidence"?"For lite dokumentert grunnlag til å gi råd.":"Ingen konkrete råd fra tilgjengelig grunnlag.";
+      results.append(empty);
+    }
+    for(const row of answer.advice){
+      const item=document.createElement("p"), title=document.createElement("strong"), reason=document.createElement("span"), source=document.createElement("small");
+      title.textContent=row.title;reason.textContent=" — "+row.reason;source.textContent=" · Grunnlag: "+row.source;
+      item.append(title,reason,source);results.append(item);
+    }
+  }
+  topic.addEventListener("change",update);player.addEventListener("change",update);
+  details.append(controls,results);update();
+  const form=document.createElement("form"), questionLabel=document.createElement("label"), question=document.createElement("input");
+  questionLabel.textContent="Spør med egne ord: ";
+  question.type="text";question.maxLength=300;question.autocomplete="off";
+  question.setAttribute("aria-label","Skriv spørsmål til AHA FM");
+  question.placeholder="Hvem bør hvile?";
+  questionLabel.append(question);
+  const submit=document.createElement("button");submit.type="submit";submit.textContent="Spør";
+  const answerHost=document.createElement("div");answerHost.dataset.managerQuestionResults="true";answerHost.setAttribute("aria-live","polite");
+  let previousPlayerId="";
+  form.append(questionLabel,submit);
+  form.addEventListener("submit",event=>{
+    event.preventDefault();
+    const parsed=interpretManagerQuestion(snapshot,question.value,{selectedPlayerId:player.value,previousPlayerId});
+    answerHost.replaceChildren();
+    const add=(tag,text,parent=answerHost)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
+    if(parsed.status!=="ok"){
+      add("p",parsed.message);
+      if(parsed.candidates)for(const candidate of parsed.candidates)add("p",candidate.name);
+      return;
+    }
+    previousPlayerId=parsed.playerId;
+    if(parsed.message)add("p",parsed.message);
+    for(const q of parsed.queries){
+      const section=document.createElement("section");
+      const name=q.playerId?asArray(snapshot.evidence).find(p=>p.playerId===q.playerId)?.name:"Hele laget";
+      add("strong",questionTopics[q.topic]+" · "+name,section);
+      const answer=queryManagerEvidence(snapshot,q);
+      if(answer.missing)add("p",answer.missing+" spillere mangler gyldig fysisk tilstand.",section);
+      if(!answer.advice.length)add("p",answer.status==="insufficient_evidence"?"For lite dokumentert grunnlag.":"Ingen konkrete råd fra tilgjengelig grunnlag.",section);
+      for(const row of answer.advice)add("p",row.title+" — "+row.reason+" · Grunnlag: "+row.source,section);
+      answerHost.append(section);
+    }
+  });
+  details.append(form,answerHost);
+  const comparison=document.createElement("details");comparison.dataset.managerMinuteComparison="true";
+  const compareTitle=document.createElement("summary");compareTitle.textContent="Sammenlign spilletid";
+  const compareLabel=document.createElement("label"), comparePlayer=document.createElement("select");
+  compareLabel.textContent="Velg spiller: ";comparePlayer.setAttribute("aria-label","Spiller for sammenligning");
+  const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Velg spiller";comparePlayer.append(placeholder);
+  for(const row of asArray(snapshot.evidence)){
+    const option=document.createElement("option");option.value=row.playerId;option.textContent=row.name;comparePlayer.append(option);
+  }
+  compareLabel.append(comparePlayer);
+  const compareResults=document.createElement("div");compareResults.setAttribute("aria-live","polite");compareResults.dataset.managerComparisonResults="true";
+  function renderComparison(){
+    compareResults.replaceChildren();
+    const add=(tag,text,parent=compareResults)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
+    if(!comparePlayer.value){add("p","Velg en spiller for å sammenligne hypotetisk kampbruk.");return;}
+    const selected=asArray(snapshot.evidence).find(p=>p.playerId===comparePlayer.value);
+    const data=selected?.minuteComparison;
+    if(!data){add("p","For lite dokumentert fysisk grunnlag.");return;}
+    add("p","Motorens anbefalte kampbruk: opptil "+data.recommendedMinutes+" minutter. Belastning nå: "+data.currentLoad+"/100.");
+    for(const alternative of data.alternatives){
+      const item=document.createElement("p");
+      add("strong",alternative.minutes+" min: ",item);
+      add("span",alternative.eligible?"Belastning etter kamp "+alternative.projectedLoad+"/100 · simulert belastnings-/tilbakefallsrisiko "+(alternative.simulatedOverloadAndRelapseRisk*100).toFixed(2)+" % · belastningstillit "+alternative.workloadTrust+"/100"+(alternative.withinReturnGuidance?"":" · over anbefalt returgrense"):alternative.reason,item);
+      compareResults.append(item);
+    }
+    add("small",data.limitation);
+  }
+  comparePlayer.addEventListener("change",renderComparison);
+  comparison.append(compareTitle,compareLabel,compareResults);renderComparison();details.append(comparison);
+  const reviewPanel=document.createElement("details");reviewPanel.dataset.managerDecisionReview="true";
+  const reviewTitle=document.createElement("summary");reviewTitle.textContent="Tidligere managerbeslutninger";
+  const reviewLabel=document.createElement("label"), reviewPlayer=document.createElement("select");
+  reviewLabel.textContent="Spiller: ";reviewPlayer.setAttribute("aria-label","Spiller for beslutningshistorikk");
+  const reviewPlaceholder=document.createElement("option");reviewPlaceholder.value="";reviewPlaceholder.textContent="Velg spiller";reviewPlayer.append(reviewPlaceholder);
+  for(const row of asArray(snapshot.evidence)){
+    const option=document.createElement("option");option.value=row.playerId;option.textContent=row.name;reviewPlayer.append(option);
+  }
+  reviewLabel.append(reviewPlayer);
+  const reviewResults=document.createElement("div");reviewResults.dataset.managerReviewResults="true";reviewResults.setAttribute("aria-live","polite");
+  function renderReview(){
+    reviewResults.replaceChildren();
+    const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;reviewResults.append(node);};
+    if(!reviewPlayer.value){add("p","Velg en spiller for å gjennomgå registrerte beslutninger.");return;}
+    const review=asArray(snapshot.evidence).find(p=>p.playerId===reviewPlayer.value)?.decisionReview;
+    if(!review){add("p","Ingen dokumenterte beslutningsutfall funnet.");return;}
+    if(review.medical){
+      const m=review.medical;
+      add("strong","Siste registrerte kampbruk ved skaderetur");
+      add("p","Anbefalt "+m.recommendedMinutes+" min · faktisk "+m.actualMinutes+" min · "+(m.exceeded?m.overMinutes+" min over anbefalingen":"innenfor anbefalingen"));
+      add("small",m.limitation);
+    }
+    const status={fulfilled:"Oppfylt",broken:"Brutt",active:"Åpent eller uavklart",expired:"Registrert utløpt"};
+    for(const p of review.promises){
+      add("p","Sesong "+p.opened.season+", uke "+p.opened.week+" · Spilletidsløfte: "+status[p.status]+" · "+p.actualMinutes+"/"+p.targetMinutes+" min i "+p.observedAvailableMatches+"/"+p.targetMatches+" tilgjengelige kamper");
+    }
+    for(const p of review.development){
+      add("p","Sesong "+p.opened.season+", uke "+p.opened.week+" · Rolletrening: "+(p.followup?"Oppfølging registrert i uke "+p.followup.date.week:"Ingen dokumentert oppfølging"));
+    }
+    for(const lesson of review.lessons)add("p",lesson);
+    add("small",review.limitation);
+  }
+  reviewPlayer.addEventListener("change",renderReview);
+  reviewPanel.append(reviewTitle,reviewLabel,reviewResults);renderReview();details.append(reviewPanel);
+  const note=document.createElement("small");
+  note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
+  details.append(note);
+  return details;
+}
+
 export function renderOfficeCommand(container, model, { onOpenArea } = {}) {
   if (!container) return;
   container.textContent = "";
@@ -208,4 +409,5 @@ export function renderOfficeCommand(container, model, { onOpenArea } = {}) {
   briefing.append(assistant, season);
 
   container.append(head, main, statusGrid, briefing);
+
 }
