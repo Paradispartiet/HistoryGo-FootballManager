@@ -13,6 +13,7 @@ import {
   MAX_SUBSTITUTIONS,
   aggregateSourcedMetricBonuses,
   applySubstitution,
+  applyUnreplacedInjuryWithdrawal,
   availableSubstitutions,
   createBenchSnapshot,
   evaluateSubstitution,
@@ -450,6 +451,43 @@ console.log("\n10. Planbytte og innbytte bruker samme taktiske grunnlag");
   check("utgående spiller beholder opprinnelig friskhet",session.lineupSnapshot[0].startFreshness===31);
 }
 
+console.log("\nSkadeuttak uten tilgjengelig innbytter");
+{
+  const original=baseSession();
+  const player=original.lineupSnapshot[1];
+  const event={playerId:player.playerId,minute:70,injury:{weeksOut:3,kind:"overload"}};
+  check("ordinært innbytte er fortsatt mulig og skal brukes først",applyUnreplacedInjuryWithdrawal(original,event)===original);
+  const noBench={...original,benchSnapshot:[]};
+  const before=JSON.stringify(noBench);
+  const next=applyUnreplacedInjuryWithdrawal(noBench,event);
+  check("elleve blir ti",next.lineupSnapshot.length===10);
+  check("skadet spiller er borte fra aktivt lag",!availableSubstitutions(next).onPitch.some(p=>p.playerId===player.playerId));
+  check("uttak registreres med faktisk minutt",next.injuryWithdrawals[0].minute===70);
+  check("skadefravær lagres i uttaksjournal",next.injuryWithdrawals[0].injury.weeksOut===3);
+  check("spillerens minutter stanser ved skade",playedPlayersFor(next).find(p=>p.playerId===player.playerId).minutes===70);
+  check("øvrige spillere beholder full spilletid",playedPlayersFor(next).filter(p=>p.playerId!==player.playerId).every(p=>p.minutes===90));
+  check("skadeuttak teller ikke som innbytte",next.substitutions.length===0);
+  check("uttak muterer ikke tidligere sesjon",JSON.stringify(noBench)===before);
+  check("samme spiller kan ikke tas ut to ganger",applyUnreplacedInjuryWithdrawal(next,event)===next);
+  check("ufullstendig skadedata avvises",applyUnreplacedInjuryWithdrawal(noBench,{...event,injury:{weeksOut:0}})===noBench);
+  check("uttak ved fulltid avvises",applyUnreplacedInjuryWithdrawal(noBench,{...event,minute:90})===noBench);
+  const exhausted={...original,substitutions:Array.from({length:MAX_SUBSTITUTIONS},(_,i)=>({inPlayerId:"used-"+i}))};
+  check("oppbrukt byttekvote tillater skadeuttak",applyUnreplacedInjuryWithdrawal(exhausted,event).lineupSnapshot.length===10);
+  let seven=next;
+  for(let i=0;i<3 && seven.lineupSnapshot.length>7;i++){
+    const outfield=seven.lineupSnapshot.find(p=>p.position!=="GK");
+    seven=applyUnreplacedInjuryWithdrawal(seven,{...event,playerId:outfield.playerId,minute:75});
+  }
+  check("motoren tillater ikke videre spill med seks",seven.lineupSnapshot.length===7&&applyUnreplacedInjuryWithdrawal(seven,{...event,playerId:seven.lineupSnapshot.find(p=>p.position!=="GK").playerId,minute:80})===seven);
+  const goalkeeper=next.lineupSnapshot.find(p=>p.position==="GK");
+  check("keeperuttak krever faktisk nødkeeper",applyUnreplacedInjuryWithdrawal(next,{...event,playerId:goalkeeper.playerId,minute:75})===next);
+  check("tidligere skadeuttak beholdes",seven.injuryWithdrawals.length===4);
+  const withSub=applySubstitution(original,{outPlayerId:player.playerId,inPlayerId:original.benchSnapshot[0].playerId,minute:45});
+  const subId=original.benchSnapshot[0].playerId;
+  const subGone=applyUnreplacedInjuryWithdrawal({...withSub,benchSnapshot:[]},{...event,playerId:subId});
+  check("skadet innbytter får bare sine faktiske minutter",playedPlayersFor(subGone).find(p=>p.playerId===subId).minutes===25);
+  check("tidligere utbyttet spiller beholder sine minutter",playedPlayersFor(subGone).find(p=>p.playerId===player.playerId).minutes===45);
+}
 console.log(`\n${passed}/${passed + failed} sjekker bestått.`);
 if (failed > 0) {
   console.error(`\n✗ Innbytte feilet: ${failed} sjekk(er).`);

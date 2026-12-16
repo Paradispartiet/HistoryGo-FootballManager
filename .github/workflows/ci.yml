@@ -206,6 +206,11 @@ jobs:
           npm run sim:player-stats
           npm run sim:substitutions
           npm run sim:player-condition
+          npm run sim:manager-evidence
+          npm run sim:manager-question
+          npm run sim:manager-decisions
+          npm run sim:manager-review
+          npm run sim:injury-season-calibration
           npm run sim:medical-rehabilitation-v2
           npm run sim:scenarios
           npm run sim:season-review

@@ -1,8 +1,11 @@
+import { completeContactExposure } from "./football-contact-injuries.js";
+import { canUseLeagueAbandonmentPilot, leagueInjuryPilotOptions, prepareLeagueAbandonmentSnapshot, persistLeagueAbandonmentSnapshot } from "./football-abandonment-league-pilot.js";
+import { classifyClubMessage } from "./football-club-communication.js";
 import { buildGlimtHistoricalPreview, renderGlimtHistoricalPreview } from "./football-glimt-historical-preview.js";
 import { discardInvalidIndividualMarking, activeIndividualMarking, applyIndividualMarking } from "./football-individual-marking.js";
 import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndividualMarkingChoice } from "./football-manager-choice-register.js";
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
-import { validateFineClockSave } from "./football-match-clock-save.js";
+import { validateFineClockSave, validateAbandonedMatchSave } from "./football-match-clock-save.js";
 import { reviewLeaguePlans, describePlanEvidence, normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
@@ -24,9 +27,10 @@ import { createMatchFlowSnapshot } from "./ui/manager-shell-view.js";
 import { createClubIdentityView, renderClubIdentity } from "./ui/manager-club-identity.js";
 import { getTrainingWorkspaceTarget, syncTrainingWorkspace } from "./ui/training-workspace-view.js";
 import { compactPlayerName, describeTacticalFit } from "./ui/manager-lineup-presentation.js";
-import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState, createMatchdaySceneModel, renderManagerMatchdayCommand } from "./ui/manager-matchday-presentation.js";
+import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState, createMatchdaySceneModel, renderManagerMatchdayCommand, syncMatchdaySceneScoreboard } from "./ui/manager-matchday-presentation.js";
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
-import { createOfficeSceneModel, renderOfficeCommand } from "./ui/manager-office-presentation.js";
+import { createOfficeSceneModel, renderOfficeCommand, renderManagerEvidenceBrief } from "./ui/manager-office-presentation.js";
+import { buildManagerEvidence } from "./football-manager-evidence.js";
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
 import { createManagerTrainingSceneModel, renderManagerTrainingCommand } from "./ui/manager-training-presentation.js";
 import { createContextualTrainingSessions, summarizeTrainingReadiness } from "./football-training-session-guidance.js";
@@ -46,6 +50,10 @@ import {
   finalizeMatchdaySession,
   getSessionEventIndex,
   advanceMatchClockBlock,
+  resolveLateMatchOverload,
+  resolveEmergencyKeeper,
+  createAbandonedMatchRecord,
+  applyEmergencyVacancySubstitution,
   logMatchMoment,
   applyMatchPlanChange,
   applyMatchMarkingSystem,
@@ -105,6 +113,10 @@ import {
 } from "./football-player-stats.js";
 import {
   applyMatchToConditions,
+  applyTrainingInjuries,
+  liveLoadAdvice,
+  injuryHistorySummary,
+  workloadReaction,
   applyWeeklyRecovery,
   conditionFor,
   describeCondition,
@@ -252,7 +264,11 @@ import {
   summarizeIndividualTraining
 } from "./football-individual-training.js";
 import { sanitizeMedicalRehabilitationPlan } from "./football-medical-decision-learning.js";
+import { buildTrainingLearningFactors } from "./football-training-motivation.js";
+import { summarizeMatchMotivation } from "./football-match-motivation.js";
 import { buildStaffIdentitySummary } from "./football-staff-identity-engine.js";
+import { createClubCommunicationTimeline, normalizeClubMailSignal } from "./football-club-communication.js";
+import { createClubMailReader } from "./ui/manager-club-mail-reader.js";
 import {
   createDefaultOffPitchState,
   normalizeOffPitchState,
@@ -265,12 +281,21 @@ import {
   createInboxState,
   normalizeInboxState,
   integrateInboxThreads,
+  recordStaffTrainingMail,
+  buildMailboxIndex,
+  filterMailboxIndex,
+  recordCommunicationHistory,
+  updateCommunicationHistory,
+  communicationHistoryForWeek,
+  recordStaticMailDates,
+  listCommunicationWeeks,
   applyInboxChoice,
   archiveInboxThread,
   markInboxThreadRead,
   getActiveInboxThreads as getActiveInboxEventThreads,
   getArchivedInboxThreads as getArchivedInboxEventThreads,
   getUnreadInboxCount as getUnreadInboxEventCount
+  , getPlayerDialogue
 } from "./football-inbox-events.js";
 import {
   adaptHgFormations,
@@ -2083,7 +2108,8 @@ function isStarterSquadActive() {
 // stabskatalogen, slik at «Velg stab» er mulig uten History Go-samling.
 // Manageren må fortsatt engasjere dem selv. Ingen stabsdata hardkodes her.
 function getStarterSquadStaffCandidates(staff) {
-  if (!isStarterSquadActive()) return [];
+  // Staff recruitment must be available before a player squad is assembled.
+  if (!isStarterSquadActive() && !(isLeagueModeActive() && getSavedClubName())) return [];
   const clubId = state.gameStartState?.takeoverClubId || null;
   return selectStarterStaffCandidates(staff, clubId);
 }
@@ -3403,6 +3429,16 @@ function hireStaff(staffId) {
   }
 
   state.teamMerits.hiredStaffIds.push(staffId);
+  if (isLeagueModeActive() && state.leagueSeason?.status === "active") {
+    const assigned = getHiredStaff().find(candidate => candidate.id === staffId);
+    state.teamMerits.inbox = recordStaffTrainingMail(getInboxState(), {
+      kind: "staff_hired", scope: [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason.managerClubId].join(":"),
+      week: Number(state.clubWeekState?.week) || 1,
+      day: { analysis: 1, inbox: 2, training: 3, match_prep: 5, matchday: 6, review: 7 }[state.clubWeekState?.phase],
+      staffId, staffName: member.name || staffId,
+      roleLabel: staffTypeDisplay(assigned?.assignedStaffRole || member.staffType)
+    });
+  }
   saveTeamMerits();
   renderApp();
 }
@@ -4056,6 +4092,7 @@ function sanitizeStoredMatchdaySession(session) {
   // Fine-clock saves are explicit; never silently reinterpret as old clock.
   if (session.phase==="final_playback" && session.matchClockVersion!==2) return null;
   if (session.matchClockVersion===2 && !validateFineClockSave(session)) return null;
+  if (session.abandonment && !validateAbandonedMatchSave(session)) return null;
   if (Object.hasOwn(session,"opponentIdentity") && !readOpponentFixtureIdentity(session)) {
     const {opponentIdentity:discarded,...rest}=session;
     return discardInvalidIndividualMarking(rest);
@@ -4156,7 +4193,11 @@ function registerMatchInPlayerCondition(lastMatch) {
     played,
     goals: lastMatch.playerStats?.goals || [],
     outcome: lastMatch.outcome,
-    intensity: getMatchIntensityFactor()
+    intensity: getMatchIntensityFactor(),
+    liveExposure: lastMatch.liveInjuryExposure,
+    injuryWithdrawals: lastMatch.injuryWithdrawals,
+    postMatchContactInjuries: lastMatch.postMatchContactInjuries,
+    activePlayerIds: getUnlockedPlayers().map(player=>player.id)
   });
   state.playerConditionMatchIds = [...(state.playerConditionMatchIds || []), matchId].slice(-60);
   savePlayerCondition();
@@ -4179,6 +4220,35 @@ function registerMatchInPlayerCondition(lastMatch) {
 //      feil som resten av skalafeilene i CLAUDE.md.
 //   2. ENKELTSPILLERNE følges opp — egen restitusjon legger seg OPPÅ lagets
 //      hvile, rolletrening bygger fortrolighet, opptrening korter ned skader.
+// Called only on completion of the actual training phase, before match prep.
+// The condition engine guards repeated application for the same player/week.
+function applyCompletedTrainingInjuries(week) {
+  if (!state.weeklyTrainingProgram?.programId && !state.weeklyTrainingFocus?.focusId) return;
+  const intensity = calculateWeeklyTrainingIntensity({
+    program: getSelectedTrainingProgramComposition(),
+    focusId: state.weeklyTrainingFocus?.focusId || null
+  });
+  const playerIds = getUnlockedPlayers().map((player) => player.id);
+  const restedIds = getIndividualAssignments().filter((assignment) => {
+    const track = state.individualTrainingCatalogue?.tracks?.find((item) => item.id === assignment.trackId);
+    return track && track.requires === "none" && track.loadDelta < 0;
+  }).map((assignment) => assignment.playerId);
+  const before = getPlayerCondition();
+  const priorInjuries = injuredPlayerIds(before);
+  state.playerCondition = applyTrainingInjuries(before, { week, playerIds, restedIds, intensity });
+  savePlayerCondition();
+  invalidateAvailability();
+  state.playerCondition.filter((entry) => isInjured(entry) && !priorInjuries.has(entry.playerId)).forEach((entry) => {
+    addClubWeekEvent({
+      id: `training-injury-${week}-${entry.playerId}`,
+      week,
+      phase: "training",
+      phaseLabel: "Trening",
+      message: `${entry.name || entry.playerId}: ${entry.injury.reason}. Ute ${entry.injury.weeksOut} uker.`
+    });
+  });
+}
+
 function applyWeeklyPlayerRecovery() {
   const trainingIntensity = calculateWeeklyTrainingIntensity({
     program: getSelectedTrainingProgramComposition(),
@@ -4188,7 +4258,7 @@ function applyWeeklyPlayerRecovery() {
     trainingIntensity
   });
   savePlayerCondition();
-  applyIndividualTrainingWeek();
+  applyIndividualTrainingWeek(Number(state.clubWeekState?.week));
 }
 
 // Snittet av startelleverens slitasje, som en liten lagstyrke-penalty.
@@ -4521,12 +4591,32 @@ function playMatchday() {
     // startet sliten er tom tidligere.
     conditionPenalty: getSquadFatiguePenalty(teamFit),
     conditionByPlayerId: getFreshnessByPlayerId(),
+    motivationModifier: isLeagueModeActive() && isLeagueSeasonActive()
+      ? summarizeMatchMotivation(getInboxState(), createLineupSnapshot(teamFit), getPlayerCondition(), Number(state.leagueSeason?.seasonNumber) || 1, Number(state.clubWeekState?.week)).modifier : 0,
     // Role Familiarity Engine v1: liten, klampet kampstyrke-bonus for kontinuitet
     // i rollene. Beregnet utenfor fit-motoren og matet inn additivt.
     roleFamiliarityBonus: getLineupFamiliaritySummary(teamFit).bonus,
     // Svakhetstrening betaler kun når spilleren står i rollen han trente seg til.
     weaknessWorkBonus: getLineupWeaknessWork(teamFit).bonus
   });
+
+  // Frys faktisk startellever og benk før kamp; senere laguttak kan ikke
+  // endre grunnlaget for korrespondanse om dette oppgjøret.
+  if (state.matchday.session && isLeagueModeActive()) {
+    const session = state.matchday.session;
+    const conditions = new Map(getPlayerCondition().map(player => [player.playerId, player]));
+    const starters = (session.lineupSnapshot || []).map(player => ({
+      playerId: player.playerId, name: player.name, started: true,
+      available: !(Number(conditions.get(player.playerId)?.injury?.weeksOut) > 0),
+      roleId: player.roleId || "", roleName: player.roleName || ""
+    }));
+    const starterIds = new Set(starters.map(player => player.playerId));
+    const bench = (session.benchSnapshot || []).filter(player => !starterIds.has(player.playerId)).map(player => ({
+      playerId: player.playerId, name: player.name, started: false,
+      available: !(Number(conditions.get(player.playerId)?.injury?.weeksOut) > 0)
+    }));
+    session.clubMailSelection = [...starters, ...bench];
+  }
 
   const exerciseHypothesis = state.trainingExerciseHypothesis;
   if (
@@ -4634,7 +4724,7 @@ function saveChoiceRegister(register) {
 function tryAutomaticMatchdayChoice() {
   if (!isLeagueModeActive() || document.querySelector('[data-tab-section="kamp"]')?.hidden !== false) return;
   const session=state.matchday?.session, index=getSessionEventIndex(session);
-  if (!session || index===null || !session.timeline?.length ||
+  if (!session || session.abandonment || session.pendingMatchInjury || index===null || !session.timeline?.length ||
       !Number.isFinite(session.liveMinute) || session.liveMinute<currentPeriodEndMinute(session)) return;
   // A plan-capable pause must remain visible until the manager advances it.
   // Reuse the saved event with one Continue click, without re-answering it.
@@ -4680,7 +4770,11 @@ function chooseMatchdayDecision(optionId, { automatic = false } = {}) {
   ensureMatchdayState();
   // `let`: motstanderens tilpasning gir en NY sesjon (motorene muterer ikke),
   // og resten av funksjonen må jobbe videre på den.
+  // Restored saves may already be at the pause. Reveal a newly resolved injury
+  // before accepting the manager's next decision, even in automatic mode.
+  if (resolveVisibleLateMatchInjury()) {renderApp();return;}
   let session = state.matchday.session;
+  if(session?.pendingMatchInjury||session?.abandonment)return;
   const eventIndex = getSessionEventIndex(session);
 
   if (session === null || eventIndex === null) {
@@ -4896,6 +4990,13 @@ function commitCompletedMatchday(session) {
   if(state.matchday?.session!==session)return false;
   const result=finalizeMatchdaySession(session);
   if(!result)return false;
+  const injuryOptions=leagueInjuryPilotOptions({mode:state.modeEnvelope?.activeMode,season:state.leagueSeason,playoff:state.leaguePlayoff,session});
+  if(injuryOptions.contactInjuries){
+    const completion=completeContactExposure({enabled:true,matchId:session.id,played:result.playerStats?.appearances||[],
+      liveExposure:result.liveContactExposure,withdrawals:result.injuryWithdrawals,conditions:getPlayerCondition()});
+    result.liveContactExposure=completion.exposure;
+    result.postMatchContactInjuries=completion.diagnoses;
+  }
     // Siste hendelse besvart: avslutt kampen og vis sluttrapporten.
     // Fang terminlistekonteksten FØR completeLeagueRound() flytter serien til
     // neste runde. Rapporten må aldri blande forrige motstander med neste
@@ -4905,7 +5006,12 @@ function commitCompletedMatchday(session) {
       : null;
     if (isLeagueModeActive()) saveChoiceRegister(completeChoiceMatch(reviewLeaguePlans(currentChoiceRegister(),session),session.id));
     state.matchday.lastMatch = result;
+    if (Array.isArray(session.clubMailSelection)) {
+      state.matchday.lastMatch.clubMailSelection = session.clubMailSelection.map(player => ({ ...player }));
+    }
     if (completedLeagueFixture) {
+      const leagueSeason = state.leagueSeason;
+      state.matchday.lastMatch.clubMailSeasonKey = [state.gameStartState?.activeLeagueSaveId || "legacy", leagueSeason.managerClubId, leagueSeason.tier?.id || leagueSeason.competition?.tierId || "league", leagueSeason.seasonNumber || 1].join(":");
       state.matchday.lastMatch.leagueContext = {
         fixtureId: completedLeagueFixture.matchId || completedLeagueFixture.fixtureId || null,
         round: Number(completedLeagueFixture.round) || null,
@@ -5119,6 +5225,7 @@ function applyMatchdayConsequences(lastMatch, session) {
 
 // Nullstill kampdag: fjern både siste kamp og eventuell pågående sesjon.
 function resetMatchday() {
+  if(state.matchday?.session?.abandonment)return;
   // Nullstilling stopper også klokka.
   stopMatchLive();
   ensureMatchdayState();
@@ -5400,6 +5507,7 @@ function getTournamentMatchdayOpponent() {
     // Utslagskamp er alltid en «må vinne»-ramme; gruppespill tåler et poeng.
     boardExpectation: next.knockout ? "win" : "avoid_loss",
     narrativeHook: next.narrativeHook,
+    matchId: next.matchId,
     tournamentStage: next.stage,
     tournamentStageLabel: next.stageLabel
   };
@@ -5409,6 +5517,7 @@ function getTournamentMatchdayOpponent() {
 // er kampen allerede registrert, returnerer den samme state.
 function registerMatchInTournament(lastMatch) {
   if (!isNationalModeActive() || !isTournamentActive() || !lastMatch) return;
+  if(lastMatch.status==="abandoned"||lastMatch.status==="adjudicated_abandonment"||lastMatch.abandonment)return;
   const before = state.tournament;
   const updated = applyTournamentMatchResult(before, lastMatch);
   if (updated === before) return;
@@ -5686,8 +5795,8 @@ function getLeagueOnboardingSteps(teamFit) {
     : "";
   return [
     { id: "klubb", title: "Opprett klubben", done: hasClubIdentity, detail: hasClubIdentity ? `Klubben er opprettet: ${getTemporaryClubName().name}.` : "Gi klubben et navn i startskjermen før laget behandles som en aktiv ligaklubb.", tab: "dashboard" },
-    { id: "spillere", title: "Hent spillere", done: Number(roster.unlockedCount || 0) >= REQUIRED_SQUAD_SIZE, detail: `${Number(roster.unlockedCount || 0)}/${REQUIRED_SQUAD_SIZE} spillere tilgjengelig. Bruk samling, nærområde, klubblink eller auto-fyll.`, tab: "historygo" },
     { id: "stab", title: "Velg stab", done: staffReadiness.complete, detail: staffReadiness.complete ? `Starterstaben er engasjert: ${staffReadiness.hiredCount}/${staffReadiness.requiredCount}.` : `${staffReadiness.hiredCount}/${staffReadiness.requiredCount} i starterstaben engasjert.${staffMissingDetail}`, tab: "admin" },
+    { id: "spillere", title: "Hent spillere", done: Number(roster.unlockedCount || 0) >= REQUIRED_SQUAD_SIZE, detail: `${Number(roster.unlockedCount || 0)}/${REQUIRED_SQUAD_SIZE} spillere tilgjengelig. Bruk samling, nærområde, klubblink eller auto-fyll.`, tab: "historygo" },
     { id: "ellever", title: "Sett førsteellever og benk", done: filled >= REQUIRED_STARTERS && bench >= REQUIRED_BENCH, detail: `Startellever ${Math.min(filled, REQUIRED_STARTERS)}/${REQUIRED_STARTERS} · benk ${Math.min(bench, REQUIRED_BENCH)}/${REQUIRED_BENCH}.`, tab: "tactics" },
     { id: "formasjon", title: "Velg formasjon", done: hasFormation, detail: hasFormation ? "Formasjonen er valgt og forklares på taktikkbrettet." : "Velg en spillbar formasjon før treningsuka låses inn.", tab: "tactics" },
     { id: "trening", title: "Velg trening", done: hasTraining, detail: hasTraining ? "Ukas treningsprogram er valgt." : "Velg treningsfokus eller program slik at laget går inn i serieåpningen med en plan.", tab: "trening" },
@@ -6168,6 +6277,8 @@ function appendManagerChoiceRegister(parent) {
 }
 function renderOfficeScene(teamFit) {
   const container = elements.officeCommand;
+  const assistantHost = document.getElementById("managerEvidenceHost");
+  if (assistantHost) { assistantHost.replaceChildren(); assistantHost.hidden = true; }
   if (!container) return;
   if (!isLeagueModeActive() || !isLeagueSeasonActive()) {
     container.textContent = "";
@@ -6206,7 +6317,26 @@ function renderOfficeScene(teamFit) {
     mediaPressure: state.clubWeekState?.mediaPressure
   });
 
+  // FM AI 8.1: read the active league snapshot only. Never save or apply advice.
+  const asOf = { season:Number(season?.seasonNumber), week:Number(state.clubWeekState?.week),
+    day: { analysis:1, inbox:2, training:3, match_prep:5, matchday:6, review:7 }[state.clubWeekState?.phase] };
+  const conditions = getPlayerCondition();
+  const inbox = getInboxState();
+  const managerEvidence = buildManagerEvidence({
+    players: getUnlockedPlayers().map(player => ({ playerId:player.id, name:player.name })),
+    conditions, inbox, asOf, intensity:getMatchIntensityFactor(),
+    matchInput: { teamFit, formation:getFormation(),
+      activeClassifications:getActiveTeamClassifications(),
+      conditionPenalty:getSquadFatiguePenalty(teamFit),
+      roleFamiliarityBonus:getLineupFamiliaritySummary(teamFit).bonus,
+      weaknessWorkBonus:getLineupWeaknessWork(teamFit).bonus,
+      motivationModifier:summarizeMatchMotivation(inbox,createLineupSnapshot(teamFit),conditions,asOf.season,asOf.week).modifier }
+  });
   renderOfficeCommand(container, model, { onOpenArea: (target) => activateTab(target) });
+  if (assistantHost) {
+    const briefing = renderManagerEvidenceBrief(managerEvidence);
+    if (briefing) { assistantHost.append(briefing); assistantHost.hidden = false; }
+  }
 }
 
 function renderModeIsolation() {
@@ -7108,6 +7238,8 @@ function registerMatchInMiniSeason(lastMatch) {
     registerMatchInTournament(lastMatch);
     return;
   }
+  // Abandoned records must use the dedicated administrative path.
+  if(lastMatch?.status==="abandoned"||lastMatch?.status==="adjudicated_abandonment"||lastMatch?.abandonment)return;
   // Kvalifiseringen først: er den aktiv, er det den som skal ha resultatet.
   if (isLeagueModeActive() && state.leaguePlayoff?.status === "active" && lastMatch) {
     const updatedPlayoff = completePlayoffLeg(state.leaguePlayoff, lastMatch);
@@ -8621,6 +8753,8 @@ function fitPitchDensity(formation) {
 function renderLineup(teamFit) {
   const formation = getFormation();
 
+  const focusedSlotId = elements.lineupSlots.contains(document.activeElement)
+    ? document.activeElement?.dataset?.slotId : null;
   elements.lineupSlots.innerHTML = "";
   elements.formationTitle.textContent = formation?.name || "Formasjon";
 
@@ -8639,6 +8773,7 @@ function renderLineup(teamFit) {
     chip.className = "player-chip";
     chip.dataset.slotId = slot.slotId;
     chip.dataset.line = slot.line;
+    chip.setAttribute("aria-pressed", String(slot.slotId === state.selectedSlotId));
     chip.style.left = `${position.x}%`;
     chip.style.top = `${position.y}%`;
 
@@ -8683,12 +8818,32 @@ function renderLineup(teamFit) {
     );
 
     attachChipDrag(chip, slot.slotId);
-
+    // Handle native keyboard activation explicitly before the browser's
+    // synthesized click. Pointer dragging retains its existing path.
+    const activateFromKeyboard = () => {
+      state.selectedSlotId = slot.slotId;
+      renderApp();
+      [...elements.lineupSlots.querySelectorAll(".player-chip")]
+        .find((item) => item.dataset.slotId === slot.slotId)?.focus({ preventScroll: true });
+    };
+    chip.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (!event.repeat) activateFromKeyboard();
+    });
+    chip.addEventListener("click", (event) => {
+      if (event.detail === 0) activateFromKeyboard();
+    });
     elements.lineupSlots.append(chip);
   });
 
   // Brikkene er i DOM-en nå, så høyden kan måles og tetthetsnivået strammes inn.
   fitPitchDensity(formation);
+  // A background render must not drop keyboard focus from the pitch.
+  if (focusedSlotId) {
+    [...elements.lineupSlots.querySelectorAll(".player-chip")]
+      .find(item => item.dataset.slotId === focusedSlotId)?.focus({ preventScroll: true });
+  }
 }
 
 // Drag-and-drop med pointer events: fungerer med mus og touch (også iPad).
@@ -8840,6 +8995,21 @@ function renderDirectLineupEditor(teamFit) {
   const usedPlayerIds = getUsedPlayerIds(slot.slotId);
   const available = getUnlockedPlayers();
   const current = available.find((player) => player.id === slotState.playerId);
+  const selectionTitle = document.getElementById("lineupSelectionTitle");
+  const selectionMeta = document.getElementById("lineupSelectionMeta");
+  const profileButton = document.getElementById("lineupSelectionProfile");
+  if (selectionTitle) selectionTitle.textContent = current?.name || "Ledig plass";
+  if (selectionMeta) {
+    const role = state.roles.find((item) => item.id === slotState.roleId);
+    selectionMeta.textContent = [slot.label, slot.position, role?.name].filter(Boolean).join(" · ");
+  }
+  if (profileButton) {
+    profileButton.hidden = !current;
+    profileButton.onclick = current ? () => window.dispatchEvent(new CustomEvent("hgfm:open-player-profile", {
+      detail: { playerId: current.id, allowLocked: false }
+    })) : null;
+    profileButton.setAttribute("aria-label", current ? "Åpne spillerprofil for " + current.name : "Spillerprofil");
+  }
   const choices = [current, ...available.filter((player) => player.id !== current?.id)]
     .filter(Boolean);
 
@@ -9798,8 +9968,8 @@ function buildNextDecisions(teamFit) {
   if (unreadThreads > 0) {
     decisions.push({
       tag: "Innboks",
-      title: unreadThreads === 1 ? "1 ulest tråd venter" : `${unreadThreads} uleste tråder`,
-      detail: "Klubbens puls har meldinger som venter på et svar.",
+      title: unreadThreads === 1 ? "1 beslutning venter" : `${unreadThreads} beslutninger venter`,
+      detail: "Klubben trenger en beslutning fra manageren.",
       action: () => activateTab("inbox")
     });
   }
@@ -11249,6 +11419,8 @@ function renderMatchdaySessionPreMatch(container, session) {
   if (familiarityBonus > 0) {
     planLines.push(`Rolleerfaring: +${familiarityBonus} lagstyrke fra kontinuitet i rollene`);
   }
+  const motivationModifier = Number(session.strengthSnapshot?.modifiers?.motivationModifier) || 0;
+  if (motivationModifier !== 0) planLines.push(`Simulert arbeidsmotivasjon: ${motivationModifier > 0 ? "+" : ""}${motivationModifier} lagstyrke`);
   const coach = session.coachSnapshot;
   if (coach) {
     planLines.push(
@@ -11314,7 +11486,7 @@ function renderFineClockFinalPlayback(container,session){
 // managerens valgknapper.
 function renderMatchdaySessionEvent(container, session, eventIndex) {
   const card = document.createElement("article");
-  card.className = "matchday-result-card";
+  card.className = "matchday-result-card matchday-live-workspace";
 
   appendMatchdayMeta(card, `Kamp mot ${session.opponent?.name || "Ukjent motstander"}`);
 
@@ -11622,8 +11794,28 @@ function renderMatchdaySessionEvent(container, session, eventIndex) {
   // Kampplanen kan byttes midt i kampen. Den står under grepene fordi den er
   // det større taktiske valget, ikke et alternativ til hendelsen foran deg.
   appendMatchPlanSwitcher(card, session, periodSeen);
+  if (periodSeen && session.injuryWithdrawals?.length) {
+    const injuries=document.createElement("aside");
+    injuries.className="matchday-decision-entry";
+    injuries.dataset.matchInjury="true";
+    appendMatchdaySubheading(injuries,"Skade under kamp");
+    for(const event of session.injuryWithdrawals) appendMatchdayMeta(injuries,
+      `${event.minute}′ ${event.name || event.playerId} må ut. Anslått fravær: ${event.injury.weeksOut} uker.`);
+    if(session.injuryWithdrawals.some(event=>!event.replacementId)) appendMatchdayMeta(injuries,`Laget spiller videre med ${session.lineupSnapshot.length} spillere.`);
+    card.append(injuries);
+  }
+  appendLiveLoadAdvice(card, session);
   appendMatchSubstitutions(card, session);
   appendMatchPressCounter(card, session, periodSeen);
+
+  // Reparent the existing controls once per event render, not per clock tick.
+  // renderMatchLive still owns only .matchday-live-view. All actions retain
+  // their original listeners and the session/period readiness guards.
+  const desk = document.createElement("section");
+  desk.className = "matchday-manager-desk";
+  desk.setAttribute("aria-label", "Managergrep og taktiske valg");
+  for (const child of [...card.children].slice(3)) desk.append(child);
+  card.append(desk);
   container.append(card);
 }
 
@@ -11830,12 +12022,27 @@ function stopMatchLive() {
 }
 
 // Start avdekkingen av perioden som nettopp ble spilt.
+function resolveVisibleLateMatchInjury() {
+  const session=state.matchday?.session;
+  if (!session) return false;
+  const injuryOptions=leagueInjuryPilotOptions({mode:state.modeEnvelope?.activeMode,
+    season:state.leagueSeason,playoff:state.leaguePlayoff,session});
+  const next=resolveLateMatchOverload(session,{conditions:getPlayerCondition(),intensity:getMatchIntensityFactor(),multiPause:true,emergencyKeeper:true,...injuryOptions});
+  if(next.abandonment&&!validateAbandonedMatchSave(next))return false;
+  if (next===session) return false;
+  if (next.matchClockVersion===2 && !validateFineClockSave(next)) return false;
+  state.matchday.session=next;
+  saveMatchdayState();
+  return Boolean(next.pendingMatchInjury) || (next.injuryWithdrawals?.length||0)>(session.injuryWithdrawals?.length||0);
+}
+
 function startMatchLive() {
   stopMatchLive();
   const session = state.matchday?.session;
-  if (!session || session.phase === "resolved") return;
+  if (!session || session.abandonment || session.phase === "resolved") return;
   const target = currentPeriodEndMinute(session);
   if (Number(session.liveMinute) >= target) {
+    if (resolveVisibleLateMatchInjury()) {renderApp();return;}
     renderMatchLive();
     return;
   }
@@ -11849,6 +12056,7 @@ function startMatchLive() {
     if(live.matchClockVersion===2)persistFineClockPlayback();
     if (live.liveMinute >= end) {
       stopMatchLive();
+      resolveVisibleLateMatchInjury();
       saveMatchdayState();
       // Perioden er sett: nå skal beslutningen fram, så hele kortet tegnes på nytt.
       renderApp();
@@ -11872,8 +12080,9 @@ function persistFineClockPlayback(){
 function skipMatchLive() {
   stopMatchLive();
   const session = state.matchday?.session;
-  if (!session) return;
+  if (!session || session.abandonment) return;
   session.liveMinute = currentPeriodEndMinute(session);
+  resolveVisibleLateMatchInjury();
   saveMatchdayState();
   renderApp();
 }
@@ -11897,6 +12106,7 @@ function setMatchLiveSpeed(speedId) {
 // bygget hele skjermen på nytt og gjort avspillingen hakkete.
 function renderMatchLive() {
   const session = state.matchday?.session;
+  syncMatchdaySceneScoreboard(elements.matchdayCommand, session);
   // Klasse, ikke id: beholderen lages av JS og finnes ikke i index.html.
   const host = document.querySelector(".matchday-live-view");
   if (!session || !host) return;
@@ -12651,8 +12861,126 @@ function savedSubstitutionSuggestions(session) {
     return action.mode==="automatic"?[{...context,action}]:[];
   });
 }
+function appendLiveLoadAdvice(card, session) {
+  // Only reveal the advisory when the current period has actually played.
+  const minute = Number(session.liveMinute);
+  if (!Number.isFinite(minute) || minute < currentPeriodEndMinute(session)) return;
+  const advice = liveLoadAdvice(getPlayerCondition(), {
+    lineup: session.lineupSnapshot,
+    minute,
+    intensity: getMatchIntensityFactor()
+  });
+  if (!advice.length) return;
+  const panel = document.createElement("aside");
+  panel.className = "matchday-decision-entry";
+  panel.dataset.liveLoadAdvice = "true";
+  panel.setAttribute("aria-label", "Medisinsk belastningsvarsel");
+  appendMatchdaySubheading(panel, "Medisinsk belastningsvarsel");
+  appendMatchdayMeta(panel, "Anslag med nåværende kampintensitet. Ingen skade er konstatert.");
+  const available = availableSubstitutions(session);
+  for (const entry of advice.slice(0, 3)) {
+    const row = document.createElement("p");
+    const label = document.createElement("strong");
+    label.textContent = entry.name + ": ";
+    row.append(label, document.createTextNode(
+      `${entry.minutes} min spilt · belastning ${entry.loadNow} → ${entry.loadAtFullTime} ved fulltid. ${entry.recentlyInjured ? "Nylig tilbake fra skade. " : ""}${entry.recommendation}.`
+    ));
+    panel.append(row);
+    if(entry.riskReasons?.length){
+      appendMatchdayMeta(panel,"Risikofaktorer i denne karrieren: "+entry.riskReasons.join(" · ")+".");
+    }
+    if(entry.returnAdvice){
+      appendMatchdayMeta(panel,`Gradvis retur: anbefalt opptil ${entry.returnAdvice.recommendedMinutes} minutter i denne kampen. ${entry.returnAdvice.remainingMinutes} anbefalte minutter igjen.`);
+    }
+    if ((entry.riskIfStays > entry.riskIfOff || (entry.returnAdvice&&entry.returnAdvice.remainingMinutes===0)) && available.remaining > 0 && available.bench.length > 0) {
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "match-subs-player";
+      action.textContent = "Vurder innbytte for " + entry.name;
+      action.addEventListener("click", () => {
+        if (state.matchday?.session?.id !== session.id || state.matchday.session.phase !== session.phase) return;
+        state.matchSubOutId = entry.playerId;
+        state.matchSubsOpen = true;
+        renderApp();
+      });
+      panel.append(action);
+    }
+  }
+  card.append(panel);
+}
+
 function appendMatchSubstitutions(card, session) {
+  if(session.pendingMatchInjury){
+    const pending=session.pendingMatchInjury;
+    const panel=document.createElement("aside");
+    panel.className="matchday-decision-entry";
+    panel.dataset.forcedInjurySubstitution="true";
+    if(Array.isArray(pending.allowedEmergencyKeeperIds)){
+      appendMatchdaySubheading(panel,"Velg nødkeeper");
+      appendMatchdayMeta(panel,`${pending.minute}′ ${pending.name||pending.playerId} er skadet. Ingen tilgjengelig reservekeeper. Velg en utespiller som overtar målet. Laget fortsetter i undertall.`);
+      for(const player of session.lineupSnapshot.filter(p=>pending.allowedEmergencyKeeperIds.includes(p.playerId))){
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="match-subs-player";
+        button.textContent=`${player.name||player.playerId} (${player.position}) som nødkeeper`;
+        button.addEventListener("click",()=>{
+          const current=state.matchday?.session;
+          if(current?.id!==session.id||current?.phase!==session.phase)return;
+          const next=resolveEmergencyKeeper(current,{playerId:player.playerId});
+          if(next===current)return;
+          if(next.matchClockVersion===2&&!validateFineClockSave(next))return;
+          state.matchday.session=next;
+          saveMatchdayState();
+          renderApp();
+        });
+        panel.append(button);
+      }
+      card.append(panel);
+      return;
+    }
+    appendMatchdaySubheading(panel,"Påkrevd skadeinnbytte");
+    appendMatchdayMeta(panel,`${pending.minute}′ ${pending.name || pending.playerId} er skadet. Anslått fravær: ${pending.injury.weeksOut} uker. Velg erstatter før kampen fortsetter.`);
+    const ranked=rankSubstitutionsForSlot({session,outPlayerId:pending.playerId,minute:pending.minute,gameState:visibleMatchGameState(session).state});
+    for(const entry of ranked){
+      if(Array.isArray(pending.allowedReplacementIds)&&!pending.allowedReplacementIds.includes(entry.inPlayerId))continue;
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="match-subs-player";
+      button.textContent=`${entry.inName} inn · passform ${entry.matchScoreAfter}`;
+      button.addEventListener("click",()=>makeSubstitution(pending.playerId,entry.inPlayerId));
+      panel.append(button);
+    }
+    card.append(panel);
+    return;
+  }
   const { bench, onPitch, remaining } = availableSubstitutions(session);
+  const vacancy=session.emergencyVacancy;
+  if(vacancy&&getSessionEventIndex(session)!==null&&session.liveMinute>=vacancy.minute&&session.liveMinute===currentPeriodEndMinute(session)&&session.liveMinute<90&&remaining>0){
+    const candidates=bench.filter(p=>Number.isFinite(p.fitBySlot?.[vacancy.slotId]?.matchScore));
+    if(candidates.length){
+      const panel=document.createElement("aside");
+      panel.className="matchday-decision-entry";
+      appendMatchdaySubheading(panel,"Fyll ledig uteposisjon");
+      appendMatchdayMeta(panel,"Nødkeeperen blir i mål. Du kan bruke ett innbytte for å fylle den ledige posisjonen ved denne kamppausen.");
+      for(const player of candidates){
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="match-subs-player";
+        button.textContent=`${player.name||player.playerId} inn som ${vacancy.position}`;
+        button.addEventListener("click",()=>{
+          const current=state.matchday?.session;
+          if(current?.id!==session.id||current.phase!==session.phase)return;
+          const next=applyEmergencyVacancySubstitution(current,{inPlayerId:player.playerId});
+          if(next===current||(next.matchClockVersion===2&&!validateFineClockSave(next)))return;
+          state.matchday.session=next;
+          saveMatchdayState();
+          renderApp();
+        });
+        panel.append(button);
+      }
+      card.append(panel);
+    }
+  }
   if (!Array.isArray(onPitch) || onPitch.length === 0) return;
 
   const wrap = document.createElement("details");
@@ -12800,7 +13128,8 @@ function makeSubstitution(outPlayerId, inPlayerId, {savedKey=null,matchId=null,p
   const available=availableSubstitutions(session);
   if(available.remaining<=0||!available.onPitch.some(p=>p.playerId===outPlayerId)||
     !available.bench.some(p=>p.playerId===inPlayerId))return;
-  const context=substitutionPreferenceContext(session,outPlayerId);
+  if(session.pendingMatchInjury && (savedKey || session.pendingMatchInjury.playerId!==outPlayerId))return;
+  const context=session.pendingMatchInjury?null:substitutionPreferenceContext(session,outPlayerId);
   if(savedKey){
     if(!context)return;
     const action=choiceDecision(currentChoiceRegister(),context.event,context.standing);
@@ -12826,7 +13155,7 @@ function makeSubstitution(outPlayerId, inPlayerId, {savedKey=null,matchId=null,p
 
 // Utfør planbyttet på den aktive kampsesjonen.
 function applyManagerPlanChoice(session,planId) {
-  if (!session || session.phase === "resolved") return session;
+  if (!session || session.pendingMatchInjury || session.phase === "resolved") return session;
   const plan = (Array.isArray(state.tactics) ? state.tactics : []).find((item) => item.id === planId);
   if (!plan) return session;
   // Compare exactly the same XI and roles under the old and proposed tactic.
@@ -12861,6 +13190,15 @@ function switchMatchPlanDuringMatch(planId) {
 // v0.2-feltene (managergrep, beste/svakeste grep, systemdom, avgjørende
 // lagdel, råd og History Go-hint) når de finnes.
 function renderMatchdayReport(container, lastMatch) {
+  if(lastMatch?.status==="adjudicated_abandonment"){
+    const card=document.createElement("article");card.className="matchday-result-card matchday-report-card";
+    card.dataset.matchAbandoned="settled";
+    const heading=document.createElement("h3");heading.textContent="Kampavbrudd – administrativt avgjort";
+    const detail=document.createElement("p");
+    detail.textContent=`${lastMatch.playedMinutes}′ · faktisk stilling ${lastMatch.observedScore.for}–${lastMatch.observedScore.against}. Administrativt resultat ${lastMatch.score.for}–${lastMatch.score.against}.`;
+    const explanation=document.createElement("p");explanation.textContent="Tabellen er oppdatert. Faktiske spilleminutter og skader er registrert.";
+    card.append(heading,detail,explanation);container.append(card);return;
+  }
   const report = createMatchReport(lastMatch);
   if (!report || typeof report !== "object") {
     const empty = document.createElement("p");
@@ -12873,6 +13211,13 @@ function renderMatchdayReport(container, lastMatch) {
   const card = document.createElement("article");
   card.className = "matchday-result-card matchday-report-card";
 
+  if(lastMatch?.postMatchContactInjuries?.length){
+    const medical=document.createElement("aside");medical.className="matchday-decision-entry";medical.dataset.postMatchContactInjuries="true";
+    appendMatchdaySubheading(medical,"Skader konstatert etter kampen");
+    for(const event of lastMatch.postMatchContactInjuries)appendMatchdayMeta(medical,
+      `${event.name||event.playerId}: ${event.injury.kind==="tackle"?"taklingsskade":"kontaktskade"} · anslått fravær ${event.injury.weeksOut} uker.`);
+    card.append(medical);
+  }
   const safeOutcome = ["win", "draw", "loss"].includes(report.outcome) ? report.outcome : "draw";
   const safeOutcomeLabel = { win: "Seier", draw: "Uavgjort", loss: "Tap" }[safeOutcome];
 
@@ -13145,9 +13490,45 @@ function renderMatchday(teamFit) {
   container.textContent = "";
   const commandContainer = elements.matchdayCommand || container;
   if (commandContainer !== container) commandContainer.textContent = "";
-  renderMatchdayGate(commandContainer, teamFit);
-
   const session = state.matchday?.session || null;
+  if(session?.abandonment){
+    const record=validateAbandonedMatchSave(session)?createAbandonedMatchRecord(session):null;
+    const card=document.createElement("article");
+    card.className="matchday-result-card matchday-report-card";
+    card.dataset.matchAbandoned="true";
+    const heading=document.createElement("h3");
+    heading.textContent="Kampen er avbrutt";
+    const detail=document.createElement("p");
+    detail.textContent=record
+      ?`${record.playedMinutes}′ · ${record.observedScore.for}–${record.observedScore.against} ved avbruddet · seks spillere igjen.`
+      :"Avbruddsrapporten kunne ikke valideres.";
+    const status=document.createElement("p");
+    status.textContent="Offisielt resultat avventer administrativ avgjørelse. Ingen tabellpoeng er registrert.";
+    card.append(heading,detail,status);
+    if(record&&canUseLeagueAbandonmentPilot({mode:state.modeEnvelope?.activeMode,season:state.leagueSeason,playoff:state.leaguePlayoff,session})){
+      const resolve=document.createElement("button");
+      resolve.type="button";resolve.textContent="Registrer administrativt kampresultat";
+      resolve.addEventListener("click",()=>{
+        if(state.matchday?.session!==session)return;
+        const snapshot=prepareLeagueAbandonmentSnapshot(captureModeSession(state),{intensity:getMatchIntensityFactor()});
+        const envelope=persistLeagueAbandonmentSnapshot(localStorage,state.modeEnvelope,snapshot);
+        if(!envelope){status.textContent="Oppgjøret kunne ikke lagres. Kampavbruddet er beholdt; prøv igjen.";return;}
+        state.modeEnvelope=envelope;
+        applyModeSession(state,envelope.sessions.league);
+        stopMatchLive();
+        // Legacy mirrors are secondary; the authoritative envelope is already saved.
+        saveLeagueSeason();savePlayerCondition();savePlayerSeasonStats();saveMatchdayState();
+        invalidateAvailability();
+        renderApp();focusCompletedMatchday();
+      });
+      const rule=document.createElement("p");
+      rule.textContent="Spillets foreløpige ligaregel: administrativt tap 0–3, eller behold en større faktisk tapsmargin.";
+      card.append(rule,resolve);
+    }
+    container.append(card);
+    return;
+  }
+  renderMatchdayGate(commandContainer, teamFit);
 
   if (session) {
     if (session.phase === "pre_match") {
@@ -13447,7 +13828,7 @@ function getPlannedRoleByPlayerId() {
 // Uka gjøres opp: belastning/form/skade til tilstandsmotoren, rollefortrolighet
 // til fortrolighetsmotoren. Kalles fra applyWeeklyPlayerRecovery, etter lagets
 // hvile — egen restitusjon skal legge seg OPPÅ den, ikke bli spist av den.
-function applyIndividualTrainingWeek() {
+function applyIndividualTrainingWeek(completedWeek = Number(state.clubWeekState?.week)) {
   const assignments = getIndividualAssignments();
   if (assignments.length === 0) return [];
 
@@ -13457,8 +13838,11 @@ function applyIndividualTrainingWeek() {
   const playersById = {};
   getUnlockedPlayers().forEach((player) => { playersById[player.id] = player; });
 
+  const learningFactorsByPlayerId = isLeagueModeActive() && state.leagueSeason?.status === "active"
+    ? buildTrainingLearningFactors(getInboxState(), assignments, conditionsById, Number(state.leagueSeason.seasonNumber) || 1, completedWeek) : {};
   const resolved = resolveIndividualTrainingWeek({
     catalogue: state.individualTrainingCatalogue,
+    learningFactorsByPlayerId,
     assignments,
     playersById,
     conditionsById,
@@ -13469,6 +13853,8 @@ function applyIndividualTrainingWeek() {
     )
   });
 
+  const roleBefore = getRoleFamiliarityStore();
+  const weaknessBefore = getWeaknessProgressStore();
   state.playerCondition = applyIndividualTrainingEffects(conditions, resolved);
   savePlayerCondition();
 
@@ -13484,12 +13870,35 @@ function applyIndividualTrainingWeek() {
     const gains = resolved.weaknessTargets.map((target) => ({
       playerId: target.playerId,
       attributeId: target.attributeId,
-      growth: weeklyWeaknessGrowth(state.weaknessCatalogue, target.attributeId, target.staffFactor)
+      growth: weeklyWeaknessGrowth(state.weaknessCatalogue, target.attributeId, target.staffFactor, target.learningFactor)
     }));
     state.teamMerits.weaknessProgress = applyWeaknessTraining(getWeaknessProgressStore(), gains);
     saveTeamMerits();
   }
 
+  if (state.teamMerits && isLeagueModeActive() && state.leagueSeason?.managerClubId) {
+    const roleAfter = getRoleFamiliarityStore();
+    const weaknessAfter = getWeaknessProgressStore();
+    const milestones = [
+      ...resolved.familiarityGains.map(gain => ({ type: "role", playerId: gain.playerId,
+        playerName: playersById[gain.playerId]?.name, targetId: gain.roleId,
+        targetName: state.roles.find(role => role.id === gain.roleId)?.name,
+        before: getRoleFamiliarity(roleBefore, gain.playerId, gain.roleId),
+        after: getRoleFamiliarity(roleAfter, gain.playerId, gain.roleId) })),
+      ...resolved.weaknessTargets.map(target => ({ type: "weakness", playerId: target.playerId,
+        playerName: playersById[target.playerId]?.name, targetId: target.attributeId,
+        targetName: getWeaknessAttribute(state.weaknessCatalogue, target.attributeId)?.label,
+        before: getWeaknessProgress(weaknessBefore, target.playerId, target.attributeId),
+        after: getWeaknessProgress(weaknessAfter, target.playerId, target.attributeId) }))
+    ];
+    if (milestones.length) {
+      state.teamMerits.inbox = recordStaffTrainingMail(getInboxState(), {
+        kind: "training_completed", scope: [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason.managerClubId].join(":"),
+        season: String(state.leagueSeason.seasonNumber || 1), week: completedWeek, day: 7, milestones
+      });
+      saveTeamMerits();
+    }
+  }
   return resolved.reports;
 }
 
@@ -13675,6 +14084,31 @@ function renderIndividualTraining() {
     status.className = "muted-text";
     status.textContent = describeCondition(condition);
     card.append(title, status);
+    const reaction=workloadReaction(condition);
+    if(reaction.trust<=55||reaction.trust>=85){
+      const message=document.createElement("p");
+      message.dataset.workloadReaction="true";
+      message.className="muted-text";
+      message.textContent=reaction.label+(reaction.requestsRest?". Spilleren ber om avlastning.":".");
+      card.append(message);
+    }
+    const history=injuryHistorySummary(condition);
+    if(history.total>0){
+      const details=document.createElement("details");
+      details.dataset.playerInjuryHistory="true";
+      const heading=document.createElement("summary");
+      heading.textContent=`Skadehistorikk i spillet: ${history.total} registrert · ${history.relapses} tilbakefall`;
+      details.append(heading);
+      const list=document.createElement("ul");
+      for(const injury of [...history.recent].reverse()){
+        const item=document.createElement("li");
+        const source=({"live-match":"Under kamp","post-match":"Etter kamp",training:"Trening"})[injury.source]||"Registrert skade";
+        item.textContent=`${source}: ${injury.reason || "Belastningsskade"} · opprinnelig anslått ${injury.weeksOut} uker`;
+        list.append(item);
+      }
+      details.append(list);
+      card.append(details);
+    }
 
     // Svake sider er ikke en dom over spilleren — de er svaret på «hvor koster
     // det noe å bruke ham?». Derfor står de synlig på kortet der du velger hva
@@ -15705,8 +16139,10 @@ function messageMatchesClubWeek(message) {
 
   const conditions = message.conditions;
 
+  // Rutineinformasjon hører til arbeidsflaten. Mail krever en faktisk
+  // tilstand, en respons på et valg eller en eksplisitt oppstartsbeskjed.
   if (!conditions || Object.keys(conditions).length === 0) {
-    return true;
+    return Boolean(message.isReply || (week === 1 && (message.maxWeek === 1 || message.id === "welcome_from_board")));
   }
 
   const { metric, operator, value } = conditions;
@@ -15775,16 +16211,24 @@ function getActiveInboxMessages() {
 // conditions huskes da i historikken selv etter at conditions slutter å matche.
 function syncDeliveredInboxMessages(activeMessages) {
   let changed = false;
+  const newIds = [];
 
   for (const message of activeMessages) {
     if (message?.id && !state.deliveredInboxMessageIds.has(message.id)) {
       state.deliveredInboxMessageIds.add(message.id);
+      newIds.push(message.id);
       changed = true;
     }
   }
 
   if (changed) {
     saveDeliveredInboxMessageIds();
+    if(state.teamMerits && isLeagueModeActive()){
+      const inbox=getInboxState();
+      const day={analysis:1,inbox:2,training:3,match_prep:5,matchday:6,review:7}[state.clubWeekState?.phase]||1;
+      state.teamMerits.inbox={...inbox,staticMailDates:recordStaticMailDates(inbox.staticMailDates,newIds,{season:Number(state.leagueSeason?.seasonNumber)||1,week:Number(state.clubWeekState?.week)||1,day})};
+      saveTeamMerits();
+    }
   }
 }
 
@@ -15835,8 +16279,9 @@ function getActiveInboxThreads() {
   const activeMessages = getActiveInboxMessages();
   syncDeliveredInboxMessages(activeMessages);
 
+  const archivedIds=new Set(getInboxState().archivedStaticMailIds);
   const unreadActiveMessages = activeMessages.filter((message) => {
-    return message?.id && !state.readInboxMessageIds.has(message.id);
+    return message?.id && !archivedIds.has(message.id) && !state.readInboxMessageIds.has(message.id);
   });
 
   return groupInboxMessagesByThread(unreadActiveMessages);
@@ -15855,8 +16300,7 @@ function getInboxWeeklyCap() {
 // Uleste tråder som faktisk krever oppmerksomhet nå, begrenset av ukas kvote.
 // Å lese én mail skjuler aldri de andre og flytter aldri Club Week-fasen.
 function getInboxAttentionCount() {
-  const total = getActiveInboxThreads().length + getUnreadInboxEventCount(getInboxState());
-  return Math.min(getInboxWeeklyCap(), total);
+  return getActiveInboxEventThreads(getInboxState()).filter((thread) => classifyInboxCandidate("event", thread) === "decision").length;
 }
 
 function clubCommunicationAction(kind) {
@@ -15873,18 +16317,26 @@ function clubCommunicationAction(kind) {
 function mapInboxEventToCommunication(thread) {
   const selected = thread?.choices?.find((choice) => choice.id === thread.resolvedChoiceId) || null;
   const source = { kind: "event", threadId: thread.id };
+  const canAnswer = thread.status !== "archived" && thread.status !== "resolved";
   return {
     id: thread.id,
-    threadId: thread.id,
-    dayIndex: 2,
+    threadId: thread.conversationId || thread.id,
+    dayIndex: thread.deliveredDay || 2,
+    deliveredWeek: thread.deliveredWeek,
+    season: thread.deliveredSeason,
+    isRead: thread.status !== "unread",
+    archived: thread.status === "archived",
     senderName: thread.sender || INBOX_EVENT_SENDER_ROLES[thread.type] || "Klubbkontoret",
     senderRole: INBOX_EVENT_TYPE_LABELS[thread.type] || "Klubbsignal",
+    category: classifyInboxCandidate("event", thread),
     subject: thread.title,
     preview: thread.summary,
     body: thread.body,
     priority: thread.priority === "medium" ? "normal" : thread.priority,
-    action: clubCommunicationAction(thread.linkedAction?.kind),
-    choices: (thread.choices || []).map((choice) => ({
+    action: thread.playerId && thread.type === "medical"
+      ? { label: "Se individuell oppfølging", target: "trening", focusId: "trainingDayChangeIndividual" }
+      : clubCommunicationAction(thread.linkedAction?.kind),
+    choices: (canAnswer ? thread.choices || [] : []).map((choice) => ({
       id: choice.id,
       label: choice.label,
       description: choice.description,
@@ -15897,29 +16349,38 @@ function mapInboxEventToCommunication(thread) {
     reply: selected
       ? { title: `Valgt: ${selected.label}`, body: (selected.resultText || []).join(" ") }
       : null,
+    playerDialogue: getPlayerDialogue(thread),
+    trigger: { kind: "inbox_event", threadId: thread.id, type: thread.type },
     source
   };
 }
 
 function mapStaticInboxToCommunication(threadGroup) {
-  const message = [...(threadGroup?.messages || [])]
-    .reverse()
-    .find((candidate) => getChoicesForMessage(candidate?.id).length > 0) || threadGroup?.latestMessage;
+  const message = threadGroup?.latestMessage;
   if (!message?.id) return null;
   const sender = threadGroup.sender || getThreadSender(threadGroup.thread, message);
   const selected = getSelectedChoiceForMessage(message.id);
   const source = { kind: "static", messageId: message.id, threadId: threadGroup.threadId };
+  const inbox=getInboxState();
+  const archived=inbox.archivedStaticMailIds.includes(message.id);
+  const date=inbox.staticMailDates[message.id];
+  const canAnswer = !archived && messageMatchesClubWeek(message);
   return {
     id: message.id,
     threadId: threadGroup.threadId,
-    dayIndex: 2,
+    dayIndex: date?.day || 2,
+    deliveredWeek:date?.week || null,
+    season:date?.season || null,
+    archived,
+    isRead:archived||state.readInboxMessageIds.has(message.id),
     senderName: sender?.name || message.from || "Klubbkontoret",
     senderRole: message.tag || sender?.defaultTag || threadGroup.thread?.category || "Klubbmail",
+    category: classifyInboxCandidate("static", threadGroup),
     subject: message.title || threadGroup.thread?.subject || "Melding fra klubben",
     preview: message.body,
     body: [message.body],
     priority: inboxThreadRequiresReply(threadGroup) ? "high" : "normal",
-    choices: getChoicesForMessage(message.id).map((choice) => ({
+    choices: (canAnswer ? getChoicesForMessage(message.id) : []).map((choice) => ({
       id: choice.id,
       label: choice.label,
       description: choice.responseTitle || "",
@@ -15930,20 +16391,39 @@ function mapStaticInboxToCommunication(threadGroup) {
       source
     })),
     reply: selected ? { title: selected.responseTitle, body: selected.responseBody } : null,
+    trigger: message.isReply
+      ? { kind: "manager_reply", messageId: message.replyToMessageId || null }
+      : message.conditions?.metric
+        ? { kind: "game_state_threshold", metric: message.conditions.metric }
+        : { kind: "manager_appointment" },
     source
   };
 }
 
+function medicalInboxPriority(thread) {
+  return thread?.id?.startsWith("inbox:medical:squad:") && thread.status==="unread" ? 1 : 0;
+}
+
 function getClubCommunicationInboxSignals() {
   const priorityWeight = { urgent: 4, high: 3, medium: 2, low: 1 };
-  const eventSignals = getActiveInboxEventThreads(getInboxState())
-    .sort((a, b) => (priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1))
+  const currentWeek = Number(state.clubWeekState?.week) || 1;
+  const eventSignals = getInboxState().threads
+    .filter((thread) => (!thread.deliveredSeason || thread.deliveredSeason === (Number(state.leagueSeason?.seasonNumber)||1)) && (thread.deliveredWeek === currentWeek || (!thread.deliveredWeek && thread.status !== "archived" && thread.status !== "resolved")))
+    .sort((a, b) => medicalInboxPriority(b)-medicalInboxPriority(a) || (priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1))
     .map(mapInboxEventToCommunication);
-  const staticSignals = groupInboxMessagesByThread(getActiveInboxMessages())
+  // Fase alene er ikke et signal. Bare introduksjon ved oppstart, faktiske
+  // terskler i spilltilstanden og svar på managerens egne valg går til mail.
+  const triggeredMessages = getActiveInboxMessages().filter((message) =>
+    message.isReply ||
+    (Number(state.clubWeekState?.week || 1) === 1 && (message.maxWeek === 1 || message.id === "welcome_from_board")) ||
+    (message.conditions?.metric && Number.isFinite(message.conditions?.value))
+  );
+  const staticSignals = groupInboxMessagesByThread(triggeredMessages)
     .sort((a, b) => getInboxThreadPriorityScore(b) - getInboxThreadPriorityScore(a))
-    .map(mapStaticInboxToCommunication)
+    .flatMap(group => group.messages.map(message => mapStaticInboxToCommunication({ ...group, latestMessage: message })))
     .filter(Boolean);
-  return [...eventSignals, ...staticSignals].slice(0, getInboxWeeklyCap());
+  // Kvoten gjelder kuraterte råd, aldri faktiske hendelser eller åpne beslutninger.
+  return [...eventSignals, ...staticSignals.slice(0, getInboxWeeklyCap())];
 }
 
 function getClubCommunicationContext() {
@@ -15965,14 +16445,64 @@ function getClubCommunicationContext() {
     },
     analysisPlan: analysis.currentPlanReady ? analysis.savedPlan : null,
     playerConditions: getPlayerCondition(),
-    staff: getStaffIdentitySummary().activeStaff || [],
+    staff: (getStaffIdentitySummary().activeStaff || []).map(member=>{
+      const actual=getHiredStaff().find(staff=>staff.id===member.id);
+      return {...member,expertise:(actual?.expertiseIds||[]).map(id=>state.expertise.find(item=>item.id===id)?.name).filter(Boolean)};
+    }),
     inboxSignals: getClubCommunicationInboxSignals(),
     readMessageIds: [...state.readInboxMessageIds]
   };
 }
 
+function getPersistentClubCommunicationTimeline() {
+  if(isLeagueModeActive()&&state.teamMerits)syncDeliveredInboxMessages(getActiveInboxMessages());
+  const context = getClubCommunicationContext();
+  const timeline = createClubCommunicationTimeline(context);
+  if (!isLeagueModeActive() || !state.teamMerits) return timeline;
+  const inbox = getInboxState();
+  const season = Number(state.leagueSeason?.seasonNumber) || 1;
+  const history = recordCommunicationHistory(inbox.communicationHistory, timeline, season);
+  if (JSON.stringify(history) !== JSON.stringify(inbox.communicationHistory)) {
+    state.teamMerits.inbox = {...inbox,communicationHistory:history};
+    saveTeamMerits();
+  }
+  return {...timeline,messages:[...timeline.messages.filter(m => m.source || !m.id.startsWith("club-mail:")), ...communicationHistoryForWeek(history, season, timeline.week)].sort((a,b)=>a.dayIndex-b.dayIndex||a.time.localeCompare(b.time)||a.id.localeCompare(b.id))};
+}
+
+function getHistoricalClubCommunication() {
+  const inbox=getInboxState();
+  const messages=[...inbox.communicationHistory];
+  for(const thread of inbox.threads){
+    if(!thread.deliveredSeason||!thread.deliveredWeek||!thread.deliveredDay)continue;
+    const signal=mapInboxEventToCommunication(thread);
+    const m=normalizeClubMailSignal(signal,{week:thread.deliveredWeek});
+    if(m)messages.push({...m,season:thread.deliveredSeason,deliveredWeek:thread.deliveredWeek,dayIndex:thread.deliveredDay,choices:[]});
+  }
+  for(const group of groupInboxMessagesByThread(getAllRuntimeInboxMessages())){
+    for(const message of group.messages){
+      const date=inbox.staticMailDates[message.id];if(!date)continue;
+      const signal=mapStaticInboxToCommunication({...group,latestMessage:message});
+      if(!signal)continue;
+      const m=normalizeClubMailSignal(signal,{week:date.week,readMessageIds:[...state.readInboxMessageIds]});
+      if(m)messages.push({...m,season:date.season,deliveredWeek:date.week,dayIndex:date.day,choices:[]});
+    }
+  }
+  return {season:Number(state.leagueSeason?.seasonNumber)||1,messages,weeks:listCommunicationWeeks(messages),scope:state.gameStartState?.activeLeagueSaveId||"legacy"};
+}
+function changeGeneratedMail(id, action) {
+  if (!state.teamMerits || !isLeagueModeActive()) return;
+  const inbox = getInboxState();
+  state.teamMerits.inbox = {...inbox,communicationHistory:updateCommunicationHistory(inbox.communicationHistory,id,action)};
+  saveTeamMerits();
+}
+
 function markClubCommunicationRead(detail = {}) {
   const messageId = typeof detail.messageId === "string" ? detail.messageId : "";
+  if (detail.source?.kind === "generated") {
+    changeGeneratedMail(messageId,"read");
+    renderApp();
+    return;
+  }
   if (messageId) state.readInboxMessageIds.add(messageId);
   if (detail.source?.kind === "static" && detail.source.messageId) {
     state.readInboxMessageIds.add(detail.source.messageId);
@@ -15985,9 +16515,25 @@ function markClubCommunicationRead(detail = {}) {
   renderApp();
 }
 
+function archiveClubCommunication(detail={}) {
+  if(!state.teamMerits||!isLeagueModeActive())return;
+  const id=detail.messageId;
+  if(detail.source?.kind==="generated"){changeGeneratedMail(id,"archive");renderApp();return;}
+  if(detail.source?.kind==="event"&&id===detail.source.threadId){archiveInboxEventThread(id);return;}
+  if(detail.source?.kind==="static"&&id===detail.source.messageId&&state.deliveredInboxMessageIds.has(id)){
+    const inbox=getInboxState();state.teamMerits.inbox={...inbox,archivedStaticMailIds:[...new Set([...inbox.archivedStaticMailIds,id])]};
+    state.readInboxMessageIds.add(id);saveReadInboxMessageIds();saveTeamMerits();renderApp();
+  }
+}
+
 function chooseClubCommunication(detail = {}) {
-  if (detail.source?.kind === "event") chooseInboxEventChoice(detail.source.threadId, detail.choiceId);
-  else chooseInboxChoice(detail.choiceId);
+  if (detail.source?.kind === "event") {
+    const thread = getInboxState().threads.find(t => t.id === detail.source.threadId);
+    if (thread && thread.status !== "archived" && thread.status !== "resolved") chooseInboxEventChoice(thread.id, detail.choiceId);
+  } else if (detail.source?.kind === "static") {
+    const message = getActiveInboxMessages().find(m => m.id === detail.source.messageId && !getInboxState().archivedStaticMailIds.includes(m.id));
+    if (message && getChoicesForMessage(message.id).some(c => c.id === detail.choiceId)) chooseInboxChoice(detail.choiceId);
+  }
 }
 
 // Trådarkiv: levert historikk som ikke er ulest-aktiv. En melding som fortsatt
@@ -16078,7 +16624,7 @@ function createMessageCard(message, isEmpty = false) {
 // Bygg svarvalg-blokk for én melding. Returnerer null hvis meldingen ikke har
 // valg. Hvis et svar allerede er valgt, vises en responsblokk; ellers vises
 // knapper. Bruker kun createElement/textContent – aldri innerHTML.
-function createInboxChoiceBlock(message) {
+function createInboxChoiceBlock(message, { readOnly = false } = {}) {
   const messageId = message?.id;
   if (typeof messageId !== "string") {
     return null;
@@ -16121,7 +16667,7 @@ function createInboxChoiceBlock(message) {
     }
 
     container.append(response);
-  } else {
+  } else if (!readOnly) {
     choices.forEach((choice) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -16158,15 +16704,15 @@ function updateInboxSignalGate({ visibleEventActive, visibleActiveThreads }) {
   // og følger samme ukekvote som pulsen og «Neste handling». «Krever svar»
   // teller kun tråder som faktisk vises nå, så tallet aldri peker på tråder
   // spilleren ikke ser.
-  const unreadCount = getInboxAttentionCount();
+  const unreadCount = getActiveInboxThreads().length + getUnreadInboxEventCount(getInboxState());
   // Avsendere som venter på et svar akkurat nå — brukt både til «Krever svar»-
   // tallet og til å navngi hvem som venter i statuslinjen.
   const replySenders = [
     ...visibleEventActive
-      .filter((thread) => thread.status !== "resolved" && thread.choices?.length)
+      .filter((thread) => classifyInboxCandidate("event", thread) === "decision")
       .map((thread) => thread.sender || INBOX_EVENT_SENDER_ROLES[thread.type] || "Klubben"),
     ...visibleActiveThreads
-      .filter(inboxThreadRequiresReply)
+      .filter((threadGroup) => classifyInboxCandidate("static", threadGroup) === "decision")
       .map((threadGroup) => threadGroup.sender?.name || threadGroup.latestMessage?.from || "Klubbkontoret")
   ];
   const requiresReplyCount = replySenders.length;
@@ -16181,15 +16727,12 @@ function updateInboxSignalGate({ visibleEventActive, visibleActiveThreads }) {
         : `${requiresReplyCount} · ${formatSenderList(replySenders)}`;
   }
   if (elements.inboxSignalStatus) {
-    const visibleCount = visibleEventActive.length + visibleActiveThreads.length;
-    if (unreadCount <= 0) {
-      elements.inboxSignalStatus.textContent = "Ingen kritiske signaler nå";
-    } else if (requiresReplyCount > 0) {
+    if (requiresReplyCount > 0) {
       elements.inboxSignalStatus.textContent =
-        `${formatSenderList(replySenders)} venter på et svar før du går til trening.`;
+        `${formatSenderList(replySenders)} venter på en beslutning.`;
     } else {
       elements.inboxSignalStatus.textContent =
-        `${visibleCount === 1 ? "Ett tydelig signal" : `${visibleCount} viktige signaler`} er nok før du går til trening.`;
+        "Råd og informasjon krever ikke svar.";
     }
   }
 }
@@ -16387,6 +16930,29 @@ function getInboxEventImpactLabels(thread) {
 // Bygg/forny innboksens levende tråder fra gjeldende kontekst. Idempotent:
 // integrateInboxThreads dupliserer aldri tråder, og vi lagrer kun når noe faktisk
 // endret seg. Muterer ALDRI History Go-progresjon (kun teamMerits.inbox).
+function getBoardSeasonMailContext() {
+  const season = state.leagueSeason;
+  if (!isLeagueModeActive() || !season?.managerClubId || !Array.isArray(season.fixtures)) return null;
+  const row = createLeagueTable(season).find(entry => entry.isManager);
+  if (!row) return null;
+  const fixtures = season.fixtures.flatMap(round => round.matches || []).filter(match =>
+    match.homeClubId === season.managerClubId || match.awayClubId === season.managerClubId);
+  const results = fixtures.filter(match => match.status === "completed" && match.result &&
+    Number.isFinite(match.result.homeGoals) && Number.isFinite(match.result.awayGoals)).map(match => {
+      const home = match.homeClubId === season.managerClubId;
+      const gf = home ? match.result.homeGoals : match.result.awayGoals;
+      const ga = home ? match.result.awayGoals : match.result.homeGoals;
+      return gf > ga ? "win" : gf < ga ? "loss" : "draw";
+    });
+  return {
+    key: [state.gameStartState?.activeLeagueSaveId || "legacy", season.managerClubId,
+      season.tier?.id || season.competition?.tierId || "league", season.seasonNumber || 1].join(":"),
+    status: season.status, row, target: getSeasonTarget(),
+    totalMatches: fixtures.length, clubCount: season.clubs?.length || 0, results,
+    review: Number(state.seasonReview?.seasonNumber) === Number(season.seasonNumber) ? state.seasonReview : null
+  };
+}
+
 function refreshInboxEvents(teamFit) {
   if (!state.teamMerits) {
     return;
@@ -16402,7 +16968,22 @@ function refreshInboxEvents(teamFit) {
           goalsFor: lastMatch.score?.for,
           goalsAgainst: lastMatch.score?.against,
           opponentName: lastMatch.opponent?.name,
-          week: lastMatch.playedInClubWeek
+          week: lastMatch.playedInClubWeek,
+          selectionSnapshot: lastMatch.clubMailSelection,
+          leagueRound: lastMatch.leagueContext?.round,
+          leagueSeasonKey: lastMatch.clubMailSeasonKey,
+          appearances: lastMatch.playerStats?.appearances,
+          goals: lastMatch.playerStats?.goals,
+          tacticalEvidence: {
+            formationId: lastMatch.formationSnapshot?.id,
+            weakMetric: lastMatch.exposedWeaknessMetric,
+            weakMetricValue: lastMatch.exposedWeaknessValue,
+            shotXg: lastMatch.matchClockVersion === 2 ? lastMatch.sampledShotXg : null,
+            decisions: lastMatch.decisions,
+            planChanges: lastMatch.planChanges,
+            trainingHelped: lastMatch.trainingFocus?.helped === true,
+            trainingName: lastMatch.trainingFocus?.name
+          }
         }
       : null;
 
@@ -16421,12 +17002,27 @@ function refreshInboxEvents(teamFit) {
     trainingPrograms = [];
   }
 
+  const boardSeason = getBoardSeasonMailContext();
+  const availability = getAvailability();
+  // Bare den aktive, hydrererte ligatroppen. Spillerpoolen er ikke en
+  // overgangsliste, og oppstart/migrering etablerer kun observasjonsgrunnlag.
+  const recruitment = boardSeason?.status === "active" && state.teamMerits?.playerPoolSquadVersion === 1
+    ? { key: boardSeason.key, pool: availability.playerPoolPlayers, squad: availability.unlockedPlayers, minSquad: REQUIRED_SQUAD_SIZE }
+    : null;
   const before = getInboxState();
   const after = integrateInboxThreads(before, {
+    season: Number(state.leagueSeason?.seasonNumber) || 1,
+    week: Number(state.clubWeekState?.week) || 1,
+    phase: state.clubWeekState?.phase,
+    playerConditions: getPlayerCondition(),
+    activePlayerIds: availability.unlockedPlayers.map(player=>player.id),
+    boardSeason,
+    recruitment,
+    mailEconomy: Boolean(boardSeason),
     offPitchState,
     trainingPrograms,
     matchdayResult,
-    availability: getAvailability(),
+    availability,
     formation: getFormation(),
     tactic: getTactic(),
     teamFit,
@@ -16446,7 +17042,9 @@ function chooseInboxEventChoice(threadId, choiceId) {
   if (!state.teamMerits) {
     return;
   }
-  const result = applyInboxChoice(getInboxState(), threadId, choiceId, {});
+  const day={analysis:1,inbox:2,training:3,match_prep:5,matchday:6,review:7}[state.clubWeekState?.phase];
+  const decisionDate=isLeagueModeActive()?{season:Number(state.leagueSeason?.seasonNumber),week:Number(state.clubWeekState?.week),day}:null;
+  const result = applyInboxChoice(getInboxState(), threadId, choiceId, {decisionDate});
   state.teamMerits.inbox = result.inboxState;
   if (result.offPitchEvent) {
     state.teamMerits.offPitch = applyOffPitchEvent(getOffPitchState(), result.offPitchEvent);
@@ -16504,6 +17102,12 @@ function createInboxEventThreadCard(thread, options = {}) {
   priorityTag.textContent = INBOX_EVENT_PRIORITY_LABELS[thread.priority] || thread.priority;
 
   meta.append(from, typeTag, priorityTag);
+  if (thread.deliveredWeek && thread.deliveredDay) {
+    const date = document.createElement("span");
+    date.className = "message-tag";
+    date.textContent = `Uke ${thread.deliveredWeek} · ${["", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"][thread.deliveredDay]}`;
+    meta.append(date);
+  }
 
   if (thread.status !== "unread" && INBOX_EVENT_STATUS_LABELS[thread.status]) {
     const statusTag = document.createElement("span");
@@ -16563,7 +17167,7 @@ function createInboxEventThreadCard(thread, options = {}) {
   }
 
   // Resultat etter valg (resolved) eller valgknapper (unread/read).
-  if (thread.status === "resolved") {
+  if (thread.resolvedChoiceId) {
     const chosen = thread.choices.find((choice) => choice.id === thread.resolvedChoiceId);
     if (chosen) {
       const response = document.createElement("div");
@@ -16580,7 +17184,7 @@ function createInboxEventThreadCard(thread, options = {}) {
       });
       bodyNodes.push(response);
     }
-  } else if (thread.choices.length) {
+  } else if (thread.choices.length && thread.status !== "archived" && !options.archived) {
     const choiceList = document.createElement("div");
     choiceList.className = "inbox-choice-list";
     thread.choices.forEach((choice) => {
@@ -16635,6 +17239,12 @@ function createInboxEventThreadCard(thread, options = {}) {
 // Render Innboks som en beslutningsflate: én aktiv sak i fokus, resten i en
 // kort kø og levert/løst innhold i historikken. Samme tråd- og valgmodeller som
 // før; dette endrer bare prioritering og presentasjon.
+// Optional responses are not required decisions. Escalate only urgent unresolved medical/board signals.
+function classifyInboxCandidate(kind, payload) {
+  if (kind === "event") return classifyClubMessage(payload);
+  return classifyClubMessage({ optionalReply: inboxThreadRequiresReply(payload) });
+}
+
 function createInboxCandidate(kind, payload) {
   if (kind === "event") {
     return {
@@ -16643,7 +17253,8 @@ function createInboxCandidate(kind, payload) {
       id: payload.id,
       title: payload.title || "Ny sak",
       sender: payload.sender || INBOX_EVENT_SENDER_ROLES[payload.type] || "Klubbkontoret",
-      requiresReply: payload.status !== "resolved" && Array.isArray(payload.choices) && payload.choices.length > 0
+      category: classifyInboxCandidate(kind, payload),
+      requiresReply: classifyInboxCandidate(kind, payload) === "decision"
     };
   }
   return {
@@ -16652,7 +17263,8 @@ function createInboxCandidate(kind, payload) {
     id: getThreadGroupId(payload),
     title: payload.latestMessage?.title || payload.thread?.subject || "Ny tråd",
     sender: payload.sender?.name || payload.latestMessage?.from || "Klubbkontoret",
-    requiresReply: inboxThreadRequiresReply(payload)
+    category: classifyInboxCandidate(kind, payload),
+    requiresReply: false
   };
 }
 
@@ -16665,28 +17277,181 @@ function appendInboxCandidate(container, candidate, { open = false, showReadButt
   container.append(createInboxThreadCard(candidate.payload, { open, showReadButton }));
 }
 
+// Mailbox 5.0: list and reader share one read-only index; search never changes game state.
+let mailboxView = { scope: "", folder: "inbox", query: "", selected: null, mobileReader: false, limit: 50 };
+let mailboxRequestedMessage = null;
+function openMailboxMessage(detail = {}) {
+  if (!isLeagueModeActive() || !detail.messageId) return;
+  mailboxRequestedMessage = { id: detail.messageId, kind: detail.source?.kind };
+  activateTab("inbox");
+  renderLeagueMailbox();
+}
+function renderLeagueMailbox() {
+  const list = elements.inboxQueueList, reader = elements.inboxThreadList;
+  const panel = document.querySelector("#inboxMailboxToolbar");
+  if (!list || !reader || !panel) return false;
+  const scope = [state.gameStartState?.activeLeagueSaveId || "legacy", state.leagueSeason?.managerClubId || ""].join(":");
+  if (mailboxView.scope !== scope) mailboxView = { scope, folder:"inbox", query:"", selected:null, mobileReader:false, limit:50 };
+  const activeMessages = getActiveInboxMessages();
+  syncDeliveredInboxMessages(activeMessages);
+  getPersistentClubCommunicationTimeline();
+  const inbox = getInboxState();
+  const activeIds = new Set(activeMessages.map(m=>m.id));
+  const groups = groupInboxMessagesByThread(getAllRuntimeInboxMessages().filter(m=>state.deliveredInboxMessageIds.has(m.id)));
+  const staticById = new Map(groups.map(g=>[getThreadGroupId(g),g]));
+  const rows = buildMailboxIndex(inbox,groups.map(g=>{
+    const unarchived=g.messages.filter(m=>!inbox.archivedStaticMailIds.includes(m.id));
+    const active = unarchived.filter(m=>activeIds.has(m.id));
+    const date = g.messages.map(m=>inbox.staticMailDates[m.id]).filter(Boolean).sort((a,b)=>b.season-a.season||b.week-a.week||b.day-a.day)[0];
+    return {season:date?.season,week:date?.week,day:date?.day,id:getThreadGroupId(g),sender:g.sender?.name||g.latestMessage?.from||"Klubbkontoret",
+      subject:g.thread?.subject||g.latestMessage?.title||"Melding",preview:g.latestMessage?.title||"",
+      unread:g.unreadMessages.filter(m=>!inbox.archivedStaticMailIds.includes(m.id)).length,pending:active.filter(m=>getChoicesForMessage(m.id).length&&!getSelectedChoiceForMessage(m.id)).length,
+      archived:unarchived.length===0,messageIds:g.messages.map(m=>m.id),searchText:g.messages.map(m=>[m.title,m.body].join(" ")).join(" ")};
+  }));
+  const messages = new Map(inbox.threads.map(t=>[t.id,t]));
+  for(const row of rows) row.required=row.kind==="event"?row.messageIds.filter(id=>{const t=messages.get(id);return t&&classifyInboxCandidate("event",t)==="decision";}).length:0;
+  const requested = mailboxRequestedMessage;
+  mailboxRequestedMessage = null;
+  const targetRow = requested && rows.find(r => r.kind === requested.kind && r.messageIds.includes(requested.id));
+  if (targetRow) {
+    if (targetRow.kind === "generated" && targetRow.unread && !targetRow.archived) {changeGeneratedMail(requested.id,"read");targetRow.unread=0;}
+    if(targetRow.kind==="event" && messages.get(requested.id)?.status==="unread" && state.teamMerits){
+      state.teamMerits.inbox=markInboxThreadRead(getInboxState(),requested.id);saveTeamMerits();
+      messages.set(requested.id,getInboxState().threads.find(t=>t.id===requested.id));targetRow.unread=Math.max(0,targetRow.unread-1);
+    }
+    if(targetRow.kind==="static" && !getInboxState().archivedStaticMailIds.includes(requested.id) && !state.readInboxMessageIds.has(requested.id)){
+      state.readInboxMessageIds.add(requested.id);saveReadInboxMessageIds();targetRow.unread=Math.max(0,targetRow.unread-1);
+    }
+    mailboxView.folder = "all";
+    mailboxView.query = "";
+    mailboxView.selected = targetRow.id;
+    mailboxView.mobileReader = true;
+    mailboxView.limit = Math.max(50, rows.indexOf(targetRow) + 1);
+  }
+  const visible = filterMailboxIndex(rows,mailboxView.folder,mailboxView.query);
+  const selected = rows.find(r=>r.id===mailboxView.selected)||null;
+  const unread=rows.filter(r=>!r.archived&&r.unread).length;
+  const pending=rows.filter(r=>!r.archived&&r.pending).length;
+  const required=rows.filter(r=>!r.archived&&r.required).length;
+  const activeEvents=inbox.threads.filter(t=>t.status!=="archived"&&t.status!=="resolved"&&(t.status==="unread"||t.choices.length));
+  updateInboxSignalGate({visibleEventActive:activeEvents,visibleActiveThreads:getActiveInboxThreads()});
+  if(elements.inboxSignalUnread) elements.inboxSignalUnread.textContent=String(unread);
+  if(elements.inboxSignalReplies) elements.inboxSignalReplies.textContent=String(required);
+  if(elements.inboxPulseCount) elements.inboxPulseCount.textContent=String(unread);
+  if(elements.inboxSignalStatus) elements.inboxSignalStatus.textContent=required?"Det finnes saker som krever beslutning.":"Råd og informasjon krever ikke svar.";
+  panel.hidden=false;
+  const input=panel.querySelector("input");
+  if(input.value!==mailboxView.query) input.value=mailboxView.query;
+  input.oninput=()=>{mailboxView.query=input.value;mailboxView.limit=50;mailboxView.mobileReader=false;renderLeagueMailbox();};
+  panel.querySelectorAll("[data-mail-folder]").forEach(button=>{
+    const folder=button.dataset.mailFolder;
+    button.setAttribute("aria-pressed",String(folder===mailboxView.folder));
+    const count=folder==="unread"?unread:folder==="reply"?pending:rows.filter(r=>folder==="archive"?r.archived:folder==="inbox"?!r.archived:true).length;
+    button.textContent=button.dataset.label+" ("+count+")";
+    button.onclick=()=>{mailboxView.folder=folder;mailboxView.limit=50;mailboxView.mobileReader=false;mailboxView.selected=null;renderLeagueMailbox();};
+  });
+  const layout=list.closest(".inbox-command-layout");
+  if(layout) layout.dataset.mobileReader=String(mailboxView.mobileReader);
+  const back=document.querySelector("#inboxMailboxBack");
+  if(back) back.onclick=()=>{mailboxView.mobileReader=false;renderLeagueMailbox();list.querySelector("[aria-current=true]")?.focus();};
+  list.replaceChildren();
+  const selectRow=row=>{
+    mailboxView.selected=row.id;
+    mailboxView.mobileReader=true;
+    if(row.kind==="event"){
+      let next=getInboxState();
+      for(const id of row.messageIds) if(messages.get(id)?.status==="unread") next=markInboxThreadRead(next,id);
+      if(state.teamMerits){state.teamMerits.inbox=next;saveTeamMerits();}
+    } else if(row.kind==="generated") {
+      for(const id of row.messageIds) changeGeneratedMail(id,"read");
+    } else {
+      const group=staticById.get(row.id.slice(7));
+      for(const message of group?.unreadMessages||[]) state.readInboxMessageIds.add(message.id);
+      saveReadInboxMessageIds();
+    }
+    renderLeagueMailbox();
+    reader.querySelector("h3")?.focus();
+  };
+  for(const row of visible.slice(0,mailboxView.limit)){
+    const button=document.createElement("button");
+    button.type="button";button.className="fm-mail-row";
+    button.dataset.unread=String(Boolean(row.unread));
+    button.dataset.mailRowId=row.id;
+    button.setAttribute("aria-current",String(row.id===selected?.id));
+    const top=document.createElement("span");top.className="fm-mail-row-meta";
+    const sender=document.createElement("strong");sender.textContent=row.sender;
+    const date=document.createElement("span");date.textContent=row.week?(row.season?"S"+row.season+" · ":"")+"Uke "+row.week+(row.day?" · "+["","Man","Tir","Ons","Tor","Fre","Lør","Søn"][row.day]:""):"";
+    top.append(sender,date);
+    const subject=document.createElement("span");subject.className="fm-mail-subject";subject.textContent=row.subject;
+    const meta=document.createElement("span");meta.className="fm-mail-row-preview";
+    meta.textContent=[row.required?"Krever svar":row.pending?"Valgfritt svar":"",row.messageIds.length>1?row.messageIds.length+" meldinger":"",row.preview].filter(Boolean).join(" · ");
+    button.append(top,subject,meta);button.onclick=()=>selectRow(row);list.append(button);
+  }
+  if(!visible.length){const empty=document.createElement("p");empty.className="fm-mail-empty";empty.textContent=mailboxView.query?"Ingen meldinger matcher søket.":"Ingen meldinger i denne mappen.";list.append(empty);}
+  if(visible.length>mailboxView.limit){const more=document.createElement("button");more.type="button";more.textContent="Vis flere meldinger";more.onclick=()=>{mailboxView.limit+=50;renderLeagueMailbox();};list.append(more);}
+  if(elements.inboxQueuePanel) elements.inboxQueuePanel.hidden=false;
+  if(elements.inboxQueueCount) elements.inboxQueueCount.textContent=String(visible.length);
+  reader.replaceChildren();
+  if(elements.inboxFocusTitle) elements.inboxFocusTitle.textContent=selected?.subject||"Velg en melding";
+  if(elements.inboxFocusStatus) elements.inboxFocusStatus.textContent=selected?(selected.required?"Krever svar":selected.pending?"Valgfri oppfølging":"Til informasjon"):"";
+  if(!selected){const empty=document.createElement("p");empty.className="fm-mail-empty";empty.textContent="Velg en melding i listen for å lese korrespondansen.";reader.append(empty);}
+  else {
+    const options={inbox:true,
+      previousMessages:getHistoricalClubCommunication().messages,
+      onChoice:(message,choice)=>chooseClubCommunication({messageId:message.id,source:choice.source||message.source,choiceId:choice.id}),
+      onArchive:message=>archiveClubCommunication({messageId:message.id,source:message.source}),
+      onNavigate:route=>window.dispatchEvent(new CustomEvent("hgfm:club-mail-open-work",{detail:route}))
+    };
+    const add=message=>{if(message)reader.append(createClubMailReader(message,options));};
+    const context={week:Number(state.clubWeekState?.week)||1,readMessageIds:[...state.readInboxMessageIds]};
+    if(selected.kind==="event"){
+      for(const id of selected.messageIds){const message=messages.get(id);if(message)add(normalizeClubMailSignal(mapInboxEventToCommunication(message),context));}
+    }else if(selected.kind==="generated"){
+      for(const id of selected.messageIds)add(getInboxState().communicationHistory.find(m=>m.id===id));
+    }else{
+      const group=staticById.get(selected.id.slice(7));
+      for(const message of group?.messages||[]){const signal=mapStaticInboxToCommunication({...group,latestMessage:message});if(signal)add(normalizeClubMailSignal(signal,context));}
+    }
+  }
+  if (targetRow) {
+    const card = [...reader.querySelectorAll("[data-message-id]")].find(el => el.dataset.messageId === requested.id);
+    card?.querySelector("h3")?.focus();
+    card?.scrollIntoView({ block: "nearest" });
+  }
+  // The historical modal is kept for existing navigation, without duplicate active rows.
+  if(elements.inboxThreadArchive){
+    elements.inboxThreadArchive.replaceChildren();
+    const note=document.createElement("p");note.textContent="Alle leverte meldinger finnes i innboksen. Bruk mappen Arkiv for arkiverte samtaler.";elements.inboxThreadArchive.append(note);
+  }
+  return true;
+}
+
 function renderInboxThreads() {
+  if (isLeagueModeActive() && renderLeagueMailbox()) return;
+  const toolbar = document.querySelector("#inboxMailboxToolbar");
+  if (toolbar) toolbar.hidden = true;
+  elements.inboxQueueList?.closest(".inbox-command-layout")?.removeAttribute("data-mobile-reader");
   const focusContainer = elements.inboxThreadList;
   const queueContainer = elements.inboxQueueList;
   const archiveContainer = elements.inboxThreadArchive;
   const inboxState = getInboxState();
-  const eventActive = getActiveInboxEventThreads(inboxState);
-  const eventArchived = getArchivedInboxEventThreads(inboxState);
+  const allEventThreads = getActiveInboxEventThreads(inboxState);
+  const eventActive = allEventThreads.filter((thread) => thread.status === "unread" || (thread.status === "read" && thread.choices?.length));
+  const eventArchived = [...getArchivedInboxEventThreads(inboxState), ...allEventThreads.filter((thread) => !eventActive.includes(thread))];
   const activeThreads = getActiveInboxThreads();
 
   const priorityWeight = { urgent: 4, critical: 4, high: 3, medium: 2, low: 1 };
-  const sortedEventActive = [...eventActive].sort((a, b) => ((priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1)));
+  const sortedEventActive = [...eventActive].sort((a, b) => medicalInboxPriority(b)-medicalInboxPriority(a) || ((priorityWeight[b.priority] || 1) - (priorityWeight[a.priority] || 1)));
   const sortedActiveThreads = [...activeThreads].sort((a, b) => getInboxThreadPriorityScore(b) - getInboxThreadPriorityScore(a));
   const allCandidates = [
     ...sortedEventActive.map((thread) => createInboxCandidate("event", thread)),
     ...sortedActiveThreads.map((threadGroup) => createInboxCandidate("static", threadGroup))
   ].filter((candidate) => candidate.id);
 
-  const cap = getInboxWeeklyCap();
-  const attentionCandidates = allCandidates.slice(0, cap);
+  const attentionCandidates = allCandidates.filter((candidate) => candidate.requiresReply);
   const selectedCandidate = allCandidates.find((candidate) => candidate.id === state.openInboxThreadId) || null;
   const focusCandidate = selectedCandidate || attentionCandidates[0] || null;
-  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id).slice(0, 6);
+  const queueCandidates = allCandidates.filter((candidate) => candidate.id !== focusCandidate?.id);
 
   const visibleEventActive = attentionCandidates.filter((candidate) => candidate.kind === "event").map((candidate) => candidate.payload);
   const visibleActiveThreads = attentionCandidates.filter((candidate) => candidate.kind === "static").map((candidate) => candidate.payload);
@@ -16698,16 +17463,16 @@ function renderInboxThreads() {
       appendInboxCandidate(focusContainer, focusCandidate, { open: true, showReadButton: true });
       if (elements.inboxFocusTitle) elements.inboxFocusTitle.textContent = focusCandidate.title;
       if (elements.inboxFocusStatus) {
-        elements.inboxFocusStatus.textContent = focusCandidate.requiresReply ? `${focusCandidate.sender} venter på svar` : `${focusCandidate.sender} ber om oppmerksomhet`;
+        elements.inboxFocusStatus.textContent = focusCandidate.requiresReply ? `${focusCandidate.sender} venter på svar` : "Frivillig lesing · ingen beslutning nødvendig";
         elements.inboxFocusStatus.dataset.tone = focusCandidate.requiresReply ? "attention" : "neutral";
       }
     } else {
-      const title = "Innboksen er rolig";
+      const title = "Ingen beslutning venter";
       focusContainer.append(createMessageCard({
         from: "Klubbkontoret",
         tag: "Ingen aktiv sak",
         title,
-        body: "Det er ingen aktive uleste tråder akkurat nå."
+        body: "Trenerråd og informasjon ligger i meldingslisten. Du kan gå videre uten å svare på dem."
       }, true));
       if (elements.inboxFocusTitle) elements.inboxFocusTitle.textContent = title;
       if (elements.inboxFocusStatus) {
@@ -16719,7 +17484,15 @@ function renderInboxThreads() {
 
   if (queueContainer) {
     queueContainer.textContent = "";
-    queueCandidates.forEach((candidate) => appendInboxCandidate(queueContainer, candidate, { open: false, showReadButton: false }));
+    for (const [category, label] of [["decision", "Beslutninger"], ["advice", "Trener- og stabsråd"], ["info", "Informasjon"]]) {
+      const group = queueCandidates.filter((candidate) => candidate.category === category);
+      if (!group.length) continue;
+      const heading = document.createElement("h4");
+      heading.className = "inbox-category-heading";
+      heading.textContent = label + " · " + group.length;
+      queueContainer.append(heading);
+      group.forEach((candidate) => appendInboxCandidate(queueContainer, candidate, { open: false, showReadButton: false }));
+    }
   }
   if (elements.inboxQueuePanel) elements.inboxQueuePanel.hidden = queueCandidates.length === 0;
   if (elements.inboxQueueCount) elements.inboxQueueCount.textContent = String(queueCandidates.length);
@@ -16731,7 +17504,7 @@ function renderInboxThreads() {
       showReadButton: false,
       archived: candidate.kind === "event"
     }));
-    eventArchived.slice(-12).forEach((thread) => archiveContainer.append(createInboxEventThreadCard(thread, { archived: true, open: thread.id === state.openInboxThreadId })));
+    eventArchived.sort((a, b) => (b.deliveredWeek || 0) - (a.deliveredWeek || 0) || (b.deliveredDay || 0) - (a.deliveredDay || 0)).forEach((thread) => archiveContainer.append(createInboxEventThreadCard(thread, { archived: true, open: thread.id === state.openInboxThreadId })));
     const archivedThreads = getArchivedInboxThreads();
     archivedThreads.slice(0, 12).forEach((threadGroup) => archiveContainer.append(createInboxThreadCard(threadGroup, { showReadButton: false, open: getThreadGroupId(threadGroup) === state.openInboxThreadId })));
     if (!queueCandidates.length && !eventArchived.length && !archivedThreads.length) {
@@ -17135,9 +17908,92 @@ function renderStaffUnlocks() {
       .sort((a, b) => Number(b.starterStaff === true) - Number(a.starterStaff === true)
         || String(a.name || a.id).localeCompare(String(b.name || b.id), "nb"));
     if (!available.length) {
-      renderUnlockEmpty(availableList, "Ingen ledige kandidater nå. Engasjerte medarbeidere vises nedenfor.");
+      renderUnlockEmpty(availableList, getStarterStaffReadiness().complete ? "Starterstaben er klar. Ingen flere ledige kandidater." : "Ingen kandidater tilgjengelige. Last inn klubben på nytt hvis starterstaben mangler.");
     } else {
-      available.forEach((member) => availableList.append(createStaffCard(member)));
+      const picker = document.createElement("div");
+      picker.className = "staff-candidate-picker";
+      const label = document.createElement("label");
+      label.htmlFor = "staffCandidateSelect";
+      label.textContent = "Velg medarbeider";
+      const select = document.createElement("select");
+      select.id = "staffCandidateSelect";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Velg fra " + available.length + " kandidater";
+      select.append(placeholder);
+      const groups = new Map();
+      for (const member of available) {
+        const role = staffTypeDisplay(member.staffType);
+        if (!groups.has(role)) {
+          const group = document.createElement("optgroup");
+          group.label = role;
+          groups.set(role, group);
+          select.append(group);
+        }
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = member.name || member.id;
+        groups.get(role).append(option);
+      }
+      const info = document.createElement("button");
+      info.type = "button";
+      info.className = "staff-picker-info";
+      info.textContent = "Info";
+      info.disabled = true;
+      const hire = document.createElement("button");
+      hire.type = "button";
+      hire.className = "staff-picker-hire";
+      hire.textContent = "Engasjer";
+      hire.disabled = true;
+      const profile = document.createElement("section");
+      profile.className = "staff-picker-profile";
+      profile.hidden = true;
+      const selected = () => available.find(member => String(member.id) === select.value);
+      select.addEventListener("change", () => {
+        const member = selected();
+        info.disabled = !member;
+        hire.disabled = !member || !canHireWithinStaffLimits(member);
+        profile.hidden = true;
+      });
+      info.addEventListener("click", () => {
+        const member = selected();
+        if (!member) return;
+        profile.replaceChildren();
+        const heading = document.createElement("h3");
+        heading.textContent = member.name || member.id;
+        profile.append(heading);
+        const rows = document.createElement("dl");
+        const add = (key, value) => {
+          const term = document.createElement("dt");
+          const detail = document.createElement("dd");
+          term.textContent = key;
+          detail.textContent = value;
+          rows.append(term, detail);
+        };
+        add("Rolle", staffTypeDisplay(member.staffType));
+        add("Kan dekke", (member.canBeHiredAs || []).map(staffTypeDisplay).join(", ") || "Ikke oppgitt");
+        add("Ekspertise", (member.expertiseIds || []).map(staffTypeDisplay).join(", ") || "Ingen dokumentert spesialisering");
+        add("Profil", member.isPlaceholder ? "Generisk spillprofil" : "Registrert medarbeider");
+        add("Personlige ferdighetstall", "Ikke registrert");
+        profile.append(rows);
+        if (member.warningWhenMisused) {
+          const note = document.createElement("p");
+          note.textContent = member.warningWhenMisused;
+          profile.append(note);
+        }
+        if (member.sourceUrl && /^https?:\/\//.test(member.sourceUrl)) {
+          const source = document.createElement("a");
+          source.href = member.sourceUrl;
+          source.target = "_blank";
+          source.rel = "noopener noreferrer";
+          source.textContent = "Kilde";
+          profile.append(source);
+        }
+        profile.hidden = false;
+      });
+      hire.addEventListener("click", () => { const member = selected(); if (member) hireStaff(member.id); });
+      picker.append(label, select, info, hire, profile);
+      availableList.append(picker);
     }
   }
 
@@ -18619,7 +19475,7 @@ function bindHistoryGoSyncControls() {
   });
   window.addEventListener("hgfm:request-club-communication-context", (event) => {
     if (event.detail && typeof event.detail === "object") {
-      event.detail.context = getClubCommunicationContext();
+      event.detail.context = {...getClubCommunicationContext(),persistentTimeline:getPersistentClubCommunicationTimeline(),historicalCommunication:getHistoricalClubCommunication()};
     }
   });
   window.addEventListener("hgfm:club-communication-read", (event) => {
@@ -18628,6 +19484,8 @@ function bindHistoryGoSyncControls() {
   window.addEventListener("hgfm:club-communication-choice", (event) => {
     chooseClubCommunication(event.detail);
   });
+  window.addEventListener("hgfm:open-mailbox-message", (event) => openMailboxMessage(event.detail));
+  window.addEventListener("hgfm:club-communication-archive", event=>archiveClubCommunication(event.detail));
 
   // Manuell synk av ekte History Go-steder. Gjør testing enkel på iPad/GitHub Pages.
   if (elements.syncHistoryGoPlaces) {
@@ -18818,6 +19676,9 @@ async function advanceClubWeekPhaseAction() {
   }
 
   let next = await advanceClubWeekPhaseFromBrowser(previous);
+  if (previous.phase === "training" && next.phase === "match_prep") {
+    applyCompletedTrainingInjuries(previous.week);
+  }
   if (next.week !== previous.week) {
     if (!state.firstTimePlaythrough?.completed && state.matchday?.lastMatch && !hasUnseenMatchReport()) {
       state.firstTimePlaythrough = { started: true, completed: true, currentStep: "completed" };
@@ -19287,6 +20148,7 @@ function hydrateModeSessions() {
   }
   if(state.matchday?.session?.matchClockVersion===2 &&
       !validateFineClockSave(state.matchday.session))state.matchday.session=null;
+  if(state.matchday?.session?.abandonment&&!validateAbandonedMatchSave(state.matchday.session))state.matchday.session=null;
   state.medicalRehabilitationPlan = sanitizeMedicalRehabilitationPlan(state.medicalRehabilitationPlan);
   state.gameStartState = normalizeGameStartState({ ...state.gameStartState, selectedMode: mode });
   // Availability er klubb- og modusavhengig. hydratePersistedUiState() kan ha

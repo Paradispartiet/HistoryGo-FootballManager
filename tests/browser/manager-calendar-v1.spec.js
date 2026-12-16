@@ -37,6 +37,12 @@ test.beforeEach(async ({ page }, testInfo) => {
       earnedBadgeIds: [],
       roleFamiliarity: {},
       localStart: { enabled: false, playerIds: [] },
+      ...(phase === "inbox" ? { inbox: { threads: [{
+        id: "calendar-fixture-medical", conversationId: "calendar-fixture-medical",
+        type: "medical", sender: "Fysioterapeuten", title: "Registrert belastning hos testspiller",
+        summary: "Belastningsoppfølging", body: ["Testspilleren har registrert forhøyet belastning."],
+        deliveredSeason: 1, deliveredWeek: 3, deliveredDay: 2, status: "unread", priority: "high"
+      }] } } : {}),
       clubWeekState: {
         week: 3,
         phase,
@@ -90,7 +96,18 @@ test("Kalender viser syv valgbare dager og den faktiske arbeidsdagen", async ({ 
 test("onsdag viser kronologisk trening og manglende program der arbeidet skjer", async ({ page }) => {
   await openOfficeCalendar(page);
   const events = page.locator("#managerCalendarTimeline .manager-calendar-event-button");
-  await expect(events).toHaveCount(5);
+  await expect(events.filter({ has: page.locator("time") }).first()).toBeVisible();
+  const work = page.locator('#managerCalendarTimeline [data-event-kind="work"]');
+  await expect(work).toHaveCount(3);
+  await expect(work.nth(0)).toHaveAttribute("data-event-id", "training-meeting");
+  await expect(work.nth(1)).toHaveAttribute("data-event-id", "team-training");
+  await expect(work.nth(2)).toHaveAttribute("data-event-id", "training-feedback");
+  const timeline = await events.evaluateAll(nodes => nodes.map(node => ({id: node.dataset.eventId, time: node.querySelector("time")?.textContent, kind: node.dataset.eventKind})));
+  expect(new Set(timeline.map(event => event.id)).size).toBe(timeline.length);
+  // Delivered legacy/event mail may have a known day but no recorded time.
+  // Never fabricate a timestamp just to satisfy the calendar test.
+  expect(timeline.every(event => ["work", "message"].includes(event.kind) && (/^\d{2}:\d{2}$/.test(event.time) || (event.kind === "message" && event.time === "")))).toBe(true);
+  expect(timeline.map(event => event.time)).toEqual(timeline.map(event => event.time).sort());
   await expect(page.locator('[data-event-id="training-meeting"]')).toContainText("09:30");
   await expect(page.locator('[data-event-id="training-meeting"]')).toContainText("Trenermøte");
   await expect(page.locator('[data-event-id="team-training"]')).toContainText("11:00");
@@ -135,24 +152,21 @@ test("kalenderens klubbmail kan åpnes og lukkes gjentatte ganger i inbox-fasen"
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("hgfm.teamMerits.v1") || "{}")?.clubWeekState?.phase)).toBe("inbox");
   await expect(page.locator("#managerCalendarNow")).toHaveText("Uke 3 · Tirsdag");
 
-  let message = null;
-  for (const day of [1, 3, 5]) {
-    await page.locator(`#managerCalendarDays [data-day="${day}"]`).click();
-    const candidate = page.locator('#managerCalendarTimeline [data-event-kind="message"]').first();
-    if (await candidate.count()) {
-      message = candidate;
-      break;
-    }
-  }
-  expect(message).toBeTruthy();
+  await page.locator('#managerCalendarDays [data-day="2"]').click();
+  const message = page.locator('#managerCalendarTimeline [data-event-id="calendar-fixture-medical"]');
+  await expect(message).toBeVisible();
+  await expect(message).toContainText("Registrert belastning hos testspiller");
   const drawer = page.locator("#managerCalendarMessageDrawer");
   for (let repeat = 0; repeat < 3; repeat += 1) {
     await message.click();
     await expect(drawer).toBeVisible();
-    await expect(drawer.locator(".manager-club-mail")).toBeVisible();
+    await expect(drawer.locator(".manager-club-mail")).toHaveAttribute("data-message-id", "calendar-fixture-medical");
+    await expect(drawer.locator(".manager-club-mail")).toContainText("Testspilleren har registrert forhøyet belastning.");
     await drawer.locator(".manager-calendar-drawer-close").click();
     await expect(drawer).toBeHidden();
     await expect(page.locator('[data-tab-section="calendar"]')).toBeVisible();
+    await expect(page.locator("#managerCalendarSelectedDay")).toContainText("Tirsdag");
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("hgfm.teamMerits.v1") || "{}")?.clubWeekState?.phase)).toBe("inbox");
   }
 });
 

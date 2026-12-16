@@ -68,7 +68,7 @@ check("treningen er et accordion med tre steg", (html.match(/data-training-step-
 check("klubbidentiteten har skjold og stadionlinje", /id="headerClubMark"/.test(shellElements) && /id="headerClubGround"/.test(shellElements));
 check("klubbidentiteten bruker egen presentasjonsmodul", /manager-club-identity\.js/.test(app) && existsSync(join(root, "src/ui/manager-club-identity.js")));
 check("HTML-skallet er modulert i custom elements", /<manager-club-header>/.test(html) && /<manager-next-action>/.test(html) && existsSync(join(root, "src/ui/manager-shell-elements.js")));
-check("CSS-skallet har egen foundation", /manager-shell-foundation\.css/.test(read("src/ui/manager-shell-v3.css")) && existsSync(join(root, "src/ui/manager-shell-foundation.css")));
+check("CSS-skallet har egen foundation med direkte lenke før shell", html.includes('href="src/ui/manager-shell-foundation.css"') && html.indexOf('href="src/ui/manager-shell-foundation.css"') < html.indexOf('href="src/ui/manager-shell-v3.css"') && !/@import[^;]*manager-shell-foundation\.css/.test(read("src/ui/manager-shell-v3.css")) && existsSync(join(root, "src/ui/manager-shell-foundation.css")));
 
 // Responsive, tilgjengelighet og sesongflater.
 check("responsive nettleservakter dekker 390/768/1280", [390, 768, 1280].every((width) => browser.includes(`width: ${width}`)));

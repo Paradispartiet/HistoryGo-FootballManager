@@ -252,20 +252,21 @@ function resolveLocalTacticalSpace(session,phase,segment){
 // Optional authored information flow: the physical lane and the player's
 // knowledge are separate. Only observations/messages received BEFORE release
 // can affect this phase's existing pass decision. No historical tracking claim.
-function resolvePassInformation(info,cue,pivotId){
-  if(info?.version!==1||!Array.isArray(info.events)||info.events.length>64)return null;
-  const lanes=["foot","space","support"];
+export function resolveTimedLaneInformation(info,{carrierId,recipientByLane,decisionSeconds,maxSeconds=20}){
+  if(info?.version!==1||!Array.isArray(info.events)||info.events.length>64||
+    !finite(decisionSeconds)||decisionSeconds<0||decisionSeconds>maxSeconds)return null;
+  const lanes=Object.keys(recipientByLane);
   const known={};
   for(const lane of lanes){
     const relevant=[];
     for(const event of info.events){
       if(!event||!lanes.includes(event.lane)||!["scan","signal"].includes(event.kind)||
         !["open","covered","unknown"].includes(event.state)||!finite(event.seconds)||
-        event.seconds<0||event.seconds>20||typeof event.actorId!=="string"||
+        event.seconds<0||event.seconds>maxSeconds||typeof event.actorId!=="string"||
         typeof event.recipientId!=="string")return null;
-      if(event.lane!==lane||event.seconds>=cue.releaseSeconds||event.recipientId!==cue.ballCarrierId)continue;
-      const trusted=event.kind==="scan"?event.actorId===cue.ballCarrierId:
-        event.actorId===(lane==="support"?pivotId:cue.receiverId)&&event.actorId!==cue.ballCarrierId;
+      if(event.lane!==lane||event.seconds>=decisionSeconds||event.recipientId!==carrierId)continue;
+      const trusted=event.kind==="scan"?event.actorId===carrierId:
+        event.actorId===recipientByLane[lane]&&event.actorId!==carrierId;
       if(trusted)relevant.push(event);
     }
     const latest=relevant.length?Math.max(...relevant.map(e=>e.seconds)):null;
@@ -275,6 +276,10 @@ function resolvePassInformation(info,cue,pivotId){
       sources:[...new Set(current.map(e=>e.kind))].sort(),conflict:states.length>1};
   }
   return {version:1,basis:"authored_information_before_release_not_tracking",lanes:known};
+}
+function resolvePassInformation(info,cue,pivotId){
+  return resolveTimedLaneInformation(info,{carrierId:cue.ballCarrierId,
+    recipientByLane:{foot:cue.receiverId,space:cue.receiverId,support:pivotId},decisionSeconds:cue.releaseSeconds});
 }
 
 // Fotballboka: coordinate release, body orientation and the receiving run.

@@ -83,6 +83,12 @@ export function resolveFinishingDuel(session,{rng=Math.random}={}){
     !Array.isArray(session.lineupSnapshot)||!validFinishingDuel(c,session.lineupSnapshot))return null;
   const planId=session.activePlanSnapshot?.id||session.tacticSnapshot?.id||session.selectedTacticId;
   if(!planId)return null;
+  return resolveFinishingActionPhase(c,session.lineupSnapshot,planId,{rng,eventId:e.id,period});
+}
+// Shared shot owner: the scheduled duel and an actual local episode use
+// the same decision, quality and single outcome draw.
+export function resolveFinishingActionPhase(c,lineup,planId,{rng=Math.random,eventId,period}={}){
+  if(!planId||!Array.isArray(lineup)||!validFinishingDuel(c,lineup)||c.period!==period)return null;
   const action=chooseFinishingAction(c);
   const isShot=["early_shot","lob","round_keeper"].includes(action);
   // A square pass is a distinct next action, not a confirmed recipient shot.
@@ -98,7 +104,7 @@ export function resolveFinishingDuel(session,{rng=Math.random}={}){
     shot={side:c.side,quality,scored:outcome==="goal",outcome,
       shooterPlayerId:c.side==="for"?c.actorPlayerId:null};
   }
-  const keeperContinuation=shot?.outcome==="saved"?resolveKeeperContinuation(c,session.lineupSnapshot):null;
+  const keeperContinuation=shot?.outcome==="saved"?resolveKeeperContinuation(c,lineup):null;
   const status=shot?.outcome||action;
   const cause=({early_shot:"Angriperen velger tidlig skudd.",lob:"Angriperen velger lobb over keeper i utrusning.",
     round_keeper:"Angriperen utnytter åpningen rundt keeper.",square_pass:"Angriperen velger pasning på tvers; neste avslutning er ikke bekreftet.",
@@ -112,7 +118,7 @@ export function resolveFinishingDuel(session,{rng=Math.random}={}){
       {order:2,action:cause,result:action},{order:3,action:outcomeText,result:status},
       ...(keeperContinuation?[{order:4,action:"Avgjør kontroll etter redningen",result:keeperContinuation.recovery},
         {order:5,action:"Avgjør neste lokale balltilstand",result:keeperContinuation.nextState}]:[])],
-    evidence:{basis:"authored_finishing_duel_game_prior_not_observed",eventId:e.id,period,
+    evidence:{basis:"authored_finishing_duel_game_prior_not_observed",eventId,period,
       side:c.side,action,ballControl:c.ballControl,angle:c.angle,distance:c.distance,
       defenderPressure:c.defenderPressure,keeperState:c.keeperState,actorPlayerId:c.actorPlayerId,
       supportPlayerId:c.supportPlayerId,defenderPlayerId:c.defenderPlayerId,
@@ -123,7 +129,7 @@ export function createDuelChance(phase,range){
   const shot=phase?.situation==="finishing_duel"?phase.evidence.duelShot:null;
   if(!shot)return null;
   return {minute:Math.round((range.from+range.to)/2),side:shot.side,quality:shot.quality,scored:shot.scored,
-    detail:shot.scored?"MÅL":shot.outcome==="saved"?"Keeper redder":"Avslutning utenfor",
+    detail:shot.scored?"MÅL":shot.outcome==="saved"?"Keeper redder":shot.outcome==="blocked"?"Avslutning blokkert":"Avslutning utenfor",
     duelShot:true,duelShooterId:shot.shooterPlayerId,
     tacticalMoment:{kind:"finishing_duel",label:"Avslutningsduell",basis:"simulated_finishing_duel",observed:false,
       side:shot.side,planId:phase.planId,status:shot.outcome,description:phase.cause,

@@ -943,3 +943,94 @@ html[data-manager-office-calendar-v1="active"] #nextActionStrip[data-surface="ma
     min-height: 44px;
   }
 }
+
+/* Experience 5.6: the calendar remains chronological; the day-mail column
+   is a direct shortcut to the same messages. On narrow screens the existing
+   calendar and dedicated inbox stay unchanged. */
+.manager-calendar-day-mail { display: none; }
+@media (min-width: 1100px) and (orientation: landscape) {
+  .manager-calendar-office-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
+    align-items: start;
+    min-width: 0;
+  }
+  .manager-calendar-day-mail {
+    display: grid;
+    gap: 0;
+    align-content: start;
+    min-width: 0;
+    align-self: stretch;
+    padding: 16px;
+    background: #101a25;
+    border-left: 1px solid rgba(195,213,231,.16);
+  }
+  .manager-calendar-day-mail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(195,213,231,.16);
+  }
+  .manager-calendar-day-mail-head h3,
+  .manager-calendar-day-mail-head p { margin: 0; }
+  #managerCalendarDayMailCount { color: #b7c6d3; font-size: .72rem; }
+  .manager-calendar-day-mail-list { margin: 0; padding: 0; list-style: none; }
+  .manager-calendar-day-mail-row { border-bottom: 1px solid rgba(195,213,231,.12); }
+  .manager-calendar-day-mail-button {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    width: 100%;
+    min-height: 64px;
+    padding: 11px 9px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #f2f6fa;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .manager-calendar-day-mail-button[data-read="false"] { box-shadow: inset 3px 0 0 var(--area-accent, #9ac4ad); }
+  .manager-calendar-day-mail-button[data-read="true"] .manager-calendar-day-mail-subject { font-weight: 500; }
+  .manager-calendar-day-mail-button:hover { background: rgba(195,213,231,.07); }
+  .manager-calendar-day-mail-button:focus-visible,
+  .manager-calendar-open-inbox:focus-visible { outline: 2px solid #9cc8ea; outline-offset: -2px; }
+  .manager-calendar-day-mail-sender,
+  .manager-calendar-day-mail-meta,
+  .manager-calendar-day-mail-empty { color: #b7c6d3; font-size: .75rem; }
+  .manager-calendar-day-mail-subject { font-size: .86rem; line-height: 1.4; }
+  .manager-calendar-open-inbox {
+    min-height: 44px;
+    margin-top: 12px;
+    border: 1px solid rgba(195,213,231,.2);
+    border-radius: 6px;
+    background: #243746;
+    color: #fff;
+    cursor: pointer;
+  }
+  .manager-calendar-workday { padding-inline: clamp(12px, 1.4vw, 22px); }
+  .manager-calendar-event-button { grid-template-columns: 3.5rem minmax(0,1fr) minmax(5.5rem,auto); gap: 10px; }
+}
+
+/* Shared reader: same typographic hierarchy in drawer and inbox. */
+.manager-club-mail-heading h3 {margin:0;color:#fff;font-size:clamp(1.15rem,2.4vw,1.65rem);line-height:1.2;overflow-wrap:anywhere;}
+#inboxThreadList .manager-club-mail {width:100%;min-width:0;max-width:none;gap:1rem;padding:1rem;box-sizing:border-box;border:0;border-bottom:1px solid rgba(255,255,255,.22);border-radius:0;}
+.manager-club-mail-time {white-space:normal;text-align:right;overflow-wrap:anywhere;}
+.manager-club-mail-sender .manager-club-mail-identity {overflow-wrap:anywhere;}
+.manager-club-mail-action {min-height:44px;}
+
+/* FM 6.2: expandable sender identity and frozen report attachments. */
+.manager-club-mail-profile,.manager-club-mail-attachment{min-width:0;overflow-wrap:anywhere;}
+.manager-club-mail-profile-name,.manager-club-mail-attachment-title{cursor:pointer;min-height:44px;align-content:center;font-weight:700;}
+.manager-club-mail-profile-name:focus-visible,.manager-club-mail-attachment-title:focus-visible{outline:2px solid currentColor;outline-offset:3px;}
+.manager-club-mail-profile-content{font-size:.78rem;padding:.5rem 0;line-height:1.5;}
+.manager-club-mail-profile-content p,.manager-club-mail-profile-content ul{margin:.35rem 0;}
+.manager-club-mail-attachments{display:grid;gap:.6rem;border-top:1px solid rgba(255,255,255,.2);padding-top:.8rem;}
+.manager-club-mail-attachments h5{margin:0;}
+.manager-club-mail-attachment{padding:.55rem .75rem;border:1px solid rgba(255,255,255,.23);border-radius:5px;}
+.manager-club-mail-attachment p{font-size:.82rem;line-height:1.5;}
+.manager-club-mail-attachment-note{opacity:.8;}
