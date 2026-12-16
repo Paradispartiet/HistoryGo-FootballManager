@@ -1,0 +1,271 @@
+{
+  "schema": "molde-verified-affiliations-v1",
+  "baseCommit": "02def24f3691977316b5624a26e0d3e00af68747",
+  "scope": "club affiliation only",
+  "affiliations": [
+    {
+      "playerId": "karl_oskar_fjortoft",
+      "name": "Karl Oskar Fjørtoft",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-offisielle-kamper-totalt-1934-2024-numerisk",
+      "evidence": "180 official games, 1997–2002.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "erik_hoftun",
+      "name": "Erik Hoftun",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1993",
+      "evidence": "Named in Molde lineup and match ratings in 1993.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "roar_strand",
+      "name": "Roar Strand",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1993",
+      "evidence": "Named in Molde match lineups, scored for Molde in 1993.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "pal_lydersen",
+      "name": "Pål Lydersen",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1997-host",
+      "evidence": "Named in Molde's 1997 match ratings.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "ardian_gashi",
+      "name": "Ardian Gashi",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024",
+      "evidence": "Four top-flight appearances, 2001.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "oyvind_gjerde",
+      "name": "Øyvind Gjerde",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024",
+      "evidence": "66 top-flight appearances, 2004–06 and 2008–10.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "bernt_hulsker",
+      "name": "Bernt Hulsker",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-scoringer-totalt-i-offisielle-kamper",
+      "evidence": "48 official goals",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "petter_belsvik",
+      "name": "Petter Belsvik",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-scoringer-totalt-i-offisielle-kamper",
+      "evidence": "44 official goals",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "leke_james",
+      "name": "Leke James",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-scoringer-totalt-i-offisielle-kamper",
+      "evidence": "43 official goals",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "kristian_eriksen",
+      "name": "Kristian Eriksen",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-flest-kamper-for-mfk-i-europacup",
+      "evidence": "40 European appearances",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "erling_knudtzon",
+      "name": "Erling Knudtzon",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-flest-kamper-for-mfk-i-europacup",
+      "evidence": "37 European appearances",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "markus_andre_kaasa",
+      "name": "Markus André Kaasa",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-flest-kamper-for-mfk-i-europacup",
+      "evidence": "33 European appearances",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "martin_ellingsen",
+      "name": "Martin Ellingsen",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-flest-kamper-for-mfk-i-europacup",
+      "evidence": "30 European appearances",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "ola_kamara",
+      "name": "Ola Kamara",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-scoringer-i-uefa-kamper",
+      "evidence": "5 UEFA goals",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "erling_haaland",
+      "name": "Erling Haaland",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-scoringer-i-uefa-kamper",
+      "evidence": "4 UEFA goals",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "sivert_mannsverk",
+      "name": "Sivert Mannsverk",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-scoringer-i-uefa-kamper",
+      "evidence": "3 UEFA goals",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "davy_claude_angan",
+      "name": "Davy Claude Angan",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-scoringer-i-uefa-kamper",
+      "evidence": "3 UEFA goals",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "eirik_ulland_andersen",
+      "name": "Eirik Ulland Andersen",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-scoringer-i-uefa-kamper",
+      "evidence": "3 UEFA goals",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "pal_erik_ulvestad",
+      "name": "Pål Erik Ulvestad",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024",
+      "evidence": "11 top-flight appearances",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "stian_ohr",
+      "name": "Stian Ohr",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024-numerisk",
+      "evidence": "69 top-flight appearances, 1996–1998, 2005–2006",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "thomas_holm",
+      "name": "Thomas Holm",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024-numerisk",
+      "evidence": "68 top-flight appearances, 2008–2011",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    },
+    {
+      "playerId": "freddy_dos_santos",
+      "name": "Freddy dos Santos",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024-numerisk",
+      "evidence": "64 top-flight appearances, 1998–2000",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      }
+    }
+  ]
+}
