@@ -210,25 +210,38 @@ export function reciprocalPassRuns(actions,{minPasses=4,radius=.5}={}){
 // Aggregate the audited action stream, separating the two halves. Count
 // actions by completion time and never describe unmodeled time as play.
 export function auditMatchDynamics(match){
- const covered=match?.coveredSeconds,first=match?.first?.result,second=match?.second?.result;
- if(!finite(covered)||covered<2700||covered>5400||!Array.isArray(first?.actions)||
-  !Array.isArray(second?.actions)||!Array.isArray(match.journal?.shots)||
-  match.journal.coveredSeconds!==covered||first.terminal?.seconds!==2700||
-  second.terminal?.seconds!==covered)return null;
- const actions=[...first.actions,...second.actions],runs=[
+ const covered=match?.coveredSeconds;
+ if(!finite(covered)||covered<0||covered>5400)return null;
+ // V71: also measure a verified first-half prefix, without inventing a
+ // second half or treating an early blocker as improved match dynamics.
+ const firstOnly=match.basis==="audited_first_half_prefix_not_authoritative_match";
+ const first=firstOnly?match.result:match?.first?.result,second=firstOnly?null:match?.second?.result;
+ if(!Array.isArray(first?.actions)||!Array.isArray(first?.shots))return null;
+ let shots;
+ if(firstOnly){
+  if(covered>2700||first.terminal?.seconds!==covered||match.fullMatchComplete!==false||
+   match.firstHalfComplete!==(covered===2700)||match.shotCount!==first.shots.length)return null;
+  shots=first.shots.map(s=>({seconds:s.resolvedSeconds}));
+ }else{
+  if(covered<2700||!Array.isArray(second?.actions)||!Array.isArray(match.journal?.shots)||
+   match.journal.coveredSeconds!==covered||first.terminal?.seconds!==2700||
+   second.terminal?.seconds!==covered)return null;
+  shots=match.journal.shots;
+ }
+ const actions=[...first.actions,...(second?.actions??[])],runs=[
   ...reciprocalPassRuns(first.actions).map(r=>({...r,half:1})),
-  ...reciprocalPassRuns(second.actions).map(r=>({...r,half:2}))];
+  ...reciprocalPassRuns(second?.actions??[]).map(r=>({...r,half:2}))];
  const bins=Array.from({length:6},(_,i)=>({startSeconds:i*900,endSeconds:(i+1)*900,
   coveredSeconds:Math.max(0,Math.min(900,covered-i*900)),actions:0,shots:0,kinds:{}}));
  const at=t=>bins[Math.max(0,Math.min(5,Math.ceil(t/900)-1))];
  for(const a of actions){if(!finite(a.after?.seconds)||a.after.seconds<0||a.after.seconds>covered)return null;
   const b=at(a.after.seconds);b.actions++;b.kinds[a.kind]=(b.kinds[a.kind]??0)+1;}
  let lastShot=null;
- for(const shot of match.journal.shots){if(!finite(shot.seconds)||shot.seconds<0||shot.seconds>covered)return null;
+ for(const shot of shots){if(!finite(shot.seconds)||shot.seconds<0||shot.seconds>covered)return null;
   at(shot.seconds).shots++;lastShot=Math.max(lastShot??0,shot.seconds);}
  const longest=runs.reduce((best,r)=>!best||r.durationSeconds>best.durationSeconds?r:best,null);
  return {basis:"audited_play_variation_diagnostic",coveredSeconds:covered,actions:actions.length,
-  shots:match.journal.shots.length,bins,lastShotSeconds:lastShot,
+  shots:shots.length,bins,lastShotSeconds:lastShot,
   secondsSinceLastShot:lastShot===null?covered:covered-lastShot,
   reciprocalRuns:runs.length,reciprocalPasses:runs.reduce((n,r)=>n+r.passes,0),
   reciprocalSeconds:runs.reduce((n,r)=>n+r.durationSeconds,0),longestReciprocalRun:longest};
