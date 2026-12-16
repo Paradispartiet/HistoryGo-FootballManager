@@ -1,0 +1,458 @@
+import {localCapacity,capacityArrival,capacityDistance,validateLocalCapacity} from "./football-matchday-local-capacity.js";
+// V30: a second, bounded stationary-ball control attempt after a contested
+// first reach. Nominal from-rest capacities, not measured tackle/skill ratings.
+// No winner by ID or random draw; unresolved simultaneous access stays loose.
+const finite=Number.isFinite,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+export function validContestContinuation(c){
+ return c?.contestPolicy==="exclusive_ground_access_v1"&&
+  c.looseBallPolicy==="bounded_ground_roll_v1"&&c.continuationPolicy==="resumable_live_play_v1"&&
+  validateLocalCapacity(c)&&finite(c.model?.tackleRadius)&&c.model.tackleRadius>0&&
+  c.model.tackleRadius<c.receiveRadius;
+}
+export function resolveContestedAccess(c,xi,race,end){
+ if(!validContestContinuation(c)||race?.result!=="contested_recovery"||
+   race.terminal?.control!=="loose"||!race.contestId||!race.space)return null;
+ const start=race.terminal.seconds,ball=race.ballPosition;
+ if(!finite(start)||!finite(end)||!finite(ball?.x)||!finite(ball?.y)||
+   ball.x<=0||ball.x>=c.width||ball.y<=0||ball.y>=c.length)return null;
+ const rows=c.players.map(p=>{
+  const from=race.space.pos(p.id,start),cap=localCapacity(c,p.id);
+  if(!from||!finite(from.x)||!finite(from.y)||!cap)return null;
+  const d=dist(from,ball);
+  return {id:p.id,side:p.side,from:{x:from.x,y:from.y},cap,d,
+   eligible:p.side==="against"||xi.some(x=>x.playerId===p.id&&x.matchFitKnown===true&&finite(x.matchScore)),
+   centerSeconds:capacityArrival(cap,d),
+   accessSeconds:d<=c.model.tackleRadius?0:capacityArrival(cap,d-c.model.tackleRadius)};
+ });
+ if(rows.some(p=>!p))return null;
+ // Allow a nominal 50 ms settling interval after reaching the actual ball.
+ // Require every other player (also teammates) to lack tackle-radius access
+ // throughout that interval. This conservative contract avoids arbitrary ties.
+ const settle=.05;
+ const possible=rows.filter(p=>p.eligible&&p.centerSeconds+settle<=1&&start+p.centerSeconds+settle<end&&
+   rows.every(q=>q===p||q.accessSeconds>p.centerSeconds+settle+1e-8));
+ if(possible.length!==1)return null;
+ const winner=possible[0],elapsed=winner.centerSeconds+settle,seconds=start+elapsed;
+ const positions=rows.map(p=>{
+  const fraction=p.d===0?0:Math.min(1,capacityDistance(p.cap,elapsed)/p.d);
+  return {id:p.id,x:p.from.x+(ball.x-p.from.x)*fraction,y:p.from.y+(ball.y-p.from.y)*fraction};
+ });
+ const actual=positions.find(p=>p.id===winner.id);
+ if(dist(actual,ball)>1e-8||positions.some(p=>p.id!==winner.id&&dist(p,ball)<=c.model.tackleRadius))return null;
+ return {terminal:{control:winner.side,playerId:winner.id,seconds},
+  space:{pos:id=>positions.find(p=>p.id===id)?{x:positions.find(p=>p.id===id).x,y:positions.find(p=>p.id===id).y}:null},
+  evidence:{basis:"nominal_stationary_contested_ground_access",startSeconds:start,endSeconds:seconds,
+   winnerId:winner.id,winnerSide:winner.side,ballPosition:{x:ball.x,y:ball.y},settleSeconds:settle,
+   accessRadius:c.model.tackleRadius,candidates:rows.map(({id,side,from,eligible,centerSeconds,accessSeconds})=>({id,side,from,eligible,centerSeconds,accessSeconds})),
+   positions,randomDraws:0}};
+}
+
+// V40: nominal toe-poke out of a two-player stationary contest. A unique
+// centered player may touch, not claim possession. The opponent is at
+// tackle reach, and the ball moves strictly away from that opponent.
+// From-rest reaction/acceleration are the existing contest assumptions.
+// Reject other actors who could intercept the ray; no arbitrary tie break.
+// V52: propagate the same bounded release choice to an immediately
+// re-challenged, independently recovered ball, not only V49 receipts.
+export function hasRepeatPressRecovery(actions,carrier,seconds){
+ if(!carrier||!finite(seconds)||!Array.isArray(actions))return false;
+ const recent=actions.slice(-5);
+ for(let i=recent.length-1;i>=0;i--){
+   const a=recent[i];
+   if(a.kind!=="loose_ball")continue;
+   const elapsed=seconds-a.after?.seconds;
+   return a.after?.playerId===carrier&&["for","against"].includes(a.after.control)&&
+     finite(elapsed)&&elapsed>=0&&elapsed<=2&&
+     (a.contestResolution?.basis==="nominal_exclusive_poke_receipt"||
+       a.result==="controlled_recovery"&&!!a.contestPoke?.repeatEscape)&&
+     recent.slice(i+1).every(q=>["carry","defensive_duel"].includes(q.kind));
+ }
+ return false;
+}
+// V58: remember a narrowly won straight release only until the next
+// immediate challenge of the same carrier. This is contextual eligibility,
+// not a claim that the subsequent touch will be won.
+export function recentDirectPokeReceipt(actions,carrier,seconds,contestSeconds){
+ if(!Array.isArray(actions)||!carrier||!finite(seconds)||!finite(contestSeconds)||contestSeconds<=0)return null;
+ const recent=actions.slice(-5);
+ for(let i=recent.length-1;i>=0;i--){
+   const a=recent[i];if(a.kind!=="loose_ball")continue;
+   const p=a.contestPoke,age=seconds-a.after?.seconds;
+   if(a.result!=="controlled_recovery"||a.after?.playerId!==carrier||
+     !["for","against"].includes(a.after?.control)||!finite(age)||age<0||age>2||
+     !p||p.actorId!==carrier||!p.rivalId||p.directionChoice||p.dualPressure||
+     !recent.slice(i+1).every(q=>["carry","defensive_duel"].includes(q.kind))||
+     !Array.isArray(a.candidates))return null;
+   const own=a.candidates.find(q=>q.id===carrier&&q.side===a.after.control)?.time;
+   const opp=Math.min(...a.candidates.filter(q=>q.side!==a.after.control&&finite(q.time)).map(q=>q.time));
+   const lead=opp-own;
+   if(!finite(lead)||lead<=contestSeconds||lead>2*contestSeconds)return null;
+   // V60: a qualified straight adaptive touch can continue an already
+   // verified direct-rechallenge episode. Do not widen eligibility to
+   // arbitrary earlier repeat escapes or cross a change of possession.
+   if(p.repeatEscape){
+     let prior=null;
+     // V61: only look behind this recovery, never across a different
+     // football action or a different recorded contest opponent.
+     for(let j=actions.length-recent.length+i-1;j>=0;j--){
+       const prev=actions[j],elapsed=seconds-prev.after?.seconds;
+       if(!finite(elapsed)||elapsed<0||elapsed>8||prev.after.seconds>a.after.seconds)break;
+       if(!["loose_ball","carry","defensive_duel"].includes(prev.kind))break;
+       if(["for","against"].includes(prev.after.control)&&
+         (prev.after.control!==a.after.control||prev.after.playerId!==carrier))break;
+       if(prev.kind==="loose_ball"&&prev.contestPoke?.rivalId&&prev.contestPoke.rivalId!==p.rivalId)break;
+       const proof=prev.contestResolution,ctx=proof?.directRechallenge;
+       if(prev.kind==="loose_ball"&&prev.result==="controlled_after_contest"&&
+         prev.after.playerId===carrier&&prev.after.control===a.after.control&&
+         proof?.basis==="nominal_exclusive_poke_receipt"&&ctx?.carrierId===carrier&&
+         ctx.rivalId===p.rivalId&&prev.contestPoke?.rivalId===p.rivalId&&
+         proof.winnerId===carrier&&proof.winnerSide===a.after.control&&
+         proof.endSeconds===prev.after.seconds&&Array.isArray(proof.clearance)&&
+         proof.clearance.length>0&&proof.clearance.every(q=>finite(q.margin)&&q.margin>1e-8)){
+         prior=prev;break;
+       }
+     }
+     if(!prior)return null;
+     return {carrierId:carrier,rivalId:p.rivalId,priorLead:lead,episodeReceiptSeconds:prior.after.seconds};
+   }
+   return {carrierId:carrier,rivalId:p.rivalId,priorLead:lead};
+ }
+ return null;
+}
+// V59: the independently witnessed reception point remains available
+// for the immediate prepared pass after a direct rechallenge as well.
+// Never reconstruct an older ball location or assume possession.
+// V66: a straight release involving a near teammate may enable a
+// prepared pass only after the independent race has actually recovered
+// the ball. The current receipt point, not an earlier foot position,
+// is used; the ordinary pass solver still decides contact and outcome.
+export function witnessedTeammateRecovery(action,state,c){
+ if(c?.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
+   !["for","against"].includes(state?.control)||!finite(state.seconds)||
+   action?.kind!=="loose_ball"||action.result!=="controlled_recovery"||
+   action.after?.playerId!==state.playerId||action.after.control!==state.control||action.after.seconds!==state.seconds)return null;
+ const p=action.contestPoke,ball=action.ballPosition,threshold=c.model.contestSeconds;
+ const actor=c.players.find(q=>q.id===state.playerId&&q.side===state.control),
+   rival=c.players.find(q=>q.id===p?.rivalId&&q.side!==state.control);
+ if(!actor||!rival||p.actorId!==actor.id||p.basis!=="nominal_contested_toe_poke_not_tracking"||
+   p.directionChoice||p.dualPressure||p.boundary||p.randomDraws!==0||
+   !finite(p.endSeconds)||!finite(p.startSeconds)||p.endSeconds<=p.startSeconds||
+   state.seconds<=p.endSeconds||state.seconds-p.endSeconds>2||
+   !finite(ball?.x)||!finite(ball?.y)||!finite(p.target?.x)||!finite(p.target?.y)||dist(ball,p.target)>1e-8||
+   !finite(threshold)||threshold<=0||!Array.isArray(p.clearance)||!Array.isArray(action.candidates))return null;
+ const others=c.players.filter(q=>q.id!==actor.id&&q.id!==rival.id);
+ if(p.clearance.length!==others.length||new Set(p.clearance.map(q=>q.id)).size!==others.length||
+   !others.every(q=>p.clearance.some(r=>r.id===q.id&&finite(r.margin)&&r.margin>1e-8)))return null;
+ const witness=p.clearance.filter(q=>q.basis==="nominal_teammate_release_reach_envelope");
+ if(!witness.length||witness.some(q=>!others.some(r=>r.id===q.id&&r.side===actor.side)||
+   !finite(q.earlyMargin)||q.earlyMargin<=1e-8||!finite(q.reactionMargin)||q.reactionMargin<=1e-8))return null;
+ const candidates=action.candidates;
+ if(new Set(candidates.map(q=>q.id)).size!==candidates.length||
+   candidates.some(q=>!finite(q.time)||q.time<0||!c.players.some(r=>r.id===q.id&&r.side===q.side)))return null;
+ const own=candidates.find(q=>q.id===actor.id),opp=Math.min(...candidates.filter(q=>q.side!==actor.side).map(q=>q.time));
+ if(!own||!finite(opp)||opp-own.time<=threshold||
+   candidates.some(q=>q.id!==actor.id&&q.time<=own.time)||
+   Math.abs(state.seconds-p.endSeconds-own.time)>1e-8||
+   !finite(own.target?.x)||!finite(own.target?.y)||dist(own.target,ball)>1e-8)return null;
+ return {x:ball.x,y:ball.y};
+}
+export function witnessedPressureReceipt(action,state,adaptation,config=null){
+ if(action?.kind!=="loose_ball"||!state?.playerId||!finite(state.seconds)||
+   action.after?.playerId!==state.playerId||action.after?.control!==state.control||
+   !["for","against"].includes(state.control)||action.after.seconds!==state.seconds)return null;
+ const multi=adaptation?.rivalIds&&action.result==="controlled_recovery"&&action.contestPoke?.repeatEscape;
+ const proof=action.contestResolution,context=proof?.directRechallenge;
+ const direct=action.result==="controlled_after_contest"&&proof?.basis==="nominal_exclusive_poke_receipt"&&
+   context?.carrierId===state.playerId&&proof.winnerId===state.playerId&&proof.winnerSide===state.control&&
+   proof.endSeconds===state.seconds&&context.rivalId===action.contestPoke?.rivalId&&
+   Array.isArray(proof.clearance)&&proof.clearance.length>0&&proof.clearance.every(q=>finite(q.margin)&&q.margin>1e-8);
+ const ball=multi?action.ballPosition:direct?proof.ballPosition:witnessedTeammateRecovery(action,state,config);
+ if(!finite(ball?.x)||!finite(ball?.y))return null;
+ return {x:ball.x,y:ball.y};
+}
+// V53: a second opponent may start inside the reception radius but
+// outside tackle reach. Before reaction, require a clear tackle path;
+// after reaction, require reception-radius clearance against the entire
+// from-rest reach envelope. Interval minima, not frame-point sampling.
+export function secondaryPressClearance(ball,u,speed,flight,q,tackleRadius,receiveRadius){
+ if(!finite(flight)||flight<=0||!finite(q?.cap?.reaction)||q.cap.reaction<=0||
+   !finite(q.from?.x)||!finite(q.from?.y)||!finite(speed)||speed<=0||
+   !finite(u?.x)||!finite(u?.y)||Math.abs(Math.hypot(u.x,u.y)-1)>1e-8)return null;
+ const at=t=>({x:ball.x+u.x*speed*t,y:ball.y+u.y*speed*t});
+ const projected=((q.from.x-ball.x)*u.x+(q.from.y-ball.y)*u.y)/speed;
+ const minimum=(lo,hi)=>dist(q.from,at(Math.max(lo,Math.min(hi,projected))));
+ const react=Math.min(flight,q.cap.reaction);
+ const early=minimum(0,react)-tackleRadius;
+ if(!(early>1e-8))return null;
+ let late=dist(q.from,at(react))-receiveRadius;
+ if(!(late>1e-8))return null;
+ for(let a=react;a<flight;){
+   const b=Math.min(flight,a+.01);
+   if(b<=a)return null;
+   late=Math.min(late,minimum(a,b)-capacityDistance(q.cap,b)-receiveRadius);
+   if(!(late>1e-8))return null;
+   a=b;
+ }
+ return {id:q.id,margin:Math.min(early,late),earlyMargin:early,reactionMargin:late,
+   reactionSeconds:q.cap.reaction,basis:"nominal_secondary_press_reach_envelope"};
+}
+// V54: refine only a failed coarse secondary-pressure search, without
+// changing any already qualified coarse release or the independent race.
+// V55: recognise a repeated press episode even when the nearest
+// opponent changes. Use only completed recoveries on the current side
+// and keep the old single-rival contract for ordinary duels.
+export function repeatedPressSupport(actions,state){
+ if(!Array.isArray(actions)||!state?.playerId||!finite(state.seconds))return null;
+ const latest=actions.at(-1);
+ if(!latest?.contestPoke||latest.after?.playerId!==state.playerId||
+   latest.after.control!==state.control)return null;
+ const rival=latest.contestPoke.rivalId;
+ if(!rival)return null;
+ const recent=[];
+ for(let i=actions.length-1;i>=0;i--){
+   const a=actions[i],age=state.seconds-a.after?.seconds;
+   if(!finite(age)||age<0||age>8)break;
+   if(["for","against"].includes(a.after.control)&&a.after.control!==state.control)break;
+   if(a.contestPoke?.actorId===state.playerId&&a.after.playerId===state.playerId&&a.after.control===state.control)recent.push(a);
+ }
+ const same=recent.filter(a=>a.contestPoke.rivalId===rival);
+ const rivals=[...new Set(recent.flatMap(a=>[a.contestPoke.rivalId,
+   ...(a.contestPoke.clearance??[]).filter(p=>p.basis==="nominal_secondary_press_reach_envelope").map(p=>p.id)]).filter(Boolean))];
+ if(recent.length>=2&&rivals.length>=2&&recent.some(a=>a.contestPoke.repeatEscape&&
+   a.contestPoke.clearance?.some(p=>p.basis==="nominal_secondary_press_reach_envelope")))
+   return {carrierId:state.playerId,rivalId:rival,rivalIds:rivals,count:recent.length};
+ return same.length>=2?{carrierId:state.playerId,rivalId:rival,count:same.length}:null;
+}
+export function repeatPressGrid(refine=false){
+ const angles=refine?[-37.5,-22.5,-7.5,7.5,22.5,37.5]:[-45,-30,-15,0,15,30,45];
+ return [.15,.25,.35,.45,.55].flatMap(duration=>angles.map(degrees=>({duration,degrees})));
+}
+// V57: nominal simultaneous two-presser release. Unique centered
+// actor may touch, but both rivals must be separating throughout flight.
+// Their initial tackle proximity is NOT evidence of exclusive control.
+function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end){
+ const speed=6;
+ if(near.length!==2||actor.cap.speed>=speed||near.some(q=>q.side===actor.side||q.d<=.05))return null;
+ const rad=near.map(q=>({q,x:(ball.x-q.from.x)/q.d,y:(ball.y-q.from.y)/q.d}));
+ const sum={x:rad.reduce((v,r)=>v+r.x,0),y:rad.reduce((v,r)=>v+r.y,0)};
+ if(Math.hypot(sum.x,sum.y)<1e-8)return null;
+ const base=Math.atan2(sum.y,sum.x),options=[];
+ for(const duration of [.15,.25,.35,.45,.55])for(let degrees=-60;degrees<=60;degrees+=7.5){
+   if(start+duration>=end)continue;
+   const angle=base+degrees*Math.PI/180,u={x:Math.cos(angle),y:Math.sin(angle)};
+   const at=t=>({x:ball.x+speed*t*u.x,y:ball.y+speed*t*u.y});
+   const target=at(duration);
+   if(target.x<=.11||target.x>=c.width-.11||target.y<=.11||target.y>=c.length-.11)continue;
+   const close=rad.map(({q,x,y})=>{
+     const radialSpeed=speed*(x*u.x+y*u.y);
+     const maxRunningSpeed=Math.min(q.cap.speed,q.cap.acceleration*Math.max(0,duration-q.cap.reaction));
+     const deadline=Math.min(duration,q.cap.reaction);
+     const margin=dist(q.from,at(deadline))-capacityDistance(q.cap,deadline)-c.receiveRadius;
+     return {id:q.id,margin,radialSpeed,maxRunningSpeed,deadline,
+       basis:"nominal_dual_tackle_separation"};
+   });
+   // Positive radial derivative and increasing distance minus reachable
+   // radius prove no re-entry after the reaction/endpoint deadline.
+   if(close.some(q=>q.radialSpeed<=q.maxRunningSpeed+1e-8||q.margin<=1e-8))continue;
+   const clearance=rows.filter(q=>q!==actor&&!near.includes(q)).map(q=>{
+     const along=Math.max(0,Math.min(speed*duration,(q.from.x-ball.x)*u.x+(q.from.y-ball.y)*u.y));
+     return {id:q.id,margin:dist(q.from,{x:ball.x+along*u.x,y:ball.y+along*u.y})-capacityDistance(q.cap,duration)-c.receiveRadius};
+   });
+   if(clearance.some(q=>q.margin<=1e-8))continue;
+   const positions=rows.map(q=>{
+     const d=dist(q.from,target),f=d?Math.min(1,capacityDistance(q.cap,duration)/d):0;
+     return {id:q.id,x:q.from.x+(target.x-q.from.x)*f,y:q.from.y+(target.y-q.from.y)*f};
+   });
+   const access=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>({
+     side:q.side,time:capacityArrival(q.cap,Math.max(0,dist(positions.find(p=>p.id===q.id),target)-c.receiveRadius))
+   }));
+   const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
+   const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
+   if(!finite(own)||!finite(opp)||start+duration+own>=end||opp-own<=c.model.contestSeconds+1e-8)continue;
+   options.push({duration,degrees,target,positions,clearance:[...close,...clearance],own,opp,lead:opp-own});
+ }
+ options.sort((a,b)=>b.lead-a.lead||a.duration-b.duration||a.target.x-b.target.x||a.target.y-b.target.y);
+ const p=options[0];if(!p)return null;
+ return {terminal:{control:"loose",playerId:null,seconds:start+p.duration},ballPosition:p.target,
+  space:{pos:id=>p.positions.find(q=>q.id===id)??null},
+  evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:near[0].id,
+   startSeconds:start,endSeconds:start+p.duration,origin:ball,target:p.target,speed,
+   clearance:p.clearance,positions:p.positions,randomDraws:0,
+   dualPressure:{basis:"nominal_dual_tackle_separation",rivalIds:near.map(q=>q.id),angleDegrees:p.degrees},
+   repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
+     ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}}};
+}
+export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null){
+ if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
+  race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
+ const ball=race.ballPosition,start=race.terminal.seconds,speed=6;
+ if(!finite(ball?.x)||!finite(ball?.y)||start+(repeatEscape?.15:.25)>=end)return null;
+ const rows=c.players.map(p=>{const from=race.space.pos(p.id,start),cap=localCapacity(c,p.id);
+  return from&&cap?{id:p.id,side:p.side,from,cap,d:dist(from,ball)}:null;});
+ if(rows.some(p=>!p))return null;
+ const centered=rows.filter(p=>p.d<=.05);
+ if(centered.length!==1)return null;
+ const actor=centered[0],near=rows.filter(p=>p!==actor&&p.d<=c.model.tackleRadius+1e-8);
+ if(actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
+ if(repeatEscape&&near.length===2)return resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end);
+ if(near.length!==1||near[0].side===actor.side||near[0].d<=.05)return null;
+ const rival=near[0],away={x:(ball.x-rival.from.x)/rival.d,y:(ball.y-rival.from.y)/rival.d};
+ // V65: a recent narrowly won straight touch can be challenged while
+ // a teammate is already inside reception (but outside tackle) reach.
+ // Only the exact same carrier/rival episode qualifies; the teammate
+ // remains a physical obstacle and must clear the entire release ray.
+ const witnessedTeamContact=directReceipt?.carrierId===actor.id&&directReceipt.rivalId===rival.id&&
+   finite(directReceipt.priorLead)&&directReceipt.priorLead>c.model.contestSeconds&&
+   directReceipt.priorLead<=2*c.model.contestSeconds;
+ let blockedDirect=false;
+ function attempt(angle,duration=.25){
+ let flight=duration,length=flight*speed,boundary=null;
+ if(start+flight>=end)return null;
+ const u={x:away.x*Math.cos(angle)-away.y*Math.sin(angle),y:away.x*Math.sin(angle)+away.y*Math.cos(angle)};
+ // The radial separation rate is at least speed*cos(angle) along
+ // the ray. It must exceed the rival's full speed cap even during a
+ // rotated release. No contact immunity or assumed dribble success.
+ if(speed*Math.cos(angle)<=rival.cap.speed)return null;
+ const intended={x:ball.x+u.x*length,y:ball.y+u.y*length};
+ let target=intended;
+ if(target.x<=.11||target.x>=c.width-.11||target.y<=.11||target.y>=c.length-.11){
+   // V44: the ball can be on a line and still in play. Only a complete
+   // crossing with unique last touch permits a restart. Exclude corners
+   // and the goal opening: these are not modeled as short-poke goals.
+   const hits=[["x",0,u.x],["x",c.width,u.x],["y",0,u.y],["y",c.length,u.y]]
+     .filter(([axis,line,v])=>line===0?v<0:v>0)
+     .map(([axis,line,v])=>({axis,line,v,center:(line-ball[axis])/v}))
+     .filter(h=>h.center>=-1e-9&&h.center<=length)
+     .sort((a,b)=>a.center-b.center);
+   const h=hits[0];
+   if(!h)return null;
+   const full=Math.max(0,h.center)+.110001/Math.abs(h.v);
+   if(full>length||hits[1]?.center<=full)return null;
+   length=full;flight=length/speed;
+   const crossing={x:ball.x+u.x*Math.max(0,h.center),y:ball.y+u.y*Math.max(0,h.center)};
+   crossing[h.axis]=h.line;
+   target={x:ball.x+u.x*length,y:ball.y+u.y*length};
+   const other=h.axis==="y"?"x":"y",limit=h.axis==="y"?c.width:c.length;
+   // V46: near a corner, proximity to the adjacent line alone does not
+   // mean the ball has crossed it. Accept only a monotone segment whose
+   // center stays within the other axis throughout the entire flight.
+   // A second center crossing remains rejected by the hits check above.
+   const nearCorner=Math.min(crossing[other],target[other])<=.11||Math.max(crossing[other],target[other])>=limit-.11;
+   if(nearCorner&&(Math.min(ball[other],target[other])<0||Math.max(ball[other],target[other])>limit))return null;
+   if(h.axis==="y"&&Math.min(crossing.x,target.x)<=c.width/2+3.9&&Math.max(crossing.x,target.x)>=c.width/2-3.9)return null;
+   boundary={basis:h.axis==="y"?"whole_ball_goal_line_clear_poke":"whole_ball_touchline_clear_poke",
+    ...(h.axis==="y"?{defendingSide:h.line===0?"for":"against"}:{}),
+    lastTouch:{id:actor.id,side:actor.side},crossing,outside:target,ballRadius:.11,
+    seconds:start+flight,centerSeconds:start+Math.max(0,h.center)/speed,...(nearCorner?{adjacentLineWitness:{axis:other,minimum:Math.min(ball[other],target[other]),maximum:Math.max(ball[other],target[other]),limit}}:{})};
+ }
+ // During the short release, rival distance grows faster than its maximum
+ // possible travel from rest. The centered actor cannot catch its own poke.
+ if(Math.max(actor.cap.speed,rival.cap.speed)>=speed)return null;
+ const segmentDistance=p=>{const t=Math.max(0,Math.min(length,(p.x-ball.x)*u.x+(p.y-ball.y)*u.y));
+  return dist(p,{x:ball.x+u.x*t,y:ball.y+u.y*t});};
+ const clearance=rows.filter(p=>p!==actor&&p!==rival).map(p=>{
+  const margin=segmentDistance(p.from)-capacityDistance(p.cap,flight)-c.receiveRadius;
+  // Only the immediate repeat-press diagnostic may use this narrower
+  // reaction witness; every other actor retains the previous envelope.
+  if(margin<=0&&repeatEscape&&!boundary&&p.side!==actor.side&&p.d>c.model.tackleRadius&&p.d<=c.receiveRadius){
+    const witness=secondaryPressClearance(ball,u,speed,flight,p,c.model.tackleRadius,c.receiveRadius);
+    if(witness)return witness;
+  }
+  if(margin<=0&&witnessedTeamContact&&!boundary&&angle===0&&p.side===actor.side&&
+     p.d>c.model.tackleRadius&&p.d<=c.receiveRadius){
+    const witness=secondaryPressClearance(ball,u,speed,flight,p,c.model.tackleRadius,c.receiveRadius);
+    if(witness)return {...witness,basis:"nominal_teammate_release_reach_envelope"};
+  }
+  return {id:p.id,margin};
+ });
+ if(clearance.some(p=>p.margin<=0)){if(angle===0&&duration===.25)blockedDirect=true;return null;}
+ // Players chase the moving ball toward its known endpoint in this
+ // explicitly nominal short interval; no one is assigned possession.
+ const chase=boundary?boundary.crossing:target;
+ const positions=rows.map(p=>{const d=dist(p.from,chase),f=d?Math.min(1,capacityDistance(p.cap,flight)/d):0;
+  return {id:p.id,x:p.from.x+(chase.x-p.from.x)*f,y:p.from.y+(chase.y-p.from.y)*f};});
+ return {terminal:{control:"loose",playerId:null,seconds:start+flight},ballPosition:boundary?.crossing??target,...(boundary?{boundary}:{}),
+  space:{pos:id=>positions.find(p=>p.id===id)??null},
+  evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:rival.id,startSeconds:start,
+   endSeconds:start+flight,origin:ball,target,speed,clearance,positions,...(boundary?{boundary}:{}),
+   ...(angle!==0?{directionChoice:{basis:"nominal_clear_angled_contest_release",angleDegrees:angle*180/Math.PI,
+     radialSeparationSpeed:speed*Math.cos(angle),rivalSpeedCap:rival.cap.speed,directBlocked:blockedDirect}}:{}),randomDraws:0}};
+ }
+ const direct=attempt(0);
+ // V50: after an immediate re-challenge following an exclusive receipt,
+ // evaluate safe release directions and lengths against observed access.
+ // The selected path still has to pass the independent recovery solver.
+ if(repeatEscape){
+   const optionsFor=grid=>grid.map(({duration,degrees})=>duration===.25&&degrees===0?
+     direct:attempt(degrees*Math.PI/180,duration)).filter(p=>p&&!p.boundary);
+   const evaluate=choices=>choices.map(p=>{
+     const target=p.ballPosition;
+     const access=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>{
+       const at=p.space.pos(q.id);
+       return {id:q.id,side:q.side,time:Math.max(q.cap.reaction,capacityArrival(q.cap,Math.max(0,dist(at,target)-c.receiveRadius)))};
+     });
+     const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
+     const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
+     return {p,own,opp,lead:opp-own};
+   }).filter(q=>finite(q.own)&&finite(q.opp)&&q.p.terminal.seconds+q.own<end&&q.lead>c.model.contestSeconds+1e-8);
+   let choices=optionsFor(repeatPressGrid()),evaluated=evaluate(choices),candidateGridSize=35;
+   if(!evaluated.length&&rows.some(p=>p!==actor&&p!==rival&&p.side!==actor.side&&
+       p.d>c.model.tackleRadius&&p.d<=c.receiveRadius)){
+     const refined=optionsFor(repeatPressGrid(true));
+     choices=[...choices,...refined];
+     evaluated=evaluate(refined);
+     candidateGridSize=65;
+   }
+   evaluated.sort((a,b)=>b.lead-a.lead||a.p.terminal.seconds-b.p.terminal.seconds||
+     a.p.ballPosition.x-b.p.ballPosition.x||a.p.ballPosition.y-b.p.ballPosition.y);
+   if(evaluated.length){
+     const {p,own,opp,lead}=evaluated[0];
+     return {...p,evidence:{...p.evidence,repeatEscape:{basis:"nominal_repeated_press_access_choice",
+       candidateGridSize,clearCandidates:choices.length,candidates:evaluated.length,ownArrival:own,opponentArrival:opp,lead,threshold:c.model.contestSeconds}}};
+   }
+ }
+ if(direct||!blockedDirect)return direct;
+ // Only a blocked direct ray triggers alternatives. Both rays move
+ // away from the tackler; compare clear routes by progress, clearance,
+ // then coordinates. Unknown/blocked rays remain unmodeled.
+ const options=[-Math.PI/4,Math.PI/4].map(angle=>attempt(angle,.25)).filter(Boolean);
+ const progress=p=>(actor.side==="for"?1:-1)*(p.evidence.target.y-ball.y);
+ const margin=p=>Math.min(...p.evidence.clearance.map(q=>q.margin));
+ options.sort((a,b)=>progress(b)-progress(a)||margin(b)-margin(a)||a.evidence.target.x-b.evidence.target.x);
+ return options[0]??null;
+}
+
+ // V49: after an independently witnessed poke, inspect the attained
+ // stationary-ball positions rather than awarding the predicted winner.
+ // A unique actor already inside the standard reception radius may
+ // settle for 20 ms only if all other actors lack even speed-cap access
+ // to that radius throughout the interval. This is the existing
+ // controlled-foot proxy, not a measured first-touch technique.
+export function resolveExclusivePokeReceipt(c,xi,race,end){
+ if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
+   race?.result!=="contested_recovery"||!race.contestId||race.terminal?.control!=="loose"||!race.space)return null;
+ const ball=race.ballPosition,start=race.terminal.seconds,settle=.02;
+ if(!finite(start)||!finite(end)||!finite(ball?.x)||!finite(ball?.y)||
+   ball.x<=.11||ball.x>=c.width-.11||ball.y<=.11||ball.y>=c.length-.11||start+settle>=end)return null;
+ const rows=c.players.map(p=>{
+  const from=race.space.pos(p.id,start),cap=localCapacity(c,p.id);
+  return from&&cap&&finite(from.x)&&finite(from.y)?{id:p.id,side:p.side,from:{x:from.x,y:from.y},cap,d:dist(from,ball)}:null;
+ });
+ if(rows.some(p=>!p))return null;
+ const reached=rows.filter(p=>p.d<=c.receiveRadius+1e-8);
+ if(reached.length!==1)return null;
+ const winner=reached[0];
+ if(winner.side==="for"&&!xi.some(x=>x.playerId===winner.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
+ const clearance=rows.filter(p=>p!==winner).map(p=>({id:p.id,distance:p.d,speedCap:p.cap.speed,
+  margin:p.d-p.cap.speed*settle-c.receiveRadius}));
+ if(clearance.some(p=>p.margin<=1e-8))return null;
+ // Hold the attained positions during this nominal reception interval.
+ // The existing receipt radius is the controlled-foot abstraction.
+ const positions=rows.map(p=>({id:p.id,...p.from}));
+ const seconds=start+settle;
+ return {terminal:{control:winner.side,playerId:winner.id,seconds},
+  space:{pos:id=>positions.find(p=>p.id===id)??null},
+  evidence:{basis:"nominal_exclusive_poke_receipt",startSeconds:start,endSeconds:seconds,
+   winnerId:winner.id,winnerSide:winner.side,ballPosition:{...ball},settleSeconds:settle,
+   receiveRadius:c.receiveRadius,receiverDistance:winner.d,clearance,positions,randomDraws:0}};
+}
