@@ -179,7 +179,7 @@ En kildeverifisert krysskobling trenger derfor ikke å få et nytt `sourcePlaceI
 | Brattvåg | Brattvåg stadion | 93 |
 | Aalesund | Color Line Stadion | 90 |
 | Bodø/Glimt | Aspmyra stadion | 99 |
-| Molde | Aker stadion | 89 |
+| Molde | Aker stadion | 111 |
 | Pors | Pors stadion | 89 |
 | Start | Sparebanken Sør Arena | 85 |
 | Mjøndalen | Consto Arena | 83 |
