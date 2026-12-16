@@ -1,0 +1,5 @@
+# FM 9.5 — unseen numerical promise states
+
+Exhaustive integer grid of valid aggregate minutes and available match counts (0–3), opening seasons 1/7/33/78 and season gaps 0/1/4. All 5,064 feasible grid states are enumerated. Exact fact vectors appearing anywhere in the pinned 9.4 corpus are excluded; this is a new test, not additional training data. Generate each remaining case by calling the real promise engine and decision review, including an unavailable match. Verify each engine label against the explicit contract. Early fulfillment and the 120-minute per-match limit determine the maximum total.
+
+Use `node scripts/export-aha-fm-promise-ood.mjs /tmp/fm-promises.json /tmp/fm-promise-ood.json`, with the original fictional corpus from commit 9ccec38ee72acfe50ff98f91ee3bb9138a6ebb37. Output includes provenance, exclusion count, status counts and distinct test slices. This is a synthetic numerical stress test of the specific rule, not general language competence. No live saves or production changes.
