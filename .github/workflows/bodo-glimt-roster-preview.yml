@@ -1,0 +1,27 @@
+name: Bodø/Glimt roster rehearsal
+on:
+  pull_request:
+    paths:
+      - 'docs/research/bodo-glimt-a-team-2026-12-10.json'
+      - 'scripts/preview-bodo-glimt-roster-import.mjs'
+      - '.github/workflows/bodo-glimt-roster-preview.yml'
+  push:
+    branches: ['research/bodo-glimt-player-depth-2026-12-10']
+permissions:
+  contents: read
+concurrency:
+  group: glimt-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate read-only roster and numeric profile isolation
+        run: node scripts/preview-bodo-glimt-roster-import.mjs
+      - name: Verify no tracked data changed
+        run: git diff --exit-code
