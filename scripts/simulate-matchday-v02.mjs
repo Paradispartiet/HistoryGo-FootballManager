@@ -2699,7 +2699,9 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return {quality,blocker:audit.blocker,complete:audit.fullMatchComplete,
           pressActions:actions.filter(a=>a.movement?.recyclePressure).length,
           terminal:result.terminal,positions:result.terminalPositions,
-          tail:result.actions.slice(-3).map(a=>({kind:a.kind,before:a.before,after:a.after,result:a.result,geometry:a.geometry,pressureSeconds:a.pressureSeconds}))};
+          tail:result.actions.slice(-3).map(a=>({kind:a.kind,before:a.before,after:a.after,result:a.result,geometry:a.geometry,
+            pressureSeconds:a.pressureSeconds,ballPosition:a.ballPosition,boundary:a.boundary,candidates:a.candidates,
+            contestId:a.contestId,contestPoke:a.contestPoke,contestResolution:a.contestResolution}))};
       }
       console.log("V71 main comparison:",JSON.stringify({baseline:report71(match63.first,match63),experiment:report71(first70,second70)}));
       // V72: distinguish a matched first-half shot stream from the
@@ -2729,9 +2731,33 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         }
         console.log("V72 observed escape:",JSON.stringify(cue72));
       }
-      function run72(context){
-        const first=auditFirstHalf(experiment72,fullXi36,fullInit36,{...context,pairedRecyclePressureRolls:true});
-        const second=first?.firstHalfComplete?audit63(experiment72,fullXi36,fullInit36,first.result,{...context,pairedRecyclePressureRolls:true}):null;
+      // V73: a verified corner boundary, then a synthetic crowded
+      // dead-ball setup (not claimed to be a replay of the V71 exit).
+      const experiment73={...experiment72,cornerRestartPolicy:"bounded_corner_retreat_v1"};
+      const cornerPositions73=Object.fromEntries(fullCfg36.players.map(p=>[p.id,{x:p.x,y:p.y}]));
+      Object.assign(cornerPositions73,{bh5:{x:1,y:104},bh4:{x:5,y:100},d2:{x:2,y:104}});
+      const race73={...corner32,space:{pos:id=>cornerPositions73[id]}};
+      assert.equal(resolveGoalLineRestart(fullCfg36,fullXi36,race73,2700),null);
+      const corner73=resolveGoalLineRestart(experiment73,fullXi36,race73,2700);
+      assert.ok(corner73,"V73 crowded corner must find a lawful setup");
+      assert.equal(corner73.kind,"corner_kick");
+      assert.equal(corner73.terminal.control,"for");
+      assert.equal(corner73.geometry.selection.basis,"nominal_legal_corner_options");
+      assert.ok(corner73.geometry.selection.retreatedIds.includes("d2"));
+      assert.equal(corner73.geometry.assignments.length,22);
+      assert.ok(corner73.geometry.clearance.every(q=>q.margin>0));
+      for(const p of corner73.geometry.assignments.filter(q=>q.side==="against")){
+        assert.ok(Math.hypot(p.target.x,p.target.y-105)>=10.15-1e-8);
+        assert.ok(Math.hypot(p.target.x-corner73.geometry.ball.x,p.target.y-corner73.geometry.ball.y)>=9.15-1e-8);
+      }
+      assert.ok(corner73.geometry.releaseSeconds>=Math.max(...corner73.geometry.assignments.map(p=>p.readySeconds))+2);
+      assert.equal(resolveGoalLineRestart(experiment73,fullXi36,race73,race73.terminal.seconds+.1),null);
+      assert.equal(resolveGoalLineRestart(experiment73,fullXi36,{...race73,boundary:null},2700),null);
+      assert.equal(shotKey72(experiment73,fullXi36,fullInit36,2700,context72),baseKey72);
+      console.log("V73 crowded corner:",JSON.stringify(corner73.geometry));
+      function run72(context,configuration=experiment72){
+        const first=auditFirstHalf(configuration,fullXi36,fullInit36,{...context,pairedRecyclePressureRolls:true});
+        const second=first?.firstHalfComplete?audit63(configuration,fullXi36,fullInit36,first.result,{...context,pairedRecyclePressureRolls:true}):null;
         return report71(first,second);
       }
       console.log("V72 paired main:",JSON.stringify(run72(direct37)));
@@ -2750,6 +2776,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         const second71=first71?.firstHalfComplete?audit63(experiment70,fullXi36,fullInit36,first71.result,alternative):null;
         console.log("V71 alternative comparison:",JSON.stringify({name,baseline:report71(first69,second69),experiment:report71(first71,second71)}));
         console.log("V72 paired alternative:",JSON.stringify({name,...run72(alternative)}));
+        if(name==="v69-variation-b")console.log("V73 corner experiment:",JSON.stringify({name,...run72(alternative,experiment73)}));
       }
 
 

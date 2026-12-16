@@ -274,6 +274,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.foulPolicy!==undefined&&!validFoulPolicy(config))||
     (config.penaltyPolicy!==undefined&&!validPenaltyPolicy(config))||
     (config.fatiguePolicy!==undefined&&!validFatiguePolicy(config))||
+    (config.cornerRestartPolicy!==undefined&&(config.cornerRestartPolicy!=="bounded_corner_retreat_v1"||
+      config.fullMatchPolicy!=="audited_half_prefix_v1"||!validGoalLinePolicy(config)))||
     (config.escapeCarryPolicy!==undefined&&(config.escapeCarryPolicy!=="lateral_retreat_v1"||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||config.carryPolicy!=="controlled_ground_carry_v1"))||
     (config.recyclePressurePolicy!==undefined&&(config.recyclePressurePolicy!=="static_reciprocal_press_v1"||
