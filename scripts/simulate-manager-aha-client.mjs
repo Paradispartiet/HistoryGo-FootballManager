@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import {requestLocalAhaConsultation as request,validLocalAhaToken as valid,LOCAL_AHA_URL} from "../src/football-manager-aha-client.js";
+import {assessManagerConsultation} from "../src/football-manager-consultation.js";
+const token="a".repeat(64),packet={version:"fm-aha-consultation.v1",mode:"read_only_simulation",asOf:{season:1,week:1,day:5},proposedMinutes:30,
+  physical:{injured:false,currentLoad:60,recommendedMinutes:30,alternative:{eligible:true,projectedLoad:68,overloadRelapseRisk:0.03,workloadTrust:50}},
+  psychology:null,history:{promises:[{targetMinutes:30,targetMatches:3,observedMinutes:0,observedMatches:0,openedSeason:1,asOfSeason:1,engineStatus:"active"}],counts:{active:1,broken:0,fulfilled:0,expired:0},developmentPlans:0,developmentFollowups:0},teamTactics:null};
+const local=assessManagerConsultation(packet);
+const reply={version:"aha-fm-consultation-result.v1",mode:"offline_read_only",status:local.status,engine_authority:true,execution:false,neural_specialist_loaded:true,
+  findings:local.findings.map(f=>({code:f.code,source:f.source,detail:"not rendered"})),promise_model_diagnostics:[{record:1,engineStatus:"active",modelStatus:"disagreement",prediction:"fulfilled",confidence:0.999}]};
+let checks=0,calls=[];
+const check=async(name,fn)=>{await fn();checks++;console.log("OK "+name);};
+const response=(body=reply,options={})=>({ok:true,headers:new Headers({"Content-Type":"application/json"}),text:async()=>JSON.stringify(body),...options});
+const fetchImpl=async(url,options)=>{calls.push({url,options});return response();};
+const before=JSON.stringify(packet);
+const result=await request(packet,token,{fetchImpl});
+await check("fixed loopback endpoint",()=>assert.equal(calls[0].url,LOCAL_AHA_URL));
+await check("explicit POST",()=>assert.equal(calls[0].options.method,"POST"));
+await check("no cookies",()=>assert.equal(calls[0].options.credentials,"omit"));
+await check("no redirects",()=>assert.equal(calls[0].options.redirect,"error"));
+await check("no caching or referrer",()=>assert.ok(calls[0].options.cache==="no-store"&&calls[0].options.referrerPolicy==="no-referrer"));
+await check("token in auth header only",()=>assert.equal(calls[0].options.headers.Authorization,"Bearer "+token));
+await check("exact packet body",()=>assert.equal(calls[0].options.body,before));
+await check("source untouched",()=>assert.equal(JSON.stringify(packet),before));
+await check("wrong prediction cannot override engine",()=>assert.equal(result.records[0].engineStatus,"active"));
+await check("diagnostic disagreement explicit",()=>assert.equal(result.records[0].modelStatus,"disagreement"));
+await check("server text excluded",()=>assert.ok(!JSON.stringify(result).includes("not rendered")));
+await check("read only",()=>assert.ok(result.engineAuthority&&!result.execution));
+const rejected=async(body,opts={})=>assert.rejects(request(packet,token,{fetchImpl:async()=>response(body,opts)}));
+await check("bad token prevents fetch",async()=>{const n=calls.length;await assert.rejects(request(packet,"bad",{fetchImpl}));assert.equal(calls.length,n);});
+await check("valid token strictly hexadecimal",()=>assert.ok(valid(token)&&!valid("A".repeat(64))&&!valid(token+" ")));
+await check("bad version",()=>rejected({...reply,version:"unknown"}));
+await check("bad status",()=>rejected({...reply,status:"blocked"}));
+await check("execution flag rejected",()=>rejected({...reply,execution:true}));
+await check("authority required",()=>rejected({...reply,engine_authority:false}));
+await check("changed source rejected",()=>rejected({...reply,findings:reply.findings.map(f=>({...f,source:"unknown"}))}));
+await check("missing finding rejected",()=>rejected({...reply,findings:[]}));
+await check("wrong engine truth rejected",()=>rejected({...reply,promise_model_diagnostics:[{...reply.promise_model_diagnostics[0],engineStatus:"fulfilled"}]}));
+await check("wrong agreement rejected",()=>rejected({...reply,promise_model_diagnostics:[{...reply.promise_model_diagnostics[0],modelStatus:"agreement"}]}));
+await check("invalid confidence rejected",()=>rejected({...reply,promise_model_diagnostics:[{...reply.promise_model_diagnostics[0],confidence:1.1}]}));
+await check("wrong content type",()=>rejected(reply,{headers:new Headers({"Content-Type":"text/html"})}));
+await check("http error",()=>rejected(reply,{ok:false}));
+await check("oversize response",()=>rejected(reply,{headers:new Headers({"Content-Type":"application/json","Content-Length":"300000"})}));
+await check("cancelled request no fetch",async()=>{const n=calls.length,controller=new AbortController();controller.abort();await assert.rejects(request(packet,token,{fetchImpl,signal:controller.signal}));assert.equal(calls.length,n);});
+await check("no loaded model supported",async()=>{const out=await request(packet,token,{fetchImpl:async()=>response({...reply,neural_specialist_loaded:false,promise_model_diagnostics:[{record:1,engineStatus:"active",modelStatus:"not_loaded"}]})});assert.equal(out.modelLoaded,false);});
+console.log("FM AI local client checks: "+checks+"/"+checks);

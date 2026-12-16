@@ -523,3 +523,25 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   }
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
+
+ test("AHA FM lokal tilkobling krever uttrykkelig handling og nøkkel",async({page})=>{
+  let attempts=0;await page.route("http://127.0.0.1:8766/**",async route=>{attempts++;await route.abort();});
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const consult=brief.locator("[data-manager-consultation]");await consult.locator(":scope > summary").click();
+  const connection=consult.locator("[data-manager-aha-connection]");await connection.locator("summary").click();
+  const send=connection.getByRole("button",{name:"Analyser lokalt"});
+  await expect(send).toBeDisabled();
+  const select=consult.getByLabel("Spiller for helhetlig vurdering");
+  if(await select.locator("option").count()>1){
+    await select.selectOption({index:1});
+    await expect(send).toBeDisabled();
+    const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+    await connection.getByLabel("Midlertidig AHA-nøkkel").fill("a".repeat(64));
+    await expect(send).toBeEnabled();expect(attempts).toBe(0);
+    await send.click();
+    await expect(connection.locator("[data-manager-aha-results]")).toContainText("Kunne ikke bekrefte lokal AHA",{timeout:12000});
+    expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  }
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});

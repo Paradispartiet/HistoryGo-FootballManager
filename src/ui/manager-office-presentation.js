@@ -1,5 +1,6 @@
 import { interpretManagerQuestion } from "../football-manager-question.js";
 import { createManagerConsultation, assessManagerConsultation } from "../football-manager-consultation.js";
+import { requestLocalAhaConsultation, validLocalAhaToken } from "../football-manager-aha-client.js";
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];
@@ -330,9 +331,45 @@ export function renderManagerEvidenceBrief(snapshot) {
   minuteLabel.textContent="Vurder kampdose: ";minute.setAttribute("aria-label","Kampdose for helhetlig vurdering");minuteLabel.append(minute);
   const consultResults=document.createElement("div");consultResults.dataset.managerConsultationResults="true";consultResults.setAttribute("aria-live","polite");
   const exportButton=document.createElement("button");exportButton.type="button";exportButton.textContent="Eksporter analysegrunnlag til lokal AHA";exportButton.disabled=true;
-  let packet=null;
+  const connection=document.createElement("details");connection.dataset.managerAhaConnection="true";
+  const connectionTitle=document.createElement("summary");connectionTitle.textContent="Lokal AHA-forbindelse (prøve)";
+  const consentNote=document.createElement("p");consentNote.textContent="Start AHA-tjenesten på samme enhet, med denne sidens opprinnelse godkjent. Bare når du trykker Analyser lokalt, sendes valgt spillers begrensede simulerte fakta til 127.0.0.1. Ingen navn, ID-er eller hele lagringsfilen sendes. Bruk bare en nettleser og side du stoler på.";
+  const keyLabel=document.createElement("label"),key=document.createElement("input");
+  keyLabel.textContent="Midlertidig AHA-nøkkel: ";key.type="password";key.maxLength=64;key.autocomplete="off";key.setAttribute("aria-label","Midlertidig AHA-nøkkel");keyLabel.append(key);
+  const send=document.createElement("button");send.type="button";send.textContent="Analyser lokalt";send.disabled=true;
+  const remote=document.createElement("div");remote.dataset.managerAhaResults="true";remote.setAttribute("aria-live","polite");
+  let packet=null,activeRequest=null;
+  const updateSend=()=>{send.disabled=!packet||!validLocalAhaToken(key.value)||!!activeRequest;};
+  function resetRemote(){
+    if(activeRequest)activeRequest.abort();
+    activeRequest=null;remote.replaceChildren();updateSend();
+  }
+  key.addEventListener("input",resetRemote);
+  send.addEventListener("click",async()=>{
+    if(!packet||!validLocalAhaToken(key.value)||activeRequest)return;
+    const current=packet,request=new AbortController();
+    activeRequest=request;updateSend();remote.textContent="Kontakter lokal AHA…";
+    const timer=setTimeout(()=>request.abort(),8000);
+    try{
+      const result=await requestLocalAhaConsultation(current,key.value,{signal:request.signal});
+      if(activeRequest!==request||packet!==current||!connection.isConnected)return;
+      remote.replaceChildren();
+      const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;remote.append(node);};
+      add("strong","AHA bekreftet samme beslutningsgrunnlag");
+      add("p",result.modelLoaded?"Eksperimentell nevralt trent spesialist er tilgjengelig.":"Tilkoblet uten nevralt trenet modell.");
+      const labels={fulfilled:"Oppfylt",broken:"Brutt",active:"Åpent",expired:"Utløpt"};
+      for(const row of result.records){
+        const model=row.modelStatus==="agreement"?"Samsvar":row.modelStatus==="disagreement"?"Avvik – spillmotorens status beholdes":row.modelStatus==="outside_model_scope"?"Utenfor modellens grunnlag":"Modell ikke lastet";
+        add("p","Løfte "+row.record+": "+labels[row.engineStatus]+" · "+model+(row.prediction?" · modell: "+labels[row.prediction]:""));
+      }
+      add("small","Ingen beslutninger er utført. Modellen er ikke en generell språkmodell.");
+    }catch{
+      if(activeRequest===request&&packet===current&&connection.isConnected)remote.textContent="Kunne ikke bekrefte lokal AHA. Kontroller at tjenesten kjører, at nøkkelen er riktig og at nettleseren tillater lokal tilkobling. Lokale FM-råd er uendret.";
+    }finally{clearTimeout(timer);if(activeRequest===request){activeRequest=null;updateSend();}}
+  });
+  connection.append(connectionTitle,consentNote,keyLabel,send,remote);
   function renderConsultation(){
-    consultResults.replaceChildren();packet=null;exportButton.disabled=true;
+    consultResults.replaceChildren();packet=null;exportButton.disabled=true;resetRemote();
     const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;consultResults.append(node);};
     if(!consultPlayer.value){add("p","Velg en spiller for å vurdere fysisk tilstand, motivasjon, løfter og laggrunnlag sammen.");return;}
     packet=createManagerConsultation(snapshot,consultPlayer.value,minute.value===""?null:Number(minute.value));
@@ -342,7 +379,7 @@ export function renderManagerEvidenceBrief(snapshot) {
     add("strong",status[result.status]);
     for(const f of result.findings)add("p",f.text+" · Grunnlag: "+f.source);
     if(result.unknown.length)add("p","Mangler: "+result.unknown.join(", "));
-    add("small",result.limitation);exportButton.disabled=false;
+    add("small",result.limitation);exportButton.disabled=false;updateSend();
   }
   function chooseMinutes(){
     minute.replaceChildren();
@@ -360,7 +397,7 @@ export function renderManagerEvidenceBrief(snapshot) {
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
   const exportNote=document.createElement("small");exportNote.textContent="Eksporten er en lokal fil med begrensede simulerte fakta, uten spillernavn eller ID-er. Ingen automatisk opplasting eller ekstern analyse.";
-  consult.append(consultTitle,consultLabel,minuteLabel,consultResults,exportButton,exportNote);chooseMinutes();details.append(consult);
+  consult.append(consultTitle,consultLabel,minuteLabel,consultResults,exportButton,exportNote,connection);chooseMinutes();details.append(consult);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);
