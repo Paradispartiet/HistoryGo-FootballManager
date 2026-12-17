@@ -274,7 +274,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.foulPolicy!==undefined&&!validFoulPolicy(config))||
     (config.penaltyPolicy!==undefined&&!validPenaltyPolicy(config))||
     (config.fatiguePolicy!==undefined&&!validFatiguePolicy(config))||
-    (config.contestEscapePolicy!==undefined&&(config.contestEscapePolicy!=="observed_secondary_press_v1"||
+    (config.contestEscapePolicy!==undefined&&(!["observed_secondary_press_v1","reachable_secondary_press_v1","stationary_contest_approach_v1"].includes(config.contestEscapePolicy)||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(config)))||
     (config.cornerRestartPolicy!==undefined&&(config.cornerRestartPolicy!=="bounded_corner_retreat_v1"||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||!validGoalLinePolicy(config)))||
@@ -665,7 +665,8 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
   if(resumed)return {...race,result:"controlled_after_contest",terminal:resumed.terminal,space:resumed.space,contestResolution:resumed.evidence};
   // Only one extra poke per race; a new simultaneous contact remains
   // unresolved rather than recursing indefinitely or forcing ownership.
-  const poke=lastTouch?.disableContestPoke?null:resolveContestPoke(config,xi,race,end,lastTouch?.repeatEscape===true,lastTouch?.directReceipt??null);
+  const poke=lastTouch?.disableContestPoke?null:resolveContestPoke(config,xi,race,end,lastTouch?.repeatEscape===true,lastTouch?.directReceipt??null,
+    Math.hypot(v.x,v.y)===0||elapsed>=roll);
   if(!poke)return race;
   if(poke.boundary)return {result:"out_of_play",terminal:poke.terminal,space:poke.space,ballPosition:poke.ballPosition,candidates:[],boundary:poke.boundary,contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
   const next=resolveLooseBallRace(config,xi,poke.space,poke.terminal,poke.ballPosition,{x:0,y:0},end,{disableContestPoke:true});

@@ -2764,6 +2764,12 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const experiment74={...experiment73,contestEscapePolicy:"observed_secondary_press_v1"};
       assert.equal(shotKey72(experiment74,fullXi36,fullInit36,2700,context72),baseKey72);
       console.log("V74 paired main:",JSON.stringify(run72(direct37,experiment74)));
+      const experiment75={...experiment74,contestEscapePolicy:"reachable_secondary_press_v1"};
+      assert.equal(shotKey72(experiment75,fullXi36,fullInit36,2700,context72),baseKey72);
+      console.log("V75 paired main:",JSON.stringify(run72(direct37,experiment75)));
+      const experiment76={...experiment75,contestEscapePolicy:"stationary_contest_approach_v1"};
+      assert.equal(shotKey72(experiment76,fullXi36,fullInit36,2700,context72),baseKey72);
+      console.log("V76 paired main:",JSON.stringify(run72(direct37,experiment76)));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -2802,8 +2808,57 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.equal(poke74(config74,fullXi36,race74,race74.terminal.seconds),null);
           console.log("V74 observed first contest:",JSON.stringify({seconds:race74.terminal.seconds,
             ball:race74.ballPosition,oldRelease:old74?.evidence??null,release:released74?.evidence??null}));
+          // Replay the actual V74 B terminal, including the fatigue state.
+          const stopped74=auditFirstHalf(experiment74,fullXi36,fullInit36,{...alternative,pairedRecyclePressureRolls:true});
+          const stop=stopped74.result.actions.at(-1);
+          assert.equal(stop.result,"contested_recovery");
+          const at74=apply74(experiment74,stopped74.result.fatigue);
+          const positions74=stopped74.result.terminalPositions;
+          const actual75={result:stop.result,contestId:stop.contestId,terminal:stop.after,ballPosition:stop.ballPosition,
+            space:{pos:id=>positions74.find(p=>p.id===id)??null}};
+          const before75=poke74(at74,fullXi36,actual75,2700);
+          const after75=poke74({...at74,contestEscapePolicy:experiment75.contestEscapePolicy},fullXi36,actual75,2700);
+          if(before75)assert.deepEqual(after75?.terminal,before75.terminal);
+          if(after75&&!before75){
+            assert.equal(after75.terminal.control,"loose");
+            assert.equal(after75.terminal.playerId,null);
+            assert.ok(after75.evidence.clearance.every(q=>q.margin>0));
+            const proof=after75.evidence.firstContestEscape;
+            assert.ok(proof?.reachAware&&proof.lead>at74.model.contestSeconds);
+            assert.ok(proof.secondaryReach.some(q=>q.distance>q.receptionRadius&&q.distance<=q.receptionRadius+q.maximumTravel));
+          }
+          assert.equal(poke74({...at74,contestEscapePolicy:experiment75.contestEscapePolicy},fullXi36,actual75,actual75.terminal.seconds),null);
+          console.log("V75 observed V74 stop:",JSON.stringify({seconds:actual75.terminal.seconds,
+            before:before75?.evidence??null,after:after75?.evidence??null}));
+          const stopped75=auditFirstHalf(experiment75,fullXi36,fullInit36,{...alternative,pairedRecyclePressureRolls:true});
+          const stop75=stopped75.result.actions.at(-1);
+          assert.equal(stop75.result,"contested_recovery");
+          const previous75=stopped75.result.actions.at(-2);
+          assert.equal(previous75.result,"deflected_or_contested");
+          const cfg76=apply74(experiment76,stopped75.result.fatigue);
+          const actual76={result:stop75.result,contestId:stop75.contestId,terminal:stop75.after,ballPosition:stop75.ballPosition,
+            space:{pos:id=>stopped75.result.terminalPositions.find(p=>p.id===id)??null}};
+          const old76=poke74(cfg76,fullXi36,actual76,2700,false,null,false);
+          const new76=poke74(cfg76,fullXi36,actual76,2700,false,null,true);
+          assert.equal(old76,null);
+          if(new76){
+            const proof=new76.evidence.contestApproach;
+            assert.ok(proof&&proof.endSeconds>proof.startSeconds&&proof.endSeconds<=new76.evidence.startSeconds);
+            assert.equal(new76.terminal.control,"loose");
+            assert.equal(new76.terminal.playerId,null);
+            assert.ok(new76.evidence.clearance.every(q=>q.margin>0));
+            assert.equal(proof.positions.length,22);
+            for(const q of proof.arrivals){
+              const at=proof.positions.find(p=>p.id===q.id);
+              assert.ok(Math.hypot(at.x-q.from.x,at.y-q.from.y)<=q.travelBudget+1e-8);
+            }
+          }
+          assert.equal(poke74(cfg76,fullXi36,actual76,actual76.terminal.seconds,false,null,true),null);
+          console.log("V76 actual V75 stop:",JSON.stringify({seconds:actual76.terminal.seconds,approach:new76?.evidence??null}));
         }
         console.log("V74 paired alternative:",JSON.stringify({name,...run72(alternative,experiment74)}));
+        console.log("V75 paired alternative:",JSON.stringify({name,...run72(alternative,experiment75)}));
+        console.log("V76 paired alternative:",JSON.stringify({name,...run72(alternative,experiment76)}));
       }
 
 
