@@ -1,0 +1,26 @@
+name: Brann roster rehearsal
+on:
+  pull_request:
+    paths:
+      - 'docs/research/brann-a-team-2026-12-10.json'
+      - 'scripts/preview-brann-roster-import.mjs'
+      - 'src/football-player-attributes*.js'
+      - '.github/workflows/brann-roster-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  brann-roster-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Preview all Brann identities and attributes
+        run: |
+          node --check scripts/preview-brann-roster-import.mjs
+          node scripts/preview-brann-roster-import.mjs
+          git diff --exit-code
