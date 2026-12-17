@@ -615,3 +615,45 @@ test("AHA FM strategic XI portfolio remains read only",async({page})=>{
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
+
+test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karrieren",async({page})=>{
+  await openOffice(page);
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  // Use the actual browser modules and canonical catalogues with a complete, isolated XI.
+  await page.evaluate(async()=>{
+    const {renderManagerEvidenceBrief}=await import("/src/ui/manager-office-presentation.js");
+    const {calculateTeamFit}=await import("/src/football-team-fit-engine.js");
+    const {buildManagerEvidence}=await import("/src/football-manager-evidence.js");
+    const {createCondition}=await import("/src/football-player-condition.js");
+    const load=async file=>(await fetch("/data/"+file)).json();
+    const formation=(await load("football_formations.json")).formations.find(f=>f.id==="4-3-3");
+    const tactic=(await load("football_tactics.json")).tactics.find(t=>t.id==="wide_fast_433");
+    const roles=(await load("football_roles.json")).roles;
+    const profile=(await load("football_league_club_profiles.json")).profiles.find(p=>p.clubId==="viking");
+    const preferred={GK:"sweeperkeeper",LB:"support_fullback",RB:"support_fullback",CB:"ball_playing_centre_back",DM:"balancing_six",CM:"deep_playmaker",AM:"classic_ten",WB:"wingback",LW:"wide_dribbler",RW:"inverted_winger",ST:"channel_runner"};
+    const make=(id,position)=>({id,name:id,naturalPositions:[position],usablePositions:[],poorFits:[],preferredRoles:[],needs:[],likesTactics:[],dislikesTactics:[],archetypes:[],strengths:[],classHeight:85,warningWhenMisused:"",attributes:{values:{},provenance:{}}});
+    const players=formation.slots.map((s,i)=>make("test-"+i,s.position));players.push(make("test-reserve","CB"));
+    const lineup=Object.fromEntries(formation.slots.map((s,i)=>[s.slotId,{playerId:players[i].id,roleId:preferred[s.position]}]));
+    const evaluate=next=>calculateTeamFit({lineup:next,formation,tactic,players,roles}),teamFit=evaluate(lineup);
+    const snapshot=buildManagerEvidence({players:players.map(p=>({playerId:p.id,name:p.name})),conditions:players.map(p=>createCondition(p.id)),asOf:{season:1,week:2,day:1},inbox:{},matchInput:{teamFit,formation}});
+    const fixture={fixtureId:"office-r2-0",homeAway:"away",isCurrent:true,opponent:{...profile,id:"viking",name:"Viking",isClubProfile:true}};
+    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,opponentContext:{fixture,plan:tactic}}});
+    const host=document.querySelector("#managerEvidenceHost");host.replaceChildren(brief);host.hidden=false;
+  });
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const advisor=brief.locator("[data-manager-lineup-advisor]");await advisor.locator(":scope > summary").click();
+  const button=advisor.getByRole("button",{name:"Sammenlign strategiske startellevere"});
+  await expect(button).toBeEnabled();await button.click();
+  const result=advisor.locator("[data-manager-lineup-portfolio]");
+  const opponent=result.locator("[data-manager-opponent-portfolio]");
+  await expect(opponent.locator("summary")).toHaveText("Neste motstander: Viking · Borte");
+  await opponent.locator("summary").click();
+  await expect(opponent).toContainText("Kampplan: Bredt og hurtig");
+  await expect(opponent).toContainText("ikke observert startellever");
+  const option=result.locator("[data-manager-portfolio-option]").filter({hasText:"Motstandertilpasset lag"});
+  await expect(option).toHaveCount(1);await option.locator("summary").click();
+  await expect(option).toContainText("Motorpoeng, ikke mål eller vinnersjanse");
+  await expect(option.locator("li")).toHaveCount(11);
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
