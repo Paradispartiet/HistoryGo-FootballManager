@@ -1,3 +1,4 @@
+import {buildStrategicManagerAdvice} from "../src/football-manager-strategic-advisor.js";
 import assert from "node:assert/strict";
 import {buildPlayerDevelopmentAdvice} from "../src/football-manager-development-advisor.js";
 import {normalizeIndividualTrainingCatalogue,calculateIndividualCapacity,resolveIndividualTrainingWeek} from "../src/football-individual-training.js";
@@ -182,3 +183,28 @@ check("development invalid intensity rejected",()=>assert.equal(dev({matchIntens
 check("development deterministic",()=>assert.deepEqual(dev({}),development));
 check("development no mutations or automatic actions",()=>{assert.equal(JSON.stringify(devArgs),devBefore);assert.equal(development.execution,false);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
 console.log("FM AI 10.5–10.9 advisor checks: "+checks+"/"+checks);
+
+const strategicArgs={snapshot:devSnapshot,teamFit:fit,evaluate,rotationContext:rotationArgs,developmentContext:devArgs,horizon:3};
+const strategy=over=>buildStrategicManagerAdvice({...strategicArgs,...over});
+const strategicBefore=JSON.stringify(strategicArgs);
+const strategic=strategy({});
+const directRotation=buildRotationPlans({...rotationArgs,snapshot:devSnapshot});
+const selectedPlan=directRotation.profiles.find(p=>p.profile==="balance").plan;
+check("strategic combines validated advisors",()=>{assert.equal(strategic.status,"strategic");assert.equal(strategic.selectedProfile,"balance");assert.deepEqual(strategic.plan,selectedPlan);assert.deepEqual(strategic.capacity,development.capacity);});
+check("strategic exact planned minutes",()=>{assert.equal(strategic.players.reduce((n,p)=>n+p.plannedMinutes,0),2970);assert.ok(strategic.players.every(p=>p.matchUse.length===3));});
+check("strategic preserves physical coverage",()=>{assert.equal(strategic.coverage.physical,conditions.length);assert.equal(strategic.players.find(p=>p.playerId==="unknown").physical,null);});
+check("strategic injured player never selected",()=>{const p=strategic.players.find(p=>p.playerId==="injured");assert.equal(p.plannedMinutes,0);assert.ok(p.reviewReasons.includes("injury"));assert.equal(p.proposedTraining.trackId,"rehab");});
+check("strategic exact opponent scenarios",()=>assert.equal(strategic.plan.totalOpponentEdge,selectedPlan.totalOpponentEdge));
+check("strategic exact first-match tactical metrics",()=>{const next=evaluate(Object.fromEntries(selectedPlan.matches[0].lineup.map(p=>[p.slotId,{playerId:p.playerId,roleId:p.roleId}])));assert.equal(strategic.tactics.length,7);for(const m of strategic.tactics)assert.equal(m.planned,m.key==="teamScore"?next.teamScore:next.metrics[m.key]);});
+check("strategic unknown psychology stays unknown",()=>assert.equal(strategic.players.find(p=>p.playerId==="fit").psychology,null));
+check("strategic open promise remains open",()=>{const p=strategic.players.find(p=>p.playerId==="fit");assert.equal(p.openPromises[0].remainingMinutes,30);assert.ok(p.reviewReasons.includes("open_promise"));assert.equal(p.developmentPending,1);});
+check("strategic flags incompatible role scenario use",()=>{const p=strategic.players.find(p=>p.playerId==="fit");assert.ok(p.plannedMinutes>0&&p.scenarioMatchUseDiffers);});
+check("strategic marks existing training for joint review",()=>{const r=strategy({developmentContext:{...devArgs,assignments:[{playerId:"fit",trackId:"role_drills",roleId}]}});const p=r.players.find(p=>p.playerId==="fit");assert.equal(p.existingTraining.trackId,"role_drills");assert.ok(p.jointReview&&p.reviewReasons.includes("joint_training_review"));assert.equal(r.capacity.proposed,0);});
+check("strategic no joint simulation claim",()=>{assert.equal(strategic.jointEffectsSimulated,false);assert.equal(strategic.execution,false);});
+check("strategic two-round horizon exact",()=>assert.equal(strategy({horizon:2}).plan.plannedMinutes,1980));
+check("strategic incomplete horizon not silently shortened",()=>{const r=strategy({rotationContext:{...rotationArgs,fixtures:schedule.slice(0,2)}});assert.equal(r.status,"partial");assert.equal(r.plan,null);assert.ok(r.players.every(p=>p.plannedMinutes===null));});
+check("strategic partial development unavailable",()=>{const r=strategy({developmentContext:null});assert.equal(r.status,"partial");assert.ok(r.plan);assert.equal(r.capacity,null);});
+check("strategic mismatched intensities explicitly partial",()=>{const r=strategy({developmentContext:{...devArgs,trainingIntensity:1.1}});assert.equal(r.status,"partial");assert.equal(r.sharedIntensityAssumptions,false);});
+check("strategic duplicate roster fails closed",()=>assert.equal(strategy({snapshot:{...devSnapshot,evidence:[...devSnapshot.evidence,devSnapshot.evidence[0]]}}).status,"unavailable"));
+check("strategic deterministic and no writes",()=>{assert.deepEqual(strategy({}),strategic);assert.equal(JSON.stringify(strategicArgs),strategicBefore);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
+console.log("FM AI 10.5–11.0 advisor checks: "+checks+"/"+checks);

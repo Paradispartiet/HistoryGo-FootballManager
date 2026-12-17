@@ -1,0 +1,7 @@
+# FM AI 11.0 — integrated strategic advisor
+
+One manager-office review joins the verified rotation (10.8), individual development (10.9), current tactical and opponent assessment, and per-player consultation/history. It selects the existing rotation balance profile, not an invented combined score. First-match tactical metrics are re-evaluated with the existing team-fit engine, validated against selected players/roles and score. Missing evidence remains unknown. Other rotation priorities remain visible.
+
+Training and match simulations are independent: existing rotation omits individual training effects, and individual development assumes existing XI usage. The combined report flags players with planned minutes and existing/proposed individual training, and mismatches between the rotation and individual role projection. No combined effects, new injuries, results, psychological outcomes or promise fulfillment are predicted. Different intensity assumptions or incomplete inputs yield a partial report. A requested three-round horizon cannot silently shorten. All output is read-only; no changes to game engines, save state or database.
+
+17 new regression checks appended to the existing CI simulator (npm run sim:manager-lineup-advisor). Browser integration is a new manager-office details panel; dedicated browser assertions are not included yet. Stacked on 10.9, PR #998. Keep draft pending combined integration, CI and dependency reconciliation.
