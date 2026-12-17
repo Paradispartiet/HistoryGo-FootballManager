@@ -442,10 +442,10 @@
       "tier": "obosligaen",
       "strength": 60,
       "form": 55,
-      "playerPoolSize": 79,
+      "playerPoolSize": 80,
       "playerPoolStatus": "ready",
       "homePlaceId": "gjemselund_stadion",
-      "playablePlayerPoolSize": 79
+      "playablePlayerPoolSize": 80
     },
     {
       "id": "hodd",
