@@ -1,6 +1,7 @@
 // FM 10.5: compare one explicit swap, same formation/roles/tactic.
 // No mutation, match simulation, optimization or automatic selection.
 import {createManagerConsultation} from "./football-manager-consultation.js";
+import {prepareOpponentAdvice} from "./football-manager-opponent-advisor.js";
 const rows=x=>Array.isArray(x)?x:[];
 const id=x=>typeof x==="string"&&x.trim().length>0;
 const score=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0&&x<=100;
@@ -96,12 +97,14 @@ const lowMetric=r=>Math.min(...keys.map(k=>r.metrics[k]));
 const sportOrder=(a,b)=>b.teamScore-a.teamScore||b.weakest-a.weakest||stable(a.key,b.key);
 const rotationOrder=(a,b)=>(a.meanProjectedLoad??101)-(b.meanProjectedLoad??101)||sportOrder(a,b);
 const followupOrder=(a,b)=>b.historyCoverage-a.historyCoverage||b.developmentPlayers-a.developmentPlayers||b.promisePlayers-a.promisePlayers||sportOrder(a,b);
-function describeXI(original,xi,fit,roster,facts){
+function describeXI(original,xi,fit,roster,facts,opponentAdvisor){
   const players=xi.map(r=>facts.get(r.playerId));
   const count=k=>players.filter(p=>p.status===k).length;
   const measured=players.filter(p=>p.projectedLoad!==null);
   const actual=fitRows(fit);
-  return {key:xiKey(xi),teamScore:fit.teamScore,weakest:lowMetric(fit),metrics:{teamScore:fit.teamScore,...Object.fromEntries(keys.map(k=>[k,fit.metrics[k]]))},
+  let opponentAssessment=null;
+  if(opponentAdvisor){try{opponentAssessment=opponentAdvisor.assess(fit);}catch{/* No unsupported opponent ranking. */}}
+  return {key:xiKey(xi),opponentAssessment,teamScore:fit.teamScore,weakest:lowMetric(fit),metrics:{teamScore:fit.teamScore,...Object.fromEntries(keys.map(k=>[k,fit.metrics[k]]))},
     plannedMinutes:990,blocked:count("blocked"),unknown:count("unknown"),overGuidance:count("over_guidance"),
     projectionCoverage:measured.length,meanProjectedLoad:measured.length===11?round(measured.reduce((s,p)=>s+p.projectedLoad,0)/11):null,
     historyCoverage:players.filter(p=>p.historyKnown).length,
@@ -112,7 +115,8 @@ function describeXI(original,xi,fit,roster,facts){
     lineup:actual.map(r=>({slotId:r.slotId,position:r.position,roleId:r.roleId,playerId:r.playerId,name:roster.get(r.playerId).name,fit:r.fit})),
     changes:xi.flatMap((r,i)=>r.playerId===original[i].playerId?[]:[{slotId:r.slotId,position:r.position,fromId:original[i].playerId,from:roster.get(original[i].playerId).name,toId:r.playerId,to:roster.get(r.playerId).name}])};
 }
-export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=120}={}){
+const opponentOrder=(a,b)=>(b.opponentAssessment?.edge??-Infinity)-(a.opponentAssessment?.edge??-Infinity)||sportOrder(a,b);
+export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=120,opponentContext=null}={}){
   const fail=reason=>({status:"unavailable",reason,execution:false});
   const roster=uniqueRoster(snapshot),original=fitRows(teamFit),date=snapshot?.asOf;
   if(!roster||!original||original.some(r=>!roster.has(r.playerId))||typeof evaluate!=="function"||
@@ -126,7 +130,8 @@ export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=1
     const dose=playerDose(snapshot,playerId,90),h=createManagerConsultation(snapshot,playerId)?.history;
     return [playerId,{...dose,historyKnown:!!h,developmentPending:!!h&&h.developmentPlans>h.developmentFollowups}];
   }));
-  const current=describeXI(original,original,baseline,roster,facts);
+  const opponentAdvisor=opponentContext&&teamFit.relationships?.relationshipScore===baseline.relationships?.relationshipScore?prepareOpponentAdvice(opponentContext):null;
+  const current=describeXI(original,original,baseline,roster,facts,opponentAdvisor);
   const used=new Set(original.map(r=>r.playerId));
   const reserves=[...roster.keys()].filter(x=>!used.has(x)&&facts.get(x).status==="within_guidance"&&facts.get(x).projectedLoad!==null)
     .sort((a,b)=>facts.get(a).projectedLoad-facts.get(b).projectedLoad||stable(a,b));
@@ -139,7 +144,7 @@ export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=1
     let fit;
     try{fit=evaluate(lineup(xi));}catch{invalid++;return;}
     if(!matches(fitRows(fit),xi)){invalid++;return;}
-    results.push({xi,record:describeXI(original,xi,fit,roster,facts)});
+    results.push({xi,record:describeXI(original,xi,fit,roster,facts,opponentAdvisor)});
   }
   // First explore one replacement across slots; reserve a budget for two replacements.
   const firstLimit=Math.floor(maxEvaluations*0.65);
@@ -150,7 +155,9 @@ export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=1
   }
   // Keep distinct seeds from different priorities, including incomplete repairs.
   const first=results.slice(),seeds=[];
-  for(const order of [sportOrder,rotationOrder,followupOrder,(a,b)=>b.weakest-a.weakest||sportOrder(a,b)]){
+  const seedOrders=[sportOrder,rotationOrder,followupOrder,(a,b)=>b.weakest-a.weakest||sportOrder(a,b)];
+  if(opponentAdvisor)seedOrders.unshift(opponentOrder);
+  for(const order of seedOrders){
     const seed=first.slice().sort((a,b)=>physicalOrder(a.record,b.record)||order(a.record,b.record))[0];
     if(seed&&!seeds.some(s=>s.record.key===seed.record.key))seeds.push(seed);
   }
@@ -177,10 +184,14 @@ export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=1
   choose("rotation",rotationOrder);
   choose("followup",followupOrder,eligible.filter(r=>r.historyCoverage===11&&(r.developmentPlayers>0||r.promisePlayers>0)));
   choose("balance",(a,b)=>balanceValue(b)-balanceValue(a)||sportOrder(a,b));
+  const opponentEligible=eligible.filter(r=>r.opponentAssessment!==null);
+  if(current.opponentAssessment)choose("opponent",opponentOrder,opponentEligible);
   return {status:"portfolio",execution:false,engineAuthority:true,current,profiles,
     search:{evaluations,budget:maxEvaluations,validAlternatives:results.length,withinGuidanceAlternatives:safe.length,
       twoChangeAlternatives:results.filter(r=>r.record.changes.length===2).length,invalidAlternatives:invalid,
       eligibleReserves:reserves.length,totalReserves:roster.size-11,maxChanges:2,exhaustive:false},
     balanceUsesHistory:fullHistory,
+    opponent:opponentAdvisor?{...opponentAdvisor.context,baselineVerified:current.opponentAssessment!==null,
+      assessedAlternatives:results.filter(r=>r.record.opponentAssessment!==null).length,rankableLineups:opponentEligible.length}:null,
     limitation:"Avgrenset, ikke uttømmende søk med opptil to spillerbytter fra nåværende XI. Samme formasjon, roller og kampplan. Bare fullstendig dokumenterte 90-minutters alternativer innen fysisk veiledning kan rangeres; dette er ikke kampgodkjenning. Oppfølging bruker dokumenterte rolletreningsplaner og åpne spilletidsløfter, ikke talentpotensial eller forventet vekst. Ingen løfter oppfylles av beregningen. Lagfit er ikke kampresultat. Ingen endringer gjennomføres."};
 }
