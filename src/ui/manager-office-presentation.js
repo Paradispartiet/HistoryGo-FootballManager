@@ -1,5 +1,6 @@
 import { createManagerConversation } from "../football-manager-conversation.js";
 import { getLineupAdvisorOptions, compareLineupSwap, buildLineupPortfolio } from "../football-manager-lineup-advisor.js";
+import { buildRotationPlans } from "../football-manager-rotation-advisor.js";
 import { createManagerConsultation, assessManagerConsultation } from "../football-manager-consultation.js";
 import { requestLocalAhaConsultation, validLocalAhaToken } from "../football-manager-aha-client.js";
 import { readPortablePromiseModel, diagnosePortablePromises } from "../football-manager-portable-model.js";
@@ -536,7 +537,58 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
     add(portfolioResult,"small",r.balanceUsesHistory?"Balanse: 40 % lagfit, 25 % svakeste taktiske verdi, 25 % lav startbelastning, 10 % oppfølgingsindikator.":"Balanse: 45 % lagfit, 25 % svakeste taktiske verdi, 30 % lav startbelastning. Oppfølging utelatt ved ufullstendig historikk.");
     add(portfolioResult,"small",r.limitation);
   });
-  strategy.append(strategyTitle,strategyNote,slotLabel,candidateLabel,compareButton,strategyResult,portfolioButton,portfolioResult);clearStrategy();details.append(strategy);
+  const rotationPanel=document.createElement("details");rotationPanel.dataset.managerRotationAdvisor="true";
+  const rotationTitle=document.createElement("summary");rotationTitle.textContent="Planlegg rotasjon over flere kamper";
+  const rotationNote=document.createElement("p");rotationNote.textContent="Vurder de neste to eller tre serierundene samlet. Hypotetiske 90-minutters uttak, med beregnet restitusjon mellom kampene. Ingen endringer lagres.";
+  const horizonLabel=document.createElement("label"),horizon=document.createElement("select");
+  horizonLabel.textContent="Antall kamper: ";horizon.setAttribute("aria-label","Antall kamper i rotasjonsplan");horizonLabel.append(horizon);
+  const context=lineupContext?.rotationContext,fixtures=Array.isArray(context?.fixtures)?context.fixtures:[];
+  for(const n of [2,3])if(fixtures.length>=n)addOption(horizon,String(n),n+" kamper");
+  if(fixtures.length>=3)horizon.value="3";
+  const rotationButton=document.createElement("button");rotationButton.type="button";rotationButton.textContent="Beregn rotasjonsplaner";
+  rotationButton.disabled=!available||typeof lineupContext?.evaluate!=="function"||fixtures.length<2||fixtures[0]?.isCurrent!==true;
+  horizon.disabled=rotationButton.disabled;
+  const rotationResult=document.createElement("div");rotationResult.dataset.managerRotationResults="true";rotationResult.setAttribute("aria-live","polite");
+  if(rotationButton.disabled)rotationResult.textContent="En gyldig startellever og minst to kommende, sammenhengende serierunder kreves.";
+  horizon.addEventListener("change",()=>rotationResult.replaceChildren());
+  rotationButton.addEventListener("click",()=>{
+    if(!rotationPanel.isConnected||rotationButton.disabled)return;
+    const r=buildRotationPlans({...context,fixtures:fixtures.slice(0,Number(horizon.value)),snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate});
+    rotationResult.replaceChildren();
+    const add=(host,tag,t)=>{const n=document.createElement(tag);n.textContent=t;host.append(n);return n;};
+    if(r.status!=="rotation"){add(rotationResult,"p",r.reason);return;}
+    const names={sport:"Sportslig plan",rotation:"Belastningsplan",balance:"Balanseløsning",opponent:"Motstandertilpasset plan"};
+    add(rotationResult,"p",r.search.candidateCount+" kontrollerte startellevere · "+r.search.expanded+" scenariooverganger undersøkt · "+r.search.completedMatches+"/"+r.search.requestedMatches+" runder med gyldig plan.");
+    add(rotationResult,"p","Fysisk grunnlag: "+r.coverage.knownConditions+"/"+r.coverage.activePlayers+" spillere. "+r.coverage.candidatePlayers+" spillere inngår i kandidatlagene.");
+    add(rotationResult,"p","Antatt kampintensitet "+r.assumptions.matchIntensity+" · treningsintensitet "+r.assumptions.trainingIntensity+" · én ukes restitusjon mellom kampene.");
+    const stats=x=>"Lagfit i snitt "+x.meanTeamScore+"/100 · Belastning etter kamp i snitt "+x.meanPostMatchStarterLoad+"/100 · Høyeste belastning "+x.peakPostMatchStarterLoad+"/100 · "+x.highLoadAppearances+" starter med belastning ≥ "+r.assumptions.highLoadThreshold+" etter kamp · "+x.uniqueStarters+" ulike spillere.";
+    if(r.fixedLineup)add(rotationResult,"p","Referanse – samme XI hver kamp: "+stats(r.fixedLineup));
+    else add(rotationResult,"p","Referanse – samme XI hver kamp: ikke gjennomførbar innen dokumentert fysisk veiledning (runde "+r.fixedBlockedRound+").");
+    if(!r.fullOpponentCoverage)add(rotationResult,"p","Motstandertilpasset rangering utelatt fordi minst én kamp mangler validert kampplangrunnlag.");
+    if(!r.profiles.length)add(rotationResult,"p","Ingen fullstendig plan funnet innen avgrenset søk og fysisk veiledning. Vurder innbyttere eller annen formasjon manuelt.");
+    const groups=new Map();
+    for(const p of r.profiles){const g=groups.get(p.plan.key)||{labels:[],plan:p.plan};g.labels.push(names[p.profile]);groups.set(p.plan.key,g);}
+    for(const g of groups.values()){
+      const x=g.plan,entry=add(rotationResult,"details","");entry.dataset.managerRotationOption="true";
+      add(entry,"summary",g.labels.join(" · "));
+      add(entry,"p",stats(x));
+      add(entry,"p",x.plannedMinutes+" planlagte spillerminutter · "+x.playersWithOpenPromisesUsed+" spillere med registrerte åpne løfter får planlagt kampbruk. Løftene er uendret.");
+      if(x.totalOpponentEdge!==null)add(entry,"p","Samlet kampplanfordel: "+x.totalOpponentEdge+" motorpoeng (ikke mål eller vinnersjanse).");
+      for(const m of x.matches){
+        const match=add(entry,"details","");match.dataset.managerRotationMatch="true";
+        add(match,"summary","Runde "+m.round+" · "+m.opponentName+" · "+(m.homeAway==="home"?"Hjemme":"Borte"));
+        add(match,"p","Lagfit "+m.teamScore+"/100 · belastning i snitt "+m.meanPostMatchStarterLoad+"/100"+(m.opponentEdge===null?"":" · kampplanfordel "+m.opponentEdge));
+        const list=add(match,"ol","");
+        for(const p of m.lineup)add(list,"li",p.position+" · "+p.name+" · belastning "+p.beforeLoad+" → "+p.afterLoad);
+      }
+      const playerDetails=add(entry,"details","");add(playerDetails,"summary","Samlet kampbruk per spiller");
+      for(const p of x.playerMinutes)add(playerDetails,"p",p.name+" · "+p.minutes+" min · "+p.initialLoad+" → "+(p.finalLoad??"ukjent")+"/100"+(p.openPromise?" · åpent løfte":""));
+    }
+    add(rotationResult,"small","Balanseløsning: 55 % lagfit og 45 % lav gjennomsnittlig startbelastning. Belastningsplanen prioriterer færre starter med høy belastning, deretter lavere toppbelastning.");
+    add(rotationResult,"small",r.limitation);
+  });
+  rotationPanel.append(rotationTitle,rotationNote,horizonLabel,rotationButton,rotationResult);
+  strategy.append(strategyTitle,strategyNote,slotLabel,candidateLabel,compareButton,strategyResult,portfolioButton,portfolioResult,rotationPanel);clearStrategy();details.append(strategy);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);
