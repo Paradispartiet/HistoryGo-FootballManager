@@ -8,9 +8,9 @@ const planAxes={pressing:["low","medium_low","medium","high","very_high"],tempo:
   width:["compact","medium","medium_wide","wide"],defensiveLine:["low","medium_low","medium","medium_high","high"],
   buildUp:["secure_first","structured_build_up","direct_wide","direct_play","aggressive_build_up"]};
 const strings=x=>Array.isArray(x)?x.filter(text).slice(0,8):[];
-export function prepareOpponentAdvice({fixture,plan}={}){
+export function prepareOpponentAdvice({fixture,plan,allowFuture=false}={}){
   const o=fixture?.opponent;
-  if(fixture?.isCurrent!==true||!text(fixture.fixtureId)||!o||o.isClubProfile!==true||!text(o.id)||o.clubId!==o.id||!text(o.name)||
+  if(!(fixture?.isCurrent===true||(allowFuture===true&&fixture?.isCurrent===false))||!text(fixture.fixtureId)||!o||o.isClubProfile!==true||!text(o.id)||o.clubId!==o.id||!text(o.name)||
     !["home","away"].includes(fixture.homeAway)||!traits.every(k=>score(o.styleTraits?.[k]))||!score(o.pressResistance)||!score(o.defensiveStructure)||
     !text(plan?.id)||!text(plan.name)||!Object.entries(planAxes).every(([k,values])=>values.includes(plan[k])))return null;
   const matchup=fixture.formationMatchup;
