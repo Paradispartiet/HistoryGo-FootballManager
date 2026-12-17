@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {prepareOpponentAdvice} from "../src/football-manager-opponent-advisor.js";
+import {evaluatePlanVsOpponent} from "../src/football-match-plan.js";
 import {readFileSync} from "node:fs";
 import {calculateTeamFit} from "../src/football-team-fit-engine.js";
 import {buildManagerEvidence} from "../src/football-manager-evidence.js";
@@ -89,3 +91,31 @@ check("portfolio no eligible reserves leaves unsafe baseline unranked",()=>{cons
 check("portfolio 990 minutes",()=>assert.ok(portfolio.profiles.every(p=>p.alternative.plannedMinutes===990)));
 check("portfolio reports incomplete search",()=>assert.equal(portfolio.search.exhaustive,false));
 console.log("FM AI 10.5–10.6 lineup advisor checks: "+checks+"/"+checks);
+
+const clubProfiles=load("football_league_club_profiles.json").profiles;
+const fixtureFor=clubId=>{const p=clubProfiles.find(x=>x.clubId===clubId);assert.ok(p);return {fixtureId:"test-fixture:"+clubId,homeAway:"home",isCurrent:true,opponent:{...p,id:clubId,name:clubId,isClubProfile:true}};};
+const context={fixture:fixtureFor("brann"),plan:tactic},prepared=prepareOpponentAdvice(context);
+const opponentPortfolio=buildLineupPortfolio({snapshot,teamFit:fit,evaluate,opponentContext:context});
+const engineProfile=v=>({teamScore:v.teamScore,completeCount:11,totalSlots:11,...Object.fromEntries(["balanceScore","widthScore","depthScore","buildUpScore","pressScore","restDefenseScore"].map(k=>[k,v.metrics[k]])),...(Number.isFinite(v.relationships?.relationshipScore)?{relationshipScore:v.relationships.relationshipScore}:{})});
+const direct=evaluatePlanVsOpponent(tactic,context.fixture.opponent,{tacticalProfile:engineProfile(fit)});
+check("opponent actual profile preparation",()=>assert.ok(prepared));
+check("opponent engine edge exact",()=>assert.equal(prepared.assess(fit).edge,direct.edge));
+check("opponent engine verdict exact",()=>assert.equal(prepared.assess(fit).verdict,direct.verdict));
+check("opponent engine opportunities exact",()=>assert.deepEqual(prepared.assess(fit).opportunities,direct.opportunities));
+check("opponent identity bound to fixture",()=>assert.equal(opponentPortfolio.opponent.fixtureId,context.fixture.fixtureId));
+check("opponent shape read from catalogue",()=>assert.equal(opponentPortfolio.opponent.inPossessionShape,context.fixture.opponent.inPossessionShape));
+check("opponent not represented as observed lineup",()=>assert.equal(opponentPortfolio.opponent.basis,"authored_game_style_not_observed_lineup"));
+check("opponent full XI ranking exists",()=>assert.ok(opponentPortfolio.profiles.some(p=>p.profile==="opponent")));
+check("opponent ranked XI respects physical gate",()=>{const p=opponentPortfolio.profiles.find(p=>p.profile==="opponent").alternative;assert.ok(!p.blocked&&!p.unknown&&!p.overGuidance&&p.projectionCoverage===11);});
+check("opponent alternative actual engine edge",()=>{const p=opponentPortfolio.profiles.find(p=>p.profile==="opponent").alternative;const v=evaluate(Object.fromEntries(p.lineup.map(s=>[s.slotId,{playerId:s.playerId,roleId:s.roleId}])));assert.equal(p.opponentAssessment.edge,evaluatePlanVsOpponent(tactic,context.fixture.opponent,{tacticalProfile:engineProfile(v)}).edge);});
+check("opponent search budget unchanged",()=>assert.ok(opponentPortfolio.search.evaluations<=120));
+check("opponent alternative coverage",()=>assert.equal(opponentPortfolio.opponent.assessedAlternatives,opponentPortfolio.search.validAlternatives));
+check("opponent missing fixture not ranked",()=>assert.equal(buildLineupPortfolio({snapshot,teamFit:fit,evaluate,opponentContext:{plan:tactic}}).opponent,null));
+check("opponent future fixture rejected",()=>assert.equal(prepareOpponentAdvice({...context,fixture:{...context.fixture,isCurrent:false}}),null));
+check("opponent fallback rejected",()=>assert.equal(prepareOpponentAdvice({...context,fixture:{...context.fixture,opponent:{...context.fixture.opponent,isClubProfile:false}}}),null));
+check("opponent incomplete traits rejected",()=>assert.equal(prepareOpponentAdvice({...context,fixture:{...context.fixture,opponent:{...context.fixture.opponent,styleTraits:{}}}}),null));
+check("opponent identity mismatch rejected",()=>assert.equal(prepareOpponentAdvice({...context,fixture:{...context.fixture,opponent:{...context.fixture.opponent,clubId:"wrong"}}}),null));
+check("opponent invalid plan rejected",()=>assert.equal(prepareOpponentAdvice({...context,plan:{...tactic,width:"unknown"}}),null));
+check("opponent all authored club traits validated",()=>{for(const p of clubProfiles)assert.ok(prepareOpponentAdvice({fixture:fixtureFor(p.clubId),plan:tactic}),p.clubId);});
+check("opponent deterministic and no writes",()=>{assert.deepEqual(buildLineupPortfolio({snapshot,teamFit:fit,evaluate,opponentContext:context}),opponentPortfolio);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
+console.log("FM AI 10.5–10.7 lineup advisor checks: "+checks+"/"+checks);
