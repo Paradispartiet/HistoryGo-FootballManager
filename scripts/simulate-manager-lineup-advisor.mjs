@@ -1,3 +1,5 @@
+import {buildCoupledCampaignAdvice} from "../src/football-manager-coupled-campaign.js";
+import {recordMatchRoleUsage} from "../src/football-role-familiarity-engine.js";
 import {buildStrategicManagerAdvice} from "../src/football-manager-strategic-advisor.js";
 import assert from "node:assert/strict";
 import {buildPlayerDevelopmentAdvice} from "../src/football-manager-development-advisor.js";
@@ -208,3 +210,22 @@ check("strategic mismatched intensities explicitly partial",()=>{const r=strateg
 check("strategic duplicate roster fails closed",()=>assert.equal(strategy({snapshot:{...devSnapshot,evidence:[...devSnapshot.evidence,devSnapshot.evidence[0]]}}).status,"unavailable"));
 check("strategic deterministic and no writes",()=>{assert.deepEqual(strategy({}),strategic);assert.equal(JSON.stringify(strategicArgs),strategicBefore);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
 console.log("FM AI 10.5–11.0 advisor checks: "+checks+"/"+checks);
+
+const coupled=over=>buildCoupledCampaignAdvice({...strategicArgs,...over});
+const joint=coupled({});
+check("coupled real engine replay",()=>{assert.equal(joint.status,"coupled");assert.ok(joint.jointEffectsSimulated&&!joint.execution);assert.equal(joint.reference.completedRounds,3);assert.equal(joint.comparableRounds,3);});
+check("coupled identical minute budget",()=>{for(const a of [joint.reference,joint.withExtra]){assert.equal(a.plannedMinutes,2970);for(const w of a.weeks)assert.equal(w.players.reduce((n,p)=>n+p.minutes,0),990);}});
+check("coupled physical evidence intersection",()=>{assert.equal(joint.coverage.known,conditions.length);assert.ok(joint.reference.weeks.every(w=>!w.players.some(p=>p.playerId==="unknown")));});
+check("coupled exact reference load and recovery",()=>{let c=conditions;for(const [i,w] of joint.reference.weeks.entries()){const m=selectedPlan.matches[i];c=applyMatchLoad(c,{played:m.lineup.map(p=>({playerId:p.playerId,minutes:90})),intensity:1});for(const p of w.players)assert.equal(p.postMatch.load,c.find(x=>x.playerId===p.playerId).load);c=applyWeeklyRecovery(c,{trainingIntensity:1});for(const p of w.players)assert.equal(p.after.load,c.find(x=>x.playerId===p.playerId).load);}});
+check("coupled actual rehab in first week",()=>{const w=joint.withExtra.weeks[0],p=w.players.find(p=>p.playerId==="injured");assert.ok(w.applied.some(x=>x.playerId==="injured"&&x.trackId==="rehab"));assert.equal(p.after.injuryWeeks,0);assert.equal(joint.reference.weeks[0].players.find(p=>p.playerId==="injured").after.injuryWeeks,1);});
+check("coupled rechecks rehab after recovery",()=>{assert.ok(joint.withExtra.weeks.slice(1).every(w=>!w.applied.some(a=>a.playerId==="injured"&&a.trackId==="rehab")));});
+check("coupled never overbooks capacity",()=>{for(const arm of [joint.reference,joint.withExtra])assert.ok(arm.weeks.every(w=>w.usedSlots<=joint.capacity&&new Set(w.applied.map(x=>x.playerId)).size===w.applied.length));});
+check("coupled existing slots reserved both arms",()=>{const r=coupled({developmentContext:{...devArgs,assignments:[{playerId:"fit",trackId:"role_drills",roleId}]}});assert.equal(r.status,"coupled");assert.deepEqual(r.reference,r.withExtra);assert.ok(r.reference.weeks.every(w=>w.reservedSlots===1));});
+check("coupled actual role learning uses selected lineup",()=>{const r=coupled({developmentContext:{...devArgs,assignments:[{playerId:"fit",trackId:"role_drills",roleId}]}});let f=store;for(const [i,w] of r.reference.weeks.entries()){const m=selectedPlan.matches[i],v=evaluate(Object.fromEntries(m.lineup.map(p=>[p.slotId,{playerId:p.playerId,roleId:p.roleId}])));f=recordMatchRoleUsage(f,v.assignments.map(a=>({playerId:a.player.id,roleId:a.role.id,status:a.fit.status})));const p=w.players.find(p=>p.playerId==="fit");if(w.applied.some(a=>a.playerId==="fit")){const x=resolveIndividualTrainingWeek({catalogue,assignments:[{playerId:"fit",trackId:"role_drills",roleId}],playersById:{fit:players.find(p=>p.id==="fit")},conditionsById:{fit:{...p.afterRecovery,injury:null}},staffCategories:[],playsRoleThisWeek:Object.fromEntries(m.lineup.map(p=>[p.playerId,p.roleId]))});f=applyTrainingRoleGrowth(f,x.familiarityGains);}assert.equal(p.roles.find(x=>x.roleId===roleId).value,getRoleFamiliarity(f,"fit",roleId));}});
+check("coupled no extra capacity on overbooking",()=>assert.equal(coupled({developmentContext:{...devArgs,assignments:[{playerId:"fit",trackId:"role_drills",roleId},{playerId:out,trackId:"recovery"}]}}).status,"unavailable"));
+check("coupled condition disagreement rejected for starter",()=>{const id=selectedPlan.matches[0].lineup[0].playerId;const changed=conditions.map(c=>c.playerId===id?{...c,form:1}:c);assert.equal(coupled({developmentContext:{...devArgs,conditions:changed}}).status,"unavailable");});
+check("coupled two rounds only",()=>assert.equal(coupled({horizon:2}).reference.plannedMinutes,1980));
+check("coupled different intensity rejected",()=>assert.equal(coupled({developmentContext:{...devArgs,trainingIntensity:1.1}}).status,"unavailable"));
+check("coupled comparable differences exact",()=>{for(const p of joint.comparisons)assert.equal(p.loadDelta,Math.round((p.withExtra.load-p.reference.load)*100)/100);});
+check("coupled deterministic and no career changes",()=>{assert.deepEqual(coupled({}),joint);assert.equal(JSON.stringify(strategicArgs),strategicBefore);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
+console.log("FM AI 10.5–11.1 advisor checks: "+checks+"/"+checks);

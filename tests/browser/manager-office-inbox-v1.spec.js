@@ -585,7 +585,7 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
  test("AHA FM alternative laguttak er lesebasert og avgrenset til aktiv tropp",async({page})=>{
   await openOffice(page);
   const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
-  const advisor=brief.locator("[data-manager-lineup-advisor]");await advisor.locator("summary").click();
+  const advisor=brief.locator("[data-manager-lineup-advisor]");await advisor.locator(":scope > summary").click();
   const slots=advisor.getByLabel("Plass for laguttakssammenligning"),candidates=advisor.getByLabel("Alternativ spiller i laguttak");
   const button=advisor.getByRole("button",{name:"Beregn alternativt laguttak"});
   await expect(button).toBeDisabled();
@@ -677,6 +677,14 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await expect(player).toContainText("rollefortrolighet 25/100");
   await expect(player).toContainText("Betinget treukersscenario");
   await expect(player).toContainText("etter 3 sammenlignbare uker");
+  const strategic=brief.locator("[data-manager-strategic-advisor]");await strategic.locator(":scope > summary").click();
+  await strategic.getByRole("button",{name:"Lag helhetlig strategisk vurdering"}).click();
+  const strategicResults=strategic.locator("[data-manager-strategic-results]");
+  await expect(strategicResults).toContainText("2970 planlagte spillerminutter");
+  const coupled=strategicResults.locator("[data-manager-coupled-campaign]");await coupled.locator(":scope > summary").click();
+  await expect(coupled).toContainText("3/3 sammenlignbare runder");
+  await expect(coupled).toContainText("Kun eksisterende trening");
+  await expect(coupled).toContainText("Med ekstra forslag");
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });

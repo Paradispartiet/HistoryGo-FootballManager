@@ -1,3 +1,4 @@
+import { buildCoupledCampaignAdvice } from "../football-manager-coupled-campaign.js";
 import { buildStrategicManagerAdvice } from "../football-manager-strategic-advisor.js";
 import { createManagerConversation } from "../football-manager-conversation.js";
 import { getLineupAdvisorOptions, compareLineupSwap, buildLineupPortfolio } from "../football-manager-lineup-advisor.js";
@@ -687,6 +688,29 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
       for(const promise of p.openPromises??[])add(item,"p",promise.remainingMinutes+" minutter gjenstår i registrert løfte; oppfyllelse er ikke simulert.");
     }
     add(integratedResult,"small",r.limitation);
+    const coupled=buildCoupledCampaignAdvice({snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+      rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,horizon:fixtures.length>=3?3:2});
+    const joint=add(integratedResult,"details","");joint.dataset.managerCoupledCampaign="true";
+    add(joint,"summary","Samordnet kamp og individuell trening · 11.1");
+    if(coupled.status!=="coupled")add(joint,"p",coupled.reason);
+    else{
+      add(joint,"p",coupled.comparableRounds+"/"+coupled.horizon+" sammenlignbare runder · "+coupled.coverage.known+"/"+coupled.coverage.active+" spillere med samsvarende grunnlag.");
+      add(joint,"p","Eksisterende trening i begge scenarioer; ekstra forslag i det ene. "+coupled.capacity+" plasser per uke.");
+      for(const arm of [{label:"Kun eksisterende trening",data:coupled.reference},{label:"Med ekstra forslag",data:coupled.withExtra}]){
+        const panel=add(joint,"details","");add(panel,"summary",arm.label+" · "+arm.data.completedRounds+" runder");
+        for(const w of arm.data.weeks){
+          add(panel,"p","Runde "+w.round+" · "+w.applied.length+" gjennomførte individuelle økter · "+w.skipped.length+" utsatte eller avviste forslag.");
+          for(const a of w.applied){const p=w.players.find(x=>x.playerId===a.playerId);add(panel,"p",p.name+" · "+a.trackId+" · belastning "+p.before.load+" → "+p.postMatch.load+" → "+p.afterRecovery.load+" → "+p.after.load);}
+        }
+        if(arm.data.blocked)add(panel,"p","Stopp før runde "+arm.data.blocked.round+": planlagt kampdose overskrider fysisk veiledning.");
+      }
+      const affected=coupled.comparisons.filter(p=>p.loadDelta!==0||p.reference.injuryWeeks!==p.withExtra.injuryWeeks||p.reference.returnWeeks!==p.withExtra.returnWeeks||p.roles.some(x=>x.reference!==x.withExtra));
+      for(const p of affected){
+        add(joint,"p",p.name+" · belastning uten/med ekstra forslag "+p.reference.load+" / "+p.withExtra.load+" · skadeuker "+p.reference.injuryWeeks+" / "+p.withExtra.injuryWeeks);
+        for(const x of p.roles.filter(x=>x.reference!==x.withExtra))add(joint,"p",x.roleId+" · rollefortrolighet "+x.reference+" / "+x.withExtra);
+      }
+      add(joint,"small",coupled.limitation);
+    }
   });
   integrated.append(integratedTitle,integratedIntro,integratedButton,integratedResult);details.append(integrated);
   const note=document.createElement("small");
