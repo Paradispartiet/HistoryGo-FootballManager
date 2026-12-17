@@ -625,6 +625,7 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
     const {calculateTeamFit}=await import("/src/football-team-fit-engine.js");
     const {buildManagerEvidence}=await import("/src/football-manager-evidence.js");
     const {createCondition}=await import("/src/football-player-condition.js");
+    const {normalizeIndividualTrainingCatalogue}=await import("/src/football-individual-training.js");
     const load=async file=>(await fetch("/data/"+file)).json();
     const formation=(await load("football_formations.json")).formations.find(f=>f.id==="4-3-3");
     const tactic=(await load("football_tactics.json")).tactics.find(t=>t.id==="wide_fast_433");
@@ -639,7 +640,8 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
     const snapshot=buildManagerEvidence({players:players.map(p=>({playerId:p.id,name:p.name})),conditions,asOf:{season:1,week:2,day:1},inbox:{},matchInput:{teamFit,formation}});
     const fixture={fixtureId:"office-r2-0",round:2,homeAway:"away",isCurrent:true,opponent:{...profile,id:"viking",name:"Viking",isClubProfile:true}};
     const fixtures=[fixture,{...fixture,fixtureId:"office-r3-0",round:3,isCurrent:false,homeAway:"home"},{...fixture,fixtureId:"office-r4-0",round:4,isCurrent:false}];
-    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,opponentContext:{fixture,plan:tactic},rotationContext:{fixtures,plan:tactic,conditions,matchIntensity:1,trainingIntensity:1}}});
+    const catalogue=normalizeIndividualTrainingCatalogue(await load("football_individual_training.json"));
+    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,opponentContext:{fixture,plan:tactic},rotationContext:{fixtures,plan:tactic,conditions,matchIntensity:1,trainingIntensity:1},developmentContext:{players,conditions,roles,catalogue,assignments:[],staffCategories:[],roleFamiliarity:{["test-reserve::"+preferred.CB]:25},matchIntensity:1,trainingIntensity:1}}});
     const host=document.querySelector("#managerEvidenceHost");host.replaceChildren(brief);host.hidden=false;
   });
   const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
@@ -666,6 +668,15 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await rotationOption.locator(":scope > summary").click();await expect(rotationOption).toContainText("2970 planlagte spillerminutter");
   const matches=rotationOption.locator("[data-manager-rotation-match]");await expect(matches).toHaveCount(3);
   await matches.first().locator("summary").click();await expect(matches.first().locator("li")).toHaveCount(11);
+  const development=brief.locator("[data-manager-development-advisor]");await development.locator(":scope > summary").click();
+  await development.getByRole("button",{name:"Vurder spillerutvikling"}).click();
+  const devResults=development.locator("[data-manager-development-results]");
+  await expect(devResults).toContainText("1 treningsplasser");
+  await development.getByLabel("Spiller i utviklingsplan").selectOption("test-reserve");
+  const player=devResults.locator("[data-manager-development-player]");
+  await expect(player).toContainText("rollefortrolighet 25/100");
+  await expect(player).toContainText("Betinget treukersscenario");
+  await expect(player).toContainText("etter 3 sammenlignbare uker");
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
