@@ -1,3 +1,4 @@
+import { buildStrategicManagerAdvice } from "../football-manager-strategic-advisor.js";
 import { createManagerConversation } from "../football-manager-conversation.js";
 import { getLineupAdvisorOptions, compareLineupSwap, buildLineupPortfolio } from "../football-manager-lineup-advisor.js";
 import { buildRotationPlans } from "../football-manager-rotation-advisor.js";
@@ -650,6 +651,44 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
     add(developmentResult,"small",r.limitation);
   });
   development.append(developmentTitle,developmentIntro,developmentButton,developmentResult);details.append(development);
+  const integrated=document.createElement("details");integrated.dataset.managerStrategicAdvisor="true";
+  const integratedTitle=document.createElement("summary");integratedTitle.textContent="Helhetlig AI-manager · 11.0";
+  const integratedIntro=document.createElement("p");integratedIntro.textContent="Samle taktikk, motstandere, rotasjon, individuell trening og dokumentert spilleroppfølging i én vurdering.";
+  const integratedButton=document.createElement("button");integratedButton.type="button";integratedButton.textContent="Lag helhetlig strategisk vurdering";
+  integratedButton.disabled=!lineupContext;
+  const integratedResult=document.createElement("div");integratedResult.dataset.managerStrategicResults="true";integratedResult.setAttribute("aria-live","polite");
+  integratedButton.addEventListener("click",()=>{
+    if(!integrated.isConnected||integratedButton.disabled)return;
+    const r=buildStrategicManagerAdvice({snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+      rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,
+      horizon:fixtures.length>=3?3:2});
+    integratedResult.replaceChildren();
+    const add=(host,tag,t)=>{const n=document.createElement(tag);n.textContent=t;host.append(n);return n;};
+    if(r.status==="unavailable"){add(integratedResult,"p",r.reason);return;}
+    add(integratedResult,"p","Dokumentert grunnlag: fysisk "+r.coverage.physical+"/"+r.coverage.active+" · motivasjon "+r.coverage.psychology+"/"+r.coverage.active+" · historikk "+r.coverage.history+"/"+r.coverage.active+".");
+    for(const warning of r.warnings)add(integratedResult,"p",warning);
+    if(r.plan){
+      add(integratedResult,"h4","Balansert kampplan");
+      add(integratedResult,"p",r.plan.plannedMinutes+" planlagte spillerminutter · lagfit "+r.plan.meanTeamScore+"/100 · gjennomsnittlig startbelastning etter kamp "+r.plan.meanPostMatchStarterLoad+"/100.");
+      for(const m of r.plan.matches)add(integratedResult,"p","Runde "+m.round+" · "+m.opponentName+" · lagfit "+m.teamScore+"/100"+(m.opponentEdge===null?"":" · kampplanfordel "+m.opponentEdge));
+      const labels={teamScore:"Lagfit",balanceScore:"Balanse",widthScore:"Bredde",depthScore:"Dybde",buildUpScore:"Oppbygging",pressScore:"Press",restDefenseScore:"Sikringsspill"};
+      if(r.tactics){const t=add(integratedResult,"details","");add(t,"summary","Taktiske delmål i første kamp");for(const m of r.tactics)add(t,"p",labels[m.key]+" · "+m.current+" → "+m.planned);}
+      const choices=add(integratedResult,"details","");add(choices,"summary","Andre prioriteringer");
+      for(const x of r.alternatives)add(choices,"p",({sport:"Sportslig",rotation:"Belastning",balance:"Balanse",opponent:"Motstander"})[x.profile]+" · lagfit "+x.meanTeamScore+" · belastning "+x.meanPostMatchStarterLoad+(x.totalOpponentEdge===null?"":" · kampplanfordel "+x.totalOpponentEdge));
+    }
+    if(r.capacity)add(integratedResult,"p",r.capacity.proposed+" forslag til trening innen "+r.capacity.free+" ledige plasser. Eksisterende tildelinger beholdes.");
+    add(integratedResult,"h4","Spillere med oppfølgingsbehov");
+    const labels={missing_physical:"Fysisk grunnlag mangler",injury:"Registrert skade",limited_minutes:"Begrenset kampdose",documented_motivation:"Dokumentert misnøye",open_promise:"Åpent spilletidsløfte",development_followup:"Rolleplan uten dokumentert oppfølging",joint_training_review:"Kamp og individuell trening må samordnes",different_projection_usage:"Rolleprognosens kampbruk avviker fra rotasjonen"};
+    for(const p of r.players.filter(p=>p.reviewReasons.length||p.proposedTraining||p.existingTraining)){
+      const item=add(integratedResult,"details","");add(item,"summary",p.name+(p.plannedMinutes===null?"":" · "+p.plannedMinutes+" planlagte min"));
+      for(const reason of p.reviewReasons)add(item,"p",labels[reason]);
+      if(p.proposedTraining)add(item,"p","Separat treningsforslag: "+p.proposedTraining.trackName);
+      if(p.existingTraining)add(item,"p","Eksisterende trening: "+(p.existingTraining.trackName||p.existingTraining.trackId));
+      for(const promise of p.openPromises??[])add(item,"p",promise.remainingMinutes+" minutter gjenstår i registrert løfte; oppfyllelse er ikke simulert.");
+    }
+    add(integratedResult,"small",r.limitation);
+  });
+  integrated.append(integratedTitle,integratedIntro,integratedButton,integratedResult);details.append(integrated);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);
