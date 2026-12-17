@@ -31,6 +31,8 @@ import { visibleMatchLog, visibleMatchScore, visibleMatchPlanState, createMatchd
 import { createSeasonSceneModel, renderSeasonCommand, renderSeasonLeagueOverview } from "./ui/manager-season-presentation.js";
 import { createOfficeSceneModel, renderOfficeCommand, renderManagerEvidenceBrief } from "./ui/manager-office-presentation.js";
 import { buildManagerEvidence } from "./football-manager-evidence.js";
+import { createManagerConversation } from "./football-manager-conversation.js";
+const managerConversationSession=createManagerConversation();
 import { renderManagerStaffRoster } from "./ui/manager-staff-workspace-v1.js";
 import { createManagerTrainingSceneModel, renderManagerTrainingCommand } from "./ui/manager-training-presentation.js";
 import { createContextualTrainingSessions, summarizeTrainingReadiness } from "./football-training-session-guidance.js";
@@ -4028,7 +4030,7 @@ function getCoachContext() {
   });
 }
 
-function getTeamFit(tacticOverride = null) {
+function getTeamFit(tacticOverride = null, lineupOverride = null) {
   const formation = getFormation();
   const tactic = tacticOverride || getTactic();
 
@@ -4037,7 +4039,7 @@ function getTeamFit(tacticOverride = null) {
   }
 
   const args = {
-    lineup: state.lineup,
+    lineup: lineupOverride ?? state.lineup,
     formation,
     tactic,
     players: state.players,
@@ -5660,6 +5662,7 @@ function createLeagueSaveExtras() {
 }
 
 function clearLeagueSaveState() {
+  managerConversationSession.reset();
   state.gameStartState = normalizeGameStartState({ selectedMode: state.gameStartState?.selectedMode || null });
 }
 
@@ -6281,6 +6284,7 @@ function renderOfficeScene(teamFit) {
   if (assistantHost) { assistantHost.replaceChildren(); assistantHost.hidden = true; }
   if (!container) return;
   if (!isLeagueModeActive() || !isLeagueSeasonActive()) {
+    managerConversationSession.reset();
     container.textContent = "";
     return;
   }
@@ -6334,7 +6338,9 @@ function renderOfficeScene(teamFit) {
   });
   renderOfficeCommand(container, model, { onOpenArea: (target) => activateTab(target) });
   if (assistantHost) {
-    const briefing = renderManagerEvidenceBrief(managerEvidence);
+    const briefing = renderManagerEvidenceBrief(managerEvidence,{conversation:managerConversationSession,careerId:getLeagueSaveModel().activeLeagueSaveId,
+      lineupContext:{teamFit,evaluate:lineup=>getTeamFit(null,lineup),
+        opponentContext:{fixture:getOpponentAnalysisFixtures().find(f=>f.isCurrent===true)||null,plan:getTactic()}}});
     if (briefing) { assistantHost.append(briefing); assistantHost.hidden = false; }
   }
 }
