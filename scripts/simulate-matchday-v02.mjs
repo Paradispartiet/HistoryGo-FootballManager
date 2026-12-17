@@ -2795,6 +2795,28 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return {...report71(first,second),chains:chains.length,contacts:chains.reduce((n,a)=>n+a.contestPoke.contestChain.contacts.length,0)};
       }
       console.log("V77 paired main:",JSON.stringify(run77(direct37)));
+      const experiment78={...experiment77,passWindowPolicy:"bounded_support_run_v1"};
+      assert.equal(shotKey72(experiment78,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run78(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment78,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment78,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const opened=actions.filter(a=>a.openedWindow);
+        for(const a of opened){
+          const w=a.openedWindow;
+          assert.equal(a.kind,"pass");
+          assert.equal(w.startSeconds,a.before.seconds);
+          assert.equal(w.carrierId,a.before.playerId);
+          assert.ok(w.delaySeconds>0&&w.delaySeconds<=3);
+          assert.ok(w.scanSeconds>w.startSeconds&&a.geometry.releaseSeconds>w.scanSeconds);
+          assert.ok(a.geometry.releaseSeconds<a.pressureSeconds);
+          if(w.runner){assert.ok(w.runner.arrival<=3&&w.runner.d>=2);}
+        }
+        return {...report71(first,second),openedWindows:opened.length,alternateRuns:opened.filter(a=>a.openedWindow.runner).length,
+          openedReceipts:opened.filter(a=>a.result==="received").length};
+      }
+      console.log("V78 paired main:",JSON.stringify(run78(direct37)));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -2885,6 +2907,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         console.log("V75 paired alternative:",JSON.stringify({name,...run72(alternative,experiment75)}));
         console.log("V76 paired alternative:",JSON.stringify({name,...run72(alternative,experiment76)}));
         console.log("V77 paired alternative:",JSON.stringify({name,...run77(alternative)}));
+        console.log("V78 paired alternative:",JSON.stringify({name,...run78(alternative)}));
       }
 
 
