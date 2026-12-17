@@ -597,3 +597,21 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
+
+test("AHA FM strategic XI portfolio remains read only",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const advisor=brief.locator("[data-manager-lineup-advisor]");await advisor.locator(":scope > summary").click();
+  const button=advisor.getByRole("button",{name:"Sammenlign strategiske startellevere"});
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  if(await button.isEnabled()){
+    await button.click();
+    const result=advisor.locator("[data-manager-lineup-portfolio]");
+    await expect(result).toContainText(/alternative startellevere kontrollert|Laggrunnlaget har endret seg|Lagmotoren kunne ikke bekrefte/);
+    for(const option of await result.locator("[data-manager-portfolio-option]").all()){
+      await option.locator("summary").click();await expect(option.locator("li")).toHaveCount(11);
+    }
+  }else await expect(button).toBeDisabled();
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
