@@ -6343,6 +6343,10 @@ function renderOfficeScene(teamFit) {
       lineupContext:{teamFit,evaluate:lineup=>getTeamFit(null,lineup),
         opponentContext:{fixture:fixtures.find(f=>f.isCurrent===true)||null,plan},
         rotationContext:{fixtures:fixtures.slice(0,3),plan,conditions,matchIntensity:getMatchIntensityFactor(),
+          trainingIntensity:calculateWeeklyTrainingIntensity({program:getSelectedTrainingProgramComposition(),focusId:state.weeklyTrainingFocus?.focusId||null})},
+        developmentContext:{players:getUnlockedPlayers(),conditions,roles:state.roles,catalogue:state.individualTrainingCatalogue,
+          assignments:getIndividualAssignments(),staffCategories:(getCoachContext()?.activeStaff||[]).map(m=>m?.category).filter(Boolean),
+          roleFamiliarity:getRoleFamiliarityStore(),matchIntensity:getMatchIntensityFactor(),
           trainingIntensity:calculateWeeklyTrainingIntensity({program:getSelectedTrainingProgramComposition(),focusId:state.weeklyTrainingFocus?.focusId||null})}}});
     if (briefing) { assistantHost.append(briefing); assistantHost.hidden = false; }
   }

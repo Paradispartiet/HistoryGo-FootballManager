@@ -1,4 +1,9 @@
 import assert from "node:assert/strict";
+import {buildPlayerDevelopmentAdvice} from "../src/football-manager-development-advisor.js";
+import {normalizeIndividualTrainingCatalogue,calculateIndividualCapacity,resolveIndividualTrainingWeek} from "../src/football-individual-training.js";
+import {applyTrainingRoleGrowth,getRoleFamiliarity} from "../src/football-role-familiarity-engine.js";
+import {applyIndividualTrainingEffects} from "../src/football-player-condition.js";
+
 import {prepareOpponentAdvice} from "../src/football-manager-opponent-advisor.js";
 import {evaluatePlanVsOpponent} from "../src/football-match-plan.js";
 import {readFileSync} from "node:fs";
@@ -144,3 +149,36 @@ check("multi-match search and beam bounded",()=>assert.ok(multi.search.teamFitEv
 check("multi-match deterministic",()=>assert.deepEqual(rotation({}),multi));
 check("multi-match leaves save evidence unchanged",()=>{assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);assert.ok(!multi.execution&&multi.engineAuthority);});
 console.log("FM AI 10.5–10.8 lineup advisor checks: "+checks+"/"+checks);
+
+const catalogue=normalizeIndividualTrainingCatalogue(load("football_individual_training.json"));
+const roleId=lineup[selected.slotId].roleId;
+const devThread={...thread("fit"),id:"inbox:selection:fit:role",eventKind:"role_changed",resolvedChoiceId:"plan_role_training",choices:[{id:"plan_role_training"}]};
+const oldDev={...devThread,id:"inbox:selection:fit:old-role",deliveredSeason:1,resolvedAt:{season:1,week:1,day:2}};
+const devSnapshot=buildManagerEvidence({...input,inbox:{...input.inbox,threads:[...threads,devThread]}});
+const store={["fit::"+roleId]:25};
+const devArgs={snapshot:devSnapshot,teamFit:fit,players,conditions,roles,catalogue,assignments:[],staffCategories:[],
+  roleFamiliarity:store,matchIntensity:1,trainingIntensity:1};
+const dev=over=>buildPlayerDevelopmentAdvice({...devArgs,...over});
+const development=dev({}),findDev=(id,r=development)=>r.players.find(p=>p.playerId===id);
+const devBefore=JSON.stringify(devArgs);
+check("development real engine status",()=>assert.equal(development.status,"development"));
+check("development active roster coverage",()=>{assert.equal(development.coverage.active,players.length);assert.equal(development.coverage.physical,conditions.length);});
+check("development capacity comes from engine",()=>assert.equal(development.capacity.total,calculateIndividualCapacity(catalogue,{staffCategories:[]})));
+check("development injury first at base capacity",()=>{assert.deepEqual(development.proposedPlayerIds,["injured"]);assert.equal(findDev("injured").proposal.trackId,"rehab");assert.equal(findDev("injured").projection,null);});
+check("development return guidance recovery",()=>{assert.equal(findDev(out).proposal.trackId,"recovery");assert.equal(findDev(out).projection,null);});
+check("development unknown physical facts not ranked",()=>{const p=findDev("unknown");assert.equal(p.physicalKnown,false);assert.equal(p.proposal,null);});
+check("development no invented reserve role",()=>{assert.equal(findDev("wrong").role,null);assert.equal(findDev("wrong").proposal,null);});
+check("development documented reserve role retained",()=>{assert.equal(findDev("fit").role.roleId,roleId);assert.equal(findDev("fit").role.basis,"recorded_familiarity");assert.equal(findDev("fit").role.familiarity.value,25);});
+check("development current role plan and open promise kept",()=>{const h=findDev("fit").history;assert.equal(h.currentPlans,1);assert.equal(h.pending,1);assert.equal(h.openPromises[0].remainingMinutes,30);});
+check("development previous season not treated as current plan",()=>{const s=buildManagerEvidence({...input,asOf:{season:2,week:5,day:1},inbox:{threads:[oldDev],playerPromises:[]}});const p=findDev("fit",dev({snapshot:s}));assert.equal(p.history.currentPlans,0);assert.equal(p.history.previous.decisions,1);});
+check("development actual training capacity expands with staff",()=>{const staffCategories=["assistant_coach","fitness_coach"];const r=dev({staffCategories});assert.equal(r.capacity.total,calculateIndividualCapacity(catalogue,{staffCategories}));assert.ok(r.capacity.total>1&&r.proposedPlayerIds.includes(out));});
+check("development existing assignments not overwritten",()=>{const a=[{playerId:"fit",trackId:"role_drills",roleId}];const r=dev({assignments:a});assert.equal(r.capacity.free,0);assert.equal(r.proposedPlayerIds.length,0);assert.equal(findDev("fit",r).scheduled.trackId,"role_drills");});
+check("development over-capacity preserved with no new recommendations",()=>{const r=dev({assignments:[{playerId:"fit",trackId:"role_drills",roleId},{playerId:out,trackId:"recovery"}]});assert.equal(r.capacity.overCapacity,1);assert.deepEqual(r.proposedPlayerIds,[]);});
+check("development three-week reserve comparison",()=>{const p=findDev("fit").projection;assert.equal(p.scenarioMinutesPerWeek,0);assert.equal(p.comparableWeeks,3);assert.ok(p.extraFamiliarity>0);assert.equal(p.reference.at(-1).roleFamiliarity,25);});
+check("development engine familiarity exact",()=>{const p=findDev("fit").projection;let c=[conditions.find(c=>c.playerId==="fit")],f=store;for(const step of p.trained){c=applyWeeklyRecovery(c,{trainingIntensity:1});const x=resolveIndividualTrainingWeek({catalogue,assignments:[{playerId:"fit",trackId:"role_drills",roleId}],playersById:{fit:players.find(p=>p.id==="fit")},conditionsById:{fit:c[0]},staffCategories:[],playsRoleThisWeek:{}});f=applyTrainingRoleGrowth(f,x.familiarityGains);c=applyIndividualTrainingEffects(c,{loadDeltas:x.loadDeltas,formDeltas:x.formDeltas,rehabWeeks:x.rehabWeeks});assert.equal(step.roleFamiliarity,getRoleFamiliarity(f,"fit",roleId));assert.equal(step.load,c[0].load);}});
+check("development staff support uses training engine",()=>{const p=findDev("fit",dev({staffCategories:["assistant_coach","tactical_coach"]}));assert.ok(p.proposal.familiarityGain>findDev("fit").proposal.familiarityGain);});
+check("development stale condition rejected",()=>{const r=dev({conditions:conditions.map(c=>c.playerId==="fit"?{...c,load:1}:c)});assert.equal(findDev("fit",r).physicalKnown,false);});
+check("development invalid intensity rejected",()=>assert.equal(dev({matchIntensity:NaN}).status,"unavailable"));
+check("development deterministic",()=>assert.deepEqual(dev({}),development));
+check("development no mutations or automatic actions",()=>{assert.equal(JSON.stringify(devArgs),devBefore);assert.equal(development.execution,false);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
+console.log("FM AI 10.5–10.9 advisor checks: "+checks+"/"+checks);
