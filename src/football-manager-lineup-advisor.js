@@ -84,3 +84,103 @@ export function compareLineupSwap({snapshot,teamFit,slotId,candidateId,evaluate}
     fit:{before:slot.fit,after:nextRows.find(r=>r.slotId===slotId).fit},metrics,before,after,changed,
     limitation:"Hypotetisk 90 minutter for hver av elleve startere, ingen bytter eller ekstraomganger. Samme formasjon, roller og kampplan. Lagfit er ikke kampresultat. Ingen sum av individuelle skaderisikoer eller automatisk kampgodkjenning. En hvilende spiller er ikke vurdert som utilgjengelig i løftemotoren."};
 }
+
+ 
+// FM AI 10.6: bounded, read-only search of complete starting elevens.
+// Rank only verified, physically documented XIs within 90-minute guidance.
+const portfolioLimit=180;
+const stable=(a,b)=>a<b?-1:a>b?1:0;
+const xiKey=xi=>JSON.stringify(xi.map(r=>[r.slotId,r.playerId,r.roleId]));
+const physicalOrder=(a,b)=>a.blocked-b.blocked||a.unknown-b.unknown||a.overGuidance-b.overGuidance;
+const lowMetric=r=>Math.min(...keys.map(k=>r.metrics[k]));
+const sportOrder=(a,b)=>b.teamScore-a.teamScore||b.weakest-a.weakest||stable(a.key,b.key);
+const rotationOrder=(a,b)=>(a.meanProjectedLoad??101)-(b.meanProjectedLoad??101)||sportOrder(a,b);
+const followupOrder=(a,b)=>b.historyCoverage-a.historyCoverage||b.developmentPlayers-a.developmentPlayers||b.promisePlayers-a.promisePlayers||sportOrder(a,b);
+function describeXI(original,xi,fit,roster,facts){
+  const players=xi.map(r=>facts.get(r.playerId));
+  const count=k=>players.filter(p=>p.status===k).length;
+  const measured=players.filter(p=>p.projectedLoad!==null);
+  const actual=fitRows(fit);
+  return {key:xiKey(xi),teamScore:fit.teamScore,weakest:lowMetric(fit),metrics:{teamScore:fit.teamScore,...Object.fromEntries(keys.map(k=>[k,fit.metrics[k]]))},
+    plannedMinutes:990,blocked:count("blocked"),unknown:count("unknown"),overGuidance:count("over_guidance"),
+    projectionCoverage:measured.length,meanProjectedLoad:measured.length===11?round(measured.reduce((s,p)=>s+p.projectedLoad,0)/11):null,
+    historyCoverage:players.filter(p=>p.historyKnown).length,
+    developmentPlayers:players.filter(p=>p.developmentPending&&p.status==="within_guidance").length,
+    promisePlayers:players.filter(p=>p.status==="within_guidance"&&p.openPromises?.some(v=>v.remainingMinutes>0&&v.remainingMinutes<=90&&v.remainingOpportunities>0)).length,
+    motivationCoverage:players.filter(p=>p.motivationBand!==null).length,
+    concernedPlayers:players.filter(p=>p.motivationBand==="concerned").length,
+    lineup:actual.map(r=>({slotId:r.slotId,position:r.position,roleId:r.roleId,playerId:r.playerId,name:roster.get(r.playerId).name,fit:r.fit})),
+    changes:xi.flatMap((r,i)=>r.playerId===original[i].playerId?[]:[{slotId:r.slotId,position:r.position,fromId:original[i].playerId,from:roster.get(original[i].playerId).name,toId:r.playerId,to:roster.get(r.playerId).name}])};
+}
+export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=120}={}){
+  const fail=reason=>({status:"unavailable",reason,execution:false});
+  const roster=uniqueRoster(snapshot),original=fitRows(teamFit),date=snapshot?.asOf;
+  if(!roster||!original||original.some(r=>!roster.has(r.playerId))||typeof evaluate!=="function"||
+     !Number.isSafeInteger(date?.season)||date.season<1||!Number.isSafeInteger(date?.week)||date.week<1||
+     !Number.isSafeInteger(date?.day)||date.day<1||date.day>7||
+     !Number.isSafeInteger(maxEvaluations)||maxEvaluations<12||maxEvaluations>portfolioLimit)return fail("En gyldig startellever, aktiv karriere og avgrenset beregningsbudsjett kreves.");
+  let baseline;
+  try{baseline=evaluate(lineup(original));}catch{return fail("Lagmotoren kunne ikke bekrefte nåværende lag.");}
+  if(!matches(fitRows(baseline),original)||!sameFit(teamFit,baseline))return fail("Laggrunnlaget har endret seg. Åpne vurderingen på nytt.");
+  const facts=new Map([...roster.keys()].map(playerId=>{
+    const dose=playerDose(snapshot,playerId,90),h=createManagerConsultation(snapshot,playerId)?.history;
+    return [playerId,{...dose,historyKnown:!!h,developmentPending:!!h&&h.developmentPlans>h.developmentFollowups}];
+  }));
+  const current=describeXI(original,original,baseline,roster,facts);
+  const used=new Set(original.map(r=>r.playerId));
+  const reserves=[...roster.keys()].filter(x=>!used.has(x)&&facts.get(x).status==="within_guidance"&&facts.get(x).projectedLoad!==null)
+    .sort((a,b)=>facts.get(a).projectedLoad-facts.get(b).projectedLoad||stable(a,b));
+  const results=[],seen=new Set([xiKey(original)]);
+  let evaluations=1,invalid=0;
+  function attempt(xi){
+    const key=xiKey(xi);
+    if(seen.has(key)||evaluations>=maxEvaluations)return;
+    seen.add(key);evaluations++;
+    let fit;
+    try{fit=evaluate(lineup(xi));}catch{invalid++;return;}
+    if(!matches(fitRows(fit),xi)){invalid++;return;}
+    results.push({xi,record:describeXI(original,xi,fit,roster,facts)});
+  }
+  // First explore one replacement across slots; reserve a budget for two replacements.
+  const firstLimit=Math.floor(maxEvaluations*0.65);
+  outer:for(let j=0;j<reserves.length;j++)for(let i=0;i<original.length;i++){
+    if(evaluations>=firstLimit)break outer;
+    const playerId=reserves[(j+i)%reserves.length];
+    attempt(original.map((r,k)=>i===k?{...r,playerId}:r));
+  }
+  // Keep distinct seeds from different priorities, including incomplete repairs.
+  const first=results.slice(),seeds=[];
+  for(const order of [sportOrder,rotationOrder,followupOrder,(a,b)=>b.weakest-a.weakest||sportOrder(a,b)]){
+    const seed=first.slice().sort((a,b)=>physicalOrder(a.record,b.record)||order(a.record,b.record))[0];
+    if(seed&&!seeds.some(s=>s.record.key===seed.record.key))seeds.push(seed);
+  }
+  second:for(let j=0;j<reserves.length;j++)for(let i=0;i<original.length;i++)for(const seed of seeds){
+    if(evaluations>=maxEvaluations)break second;
+    if(seed.xi[i].playerId!==original[i].playerId)continue;
+    const playerId=reserves[(j+i)%reserves.length];
+    if(seed.xi.some(r=>r.playerId===playerId))continue;
+    attempt(seed.xi.map((r,k)=>i===k?{...r,playerId}:r));
+  }
+  const safe=results.map(r=>r.record).filter(r=>!r.blocked&&!r.unknown&&!r.overGuidance&&r.projectionCoverage===11);
+  const eligible=[...safe];
+  if(!current.blocked&&!current.unknown&&!current.overGuidance&&current.projectionCoverage===11)eligible.push(current);
+  const fullHistory=eligible.length>0&&eligible.every(r=>r.historyCoverage===11);
+  const balanceValue=r=>fullHistory?
+    0.40*r.teamScore+0.25*r.weakest+0.25*(100-r.meanProjectedLoad)+0.10*(100*Math.max(r.developmentPlayers,r.promisePlayers)/11):
+    0.45*r.teamScore+0.25*r.weakest+0.30*(100-r.meanProjectedLoad);
+  const profiles=[];
+  function choose(profile,order,pool=eligible){
+    const best=pool.slice().sort(order)[0];
+    if(best)profiles.push({profile,alternative:best});
+  }
+  choose("sport",sportOrder);
+  choose("rotation",rotationOrder);
+  choose("followup",followupOrder,eligible.filter(r=>r.historyCoverage===11&&(r.developmentPlayers>0||r.promisePlayers>0)));
+  choose("balance",(a,b)=>balanceValue(b)-balanceValue(a)||sportOrder(a,b));
+  return {status:"portfolio",execution:false,engineAuthority:true,current,profiles,
+    search:{evaluations,budget:maxEvaluations,validAlternatives:results.length,withinGuidanceAlternatives:safe.length,
+      twoChangeAlternatives:results.filter(r=>r.record.changes.length===2).length,invalidAlternatives:invalid,
+      eligibleReserves:reserves.length,totalReserves:roster.size-11,maxChanges:2,exhaustive:false},
+    balanceUsesHistory:fullHistory,
+    limitation:"Avgrenset, ikke uttømmende søk med opptil to spillerbytter fra nåværende XI. Samme formasjon, roller og kampplan. Bare fullstendig dokumenterte 90-minutters alternativer innen fysisk veiledning kan rangeres; dette er ikke kampgodkjenning. Oppfølging bruker dokumenterte rolletreningsplaner og åpne spilletidsløfter, ikke talentpotensial eller forventet vekst. Ingen løfter oppfylles av beregningen. Lagfit er ikke kampresultat. Ingen endringer gjennomføres."};
+}
