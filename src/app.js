@@ -6339,7 +6339,8 @@ function renderOfficeScene(teamFit) {
   renderOfficeCommand(container, model, { onOpenArea: (target) => activateTab(target) });
   if (assistantHost) {
     const briefing = renderManagerEvidenceBrief(managerEvidence,{conversation:managerConversationSession,careerId:getLeagueSaveModel().activeLeagueSaveId,
-      lineupContext:{teamFit,evaluate:lineup=>getTeamFit(null,lineup)}});
+      lineupContext:{teamFit,evaluate:lineup=>getTeamFit(null,lineup),
+        opponentContext:{fixture:getOpponentAnalysisFixtures().find(f=>f.isCurrent===true)||null,plan:getTactic()}}});
     if (briefing) { assistantHost.append(briefing); assistantHost.hidden = false; }
   }
 }
