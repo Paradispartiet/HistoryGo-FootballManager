@@ -1,6 +1,7 @@
 import { createManagerConversation } from "../football-manager-conversation.js";
 import { getLineupAdvisorOptions, compareLineupSwap, buildLineupPortfolio } from "../football-manager-lineup-advisor.js";
 import { buildRotationPlans } from "../football-manager-rotation-advisor.js";
+import { buildPlayerDevelopmentAdvice } from "../football-manager-development-advisor.js";
 import { createManagerConsultation, assessManagerConsultation } from "../football-manager-consultation.js";
 import { requestLocalAhaConsultation, validLocalAhaToken } from "../football-manager-aha-client.js";
 import { readPortablePromiseModel, diagnosePortablePromises } from "../football-manager-portable-model.js";
@@ -589,6 +590,66 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
   });
   rotationPanel.append(rotationTitle,rotationNote,horizonLabel,rotationButton,rotationResult);
   strategy.append(strategyTitle,strategyNote,slotLabel,candidateLabel,compareButton,strategyResult,portfolioButton,portfolioResult,rotationPanel);clearStrategy();details.append(strategy);
+  const development=document.createElement("details");development.dataset.managerDevelopmentAdvisor="true";
+  const developmentTitle=document.createElement("summary");developmentTitle.textContent="Individuell utviklingsplan";
+  const developmentIntro=document.createElement("p");developmentIntro.textContent="Prioriter individuell trening, restitusjon og opptrening. Se betinget rollefortrolighet over tre uker uten å endre karrieren.";
+  const developmentButton=document.createElement("button");developmentButton.type="button";developmentButton.textContent="Vurder spillerutvikling";
+  developmentButton.disabled=!lineupContext?.developmentContext;
+  const developmentResult=document.createElement("div");developmentResult.dataset.managerDevelopmentResults="true";developmentResult.setAttribute("aria-live","polite");
+  if(developmentButton.disabled)developmentResult.textContent="Individuelt treningsgrunnlag er ikke tilgjengelig.";
+  developmentButton.addEventListener("click",()=>{
+    if(!development.isConnected||developmentButton.disabled)return;
+    const r=buildPlayerDevelopmentAdvice({...lineupContext.developmentContext,snapshot,teamFit:lineupContext.teamFit});
+    developmentResult.replaceChildren();
+    const add=(host,tag,t)=>{const n=document.createElement(tag);n.textContent=t;host.append(n);return n;};
+    if(r.status!=="development"){add(developmentResult,"p",r.reason);return;}
+    add(developmentResult,"p",r.capacity.total+" treningsplasser · "+r.capacity.reserved+" allerede disponert · "+r.capacity.free+" ledige · "+r.capacity.proposed+" foreslått.");
+    add(developmentResult,"p","Dokumentert grunnlag: fysisk tilstand "+r.coverage.physical+"/"+r.coverage.active+" · rolle "+r.coverage.role+"/"+r.coverage.active+" · beslutningshistorikk "+r.coverage.history+"/"+r.coverage.active+".");
+    if(r.capacity.overCapacity)add(developmentResult,"p","Eksisterende tildelinger overskrider kapasiteten; ingen nye plasser foreslås.");
+    const chosen=new Set(r.proposedPlayerIds);
+    if(chosen.size){
+      add(developmentResult,"h4","Prioritert individuell oppfølging");
+      for(const p of r.players.filter(p=>chosen.has(p.playerId)))add(developmentResult,"p",p.name+" · "+p.proposal.trackName+" · "+p.reason);
+    }else add(developmentResult,"p","Ingen nye tildelinger foreslås innenfor tilgjengelig kapasitet og dokumentert grunnlag.");
+    const label=add(developmentResult,"label","Spiller: "),select=add(label,"select","");
+    select.setAttribute("aria-label","Spiller i utviklingsplan");
+    for(const p of r.players)addOption(select,p.playerId,p.name);
+    const individual=add(developmentResult,"div","");individual.dataset.managerDevelopmentPlayer="true";
+    const renderPlayer=()=>{
+      individual.replaceChildren();
+      const p=r.players.find(x=>x.playerId===select.value);if(!p)return;
+      add(individual,"h4",p.name);
+      add(individual,"p",p.reason||"Ingen ny vurdering.");
+      if(p.physicalKnown)add(individual,"p","Belastning "+p.load+"/100 · motorens anbefalte kampminutter "+p.recommendedMinutes+".");
+      if(p.role)add(individual,"p",p.role.name+" · rollefortrolighet "+p.role.familiarity.value+"/100 · "+p.role.familiarity.label+".");
+      if(p.scheduled)add(individual,"p","Eksisterende tildeling: "+(p.scheduled.trackName||p.scheduled.trackId)+". Beholdes uendret.");
+      if(p.proposal){
+        const x=p.proposal;
+        add(individual,"p",(chosen.has(p.playerId)?"Prioritert forslag: ":"Mulig tiltak: ")+x.trackName+" · belastning "+(x.loadDelta>0?"+":"")+x.loadDelta+" · stabsstøtte "+x.staffSupport+".");
+        if(x.familiarityGain)add(individual,"p","Beregnet rolletreningsbidrag: +"+x.familiarityGain+".");
+        if(x.rehabWeeks)add(individual,"p","Motorens opptreningseffekt: "+x.rehabWeeks+" ekstra uke(r) reduksjon i registrert skadeperiode, dersom tiltaket gjennomføres.");
+      }
+      const h=p.history;
+      add(individual,"p",h.currentPlans===null?"Rolletreningshistorikk ikke dokumentert.":h.currentPlans+" registrerte rolleplaner denne sesongen · "+h.followups+" dokumenterte oppfølginger · "+h.pending+" uten dokumentert oppfølging.");
+      if(h.openPromises===null)add(individual,"p","Spilletidsløfter: grunnlag ikke dokumentert.");
+      else for(const promise of h.openPromises)add(individual,"p","Åpent løfte: "+promise.remainingMinutes+" minutter gjenstår over "+promise.remainingOpportunities+" tilgjengelige kampmuligheter. Ingen endring av løftet.");
+      if(h.previous)add(individual,"p","Tidligere sesonger: "+h.previous.decisions+" managersvar · "+h.previous.developmentCompleted+" dokumenterte utviklingsoppfølginger.");
+      if(p.projection){
+        const x=p.projection;
+        add(individual,"h4","Betinget treukersscenario");
+        add(individual,"p","Start: "+x.start+"/100 · antatt "+x.scenarioMinutesPerWeek+" kampminutter per uke i eksisterende uttak.");
+        for(let i=0;i<x.comparableWeeks;i++){
+          const a=x.trained[i],b=x.reference[i];
+          add(individual,"p","Uke "+a.week+": rollefortrolighet "+b.roleFamiliarity+" uten ekstra rolletrening / "+a.roleFamiliarity+" med rolletrening · belastning "+b.load+" / "+a.load+".");
+        }
+        if(x.extraFamiliarity!==null)add(individual,"p","Beregnet ekstra rollefortrolighet: +"+x.extraFamiliarity+" etter "+x.comparableWeeks+" sammenlignbare uker.");
+        if(x.comparableWeeks<3)add(individual,"p","Scenarioet stopper før tre uker på grunn av fysisk veiledning eller rådgivningsgrensen.");
+      }
+    };
+    select.addEventListener("change",renderPlayer);renderPlayer();
+    add(developmentResult,"small",r.limitation);
+  });
+  development.append(developmentTitle,developmentIntro,developmentButton,developmentResult);details.append(development);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);
