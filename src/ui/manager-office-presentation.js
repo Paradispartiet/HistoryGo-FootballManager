@@ -1,5 +1,5 @@
 import { createManagerConversation } from "../football-manager-conversation.js";
-import { getLineupAdvisorOptions, compareLineupSwap } from "../football-manager-lineup-advisor.js";
+import { getLineupAdvisorOptions, compareLineupSwap, buildLineupPortfolio } from "../football-manager-lineup-advisor.js";
 import { createManagerConsultation, assessManagerConsultation } from "../football-manager-consultation.js";
 import { requestLocalAhaConsultation, validLocalAhaToken } from "../football-manager-aha-client.js";
 import { readPortablePromiseModel, diagnosePortablePromises } from "../football-manager-portable-model.js";
@@ -485,7 +485,38 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
     }
     add("small",r.limitation);
   });
-  strategy.append(strategyTitle,strategyNote,slotLabel,candidateLabel,compareButton,strategyResult);clearStrategy();details.append(strategy);
+  const portfolioButton=document.createElement("button");portfolioButton.type="button";portfolioButton.textContent="Sammenlign strategiske startellevere";
+  portfolioButton.disabled=!available||typeof lineupContext?.evaluate!=="function";
+  const portfolioResult=document.createElement("div");portfolioResult.dataset.managerLineupPortfolio="true";portfolioResult.setAttribute("aria-live","polite");
+  portfolioButton.addEventListener("click",()=>{
+    if(!strategy.isConnected||portfolioButton.disabled)return;
+    const r=buildLineupPortfolio({snapshot,teamFit:lineupContext?.teamFit,evaluate:lineupContext?.evaluate});
+    portfolioResult.replaceChildren();
+    const add=(host,tag,t)=>{const n=document.createElement(tag);n.textContent=t;host.append(n);return n;};
+    if(r.status!=="portfolio"){add(portfolioResult,"p",r.reason);return;}
+    const names={sport:"Sportslig styrke",rotation:"Lavere startbelastning",followup:"Spilleroppfølging",balance:"Helhetlig balanse"};
+    const metrics={teamScore:"Lagfit",balanceScore:"Balanse",widthScore:"Bredde",depthScore:"Dybde",buildUpScore:"Oppbygging",pressScore:"Press",restDefenseScore:"Sikringsspill"};
+    const load=x=>x.meanProjectedLoad===null?"ukjent ("+x.projectionCoverage+"/11 målt)":x.meanProjectedLoad+"/100";
+    add(portfolioResult,"p",r.search.validAlternatives+" alternative startellevere kontrollert · "+r.search.twoChangeAlternatives+" med to bytter · "+r.search.withinGuidanceAlternatives+" innen fysisk veiledning. Avgrenset søk ("+r.search.evaluations+"/"+r.search.budget+" motorberegninger).");
+    add(portfolioResult,"p","Nåværende lag: Lagfit "+r.current.teamScore+"/100 · Beregnet startbelastning "+load(r.current)+" · Skadde "+r.current.blocked+" · Uavklart "+r.current.unknown+" · Over anbefalt kampdose "+r.current.overGuidance+".");
+    if(!r.profiles.length)add(portfolioResult,"p","Ingen dokumentert startellever innen fysisk veiledning funnet i dette avgrensede søket. Vurder kampdose og formasjon manuelt.");
+    const grouped=new Map();
+    for(const p of r.profiles){const g=grouped.get(p.alternative.key)||{labels:[],alternative:p.alternative};g.labels.push(names[p.profile]);grouped.set(p.alternative.key,g);}
+    for(const g of grouped.values()){
+      const x=g.alternative,entry=add(portfolioResult,"details","");entry.dataset.managerPortfolioOption="true";
+      add(entry,"summary",g.labels.join(" · ")+" — "+(x.changes.length?x.changes.length+" endringer":"Behold nåværende XI"));
+      add(entry,"p","Lagfit "+x.teamScore+"/100 · Svakeste taktiske verdi "+x.weakest+"/100 · Startbelastning "+load(x)+".");
+      for(const c of x.changes)add(entry,"p",c.position+": "+c.from+" → "+c.to);
+      for(const [key,label] of Object.entries(metrics))add(entry,"p",label+": "+r.current.metrics[key]+" → "+x.metrics[key]);
+      add(entry,"p","Dokumentert rolleoppfølging: "+x.developmentPlayers+" spillere · Mulig dekning av åpne spilletidsløfter: "+x.promisePlayers+" spillere · Historikkgrunnlag "+x.historyCoverage+"/11.");
+      add(entry,"p","Motivasjonssignal: "+x.concernedPlayers+" med dokumentert misnøye av "+x.motivationCoverage+" observerte startere.");
+      const list=add(entry,"ol","");for(const s of x.lineup)add(list,"li",s.position+" · "+s.name+" · Rollefit "+s.fit+"/100");
+    }
+    if(!r.profiles.some(p=>p.profile==="followup"))add(portfolioResult,"p","Eget oppfølgingsalternativ mangler: ingen relevante, fullstendig dokumenterte oppfølgingsbehov blant de rangerbare lagene.");
+    add(portfolioResult,"small",r.balanceUsesHistory?"Balanse: 40 % lagfit, 25 % svakeste taktiske verdi, 25 % lav startbelastning, 10 % oppfølgingsindikator.":"Balanse: 45 % lagfit, 25 % svakeste taktiske verdi, 30 % lav startbelastning. Oppfølging utelatt ved ufullstendig historikk.");
+    add(portfolioResult,"small",r.limitation);
+  });
+  strategy.append(strategyTitle,strategyNote,slotLabel,candidateLabel,compareButton,strategyResult,portfolioButton,portfolioResult);clearStrategy();details.append(strategy);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);
