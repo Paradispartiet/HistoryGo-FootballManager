@@ -490,22 +490,42 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
   const portfolioResult=document.createElement("div");portfolioResult.dataset.managerLineupPortfolio="true";portfolioResult.setAttribute("aria-live","polite");
   portfolioButton.addEventListener("click",()=>{
     if(!strategy.isConnected||portfolioButton.disabled)return;
-    const r=buildLineupPortfolio({snapshot,teamFit:lineupContext?.teamFit,evaluate:lineupContext?.evaluate});
+    const r=buildLineupPortfolio({snapshot,teamFit:lineupContext?.teamFit,evaluate:lineupContext?.evaluate,opponentContext:lineupContext?.opponentContext});
     portfolioResult.replaceChildren();
     const add=(host,tag,t)=>{const n=document.createElement(tag);n.textContent=t;host.append(n);return n;};
     if(r.status!=="portfolio"){add(portfolioResult,"p",r.reason);return;}
-    const names={sport:"Sportslig styrke",rotation:"Lavere startbelastning",followup:"Spilleroppfølging",balance:"Helhetlig balanse"};
+    const names={sport:"Sportslig styrke",rotation:"Lavere startbelastning",followup:"Spilleroppfølging",balance:"Helhetlig balanse",opponent:"Motstandertilpasset lag"};
     const metrics={teamScore:"Lagfit",balanceScore:"Balanse",widthScore:"Bredde",depthScore:"Dybde",buildUpScore:"Oppbygging",pressScore:"Press",restDefenseScore:"Sikringsspill"};
     const load=x=>x.meanProjectedLoad===null?"ukjent ("+x.projectionCoverage+"/11 målt)":x.meanProjectedLoad+"/100";
     add(portfolioResult,"p",r.search.validAlternatives+" alternative startellevere kontrollert · "+r.search.twoChangeAlternatives+" med to bytter · "+r.search.withinGuidanceAlternatives+" innen fysisk veiledning. Avgrenset søk ("+r.search.evaluations+"/"+r.search.budget+" motorberegninger).");
     add(portfolioResult,"p","Nåværende lag: Lagfit "+r.current.teamScore+"/100 · Beregnet startbelastning "+load(r.current)+" · Skadde "+r.current.blocked+" · Uavklart "+r.current.unknown+" · Over anbefalt kampdose "+r.current.overGuidance+".");
     if(!r.profiles.length)add(portfolioResult,"p","Ingen dokumentert startellever innen fysisk veiledning funnet i dette avgrensede søket. Vurder kampdose og formasjon manuelt.");
+    if(r.opponent){
+      const o=r.opponent,panel=add(portfolioResult,"details","");panel.dataset.managerOpponentPortfolio="true";
+      add(panel,"summary","Neste motstander: "+o.opponentName+" · "+(o.homeAway==="home"?"Hjemme":"Borte"));
+      add(panel,"p","Kampplan: "+o.planName+". "+(o.style||"Spillestil ikke beskrevet."));
+      add(panel,"p","Stilmodell fra spillets klubbprofil"+(o.era?" ("+o.era+")":"")+", ikke observert startellever eller bekreftet dagsform.");
+      if(o.inPossessionShape)add(panel,"p","Med ball: "+o.inPossessionShape);
+      if(o.outOfPossessionShape)add(panel,"p","Uten ball: "+o.outOfPossessionShape);
+      if(o.strengths.length)add(panel,"p","Styrker: "+o.strengths.join("; "));
+      if(o.weaknesses.length)add(panel,"p","Svakheter: "+o.weaknesses.join("; "));
+      if(o.formationMatchup)add(panel,"p","Formasjonskunnskap: "+o.formationMatchup.summary);
+      add(panel,"p",o.assessedAlternatives+" alternative XI med kampplanvurdering. "+(r.current.opponentAssessment?"Nåværende kampplanfordel: "+r.current.opponentAssessment.edge+" ("+r.current.opponentAssessment.verdict+").":"Nåværende kampplanfordel er uavklart."));
+      if(!r.profiles.some(p=>p.profile==="opponent"))add(panel,"p","Ingen verifisert motstandertilpasset startellever innen fysisk veiledning.");
+    }else add(portfolioResult,"p","Motstandertilpasning utilgjengelig: aktiv terminfestet klubbprofil eller kampplan mangler eller kunne ikke valideres.");
     const grouped=new Map();
     for(const p of r.profiles){const g=grouped.get(p.alternative.key)||{labels:[],alternative:p.alternative};g.labels.push(names[p.profile]);grouped.set(p.alternative.key,g);}
     for(const g of grouped.values()){
       const x=g.alternative,entry=add(portfolioResult,"details","");entry.dataset.managerPortfolioOption="true";
       add(entry,"summary",g.labels.join(" · ")+" — "+(x.changes.length?x.changes.length+" endringer":"Behold nåværende XI"));
       add(entry,"p","Lagfit "+x.teamScore+"/100 · Svakeste taktiske verdi "+x.weakest+"/100 · Startbelastning "+load(x)+".");
+      if(x.opponentAssessment&&r.current.opponentAssessment){
+        const a=x.opponentAssessment,b=r.current.opponentAssessment;
+        add(entry,"p","Kampplanfordel mot neste motstander: "+b.edge+" → "+a.edge+" · "+a.verdict+". Motorpoeng, ikke mål eller vinnersjanse.");
+        for(const p of a.opportunities)add(entry,"p",p.label+": "+(p.metricValue??"ukjent")+" / terskel "+p.threshold+" · "+({ready:"dekning",gap:"mangler dekning",unknown:"uavklart"}[p.readiness]||p.readiness));
+        for(const c of a.combinations)add(entry,"p",c.label+": "+({ready:"samspill med dekning",partial:"delvis dekning",countered:"motgrep",unknown:"ukjent",unknown_counter:"ukjent motgrep"}[c.status]||c.status)+" · "+c.readyCount+" ledd klare.");
+        for(const n of a.notes)add(entry,"p",n);
+      }
       for(const c of x.changes)add(entry,"p",c.position+": "+c.from+" → "+c.to);
       for(const [key,label] of Object.entries(metrics))add(entry,"p",label+": "+r.current.metrics[key]+" → "+x.metrics[key]);
       add(entry,"p","Dokumentert rolleoppfølging: "+x.developmentPlayers+" spillere · Mulig dekning av åpne spilletidsløfter: "+x.promisePlayers+" spillere · Historikkgrunnlag "+x.historyCoverage+"/11.");
