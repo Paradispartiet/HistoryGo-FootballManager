@@ -4,4 +4,4 @@
 
 Opt-in manager-office comparison of otherwise identical adaptive campaigns. Before the first simulated match only, among candidates within the existing one-point balance window, preserve highest role familiarity first; then prefer fewer signaled starters, then existing balance/load/key ordering. No override of medical eligibility, no inferred underuse recommendation, no scoring changes, new ratings, automatic selection or model training. Later simulated rounds use ordinary policy with carried-forward physical state. Compare only common rounds, show unchanged selections as such. No database or game-engine changes; explicit local memory only.
 
-18 new checks in existing simulator; dedicated browser coverage still required. Stacked on 11.4; CI and production integration pending.
+18 new checks in existing simulator; extended isolated manager-office browser scenario covers pending review, explicit retention after synthetic fixture completion, independence from checkpoint removal, and explicit deletion. Stacked on 11.4; CI and production integration pending.

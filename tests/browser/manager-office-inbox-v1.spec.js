@@ -641,10 +641,20 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
     const fixture={fixtureId:"office-r2-0",round:2,homeAway:"away",isCurrent:true,opponent:{...profile,id:"viking",name:"Viking",isClubProfile:true}};
     const fixtures=Array.from({length:6},(_,i)=>({...fixture,fixtureId:"office-r"+(i+2)+"-0",round:i+2,isCurrent:i===0,homeAway:i%2?"home":"away"}));
     const catalogue=normalizeIndividualTrainingCatalogue(await load("football_individual_training.json"));
-    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,getCareerReviewContext:()=>({careerId:"isolated-test",seasonKey:"isolated-season",asOf:{season:1,week:2,day:1},
-      fixtures:fixtures.map(f=>({fixtureId:f.fixtureId,round:f.round,status:"scheduled",played:false})),matchIds:[],conditions}),
+    let reviewContext={careerId:"isolated-test",seasonKey:"isolated-season",asOf:{season:1,week:2,day:1},
+      fixtures:fixtures.map(f=>({fixtureId:f.fixtureId,round:f.round,status:"scheduled",played:false})),matchIds:[],conditions};
+    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,getCareerReviewContext:()=>reviewContext,
       opponentContext:{fixture,plan:tactic},rotationContext:{fixtures,plan:tactic,conditions,matchIntensity:1,trainingIntensity:1},developmentContext:{players,conditions,roles,catalogue,assignments:[],staffCategories:[],roleFamiliarity:{["test-reserve::"+preferred.CB]:25},matchIntensity:1,trainingIntensity:1}}});
     const host=document.querySelector("#managerEvidenceHost");host.replaceChildren(brief);host.hidden=false;
+    // Synthetic completed-match context for the isolated UI fixture, not real career progress.
+    host.addEventListener("test:complete-review-period",()=>{
+      const saved=JSON.parse(localStorage.getItem("fm-ai-career-review.v1:isolated-test")||"[]")[0];
+      if(!saved)return;
+      reviewContext={...reviewContext,asOf:{season:1,week:5,day:1},
+        fixtures:reviewContext.fixtures.map(f=>saved.fixtures.some(x=>x.fixtureId===f.fixtureId)?{...f,status:"completed",played:true}:f),
+        matchIds:saved.fixtures.map(f=>"test-played-"+f.fixtureId),
+        conditions:conditions.map(c=>{const p=saved.players.find(x=>x.playerId===c.playerId);return p?{...c,minutesPlayed:c.minutesPlayed+p.plannedMinutes,matchesPlayed:c.matchesPlayed+p.plannedMinutes/90}:c;})};
+    },{once:true});
   });
   const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
   const advisor=brief.locator("[data-manager-lineup-advisor]");await advisor.locator(":scope > summary").click();
@@ -706,7 +716,20 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   const checkpoint=careerReview.locator("[data-manager-career-checkpoints] > details");await expect(checkpoint).toHaveCount(1);
   await checkpoint.locator(":scope > summary").click();await checkpoint.getByRole("button",{name:"Evaluer registrert kampbruk"}).click();
   await expect(checkpoint).toContainText("0/3 planlagte kamper registrert");
+  const exp=brief.locator("[data-manager-experience-advisor]");await exp.locator(":scope > summary").click();
+  await expect(exp).toContainText("Ingen beholdte erfaringer");
+  await exp.getByRole("button",{name:"Sammenlign laguttak med og uten erfaring"}).click();
+  await expect(exp).toContainText("Ingen sammenlignbar lagret erfaring");
+  await page.evaluate(()=>document.querySelector("#managerEvidenceHost").dispatchEvent(new Event("test:complete-review-period")));
+  await checkpoint.getByRole("button",{name:"Evaluer registrert kampbruk"}).click();
+  await expect(checkpoint).toContainText("2970 planlagte / 2970 registrerte minutter");
+  await expect(exp).toContainText("Ingen beholdte erfaringer");
+  await checkpoint.getByRole("button",{name:"Behold evalueringen som erfaring"}).click();
+  await expect(checkpoint).toContainText("Erfaring lagret lokalt");
+  await expect(exp).toContainText("1 sammenlignbare erfaringer");
   await checkpoint.getByRole("button",{name:"Fjern dette kontrollpunktet"}).click();await expect(careerReview).toContainText("Ingen lagrede kontrollpunkter");
+  await expect(exp).toContainText("1 sammenlignbare erfaringer");
+  await exp.getByRole("button",{name:"Fjern erfaring"}).click();await expect(exp).toContainText("Ingen beholdte erfaringer");
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
