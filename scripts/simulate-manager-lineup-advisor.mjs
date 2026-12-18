@@ -1,3 +1,5 @@
+import {prepareSeasonPlanCatalogue,rankOpponentPlanAlternatives} from "../src/football-manager-opponent-plan-selection.js";
+import {buildOpponentSeasonAdvice} from "../src/football-manager-opponent-season.js";
 import {buildClubStrategyAdvice} from "../src/football-manager-club-strategy.js";
 import {createCareerExperience,readCareerExperiences,saveCareerExperience,removeCareerExperience,buildExperiencePriorities,buildExperienceCampaignAdvice,experienceStorageKey} from "../src/football-manager-experience-advisor.js";
 import {createCareerCheckpoint,evaluateCareerCheckpoint,readCareerCheckpoints,saveCareerCheckpoint,removeCareerCheckpoint,careerReviewStorageKey} from "../src/football-manager-career-review.js";
@@ -362,3 +364,30 @@ check("club never selects injured alternative",()=>{const r=choose({clubPriority
 check("club checkpoint coverage matches common rounds",()=>{assert.equal(club.periods.reduce((n,p)=>n+p.rounds,0),club.comparableRounds);assert.equal(club.periods.reduce((n,p)=>n+p.changedLineups,0),club.changedLineups);});
 check("club deterministic and leaves career untouched",()=>{const before=JSON.stringify(clubArgs);assert.deepEqual(clubPlan({}),club);assert.equal(JSON.stringify(clubArgs),before);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
 console.log("FM AI 10.5–11.6 advisor checks: "+checks+"/"+checks);
+
+const tactics=load("football_tactics.json").tactics;
+const planIntensity=p=>Math.max(0.8,Math.min(1.3,1+(p.intensity-60)/100*0.6));
+const tacticalContext={plans:tactics,formationId:formation.id,evaluateForPlan:(plan,next)=>calculateTeamFit({lineup:next,formation,tactic:plan,players,roles}),intensityForPlan:planIntensity};
+const opArgs={...seasonArgs,horizon:4,rotationContext:{...seasonArgs.rotationContext,matchIntensity:planIntensity(tactic)},developmentContext:{...devArgs,matchIntensity:planIntensity(tactic)},opponentPlanContext:tacticalContext};
+const opPlan=over=>buildOpponentSeasonAdvice({...opArgs,...over});
+const op=opPlan({});
+check("opponent season compares same four verified fixtures",()=>{assert.equal(op.status,"opponent_season");assert.equal(op.comparableRounds,4);assert.equal(op.rounds.length,4);assert.deepEqual(op.rounds.map(r=>r.fixtureId),longSchedule.slice(0,4).map(f=>f.fixtureId));assert.equal(op.coverage,4);});
+check("opponent season no new formation or live-only plans",()=>{for(const r of op.rounds){const p=tactics.find(t=>t.id===r.plan.planId);assert.ok(p);assert.equal(p.formation,formation.id);assert.ok(p.gameStates.includes("level"));assert.equal(r.revised.intensity,planIntensity(p));}});
+check("opponent season only strictly better same-XI plan",()=>{for(const r of op.rounds)if(r.plan.changed){assert.ok(r.plan.edge>r.plan.baselineEdge);assert.ok(r.plan.eligible>0);}});
+check("opponent season motor edge and team fit independently verified",()=>{for(const [i,r] of op.rounds.entries()){const w=op.proposed.weeks[i],p=tactics.find(x=>x.id===r.plan.planId);const chosen=tacticalContext.evaluateForPlan(p,Object.fromEntries(w.selection.lineup.map(x=>[x.slotId,{playerId:x.playerId,roleId:x.roleId}])));assert.equal(chosen.teamScore,r.revised.teamFit);assert.equal(prepareOpponentAdvice({fixture:longSchedule[i],plan:p,allowFuture:i>0}).assess(chosen).edge,r.revised.edge);}});
+check("opponent season exact carried workload with plan intensity",()=>{for(const w of op.proposed.weeks){const c=w.players.map(p=>({...createCondition(p.playerId),load:p.before.load}));const played=w.players.filter(p=>p.minutes===90).map(p=>({playerId:p.playerId,minutes:90}));const after=applyMatchLoad(c,{played,intensity:w.selection.matchIntensity});for(const p of w.players)assert.equal(p.postMatch.load,after.find(x=>x.playerId===p.playerId).load);}});
+check("opponent season fixed baseline exactly ordinary adaptive plan",()=>{const r=buildSeasonPlanningAdvice({...opArgs,opponentPlanContext:null});assert.deepEqual(op.reference,r.revised);});
+check("opponent season same minute totals and capacity",()=>{for(const w of op.proposed.weeks){assert.equal(w.players.reduce((n,p)=>n+p.minutes,0),990);assert.ok(w.usedSlots<=seasonPlan.capacity);}assert.equal(op.execution,false);});
+check("opponent season missing documented profile falls back",()=>{const fixtures=longSchedule.map((f,i)=>i===3?{...f,opponent:{...f.opponent,isClubProfile:false}}:f);const r=opPlan({rotationContext:{...opArgs.rotationContext,fixtures}});assert.equal(r.status,"opponent_season");assert.equal(r.rounds[3].plan.reason,"missing_opponent_evidence");assert.equal(r.rounds[3].plan.planId,tactic.id);assert.equal(r.rounds[3].revised.edge,null);assert.equal(r.coverage,3);});
+check("opponent season refuses intensity mismatch",()=>assert.equal(opPlan({opponentPlanContext:{...tacticalContext,intensityForPlan:()=>1}}).status,"unavailable"));
+check("opponent season refuses duplicate catalogue ids",()=>assert.equal(opPlan({opponentPlanContext:{...tacticalContext,plans:[...tactics,tactics[0]]}}).status,"unavailable"));
+check("opponent season catalogue respects fixed formation and level game state",()=>{const c=prepareSeasonPlanCatalogue({...tacticalContext,currentPlan:tactic,matchIntensity:planIntensity(tactic)});assert.ok(c.plans.length>0);assert.ok(c.plans.every(p=>p.formation===formation.id&&p.gameStates.includes("level")&&p.id!==tactic.id));});
+const basePlanChoice={plan:{id:"base"},assessment:{edge:2},choice:{balanceValue:80}};
+const candidatePlan=(id,edge,balanceValue)=>({plan:{id},assessment:{edge},choice:{balanceValue}});
+check("opponent plan rank rejects equal edge",()=>assert.equal(rankOpponentPlanAlternatives(basePlanChoice,[candidatePlan("a",2,82)],80),basePlanChoice));
+check("opponent plan rank rejects unsafe balance tradeoff",()=>assert.equal(rankOpponentPlanAlternatives(basePlanChoice,[candidatePlan("a",9,78.99)],80),basePlanChoice));
+check("opponent plan rank chooses best documented improvement inside window",()=>assert.equal(rankOpponentPlanAlternatives(basePlanChoice,[candidatePlan("a",4,79),candidatePlan("b",5,79.5)],80).plan.id,"b"));
+check("opponent plan rank missing baseline evidence never invents improvement",()=>{const missing={...basePlanChoice,assessment:null};assert.equal(rankOpponentPlanAlternatives(missing,[candidatePlan("a",9,90)],80),missing);});
+check("opponent season invalid alternative evaluator leaves current plan",()=>{const r=opPlan({opponentPlanContext:{...tacticalContext,evaluateForPlan:()=>null}});assert.equal(r.status,"opponent_season");assert.equal(r.changedPlans,0);for(const row of r.rounds)assert.equal(row.plan.assessed,0);});
+check("opponent season deterministic and no career mutation",()=>{const before=JSON.stringify(opArgs);assert.deepEqual(opPlan({}),op);assert.equal(JSON.stringify(opArgs),before);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
+console.log("FM AI 10.5–11.7 advisor checks: "+checks+"/"+checks);
