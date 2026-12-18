@@ -1,5 +1,8 @@
 // FM AI 11.1: coupled, read-only replay of the same validated campaign.
 import {buildStrategicManagerAdvice} from "./football-manager-strategic-advisor.js";
+import {buildLineupPortfolio} from "./football-manager-lineup-advisor.js";
+import {prepareOpponentAdvice} from "./football-manager-opponent-advisor.js";
+import {adaptiveLineupKey,adaptiveCandidateLimit,chooseAdaptiveLineup} from "./football-manager-adaptive-lineup.js";
 import {buildPlayerDevelopmentAdvice} from "./football-manager-development-advisor.js";
 import {getIndividualTrack,calculateIndividualCapacity,resolveIndividualTrainingWeek} from "./football-individual-training.js";
 import {applyMatchLoad,applyWeeklyRecovery,applyIndividualTrainingEffects,isInjured,returnToPlayAdvice} from "./football-player-condition.js";
@@ -16,6 +19,7 @@ const trainingThreshold=65;
 export function buildCoupledCampaignAdvice(args={}){
   const fail=reason=>({status:"unavailable",reason,execution:false});
   const {snapshot,teamFit,evaluate,rotationContext:rc,developmentContext:dc,horizon=3}=args;
+  const adaptive=args.adaptive===true;
   if(!rc||!dc||!Array.isArray(rc.conditions)||!Array.isArray(dc.conditions))return fail("Samordnet fysisk grunnlag og treningsgrunnlag kreves.");
   const strategy=buildStrategicManagerAdvice(args);
   if(strategy.status!=="strategic"||!strategy.plan||!strategy.sharedIntensityAssumptions)return fail("En fullstendig strategisk kampplan med samme intensiteter kreves.");
@@ -43,22 +47,76 @@ export function buildCoupledCampaignAdvice(args={}){
       if(fit.completeCount!==11||fit.teamScore!==match.teamScore||assignments.length!==11)return fail("Kampens rollegrunnlag kunne ikke verifiseres.");
       const usage=match.lineup.map(p=>{
         const a=assignments.filter(a=>a.slot?.slotId===p.slotId&&a.player?.id===p.playerId&&a.role?.id===p.roleId);
-        return {playerId:p.playerId,roleId:p.roleId,status:a.length===1?a[0].fit?.status:null};
+        return {slotId:p.slotId,position:p.position,playerId:p.playerId,roleId:p.roleId,status:a.length===1?a[0].fit?.status:null};
       });
       if(usage.some(p=>!statuses.includes(p.status)))return fail("Kampens rollegrunnlag kunne ikke verifiseres.");
-      matches.push({match,usage});
+      matches.push({match,usage,teamScore:fit.teamScore,fit});
     }
   }catch{return fail("Lagmotoren kunne ikke bekrefte kampplanen.");}
   const roles=byId(dc.roles,"id"),initialStore=normalizeRoleFamiliarity(dc.roleFamiliarity);
+  const pool=new Map();let extraEvaluations=0;
+  const remember=(usage,fit)=>{
+    if(usage.length!==11||new Set(usage.map(p=>p.playerId)).size!==11||new Set(usage.map(p=>p.slotId)).size!==11||
+      usage.some(p=>!ids.has(p.playerId)||!roles.has(p.roleId)||!statuses.includes(p.status))||
+      typeof fit.teamScore!=="number"||!Number.isFinite(fit.teamScore)||fit.teamScore<0||fit.teamScore>100)return;
+    const key=adaptiveLineupKey(usage);if(!pool.has(key)&&pool.size<adaptiveCandidateLimit)pool.set(key,{key,usage,teamScore:fit.teamScore,fit});
+  };
+  if(adaptive){
+    for(const m of matches)remember(m.usage,m.fit);
+    function verify(lineup,expected=null){
+      try{
+        if(lineup.length!==11||lineup.some(p=>!ids.has(p.playerId)))return;
+        const fit=evaluate(Object.fromEntries(lineup.map(p=>[p.slotId,{playerId:p.playerId,roleId:p.roleId}])));
+        if(fit.completeCount!==11||expected!==null&&fit.teamScore!==expected)return;
+        const a=rows(fit.assignments).filter(p=>p?.isComplete===true);
+        if(a.length!==11)return;
+        const usage=lineup.map(p=>{
+          const hit=a.filter(x=>x.slot?.slotId===p.slotId&&x.player?.id===p.playerId&&x.role?.id===p.roleId);
+          return {...p,status:hit.length===1?hit[0].fit?.status:null};
+        });
+        remember(usage,fit);
+      }catch{/* A failed candidate is not ranked. */}
+    }
+    const portfolio=buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations:72,includeRotationCandidates:true,
+      opponentContext:{fixture:rc.fixtures?.[0],plan:rc.plan}});
+    if(portfolio.status==="portfolio")for(const c of portfolio.rotationCandidates)verify(c.lineup,c.teamScore);
+    // Include a bounded set of position-compatible players currently absent from the first XI,
+    // even if initial physical guidance excluded them. Each round rechecks their availability.
+    const template=matches[0].usage,used=new Set(template.map(p=>p.playerId));
+    const reserves=verified.filter(p=>!used.has(p.playerId)).sort((a,b)=>stable(a.playerId,b.playerId));
+    outer:for(const p of reserves)for(const slot of template){
+      if(extraEvaluations>=48||pool.size>=adaptiveCandidateLimit)break outer;
+      const player=people.get(p.playerId);
+      if(![...rows(player?.naturalPositions),...rows(player?.usablePositions)].includes(slot.position))continue;
+      const lineup=template.map(x=>x.slotId===slot.slotId?{...x,playerId:p.playerId}:x);
+      if(pool.has(adaptiveLineupKey(lineup)))continue;
+      extraEvaluations++;verify(lineup);
+    }
+    if(!pool.size)return fail("Ingen verifiserte lagalternativer å revurdere.");
+  }
   const rolePairs=new Map(verified.filter(p=>p.role).map(p=>[p.playerId,new Set([p.role.roleId])]));
   const addRole=(id,role)=>{if(!ids.has(id)||!roles.has(role))return;const set=rolePairs.get(id)??new Set();set.add(role);rolePairs.set(id,set);};
   for(const {usage} of matches)for(const p of usage)addRole(p.playerId,p.roleId);
+  for(const {usage} of pool.values())for(const p of usage)addRole(p.playerId,p.roleId);
   for(const a of existing)addRole(a.playerId,a.roleId);
   const {matchIntensity,trainingIntensity}=rc;
-  function run(withExtra){
+  function run(withExtra,revise=false){
     let conditions=initial,store=initialStore;const weeks=[];let blocked=null;
-    for(const {match,usage} of matches){
+    for(const original of matches){
+      const {match}=original;
       const before=byId(conditions,"playerId");
+      const choice=adaptive?chooseAdaptiveLineup({candidates:revise?[...pool.values()]:[original],conditions,roleFamiliarity:store,matchIntensity}):null;
+      if(adaptive&&!choice){blocked={round:match.round,playerIds:[],reason:"no_eligible_lineup"};break;}
+      const usage=choice?.candidate.usage??original.usage;
+      let selection=null;
+      if(choice){
+        let opponentEdge=null;
+        try{const fixture=rows(rc.fixtures).find(f=>f.fixtureId===match.fixtureId);opponentEdge=prepareOpponentAdvice({fixture,plan:rc.plan,allowFuture:fixture?.isCurrent===false})?.assess(choice.candidate.fit)?.edge??null;}catch{/* No unsupported opponent claim. */}
+        selection={key:choice.key,teamScore:choice.teamScore,meanPostMatchLoad:choice.meanPostMatchLoad,peakPostMatchLoad:choice.peakPostMatchLoad,
+          familiarity:choice.familiarity,balanceValue:choice.balanceValue,bestBalanceValue:choice.bestBalanceValue,eligibleCandidates:choice.eligibleCandidates,
+          evaluatedCandidates:choice.evaluatedCandidates,opponentEdge,changes:usage.filter(p=>!original.usage.some(x=>x.slotId===p.slotId&&x.playerId===p.playerId)).length,
+          lineup:usage.map(p=>({...p,name:active.get(p.playerId).name}))};
+      }
       const unsafe=usage.filter(p=>{const c=before.get(p.playerId);return !c||isInjured(c)||returnToPlayAdvice(c,{intensity:matchIntensity}).recommendedMinutes<90;});
       if(unsafe.length){blocked={round:match.round,playerIds:unsafe.map(p=>p.playerId)};break;}
       conditions=applyMatchLoad(conditions,{played:usage.map(p=>({playerId:p.playerId,minutes:90})),intensity:matchIntensity});
@@ -94,6 +152,7 @@ export function buildCoupledCampaignAdvice(args={}){
       store=applyTrainingRoleGrowth(store,output.familiarityGains);
       const after=byId(conditions,"playerId");
       weeks.push({round:match.round,fixtureId:match.fixtureId,plannedMinutes:990,usedSlots:assignments.length,reservedSlots:existing.length,
+        ...(adaptive?{selection}:{}),
         applied:output.reports.filter(p=>p.applied).map(p=>({playerId:p.playerId,trackId:p.trackId,source:assignments.find(a=>a.playerId===p.playerId).source})),
         skipped:[...skipped,...output.reports.filter(p=>!p.applied).map(p=>({playerId:p.playerId,trackId:p.trackId,source:assignments.find(a=>a.playerId===p.playerId)?.source,reason:"engine_rejected"}))],
         players:verified.map(p=>({playerId:p.playerId,name:p.name,minutes:usage.some(u=>u.playerId===p.playerId)?90:0,
@@ -102,13 +161,18 @@ export function buildCoupledCampaignAdvice(args={}){
     }
     return {weeks,blocked,completedRounds:weeks.length,plannedMinutes:990*weeks.length};
   }
-  const reference=run(false),withExtra=run(true),comparableRounds=Math.min(reference.completedRounds,withExtra.completedRounds);
+  const reference=run(adaptive),withExtra=run(true,adaptive),comparableRounds=Math.min(reference.completedRounds,withExtra.completedRounds);
   const comparisons=comparableRounds?reference.weeks[comparableRounds-1].players.map(p=>{
     const other=withExtra.weeks[comparableRounds-1].players.find(x=>x.playerId===p.playerId);
     return {playerId:p.playerId,name:p.name,reference:p.after,withExtra:other.after,loadDelta:round(other.after.load-p.after.load),
       roles:p.roles.map(r=>({roleId:r.roleId,reference:r.value,withExtra:other.roles.find(x=>x.roleId===r.roleId).value}))};
   }):[];
+  if(adaptive)return {status:"adaptive",execution:false,engineAuthority:true,jointEffectsSimulated:true,horizon,capacity,
+    coverage:{known:verified.length,active:active.size},candidatePool:pool.size,extraEvaluations,reference,revised:withExtra,comparableRounds,comparisons,
+    limitation:"Begge scenarioer bruker samme regel for eksisterende og ekstra individuell trening. Referansen beholder opprinnelig kampplan; revidert scenario velger ny XI før hver kamp blant avgrensede, motorverifiserte alternativer. 55 % lagfit og 45 % lav beregnet belastning etter kamp. Blant alternativer innen ett poeng av beste balanse prioriteres faktisk beregnet rollefortrolighet. Motstanderfordel vises, men styrer ikke rangeringen. Fast formasjon, roller per posisjon og kampplan; inntil 48 ekstra posisjonskompatible enkeltbytter fra første planlagte XI. Ikke uttømmende søk, ingen nye kampskader, resultater, svakhetseffekter eller løfteutfall. Lagfit evalueres med dagens spillerdata, rollefortrolighet og belastning oppdateres i simuleringen. Ingen lagring."};
   return {status:"coupled",execution:false,engineAuthority:true,jointEffectsSimulated:true,horizon,capacity,coverage:{known:verified.length,active:active.size},
     selectedProfile:strategy.selectedProfile,reference,withExtra,comparableRounds,comparisons,
     limitation:"Samme eksisterende balanserte kampplan i begge scenarioer, 90 minutter per starter. Hver uke: kamp, lagrestitusjon, individuell trening; også etter siste kamp. Eksisterende tildelinger antas gjentatt, reserverer plass og endres ikke. Ekstra forslag fra opprinnelig vurdering kontrolleres på nytt hver uke; ved endret fysisk status kan andre dokumenterte kandidater få ledig plass. Grense 65 for ekstra belastning eller rolletrening. Et scenario stopper før en kamp som overskrider fysisk veiledning. Ingen ny laguttaksoptimalisering, tilfeldige skader, svakhetstrening, psykologi-, løfte- eller kampresultatprognoser. Nøytral læringsfaktor. Ingen lagring."};
 }
+
+export function buildAdaptiveCampaignAdvice(args={}){return buildCoupledCampaignAdvice({...args,adaptive:true});}
