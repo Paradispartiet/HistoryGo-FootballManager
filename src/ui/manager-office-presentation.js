@@ -1,3 +1,6 @@
+import {readCareerExperiences,saveCareerExperience,removeCareerExperience,buildExperiencePriorities,buildExperienceCampaignAdvice} from "../football-manager-experience-advisor.js";
+import {createCareerCheckpoint,evaluateCareerCheckpoint,readCareerCheckpoints,saveCareerCheckpoint,removeCareerCheckpoint} from "../football-manager-career-review.js";
+import { buildSeasonPlanningAdvice } from "../football-manager-season-planning.js";
 import { buildCoupledCampaignAdvice, buildAdaptiveCampaignAdvice } from "../football-manager-coupled-campaign.js";
 import { buildStrategicManagerAdvice } from "../football-manager-strategic-advisor.js";
 import { createManagerConversation } from "../football-manager-conversation.js";
@@ -652,6 +655,92 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
     add(developmentResult,"small",r.limitation);
   });
   development.append(developmentTitle,developmentIntro,developmentButton,developmentResult);details.append(development);
+  const careerPanel=document.createElement("details");careerPanel.dataset.managerCareerReview="true";
+  const careerAdd=(host,tag,t)=>{const n=document.createElement(tag);n.textContent=t;host.append(n);return n;};
+  careerAdd(careerPanel,"summary","Karriereevaluering · 11.4");
+  careerAdd(careerPanel,"p","Lagre et beregnet råd for de neste inntil tre kampene, og sammenlign med registrert kampbruk etterpå. Kun lokal lagring når du velger det.");
+  const careerList=careerAdd(careerPanel,"div","");careerList.dataset.managerCareerCheckpoints="true";careerList.setAttribute("aria-live","polite");
+  const contextNow=()=>{try{return lineupContext?.getCareerReviewContext?.()??null;}catch{return null;}};
+  function refreshCareerReview(){
+    careerList.replaceChildren();
+    const c=contextNow();
+    if(!c||c.careerId!==careerId){careerAdd(careerList,"p","Aktiv ligakarriere kreves.");return;}
+    let records=[];
+    try{records=readCareerCheckpoints(localStorage,careerId);}catch{careerAdd(careerList,"p","Lokal lagring er ikke tilgjengelig.");return;}
+    if(!records.length){careerAdd(careerList,"p","Ingen lagrede kontrollpunkter.");return;}
+    for(const r of records.slice().reverse()){
+      const item=careerAdd(careerList,"details","");careerAdd(item,"summary","Sesong "+r.asOf.season+" · runde "+r.fixtures[0].round+"–"+r.fixtures.at(-1).round);
+      const report=careerAdd(item,"div","");
+      const review=careerAdd(item,"button","Evaluer registrert kampbruk");review.type="button";
+      review.addEventListener("click",()=>{
+        if(!item.isConnected)return;
+        const outcome=evaluateCareerCheckpoint(r,contextNow());report.replaceChildren();
+        if(outcome.status==="pending"){careerAdd(report,"p",outcome.played+"/"+outcome.requested+" planlagte kamper registrert.");return;}
+        if(outcome.status!=="review"){careerAdd(report,"p",outcome.reason);return;}
+        careerAdd(report,"p",outcome.coverage.known+"/"+outcome.coverage.total+" sammenlignbare spillere · "+outcome.coveredPlanned+" planlagte / "+outcome.coveredActual+" registrerte minutter for disse.");
+        for(const lesson of outcome.lessons)careerAdd(report,"p",lesson.text);
+        for(const p of outcome.players.slice().sort((a,b)=>Math.abs(b.minuteDelta)-Math.abs(a.minuteDelta)))careerAdd(report,"p",p.name+" · "+p.plannedMinutes+" → "+p.actualMinutes+" min · nåværende belastning "+p.currentLoad+"/100.");
+        careerAdd(report,"small",outcome.limitation);
+        const retain=careerAdd(report,"button","Behold evalueringen som erfaring");retain.type="button";
+        const message=careerAdd(report,"p","");message.setAttribute("aria-live","polite");
+        retain.addEventListener("click",()=>{
+          if(!report.isConnected)return;
+          try{const result=saveCareerExperience(localStorage,{record:r,context:contextNow()});
+            message.textContent=result.status==="saved"?"Erfaring lagret lokalt.":result.reason;refreshExperiences();}catch{message.textContent="Lokal lagring er ikke tilgjengelig.";}
+        });
+      });
+      const remove=careerAdd(item,"button","Fjern dette kontrollpunktet");remove.type="button";
+      remove.addEventListener("click",()=>{if(item.isConnected&&contextNow()?.careerId===careerId){try{removeCareerCheckpoint(localStorage,careerId,r.seasonKey,r.key);}catch{}refreshCareerReview();}});
+    }
+  }
+  function attachCareerCheckpoint(host,advice){
+    const save=careerAdd(host,"button","Lagre råd for karriereevaluering");save.type="button";
+    save.disabled=!contextNow()||contextNow()?.careerId!==careerId;
+    const msg=careerAdd(host,"p","");msg.setAttribute("aria-live","polite");
+    save.addEventListener("click",()=>{
+      if(!host.isConnected||save.disabled)return;
+      const c=contextNow();
+      if(c?.careerId!==careerId||c?.asOf.season!==snapshot.asOf?.season||c?.asOf.week!==snapshot.asOf?.week||c?.asOf.day!==snapshot.asOf?.day){msg.textContent="Karrieren har endret seg. Beregn rådet på nytt.";return;}
+      const r=createCareerCheckpoint({advice,context:c});
+      if(r.status!=="checkpoint"){msg.textContent=r.reason;return;}
+      try{const result=saveCareerCheckpoint(localStorage,r.record);msg.textContent=result.status==="saved"?"Rådet er lagret lokalt for senere evaluering.":result.reason;refreshCareerReview();}catch{msg.textContent="Lokal lagring er ikke tilgjengelig.";}
+    });
+  }
+  const experiencePanel=document.createElement("details");experiencePanel.dataset.managerExperienceAdvisor="true";
+  careerAdd(experiencePanel,"summary","Erfaringsbasert rådgiver · 11.5");
+  careerAdd(experiencePanel,"p","Bruk eksplisitt beholdte evalueringer som ekstra vurderingsgrunnlag. Ingen automatisk endring av karriere eller modell.");
+  const experienceList=careerAdd(experiencePanel,"div","");experienceList.dataset.managerExperienceList="true";
+  const experienceResult=careerAdd(experiencePanel,"div","");experienceResult.dataset.managerExperienceResult="true";experienceResult.setAttribute("aria-live","polite");
+  function refreshExperiences(){
+    experienceList.replaceChildren();experienceResult.replaceChildren();
+    const c=contextNow();if(!c||c.careerId!==careerId){careerAdd(experienceList,"p","Aktiv ligakarriere kreves.");return;}
+    let records=[];try{records=readCareerExperiences(localStorage,careerId);}catch{}
+    const priorities=buildExperiencePriorities(records,c);
+    if(priorities.status==="priorities")careerAdd(experienceList,"p",priorities.usedExperiences+" sammenlignbare erfaringer · "+priorities.signals.length+" spillere med ekstra vurderingsbehov.");
+    if(!records.length)careerAdd(experienceList,"p","Ingen beholdte erfaringer.");
+    for(const e of records){
+      const row=careerAdd(experienceList,"div","");careerAdd(row,"p","Sesong "+e.asOf.season+" · runde "+e.fixtures[0].round+"–"+e.fixtures.at(-1).round);
+      const remove=careerAdd(row,"button","Fjern erfaring");remove.type="button";remove.addEventListener("click",()=>{if(row.isConnected&&contextNow()?.careerId===careerId){try{removeCareerExperience(localStorage,careerId,e.seasonKey,e.checkpointKey);}catch{}refreshExperiences();}});
+    }
+  }
+  const experienceButton=careerAdd(experiencePanel,"button","Sammenlign laguttak med og uten erfaring");experienceButton.type="button";
+  experienceButton.disabled=!lineupContext||!contextNow();
+  experienceButton.addEventListener("click",()=>{
+    if(!experiencePanel.isConnected||experienceButton.disabled)return;
+    experienceResult.replaceChildren();
+    const c=contextNow();if(c?.careerId!==careerId){careerAdd(experienceResult,"p","Karrieregrunnlaget er endret.");return;}
+    let records=[];try{records=readCareerExperiences(localStorage,careerId);}catch{}
+    const r=buildExperienceCampaignAdvice({experiences:records,context:c,snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+      rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,horizon:fixtures.length>=3?3:2});
+    if(r.status!=="experience_advice"){careerAdd(experienceResult,"p",r.reason);return;}
+    careerAdd(experienceResult,"p",r.priorities.usedExperiences+" erfaringer · "+r.changedRounds+" endrede laguttak i "+r.comparableRounds+" felles runder.");
+    for(const p of r.priorities.signals){const name=snapshot.evidence.find(x=>x.playerId===p.playerId)?.name??p.playerId;careerAdd(experienceResult,"p",name+" · "+p.minuteDelta+" flere registrerte minutter enn planlagt · belastning "+p.load+"/100.");}
+    for(const [i,w] of r.revised.weeks.slice(0,r.comparableRounds).entries()){
+      const a=r.reference.weeks[i];careerAdd(experienceResult,"p","Runde "+w.round+" · lagfit "+a.selection.teamScore+" → "+w.selection.teamScore+" · belastning "+a.selection.meanPostMatchLoad+" → "+w.selection.meanPostMatchLoad);
+    }
+    careerAdd(experienceResult,"small",r.priorities.limitation+" "+r.limitation);
+  });
+  refreshCareerReview();refreshExperiences();
   const integrated=document.createElement("details");integrated.dataset.managerStrategicAdvisor="true";
   const integratedTitle=document.createElement("summary");integratedTitle.textContent="Helhetlig AI-manager · 11.0";
   const integratedIntro=document.createElement("p");integratedIntro.textContent="Samle taktikk, motstandere, rotasjon, individuell trening og dokumentert spilleroppfølging i én vurdering.";
@@ -735,9 +824,50 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
       if(a.revised.blocked)add(adaptiveResult,"p","Ingen verifisert XI innen fysisk veiledning før runde "+a.revised.blocked.round+".");
       if(a.reference.blocked)add(adaptiveResult,"p","Fast plan stopper før runde "+a.reference.blocked.round+".");
       add(adaptiveResult,"small",a.limitation);
+      attachCareerCheckpoint(adaptiveResult,a);
+    });
+    const seasonPanel=add(integratedResult,"details","");seasonPanel.dataset.managerSeasonPlanning="true";
+    add(seasonPanel,"summary","Langsiktig sesongplan · 11.3");
+    add(seasonPanel,"p","Vurder fire til ni kommende serierunder i utviklingsperioder på inntil tre kamper.");
+    const seasonLabel=add(seasonPanel,"label","Planleggingshorisont: "),seasonHorizon=add(seasonLabel,"select","");
+    seasonHorizon.setAttribute("aria-label","Sesongplanens antall runder");
+    for(let n=4;n<=Math.min(9,fixtures.length);n++)addOption(seasonHorizon,String(n),n+" runder");
+    if(fixtures.length>=4)seasonHorizon.value=String(Math.min(6,fixtures.length));
+    const seasonButton=add(seasonPanel,"button","Beregn sesongplan");seasonButton.type="button";seasonButton.disabled=fixtures.length<4;
+    const seasonResult=add(seasonPanel,"div","");seasonResult.dataset.managerSeasonResults="true";seasonResult.setAttribute("aria-live","polite");
+    if(seasonButton.disabled)add(seasonResult,"p","Minst fire kommende dokumenterte serierunder kreves.");
+    seasonHorizon.addEventListener("change",()=>seasonResult.replaceChildren());
+    seasonButton.addEventListener("click",()=>{
+      if(!seasonPanel.isConnected||seasonButton.disabled)return;
+      const s=buildSeasonPlanningAdvice({snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+        rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,horizon:Number(seasonHorizon.value)});
+      seasonResult.replaceChildren();
+      if(s.status!=="season"){add(seasonResult,"p",s.reason??"Sesongplanen kunne ikke beregnes.");return;}
+      add(seasonResult,"p",s.comparableRounds+"/"+s.horizon+" sammenlignbare runder · "+s.phases.length+" utviklingsperioder · "+s.coverage.known+"/"+s.coverage.active+" spillere med verifisert grunnlag.");
+      add(seasonResult,"p","Fast referanse: "+s.reference.completedRounds+" runder · Revidert plan: "+s.revised.completedRounds+" runder.");
+      for(const phase of s.phases){
+        const panel=add(seasonResult,"details","");panel.dataset.managerSeasonPhase="true";
+        add(panel,"summary","Periode "+phase.phase+" · runde "+phase.firstRound+"–"+phase.lastRound);
+        for(const [label,m] of [["Fast referanse",phase.reference],["Revidert plan",phase.revised]]){
+          if(!m){add(panel,"p",label+": ingen gjennomførbare runder.");continue;}
+          add(panel,"p",label+" · "+m.completedRounds+"/"+phase.requestedRounds+" runder · "+m.plannedMinutes+" spillerminutter.");
+          add(panel,"p","Lagfit "+m.meanTeamFit+" · belastning "+m.meanPostMatchLoad+" · "+m.uniqueStarters+" ulike startere · "+m.trainingSessions+" individuelle økter.");
+          add(panel,"p","Rollefortrolighet, snittendring "+(m.meanRoleChange??"ukjent")+" over "+m.rolePairCount+" spiller–rolle-par · "+m.endAvailable+"/"+m.coveredPlayers+" uten registrert skade eller returbegrensning.");
+        }
+        if(phase.difference){const d=phase.difference;add(panel,"p","Forskjell i "+phase.comparableRounds+" felles runder: lagfit "+d.meanTeamFit+" · belastning "+d.meanPostMatchLoad+" · rollefortrolighet "+(d.meanRoleChange??"ukjent")+".");}
+        if(phase.revised){
+          const people=add(panel,"details","");add(people,"summary","Spilleroppfølging ved kontrollpunkt");
+          for(const p of phase.revised.players)add(people,"p",p.name+" · "+p.minutes+" min · "+p.trainingSessions+" økter · belastning "+p.load+" · skadeuker "+p.injuryWeeks+" · returuker "+p.returnWeeks);
+        }
+      }
+      if(s.revised.blocked)add(seasonResult,"p","Revidert plan stopper før runde "+s.revised.blocked.round+".");
+      if(s.reference.blocked)add(seasonResult,"p","Fast referanse stopper før runde "+s.reference.blocked.round+".");
+      add(seasonResult,"small",s.review+" "+s.limitation);
+      attachCareerCheckpoint(seasonResult,s);
     });
   });
   integrated.append(integratedTitle,integratedIntro,integratedButton,integratedResult);details.append(integrated);
+  details.append(careerPanel,experiencePanel);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);
