@@ -1,3 +1,4 @@
+import {buildClubStrategyAdvice} from "../src/football-manager-club-strategy.js";
 import {createCareerExperience,readCareerExperiences,saveCareerExperience,removeCareerExperience,buildExperiencePriorities,buildExperienceCampaignAdvice,experienceStorageKey} from "../src/football-manager-experience-advisor.js";
 import {createCareerCheckpoint,evaluateCareerCheckpoint,readCareerCheckpoints,saveCareerCheckpoint,removeCareerCheckpoint,careerReviewStorageKey} from "../src/football-manager-career-review.js";
 import {buildSeasonPlanningAdvice} from "../src/football-manager-season-planning.js";
@@ -337,3 +338,27 @@ check("experience absent leaves original choice",()=>assert.deepEqual(expChoose(
 check("experience advice rejects no evidence and stale snapshot",()=>{assert.equal(buildExperienceCampaignAdvice({...strategicArgs,experiences:[],context:experiencedContext}).status,"no_experience");assert.equal(buildExperienceCampaignAdvice({...strategicArgs,experiences:memory,context:{...experiencedContext,asOf:{season:1,week:100,day:1}}}).status,"unavailable");});
 check("experience remove scoped and explicit",()=>{assert.equal(removeCareerExperience(reviewStorage,"other",savedCheckpoint.seasonKey,savedCheckpoint.key),false);assert.equal(removeCareerExperience(reviewStorage,"test-career",savedCheckpoint.seasonKey,savedCheckpoint.key),true);assert.equal(readCareerExperiences(reviewStorage,"test-career").length,0);assert.equal(removeCareerCheckpoint(reviewStorage,"test-career",savedCheckpoint.seasonKey,savedCheckpoint.key),true);});
 console.log("FM AI 10.5–11.5 advisor checks: "+checks+"/"+checks);
+
+const clubContext={clubName:"Testklubb",season:devSnapshot.asOf.season,boardExpectation:"Bygg klubbidentitet",seasonObjective:"Stabil utvikling",
+  standing:{position:4,clubCount:8,played:3,points:5,won:1,drawn:2,lost:0,totalRounds:14}};
+const clubArgs={...seasonArgs,horizon:4,clubContext,priority:"sports"};
+const clubPlan=over=>buildClubStrategyAdvice({...clubArgs,...over});
+const club=clubPlan({});
+check("club actual recorded objectives and table",()=>{assert.equal(club.status,"club_strategy");assert.equal(club.club.boardExpectation,clubContext.boardExpectation);assert.deepEqual(club.club.standing,clubContext.standing);});
+check("club four-round comparable minute totals",()=>{assert.equal(club.comparableRounds,4);assert.equal(club.reference.minutes,3960);assert.equal(club.proposed.minutes,3960);assert.equal(club.proposed.players.reduce((n,p)=>n+p.minutes,0),3960);});
+check("club original reference equals standard adaptive season",()=>{const r=planSeason({horizon:4});assert.equal(club.reference.uniqueStarters,r.totals.revised.uniqueStarters);assert.equal(club.reference.meanTeamFit,r.totals.revised.meanTeamFit);assert.equal(club.reference.meanLoad,r.totals.revised.meanPostMatchLoad);});
+check("club missing goals stay unknown",()=>{const r=clubPlan({clubContext:{...clubContext,boardExpectation:null,seasonObjective:null,standing:null}});assert.equal(r.club.boardExpectation,null);assert.equal(r.club.seasonObjective,null);assert.equal(r.club.standing,null);});
+check("club rejects false standing without inventing replacement",()=>assert.equal(clubPlan({clubContext:{...clubContext,standing:{...clubContext.standing,points:99}}}).club.standing,null));
+check("club invalid season or profile rejected",()=>{assert.equal(clubPlan({clubContext:{...clubContext,season:99}}).status,"unavailable");assert.equal(clubPlan({priority:"unknown"}).status,"unavailable");});
+check("club roster coverage and physical exclusions",()=>{assert.equal(club.roster.active,devSnapshot.evidence.length);assert.equal(club.roster.known,conditions.length);assert.ok(club.roster.injured>=1);assert.ok(club.roster.available<club.roster.known);});
+check("club formation position requirements exact",()=>assert.equal(club.roster.depth.reduce((n,p)=>n+p.slots,0),11));
+check("club training capacity same as engine",()=>{assert.equal(club.training.capacity,calculateIndividualCapacity(catalogue,{staffCategories:[]}));assert.equal(club.training.reserved,0);assert.equal(club.training.free,club.training.capacity);});
+check("club three explicit alternatives remain advisory",()=>{for(const priority of ["sports","sustainability","development"]){const r=clubPlan({priority});assert.equal(r.status,"club_strategy");assert.equal(r.priority,priority);assert.equal(r.execution,false);assert.equal(r.comparableRounds,4);}});
+check("club development tie prefers fewer simulated starter minutes",()=>{const r=choose({clubPriority:"development",periodMinutes:{[selectorUsage[0].playerId]:180}});assert.equal(r.key,adaptiveLineupKey(selectorB.usage));assert.equal(r.periodStarterMinutes,0);});
+check("club sports tie prioritizes higher fit within window",()=>{const r=choose({clubPriority:"sports",candidates:[selectorA,{...selectorB,teamScore:81}]});assert.equal(r.key,adaptiveLineupKey(selectorB.usage));});
+check("club sustainability tie prioritizes lower post-match load",()=>{const r=choose({clubPriority:"sustainability",conditions:selectorConditions.map(c=>c.playerId===selectorUsage[0].playerId?{...c,load:10}:c)});assert.equal(r.key,adaptiveLineupKey(selectorB.usage));});
+check("club never escapes established balance window",()=>{for(const clubPriority of ["sports","sustainability","development"]){const r=choose({clubPriority,candidates:[selectorA,{...selectorB,teamScore:60}],periodMinutes:{[selectorUsage[0].playerId]:180}});assert.equal(r.key,adaptiveLineupKey(selectorA.usage));assert.ok(r.balanceValue>=r.bestBalanceValue-1);}});
+check("club never selects injured alternative",()=>{const r=choose({clubPriority:"development",periodMinutes:{[selectorUsage[0].playerId]:180},conditions:selectorConditions.map(c=>c.playerId===reserveId?{...c,injury:{weeksOut:2,reason:"test"}}:c)});assert.equal(r.key,adaptiveLineupKey(selectorA.usage));});
+check("club checkpoint coverage matches common rounds",()=>{assert.equal(club.periods.reduce((n,p)=>n+p.rounds,0),club.comparableRounds);assert.equal(club.periods.reduce((n,p)=>n+p.changedLineups,0),club.changedLineups);});
+check("club deterministic and leaves career untouched",()=>{const before=JSON.stringify(clubArgs);assert.deepEqual(clubPlan({}),club);assert.equal(JSON.stringify(clubArgs),before);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
+console.log("FM AI 10.5–11.6 advisor checks: "+checks+"/"+checks);

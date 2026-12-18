@@ -643,7 +643,7 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
     const catalogue=normalizeIndividualTrainingCatalogue(await load("football_individual_training.json"));
     let reviewContext={careerId:"isolated-test",seasonKey:"isolated-season",asOf:{season:1,week:2,day:1},
       fixtures:fixtures.map(f=>({fixtureId:f.fixtureId,round:f.round,status:"scheduled",played:false})),matchIds:[],conditions};
-    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,getCareerReviewContext:()=>reviewContext,
+    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,getCareerReviewContext:()=>reviewContext,clubContext:{clubName:"Testklubb",season:1,boardExpectation:"Bygg klubbidentitet",seasonObjective:"Stabil utvikling",standing:{position:2,clubCount:8,played:1,points:3,won:1,drawn:0,lost:0,totalRounds:14}},
       opponentContext:{fixture,plan:tactic},rotationContext:{fixtures,plan:tactic,conditions,matchIntensity:1,trainingIntensity:1},developmentContext:{players,conditions,roles,catalogue,assignments:[],staffCategories:[],roleFamiliarity:{["test-reserve::"+preferred.CB]:25},matchIntensity:1,trainingIntensity:1}}});
     const host=document.querySelector("#managerEvidenceHost");host.replaceChildren(brief);host.hidden=false;
     // Synthetic completed-match context for the isolated UI fixture, not real career progress.
@@ -730,6 +730,14 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await checkpoint.getByRole("button",{name:"Fjern dette kontrollpunktet"}).click();await expect(careerReview).toContainText("Ingen lagrede kontrollpunkter");
   await expect(exp).toContainText("1 sammenlignbare erfaringer");
   await exp.getByRole("button",{name:"Fjern erfaring"}).click();await expect(exp).toContainText("Ingen beholdte erfaringer");
+  const club=brief.locator("[data-manager-club-strategy]");await club.locator(":scope > summary").click();
+  await expect(club).toContainText("Bygg klubbidentitet");
+  await club.getByLabel("Klubbens strategiske prioritering").selectOption("sustainability");
+  await club.getByLabel("Klubbstrategiens antall runder").selectOption("4");
+  await club.getByRole("button",{name:"Beregn klubbstrategi"}).click();
+  const clubResults=club.locator("[data-manager-club-strategy-results]");
+  await expect(clubResults).toContainText("Faktisk tabellstatus: 2/8 · 3 poeng etter 1 kamper.");
+  await expect(clubResults).toContainText("4/4 sammenlignbare runder");
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });

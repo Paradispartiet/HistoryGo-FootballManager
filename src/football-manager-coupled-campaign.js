@@ -21,6 +21,8 @@ export function buildCoupledCampaignAdvice(args={}){
   const {snapshot,teamFit,evaluate,rotationContext:rc,developmentContext:dc,horizon=3}=args;
   const adaptive=args.adaptive===true;
   const seasonPlanning=adaptive&&args.seasonPlanning===true;
+  const clubPriority=seasonPlanning?args.clubPriority??null:null;
+  if(clubPriority!==null&&!["sports","sustainability","development"].includes(clubPriority))return fail("Ukjent klubbprioritering.");
   if(!rc||!dc||!Array.isArray(rc.conditions)||!Array.isArray(dc.conditions))return fail("Samordnet fysisk grunnlag og treningsgrunnlag kreves.");
   let seasonFixtures=null;
   if(seasonPlanning){
@@ -153,10 +155,11 @@ export function buildCoupledCampaignAdvice(args={}){
   }
   function run(withExtra,revise=false){
     let conditions=initial,store=initialStore;const weeks=[];let blocked=null;
+    const periodMinutes=Object.create(null);
     for(const original of matches){
       const {match}=original;
       const before=byId(conditions,"playerId");
-      const choice=adaptive?chooseAdaptiveLineup({candidates:revise?[...pool.values()]:[original],conditions,roleFamiliarity:store,matchIntensity,experiencePriorityIds:revise&&weeks.length===0?args.experiencePriorityIds:[]}):null;
+      const choice=adaptive?chooseAdaptiveLineup({candidates:revise?[...pool.values()]:[original],conditions,roleFamiliarity:store,matchIntensity,experiencePriorityIds:revise&&weeks.length===0?args.experiencePriorityIds:[],clubPriority:revise?clubPriority:null,periodMinutes}):null;
       if(adaptive&&!choice){blocked={round:match.round,playerIds:[],reason:"no_eligible_lineup"};break;}
       const usage=choice?.candidate.usage??original.usage;
       let selection=null;
@@ -165,11 +168,13 @@ export function buildCoupledCampaignAdvice(args={}){
         try{const fixture=rows(rc.fixtures).find(f=>f.fixtureId===match.fixtureId);opponentEdge=prepareOpponentAdvice({fixture,plan:rc.plan,allowFuture:fixture?.isCurrent===false})?.assess(choice.candidate.fit)?.edge??null;}catch{/* No unsupported opponent claim. */}
         selection={key:choice.key,teamScore:choice.teamScore,meanPostMatchLoad:choice.meanPostMatchLoad,peakPostMatchLoad:choice.peakPostMatchLoad,
           familiarity:choice.familiarity,balanceValue:choice.balanceValue,bestBalanceValue:choice.bestBalanceValue,eligibleCandidates:choice.eligibleCandidates,
-          evaluatedCandidates:choice.evaluatedCandidates,experienceReviewStarters:choice.experienceReviewStarters,opponentEdge,changes:usage.filter(p=>!original.usage.some(x=>x.slotId===p.slotId&&x.playerId===p.playerId)).length,
+          evaluatedCandidates:choice.evaluatedCandidates,experienceReviewStarters:choice.experienceReviewStarters,
+          ...(clubPriority&&revise?{clubPriority,periodStarterMinutes:choice.periodStarterMinutes??null}:{}),opponentEdge,changes:usage.filter(p=>!original.usage.some(x=>x.slotId===p.slotId&&x.playerId===p.playerId)).length,
           lineup:usage.map(p=>({...p,name:active.get(p.playerId).name}))};
       }
       const unsafe=usage.filter(p=>{const c=before.get(p.playerId);return !c||isInjured(c)||returnToPlayAdvice(c,{intensity:matchIntensity}).recommendedMinutes<90;});
       if(unsafe.length){blocked={round:match.round,playerIds:unsafe.map(p=>p.playerId)};break;}
+      for(const p of usage)periodMinutes[p.playerId]=(periodMinutes[p.playerId]??0)+90;
       conditions=applyMatchLoad(conditions,{played:usage.map(p=>({playerId:p.playerId,minutes:90})),intensity:matchIntensity});
       store=recordMatchRoleUsage(store,usage);
       const postMatch=byId(conditions,"playerId");
