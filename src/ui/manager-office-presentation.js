@@ -1,3 +1,4 @@
+import {buildClubStrategyAdvice} from "../football-manager-club-strategy.js";
 import {readCareerExperiences,saveCareerExperience,removeCareerExperience,buildExperiencePriorities,buildExperienceCampaignAdvice} from "../football-manager-experience-advisor.js";
 import {createCareerCheckpoint,evaluateCareerCheckpoint,readCareerCheckpoints,saveCareerCheckpoint,removeCareerCheckpoint} from "../football-manager-career-review.js";
 import { buildSeasonPlanningAdvice } from "../football-manager-season-planning.js";
@@ -867,7 +868,43 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
     });
   });
   integrated.append(integratedTitle,integratedIntro,integratedButton,integratedResult);details.append(integrated);
-  details.append(careerPanel,experiencePanel);
+  const clubPanel=document.createElement("details");clubPanel.dataset.managerClubStrategy="true";
+  careerAdd(clubPanel,"summary","Klubbstrategi · 11.6");
+  const club=lineupContext?.clubContext;
+  careerAdd(clubPanel,"p","Styrets registrerte forventning: "+(club?.boardExpectation||"Ikke dokumentert."));
+  careerAdd(clubPanel,"p","Registrert sesongmål: "+(club?.seasonObjective||"Ikke dokumentert."));
+  careerAdd(clubPanel,"p","Velg hva som skal prioriteres blant nesten likeverdige lag. Ingen endringer lagres.");
+  const choiceLabel=careerAdd(clubPanel,"label","Strategisk prioritering: "),priority=careerAdd(choiceLabel,"select","");
+  priority.setAttribute("aria-label","Klubbens strategiske prioritering");
+  for(const [value,label] of [["sports","Sportslig lagfit"],["sustainability","Lavere belastning"],["development","Bredere kampbruk"]])addOption(priority,value,label);
+  const clubHorizonLabel=careerAdd(clubPanel,"label","Planleggingshorisont: "),clubHorizon=careerAdd(clubHorizonLabel,"select","");
+  clubHorizon.setAttribute("aria-label","Klubbstrategiens antall runder");
+  for(let n=4;n<=Math.min(9,fixtures.length);n++)addOption(clubHorizon,String(n),n+" runder");
+  if(fixtures.length>=4)clubHorizon.value=String(Math.min(6,fixtures.length));
+  const clubButton=careerAdd(clubPanel,"button","Beregn klubbstrategi");clubButton.type="button";clubButton.disabled=!club||fixtures.length<4;
+  const clubResults=careerAdd(clubPanel,"div","");clubResults.dataset.managerClubStrategyResults="true";clubResults.setAttribute("aria-live","polite");
+  if(clubButton.disabled)careerAdd(clubResults,"p","Aktiv klubb og minst fire dokumenterte serierunder kreves.");
+  for(const input of [priority,clubHorizon])input.addEventListener("change",()=>clubResults.replaceChildren());
+  clubButton.addEventListener("click",()=>{
+    if(!clubPanel.isConnected||clubButton.disabled)return;
+    const r=buildClubStrategyAdvice({clubContext:club,priority:priority.value,snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+      rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,horizon:Number(clubHorizon.value)});
+    clubResults.replaceChildren();if(r.status!=="club_strategy"){careerAdd(clubResults,"p",r.reason??"Klubbstrategien kunne ikke beregnes.");return;}
+    const standing=r.club.standing;
+    careerAdd(clubResults,"p",standing?"Faktisk tabellstatus: "+standing.position+"/"+standing.clubCount+" · "+standing.points+" poeng etter "+standing.played+" kamper.":"Tabellstatus ikke verifisert.");
+    careerAdd(clubResults,"p",r.roster.available+"/"+r.roster.active+" spillere tilgjengelige for 90 minutter · "+r.roster.known+" med kjent fysisk grunnlag.");
+    careerAdd(clubResults,"p",r.training.free+" ledige av "+r.training.capacity+" individuelle treningsplasser. Eksisterende plasser beholdes.");
+    for(const p of r.roster.depth)careerAdd(clubResults,"p",p.position+" · "+p.eligiblePlayers+" tilgjengelige spillere for "+p.slots+" plasser.");
+    careerAdd(clubResults,"p",r.comparableRounds+"/"+r.horizon+" sammenlignbare runder · "+r.changedLineups+" endrede laguttak.");
+    for(const p of r.periods)careerAdd(clubResults,"p","Runde "+p.firstRound+"–"+p.lastRound+" · lagfit "+p.referenceFit+" → "+p.proposedFit+" · belastning "+p.referenceLoad+" → "+p.proposedLoad);
+    if(r.reference&&r.proposed){
+      careerAdd(clubResults,"p","Ulike startere "+r.reference.uniqueStarters+" → "+r.proposed.uniqueStarters+" · individuelle økter "+r.reference.individualSessions+" → "+r.proposed.individualSessions+".");
+      const usage=careerAdd(clubResults,"details","");careerAdd(usage,"summary","Planlagt kampbruk per spiller");
+      for(const p of r.proposed.players){const a=r.reference.players.find(x=>x.playerId===p.playerId);careerAdd(usage,"p",p.name+" · "+(a?.minutes??"ukjent")+" → "+p.minutes+" minutter.");}
+    }
+    careerAdd(clubResults,"small",r.limitation);
+  });
+  details.append(careerPanel,experiencePanel,clubPanel);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);
