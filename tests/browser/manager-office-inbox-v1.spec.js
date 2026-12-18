@@ -685,6 +685,12 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await expect(coupled).toContainText("3/3 sammenlignbare runder");
   await expect(coupled).toContainText("Kun eksisterende trening");
   await expect(coupled).toContainText("Med ekstra forslag");
+  const adaptive=strategicResults.locator("[data-manager-adaptive-campaign]");await adaptive.locator(":scope > summary").click();
+  await adaptive.getByRole("button",{name:"Beregn dynamisk laguttak"}).click();
+  const adaptiveResults=adaptive.locator("[data-manager-adaptive-results]");
+  await expect(adaptiveResults).toContainText("3/3 sammenlignbare runder");
+  const rounds=adaptiveResults.locator("[data-manager-adaptive-round]");await expect(rounds).toHaveCount(3);
+  await rounds.first().locator(":scope > summary").click();await expect(rounds.first().locator("li")).toHaveCount(11);
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });

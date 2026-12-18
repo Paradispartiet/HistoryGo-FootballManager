@@ -1,4 +1,4 @@
-import { buildCoupledCampaignAdvice } from "../football-manager-coupled-campaign.js";
+import { buildCoupledCampaignAdvice, buildAdaptiveCampaignAdvice } from "../football-manager-coupled-campaign.js";
 import { buildStrategicManagerAdvice } from "../football-manager-strategic-advisor.js";
 import { createManagerConversation } from "../football-manager-conversation.js";
 import { getLineupAdvisorOptions, compareLineupSwap, buildLineupPortfolio } from "../football-manager-lineup-advisor.js";
@@ -711,6 +711,31 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
       }
       add(joint,"small",coupled.limitation);
     }
+    const adaptivePanel=add(integratedResult,"details","");adaptivePanel.dataset.managerAdaptiveCampaign="true";
+    add(adaptivePanel,"summary","Dynamisk laguttak · 11.2");
+    add(adaptivePanel,"p","Sammenlign fast og revidert kampplan med samme treningsregler.");
+    const adaptiveButton=add(adaptivePanel,"button","Beregn dynamisk laguttak");adaptiveButton.type="button";
+    const adaptiveResult=add(adaptivePanel,"div","");adaptiveResult.dataset.managerAdaptiveResults="true";adaptiveResult.setAttribute("aria-live","polite");
+    adaptiveButton.addEventListener("click",()=>{
+      if(!adaptivePanel.isConnected)return;
+      const a=buildAdaptiveCampaignAdvice({snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+        rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,horizon:fixtures.length>=3?3:2});
+      adaptiveResult.replaceChildren();
+      if(a.status!=="adaptive"){add(adaptiveResult,"p",a.reason);return;}
+      add(adaptiveResult,"p",a.candidatePool+" motorverifiserte lagalternativer · "+a.comparableRounds+"/"+a.horizon+" sammenlignbare runder.");
+      add(adaptiveResult,"p","Fast plan: "+a.reference.completedRounds+" runder · Revidert plan: "+a.revised.completedRounds+" runder.");
+      for(const w of a.revised.weeks){
+        const p=add(adaptiveResult,"details","");p.dataset.managerAdaptiveRound="true";
+        add(p,"summary","Runde "+w.round+" · "+w.selection.changes+" endringer fra opprinnelig plan");
+        const b=a.reference.weeks.find(x=>x.fixtureId===w.fixtureId)?.selection;
+        add(p,"p","Lagfit "+(b?b.teamScore+" → ":"")+w.selection.teamScore+" · startbelastning etter kamp "+(b?b.meanPostMatchLoad+" → ":"")+w.selection.meanPostMatchLoad+" · rollefortrolighet "+(b?b.familiarity+" → ":"")+w.selection.familiarity);
+        add(p,"p",w.selection.eligibleCandidates+" fysisk mulige alternativer"+(w.selection.opponentEdge===null?"":" · kampplanfordel "+w.selection.opponentEdge));
+        const list=add(p,"ol","");for(const s of w.selection.lineup)add(list,"li",s.position+" · "+s.name);
+      }
+      if(a.revised.blocked)add(adaptiveResult,"p","Ingen verifisert XI innen fysisk veiledning før runde "+a.revised.blocked.round+".");
+      if(a.reference.blocked)add(adaptiveResult,"p","Fast plan stopper før runde "+a.reference.blocked.round+".");
+      add(adaptiveResult,"small",a.limitation);
+    });
   });
   integrated.append(integratedTitle,integratedIntro,integratedButton,integratedResult);details.append(integrated);
   const note=document.createElement("small");

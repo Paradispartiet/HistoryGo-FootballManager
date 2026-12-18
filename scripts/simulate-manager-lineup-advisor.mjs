@@ -1,4 +1,5 @@
-import {buildCoupledCampaignAdvice} from "../src/football-manager-coupled-campaign.js";
+import {buildCoupledCampaignAdvice,buildAdaptiveCampaignAdvice} from "../src/football-manager-coupled-campaign.js";
+import {chooseAdaptiveLineup,adaptiveLineupKey,adaptiveCandidateLimit} from "../src/football-manager-adaptive-lineup.js";
 import {recordMatchRoleUsage} from "../src/football-role-familiarity-engine.js";
 import {buildStrategicManagerAdvice} from "../src/football-manager-strategic-advisor.js";
 import assert from "node:assert/strict";
@@ -229,3 +230,30 @@ check("coupled different intensity rejected",()=>assert.equal(coupled({developme
 check("coupled comparable differences exact",()=>{for(const p of joint.comparisons)assert.equal(p.loadDelta,Math.round((p.withExtra.load-p.reference.load)*100)/100);});
 check("coupled deterministic and no career changes",()=>{assert.deepEqual(coupled({}),joint);assert.equal(JSON.stringify(strategicArgs),strategicBefore);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
 console.log("FM AI 10.5–11.1 advisor checks: "+checks+"/"+checks);
+
+const adaptive=over=>buildAdaptiveCampaignAdvice({...strategicArgs,...over});
+const revised=adaptive({});
+check("adaptive real-engine campaign",()=>{assert.equal(revised.status,"adaptive");assert.ok(!revised.execution&&revised.jointEffectsSimulated);assert.equal(revised.reference.completedRounds,3);assert.equal(revised.revised.completedRounds,3);});
+check("adaptive bounded candidate pool",()=>{assert.ok(revised.candidatePool>0&&revised.candidatePool<=adaptiveCandidateLimit&&revised.extraEvaluations<=48);});
+check("adaptive same training policy reference",()=>{for(const [i,w] of revised.reference.weeks.entries()){const b=joint.withExtra.weeks[i];assert.deepEqual(w.applied,b.applied);assert.deepEqual(w.players.map(p=>[p.playerId,p.minutes,p.after]),b.players.map(p=>[p.playerId,p.minutes,p.after]));}});
+check("adaptive exact minute and roster constraints",()=>{for(const w of revised.revised.weeks){assert.equal(w.players.reduce((n,p)=>n+p.minutes,0),990);assert.equal(w.selection.lineup.length,11);assert.equal(new Set(w.selection.lineup.map(p=>p.playerId)).size,11);assert.ok(w.selection.lineup.every(p=>p.playerId!=="unknown"));}});
+check("adaptive match fit from original engine",()=>{for(const w of revised.revised.weeks){const v=evaluate(Object.fromEntries(w.selection.lineup.map(p=>[p.slotId,{playerId:p.playerId,roleId:p.roleId}])));assert.equal(w.selection.teamScore,v.teamScore);for(const p of w.selection.lineup)assert.equal(p.status,v.assignments.find(a=>a.slot.slotId===p.slotId).fit.status);}});
+check("adaptive actual post-match load",()=>{for(const w of revised.revised.weeks){const l=w.players.filter(p=>p.minutes===90).map(p=>p.postMatch.load);assert.equal(w.selection.meanPostMatchLoad,Math.round(l.reduce((a,b)=>a+b,0)/11*100)/100);assert.equal(w.selection.peakPostMatchLoad,Math.max(...l));}});
+check("adaptive actual balance formula and one-point continuity window",()=>{for(const w of revised.revised.weeks){const s=w.selection;assert.equal(s.balanceValue,Math.round((0.55*s.teamScore+0.45*(100-s.meanPostMatchLoad))*100)/100);assert.ok(s.balanceValue>=s.bestBalanceValue-1);}});
+check("adaptive changes accurately counted",()=>{for(const [i,w] of revised.revised.weeks.entries()){assert.equal(w.selection.changes,w.selection.lineup.filter(p=>!selectedPlan.matches[i].lineup.some(x=>x.slotId===p.slotId&&x.playerId===p.playerId)).length);}});
+check("adaptive capacity remains bounded",()=>assert.ok(revised.revised.weeks.every(w=>w.usedSlots<=revised.capacity)));
+const selectorUsage=selectedPlan.matches[0].lineup.map(p=>({...p,status:"god"}));
+const reserveId="selector-reserve";
+const selectorA={usage:selectorUsage,teamScore:80};
+const selectorB={usage:selectorUsage.map((p,i)=>i===0?{...p,playerId:reserveId}:p),teamScore:80};
+const selectorConditions=[...selectorUsage.map(p=>createCondition(p.playerId)),createCondition(reserveId)];
+const choose=over=>chooseAdaptiveLineup({candidates:[selectorA,selectorB],conditions:selectorConditions,roleFamiliarity:{},matchIntensity:1,...over});
+check("adaptive selector excludes injured candidate",()=>{const r=choose({conditions:selectorConditions.map(p=>p.playerId===reserveId?{...p,injury:{weeksOut:2,reason:"test"}}:p)});assert.equal(r.key,adaptiveLineupKey(selectorA.usage));assert.equal(r.eligibleCandidates,1);});
+check("adaptive selector rechecks changed load",()=>{const r=choose({conditions:selectorConditions.map(p=>p.playerId===selectorUsage[0].playerId?{...p,load:100,returnWeeks:2}:p)});assert.equal(r.key,adaptiveLineupKey(selectorB.usage));});
+check("adaptive selector continuity changes close ranking",()=>{const r=choose({roleFamiliarity:{[reserveId+"::"+selectorUsage[0].roleId]:100}});assert.equal(r.key,adaptiveLineupKey(selectorB.usage));assert.ok(r.familiarity>0);});
+check("adaptive selector does not sacrifice large balance gap",()=>{const r=choose({candidates:[selectorA,{...selectorB,teamScore:60}],roleFamiliarity:{[reserveId+"::"+selectorUsage[0].roleId]:100}});assert.equal(r.key,adaptiveLineupKey(selectorA.usage));});
+check("adaptive selector cannot choose duplicate or unknown players",()=>{const duplicate={...selectorA,usage:selectorUsage.map((p,i)=>i===0?{...p,playerId:selectorUsage[1].playerId}:p)};assert.equal(choose({candidates:[duplicate]}),null);assert.equal(choose({conditions:[]}),null);});
+check("adaptive rejects excessive search and mismatched assumptions",()=>{assert.equal(choose({candidates:Array(adaptiveCandidateLimit+1).fill(selectorA)}),null);assert.equal(adaptive({developmentContext:{...devArgs,trainingIntensity:1.1}}).status,"unavailable");});
+check("adaptive two-round horizon",()=>assert.equal(adaptive({horizon:2}).revised.plannedMinutes,1980));
+check("adaptive deterministic and no career writes",()=>{assert.deepEqual(adaptive({}),revised);assert.equal(JSON.stringify(strategicArgs),strategicBefore);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
+console.log("FM AI 10.5–11.2 advisor checks: "+checks+"/"+checks);
