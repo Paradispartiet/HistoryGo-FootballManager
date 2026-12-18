@@ -1,4 +1,13 @@
-import { interpretManagerQuestion } from "../football-manager-question.js";
+import { createManagerConversation } from "../football-manager-conversation.js";
+import { getLineupAdvisorOptions, compareLineupSwap, buildLineupPortfolio } from "../football-manager-lineup-advisor.js";
+import { createManagerConsultation, assessManagerConsultation } from "../football-manager-consultation.js";
+import { requestLocalAhaConsultation, validLocalAhaToken } from "../football-manager-aha-client.js";
+import { readPortablePromiseModel, diagnosePortablePromises } from "../football-manager-portable-model.js";
+
+import { loadBundledPromiseModel } from "../football-manager-bundled-model.js";
+
+let portableAhaModel=loadBundledPromiseModel();
+let portableModelOrigin=portableAhaModel?"bundled":null;
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];
@@ -177,7 +186,9 @@ export function queryManagerEvidence(snapshot,{topic="all",playerId=""}={}) {
   return {status:advice.length?"advice":coverage?"no_advice":"insufficient_evidence",advice,missing,coverage,scopeCount:scoped.length};
 }
 
-export function renderManagerEvidenceBrief(snapshot) {
+export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId=null,lineupContext=null}={}) {
+  const session=conversation||createManagerConversation();
+  session.sync(snapshot,careerId);
   const brief=createManagerEvidenceBrief(snapshot);
   if(!brief)return null;
   const details=document.createElement("details");
@@ -230,32 +241,36 @@ export function renderManagerEvidenceBrief(snapshot) {
   questionLabel.append(question);
   const submit=document.createElement("button");submit.type="submit";submit.textContent="Spør";
   const answerHost=document.createElement("div");answerHost.dataset.managerQuestionResults="true";answerHost.setAttribute("aria-live","polite");
-  let previousPlayerId="";
-  form.append(questionLabel,submit);
+  const resetConversation=document.createElement("button");resetConversation.type="button";resetConversation.textContent="Ny managersamtale";
+  const conversationNote=document.createElement("small");conversationNote.textContent="Samtalen huskes i denne sideøkten og den aktive karrieren. Nye svar bruker alltid gjeldende spilldata. Ingen lagring eller ekstern overføring.";
+  function renderConversation(){
+    answerHost.replaceChildren();const state=session.view();resetConversation.disabled=!state.turns.length;
+    const add=(tag,text,parent=answerHost)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;};
+    if(!state.turns.length){add("p","Spør om en spiller, motivasjon, løfter, skader eller lagets taktikk. Følg opp med «Hva med 30 minutter?»");return;}
+    for(const turn of state.turns){
+      const article=document.createElement("article");article.dataset.managerConversationTurn=String(turn.id);
+      if(turn.stale)article.dataset.stale="true";
+      add("strong",turn.question,article);
+      add("small",(turn.subject?turn.subject+" · ":"")+"Sesong "+turn.asOf.season+" · uke "+turn.asOf.week+" · dag "+turn.asOf.day+(turn.stale?" · Tidligere grunnlag – ikke et aktuelt råd":""),article);
+      if(turn.message)add("p",turn.message,article);
+      for(const section of turn.sections){
+        const block=document.createElement("section");add("strong",section.title,block);
+        for(const row of section.lines)add("p",row.text+(row.source?" · Grunnlag: "+row.source:""),block);
+        article.append(block);
+      }
+      answerHost.append(article);
+    }
+  }
+  form.append(questionLabel,submit,resetConversation);
+  resetConversation.addEventListener("click",()=>{if(!details.isConnected)return;session.clear();renderConversation();});
   form.addEventListener("submit",event=>{
-    event.preventDefault();
-    const parsed=interpretManagerQuestion(snapshot,question.value,{selectedPlayerId:player.value,previousPlayerId});
-    answerHost.replaceChildren();
-    const add=(tag,text,parent=answerHost)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
-    if(parsed.status!=="ok"){
-      add("p",parsed.message);
-      if(parsed.candidates)for(const candidate of parsed.candidates)add("p",candidate.name);
-      return;
-    }
-    previousPlayerId=parsed.playerId;
-    if(parsed.message)add("p",parsed.message);
-    for(const q of parsed.queries){
-      const section=document.createElement("section");
-      const name=q.playerId?asArray(snapshot.evidence).find(p=>p.playerId===q.playerId)?.name:"Hele laget";
-      add("strong",questionTopics[q.topic]+" · "+name,section);
-      const answer=queryManagerEvidence(snapshot,q);
-      if(answer.missing)add("p",answer.missing+" spillere mangler gyldig fysisk tilstand.",section);
-      if(!answer.advice.length)add("p",answer.status==="insufficient_evidence"?"For lite dokumentert grunnlag.":"Ingen konkrete råd fra tilgjengelig grunnlag.",section);
-      for(const row of answer.advice)add("p",row.title+" — "+row.reason+" · Grunnlag: "+row.source,section);
-      answerHost.append(section);
-    }
+    event.preventDefault();if(!details.isConnected)return;
+    const t=session.ask(question.value,{selectedPlayerId:player.value,model:portableAhaModel});
+    question.value="";renderConversation();
+    if(!session.view().active)answerHost.textContent=t.message;
   });
-  details.append(form,answerHost);
+  renderConversation();
+  details.append(form,conversationNote,answerHost);
   const comparison=document.createElement("details");comparison.dataset.managerMinuteComparison="true";
   const compareTitle=document.createElement("summary");compareTitle.textContent="Sammenlign spilletid";
   const compareLabel=document.createElement("label"), comparePlayer=document.createElement("select");
@@ -318,6 +333,210 @@ export function renderManagerEvidenceBrief(snapshot) {
   }
   reviewPlayer.addEventListener("change",renderReview);
   reviewPanel.append(reviewTitle,reviewLabel,reviewResults);renderReview();details.append(reviewPanel);
+  const consult=document.createElement("details");consult.dataset.managerConsultation="true";
+  const consultTitle=document.createElement("summary");consultTitle.textContent="Helhetlig beslutningsvurdering";
+  const consultLabel=document.createElement("label"), consultPlayer=document.createElement("select");
+  consultLabel.textContent="Spiller: ";consultPlayer.setAttribute("aria-label","Spiller for helhetlig vurdering");
+  const cp=document.createElement("option");cp.value="";cp.textContent="Velg spiller";consultPlayer.append(cp);
+  for(const row of asArray(snapshot.evidence)){const o=document.createElement("option");o.value=row.playerId;o.textContent=row.name;consultPlayer.append(o);}
+  consultLabel.append(consultPlayer);
+  const minuteLabel=document.createElement("label"), minute=document.createElement("select");
+  minuteLabel.textContent="Vurder kampdose: ";minute.setAttribute("aria-label","Kampdose for helhetlig vurdering");minuteLabel.append(minute);
+  const consultResults=document.createElement("div");consultResults.dataset.managerConsultationResults="true";consultResults.setAttribute("aria-live","polite");
+  const exportButton=document.createElement("button");exportButton.type="button";exportButton.textContent="Eksporter analysegrunnlag til lokal AHA";exportButton.disabled=true;
+  const connection=document.createElement("details");connection.dataset.managerAhaConnection="true";
+  const connectionTitle=document.createElement("summary");connectionTitle.textContent="Lokal AHA-forbindelse (prøve)";
+  const consentNote=document.createElement("p");consentNote.textContent="Start AHA-tjenesten på samme enhet, med denne sidens opprinnelse godkjent. Bare når du trykker Analyser lokalt, sendes valgt spillers begrensede simulerte fakta til 127.0.0.1. Ingen navn, ID-er eller hele lagringsfilen sendes. Bruk bare en nettleser og side du stoler på.";
+  const keyLabel=document.createElement("label"),key=document.createElement("input");
+  keyLabel.textContent="Midlertidig AHA-nøkkel: ";key.type="password";key.maxLength=64;key.autocomplete="off";key.setAttribute("aria-label","Midlertidig AHA-nøkkel");keyLabel.append(key);
+  const send=document.createElement("button");send.type="button";send.textContent="Analyser lokalt";send.disabled=true;
+  const remote=document.createElement("div");remote.dataset.managerAhaResults="true";remote.setAttribute("aria-live","polite");
+  let packet=null,activeRequest=null;
+  let portableLoadVersion=0;
+  const portablePanel=document.createElement("details");portablePanel.dataset.managerAhaPortable="true";
+  const portableTitle=document.createElement("summary");portableTitle.textContent="AHA på enheten";
+  const portableNote=document.createElement("p");portableNote.textContent="Den verifiserte AHA-spesialisten følger med spillet. Ingen modellfil, server eller tilgangsnøkkel er nødvendig. Vurderingene kjøres på enheten. Modellen er eksperimentell; motorstatus er alltid fasit. Du kan slå modellen av eller prøve en egen kompatibel forskningsfil.";
+  const modelLabel=document.createElement("label"),modelFile=document.createElement("input");modelLabel.textContent="Lokal AHA-modell: ";modelFile.type="file";modelFile.accept=".json,application/json";modelFile.setAttribute("aria-label","Lokal AHA-modellfil");modelLabel.append(modelFile);
+  const clearModel=document.createElement("button");clearModel.type="button";clearModel.textContent="Slå av lokal modell";
+  const restoreModel=document.createElement("button");restoreModel.type="button";restoreModel.textContent="Bruk innebygd AHA-modell";
+  const modelResult=document.createElement("div");modelResult.dataset.managerAhaPortableResults="true";modelResult.setAttribute("aria-live","polite");
+  function renderPortable(){
+    modelResult.replaceChildren();clearModel.disabled=!portableAhaModel;restoreModel.disabled=portableModelOrigin==="bundled"&&!!portableAhaModel;
+    const add=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;modelResult.append(n);};
+    if(!portableAhaModel){add("p","Ingen lokal modell lastet.");return;}
+    add("strong",(portableModelOrigin==="bundled"?"Innebygd AHA-forskningsmodell":"Importert forskningsmodell")+" · "+portableAhaModel.parameters+" parametere");
+    if(!packet){add("p","Velg en spiller for å vurdere registrerte løfter.");return;}
+    const rows=diagnosePortablePromises(portableAhaModel,packet),labels={fulfilled:"Oppfylt",broken:"Brutt",active:"Åpent",expired:"Utløpt"};
+    if(!rows.length)add("p","Ingen dokumenterte løfter i dette grunnlaget.");
+    for(const row of rows)add("p","Løfte "+row.record+": "+labels[row.engineStatus]+" · "+(row.modelStatus==="agreement"?"Samsvar":row.modelStatus==="disagreement"?"Avvik – motorstatus beholdes":"Utenfor modellens grunnlag")+(row.prediction?" · modell: "+labels[row.prediction]:""));
+    add("small","Lokal diagnose, ikke automatisk managerhandling eller generell språkmodell.");
+  }
+  modelFile.addEventListener("change",async()=>{
+    const file=modelFile.files?.[0],version=++portableLoadVersion;modelFile.value="";
+    if(!file)return;
+    try{
+      if(file.size>24000)throw Error("size");
+      const model=readPortablePromiseModel(await file.text());
+      if(version!==portableLoadVersion||!portablePanel.isConnected)return;
+      portableAhaModel=model;portableModelOrigin="imported";renderPortable();
+    }catch{if(version===portableLoadVersion&&portablePanel.isConnected){renderPortable();const n=document.createElement("p");n.textContent="Modellfilen kunne ikke valideres. Tidligere lokal modell er uendret.";modelResult.append(n);}}
+  });
+  clearModel.addEventListener("click",()=>{portableLoadVersion++;portableAhaModel=null;portableModelOrigin=null;renderPortable();});
+  restoreModel.addEventListener("click",()=>{portableLoadVersion++;portableAhaModel=loadBundledPromiseModel();portableModelOrigin=portableAhaModel?"bundled":null;renderPortable();});
+  portablePanel.append(portableTitle,portableNote,clearModel,restoreModel,modelLabel,modelResult);
+  const updateSend=()=>{send.disabled=!packet||!validLocalAhaToken(key.value)||!!activeRequest;};
+  function resetRemote(){
+    if(activeRequest)activeRequest.abort();
+    activeRequest=null;remote.replaceChildren();updateSend();
+  }
+  key.addEventListener("input",resetRemote);
+  send.addEventListener("click",async()=>{
+    if(!packet||!validLocalAhaToken(key.value)||activeRequest)return;
+    const current=packet,request=new AbortController();
+    activeRequest=request;updateSend();remote.textContent="Kontakter lokal AHA…";
+    const timer=setTimeout(()=>request.abort(),8000);
+    try{
+      const result=await requestLocalAhaConsultation(current,key.value,{signal:request.signal});
+      if(activeRequest!==request||packet!==current||!connection.isConnected)return;
+      remote.replaceChildren();
+      const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;remote.append(node);};
+      add("strong","AHA bekreftet samme beslutningsgrunnlag");
+      add("p",result.modelLoaded?"Eksperimentell nevralt trent spesialist er tilgjengelig.":"Tilkoblet uten nevralt trenet modell.");
+      const labels={fulfilled:"Oppfylt",broken:"Brutt",active:"Åpent",expired:"Utløpt"};
+      for(const row of result.records){
+        const model=row.modelStatus==="agreement"?"Samsvar":row.modelStatus==="disagreement"?"Avvik – spillmotorens status beholdes":row.modelStatus==="outside_model_scope"?"Utenfor modellens grunnlag":"Modell ikke lastet";
+        add("p","Løfte "+row.record+": "+labels[row.engineStatus]+" · "+model+(row.prediction?" · modell: "+labels[row.prediction]:""));
+      }
+      add("small","Ingen beslutninger er utført. Modellen er ikke en generell språkmodell.");
+    }catch{
+      if(activeRequest===request&&packet===current&&connection.isConnected)remote.textContent="Kunne ikke bekrefte lokal AHA. Kontroller at tjenesten kjører, at nøkkelen er riktig og at nettleseren tillater lokal tilkobling. Lokale FM-råd er uendret.";
+    }finally{clearTimeout(timer);if(activeRequest===request){activeRequest=null;updateSend();}}
+  });
+  connection.append(connectionTitle,consentNote,keyLabel,send,remote);
+  function renderConsultation(){
+    consultResults.replaceChildren();packet=null;exportButton.disabled=true;resetRemote();
+    const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;consultResults.append(node);};
+    if(!consultPlayer.value){add("p","Velg en spiller for å vurdere fysisk tilstand, motivasjon, løfter og laggrunnlag sammen.");renderPortable();return;}
+    packet=createManagerConsultation(snapshot,consultPlayer.value,minute.value===""?null:Number(minute.value));
+    const result=assessManagerConsultation(packet);
+    if(!result){add("p","For lite dokumentert grunnlag.");renderPortable();return;}
+    const status={blocked:"Skadebegrensning",over_guidance:"Over anbefalt kampdose",insufficient_evidence:"Uavklart grunnlag",review:"Til manuell vurdering"};
+    add("strong",status[result.status]);
+    for(const f of result.findings)add("p",f.text+" · Grunnlag: "+f.source);
+    if(result.unknown.length)add("p","Mangler: "+result.unknown.join(", "));
+    add("small",result.limitation);exportButton.disabled=false;updateSend();renderPortable();
+  }
+  function chooseMinutes(){
+    minute.replaceChildren();
+    const none=document.createElement("option");none.value="";none.textContent="Ingen valgt kampdose";minute.append(none);
+    const row=asArray(snapshot.evidence).find(r=>r.playerId===consultPlayer.value);
+    const minutes=[...new Set([0,30,60,90,...asArray(row?.minuteComparison?.alternatives).map(a=>a.minutes)])].filter(n=>Number.isInteger(n)&&n>=0&&n<=90).sort((a,b)=>a-b);
+    for(const n of minutes){const o=document.createElement("option");o.value=String(n);o.textContent=n+" minutter";minute.append(o);}
+    minute.disabled=!consultPlayer.value;renderConsultation();
+  }
+  consultPlayer.addEventListener("change",chooseMinutes);minute.addEventListener("change",renderConsultation);
+  exportButton.addEventListener("click",()=>{
+    if(!packet)return;
+    const blob=new Blob([JSON.stringify(packet,null,2)+"\n"],{type:"application/json"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fm-aha-consultation.json";
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  const exportNote=document.createElement("small");exportNote.textContent="Eksporten er en lokal fil med begrensede simulerte fakta, uten spillernavn eller ID-er. Ingen automatisk opplasting eller ekstern analyse.";
+  consult.append(consultTitle,consultLabel,minuteLabel,consultResults,exportButton,exportNote,connection,portablePanel);chooseMinutes();details.append(consult);
+  const strategy=document.createElement("details");strategy.dataset.managerLineupAdvisor="true";
+  const strategyTitle=document.createElement("summary");strategyTitle.textContent="Sammenlign alternative laguttak";
+  const strategyNote=document.createElement("p");strategyNote.textContent="Prøv ett hypotetisk spillerbytte i startelleveren, med samme rolle, formasjon og kampplan. Ingen endringer gjennomføres.";
+  const slotLabel=document.createElement("label"),slotSelect=document.createElement("select");
+  slotLabel.textContent="Plass i startelleveren: ";slotSelect.setAttribute("aria-label","Plass for laguttakssammenligning");slotLabel.append(slotSelect);
+  const candidateLabel=document.createElement("label"),candidateSelect=document.createElement("select");
+  candidateLabel.textContent="Alternativ spiller: ";candidateSelect.setAttribute("aria-label","Alternativ spiller i laguttak");candidateLabel.append(candidateSelect);
+  const compareButton=document.createElement("button");compareButton.type="button";compareButton.textContent="Beregn alternativt laguttak";
+  const strategyResult=document.createElement("div");strategyResult.dataset.managerLineupResults="true";strategyResult.setAttribute("aria-live","polite");
+  const available=getLineupAdvisorOptions(snapshot,lineupContext?.teamFit);
+  const addOption=(select,value,label)=>{const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o);};
+  addOption(slotSelect,"","Velg plass");addOption(candidateSelect,"","Velg spiller");
+  for(const s of available?.slots||[])addOption(slotSelect,s.slotId,s.position+" · "+s.name);
+  for(const c of available?.candidates||[])addOption(candidateSelect,c.playerId,c.name);
+  const clearStrategy=()=>{
+    strategyResult.textContent=!available?"En gyldig startellever kreves.":!available.candidates.length?"Ingen andre spillere i aktiv tropp.":"Velg en plass og en alternativ spiller.";
+    slotSelect.disabled=!available||!available.candidates.length;candidateSelect.disabled=slotSelect.disabled;
+    compareButton.disabled=!available||!slotSelect.value||!candidateSelect.value;
+  };
+  slotSelect.addEventListener("change",clearStrategy);candidateSelect.addEventListener("change",clearStrategy);
+  compareButton.addEventListener("click",()=>{
+    if(!strategy.isConnected||compareButton.disabled)return;
+    const r=compareLineupSwap({snapshot,teamFit:lineupContext?.teamFit,slotId:slotSelect.value,candidateId:candidateSelect.value,evaluate:lineupContext?.evaluate});
+    strategyResult.replaceChildren();
+    const add=(tag,t)=>{const n=document.createElement(tag);n.textContent=t;strategyResult.append(n);};
+    if(r.status!=="comparison"){add("p",r.reason);return;}
+    const metricNames={teamScore:"Lagfit",balanceScore:"Balanse",widthScore:"Bredde",depthScore:"Dybde",buildUpScore:"Oppbygging",pressScore:"Press",restDefenseScore:"Sikringsspill"};
+    add("strong",r.changed[0].name+" → "+r.changed[1].name);
+    add("p","Individuell rollefit: "+r.fit.before+" → "+r.fit.after+"/100");
+    for(const m of r.metrics)add("p",metricNames[m.key]+": "+m.before+" → "+m.after+" ("+(m.delta>0?"+":"")+m.delta+")");
+    const load=x=>x.meanProjectedLoad===null?"Ufullstendig ("+x.projectionCoverage+"/11)":x.meanProjectedLoad+"/100";
+    add("strong","Belastning ved hypotetiske 90 minutter per starter");
+    add("p","Registrert skadet: "+r.before.blocked+" → "+r.after.blocked+" · Over anbefalt kampdose: "+r.before.overGuidance+" → "+r.after.overGuidance+" · Uavklart: "+r.before.unknown+" → "+r.after.unknown);
+    add("p","Gjennomsnittlig beregnet belastning for startelleveren: "+load(r.before)+" → "+load(r.after)+". Gjennomsnittet gjelder ulike spillergrupper.");
+    for(const c of r.changed){
+      add("strong",c.name+" · "+c.before.minutes+" → "+c.after.minutes+" minutter");
+      add("p","Anbefalt maksimal kampdose: "+(c.after.recommendedMinutes??"ukjent")+" · Motivasjonssignal: "+({concerned:"misnøye",steady:"stabil",content:"tilfreds"}[c.after.motivationBand]||"ukjent"));
+      if(c.after.openPromises===null)add("p","Løftehistorikk: uavklart.");
+      else for(const p of c.after.openPromises)add("p","Åpent løfte: "+p.remainingMinutes+" minutter gjenstår i "+p.remainingOpportunities+" tilgjengelige kampmuligheter. Valgt kampdose er hypotetisk; løftet er uendret.");
+    }
+    add("small",r.limitation);
+  });
+  const portfolioButton=document.createElement("button");portfolioButton.type="button";portfolioButton.textContent="Sammenlign strategiske startellevere";
+  portfolioButton.disabled=!available||typeof lineupContext?.evaluate!=="function";
+  const portfolioResult=document.createElement("div");portfolioResult.dataset.managerLineupPortfolio="true";portfolioResult.setAttribute("aria-live","polite");
+  portfolioButton.addEventListener("click",()=>{
+    if(!strategy.isConnected||portfolioButton.disabled)return;
+    const r=buildLineupPortfolio({snapshot,teamFit:lineupContext?.teamFit,evaluate:lineupContext?.evaluate,opponentContext:lineupContext?.opponentContext});
+    portfolioResult.replaceChildren();
+    const add=(host,tag,t)=>{const n=document.createElement(tag);n.textContent=t;host.append(n);return n;};
+    if(r.status!=="portfolio"){add(portfolioResult,"p",r.reason);return;}
+    const names={sport:"Sportslig styrke",rotation:"Lavere startbelastning",followup:"Spilleroppfølging",balance:"Helhetlig balanse",opponent:"Motstandertilpasset lag"};
+    const metrics={teamScore:"Lagfit",balanceScore:"Balanse",widthScore:"Bredde",depthScore:"Dybde",buildUpScore:"Oppbygging",pressScore:"Press",restDefenseScore:"Sikringsspill"};
+    const load=x=>x.meanProjectedLoad===null?"ukjent ("+x.projectionCoverage+"/11 målt)":x.meanProjectedLoad+"/100";
+    add(portfolioResult,"p",r.search.validAlternatives+" alternative startellevere kontrollert · "+r.search.twoChangeAlternatives+" med to bytter · "+r.search.withinGuidanceAlternatives+" innen fysisk veiledning. Avgrenset søk ("+r.search.evaluations+"/"+r.search.budget+" motorberegninger).");
+    add(portfolioResult,"p","Nåværende lag: Lagfit "+r.current.teamScore+"/100 · Beregnet startbelastning "+load(r.current)+" · Skadde "+r.current.blocked+" · Uavklart "+r.current.unknown+" · Over anbefalt kampdose "+r.current.overGuidance+".");
+    if(!r.profiles.length)add(portfolioResult,"p","Ingen dokumentert startellever innen fysisk veiledning funnet i dette avgrensede søket. Vurder kampdose og formasjon manuelt.");
+    if(r.opponent){
+      const o=r.opponent,panel=add(portfolioResult,"details","");panel.dataset.managerOpponentPortfolio="true";
+      add(panel,"summary","Neste motstander: "+o.opponentName+" · "+(o.homeAway==="home"?"Hjemme":"Borte"));
+      add(panel,"p","Kampplan: "+o.planName+". "+(o.style||"Spillestil ikke beskrevet."));
+      add(panel,"p","Stilmodell fra spillets klubbprofil"+(o.era?" ("+o.era+")":"")+", ikke observert startellever eller bekreftet dagsform.");
+      if(o.inPossessionShape)add(panel,"p","Med ball: "+o.inPossessionShape);
+      if(o.outOfPossessionShape)add(panel,"p","Uten ball: "+o.outOfPossessionShape);
+      if(o.strengths.length)add(panel,"p","Styrker: "+o.strengths.join("; "));
+      if(o.weaknesses.length)add(panel,"p","Svakheter: "+o.weaknesses.join("; "));
+      if(o.formationMatchup)add(panel,"p","Formasjonskunnskap: "+o.formationMatchup.summary);
+      add(panel,"p",o.assessedAlternatives+" alternative XI med kampplanvurdering. "+(r.current.opponentAssessment?"Nåværende kampplanfordel: "+r.current.opponentAssessment.edge+" ("+r.current.opponentAssessment.verdict+").":"Nåværende kampplanfordel er uavklart."));
+      if(!r.profiles.some(p=>p.profile==="opponent"))add(panel,"p","Ingen verifisert motstandertilpasset startellever innen fysisk veiledning.");
+    }else add(portfolioResult,"p","Motstandertilpasning utilgjengelig: aktiv terminfestet klubbprofil eller kampplan mangler eller kunne ikke valideres.");
+    const grouped=new Map();
+    for(const p of r.profiles){const g=grouped.get(p.alternative.key)||{labels:[],alternative:p.alternative};g.labels.push(names[p.profile]);grouped.set(p.alternative.key,g);}
+    for(const g of grouped.values()){
+      const x=g.alternative,entry=add(portfolioResult,"details","");entry.dataset.managerPortfolioOption="true";
+      add(entry,"summary",g.labels.join(" · ")+" — "+(x.changes.length?x.changes.length+" endringer":"Behold nåværende XI"));
+      add(entry,"p","Lagfit "+x.teamScore+"/100 · Svakeste taktiske verdi "+x.weakest+"/100 · Startbelastning "+load(x)+".");
+      if(x.opponentAssessment&&r.current.opponentAssessment){
+        const a=x.opponentAssessment,b=r.current.opponentAssessment;
+        add(entry,"p","Kampplanfordel mot neste motstander: "+b.edge+" → "+a.edge+" · "+a.verdict+". Motorpoeng, ikke mål eller vinnersjanse.");
+        for(const p of a.opportunities)add(entry,"p",p.label+": "+(p.metricValue??"ukjent")+" / terskel "+p.threshold+" · "+({ready:"dekning",gap:"mangler dekning",unknown:"uavklart"}[p.readiness]||p.readiness));
+        for(const c of a.combinations)add(entry,"p",c.label+": "+({ready:"samspill med dekning",partial:"delvis dekning",countered:"motgrep",unknown:"ukjent",unknown_counter:"ukjent motgrep"}[c.status]||c.status)+" · "+c.readyCount+" ledd klare.");
+        for(const n of a.notes)add(entry,"p",n);
+      }
+      for(const c of x.changes)add(entry,"p",c.position+": "+c.from+" → "+c.to);
+      for(const [key,label] of Object.entries(metrics))add(entry,"p",label+": "+r.current.metrics[key]+" → "+x.metrics[key]);
+      add(entry,"p","Dokumentert rolleoppfølging: "+x.developmentPlayers+" spillere · Mulig dekning av åpne spilletidsløfter: "+x.promisePlayers+" spillere · Historikkgrunnlag "+x.historyCoverage+"/11.");
+      add(entry,"p","Motivasjonssignal: "+x.concernedPlayers+" med dokumentert misnøye av "+x.motivationCoverage+" observerte startere.");
+      const list=add(entry,"ol","");for(const s of x.lineup)add(list,"li",s.position+" · "+s.name+" · Rollefit "+s.fit+"/100");
+    }
+    if(!r.profiles.some(p=>p.profile==="followup"))add(portfolioResult,"p","Eget oppfølgingsalternativ mangler: ingen relevante, fullstendig dokumenterte oppfølgingsbehov blant de rangerbare lagene.");
+    add(portfolioResult,"small",r.balanceUsesHistory?"Balanse: 40 % lagfit, 25 % svakeste taktiske verdi, 25 % lav startbelastning, 10 % oppfølgingsindikator.":"Balanse: 45 % lagfit, 25 % svakeste taktiske verdi, 30 % lav startbelastning. Oppfølging utelatt ved ufullstendig historikk.");
+    add(portfolioResult,"small",r.limitation);
+  });
+  strategy.append(strategyTitle,strategyNote,slotLabel,candidateLabel,compareButton,strategyResult,portfolioButton,portfolioResult);clearStrategy();details.append(strategy);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);

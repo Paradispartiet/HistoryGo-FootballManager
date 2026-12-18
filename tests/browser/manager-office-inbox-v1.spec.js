@@ -503,3 +503,157 @@ test("Oppfølgingsmail viser bare dokumentert tidligere korrespondanse",async({p
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
+
+ test("AHA FM helhetlig vurdering og lokal eksport endrer ikke karrieren",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const consult=brief.locator("[data-manager-consultation]");await consult.locator(":scope > summary").click();
+  const select=consult.getByLabel("Spiller for helhetlig vurdering");
+  const exportButton=consult.getByRole("button",{name:"Eksporter analysegrunnlag til lokal AHA"});
+  await expect(exportButton).toBeDisabled();
+  if(await select.locator("option").count()>1){
+    const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+    await select.selectOption({index:1});
+    await consult.getByLabel("Kampdose for helhetlig vurdering").selectOption("30");
+    await expect(consult.locator("[data-manager-consultation-results]")).not.toBeEmpty();
+    await expect(exportButton).toBeEnabled();
+    const downloadPromise=page.waitForEvent("download");await exportButton.click();
+    const download=await downloadPromise;expect(download.suggestedFilename()).toBe("fm-aha-consultation.json");
+    expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  }
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
+
+ test("AHA FM lokal tilkobling krever uttrykkelig handling og nøkkel",async({page})=>{
+  let attempts=0;await page.route("http://127.0.0.1:8766/**",async route=>{attempts++;await route.abort();});
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const consult=brief.locator("[data-manager-consultation]");await consult.locator(":scope > summary").click();
+  const connection=consult.locator("[data-manager-aha-connection]");await connection.locator("summary").click();
+  const send=connection.getByRole("button",{name:"Analyser lokalt"});
+  await expect(send).toBeDisabled();
+  const select=consult.getByLabel("Spiller for helhetlig vurdering");
+  if(await select.locator("option").count()>1){
+    await select.selectOption({index:1});
+    await expect(send).toBeDisabled();
+    const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+    await connection.getByLabel("Midlertidig AHA-nøkkel").fill("a".repeat(64));
+    await expect(send).toBeEnabled();expect(attempts).toBe(0);
+    await send.click();
+    await expect(connection.locator("[data-manager-aha-results]")).toContainText("Kunne ikke bekrefte lokal AHA",{timeout:12000});
+    expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  }
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
+
+ test("AHA FM lokal modell kan lastes og fjernes uten nettverk eller karriereendringer",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const consult=brief.locator("[data-manager-consultation]");await consult.locator(":scope > summary").click();
+  const portable=consult.locator("[data-manager-aha-portable]");await portable.locator("summary").click();
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("Innebygd AHA-forskningsmodell");
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  const weights=Buffer.alloc(2324*4);
+  const fixture={format:"aha-fm-promise-portable.v1",mode:"synthetic-only",sourceCommit:"9ccec38ee72acfe50ff98f91ee3bb9138a6ebb37",arm:"relations",seed:42,steps:240,labels:["fulfilled","broken","active","expired"],architecture:[12,48,32,4],encoding:"float32-le-base64",parameters:2324,weights:weights.toString("base64")};
+  await portable.getByLabel("Lokal AHA-modellfil").setInputFiles({name:"fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))});
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("2324 parametere");
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("Importert forskningsmodell");
+  await portable.getByRole("button",{name:"Slå av lokal modell"}).click();
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("Ingen lokal modell");
+  await portable.getByRole("button",{name:"Bruk innebygd AHA-modell"}).click();
+  await expect(portable.locator("[data-manager-aha-portable-results]")).toContainText("Innebygd AHA-forskningsmodell");
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
+
+ test("AHA FM samtalen husker spørsmål og kan nullstilles uten lagringsendringer",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const question=brief.getByLabel("Skriv spørsmål til AHA FM"),submit=brief.getByRole("button",{name:"Spør",exact:true});
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  await question.fill("Hvem bør hvile?");await submit.click();
+  await question.fill("Hva bør jeg undersøke taktisk?");await submit.click();
+  const turns=brief.locator("[data-manager-conversation-turn]");
+  await expect(turns).toHaveCount(2);await expect(turns.first()).toContainText("Hvem bør hvile?");
+  await expect(turns.last()).toContainText("Hva bør jeg undersøke taktisk?");
+  await brief.getByRole("button",{name:"Ny managersamtale"}).click();
+  await expect(turns).toHaveCount(0);
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
+
+ test("AHA FM alternative laguttak er lesebasert og avgrenset til aktiv tropp",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const advisor=brief.locator("[data-manager-lineup-advisor]");await advisor.locator("summary").click();
+  const slots=advisor.getByLabel("Plass for laguttakssammenligning"),candidates=advisor.getByLabel("Alternativ spiller i laguttak");
+  const button=advisor.getByRole("button",{name:"Beregn alternativt laguttak"});
+  await expect(button).toBeDisabled();
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  if(await slots.locator("option").count()>1&&await candidates.locator("option").count()>1){
+    await slots.selectOption({index:1});await candidates.selectOption({index:1});await expect(button).toBeEnabled();await button.click();
+    await expect(advisor.locator("[data-manager-lineup-results]")).toContainText(/Lagfit|laggrunnlaget har endret seg/);
+  }else await expect(advisor.locator("[data-manager-lineup-results]")).toContainText(/gyldig startellever|Ingen andre spillere/);
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
+
+test("AHA FM strategic XI portfolio remains read only",async({page})=>{
+  await openOffice(page);
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const advisor=brief.locator("[data-manager-lineup-advisor]");await advisor.locator(":scope > summary").click();
+  const button=advisor.getByRole("button",{name:"Sammenlign strategiske startellevere"});
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  if(await button.isEnabled()){
+    await button.click();
+    const result=advisor.locator("[data-manager-lineup-portfolio]");
+    await expect(result).toContainText(/alternative startellevere kontrollert|Laggrunnlaget har endret seg|Lagmotoren kunne ikke bekrefte/);
+    for(const option of await result.locator("[data-manager-portfolio-option]").all()){
+      await option.locator("summary").click();await expect(option.locator("li")).toHaveCount(11);
+    }
+  }else await expect(button).toBeDisabled();
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});
+
+test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karrieren",async({page})=>{
+  await openOffice(page);
+  const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  // Use the actual browser modules and canonical catalogues with a complete, isolated XI.
+  await page.evaluate(async()=>{
+    const {renderManagerEvidenceBrief}=await import("/src/ui/manager-office-presentation.js");
+    const {calculateTeamFit}=await import("/src/football-team-fit-engine.js");
+    const {buildManagerEvidence}=await import("/src/football-manager-evidence.js");
+    const {createCondition}=await import("/src/football-player-condition.js");
+    const load=async file=>(await fetch("/data/"+file)).json();
+    const formation=(await load("football_formations.json")).formations.find(f=>f.id==="4-3-3");
+    const tactic=(await load("football_tactics.json")).tactics.find(t=>t.id==="wide_fast_433");
+    const roles=(await load("football_roles.json")).roles;
+    const profile=(await load("football_league_club_profiles.json")).profiles.find(p=>p.clubId==="viking");
+    const preferred={GK:"sweeperkeeper",LB:"support_fullback",RB:"support_fullback",CB:"ball_playing_centre_back",DM:"balancing_six",CM:"deep_playmaker",AM:"classic_ten",WB:"wingback",LW:"wide_dribbler",RW:"inverted_winger",ST:"channel_runner"};
+    const make=(id,position)=>({id,name:id,naturalPositions:[position],usablePositions:[],poorFits:[],preferredRoles:[],needs:[],likesTactics:[],dislikesTactics:[],archetypes:[],strengths:[],classHeight:85,warningWhenMisused:"",attributes:{values:{},provenance:{}}});
+    const players=formation.slots.map((s,i)=>make("test-"+i,s.position));players.push(make("test-reserve","CB"));
+    const lineup=Object.fromEntries(formation.slots.map((s,i)=>[s.slotId,{playerId:players[i].id,roleId:preferred[s.position]}]));
+    const evaluate=next=>calculateTeamFit({lineup:next,formation,tactic,players,roles}),teamFit=evaluate(lineup);
+    const snapshot=buildManagerEvidence({players:players.map(p=>({playerId:p.id,name:p.name})),conditions:players.map(p=>createCondition(p.id)),asOf:{season:1,week:2,day:1},inbox:{},matchInput:{teamFit,formation}});
+    const fixture={fixtureId:"office-r2-0",homeAway:"away",isCurrent:true,opponent:{...profile,id:"viking",name:"Viking",isClubProfile:true}};
+    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,opponentContext:{fixture,plan:tactic}}});
+    const host=document.querySelector("#managerEvidenceHost");host.replaceChildren(brief);host.hidden=false;
+  });
+  const brief=page.locator("#managerEvidenceHost > details");await brief.locator(":scope > summary").click();
+  const advisor=brief.locator("[data-manager-lineup-advisor]");await advisor.locator(":scope > summary").click();
+  const button=advisor.getByRole("button",{name:"Sammenlign strategiske startellevere"});
+  await expect(button).toBeEnabled();await button.click();
+  const result=advisor.locator("[data-manager-lineup-portfolio]");
+  const opponent=result.locator("[data-manager-opponent-portfolio]");
+  await expect(opponent.locator("summary")).toHaveText("Neste motstander: Viking · Borte");
+  await opponent.locator("summary").click();
+  await expect(opponent).toContainText("Kampplan: Bredt og hurtig");
+  await expect(opponent).toContainText("ikke observert startellever");
+  const option=result.locator("[data-manager-portfolio-option]").filter({hasText:"Motstandertilpasset lag"});
+  await expect(option).toHaveCount(1);await option.locator("summary").click();
+  await expect(option).toContainText("Motorpoeng, ikke mål eller vinnersjanse");
+  await expect(option.locator("li")).toHaveCount(11);
+  expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
+  await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
+});

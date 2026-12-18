@@ -1,0 +1,7 @@
+# FM–AHA local connection 10.1
+
+The manager consultation panel can explicitly send the same scalar evidence envelope to the fixed loopback address `http://127.0.0.1:8766/api/fm/consultation`. Start the separate AHA local service on the same device, configure the exact trusted FM page origin and paste the temporary 64-character hexadecimal token it prints. The button is disabled without a selected consultation and valid token. No request on opening, selection, or token input; no automatic retries; no cookies, redirects, referrer, save writes or persistent token storage. The chosen packet is still user career data despite excluding names and identifiers.
+
+The local FM analysis remains authoritative. The response must match its status and source/code inventory, including each documented promise status. Only constrained diagnostic fields are rendered. The server's free text is not used. The client cancels or discards stale requests on selection/token changes. Browser local-network restrictions may block this preview; the file export remains available. This same-device preview does not work with an AHA server running on a different computer, including a separate desktop when FM is used on an iPad. Do not expose the loopback service publicly. No general free-text inference or automatic gameplay.
+
+28 client assertions and a browser failure-path scenario. Run `npm run sim:manager-aha-client`.
