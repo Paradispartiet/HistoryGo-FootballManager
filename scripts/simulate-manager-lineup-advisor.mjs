@@ -1,3 +1,4 @@
+import {buildSeasonPlanningAdvice} from "../src/football-manager-season-planning.js";
 import {buildCoupledCampaignAdvice,buildAdaptiveCampaignAdvice} from "../src/football-manager-coupled-campaign.js";
 import {chooseAdaptiveLineup,adaptiveLineupKey,adaptiveCandidateLimit} from "../src/football-manager-adaptive-lineup.js";
 import {recordMatchRoleUsage} from "../src/football-role-familiarity-engine.js";
@@ -257,3 +258,27 @@ check("adaptive rejects excessive search and mismatched assumptions",()=>{assert
 check("adaptive two-round horizon",()=>assert.equal(adaptive({horizon:2}).revised.plannedMinutes,1980));
 check("adaptive deterministic and no career writes",()=>{assert.deepEqual(adaptive({}),revised);assert.equal(JSON.stringify(strategicArgs),strategicBefore);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
 console.log("FM AI 10.5–11.2 advisor checks: "+checks+"/"+checks);
+
+const longSchedule=Array.from({length:9},(_,i)=>({...schedule[i%3],fixtureId:"season-"+(i+1),round:i+1,isCurrent:i===0,competitionLabel:"Testliga"}));
+const seasonArgs={...strategicArgs,rotationContext:{...rotationArgs,fixtures:longSchedule},horizon:9};
+const planSeason=over=>buildSeasonPlanningAdvice({...seasonArgs,...over});
+const seasonPlan=planSeason({});
+check("season nine documented rounds and three periods",()=>{assert.equal(seasonPlan.status,"season");assert.equal(seasonPlan.horizon,9);assert.equal(seasonPlan.phases.length,3);assert.deepEqual(seasonPlan.phases.map(p=>[p.firstRound,p.lastRound]),[[1,3],[4,6],[7,9]]);assert.equal(seasonPlan.comparableRounds,9);});
+check("season exact actual fixtures",()=>{for(const arm of [seasonPlan.reference,seasonPlan.revised])assert.deepEqual(arm.weeks.map(w=>w.fixtureId),longSchedule.map(f=>f.fixtureId));});
+check("season fixed reference repeats verified seed",()=>{const a=seasonPlan.reference.weeks;for(let i=3;i<a.length;i++)assert.equal(a[i].selection.key,a[i%3].selection.key);});
+check("season state continues between phases",()=>{for(const arm of [seasonPlan.reference,seasonPlan.revised])for(let i=1;i<arm.weeks.length;i++){const prior=arm.weeks[i-1];for(const p of arm.weeks[i].players)assert.deepEqual(p.before,prior.players.find(x=>x.playerId===p.playerId).after);}});
+check("season 8910 minutes per completed nine-round arm",()=>{for(const arm of [seasonPlan.reference,seasonPlan.revised])assert.equal(arm.plannedMinutes,8910);for(const phase of seasonPlan.phases)assert.equal(phase.revised.plannedMinutes,2970);});
+check("season complete physical safeguards",()=>{for(const w of seasonPlan.revised.weeks){assert.equal(new Set(w.selection.lineup.map(p=>p.playerId)).size,11);for(const p of w.players.filter(p=>p.minutes>0)){assert.equal(p.before.injuryWeeks,0);assert.equal(p.before.returnWeeks,0);}}});
+check("season training capacity preserved",()=>{for(const arm of [seasonPlan.reference,seasonPlan.revised])for(const w of arm.weeks)assert.ok(w.usedSlots<=seasonPlan.capacity&&new Set(w.applied.map(a=>a.playerId)).size===w.applied.length);});
+check("season dynamic rehab to recovery",()=>{for(const arm of [seasonPlan.reference,seasonPlan.revised]){assert.ok(arm.weeks[0].applied.some(a=>a.playerId==="injured"&&a.trackId==="rehab"));assert.ok(arm.weeks.slice(1).every(w=>!w.applied.some(a=>a.playerId==="injured"&&a.trackId==="rehab")));}});
+check("season checkpoint exact minutes and training counts",()=>{for(const [i,p] of seasonPlan.phases.entries()){const ws=seasonPlan.revised.weeks.slice(i*3,i*3+3);assert.equal(p.revised.players.reduce((n,x)=>n+x.minutes,0),p.revised.plannedMinutes);assert.equal(p.revised.trainingSessions,ws.reduce((n,w)=>n+w.applied.length,0));assert.equal(p.revised.players.reduce((n,x)=>n+x.trainingSessions,0),p.revised.trainingSessions);}});
+check("season checkpoint exact end state",()=>{for(const [i,p] of seasonPlan.phases.entries()){const last=seasonPlan.revised.weeks[(i+1)*3-1];assert.equal(p.revised.endAvailable,last.players.filter(x=>x.after.injuryWeeks===0&&x.after.returnWeeks===0).length);for(const x of p.revised.players)assert.equal(x.load,last.players.find(y=>y.playerId===x.playerId).after.load);}});
+check("season role changes use previous checkpoint",()=>{const p=seasonPlan.phases[1],previous=seasonPlan.revised.weeks[2];for(const x of p.revised.players)for(const r of x.roles)assert.equal(r.change,r.value-previous.players.find(y=>y.playerId===x.playerId).roles.find(y=>y.roleId===r.roleId).value);});
+check("season common phase comparisons exact",()=>{for(const p of seasonPlan.phases){assert.equal(p.comparableRounds,3);assert.equal(p.difference.meanPostMatchLoad,Math.round((p.revised.meanPostMatchLoad-p.reference.meanPostMatchLoad)*100)/100);}assert.equal(seasonPlan.totals.revised.plannedMinutes,8910);});
+check("season six and four round horizons",()=>{const s=planSeason({horizon:6}),f=planSeason({horizon:4});assert.equal(s.phases.length,2);assert.equal(s.revised.plannedMinutes,5940);assert.equal(f.phases.at(-1).requestedRounds,1);assert.equal(f.revised.plannedMinutes,3960);});
+check("season insufficient fixtures never silently shortened",()=>assert.equal(planSeason({rotationContext:rotationArgs}).status,"unavailable"));
+check("season invalid horizon rejected",()=>{for(const h of [3,10,6.5])assert.equal(planSeason({horizon:h}).status,"unavailable");});
+check("season invalid future fixtures rejected",()=>{for(const patch of [{round:99},{fixtureId:longSchedule[0].fixtureId},{isCurrent:true},{competitionLabel:"Other"},{opponent:null}]){const fixtures=longSchedule.map((x,i)=>i===5?{...x,...patch}:x);assert.equal(planSeason({rotationContext:{...rotationArgs,fixtures}}).status,"unavailable");}});
+check("season preserves current training commitments",()=>{const r=planSeason({horizon:4,developmentContext:{...devArgs,assignments:[{playerId:"fit",trackId:"role_drills",roleId}]}});assert.equal(r.status,"season");for(const arm of [r.reference,r.revised])assert.ok(arm.weeks.every(w=>w.reservedSlots===1&&w.applied.every(a=>a.source==="existing")));});
+check("season deterministic and no writes",()=>{assert.deepEqual(planSeason({}),seasonPlan);assert.equal(JSON.stringify(strategicArgs),strategicBefore);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);assert.equal(seasonPlan.execution,false);});
+console.log("FM AI 10.5–11.3 advisor checks: "+checks+"/"+checks);

@@ -639,7 +639,7 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
     const conditions=players.map(p=>createCondition(p.id));
     const snapshot=buildManagerEvidence({players:players.map(p=>({playerId:p.id,name:p.name})),conditions,asOf:{season:1,week:2,day:1},inbox:{},matchInput:{teamFit,formation}});
     const fixture={fixtureId:"office-r2-0",round:2,homeAway:"away",isCurrent:true,opponent:{...profile,id:"viking",name:"Viking",isClubProfile:true}};
-    const fixtures=[fixture,{...fixture,fixtureId:"office-r3-0",round:3,isCurrent:false,homeAway:"home"},{...fixture,fixtureId:"office-r4-0",round:4,isCurrent:false}];
+    const fixtures=Array.from({length:6},(_,i)=>({...fixture,fixtureId:"office-r"+(i+2)+"-0",round:i+2,isCurrent:i===0,homeAway:i%2?"home":"away"}));
     const catalogue=normalizeIndividualTrainingCatalogue(await load("football_individual_training.json"));
     const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,opponentContext:{fixture,plan:tactic},rotationContext:{fixtures,plan:tactic,conditions,matchIntensity:1,trainingIntensity:1},developmentContext:{players,conditions,roles,catalogue,assignments:[],staffCategories:[],roleFamiliarity:{["test-reserve::"+preferred.CB]:25},matchIntensity:1,trainingIntensity:1}}});
     const host=document.querySelector("#managerEvidenceHost");host.replaceChildren(brief);host.hidden=false;
@@ -691,6 +691,13 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await expect(adaptiveResults).toContainText("3/3 sammenlignbare runder");
   const rounds=adaptiveResults.locator("[data-manager-adaptive-round]");await expect(rounds).toHaveCount(3);
   await rounds.first().locator(":scope > summary").click();await expect(rounds.first().locator("li")).toHaveCount(11);
+  const season=strategicResults.locator("[data-manager-season-planning]");await season.locator(":scope > summary").click();
+  await season.getByLabel("Sesongplanens antall runder").selectOption("6");
+  await season.getByRole("button",{name:"Beregn sesongplan"}).click();
+  const seasonResults=season.locator("[data-manager-season-results]");
+  await expect(seasonResults).toContainText("6/6 sammenlignbare runder");
+  const phases=seasonResults.locator("[data-manager-season-phase]");await expect(phases).toHaveCount(2);
+  await phases.first().locator(":scope > summary").click();await expect(phases.first()).toContainText("2970 spillerminutter");
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });

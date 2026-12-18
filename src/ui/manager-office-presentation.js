@@ -1,3 +1,4 @@
+import { buildSeasonPlanningAdvice } from "../football-manager-season-planning.js";
 import { buildCoupledCampaignAdvice, buildAdaptiveCampaignAdvice } from "../football-manager-coupled-campaign.js";
 import { buildStrategicManagerAdvice } from "../football-manager-strategic-advisor.js";
 import { createManagerConversation } from "../football-manager-conversation.js";
@@ -735,6 +736,44 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
       if(a.revised.blocked)add(adaptiveResult,"p","Ingen verifisert XI innen fysisk veiledning før runde "+a.revised.blocked.round+".");
       if(a.reference.blocked)add(adaptiveResult,"p","Fast plan stopper før runde "+a.reference.blocked.round+".");
       add(adaptiveResult,"small",a.limitation);
+    });
+    const seasonPanel=add(integratedResult,"details","");seasonPanel.dataset.managerSeasonPlanning="true";
+    add(seasonPanel,"summary","Langsiktig sesongplan · 11.3");
+    add(seasonPanel,"p","Vurder fire til ni kommende serierunder i utviklingsperioder på inntil tre kamper.");
+    const seasonLabel=add(seasonPanel,"label","Planleggingshorisont: "),seasonHorizon=add(seasonLabel,"select","");
+    seasonHorizon.setAttribute("aria-label","Sesongplanens antall runder");
+    for(let n=4;n<=Math.min(9,fixtures.length);n++)addOption(seasonHorizon,String(n),n+" runder");
+    if(fixtures.length>=4)seasonHorizon.value=String(Math.min(6,fixtures.length));
+    const seasonButton=add(seasonPanel,"button","Beregn sesongplan");seasonButton.type="button";seasonButton.disabled=fixtures.length<4;
+    const seasonResult=add(seasonPanel,"div","");seasonResult.dataset.managerSeasonResults="true";seasonResult.setAttribute("aria-live","polite");
+    if(seasonButton.disabled)add(seasonResult,"p","Minst fire kommende dokumenterte serierunder kreves.");
+    seasonHorizon.addEventListener("change",()=>seasonResult.replaceChildren());
+    seasonButton.addEventListener("click",()=>{
+      if(!seasonPanel.isConnected||seasonButton.disabled)return;
+      const s=buildSeasonPlanningAdvice({snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+        rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,horizon:Number(seasonHorizon.value)});
+      seasonResult.replaceChildren();
+      if(s.status!=="season"){add(seasonResult,"p",s.reason??"Sesongplanen kunne ikke beregnes.");return;}
+      add(seasonResult,"p",s.comparableRounds+"/"+s.horizon+" sammenlignbare runder · "+s.phases.length+" utviklingsperioder · "+s.coverage.known+"/"+s.coverage.active+" spillere med verifisert grunnlag.");
+      add(seasonResult,"p","Fast referanse: "+s.reference.completedRounds+" runder · Revidert plan: "+s.revised.completedRounds+" runder.");
+      for(const phase of s.phases){
+        const panel=add(seasonResult,"details","");panel.dataset.managerSeasonPhase="true";
+        add(panel,"summary","Periode "+phase.phase+" · runde "+phase.firstRound+"–"+phase.lastRound);
+        for(const [label,m] of [["Fast referanse",phase.reference],["Revidert plan",phase.revised]]){
+          if(!m){add(panel,"p",label+": ingen gjennomførbare runder.");continue;}
+          add(panel,"p",label+" · "+m.completedRounds+"/"+phase.requestedRounds+" runder · "+m.plannedMinutes+" spillerminutter.");
+          add(panel,"p","Lagfit "+m.meanTeamFit+" · belastning "+m.meanPostMatchLoad+" · "+m.uniqueStarters+" ulike startere · "+m.trainingSessions+" individuelle økter.");
+          add(panel,"p","Rollefortrolighet, snittendring "+(m.meanRoleChange??"ukjent")+" over "+m.rolePairCount+" spiller–rolle-par · "+m.endAvailable+"/"+m.coveredPlayers+" uten registrert skade eller returbegrensning.");
+        }
+        if(phase.difference){const d=phase.difference;add(panel,"p","Forskjell i "+phase.comparableRounds+" felles runder: lagfit "+d.meanTeamFit+" · belastning "+d.meanPostMatchLoad+" · rollefortrolighet "+(d.meanRoleChange??"ukjent")+".");}
+        if(phase.revised){
+          const people=add(panel,"details","");add(people,"summary","Spilleroppfølging ved kontrollpunkt");
+          for(const p of phase.revised.players)add(people,"p",p.name+" · "+p.minutes+" min · "+p.trainingSessions+" økter · belastning "+p.load+" · skadeuker "+p.injuryWeeks+" · returuker "+p.returnWeeks);
+        }
+      }
+      if(s.revised.blocked)add(seasonResult,"p","Revidert plan stopper før runde "+s.revised.blocked.round+".");
+      if(s.reference.blocked)add(seasonResult,"p","Fast referanse stopper før runde "+s.reference.blocked.round+".");
+      add(seasonResult,"small",s.review+" "+s.limitation);
     });
   });
   integrated.append(integratedTitle,integratedIntro,integratedButton,integratedResult);details.append(integrated);
