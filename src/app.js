@@ -4174,8 +4174,8 @@ function getPlayerCondition() {
 // ganger normal belastning. Det er hele grunnen til at skadene eksploderte.
 //
 // 60 er nøytralt. En lav blokk (30) koster ~0.82, alt frem (100) ~1.24.
-function getMatchIntensityFactor() {
-  const raw = getTactic()?.intensity;
+function getMatchIntensityFactor(tacticOverride = null) {
+  const raw = (tacticOverride || getTactic())?.intensity;
   const byLevel = { lav: 0.85, moderat: 1, hoy: 1.15, "høy": 1.15, ekstrem: 1.25 };
   if (typeof raw === "number" && Number.isFinite(raw)) {
     return Math.max(0.8, Math.min(1.3, 1 + (raw - 60) / 100 * 0.6));
@@ -6346,6 +6346,7 @@ function renderOfficeScene(teamFit) {
           seasonObjective:state.gameStartState?.seasonObjective||season?.seasonGoal||null,
           standing:standing?{position:standing.position,clubCount:table.length,played:standing.played,points:standing.points,
             won:standing.won,drawn:standing.drawn,lost:standing.lost,totalRounds:Number(season?.competition?.rounds)}:null},
+        opponentPlanContext:{plans:state.tactics,formationId:getFormation()?.id,evaluateForPlan:(tactic,lineup)=>getTeamFit(tactic,lineup),intensityForPlan:tactic=>getMatchIntensityFactor(tactic)},
         getCareerReviewContext:()=>{
           const s=state.leagueSeason,careerId=getLeagueSaveModel().activeLeagueSaveId;
           if(!isLeagueModeActive()||!s||!careerId||state.leaguePlayoff?.status==="active")return null;

@@ -1,3 +1,4 @@
+import {buildOpponentSeasonAdvice} from "../football-manager-opponent-season.js";
 import {buildClubStrategyAdvice} from "../football-manager-club-strategy.js";
 import {readCareerExperiences,saveCareerExperience,removeCareerExperience,buildExperiencePriorities,buildExperienceCampaignAdvice} from "../football-manager-experience-advisor.js";
 import {createCareerCheckpoint,evaluateCareerCheckpoint,readCareerCheckpoints,saveCareerCheckpoint,removeCareerCheckpoint} from "../football-manager-career-review.js";
@@ -903,6 +904,36 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
       for(const p of r.proposed.players){const a=r.reference.players.find(x=>x.playerId===p.playerId);careerAdd(usage,"p",p.name+" · "+(a?.minutes??"ukjent")+" → "+p.minutes+" minutter.");}
     }
     careerAdd(clubResults,"small",r.limitation);
+  });
+  const opponentSeason=careerAdd(details,"details","");opponentSeason.dataset.managerOpponentSeason="true";
+  careerAdd(opponentSeason,"summary","Motstandertilpasset sesongstrategi · 11.7");
+  careerAdd(opponentSeason,"p","Sammenlign fast kampplan med en kampplan tilpasset hver motstander, uten å bytte formasjon eller spillerroller.");
+  const opLabel=careerAdd(opponentSeason,"label","Planleggingshorisont: "),opHorizon=careerAdd(opLabel,"select","");
+  opHorizon.setAttribute("aria-label","Motstanderstrategiens antall runder");
+  for(let n=4;n<=Math.min(9,fixtures.length);n++)addOption(opHorizon,String(n),n+" runder");
+  if(fixtures.length>=4)opHorizon.value=String(Math.min(6,fixtures.length));
+  const opButton=careerAdd(opponentSeason,"button","Beregn motstanderstrategi");opButton.type="button";opButton.disabled=!lineupContext?.opponentPlanContext||fixtures.length<4;
+  const opResult=careerAdd(opponentSeason,"div","");opResult.dataset.managerOpponentSeasonResults="true";opResult.setAttribute("aria-live","polite");
+  if(opButton.disabled)careerAdd(opResult,"p","Kampplankatalog og minst fire dokumenterte serierunder kreves.");
+  opHorizon.addEventListener("change",()=>opResult.replaceChildren());
+  opButton.addEventListener("click",()=>{
+    if(!opponentSeason.isConnected||opButton.disabled)return;
+    const r=buildOpponentSeasonAdvice({opponentPlanContext:lineupContext.opponentPlanContext,snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+      rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,horizon:Number(opHorizon.value)});
+    opResult.replaceChildren();if(r.status!=="opponent_season"){careerAdd(opResult,"p",r.reason??"Motstanderstrategien kunne ikke beregnes.");return;}
+    careerAdd(opResult,"p",r.comparableRounds+"/"+r.horizon+" sammenlignbare runder · "+r.coverage+" med motstandervurdering · "+r.changedPlans+" foreslåtte kampplanbytter.");
+    careerAdd(opResult,"p","Motstanderfordel, snitt "+(r.meanReferenceEdge??"ukjent")+" → "+(r.meanRevisedEdge??"ukjent")+" · belastning "+(r.meanReferenceLoad??"ukjent")+" → "+(r.meanRevisedLoad??"ukjent")+".");
+    for(const w of r.rounds){
+      const row=careerAdd(opResult,"details","");row.dataset.managerOpponentSeasonRound="true";
+      careerAdd(row,"summary","Runde "+w.round+" · "+w.opponentName+" · "+(w.homeAway==="home"?"Hjemme":"Borte"));
+      careerAdd(row,"p",w.plan.currentPlanName+" → "+w.plan.planName+" · "+(w.plan.changed?"Foreslått bytte":"Behold kampplan"));
+      careerAdd(row,"p","Samme XI: motstanderfordel "+(w.plan.baselineEdge??"ukjent")+" → "+(w.plan.edge??"ukjent")+" · lagfit "+w.plan.baselineFit+" → "+w.revised.teamFit+" · belastning "+w.plan.baselineLoad+" → "+w.revised.meanLoad+".");
+      careerAdd(row,"p",w.plan.assessed+"/"+w.plan.attempted+" alternative kampplaner med gyldig motorgrunnlag · kampintensitet "+w.reference.intensity+" → "+w.revised.intensity+".");
+      if(w.plan.reason==="missing_opponent_evidence")careerAdd(row,"p","Dokumentert motstandergrunnlag mangler. Kampplanen beholdes.");
+      for(const note of w.plan.notes)careerAdd(row,"p",note);
+    }
+    if(r.completed.reference!==r.completed.proposed)careerAdd(opResult,"p","Scenarioene stoppet etter ulikt antall gjennomførbare kamper.");
+    careerAdd(opResult,"small",r.limitation);
   });
   details.append(careerPanel,experiencePanel,clubPanel);
   const note=document.createElement("small");
