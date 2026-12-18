@@ -6338,9 +6338,16 @@ function renderOfficeScene(teamFit) {
   });
   renderOfficeCommand(container, model, { onOpenArea: (target) => activateTab(target) });
   if (assistantHost) {
+    const fixtures=getOpponentAnalysisFixtures(),plan=getTactic();
     const briefing = renderManagerEvidenceBrief(managerEvidence,{conversation:managerConversationSession,careerId:getLeagueSaveModel().activeLeagueSaveId,
       lineupContext:{teamFit,evaluate:lineup=>getTeamFit(null,lineup),
-        opponentContext:{fixture:getOpponentAnalysisFixtures().find(f=>f.isCurrent===true)||null,plan:getTactic()}}});
+        opponentContext:{fixture:fixtures.find(f=>f.isCurrent===true)||null,plan},
+        rotationContext:{fixtures:fixtures.slice(0,3),plan,conditions,matchIntensity:getMatchIntensityFactor(),
+          trainingIntensity:calculateWeeklyTrainingIntensity({program:getSelectedTrainingProgramComposition(),focusId:state.weeklyTrainingFocus?.focusId||null})},
+        developmentContext:{players:getUnlockedPlayers(),conditions,roles:state.roles,catalogue:state.individualTrainingCatalogue,
+          assignments:getIndividualAssignments(),staffCategories:(getCoachContext()?.activeStaff||[]).map(m=>m?.category).filter(Boolean),
+          roleFamiliarity:getRoleFamiliarityStore(),matchIntensity:getMatchIntensityFactor(),
+          trainingIntensity:calculateWeeklyTrainingIntensity({program:getSelectedTrainingProgramComposition(),focusId:state.weeklyTrainingFocus?.focusId||null})}}});
     if (briefing) { assistantHost.append(briefing); assistantHost.hidden = false; }
   }
 }

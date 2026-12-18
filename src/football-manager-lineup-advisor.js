@@ -104,7 +104,7 @@ function describeXI(original,xi,fit,roster,facts,opponentAdvisor){
   const actual=fitRows(fit);
   let opponentAssessment=null;
   if(opponentAdvisor){try{opponentAssessment=opponentAdvisor.assess(fit);}catch{/* No unsupported opponent ranking. */}}
-  return {key:xiKey(xi),opponentAssessment,teamScore:fit.teamScore,weakest:lowMetric(fit),metrics:{teamScore:fit.teamScore,...Object.fromEntries(keys.map(k=>[k,fit.metrics[k]]))},
+  return {key:xiKey(xi),opponentAssessment,relationshipScore:score(fit.relationships?.relationshipScore)?fit.relationships.relationshipScore:null,teamScore:fit.teamScore,weakest:lowMetric(fit),metrics:{teamScore:fit.teamScore,...Object.fromEntries(keys.map(k=>[k,fit.metrics[k]]))},
     plannedMinutes:990,blocked:count("blocked"),unknown:count("unknown"),overGuidance:count("over_guidance"),
     projectionCoverage:measured.length,meanProjectedLoad:measured.length===11?round(measured.reduce((s,p)=>s+p.projectedLoad,0)/11):null,
     historyCoverage:players.filter(p=>p.historyKnown).length,
@@ -116,7 +116,7 @@ function describeXI(original,xi,fit,roster,facts,opponentAdvisor){
     changes:xi.flatMap((r,i)=>r.playerId===original[i].playerId?[]:[{slotId:r.slotId,position:r.position,fromId:original[i].playerId,from:roster.get(original[i].playerId).name,toId:r.playerId,to:roster.get(r.playerId).name}])};
 }
 const opponentOrder=(a,b)=>(b.opponentAssessment?.edge??-Infinity)-(a.opponentAssessment?.edge??-Infinity)||sportOrder(a,b);
-export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=120,opponentContext=null}={}){
+export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=120,opponentContext=null,includeRotationCandidates=false}={}){
   const fail=reason=>({status:"unavailable",reason,execution:false});
   const roster=uniqueRoster(snapshot),original=fitRows(teamFit),date=snapshot?.asOf;
   if(!roster||!original||original.some(r=>!roster.has(r.playerId))||typeof evaluate!=="function"||
@@ -190,6 +190,7 @@ export function buildLineupPortfolio({snapshot,teamFit,evaluate,maxEvaluations=1
     search:{evaluations,budget:maxEvaluations,validAlternatives:results.length,withinGuidanceAlternatives:safe.length,
       twoChangeAlternatives:results.filter(r=>r.record.changes.length===2).length,invalidAlternatives:invalid,
       eligibleReserves:reserves.length,totalReserves:roster.size-11,maxChanges:2,exhaustive:false},
+    ...(includeRotationCandidates===true?{rotationCandidates:[current,...results.map(r=>r.record)]}:{}),
     balanceUsesHistory:fullHistory,
     opponent:opponentAdvisor?{...opponentAdvisor.context,baselineVerified:current.opponentAssessment!==null,
       assessedAlternatives:results.filter(r=>r.record.opponentAssessment!==null).length,rankableLineups:opponentEligible.length}:null,
