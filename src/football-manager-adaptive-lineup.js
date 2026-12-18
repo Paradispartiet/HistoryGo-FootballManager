@@ -10,11 +10,12 @@ export const adaptiveCandidateLimit=124;
 export function adaptiveLineupKey(usage){
   return JSON.stringify(usage.map(p=>[p.slotId,p.playerId,p.roleId]).sort((a,b)=>stable(a[0],b[0])));
 }
-export function chooseAdaptiveLineup({candidates,conditions,roleFamiliarity,matchIntensity}={}){
+export function chooseAdaptiveLineup({candidates,conditions,roleFamiliarity,matchIntensity,experiencePriorityIds=[]}={}){
   if(!Array.isArray(candidates)||!candidates.length||candidates.length>adaptiveCandidateLimit||
     !Array.isArray(conditions)||typeof matchIntensity!=="number"||!Number.isFinite(matchIntensity)||matchIntensity<0.6||matchIntensity>1.6)return null;
   const byId=new Map();
   for(const c of conditions){if(!c?.playerId||byId.has(c.playerId))return null;byId.set(c.playerId,c);}
+  const priorities=new Set(Array.isArray(experiencePriorityIds)?experiencePriorityIds.filter(x=>typeof x==="string"):[]);
   const ranked=[],seen=new Set();
   for(const candidate of candidates){
     const u=candidate?.usage;
@@ -31,11 +32,11 @@ export function chooseAdaptiveLineup({candidates,conditions,roleFamiliarity,matc
     const mean=round(loads.reduce((a,b)=>a+b,0)/11);
     const familiarity=summarizeLineupFamiliarity(roleFamiliarity,u).averageFamiliarity;
     ranked.push({candidate,key,teamScore:candidate.teamScore,meanPostMatchLoad:mean,peakPostMatchLoad:Math.max(...loads),
-      familiarity,balanceValue:round(0.55*candidate.teamScore+0.45*(100-mean))});
+      familiarity,experienceReviewStarters:selected.filter(c=>priorities.has(c.playerId)&&c.load>=65).length,balanceValue:round(0.55*candidate.teamScore+0.45*(100-mean))});
   }
   if(!ranked.length)return null;
   const best=Math.max(...ranked.map(r=>r.balanceValue));
-  const close=ranked.filter(r=>r.balanceValue>=best-familiarityWindow).sort((a,b)=>b.familiarity-a.familiarity||b.balanceValue-a.balanceValue||
+  const close=ranked.filter(r=>r.balanceValue>=best-familiarityWindow).sort((a,b)=>b.familiarity-a.familiarity||a.experienceReviewStarters-b.experienceReviewStarters||b.balanceValue-a.balanceValue||
     a.peakPostMatchLoad-b.peakPostMatchLoad||stable(a.key,b.key));
   return {...close[0],eligibleCandidates:ranked.length,evaluatedCandidates:seen.size,bestBalanceValue:best,familiarityWindow};
 }

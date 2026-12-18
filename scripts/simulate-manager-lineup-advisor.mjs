@@ -1,3 +1,4 @@
+import {createCareerExperience,readCareerExperiences,saveCareerExperience,removeCareerExperience,buildExperiencePriorities,buildExperienceCampaignAdvice,experienceStorageKey} from "../src/football-manager-experience-advisor.js";
 import {createCareerCheckpoint,evaluateCareerCheckpoint,readCareerCheckpoints,saveCareerCheckpoint,removeCareerCheckpoint,careerReviewStorageKey} from "../src/football-manager-career-review.js";
 import {buildSeasonPlanningAdvice} from "../src/football-manager-season-planning.js";
 import {buildCoupledCampaignAdvice,buildAdaptiveCampaignAdvice} from "../src/football-manager-coupled-campaign.js";
@@ -309,3 +310,30 @@ check("career checkpoint cannot silently overwrite",()=>assert.equal(saveCareerC
 check("career checkpoint removal scoped",()=>{assert.equal(removeCareerCheckpoint(reviewStorage,"other",savedCheckpoint.seasonKey,savedCheckpoint.key),false);assert.equal(removeCareerCheckpoint(reviewStorage,"test-career",savedCheckpoint.seasonKey,savedCheckpoint.key),true);assert.equal(localReviewMap.size,0);});
 check("career evaluation read-only and deterministic",()=>{const before=JSON.stringify({savedCheckpoint,playedContext});assert.deepEqual(evaluateCheckpoint({}),evaluateCheckpoint({}));assert.equal(JSON.stringify({savedCheckpoint,playedContext}),before);assert.equal(localReviewMap.size,0);});
 console.log("FM AI 10.5–11.4 advisor checks: "+checks+"/"+checks);
+
+const overused=savedCheckpoint.players.find(p=>p.plannedMinutes<=180);
+const experiencedContext={...playedContext,conditions:playedContext.conditions.map(c=>c.playerId===overused.playerId?{...c,minutesPlayed:c.minutesPlayed+90,matchesPlayed:Math.min(c.matchesPlayed+1,conditions.find(x=>x.playerId===c.playerId).matchesPlayed+3),load:70}:c)};
+const observed=createCareerExperience(savedCheckpoint,experiencedContext);
+check("experience built only from completed evaluation",()=>{assert.equal(observed.status,"experience");assert.equal(createCareerExperience(savedCheckpoint,reviewContext).status,"unavailable");});
+check("experience storage requires saved checkpoint",()=>{assert.equal(saveCareerExperience(reviewStorage,{record:savedCheckpoint,context:experiencedContext}).status,"unavailable");assert.equal(saveCareerCheckpoint(reviewStorage,savedCheckpoint).status,"saved");assert.equal(saveCareerExperience(reviewStorage,{record:savedCheckpoint,context:experiencedContext}).status,"saved");});
+check("experience survives checkpoint deletion",()=>{assert.equal(removeCareerCheckpoint(reviewStorage,"test-career",savedCheckpoint.seasonKey,savedCheckpoint.key),true);assert.equal(readCareerExperiences(reviewStorage,"test-career").length,1);assert.ok(localReviewMap.has(experienceStorageKey("test-career")));});
+check("experience isolates career",()=>assert.equal(readCareerExperiences(reviewStorage,"other").length,0));
+check("experience no overlapping duplicate",()=>{assert.equal(saveCareerCheckpoint(reviewStorage,savedCheckpoint).status,"saved");assert.equal(saveCareerExperience(reviewStorage,{record:savedCheckpoint,context:experiencedContext}).status,"unavailable");});
+const memory=readCareerExperiences(reviewStorage,"test-career");
+const prioritiesFor=over=>buildExperiencePriorities(memory,{...experiencedContext,...over});
+check("experience flags actual excess plus current load",()=>{const r=prioritiesFor({});assert.equal(r.usedExperiences,1);assert.ok(r.priorityPlayerIds.includes(overused.playerId));assert.equal(r.signals.find(x=>x.playerId===overused.playerId).minuteDelta,90);});
+check("experience low current load removes flag",()=>assert.ok(!prioritiesFor({conditions:experiencedContext.conditions.map(c=>({...c,load:0}))}).priorityPlayerIds.includes(overused.playerId)));
+check("experience remains available after more matches",()=>{const r=prioritiesFor({fixtures:experiencedContext.fixtures.map((f,i)=>i===3?{...f,status:"completed",played:true}:f),matchIds:[...experiencedContext.matchIds,"new"]});assert.equal(r.usedExperiences,1);});
+check("experience rejects other season and rewind",()=>{assert.equal(prioritiesFor({seasonKey:"other"}).usedExperiences,0);assert.equal(prioritiesFor({asOf:{season:1,week:4,day:1}}).usedExperiences,0);assert.equal(prioritiesFor({matchIds:["replaced"]}).usedExperiences,0);});
+check("experience overlapping observations counted once",()=>assert.equal(buildExperiencePriorities([...memory,...memory],experiencedContext).usedExperiences,1));
+check("experience ignores administrative match",()=>assert.equal(prioritiesFor({fixtures:experiencedContext.fixtures.map((f,i)=>i===1?{...f,played:false}:f)}).usedExperiences,0));
+const expConditions=selectorConditions.map(c=>({...c,load:70}));
+const expChoose=over=>chooseAdaptiveLineup({candidates:[selectorA,selectorB],conditions:expConditions,roleFamiliarity:{},matchIntensity:1,...over});
+check("experience selects equivalent alternative",()=>{const r=expChoose({experiencePriorityIds:[selectorUsage[0].playerId]});assert.equal(r.key,adaptiveLineupKey(selectorB.usage));assert.equal(r.experienceReviewStarters,0);});
+check("experience preserves physical constraints",()=>{const r=expChoose({experiencePriorityIds:[selectorUsage[0].playerId],conditions:expConditions.map(c=>c.playerId===reserveId?{...c,injury:{weeksOut:2,reason:"test"}}:c)});assert.equal(r.key,adaptiveLineupKey(selectorA.usage));});
+check("experience does not override large sports gap",()=>assert.equal(expChoose({experiencePriorityIds:[selectorUsage[0].playerId],candidates:[selectorA,{...selectorB,teamScore:60}]}).key,adaptiveLineupKey(selectorA.usage)));
+check("experience preserves role familiarity priority",()=>assert.equal(expChoose({experiencePriorityIds:[selectorUsage[0].playerId],roleFamiliarity:{[selectorUsage[0].playerId+"::"+selectorUsage[0].roleId]:100}}).key,adaptiveLineupKey(selectorA.usage)));
+check("experience absent leaves original choice",()=>assert.deepEqual(expChoose({experiencePriorityIds:[]}),expChoose({})));
+check("experience advice rejects no evidence and stale snapshot",()=>{assert.equal(buildExperienceCampaignAdvice({...strategicArgs,experiences:[],context:experiencedContext}).status,"no_experience");assert.equal(buildExperienceCampaignAdvice({...strategicArgs,experiences:memory,context:{...experiencedContext,asOf:{season:1,week:100,day:1}}}).status,"unavailable");});
+check("experience remove scoped and explicit",()=>{assert.equal(removeCareerExperience(reviewStorage,"other",savedCheckpoint.seasonKey,savedCheckpoint.key),false);assert.equal(removeCareerExperience(reviewStorage,"test-career",savedCheckpoint.seasonKey,savedCheckpoint.key),true);assert.equal(readCareerExperiences(reviewStorage,"test-career").length,0);assert.equal(removeCareerCheckpoint(reviewStorage,"test-career",savedCheckpoint.seasonKey,savedCheckpoint.key),true);});
+console.log("FM AI 10.5–11.5 advisor checks: "+checks+"/"+checks);

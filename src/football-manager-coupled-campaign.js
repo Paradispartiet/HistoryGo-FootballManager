@@ -156,7 +156,7 @@ export function buildCoupledCampaignAdvice(args={}){
     for(const original of matches){
       const {match}=original;
       const before=byId(conditions,"playerId");
-      const choice=adaptive?chooseAdaptiveLineup({candidates:revise?[...pool.values()]:[original],conditions,roleFamiliarity:store,matchIntensity}):null;
+      const choice=adaptive?chooseAdaptiveLineup({candidates:revise?[...pool.values()]:[original],conditions,roleFamiliarity:store,matchIntensity,experiencePriorityIds:revise&&weeks.length===0?args.experiencePriorityIds:[]}):null;
       if(adaptive&&!choice){blocked={round:match.round,playerIds:[],reason:"no_eligible_lineup"};break;}
       const usage=choice?.candidate.usage??original.usage;
       let selection=null;
@@ -165,7 +165,7 @@ export function buildCoupledCampaignAdvice(args={}){
         try{const fixture=rows(rc.fixtures).find(f=>f.fixtureId===match.fixtureId);opponentEdge=prepareOpponentAdvice({fixture,plan:rc.plan,allowFuture:fixture?.isCurrent===false})?.assess(choice.candidate.fit)?.edge??null;}catch{/* No unsupported opponent claim. */}
         selection={key:choice.key,teamScore:choice.teamScore,meanPostMatchLoad:choice.meanPostMatchLoad,peakPostMatchLoad:choice.peakPostMatchLoad,
           familiarity:choice.familiarity,balanceValue:choice.balanceValue,bestBalanceValue:choice.bestBalanceValue,eligibleCandidates:choice.eligibleCandidates,
-          evaluatedCandidates:choice.evaluatedCandidates,opponentEdge,changes:usage.filter(p=>!original.usage.some(x=>x.slotId===p.slotId&&x.playerId===p.playerId)).length,
+          evaluatedCandidates:choice.evaluatedCandidates,experienceReviewStarters:choice.experienceReviewStarters,opponentEdge,changes:usage.filter(p=>!original.usage.some(x=>x.slotId===p.slotId&&x.playerId===p.playerId)).length,
           lineup:usage.map(p=>({...p,name:active.get(p.playerId).name}))};
       }
       const unsafe=usage.filter(p=>{const c=before.get(p.playerId);return !c||isInjured(c)||returnToPlayAdvice(c,{intensity:matchIntensity}).recommendedMinutes<90;});
