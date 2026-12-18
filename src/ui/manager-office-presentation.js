@@ -1,3 +1,4 @@
+import {createCareerCheckpoint,evaluateCareerCheckpoint,readCareerCheckpoints,saveCareerCheckpoint,removeCareerCheckpoint} from "../football-manager-career-review.js";
 import { buildSeasonPlanningAdvice } from "../football-manager-season-planning.js";
 import { buildCoupledCampaignAdvice, buildAdaptiveCampaignAdvice } from "../football-manager-coupled-campaign.js";
 import { buildStrategicManagerAdvice } from "../football-manager-strategic-advisor.js";
@@ -653,6 +654,51 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
     add(developmentResult,"small",r.limitation);
   });
   development.append(developmentTitle,developmentIntro,developmentButton,developmentResult);details.append(development);
+  const careerPanel=document.createElement("details");careerPanel.dataset.managerCareerReview="true";
+  const careerAdd=(host,tag,t)=>{const n=document.createElement(tag);n.textContent=t;host.append(n);return n;};
+  careerAdd(careerPanel,"summary","Karriereevaluering · 11.4");
+  careerAdd(careerPanel,"p","Lagre et beregnet råd for de neste inntil tre kampene, og sammenlign med registrert kampbruk etterpå. Kun lokal lagring når du velger det.");
+  const careerList=careerAdd(careerPanel,"div","");careerList.dataset.managerCareerCheckpoints="true";careerList.setAttribute("aria-live","polite");
+  const contextNow=()=>{try{return lineupContext?.getCareerReviewContext?.()??null;}catch{return null;}};
+  function refreshCareerReview(){
+    careerList.replaceChildren();
+    const c=contextNow();
+    if(!c||c.careerId!==careerId){careerAdd(careerList,"p","Aktiv ligakarriere kreves.");return;}
+    let records=[];
+    try{records=readCareerCheckpoints(localStorage,careerId);}catch{careerAdd(careerList,"p","Lokal lagring er ikke tilgjengelig.");return;}
+    if(!records.length){careerAdd(careerList,"p","Ingen lagrede kontrollpunkter.");return;}
+    for(const r of records.slice().reverse()){
+      const item=careerAdd(careerList,"details","");careerAdd(item,"summary","Sesong "+r.asOf.season+" · runde "+r.fixtures[0].round+"–"+r.fixtures.at(-1).round);
+      const report=careerAdd(item,"div","");
+      const review=careerAdd(item,"button","Evaluer registrert kampbruk");review.type="button";
+      review.addEventListener("click",()=>{
+        if(!item.isConnected)return;
+        const outcome=evaluateCareerCheckpoint(r,contextNow());report.replaceChildren();
+        if(outcome.status==="pending"){careerAdd(report,"p",outcome.played+"/"+outcome.requested+" planlagte kamper registrert.");return;}
+        if(outcome.status!=="review"){careerAdd(report,"p",outcome.reason);return;}
+        careerAdd(report,"p",outcome.coverage.known+"/"+outcome.coverage.total+" sammenlignbare spillere · "+outcome.coveredPlanned+" planlagte / "+outcome.coveredActual+" registrerte minutter for disse.");
+        for(const lesson of outcome.lessons)careerAdd(report,"p",lesson.text);
+        for(const p of outcome.players.slice().sort((a,b)=>Math.abs(b.minuteDelta)-Math.abs(a.minuteDelta)))careerAdd(report,"p",p.name+" · "+p.plannedMinutes+" → "+p.actualMinutes+" min · nåværende belastning "+p.currentLoad+"/100.");
+        careerAdd(report,"small",outcome.limitation);
+      });
+      const remove=careerAdd(item,"button","Fjern dette kontrollpunktet");remove.type="button";
+      remove.addEventListener("click",()=>{if(item.isConnected&&contextNow()?.careerId===careerId){try{removeCareerCheckpoint(localStorage,careerId,r.seasonKey,r.key);}catch{}refreshCareerReview();}});
+    }
+  }
+  function attachCareerCheckpoint(host,advice){
+    const save=careerAdd(host,"button","Lagre råd for karriereevaluering");save.type="button";
+    save.disabled=!contextNow()||contextNow()?.careerId!==careerId;
+    const msg=careerAdd(host,"p","");msg.setAttribute("aria-live","polite");
+    save.addEventListener("click",()=>{
+      if(!host.isConnected||save.disabled)return;
+      const c=contextNow();
+      if(c?.careerId!==careerId||c?.asOf.season!==snapshot.asOf?.season||c?.asOf.week!==snapshot.asOf?.week||c?.asOf.day!==snapshot.asOf?.day){msg.textContent="Karrieren har endret seg. Beregn rådet på nytt.";return;}
+      const r=createCareerCheckpoint({advice,context:c});
+      if(r.status!=="checkpoint"){msg.textContent=r.reason;return;}
+      try{const result=saveCareerCheckpoint(localStorage,r.record);msg.textContent=result.status==="saved"?"Rådet er lagret lokalt for senere evaluering.":result.reason;refreshCareerReview();}catch{msg.textContent="Lokal lagring er ikke tilgjengelig.";}
+    });
+  }
+  refreshCareerReview();
   const integrated=document.createElement("details");integrated.dataset.managerStrategicAdvisor="true";
   const integratedTitle=document.createElement("summary");integratedTitle.textContent="Helhetlig AI-manager · 11.0";
   const integratedIntro=document.createElement("p");integratedIntro.textContent="Samle taktikk, motstandere, rotasjon, individuell trening og dokumentert spilleroppfølging i én vurdering.";
@@ -736,6 +782,7 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
       if(a.revised.blocked)add(adaptiveResult,"p","Ingen verifisert XI innen fysisk veiledning før runde "+a.revised.blocked.round+".");
       if(a.reference.blocked)add(adaptiveResult,"p","Fast plan stopper før runde "+a.reference.blocked.round+".");
       add(adaptiveResult,"small",a.limitation);
+      attachCareerCheckpoint(adaptiveResult,a);
     });
     const seasonPanel=add(integratedResult,"details","");seasonPanel.dataset.managerSeasonPlanning="true";
     add(seasonPanel,"summary","Langsiktig sesongplan · 11.3");
@@ -774,9 +821,11 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
       if(s.revised.blocked)add(seasonResult,"p","Revidert plan stopper før runde "+s.revised.blocked.round+".");
       if(s.reference.blocked)add(seasonResult,"p","Fast referanse stopper før runde "+s.reference.blocked.round+".");
       add(seasonResult,"small",s.review+" "+s.limitation);
+      attachCareerCheckpoint(seasonResult,s);
     });
   });
   integrated.append(integratedTitle,integratedIntro,integratedButton,integratedResult);details.append(integrated);
+  details.append(careerPanel);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
   details.append(note);

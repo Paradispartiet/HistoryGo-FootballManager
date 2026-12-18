@@ -1,3 +1,4 @@
+import {createCareerCheckpoint,evaluateCareerCheckpoint,readCareerCheckpoints,saveCareerCheckpoint,removeCareerCheckpoint,careerReviewStorageKey} from "../src/football-manager-career-review.js";
 import {buildSeasonPlanningAdvice} from "../src/football-manager-season-planning.js";
 import {buildCoupledCampaignAdvice,buildAdaptiveCampaignAdvice} from "../src/football-manager-coupled-campaign.js";
 import {chooseAdaptiveLineup,adaptiveLineupKey,adaptiveCandidateLimit} from "../src/football-manager-adaptive-lineup.js";
@@ -282,3 +283,29 @@ check("season invalid future fixtures rejected",()=>{for(const patch of [{round:
 check("season preserves current training commitments",()=>{const r=planSeason({horizon:4,developmentContext:{...devArgs,assignments:[{playerId:"fit",trackId:"role_drills",roleId}]}});assert.equal(r.status,"season");for(const arm of [r.reference,r.revised])assert.ok(arm.weeks.every(w=>w.reservedSlots===1&&w.applied.every(a=>a.source==="existing")));});
 check("season deterministic and no writes",()=>{assert.deepEqual(planSeason({}),seasonPlan);assert.equal(JSON.stringify(strategicArgs),strategicBefore);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);assert.equal(seasonPlan.execution,false);});
 console.log("FM AI 10.5–11.3 advisor checks: "+checks+"/"+checks);
+
+const reviewFixtures=longSchedule.map(f=>({fixtureId:f.fixtureId,round:f.round,status:"scheduled",played:false}));
+const reviewContext={careerId:"test-career",seasonKey:"test-season",asOf:{season:1,week:5,day:1},fixtures:reviewFixtures,matchIds:["prior"],conditions};
+const checkpoint=createCareerCheckpoint({advice:seasonPlan,context:reviewContext});
+check("career checkpoint records first three actual fixtures",()=>{assert.equal(checkpoint.status,"checkpoint");assert.deepEqual(checkpoint.record.fixtures.map(x=>x.fixtureId),longSchedule.slice(0,3).map(x=>x.fixtureId));assert.equal(checkpoint.record.players.reduce((n,p)=>n+p.plannedMinutes,0),2970);});
+const savedCheckpoint=checkpoint.record;
+const playedContext={...reviewContext,asOf:{season:1,week:8,day:1},fixtures:reviewFixtures.map((f,i)=>i<3?{...f,status:"completed",played:true}:f),
+  matchIds:["prior","actual-a","actual-b","actual-c"],conditions:conditions.map(c=>{const p=savedCheckpoint.players.find(p=>p.playerId===c.playerId);return p?{...c,minutesPlayed:c.minutesPlayed+p.plannedMinutes,matchesPlayed:c.matchesPlayed+p.plannedMinutes/90}:c;})};
+const evaluateCheckpoint=over=>evaluateCareerCheckpoint(savedCheckpoint,{...playedContext,...over});
+check("career checkpoint pending until actual games",()=>{const r=evaluateCareerCheckpoint(savedCheckpoint,reviewContext);assert.equal(r.status,"pending");assert.equal(r.played,0);});
+check("career checkpoint compares exact cumulative minutes",()=>{const r=evaluateCheckpoint({});assert.equal(r.status,"review");assert.equal(r.coveredActual,2970);assert.equal(r.coveredPlanned,2970);assert.ok(r.players.every(p=>p.minuteDelta===0));});
+check("career checkpoint observed difference yields grounded lesson",()=>{const p=savedCheckpoint.players.find(p=>p.plannedMinutes>=90);const r=evaluateCheckpoint({conditions:playedContext.conditions.map(c=>c.playerId===p.playerId?{...c,minutesPlayed:c.minutesPlayed-90,matchesPlayed:c.matchesPlayed-1}:c)});assert.equal(r.players.find(x=>x.playerId===p.playerId).minuteDelta,-90);assert.ok(r.lessons.some(x=>x.code==="reconsider_usage"));});
+check("career checkpoint unknown player not treated as zero",()=>{const id=savedCheckpoint.players[0].playerId;const r=evaluateCheckpoint({conditions:playedContext.conditions.filter(c=>c.playerId!==id)});assert.ok(r.unknown.includes(id));assert.equal(r.coverage.known,savedCheckpoint.players.length-1);});
+check("career checkpoint cannot cross career or season",()=>{assert.equal(evaluateCheckpoint({careerId:"other"}).status,"unavailable");assert.equal(evaluateCheckpoint({seasonKey:"other"}).status,"unavailable");});
+check("career checkpoint rejects changed previous match register",()=>assert.equal(evaluateCheckpoint({matchIds:["replaced","a","b","c"]}).status,"unavailable"));
+check("career checkpoint rejects extra nonplan match",()=>assert.equal(evaluateCheckpoint({fixtures:playedContext.fixtures.map((f,i)=>i===3?{...f,status:"completed",played:true}:f),matchIds:[...playedContext.matchIds,"extra"]}).status,"unavailable"));
+check("career checkpoint rejects unmatched recorded count",()=>assert.equal(evaluateCheckpoint({matchIds:[...playedContext.matchIds,"extra"]}).status,"unavailable"));
+check("career checkpoint rejects administrative result",()=>assert.equal(evaluateCheckpoint({fixtures:playedContext.fixtures.map((f,i)=>i===1?{...f,played:false}:f)}).status,"unavailable"));
+check("career checkpoint refuses stale physical baseline",()=>assert.equal(createCareerCheckpoint({advice:seasonPlan,context:{...reviewContext,conditions:conditions.map(c=>c.playerId===savedCheckpoint.players[0].playerId?{...c,load:c.load===100?99:c.load+1}:c)}}).status,"unavailable"));
+check("career checkpoint refuses rewound career",()=>assert.equal(evaluateCheckpoint({asOf:{season:1,week:4,day:1}}).status,"unavailable"));
+const localReviewMap=new Map(),reviewStorage={getItem:k=>localReviewMap.get(k)??null,setItem:(k,v)=>localReviewMap.set(k,v),removeItem:k=>localReviewMap.delete(k)};
+check("career storage only explicit and isolated",()=>{assert.equal(localReviewMap.size,0);assert.equal(saveCareerCheckpoint(reviewStorage,savedCheckpoint).status,"saved");assert.equal(readCareerCheckpoints(reviewStorage,"test-career").length,1);assert.equal(readCareerCheckpoints(reviewStorage,"other").length,0);assert.ok(localReviewMap.has(careerReviewStorageKey("test-career")));});
+check("career checkpoint cannot silently overwrite",()=>assert.equal(saveCareerCheckpoint(reviewStorage,savedCheckpoint).status,"unavailable"));
+check("career checkpoint removal scoped",()=>{assert.equal(removeCareerCheckpoint(reviewStorage,"other",savedCheckpoint.seasonKey,savedCheckpoint.key),false);assert.equal(removeCareerCheckpoint(reviewStorage,"test-career",savedCheckpoint.seasonKey,savedCheckpoint.key),true);assert.equal(localReviewMap.size,0);});
+check("career evaluation read-only and deterministic",()=>{const before=JSON.stringify({savedCheckpoint,playedContext});assert.deepEqual(evaluateCheckpoint({}),evaluateCheckpoint({}));assert.equal(JSON.stringify({savedCheckpoint,playedContext}),before);assert.equal(localReviewMap.size,0);});
+console.log("FM AI 10.5–11.4 advisor checks: "+checks+"/"+checks);

@@ -6341,6 +6341,16 @@ function renderOfficeScene(teamFit) {
     const fixtures=getOpponentAnalysisFixtures(),plan=getTactic();
     const briefing = renderManagerEvidenceBrief(managerEvidence,{conversation:managerConversationSession,careerId:getLeagueSaveModel().activeLeagueSaveId,
       lineupContext:{teamFit,evaluate:lineup=>getTeamFit(null,lineup),
+        getCareerReviewContext:()=>{
+          const s=state.leagueSeason,careerId=getLeagueSaveModel().activeLeagueSaveId;
+          if(!isLeagueModeActive()||!s||!careerId||state.leaguePlayoff?.status==="active")return null;
+          const fixtures=(s.fixtures||[]).flatMap(r=>(r.matches||[]).filter(m=>m.homeClubId===s.managerClubId||m.awayClubId===s.managerClubId).map(m=>({
+            fixtureId:m.id,round:m.round,status:m.status,played:m.status==="completed"&&m.result?.simulated===false&&!m.result?.administrative
+          })));
+          return {careerId,seasonKey:JSON.stringify([s.managerClubId,s.tier?.id||s.competition?.tierId||"league",s.seasonNumber]),
+            asOf:{season:Number(s.seasonNumber),week:Number(state.clubWeekState?.week),day:{analysis:1,inbox:2,training:3,match_prep:5,matchday:6,review:7}[state.clubWeekState?.phase]},
+            fixtures,matchIds:normalizePlayerSeasonStats(state.playerSeasonStats).matchIds,conditions:getPlayerCondition()};
+        },
         opponentContext:{fixture:fixtures.find(f=>f.isCurrent===true)||null,plan},
         rotationContext:{fixtures:fixtures.slice(0,9),plan,conditions,matchIntensity:getMatchIntensityFactor(),
           trainingIntensity:calculateWeeklyTrainingIntensity({program:getSelectedTrainingProgramComposition(),focusId:state.weeklyTrainingFocus?.focusId||null})},
