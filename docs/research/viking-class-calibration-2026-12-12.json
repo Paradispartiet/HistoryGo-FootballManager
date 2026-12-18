@@ -1,0 +1,250 @@
+{
+  "schema": "viking-class-calibration-v1",
+  "mode": "research_only",
+  "method": "Editorial sensitivity scenarios using existing catalogue class tiers and referenced profiles; not measured player ratings. No canonical or source-approved class.",
+  "records": [
+    {
+      "id": "allan_gaarde",
+      "range": [
+        83,
+        86
+      ],
+      "proposal": 85,
+      "referenceProfiles": [
+        {
+          "id": "magnus_svensson",
+          "classHeight": 84
+        },
+        {
+          "id": "martin_andresen",
+          "classHeight": 85
+        }
+      ],
+      "reason": "200+ danske toppseriekamper og 81 Viking-seriekamper; bred midtbanerolle, ingen landskamper i klubbportrettet.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "jorgen_tengesdal",
+      "range": [
+        80,
+        83
+      ],
+      "proposal": 82,
+      "referenceProfiles": [
+        {
+          "id": "bjorn_dahl",
+          "classHeight": 82
+        },
+        {
+          "id": "andre_danielsen",
+          "classHeight": 84
+        }
+      ],
+      "reason": "94 Viking-seriekamper og flere sesonger i norsk toppfotball, flere dokumenterte roller.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "mathias_bringaker",
+      "range": [
+        78,
+        82
+      ],
+      "proposal": 80,
+      "referenceProfiles": [
+        {
+          "id": "peter_ijeh",
+          "classHeight": 84
+        },
+        {
+          "id": "veton_berisha",
+          "classHeight": 84
+        }
+      ],
+      "reason": "42 Viking-seriekamper; konservativt spenn under etablerte spissreferanser. Ikke full karrierekartlegging.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "kristian_thorstvedt",
+      "range": [
+        87,
+        90
+      ],
+      "proposal": 88,
+      "referenceProfiles": [
+        {
+          "id": "birkir_bjarnason",
+          "classHeight": 86
+        },
+        {
+          "id": "martin_andresen",
+          "classHeight": 85
+        }
+      ],
+      "reason": "Dokumentert seniorlandslag og Serie A; landslagsnivå som karriereklasse, ikke en ferdighetsmåling.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "shayne_pattynama",
+      "range": [
+        81,
+        85
+      ],
+      "proposal": 83,
+      "referenceProfiles": [
+        {
+          "id": "thomas_pereira",
+          "classHeight": 82
+        },
+        {
+          "id": "roger_nilsen",
+          "classHeight": 85
+        }
+      ],
+      "reason": "Over 100 Viking-kamper, dokumentert venstreback. Øvrig karriere ikke fullt kalibrert.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "david_brekalo",
+      "range": [
+        83,
+        87
+      ],
+      "proposal": 85,
+      "referenceProfiles": [
+        {
+          "id": "toni_kuivasto",
+          "classHeight": 84
+        },
+        {
+          "id": "hannu_tihinen",
+          "classHeight": 86
+        }
+      ],
+      "reason": "74 Viking-kamper og dokumentert overgang; bredt spenn fordi øvrig karriere ikke er fullstendig kontrollert.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "gianni_stensness",
+      "range": [
+        81,
+        85
+      ],
+      "proposal": 83,
+      "referenceProfiles": [
+        {
+          "id": "viljar_vevatne",
+          "classHeight": 82
+        },
+        {
+          "id": "toni_kuivasto",
+          "classHeight": 84
+        }
+      ],
+      "reason": "Dokumentert stopper/defensiv midtbane; nivåspenn på eksisterende stopperreferanser, ikke ferdighetsrating.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "patrik_gunnarsson",
+      "range": [
+        81,
+        84
+      ],
+      "proposal": 82,
+      "referenceProfiles": [
+        {
+          "id": "lars_gaute_bo",
+          "classHeight": 82
+        },
+        {
+          "id": "iven_austbo",
+          "classHeight": 83
+        }
+      ],
+      "reason": "Dokumentert keeper i Viking; begrenset karrieredokumentasjon i denne pakken, provisorisk spenn.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "king_osei_gyan",
+      "range": [
+        80,
+        84
+      ],
+      "proposal": 82,
+      "referenceProfiles": [
+        {
+          "id": "kristoffer_lokberg",
+          "classHeight": 82
+        },
+        {
+          "id": "joe_bell",
+          "classHeight": 84
+        }
+      ],
+      "reason": "56 Viking-seriekamper, 57 belgiske kamper og én A-landskamp i klubbportrettet.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "patrik_ingelsten",
+      "range": [
+        80,
+        84
+      ],
+      "proposal": 82,
+      "referenceProfiles": [
+        {
+          "id": "yann_erik_de_lanlay",
+          "classHeight": 83
+        },
+        {
+          "id": "alexander_odegaard",
+          "classHeight": 83
+        }
+      ],
+      "reason": "57 Viking-seriekamper, dokumentert høyre angriper. Ufullstendig øvrig karrieregrunnlag.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    },
+    {
+      "id": "sebastian_sebulonsen",
+      "range": [
+        79,
+        85
+      ],
+      "proposal": 82,
+      "referenceProfiles": [
+        {
+          "id": "bjorn_dahl",
+          "classHeight": 82
+        },
+        {
+          "id": "sondre_bjorshol",
+          "classHeight": 83
+        }
+      ],
+      "reason": "Dokumentert høyreback i Viking, bredt spenn fordi øvrig karriere ikke er kontrollert.",
+      "approval": "research_only",
+      "classSource": "utledet",
+      "publicationAllowed": false
+    }
+  ],
+  "publicationAllowed": false
+}
