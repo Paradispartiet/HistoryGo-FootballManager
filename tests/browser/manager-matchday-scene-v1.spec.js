@@ -1735,3 +1735,85 @@ test("Coach AI: eksplisitt trener, synlig pause, godkjent grep og lagring", {tag
   expect(done.lastMatch.timeline).toHaveLength(18);
   await expectNoHorizontalOverflow(page);
 });
+
+test("Coach AI klubbuke: karrierevalg gjenopprettes og følger kampøkten", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  await openMatchday(page);
+  const panel=page.locator("#matchdayCommand [data-coach-career]");
+  const select=panel.locator("[data-coach-career-select]");
+  await expect(select).toHaveValue("manual");
+  await select.selectOption("eggen-rbk-1990s");
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league);
+  const chosen=await read();
+  expect(chosen.coachAICareer).toMatchObject({saveId:"matchday_scene_v1",profileId:"eggen-rbk-1990s",history:[]});
+  expect(chosen.matchday.session).toBeNull();
+  await page.reload();
+  await openMatchday(page);
+  await expect(select).toHaveValue("eggen-rbk-1990s");
+  await page.locator("#matchdayCommand .matchday-scene-action").click();
+  await expect(page.locator(".matchday-kickoff-button")).toBeVisible();
+  const pre=(await read()).matchday.session;
+  expect(pre.coachAIProfile).toBe("eggen-rbk-1990s");
+  expect(pre.timeline).toHaveLength(0);
+  await expect(page.locator("#matchdayResult [data-coach-ai-select]")).toHaveValue("eggen-rbk-1990s");
+  await expectNoHorizontalOverflow(page);
+});
+
+test("Coach AI klubbuke: godkjent treningsprogram og fokus, ingen utdaterte forslag", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  test.setTimeout(120000);
+  // Use the actual migrated squad from the existing league fixture. Supply
+  // physical status explicitly, rather than inventing missing data in AI.
+  await page.evaluate(async()=>{
+    const {createCondition}=await import("/src/football-player-condition.js");
+    const envelope=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1"));
+    const league=envelope.sessions.league;
+    const ids=[...new Set([...(league.teamMerits?.squadPlayerIds||[]),...Object.values(league.lineup||{}).map(r=>r.playerId)].filter(Boolean))];
+    if(ids.length<11)throw Error("Fixture roster missing");
+    league.playerCondition=ids.map(id=>({...createCondition(id,id),load:10}));
+    league.clubWeekState={...league.clubWeekState,phase:"training"};
+    league.weeklyTrainingFocus=null;
+    league.weeklyTrainingProgram=null;
+    league.matchday={lastMatch:null,session:null};
+    localStorage.setItem("hgfm.modeSessions.v1",JSON.stringify(envelope));
+  });
+  await page.reload();
+  await openMatchday(page);
+  const panel=page.locator("#matchdayCommand [data-coach-career]");
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league);
+  await panel.locator("[data-coach-career-select]").selectOption("knutsen-glimt");
+  await panel.locator('[data-coach-prep-kind="program"]').click();
+  const accept=panel.locator('[data-coach-prep-accept="program"]');
+  await expect(accept).toBeVisible();
+  expect((await read()).weeklyTrainingProgram).toBeNull();
+  // Simulate another tab changing the saved career while the preview is open.
+  await page.evaluate(()=>{
+    const envelope=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1"));
+    envelope.sessions.league.coachAICareer.revision++;
+    localStorage.setItem("hgfm.modeSessions.v1",JSON.stringify(envelope));
+  });
+  await accept.click();
+  await expect(accept).toBeDisabled();
+  expect((await read()).weeklyTrainingProgram).toBeNull();
+  await page.reload();
+  await openMatchday(page);
+  await panel.locator('[data-coach-prep-kind="program"]').click();
+  await expect(accept).toBeVisible();
+  await accept.click();
+  const programmed=await read();
+  expect(programmed.weeklyTrainingProgram.programId).toBeTruthy();
+  expect(programmed.coachAICareer.history).toHaveLength(1);
+  expect(programmed.coachAICareer.history[0].action.programId).toBe(programmed.weeklyTrainingProgram.programId);
+  await expect(panel.locator('[data-coach-prep-kind="program"]')).toHaveCount(0);
+  await panel.locator('[data-coach-prep-kind="focus"]').click();
+  const focus=panel.locator('[data-coach-prep-accept="focus"]');
+  await expect(focus).toBeVisible();
+  await focus.click();
+  await expect.poll(async()=>(await read()).coachAICareer.history.length).toBe(2);
+  const focused=await read();
+  expect(focused.weeklyTrainingFocus.focusId).toBe(focused.coachAICareer.history[1].action.focusId);
+  expect(focused.weeklyTrainingFocus.coachAIProfile).toBe("knutsen-glimt");
+  expect(focused.matchday.session).toBeNull();
+  await page.reload();
+  await openMatchday(page);
+  expect((await read()).coachAICareer.history).toEqual(focused.coachAICareer.history);
+  await expectNoHorizontalOverflow(page);
+});

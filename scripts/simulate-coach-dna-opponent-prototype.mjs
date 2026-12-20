@@ -79,3 +79,76 @@ for(const club of profiles){
 }
 console.log("Club profiles",JSON.stringify({total:profiles.length,testedCoachProfilePairs:tested,rawProfilesWithoutCompleteTraits:unsupported}));
 console.log("Coach DNA opponent prototype: "+n+"/"+n);
+
+// Coach AI 3.0b: career scope and actual specialist engines, without writes.
+import {coachCareerSelection,coachCareerSteps,proposeCoachCareerStep,validateCoachCareerStep,recordCoachCareerStep,coachCareerHistory} from "../src/football-coach-dna-career.js";
+import {captureModeSession,applyModeSession,createSecondarySession} from "../src/football-mode-sessions.js";
+import {getTrainingProgramCompositionIds} from "../src/football-training-program-compositions.js";
+import {TRAINING_FOCUSES} from "../src/football-training-week.js";
+const ca=coachCareerSelection(null,"save-1",K);
+const ctx={active:true,mode:"league",session:null,saveId:"save-1",fixtureId:fixture.fixtureId,fixture,season:1,week:4,phase:"matchday",programId:null,focusId:null,analysisReady:false};
+const careerInputs={strategy:base,lineup:{snapshot,teamFit:evaluate(tactics.find(t=>t.id===currentPlanId)),roleFamiliarity:{},lockedSlotIds:[],
+ allowedPlayerIdsBySlot:Object.fromEntries(formation.slots.map(s=>[s.slotId,players.map(p=>p.id)])),evaluate:xi=>calculateTeamFit({lineup:xi,formation,tactic:tactics.find(t=>t.id===currentPlanId),players,roles})}};
+const proposal=proposeCoachCareerStep(ca,ctx,"strategy",careerInputs);
+const checkCareer=(name,fn)=>check("career "+name,fn);
+checkCareer("selected trainer is career scoped",()=>{assert.equal(ca.profileId,K);assert.deepEqual(coachCareerSteps(ctx,ca),["lineup","strategy"]);assert.deepEqual(coachCareerSteps({...ctx,saveId:"other"},ca),[])});
+checkCareer("same canonical strategy",()=>{assert.equal(proposal.status,"proposal");assert.equal(proposal.action.planId,k.proposal.plan.planId);assert.deepEqual(proposal.action.analysisPlan,k.proposal.analysisPlan)});
+checkCareer("Eggen strategy differs",()=>assert.notEqual(proposeCoachCareerStep(coachCareerSelection(ca,"save-1",E),ctx,"strategy",careerInputs).action.planId,proposal.action.planId));
+checkCareer("no automatic execution or mutation",()=>{const before=JSON.stringify(ca);assert.deepEqual(proposeCoachCareerStep(ca,ctx,"strategy",careerInputs),proposal);assert.equal(proposal.execution,false);assert.equal(JSON.stringify(ca),before)});
+checkCareer("revalidate exact proposal",()=>assert.deepEqual(validateCoachCareerStep(ca,ctx,proposal,careerInputs),proposal.action));
+checkCareer("reject changed phase, week, fixture, profile",()=>{
+ for(const [c,career] of [[{...ctx,phase:"training"},ca],[{...ctx,week:5},ca],[{...ctx,fixtureId:"new"},ca],[ctx,coachCareerSelection(ca,"save-1",E)]])assert.equal(validateCoachCareerStep(career,c,proposal,careerInputs),null);
+});
+checkCareer("reject tampered command",()=>assert.equal(validateCoachCareerStep(ca,ctx,{...proposal,action:{...proposal.action,planId:"invented"}},careerInputs),null));
+checkCareer("no suggestions during active match, nonleague, inactive or missing opponent",()=>{
+ for(const c of [{...ctx,session:{}},{...ctx,mode:"scenario"},{...ctx,active:false},{...ctx,fixture:null}])assert.deepEqual(coachCareerSteps(c,ca),[]);
+});
+checkCareer("manual existing analysis stays intact",()=>assert.ok(!coachCareerSteps({...ctx,analysisReady:true},ca).includes("strategy")));
+const logged=recordCoachCareerStep(ca,ctx,proposal);
+checkCareer("record once with immutable original and fixture scope",()=>{
+ assert.equal(ca.history.length,0);assert.equal(logged.history.length,1);assert.equal(logged.revision,ca.revision+1);assert.equal(recordCoachCareerStep(logged,ctx,proposal),logged);
+ assert.deepEqual(coachCareerHistory(logged,ctx),logged.history);assert.deepEqual(coachCareerHistory(logged,{...ctx,fixtureId:"new"}),[]);
+});
+checkCareer("manual takeover preserves history, new save clears history",()=>{
+ const manual=coachCareerSelection(logged,"save-1","manual");
+ assert.equal(manual.profileId,null);assert.deepEqual(manual.history,logged.history);assert.deepEqual(coachCareerSteps(ctx,manual),[]);assert.deepEqual(coachCareerSelection(logged,"save-2",K).history,[]);
+});
+checkCareer("mode snapshot isolates and restores career",()=>{
+ const snap=captureModeSession({coachAICareer:logged});assert.deepEqual(snap.coachAICareer,logged);
+ const state={};applyModeSession(state,snap);assert.deepEqual(state.coachAICareer,logged);assert.notEqual(state.coachAICareer,logged);
+ assert.equal(createSecondarySession(snap,"scenario").coachAICareer,undefined);
+});
+checkCareer("canonical lineup on matchday",()=>{
+ const r=proposeCoachCareerStep(ca,ctx,"lineup",careerInputs);
+ assert.equal(r.status,"proposal");assert.equal(Object.keys(r.action.lineup).length,11);
+ assert.deepEqual(validateCoachCareerStep(ca,ctx,r,careerInputs),r.action);
+});
+const trainCtx={...ctx,phase:"training",analysisReady:true};
+const catalogue=read("data/football_individual_training.json");
+const trainInput={training:{
+ players:players.map(p=>({...p,roleId:lineup[formation.slots.find(s=>"p-"+s.slotId===p.id).slotId].roleId,roleFamiliarity:10})),conditions,
+ context:{teamFit:careerInputs.lineup.teamFit,wearRisk:0.1,injuryRisk:0.1},
+ allowedProgramIds:getTrainingProgramCompositionIds(),allowedFocusIds:TRAINING_FOCUSES.map(f=>f.id),
+ staffCategories:[],existingAssignments:[],lockedPlayerIds:[],individualCatalogue:catalogue,allowedIndividualTrackIds:catalogue.tracks.map(t=>t.id)}};
+checkCareer("program from actual training engine, no focus until program chosen",()=>{
+ const r=proposeCoachCareerStep(ca,trainCtx,"program",trainInput);assert.equal(r.status,"proposal");assert.ok(getTrainingProgramCompositionIds().includes(r.action.programId));
+ assert.equal(proposeCoachCareerStep(ca,trainCtx,"focus",trainInput),null);
+ const chosen={...trainCtx,programId:r.action.programId};
+ assert.equal(proposeCoachCareerStep(ca,chosen,"program",trainInput),null);
+ const focus=proposeCoachCareerStep(ca,chosen,"focus",trainInput);
+ assert.equal(focus.status,"proposal");assert.ok(TRAINING_FOCUSES.some(f=>f.id===focus.action.focusId));
+ assert.equal(proposeCoachCareerStep(ca,{...chosen,focusId:focus.action.focusId},"focus",trainInput),null);
+});
+checkCareer("individual coaching respects capacity",()=>{
+ const r=proposeCoachCareerStep(ca,trainCtx,"individual",trainInput);assert.equal(r.status,"proposal");assert.ok(r.action.assignments.length<=r.summary.capacity);
+});
+checkCareer("high load requests recovery",()=>{
+ const r=proposeCoachCareerStep(ca,trainCtx,"program",{training:{...trainInput.training,conditions:conditions.map(c=>({...c,load:85}))}});
+ assert.equal(r.action.programId,"recovery_prevention");
+});
+checkCareer("missing physical status blocks training",()=>{
+ const r=proposeCoachCareerStep(ca,trainCtx,"program",{training:{...trainInput.training,conditions:conditions.slice(1)}});
+ assert.equal(r.status,"manual-review");assert.equal(r.action,null);
+});
+checkCareer("phase gates reject training on matchday",()=>assert.equal(proposeCoachCareerStep(ca,ctx,"program",trainInput),null));
+console.log("Coach DNA opponent and career: "+n+"/"+n);

@@ -7,6 +7,7 @@ import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndiv
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { validateFineClockSave, validateAbandonedMatchSave } from "./football-match-clock-save.js";
 import { COACH_PROFILES, coachProfile, coachFixtureId, coachPilotEligible, coachSessionSelection, coachLiveInput, coachLiveProposal, coachCommand, recordCoachAction } from "./football-coach-dna-app-adapter.js";
+import { validCoachCareerContext, coachCareerSelection, coachCareerSteps, proposeCoachCareerStep, validateCoachCareerStep, recordCoachCareerStep, coachCareerHistory } from "./football-coach-dna-career.js";
 import { reviewLeaguePlans, describePlanEvidence, normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
@@ -236,6 +237,7 @@ import {
 import { createRoleLearningViewModel } from "./football-role-learning-view-model.js";
 import {
   createTrainingProgramCompositions,
+  getTrainingProgramCompositionIds,
   getTrainingProgramCompositionById
 } from "./football-training-program-compositions.js";
 // Ukens plan: den ene modellen som binder ramme, tema og enkeltspiller sammen.
@@ -4603,6 +4605,20 @@ function playMatchday() {
     weaknessWorkBonus: getLineupWeaknessWork(teamFit).bonus
   });
 
+  // Persisted week decisions belong to this fixture only; selection carries
+  // forward to the supported live pilot without changing its eligibility.
+  if(state.matchday.session&&isLeagueSeasonActive()&&!opponent.isPlayoff){
+    const context={saveId:state.gameStartState.activeLeagueSaveId,fixtureId:opponent.matchId,
+      season:Number(state.leagueSeason.seasonNumber),week:Number(state.clubWeekState.week)};
+    const records=coachCareerHistory(state.coachAICareer,context);
+    if(records.length)state.matchday.session.coachAIPreparation=records;
+    const profile=state.coachAICareer?.saveId===context.saveId?coachProfile(state.coachAICareer.profileId):null;
+    if(profile){
+      const selected=coachSessionSelection(state.matchday.session,profile);
+      if(prepareFineClockPilot(selected)?.matchClockVersion===2)state.matchday.session=selected;
+    }
+  }
+
   // Frys faktisk startellever og benk før kamp; senere laguttak kan ikke
   // endre grunnlaget for korrespondanse om dette oppgjøret.
   if (state.matchday.session && isLeagueModeActive()) {
@@ -4640,7 +4656,7 @@ function playMatchday() {
       const r=currentChoiceRegister(),optionId=state.weeklyTrainingFocus?.focusId;
       const action=choiceDecision(r,context,"level"),savedKey=state.weeklyTrainingFocus?.choiceReuseKey;
       const automatic=Boolean(savedKey&&action.mode==="automatic"&&action.key===savedKey&&action.optionId===optionId);
-      if(!savedKey||automatic)saveChoiceRegister(recordChoice(r,{event:context,standing:"level",
+      if(!coachProfile(state.weeklyTrainingFocus?.coachAIProfile)&&(!savedKey||automatic))saveChoiceRegister(recordChoice(r,{event:context,standing:"level",
         optionId,matchId:state.matchday.session.id,eventIndex:0,domain:"training_focus",automatic}));
     }
     state.weeklyTrainingFocus = {
@@ -5013,6 +5029,7 @@ function commitCompletedMatchday(session) {
       : null;
     if (isLeagueModeActive()) saveChoiceRegister(completeChoiceMatch(reviewLeaguePlans(currentChoiceRegister(),session),session.id));
     if(session.coachAIHistory?.length)result.coachAIHistory=session.coachAIHistory.map(row=>({...row}));
+    if(session.coachAIPreparation?.length)result.coachAIPreparation=session.coachAIPreparation;
     state.matchday.lastMatch = result;
     if (Array.isArray(session.clubMailSelection)) {
       state.matchday.lastMatch.clubMailSelection = session.clubMailSelection.map(player => ({ ...player }));
@@ -6355,6 +6372,7 @@ function renderOfficeScene(teamFit) {
           roleFamiliarity:getRoleFamiliarityStore(),matchIntensity:getMatchIntensityFactor(),
           trainingIntensity:calculateWeeklyTrainingIntensity({program:getSelectedTrainingProgramComposition(),focusId:state.weeklyTrainingFocus?.focusId||null})}}});
     if (briefing) { assistantHost.append(briefing); assistantHost.hidden = false; }
+    if(appendCoachCareerPanel(assistantHost))assistantHost.hidden=false;
   }
 }
 
@@ -7746,7 +7764,7 @@ function weeklyTrainingPreferenceContext(opponent=getMiniSeasonNextOpponent(),te
     weakness:state.matchday?.lastMatch?.exposedWeaknessMetric,
     fatigueBand:Math.floor(getSquadFatiguePenalty(teamFit)/2)},TRAINING_FOCUSES);
 }
-function selectWeeklyTrainingFocus(focusId,{savedKey=null}={}) {
+function selectWeeklyTrainingFocus(focusId,{savedKey=null,coachId=null}={}) {
   const focus = getTrainingFocus(focusId);
   const week = Number(state.clubWeekState?.week);
   if (!focus || !Number.isInteger(week) || state.matchday?.session || state.weeklyTrainingFocus?.appliedSessionId) {
@@ -7760,7 +7778,7 @@ function selectWeeklyTrainingFocus(focusId,{savedKey=null}={}) {
   }
   const previousFocusId = state.weeklyTrainingFocus?.focusId || null;
   state.weeklyTrainingFocus = { focusId: focus.id, week, appliedSessionId: null,
-    ...(savedKey?{choiceReuseKey:savedKey}:{}) };
+    ...(savedKey?{choiceReuseKey:savedKey}:{}),...(coachProfile(coachId)?{coachAIProfile:coachId}:{}) };
   saveWeeklyTrainingFocus();
 
   // Treningsvalget beveger konteksten utenfor banen. Vi anvender effekten kun
@@ -11059,6 +11077,7 @@ function renderMatchdayGate(container, teamFit) {
     onPrimaryAction: handleManagerMatchdayPrimaryAction,
     onOpenTarget: openManagerMatchdayTarget
   });
+  if(!session&&!lastMatch)appendCoachCareerPanel(container);
 }
 
 // Norske trykk-etiketter for hendelser.
@@ -13174,6 +13193,174 @@ function makeSubstitution(outPlayerId, inPlayerId, {savedKey=null,matchId=null,p
   renderApp();
 }
 
+// The career panel has no private training engine or competing clock.
+// Only generate expensive XI searches on demand, and re-run on confirmation.
+const COACH_CAREER_LABELS={strategy:"Kampstrategi og motstanderanalyse",program:"Treningsprogram",individual:"Individuell trening",focus:"Treningsfokus",lineup:"Startellever"};
+function coachPrepContext(){
+  if(!isLeagueSeasonActive()||state.matchday?.session||state.clubWeekState?.phase==="review")return {active:false};
+  const opponent=getMiniSeasonNextOpponent();
+  const fixture=getOpponentAnalysisFixtures().find(f=>f.isCurrent&&f.fixtureId===opponent?.matchId);
+  const week=Number(state.clubWeekState?.week);
+  return {mode:state.modeEnvelope?.activeMode,active:isLeagueSeasonActive()&&!opponent?.isPlayoff,session:state.matchday?.session,
+    saveId:state.gameStartState?.activeLeagueSaveId,fixtureId:opponent?.matchId,fixture,
+    season:Number(state.leagueSeason?.seasonNumber),week,phase:state.clubWeekState?.phase,
+    analysisReady:Boolean(fixture&&isOpponentAnalysisPlanForFixture(normalizeOpponentAnalysisPlan(state.opponentAnalysisPlan),fixture.fixtureId)),
+    programId:state.weeklyTrainingProgram?.week===week?state.weeklyTrainingProgram.programId:null,
+    focusId:state.weeklyTrainingFocus?.week===week?state.weeklyTrainingFocus.focusId:null,
+    trainingApplied:Boolean(state.weeklyTrainingFocus?.appliedSessionId)};
+}
+function coachPrepInputs(context,kind){
+  const teamFit=getTeamFit(),formation=getFormation(),tactic=getTactic();
+  const players=getUnlockedPlayers(),ids=new Set(players.map(p=>p.id));
+  const conditions=getPlayerCondition().filter(c=>ids.has(c.playerId));
+  const asOf={season:context.season,week:context.week,day:{analysis:1,inbox:2,training:3,match_prep:5,matchday:6}[context.phase]};
+  if(kind==="lineup"||kind==="strategy"){
+    const snapshot=buildManagerEvidence({players:players.map(p=>({playerId:p.id,name:p.name})),conditions,
+      inbox:getInboxState(),asOf,intensity:getMatchIntensityFactor(),matchInput:{teamFit,formation}});
+    // 4-3-3 is the legacy tactic catalogue ID; modern_433 is its active
+    // formation view. Only this explicit equivalent ID may be adapted.
+    const tactics=state.tactics.map(t=>formation?.id==="modern_433"&&t.formation==="4-3-3"?{...t,formation:"modern_433"}:t);
+    const lineup=Object.fromEntries((teamFit?.assignments||[]).map(a=>[a.slot.slotId,{playerId:a.player?.id,roleId:a.role?.id}]));
+    return {lineup:{snapshot,teamFit,roleFamiliarity:getRoleFamiliarityStore(),lockedSlotIds:[],
+      allowedPlayerIdsBySlot:Object.fromEntries((formation?.slots||[]).map(slot=>[slot.slotId,players.map(p=>p.id)])),
+      evaluate:xi=>getTeamFit(null,xi),maxEvaluations:120},
+      strategy:{snapshot,formation,lineup,tactics,allowedPlanIds:tactics.filter(t=>t.formation===formation?.id).map(t=>t.id),
+      currentPlanId:tactic?.id,maxIntensity:tactic?.intensity,evaluate:t=>getTeamFit(state.tactics.find(x=>x.id===t.id),lineup)}};
+  }
+  const offPitchState=getOffPitchState(),planned=getPlannedRoleByPlayerId();
+  const roleStore=getRoleFamiliarityStore();
+  const risk=v=>Number.isFinite(v)?Math.max(0,Math.min(1,v>1?v/100:v)):null;
+  return {training:{players:players.map(p=>({...p,roleId:planned[p.id]||null,
+    roleFamiliarity:planned[p.id]?getRoleFamiliarity(roleStore,p.id,planned[p.id]):null,
+    weaknesses:getPlayerWeaknesses(p).filter(w=>planned[p.id]&&w.bitesInRoles?.some(r=>r.id===planned[p.id]||r.roleId===planned[p.id])).map(w=>({...w,roleRelevant:true}))})),conditions,
+    context:{teamFit,opponent:context.fixture.opponent,formation,tactic,formationMatchup:context.fixture.formationMatchup,
+      coachContext:getCoachContext(),lastMatchWeaknessMetric:state.matchday?.lastMatch?.exposedWeaknessMetric||null,
+      offPitchState,recentTrainingFocusIds:offPitchState.recentTrainingProgramIds,staffIdentity:getStaffIdentitySummary(),
+      wearRisk:risk(offPitchState.team?.wear),injuryRisk:risk(offPitchState.team?.injuryRisk)},
+    allowedProgramIds:getTrainingProgramCompositionIds(),allowedFocusIds:TRAINING_FOCUSES.map(f=>f.id),
+    staffCategories:(getCoachContext()?.activeStaff||[]).map(m=>m.category).filter(Boolean),
+    existingAssignments:getIndividualAssignments(),lockedPlayerIds:[],
+    individualCatalogue:state.individualTrainingCatalogue,allowedIndividualTrackIds:(state.individualTrainingCatalogue?.tracks||[]).map(t=>t.id)}};
+}
+function coachPrepTitle(row){
+  const a=row.action||{},p=row.summary||{};
+  return row.kind==="focus"?getTrainingFocus(a.focusId)?.name||p.title:p.title;
+}
+function appendCoachPreparationHistory(parent,rows){
+  if(!Array.isArray(rows)||!rows.length)return;
+  const details=document.createElement("details");details.className="matchday-decision-entry";details.dataset.coachPrepHistory="true";
+  const summary=document.createElement("summary");summary.textContent="Trenerens kampforberedelser · "+rows.length+" godkjente valg";details.append(summary);
+  for(const row of rows){
+    if(!coachProfile(row.profileId)||!COACH_CAREER_LABELS[row.kind])continue;
+    appendMatchdayMeta(details,COACH_PROFILES[row.profileId]+" · "+COACH_CAREER_LABELS[row.kind]+": "+coachPrepTitle(row));
+  }
+  parent.append(details);
+}
+function executeCoachPrep(context,proposal,action){
+  const career=state.coachAICareer;
+  const next=recordCoachCareerStep(career,context,proposal);
+  if(next===career)return false;
+  // All actions confirmed from the fresh proposal; save only canonical state.
+  if(proposal.kind==="strategy"){
+    const plan=state.tactics.find(t=>t.id===action.planId);
+    if(!plan||context.analysisReady)return false;
+    const workspace=createOpponentAnalysisWorkspace({fixture:context.fixture,formation:getFormation(),tactic:plan,tactics:state.tactics});
+    if(!createOpponentAnalysisPlan({workspace,focusId:action.analysisPlan.focusId,countermeasureId:action.analysisPlan.countermeasureId,week:context.week}))return false;
+    const old=state.selectedTacticId;
+    state.selectedTacticId=plan.id;
+    state.coachAICareer=next;
+    const result=saveOpponentAnalysisPlanFromClubRoom(action.analysisPlan);
+    if(!result.saved){state.selectedTacticId=old;state.coachAICareer=career;return false;}
+    return true;
+  }
+  if(proposal.kind==="program"){
+    const program=getTrainingProgramCompositionById(action.programId,coachPrepInputs(context,"program").training.context);
+    if(!program||state.weeklyTrainingProgram?.applied||context.programId)return false;
+    state.coachAICareer=next;selectWeeklyTrainingProgram(program);return true;
+  }
+  if(proposal.kind==="focus"){
+    if(!getTrainingFocus(action.focusId)||context.focusId||state.weeklyTrainingFocus?.appliedSessionId)return false;
+    state.coachAICareer=next;selectWeeklyTrainingFocus(action.focusId,{coachId:career.profileId});return true;
+  }
+  if(proposal.kind==="individual"){
+    const current=getIndividualAssignments();
+    const combined=[...current,...action.assignments];
+    const clean=sanitizeIndividualAssignments(combined,{catalogue:state.individualTrainingCatalogue,capacity:getIndividualTrainingCapacity(),week:context.week});
+    if(clean.assignments.length!==combined.length||new Set(combined.map(a=>a.playerId)).size!==combined.length)return false;
+    state.coachAICareer=next;state.individualTraining={week:context.week,assignments:clean.assignments};
+    saveIndividualTraining();renderApp();return true;
+  }
+  if(proposal.kind==="lineup"){
+    const rows=Object.values(action.lineup);
+    if(rows.length!==11||new Set(rows.map(r=>r.playerId)).size!==11||rows.some(r=>!isPlayerUnlocked(r.playerId)))return false;
+    state.coachAICareer=next;state.lineup={...state.lineup,...action.lineup};renderApp();return true;
+  }
+  return false;
+}
+function appendCoachCareerPanel(parent){
+  const context=coachPrepContext();
+  if(!validCoachCareerContext(context))return false;
+  const panel=document.createElement("aside");panel.className="matchday-decision-entry";panel.dataset.coachCareer="true";
+  appendMatchdaySubheading(panel,"Trener-AI · klubbuka");
+  const select=document.createElement("select");select.dataset.coachCareerSelect="true";select.setAttribute("aria-label","Velg karrieretrener");
+  for(const [id,label] of [["manual","Manuell manager"],...Object.entries(COACH_PROFILES)]){
+    const option=document.createElement("option");option.value=id;option.textContent=label;select.append(option);
+  }
+  const career=state.coachAICareer;
+  select.value=career?.saveId===context.saveId?coachProfile(career.profileId)||"manual":"manual";
+  select.addEventListener("change",()=>{
+    const fresh=coachPrepContext();
+    if(!validCoachCareerContext(fresh)||fresh.saveId!==context.saveId||fresh.fixtureId!==context.fixtureId)return;
+    state.coachAICareer=coachCareerSelection(state.coachAICareer,fresh.saveId,select.value);renderApp();
+  });
+  panel.append(select);
+  if(select.value!=="manual"){
+    appendMatchdayMeta(panel,"Neste: "+context.fixture.opponent.name+" · uke "+context.week+". Trenerens valg krever godkjenning.");
+    const preview=document.createElement("div");preview.dataset.coachCareerPreview="true";
+    for(const kind of coachCareerSteps(context,career)){
+      const button=document.createElement("button");button.type="button";button.className="matchday-decision-button";
+      button.dataset.coachPrepKind=kind;button.textContent="Foreslå "+COACH_CAREER_LABELS[kind].toLowerCase();
+      button.addEventListener("click",()=>{
+        preview.replaceChildren();
+        const fresh=coachPrepContext(),active=state.coachAICareer;
+        if(active!==career||!coachCareerSteps(fresh,active).includes(kind))return;
+        let proposal;
+        try{proposal=proposeCoachCareerStep(active,fresh,kind,coachPrepInputs(fresh,kind));}
+        catch(_){appendMatchdayMeta(preview,"Datagrunnlaget må avklares manuelt.");return;}
+        if(proposal?.status!=="proposal"){appendMatchdayMeta(preview,proposal?.reason||"Forslag ikke tilgjengelig.");return;}
+        appendMatchdayMeta(preview,coachPrepTitle(proposal));
+        if(proposal.summary.detail)appendMatchdayMeta(preview,proposal.summary.detail);
+        if(proposal.summary.watch)appendMatchdayMeta(preview,"Se etter: "+proposal.summary.watch);
+        if(proposal.summary.risk)appendMatchdayMeta(preview,"Risiko: "+proposal.summary.risk);
+        if(proposal.kind==="lineup")for(const change of proposal.summary.changes){
+          const name=id=>state.players.find(p=>p.id===id)?.name||id;
+          appendMatchdayMeta(preview,name(change.fromId)+" → "+name(change.toId));
+        }
+        if(proposal.kind==="individual")for(const row of proposal.action.assignments){
+          appendMatchdayMeta(preview,(state.players.find(p=>p.id===row.playerId)?.name||row.playerId)+" · "+(state.individualTrainingCatalogue.tracks.find(t=>t.id===row.trackId)?.name||row.trackId));
+        }
+        const accept=document.createElement("button");accept.type="button";accept.className="matchday-decision-button";accept.dataset.coachPrepAccept=kind;
+        accept.textContent="Godkjenn trenerens forslag";
+        const snapshot=JSON.stringify(captureModeSession(state));
+        let persisted;try{persisted=localStorage.getItem("hgfm.modeSessions.v1");}catch(_){return;}
+        accept.addEventListener("click",()=>{
+          const latest=coachPrepContext();
+          try{
+            if(JSON.stringify(captureModeSession(state))!==snapshot||localStorage.getItem("hgfm.modeSessions.v1")!==persisted)throw Error("stale");
+            const action=validateCoachCareerStep(state.coachAICareer,latest,proposal,coachPrepInputs(latest,kind));
+            if(!action||!executeCoachPrep(latest,proposal,action))throw Error("blocked");
+          }catch(_){accept.disabled=true;appendMatchdayMeta(preview,"Forslaget er utdatert eller blokkert. Lag et nytt forslag.");}
+        });
+        preview.append(accept);
+      });
+      panel.append(button);
+    }
+    panel.append(preview);
+    appendCoachPreparationHistory(panel,coachCareerHistory(career,context));
+  }
+  parent.append(panel);return true;
+}
+
 // Opt-in Coach AI uses the same career save, revealed clock and manager
 // handlers as the manual flow. No suggestion executes from a clock tick.
 function coachLiveLineup(session){
@@ -13231,7 +13418,8 @@ function appendCoachMatchPanel(card,session,preMatch){
   });
   panel.append(select);
   if(preMatch){
-    appendMatchdayMeta(panel,"Velg treneren som gir råd ved managerpausene. Du godkjenner hvert grep. Laguttak og trening er fortsatt dine valg.");
+    appendCoachPreparationHistory(panel,session.coachAIPreparation);
+    appendMatchdayMeta(panel,"Velg treneren som gir råd ved managerpausene. Du godkjenner hvert grep. Forberedelser kan planlegges av treneren før kampøkten opprettes.");
   }else if(coachProfile(session.coachAIProfile)){
     const input=coachInputForSession(session);
     const result=coachLiveProposal(input);
@@ -13381,6 +13569,7 @@ function renderMatchdayReport(container, lastMatch) {
   if (report.baseShape) formationParts.push(report.baseShape);
   if (report.tacticName) formationParts.push(report.tacticName);
   appendMatchdayMeta(card, `Ditt system: ${formationParts.join(" · ")}`);
+  appendCoachPreparationHistory(card,lastMatch.coachAIPreparation);
   appendCoachActionHistory(card,lastMatch);
 
   appendMatchdayMeta(
