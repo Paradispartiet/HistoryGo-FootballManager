@@ -1838,3 +1838,21 @@ test("Coach AI Play/Pause: delegation stops before a queued step and never resum
   await openMatchday(page);
   await expect(panel.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
 });
+
+test("Coach AI Play starts the canonical match clock and Pause preserves its cursor", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  await prepareAndOpenPreMatch(page);
+  const result=page.locator("#matchdayResult");
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.matchday.session);
+  const initial=await read();
+  await result.locator("[data-coach-ai-select]").selectOption("knutsen-glimt");
+  await result.locator("[data-coach-auto-toggle]").click();
+  await expect.poll(async()=>(await read()).phase).toBe("event_1");
+  await expect.poll(async()=>(await read()).liveMinute).toBeGreaterThan(0);
+  await result.locator("[data-coach-auto-toggle]").click();
+  const paused=await read();
+  expect(paused.id).toBe(initial.id);
+  expect(paused.matchClockVersion).toBe(2);
+  await page.waitForTimeout(500);
+  expect((await read()).liveMinute).toBe(paused.liveMinute);
+  await expect(result.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
+});
