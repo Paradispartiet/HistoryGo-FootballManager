@@ -6364,6 +6364,12 @@ function renderOfficeScene(teamFit) {
     const fixtures=getOpponentAnalysisFixtures(),plan=getTactic();
     const briefing = renderManagerEvidenceBrief(managerEvidence,{conversation:managerConversationSession,careerId:getLeagueSaveModel().activeLeagueSaveId,
       lineupContext:{teamFit,evaluate:lineup=>getTeamFit(null,lineup),
+        clubContext:{clubName:getSavedClubName()||getLeagueSaveModel().clubName,season:Number(season?.seasonNumber),
+          boardExpectation:state.gameStartState?.boardExpectation||season?.boardExpectation||null,
+          seasonObjective:state.gameStartState?.seasonObjective||season?.seasonGoal||null,
+          standing:standing?{position:standing.position,clubCount:table.length,played:standing.played,points:standing.points,
+            won:standing.won,drawn:standing.drawn,lost:standing.lost,totalRounds:Number(season?.competition?.rounds)}:null},
+        opponentPlanContext:{plans:state.tactics,formationId:getFormation()?.id,evaluateForPlan:(tactic,lineup)=>getTeamFit(tactic,lineup),intensityForPlan:tactic=>getMatchIntensityFactor(tactic)},
         getCareerReviewContext:()=>{
           const s=state.leagueSeason,careerId=getLeagueSaveModel().activeLeagueSaveId;
           if(!isLeagueModeActive()||!s||!careerId||state.leaguePlayoff?.status==="active")return null;

@@ -10,7 +10,8 @@ export const adaptiveCandidateLimit=124;
 export function adaptiveLineupKey(usage){
   return JSON.stringify(usage.map(p=>[p.slotId,p.playerId,p.roleId]).sort((a,b)=>stable(a[0],b[0])));
 }
-export function chooseAdaptiveLineup({candidates,conditions,roleFamiliarity,matchIntensity,experiencePriorityIds=[]}={}){
+export function chooseAdaptiveLineup({candidates,conditions,roleFamiliarity,matchIntensity,experiencePriorityIds=[],clubPriority=null,periodMinutes={}}={}){
+  if(clubPriority!==null&&!["sports","sustainability","development"].includes(clubPriority))return null;
   if(!Array.isArray(candidates)||!candidates.length||candidates.length>adaptiveCandidateLimit||
     !Array.isArray(conditions)||typeof matchIntensity!=="number"||!Number.isFinite(matchIntensity)||matchIntensity<0.6||matchIntensity>1.6)return null;
   const byId=new Map();
@@ -32,11 +33,17 @@ export function chooseAdaptiveLineup({candidates,conditions,roleFamiliarity,matc
     const mean=round(loads.reduce((a,b)=>a+b,0)/11);
     const familiarity=summarizeLineupFamiliarity(roleFamiliarity,u).averageFamiliarity;
     ranked.push({candidate,key,teamScore:candidate.teamScore,meanPostMatchLoad:mean,peakPostMatchLoad:Math.max(...loads),
-      familiarity,experienceReviewStarters:selected.filter(c=>priorities.has(c.playerId)&&c.load>=65).length,balanceValue:round(0.55*candidate.teamScore+0.45*(100-mean))});
+      familiarity,experienceReviewStarters:selected.filter(c=>priorities.has(c.playerId)&&c.load>=65).length,
+      ...(clubPriority==="development"?{periodStarterMinutes:u.reduce((n,p)=>n+(Object.hasOwn(periodMinutes??{},p.playerId)&&Number.isFinite(periodMinutes[p.playerId])&&periodMinutes[p.playerId]>=0?periodMinutes[p.playerId]:0),0)}:{}),
+      balanceValue:round(0.55*candidate.teamScore+0.45*(100-mean))});
   }
   if(!ranked.length)return null;
   const best=Math.max(...ranked.map(r=>r.balanceValue));
-  const close=ranked.filter(r=>r.balanceValue>=best-familiarityWindow).sort((a,b)=>b.familiarity-a.familiarity||a.experienceReviewStarters-b.experienceReviewStarters||b.balanceValue-a.balanceValue||
+  // Explicit club priorities operate only within the existing one-point balance window.
+  const clubOrder=(a,b)=>clubPriority==="sports"?b.teamScore-a.teamScore:
+    clubPriority==="sustainability"?a.meanPostMatchLoad-b.meanPostMatchLoad||a.peakPostMatchLoad-b.peakPostMatchLoad:
+    clubPriority==="development"?a.periodStarterMinutes-b.periodStarterMinutes:0;
+  const close=ranked.filter(r=>r.balanceValue>=best-familiarityWindow).sort((a,b)=>clubOrder(a,b)||b.familiarity-a.familiarity||a.experienceReviewStarters-b.experienceReviewStarters||b.balanceValue-a.balanceValue||
     a.peakPostMatchLoad-b.peakPostMatchLoad||stable(a.key,b.key));
   return {...close[0],eligibleCandidates:ranked.length,evaluatedCandidates:seen.size,bestBalanceValue:best,familiarityWindow};
 }
