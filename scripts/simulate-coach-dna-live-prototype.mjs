@@ -227,6 +227,15 @@ for(const profile of [K,E]){
     const before=league;
     if(playedReports.length)check(profile+" round "+round+" rejects previous report before registration",()=>assert.equal(completeLeagueRound(before,playedReports.at(-1)),before));
     check(profile+" round "+round+" rejects wrong round metadata",()=>assert.equal(completeLeagueRound(before,{...report,leagueContext:{...report.leagueContext,round:round+1}}),before));
+    check(profile+" round "+round+" rejects wrong round without fixture ID",()=>assert.equal(completeLeagueRound(before,{...report,leagueContext:{round:round+1}}),before));
+    check(profile+" round "+round+" rejects wrong fixture without round",()=>assert.equal(completeLeagueRound(before,{...report,leagueContext:{fixtureId:run.fixtureId+"-stale"}}),before));
+    if(round===1){
+      const expected=completeLeagueRound(before,report);
+      check(profile+" valid round-only metadata accepted",()=>assert.deepEqual(completeLeagueRound(before,{...report,leagueContext:{round}}),expected));
+      check(profile+" valid fixture-only metadata accepted",()=>assert.deepEqual(completeLeagueRound(before,{...report,leagueContext:{fixtureId:run.fixtureId}}),expected));
+      const {leagueContext,...legacyReport}=report;
+      check(profile+" legacy report without metadata remains supported",()=>assert.deepEqual(completeLeagueRound(before,legacyReport),expected));
+    }
     league=completeLeagueRound(league,report);
     seen.add(run.fixtureId);playedReports.push(report);
     week=await advanceClubWeekPhaseFromBrowser(week);
