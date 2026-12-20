@@ -1856,3 +1856,41 @@ test("Coach AI Play starts the canonical match clock and Pause preserves its cur
   expect((await read()).liveMinute).toBe(paused.liveMinute);
   await expect(result.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
 });
+
+test("Coach AI season: registered full time advances exactly one week and never restarts on reload", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  test.setTimeout(120000);
+  await page.clock.install();
+  await openMatchday(page);
+  const command=page.locator("#matchdayCommand");
+  await command.locator("[data-coach-career-select]").selectOption("knutsen-glimt");
+  await expect(command.locator("[data-coach-auto-mode]")).toHaveValue("fixture");
+  await command.locator("[data-coach-auto-mode]").selectOption("season");
+  await expect(command.locator("[data-coach-auto-mode]")).toHaveValue("season");
+  await command.locator(".matchday-scene-action").click();
+  const result=page.locator("#matchdayResult");
+  await result.locator(".matchday-kickoff-button").click();
+  for(let i=0;i<3;i++){
+    await result.getByRole("button",{name:"Hopp til pausen"}).click();
+    await result.locator(".matchday-event-card .matchday-decision-button").first().click();
+  }
+  await result.getByRole("button",{name:"Hopp til full tid"}).click();
+  await result.getByRole("button",{name:"Åpne kamprapport"}).click();
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league);
+  await expect.poll(async()=>(await read()).clubWeekState.phase).toBe("review");
+  const finished=await read();
+  expect(finished.leagueSeason.currentRound).toBe(3);
+  expect(finished.matchday.lastMatch.leagueContext.fixtureId).toBe("matchday-r2-0");
+  await command.locator("[data-coach-auto-toggle][data-review-only]").click();
+  await expect.poll(async()=>(await read()).clubWeekState.week).toBe(2);
+  const next=await read();
+  expect(next.leagueSeason.currentRound).toBe(3);
+  expect(next.leagueSeason.completedMatchIds).toEqual(finished.leagueSeason.completedMatchIds);
+  expect(next.matchday.lastMatch.id).toBe(finished.matchday.lastMatch.id);
+  const pause=command.locator('[data-coach-auto-toggle][aria-pressed="true"]');
+  if(await pause.count())await pause.click();
+  await page.reload();
+  await openMatchday(page);
+  await expect(command.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
+  expect((await read()).clubWeekState.week).toBe(2);
+  expect((await read()).leagueSeason.currentRound).toBe(3);
+});
