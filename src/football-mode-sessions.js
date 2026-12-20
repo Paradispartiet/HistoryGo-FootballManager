@@ -15,7 +15,7 @@ export const SESSION_STATE_FIELDS = Object.freeze([
   "weeklyTrainingFocus", "weeklyTrainingProgram", "individualTraining", "trainingWeek",
   "opponentAnalysisPlan", "trainingExerciseHypothesis", "trainingProblemSuggestion", "medicalRehabilitationPlan",
   "activeKnowledgeFocusId", "completedKnowledgeFocusIds", "clubWeekState",
-  "clubWeekFeedback", "clubWeekEventLog", "matchday", "miniSeason", "managerChoiceRegisters",
+  "clubWeekFeedback", "clubWeekEventLog", "matchday", "miniSeason", "managerChoiceRegisters", "coachAICareer",
   "readInboxMessageIds", "deliveredInboxMessageIds", "selectedInboxChoices",
   "firstTimePlaythrough", "teamMerits", "leagueSeason",
   "nationalTeam", "tournament", "tournamentHistory", "playerSeasonStats",
@@ -102,6 +102,7 @@ export function createSecondarySession(league, mode) {
   const session = cloneSessionValue(isObject(league) ? league : {});
   session.matchday = { lastMatch: null, session: null };
   session.managerChoiceRegisters = {};
+  delete session.coachAICareer;
   session.selectedMarkingSystem = null;
   session.phaseResponsibilitySelection = null;
   // En scenario- eller landslagsøkt arver ikke klubbens scoringsliste.
@@ -216,3 +217,4 @@ export function resetSecondarySession(envelope, state, mode) {
   if (updated.activeMode === target) applyModeSession(state, updated.sessions[target]);
   return updated;
 }
+
