@@ -147,3 +147,29 @@ for(const id of [K,E]){
   check(id+" real complete match via validated actions",()=>{assert.equal(played.session.timeline.length,18);assert.equal(played.session.liveMinute,90);assert.equal(played.session.decisions.length,3);assert.equal(played.actions.filter(x=>x.kind==="event").length,3);assert.ok(played.actions.some(x=>x.kind==="plan"));assert.ok(played.session.substitutions.length<=3)});
 }
 console.log("Coach DNA live prototype: "+n+"/"+n);
+
+// 3.0a app adapter: a real fixture uses matchId rather than fixtureId.
+import {coachPilotEligible,coachSessionSelection,coachLiveInput,coachLiveProposal,coachCommand,recordCoachAction} from '../src/football-coach-dna-app-adapter.js';
+import {validateFineClockSave} from '../src/football-match-clock-save.js';
+const matchIdOnly=s=>{const {fixtureId,...o}=s.opponent;return {...s,opponent:{...o,matchId:fixtureId}};};
+const pre=matchIdOnly({...kick,phase:'pre_match',liveMinute:0});
+const selected=coachSessionSelection(pre,K);
+const live=coachSessionSelection(matchIdOnly(s20),K);
+const adapterRequest=(session,extra={})=>coachLiveInput({session,saveId:'career-1',fixtureId:'fixture-1',paused:true,tactics,conditions,players,roles,loadIntensity:1,evaluatePlan:input(session).evaluatePlan,...extra});
+check('eligible real matchId pre-match',()=>assert.ok(coachPilotEligible(pre,tactics)));
+check('selecting trainer does not alter XI or tactic',()=>{assert.equal(selected.coachAIProfile,K);assert.deepEqual(selected.lineupSnapshot,pre.lineupSnapshot);assert.equal(selected.selectedTacticId,pre.selectedTacticId)});
+check('valid real fine-clock pause',()=>assert.ok(validateFineClockSave(live)));
+check('real app fixture accepts matchId',()=>assert.equal(coachLiveProposal(adapterRequest(live)).status,'proposal'));
+check('different fixture rejects',()=>assert.equal(adapterRequest(live,{fixtureId:'another'}),null));
+check('unpaused rejects',()=>assert.equal(adapterRequest(live,{paused:false}),null));
+check('manual takeover rejects',()=>assert.equal(adapterRequest(coachSessionSelection(live,'manual')),null));
+check('unknown coach cannot change selection',()=>assert.equal(coachSessionSelection(live,'unknown'),live));
+check('conflicting fixture identity rejects',()=>assert.equal(adapterRequest({...live,opponent:{...live.opponent,fixtureId:'bad'}}),null));
+check('unrevealed block cannot generate action',()=>assert.notEqual(coachLiveProposal(adapterRequest({...live,liveMinute:15}))?.status,'proposal'));
+const request=adapterRequest(live), proposal=coachLiveProposal(request);
+check('fresh action verifies',()=>assert.equal(coachCommand(request,proposal).kind,proposal.proposal.kind));
+check('changed revision blocks action',()=>assert.equal(coachCommand(adapterRequest({...live,coachAIRevision:2}),proposal),null));
+check('changed profile blocks action',()=>assert.equal(coachCommand(adapterRequest(coachSessionSelection(live,E)),proposal),null));
+check('accepted action retained without altering engine history',()=>{const next=recordCoachAction(live,proposal,'tested action');assert.equal(next.coachAIHistory.length,1);assert.equal(next.coachAIRevision,2);assert.deepEqual(next.timeline,live.timeline);assert.deepEqual(next.score,live.score);assert.equal(recordCoachAction(next,proposal,'tested action'),next);assert.equal(coachCommand(adapterRequest(next),proposal),null)});
+check('cross-session report rejected',()=>{const other={...live,id:'other'};assert.equal(recordCoachAction(other,proposal,'wrong'),other)});
+console.log('Coach AI app adapter: '+n+'/'+n);

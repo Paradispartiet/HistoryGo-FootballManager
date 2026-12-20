@@ -35,7 +35,8 @@ export function planCoachLiveMatch(profileId,input={}) {
     throw new TypeError("Missing save, fixture, session or revision");
   const base={version:COACH_LIVE_VERSION,profileId,saveId,fixtureId,sessionId,revision,execution:false};
   const stop=(status,reason,extra={})=>({...base,status,reason,proposal:null,...extra});
-  if(paused!==true||session?.id!==sessionId||session.opponent?.fixtureId!==fixtureId||
+  if(paused!==true||session?.id!==sessionId||(session.opponent?.fixtureId??session.opponent?.matchId)!==fixtureId||
+    (session.opponent?.fixtureId&&session.opponent?.matchId&&session.opponent.fixtureId!==session.opponent.matchId)||
     session.matchClockVersion!==2||session.abandonment||session.pendingMatchInjury||session.emergencyVacancy||
     !Array.isArray(session.timeline)||!Array.isArray(session.events)||session.events.length!==3||
     !Array.isArray(session.planChanges)||!Array.isArray(session.substitutions)||!Array.isArray(session.decisions))
