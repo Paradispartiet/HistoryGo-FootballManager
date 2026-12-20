@@ -80,3 +80,25 @@ export function recordCoachCareerStep(career,c,proposal){
 export function coachCareerHistory(career,scope){
   return career?.saveId===scope?.saveId&&Array.isArray(career.history)?career.history.filter(h=>same(h,scope)):[];
 }
+
+// Season delegation must prove the canonical result and the exact next round.
+// These read-only predicates neither advance the calendar nor register results.
+function coachCompletedRound(run,s){
+  return run?.continuous===true&&text(run.saveId)&&text(run.fixtureId)&&coachProfile(run.profile)&&pos(run.season)&&pos(run.round)&&pos(run.week)&&s?.mode==="league"&&s.saveId===run.saveId&&
+    s.career?.saveId===run.saveId&&s.career.profileId===run.profile&&
+    s.season?.status==="active"&&s.season.seasonNumber===run.season&&
+    s.season.currentRound===run.round+1&&Array.isArray(s.season.completedMatchIds)&&
+    s.season.completedMatchIds.includes(run.fixtureId)&&
+    text(s.report?.id)&&s.report.leagueContext?.fixtureId===run.fixtureId&&
+    s.report.leagueContext.round===run.round&&s.report.playedInClubWeek===run.week&&
+    !s.report.abandonment&&!s.session&&s.playoff?.status!=="active";
+}
+export function coachSeasonReviewEligible(run,s){
+  return Boolean(coachCompletedRound(run,s)&&s.clubWeek?.phase==="review"&&s.clubWeek.week===run.week);
+}
+export function coachSeasonNextFixture(run,next,s){
+  return Boolean(coachCompletedRound(run,s)&&s.clubWeek?.phase==="analysis"&&s.clubWeek.week===run.week+1&&
+    next?.saveId===run.saveId&&next.profile===run.profile&&next.season===run.season&&
+    next.round===run.round+1&&next.week===run.week+1&&text(next.fixtureId)&&
+    next.fixtureId!==run.fixtureId&&!s.season.completedMatchIds.includes(next.fixtureId));
+}
