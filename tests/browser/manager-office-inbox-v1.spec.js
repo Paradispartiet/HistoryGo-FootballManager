@@ -721,6 +721,15 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await expect(exp).toContainText("Ingen beholdte erfaringer");
   await exp.getByRole("button",{name:"Sammenlign laguttak med og uten erfaring"}).click();
   await expect(exp).toContainText("Ingen sammenlignbar lagret erfaring");
+  const unified=brief.locator("[data-manager-unified-advisor]");await unified.locator(":scope > summary").click();
+  await unified.getByLabel("AI-managerens klubbprioritet").selectOption("development");
+  await unified.getByLabel("AI-managerens antall runder").selectOption("4");
+  await unified.getByRole("button",{name:"Beregn samlet managerplan"}).click();
+  const unifiedResults=unified.locator("[data-manager-unified-results]");
+  await expect(unifiedResults).toContainText("4/4 gjennomførbare runder · 3960 planlagte minutter");
+  await expect(unifiedResults).toContainText("Manuell manager");
+  await expect(unifiedResults.locator("[data-manager-unified-round]")).toHaveCount(4);
+  await expect(unifiedResults.getByRole("button",{name:"Lagre råd for karriereevaluering"})).toHaveCount(1);
   const earlyClub=brief.locator("[data-manager-club-strategy]");await earlyClub.locator(":scope > summary").click();
   await earlyClub.getByLabel("Klubbens strategiske prioritering").selectOption("development");
   await earlyClub.getByLabel("Klubbstrategiens antall runder").selectOption("4");

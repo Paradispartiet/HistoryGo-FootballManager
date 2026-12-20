@@ -1,3 +1,4 @@
+import {buildUnifiedManagerAdvice} from "../src/football-manager-unified-advisor.js";
 import {buildStrategicSelfReview} from "../src/football-manager-strategic-self-review.js";
 import {archiveCareerExperience,rememberClubPreference,readCareerMemory,removeCareerMemory,summarizeCareerMemory,careerMemoryStorageKey,CAREER_MEMORY_LIMIT} from "../src/football-manager-career-memory.js";
 import {prepareSeasonPlanCatalogue,rankOpponentPlanAlternatives} from "../src/football-manager-opponent-plan-selection.js";
@@ -456,3 +457,21 @@ check("self review conflicting directional evidence remains mixed",()=>{
   assert.equal(r.current.periodCount,3);assert.equal(p.direction,"mixed");assert.equal(p.overPeriods,1);assert.equal(p.underPeriods,2);
 });
 console.log("FM AI 10.5–11.9 advisor checks: "+checks+"/"+checks);
+
+const unifiedArgs={...opArgs,context:reviewContext,clubContext,priority:"development"};
+const unified=over=>buildUnifiedManagerAdvice({...unifiedArgs,...over});
+const whole=unified({});
+check("unified actual four-round campaign",()=>{assert.equal(whole.status,"unified",whole.reason);assert.equal(whole.scenario.revised.completedRounds,4);assert.equal(whole.scenario.revised.plannedMinutes,3960);assert.equal(whole.execution,false);});
+check("unified exact combined policy replay",()=>{const expected=buildSeasonPlanningAdvice({...opArgs,clubPriority:"development",experiencePriorityIds:[]});assert.deepEqual(whole.scenario,expected);});
+check("unified both club and opponent strategy selected",()=>{for(const w of whole.scenario.revised.weeks){assert.equal(w.selection.clubPriority,"development");assert.ok(w.selection.opponentPlan);assert.ok(w.usedSlots<=whole.scenario.capacity);}});
+check("unified current physical and psychological coverage preserved",()=>{const r=buildStrategicManagerAdvice({...opArgs,horizon:3});assert.deepEqual(whole.coverage,r.coverage);assert.deepEqual(whole.playerReview,r.players.filter(p=>p.reviewReasons.length));});
+check("unified checkpoint uses actual first three rounds",()=>{assert.equal(whole.checkpointRounds,3);assert.equal(whole.checkpointAdvice.revised.weeks.length,3);const c=createCareerCheckpoint({advice:whole.checkpointAdvice,context:reviewContext});assert.equal(c.status,"checkpoint");});
+check("unified manual mode is explicit",()=>{assert.equal(whole.coach.status,"manual");assert.equal(whole.coach.proposals.length,0);});
+check("unified selected coach is scoped to career",()=>{const r=unified({coachBridge:{career:{saveId:"other",profileId:"knutsen-glimt"}}});assert.equal(r.coach.status,"manual");const q=unified({coachBridge:{career:{saveId:reviewContext.careerId,profileId:"knutsen-glimt"},context:{active:false}}});assert.equal(q.coach.status,"unavailable");assert.equal(q.coach.profileId,"knutsen-glimt");});
+check("unified preserves active coach without fabricating phase proposals",()=>{const f=opArgs.rotationContext.fixtures[0];const r=unified({coachBridge:{career:{saveId:reviewContext.careerId,profileId:"eggen-rbk-1990s",revision:0,history:[]},context:{mode:"league",active:true,session:null,saveId:reviewContext.careerId,fixtureId:f.fixtureId,fixture:f,season:1,week:5,phase:"analysis",analysisReady:true},getInputs:()=>{throw Error("not needed");}}});assert.equal(r.coach.status,"ready");assert.equal(r.coach.proposals.length,0);assert.equal(r.coach.profileId,"eggen-rbk-1990s");});
+check("unified stale snapshot and wrong schedule rejected",()=>{assert.equal(unified({context:{...reviewContext,asOf:{season:1,week:6,day:1}}}).status,"unavailable");assert.equal(unified({context:{...reviewContext,fixtures:reviewContext.fixtures.map((f,i)=>i===0?{...f,fixtureId:"other"}:f)}}).status,"unavailable");});
+check("unified missing catalogue and invalid priority rejected",()=>{assert.equal(unified({opponentPlanContext:null}).status,"unavailable");assert.equal(unified({priority:"invented"}).status,"unavailable");});
+check("unified no remembered choice uses balanced policy",()=>{const r=unified({priority:null});assert.equal(r.priority,null);assert.equal(r.prioritySource,"balanced");});
+check("unified explicit choice overrides remembered preference",()=>{const p={version:"fm-ai-career-memory.v1",kind:"preference",careerId:reviewContext.careerId,seasonKey:"historic",key:"1",asOf:{season:1,week:1,day:1},matchIds:[],priority:"sports",horizon:4,comparableRounds:4,fixtureId:"historic-fixture",round:1};const entries=[{...p,seasonKey:reviewContext.seasonKey,fixtureId:reviewContext.fixtures[0].fixtureId},{...p,seasonKey:reviewContext.seasonKey,key:"2",asOf:{...p.asOf,week:2},fixtureId:reviewContext.fixtures[0].fixtureId}];assert.equal(unified({memories:entries,priority:null}).priority,"sports");assert.equal(unified({memories:entries,priority:"development"}).priority,"development");});
+check("unified deterministic read-only simulation",()=>{const before=JSON.stringify(unifiedArgs);assert.deepEqual(unified({}),whole);assert.equal(JSON.stringify(unifiedArgs),before);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
+console.log("FM AI 10.5–12.0 advisor checks: "+checks+"/"+checks);

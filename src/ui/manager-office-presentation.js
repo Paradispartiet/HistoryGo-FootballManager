@@ -1,3 +1,4 @@
+import {buildUnifiedManagerAdvice} from "../football-manager-unified-advisor.js";
 import {buildStrategicSelfReview} from "../football-manager-strategic-self-review.js";
 import {archiveCareerExperience,rememberClubPreference,readCareerMemory,removeCareerMemory,summarizeCareerMemory} from "../football-manager-career-memory.js";
 import {buildOpponentSeasonAdvice} from "../football-manager-opponent-season.js";
@@ -1041,6 +1042,58 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
     careerAdd(panel,"small",audit.limitation);
   }
   refreshCareerMemory();
+  const unifiedPanel=document.createElement("details");unifiedPanel.dataset.managerUnifiedAdvisor="true";
+  careerAdd(unifiedPanel,"summary","AHA AI-manager · 12.0");
+  careerAdd(unifiedPanel,"p","Én samlet beslutningsplan for klubb, kommende motstandere, spillere, trening, erfaring og valgt trenerprofil.");
+  const unifiedLabel=careerAdd(unifiedPanel,"label","Klubbprioritet: "),unifiedPriority=careerAdd(unifiedLabel,"select","");
+  unifiedPriority.setAttribute("aria-label","AI-managerens klubbprioritet");
+  addOption(unifiedPriority,"memory","Tidligere preferanse eller balanse");
+  for(const [value,label] of Object.entries(priorityNames))addOption(unifiedPriority,value,label);
+  const unifiedHorizonLabel=careerAdd(unifiedPanel,"label","Planleggingshorisont: "),unifiedHorizon=careerAdd(unifiedHorizonLabel,"select","");
+  unifiedHorizon.setAttribute("aria-label","AI-managerens antall runder");
+  for(let n=4;n<=Math.min(9,fixtures.length);n++)addOption(unifiedHorizon,String(n),n+" runder");
+  if(fixtures.length>=4)unifiedHorizon.value=String(Math.min(6,fixtures.length));
+  const unifiedButton=careerAdd(unifiedPanel,"button","Beregn samlet managerplan");unifiedButton.type="button";
+  unifiedButton.disabled=!lineupContext?.clubContext||!lineupContext?.opponentPlanContext||fixtures.length<4||!contextNow();
+  const unifiedResult=careerAdd(unifiedPanel,"div","");unifiedResult.dataset.managerUnifiedResults="true";unifiedResult.setAttribute("aria-live","polite");
+  if(unifiedButton.disabled)careerAdd(unifiedResult,"p","Aktiv karriere, kampplankatalog og minst fire dokumenterte runder kreves.");
+  for(const input of [unifiedPriority,unifiedHorizon])input.addEventListener("change",()=>unifiedResult.replaceChildren());
+  unifiedButton.addEventListener("click",()=>{
+    if(!unifiedPanel.isConnected||unifiedButton.disabled)return;
+    unifiedResult.replaceChildren();const c=contextNow();
+    if(c?.careerId!==careerId){careerAdd(unifiedResult,"p","Karrieregrunnlaget er endret.");return;}
+    let memories=[],experiences=[],coachBridge=null;
+    try{memories=readCareerMemory(localStorage,careerId);experiences=readCareerExperiences(localStorage,careerId);}catch{}
+    try{coachBridge=lineupContext.getCoachBridge?.()??null;}catch{}
+    const r=buildUnifiedManagerAdvice({context:c,memories,experiences,coachBridge,clubContext:lineupContext.clubContext,
+      priority:unifiedPriority.value==="memory"?null:unifiedPriority.value,snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+      rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,
+      opponentPlanContext:lineupContext.opponentPlanContext,horizon:Number(unifiedHorizon.value)});
+    if(r.status!=="unified"){careerAdd(unifiedResult,"p",r.reason);return;}
+    careerAdd(unifiedResult,"h4",r.club.name||"Klubbplan");
+    careerAdd(unifiedResult,"p","Prioritering: "+(priorityNames[r.priority]||"Balansert")+(r.prioritySource==="remembered"?" · fra tidligere valg":"")+".");
+    careerAdd(unifiedResult,"p","Styrets forventning: "+(r.club.boardExpectation||"Ikke dokumentert.")+" · Sesongmål: "+(r.club.seasonObjective||"Ikke dokumentert."));
+    careerAdd(unifiedResult,"p",r.scenario.revised.completedRounds+"/"+r.scenario.horizon+" gjennomførbare runder · "+r.scenario.revised.plannedMinutes+" planlagte minutter.");
+    careerAdd(unifiedResult,"p",r.coverage.physical+"/"+r.coverage.active+" med fysisk grunnlag · "+r.experience.used+" ferske erfaringer · "+r.memory.visible+" synlige arkivoppføringer.");
+    for(const w of r.scenario.revised.weeks){
+      const row=careerAdd(unifiedResult,"details","");row.dataset.managerUnifiedRound="true";
+      const f=r.scenario.fixtures.find(x=>x.fixtureId===w.fixtureId);
+      careerAdd(row,"summary","Runde "+w.round+" · "+f.opponentName);
+      careerAdd(row,"p","Kampplan "+(w.selection.opponentPlan?.planName||"Opprinnelig")+" · lagfit "+w.selection.teamScore+" · belastning "+w.selection.meanPostMatchLoad+".");
+      const list=careerAdd(row,"ol","");for(const p of w.selection.lineup)careerAdd(list,"li",p.position+" · "+p.name);
+      for(const a of w.applied)careerAdd(row,"p","Individuell trening: "+(w.players.find(p=>p.playerId===a.playerId)?.name||a.playerId)+" · "+a.trackId);
+    }
+    careerAdd(unifiedResult,"h4","Coach DNA");
+    careerAdd(unifiedResult,"p",r.coach.name||"Manuell manager · ingen aktiv trenerprofil.");
+    if(r.coach.reason)careerAdd(unifiedResult,"p",r.coach.reason);
+    for(const p of r.coach.proposals)careerAdd(unifiedResult,"p",p.kind+" · "+(p.summary?.title||p.reason||"Manuell vurdering"));
+    for(const p of r.coach.conflicts)careerAdd(unifiedResult,"p","Ulik anbefaling: "+p.kind+" · avklar i trenerens eksisterende kontrollpanel.");
+    careerAdd(unifiedResult,"p",r.playerReview.length+" spillere med dokumenterte oppfølgingsbehov.");
+    for(const warning of r.warnings)careerAdd(unifiedResult,"p",warning);
+    if(r.checkpointAdvice){careerAdd(unifiedResult,"p","Neste kontrollpunkt etter "+r.checkpointRounds+" kamper.");attachCareerCheckpoint(unifiedResult,r.checkpointAdvice);}
+    careerAdd(unifiedResult,"small",r.limitation);
+  });
+  details.insertBefore(unifiedPanel,details.querySelector(":scope > summary")?.nextSibling??null);
   details.append(careerPanel,experiencePanel,clubPanel,memoryPanel);
   const note=document.createElement("small");
   note.textContent="Rådene er simulerte og lesebaserte. Du tar alle beslutninger. "+brief.limitations.join(" ");
