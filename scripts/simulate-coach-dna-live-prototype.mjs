@@ -173,3 +173,28 @@ check('changed profile blocks action',()=>assert.equal(coachCommand(adapterReque
 check('accepted action retained without altering engine history',()=>{const next=recordCoachAction(live,proposal,'tested action');assert.equal(next.coachAIHistory.length,1);assert.equal(next.coachAIRevision,2);assert.deepEqual(next.timeline,live.timeline);assert.deepEqual(next.score,live.score);assert.equal(recordCoachAction(next,proposal,'tested action'),next);assert.equal(coachCommand(adapterRequest(next),proposal),null)});
 check('cross-session report rejected',()=>{const other={...live,id:'other'};assert.equal(recordCoachAction(other,proposal,'wrong'),other)});
 console.log('Coach AI app adapter: '+n+'/'+n);
+
+// 3.2: only a registered, current-round report may transfer delegation.
+import {coachSeasonReviewEligible,coachSeasonNextFixture} from '../src/football-coach-dna-career.js';
+const delegated={continuous:true,saveId:'career-1',profile:K,season:1,round:2,week:4,fixtureId:'r2'};
+const registered={mode:'league',saveId:'career-1',career:{saveId:'career-1',profileId:K},season:{status:'active',seasonNumber:1,currentRound:3,completedMatchIds:['r1','r2']},clubWeek:{phase:'review',week:4},report:{id:'report-2',leagueContext:{fixtureId:'r2',round:2},playedInClubWeek:4},session:null};
+const nextRound={saveId:'career-1',profile:K,season:1,round:3,week:5,fixtureId:'r3'};
+const advancedWeek={...registered,clubWeek:{phase:'analysis',week:5}};
+check('season review: canonical report and completed round',()=>assert.ok(coachSeasonReviewEligible(delegated,registered)));
+check('season handoff: next unplayed fixture and exactly one week',()=>assert.ok(coachSeasonNextFixture(delegated,nextRound,advancedWeek)));
+for(const [name,bad] of [
+  ['manual single fixture',{continuous:false}],['wrong save',{saveId:'other'}],['wrong profile',{profile:E}],['previous season',{season:2}],['wrong round',{round:3}],['wrong week',{week:3}]
+])check('season review rejects '+name,()=>assert.equal(coachSeasonReviewEligible({...delegated,...bad},registered),false));
+for(const [name,bad] of [
+  ['unregistered result',{season:{...registered.season,completedMatchIds:['r1']}}],
+  ['wrong report',{report:{...registered.report,leagueContext:{fixtureId:'r1',round:2}}}],
+  ['abandoned match',{report:{...registered.report,abandonment:true}}],
+  ['season ended',{season:{...registered.season,status:'completed'}}],
+  ['playoff',{playoff:{status:'active'}}],['wrong mode',{mode:'scenario'}],['active session',{session:{id:'s'}}],
+  ['not review',{clubWeek:{phase:'matchday',week:4}}]
+])check('season review rejects '+name,()=>assert.equal(coachSeasonReviewEligible(delegated,{...registered,...bad}),false));
+for(const [name,bad] of [['same fixture',{fixtureId:'r2'}],['skipped round',{round:4}],['skipped week',{week:6}],['wrong profile',{profile:E}],['new season',{season:2}]])
+  check('season next rejects '+name,()=>assert.equal(coachSeasonNextFixture(delegated,{...nextRound,...bad},advancedWeek),false));
+check('season next rejects duplicate registration',()=>assert.equal(coachSeasonNextFixture(delegated,nextRound,{...advancedWeek,season:{...advancedWeek.season,completedMatchIds:['r1','r2','r3']}}),false));
+check('season next rejects unchanged club week',()=>assert.equal(coachSeasonNextFixture(delegated,nextRound,registered),false));
+console.log('Coach AI season handoff: '+n+'/'+n);
