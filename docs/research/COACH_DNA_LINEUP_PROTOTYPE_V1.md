@@ -51,6 +51,39 @@ likeverdige alternativer, ikke bevist historisk treneratferd. Testene
 omfatter også reparasjon av to skadde startere, manuelle låser,
 rollefeil, ukjent fysisk status, datokonflikt og determinisme.
 
-Neste: motstandertilpasset trenerintelligens, deretter en app-state-adapter
-for det eksisterende kamp- og klubbukeløpet. Forslag må valideres på nytt
+## Coach AI 2.3 — motstandertilpasset kampforberedelse
+
+`planCoachOpponent(profileId, input)` bruker den eksisterende
+`prepareOpponentAdvice`, `evaluatePlanForGameState`, den kanoniske lagfit-adapteren
+og analysearbeidsrommet (`createOpponentAnalysisWorkspace` / `createOpponentAnalysisPlan`).
+
+- Krever aktiv fixture med klubbprofil, spillbare elleve, fersk FM-evidens,
+  save-ID, fixture-ID, revisjon og dato, lovlig taktikkliste og eksplisitt
+  intensitetstak fra adapteren. Faste roller og formasjon. Samme 90-minutters
+  belastningsvern som 2.2. Låst plan beholdes eller sendes til manuell gjennomgang.
+- Avviser planer for feil formasjon/kampbilde, planer over intensitetstaket,
+  uverifisert lagfit og ukjent motstanderevidens. Kun før kamp (jevnt kampbilde).
+- Innen fire kanoniske lagfit-poeng av beste lovlige plan prioriteres motorens
+  matchup-edge, deretter mindre eksponering for overgang ved lik edge, og
+  så trenerens forfatterdefinerte preferanser. Knutsen prioriterer posisjonsspill,
+  Eggen bredt/hurtig gjennombruddsspill ved likeverdige valg. Ingen ny kampbonus.
+- Returnerer plan-ID, konkrete taktikkakser, kanoniske metrikker og matchup,
+  motstanderprofilens signaler, alternative planer og analysearbeidsrommets
+  spørsmål, hypotese, motgrep, risiko og observasjonspunkt. Et fokus uten
+  utløsende profilsignal merkes eksplisitt som generelt.
+- Klubbprofilene er stiliserte historiske klubbtradisjoner, ikke observert dagens
+  startellever. Kilde-ID-ene dokumenterer kun grunnprinsippene; taktiske enum-valg,
+  rangering, intensitetstak og tie-break er eksperimentelle simuleringsvalg.
+  Støtter verified club profiles; generiske og ikke-validerte opponenttyper avvises.
+- Adapteren må kontrollere at den kanoniske evaluatoren faktisk bruker valgt
+  taktikk, og at save-ID, fixture, revisjon og dato er aktuelle før anvendelse.
+  All output er forslag, ikke gjennomført kamp, trening eller save-endring.
+
+Reproduser: `node scripts/simulate-coach-dna-opponent-prototype.mjs`.
+Testen bruker syntetisk XI med faktiske lag- og matchup-motorer, fem syntetiske
+motstandertyper, alle 60 klubbprofilene og begge trenerprofiler. Den kontrollerer
+også låser, intensitet, ufullstendig data, skade, identitet og determinisme.
+
+Neste: 2.4 kampledelse med eksisterende hendelses- og planbyttemotor; deretter
+app-state-adapter for klubbuken og Play/Pause. Forslag må valideres på nytt
 før lovlige handlinger, og brukerens pause og manuelle valg har forrang.
