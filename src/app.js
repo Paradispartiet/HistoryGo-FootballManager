@@ -7,7 +7,7 @@ import { individualMarkingChoiceEvent, stageIndividualMarkingChoice, commitIndiv
 import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { validateFineClockSave, validateAbandonedMatchSave } from "./football-match-clock-save.js";
 import { COACH_PROFILES, coachProfile, coachFixtureId, coachPilotEligible, coachSessionSelection, coachLiveInput, coachLiveProposal, coachCommand, recordCoachAction } from "./football-coach-dna-app-adapter.js";
-import { validCoachCareerContext, coachCareerSelection, coachCareerSteps, proposeCoachCareerStep, validateCoachCareerStep, recordCoachCareerStep, coachCareerHistory } from "./football-coach-dna-career.js";
+import { validCoachCareerContext, coachCareerSelection, coachCareerSteps, proposeCoachCareerStep, validateCoachCareerStep, recordCoachCareerStep, coachCareerHistory, coachSeasonReviewEligible, coachSeasonNextFixture } from "./football-coach-dna-career.js";
 import { reviewLeaguePlans, describePlanEvidence, normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
@@ -5074,7 +5074,7 @@ function commitCompletedMatchday(session) {
 }
 function focusCompletedMatchday(){
     const completedMatchId = state.matchday.lastMatch?.id;
-    syncClubWeekPhaseToProgress().then(() => {
+    return syncClubWeekPhaseToProgress().then(() => {
       requestAnimationFrame(() => {
         // Wait for the canonical review render. Do not steal focus if the
         // manager has already opened another tab or started another match.
@@ -5099,7 +5099,7 @@ function completeFineClockPlayback(){
   stopMatchLive();
   saveMatchdayState();
   renderApp();
-  focusCompletedMatchday();
+  return focusCompletedMatchday();
 }
 
 // Norske etiketter og kort tekst for kampkonsekvenser, f.eks.
@@ -11087,7 +11087,10 @@ function renderMatchdayGate(container, teamFit) {
     onPrimaryAction: handleManagerMatchdayPrimaryAction,
     onOpenTarget: openManagerMatchdayTarget
   });
-  if(!session)appendCoachCareerPanel(container);
+  if(!session){
+    const shown=appendCoachCareerPanel(container);
+    if(!shown&&(coachAutoRun?.continuous||coachAutoReviewScope()))appendCoachAutoControl(container);
+  }
 }
 
 // Norske trykk-etiketter for hendelser.
@@ -13309,27 +13312,46 @@ function executeCoachPrep(context,proposal,action){
   }
   return false;
 }
-// Coach AI 3.1: explicit, tab-local delegation for ONE fixture. No new engine,
-// no persisted running flag, and no automatic restart after reload.
-let coachAutoRun=null, coachAutoTimer=null, coachAutoBusy=false, coachAutoMessage="";
+// Coach AI 3.2: explicit, tab-local delegation for a fixture or the remaining
+// regular league season. The canonical match and week engines own progression.
+let coachAutoRun=null, coachAutoTimer=null, coachAutoBusy=false, coachAutoMessage="",coachAutoMode="fixture";
 function coachAutoScope(){
   const session=state.matchday?.session;
   const context=coachPrepContext();
   const saveId=state.gameStartState?.activeLeagueSaveId;
-  if(!isLeagueModeActive()||!isLeagueSeasonActive()||!saveId)return null;
+  const season=Number(state.leagueSeason?.seasonNumber), round=Number(state.leagueSeason?.currentRound),week=Number(state.clubWeekState?.week);
+  if(!isLeagueModeActive()||!isLeagueSeasonActive()||!saveId||![season,round,week].every(n=>Number.isSafeInteger(n)&&n>0))return null;
   if(session){
     const profile=coachProfile(session.coachAIProfile);
     if(!profile||!coachCareerFixture(session)||session.abandonment||
       (session.phase!=="pre_match"&&session.matchClockVersion!==2))return null;
-    return {saveId,fixtureId:coachFixtureId(session),profile};
+    return {saveId,fixtureId:coachFixtureId(session),profile,season,round,week};
   }
   const career=state.coachAICareer;
   if(!validCoachCareerContext(context)||career?.saveId!==saveId||!coachProfile(career.profileId))return null;
-  return {saveId,fixtureId:context.fixtureId,profile:career.profileId};
+  return {saveId,fixtureId:context.fixtureId,profile:career.profileId,season,round,week};
+}
+function coachSeasonAllowed(scope){
+  const career=state.coachAICareer;
+  return Boolean(scope&&career?.saveId===scope.saveId&&career.profileId===scope.profile&&state.leaguePlayoff?.status!=="active");
+}
+function coachReviewSnapshot(){
+  return {mode:state.modeEnvelope?.activeMode,saveId:state.gameStartState?.activeLeagueSaveId,career:state.coachAICareer,
+    season:state.leagueSeason,clubWeek:state.clubWeekState,report:state.matchday?.lastMatch,session:state.matchday?.session,playoff:state.leaguePlayoff};
+}
+function coachAutoReviewScope(){
+  const saved=coachReviewSnapshot(),report=saved.report,career=saved.career;
+  const scope={saveId:saved.saveId,fixtureId:report?.leagueContext?.fixtureId,profile:coachProfile(career?.profileId),
+    season:saved.season?.seasonNumber,round:report?.leagueContext?.round,week:report?.playedInClubWeek,continuous:true,review:true,completed:0};
+  return scope.profile&&coachSeasonReviewEligible(scope,saved)?scope:null;
 }
 function updateCoachAutoControls(){
+  document.querySelectorAll("[data-coach-auto-mode]").forEach(select=>{
+    select.disabled=Boolean(coachAutoRun)||coachAutoBusy;
+    select.value=(select.dataset.reviewOnly==="true"||coachAutoRun?.continuous||(!coachAutoRun&&coachAutoMode==="season"))?"season":"fixture";
+  });
   document.querySelectorAll("[data-coach-auto-toggle]").forEach(button=>{
-    button.textContent=coachAutoRun?"Pause trener-AI":"▶ Play trener-AI";
+    button.textContent=coachAutoRun?"Pause trener-AI":button.dataset.reviewOnly==="true"?"▶ Play resten av seriesesongen":"▶ Play trener-AI";
     button.disabled=coachAutoBusy&&!coachAutoRun;
     button.setAttribute("aria-pressed",String(Boolean(coachAutoRun)));
   });
@@ -13347,28 +13369,40 @@ function pauseCoachAuto(message="Pauset – du styrer klubben.",{stopClock=true}
   updateCoachAutoControls();
 }
 function appendCoachAutoControl(parent){
-  const scope=coachAutoScope();
-  if(!scope&&!coachAutoRun)return;
+  const scope=coachAutoScope(),reviewScope=coachAutoReviewScope();
+  if(!scope&&!reviewScope&&!coachAutoRun)return;
   const button=document.createElement("button");
   button.type="button";button.className="matchday-decision-button";
   button.dataset.coachAutoToggle="true";
+  if(!scope&&reviewScope)button.dataset.reviewOnly="true";
   const status=document.createElement("p");
   status.className="matchday-meta";status.dataset.coachAutoStatus="true";
   status.setAttribute("role","status");
+  if(coachSeasonAllowed(scope)||coachAutoRun?.continuous||reviewScope){
+    const mode=document.createElement("select");mode.dataset.coachAutoMode="true";mode.setAttribute("aria-label","Trener-AI: spillperiode");
+    if(!scope&&reviewScope)mode.dataset.reviewOnly="true";
+    for(const [value,label] of (mode.dataset.reviewOnly==="true"?[["season","Resten av seriesesongen"]]:[["fixture","Én klubbuke og kamp"],["season","Resten av seriesesongen"]])){
+      const option=document.createElement("option");option.value=value;option.textContent=label;mode.append(option);
+    }
+    mode.value=(mode.dataset.reviewOnly==="true"||coachAutoRun?.continuous||(!coachAutoRun&&coachAutoMode==="season"))?"season":"fixture";mode.disabled=Boolean(coachAutoRun)||coachAutoBusy;
+    mode.addEventListener("change",()=>{if(!coachAutoRun&&!coachAutoBusy){coachAutoMode=mode.value;updateCoachAutoControls();}});
+    parent.append(mode);
+  }
   parent.append(button,status);
   button.addEventListener("click",()=>{
     if(coachAutoRun){pauseCoachAuto();renderApp();return;}
-    const fresh=coachAutoScope();
-    if(!fresh||coachAutoBusy)return;
+    const fresh=coachAutoScope(),atReview=coachAutoReviewScope();
+    if((!fresh&&!atReview)||coachAutoBusy)return;
     try{
       if(localStorage.getItem("hgfm.modeSessions.v1")!==JSON.stringify(state.modeEnvelope)){
         coachAutoMessage="Lagringen er endret. Last inn spillet på nytt.";updateCoachAutoControls();return;
       }
     }catch(_){coachAutoMessage="Lagringen er utilgjengelig.";updateCoachAutoControls();return;}
-    coachAutoRun=fresh;coachAutoMessage="Treneren arbeider med klubbuka.";
+    coachAutoRun=fresh?{...fresh,continuous:coachAutoMode==="season"&&coachSeasonAllowed(fresh),review:false,completed:0}:atReview;
+    coachAutoMessage=coachAutoRun.continuous?"Treneren leder resten av seriesesongen.":"Treneren arbeider med klubbuka.";
     activateTab("kamp");renderApp();scheduleCoachAuto();
   });
-  button.textContent=coachAutoRun?"Pause trener-AI":"▶ Play trener-AI";
+  button.textContent=coachAutoRun?"Pause trener-AI":button.dataset.reviewOnly==="true"?"▶ Play resten av seriesesongen":"▶ Play trener-AI";
   button.disabled=coachAutoBusy&&!coachAutoRun;
   button.setAttribute("aria-pressed",String(Boolean(coachAutoRun)));
   status.textContent=coachAutoMessage||"Treneren kan lede én klubbuke og kamp. Du kan overta når som helst.";
@@ -13385,8 +13419,18 @@ function scheduleCoachAuto(){
       if(document.visibilityState==="hidden")return stop("Pauset – spillet er ikke synlig.");
       if(localStorage.getItem("hgfm.modeSessions.v1")!==JSON.stringify(state.modeEnvelope))
         return stop("Lagringen er endret. Last inn spillet på nytt.");
+      if(run.review){
+        if(!coachSeasonReviewEligible(run,coachReviewSnapshot()))return stop("Neste serierunde kan ikke bekreftes. Du overtar.");
+        await advanceClubWeekPhaseAction();
+        if(coachAutoRun!==run)return;
+        const next=coachAutoScope();
+        if(!coachSeasonNextFixture(run,next,coachReviewSnapshot()))return stop("Neste klubbuke eller terminfestede kamp kan ikke bekreftes.");
+        Object.assign(run,next,{review:false});
+        coachAutoMessage="Runde "+run.round+" · "+run.completed+" kamper fullført med trener-AI.";
+        return;
+      }
       const scope=coachAutoScope();
-      if(!scope||JSON.stringify(scope)!==JSON.stringify(run))return stop("Trenerens oppdrag er avsluttet eller endret.");
+      if(!scope||["saveId","fixtureId","profile","season","round","week"].some(key=>scope[key]!==run[key]))return stop("Trenerens oppdrag er avsluttet eller endret.");
       const session=state.matchday?.session;
       if(session){
         if(session.pendingMatchInjury||session.abandonment)return stop("Kampen trenger din vurdering.");
@@ -13397,8 +13441,19 @@ function scheduleCoachAuto(){
         }else if(Number(session.liveMinute)<currentPeriodEndMinute(session)){
           startMatchLive();
         }else if(session.phase==="final_playback"){
-          pauseCoachAuto("Full tid – se trenerens kamprapport.");
-          completeFineClockPlayback();
+          if(!run.continuous){
+            pauseCoachAuto("Full tid – se trenerens kamprapport.");
+            await completeFineClockPlayback();
+            return;
+          }
+          await completeFineClockPlayback();
+          if(coachAutoRun!==run)return;
+          if(state.matchday?.session)return stop("Sluttrapporten kunne ikke registreres.");
+          if(state.leagueSeason?.status==="completed"||state.leaguePlayoff?.status==="active")
+            return stop("Seriesesongen er avsluttet – se rapport og eventuell kvalifisering.");
+          if(!coachSeasonReviewEligible(run,coachReviewSnapshot()))return stop("Kampresultatet eller neste runde kunne ikke bekreftes.");
+          run.review=true;run.completed++;
+          coachAutoMessage="Runde "+run.round+" fullført. Neste klubbuke starter straks.";
         }else{
           const input=coachInputForSession(session);
           const proposal=coachLiveProposal(input);
@@ -13429,7 +13484,7 @@ function scheduleCoachAuto(){
     finally{
       coachAutoBusy=false;updateCoachAutoControls();scheduleCoachAuto();
     }
-  },350);
+  },run.review?1500:350);
 }
 function appendCoachCareerPanel(parent){
   const context=coachPrepContext();
