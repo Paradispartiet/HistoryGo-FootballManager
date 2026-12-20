@@ -172,6 +172,10 @@ export function completeLeagueRound(season, managerResult) {
   const fixture = getManagerFixture(season);
   if (!fixture || fixture.status === "completed" || season.completedMatchIds?.includes(fixture.id)) return season;
   if(!allowsCompetitionResult(managerResult,"league",fixture.id))return season;
+  // Modern match reports carry fixture identity; never register an older report
+  // as the next round. Legacy callers without leagueContext remain supported.
+  const context=managerResult?.leagueContext;
+  if(context?.fixtureId!=null && (context.fixtureId!==fixture.id || (context.round!=null&&context.round!==fixture.round)))return season;
   if(alreadyUsedAdministrativeDecision(managerResult,season.fixtures.flatMap(r=>r.matches.map(m=>m.result?.administrative))))return season;
   const score = scoreFromResult(managerResult);
   const next = structuredClone(season);
