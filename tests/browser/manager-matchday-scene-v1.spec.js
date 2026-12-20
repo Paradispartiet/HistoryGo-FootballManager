@@ -1817,3 +1817,24 @@ test("Coach AI klubbuke: godkjent treningsprogram og fokus, ingen utdaterte fors
   expect((await read()).coachAICareer.history).toEqual(focused.coachAICareer.history);
   await expectNoHorizontalOverflow(page);
 });
+
+
+test("Coach AI Play/Pause: delegation stops before a queued step and never resumes on reload", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  await openMatchday(page);
+  const panel=page.locator("#matchdayCommand [data-coach-career]");
+  await panel.locator("[data-coach-career-select]").selectOption("knutsen-glimt");
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league);
+  const before=await read();
+  // Two synchronous clicks deliberately run before the scheduled coach tick.
+  await panel.locator("[data-coach-auto-toggle]").evaluate(button=>{
+    button.click();
+    document.querySelector("#matchdayCommand [data-coach-auto-toggle]").click();
+  });
+  await expect(panel.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
+  await page.waitForTimeout(500);
+  expect((await read()).coachAICareer).toEqual(before.coachAICareer);
+  expect((await read()).clubWeekState).toEqual(before.clubWeekState);
+  await page.reload();
+  await openMatchday(page);
+  await expect(panel.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
+});
