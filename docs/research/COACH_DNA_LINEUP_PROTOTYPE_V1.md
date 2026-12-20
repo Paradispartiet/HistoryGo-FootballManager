@@ -84,6 +84,54 @@ Testen bruker syntetisk XI med faktiske lag- og matchup-motorer, fem syntetiske
 motstandertyper, alle 60 klubbprofilene og begge trenerprofiler. Den kontrollerer
 også låser, intensitet, ufullstendig data, skade, identitet og determinisme.
 
-Neste: 2.4 kampledelse med eksisterende hendelses- og planbyttemotor; deretter
-app-state-adapter for klubbuken og Play/Pause. Forslag må valideres på nytt
-før lovlige handlinger, og brukerens pause og manuelle valg har forrang.
+## Coach AI 2.4 — kampledelse på viste managerpauser
+
+`planCoachLiveMatch(profileId,input)` er en read-only beslutningsrådgiver for
+kampklokke V2, med tre faktiske pauser på 20, 45 og 70 minutter. Krever eksplisitt
+pauset kamp, aktuell save/fixture/session/revisjon, komplett ellever og
+kanoniske handlingslister, oppdaterte fysiske tilstander og belastningsfaktor
+(0,6–1,6; uavhengig av kampplanens intensitetstak 0–100).
+Adapteren eier disse verdiene, pausekontrollen og lagring. En beregnet, men
+ikke vist periode er aldri et beslutningsgrunnlag. Uavklart skade,
+nødkeeper/vakans eller avbrutt kamp sendes til manuell gjennomgang.
+
+- Leser kanonisk kampbilde, aktiv motstander (inkl. eventuelle endringer),
+  viste perioder og tilgjengelige hendelsesvalg. To sammenlignbare, viste
+  oppspillstap under samme aktive kampplan gir ekstra prioritet til
+  oppbygging/balanse blant likeverdige positive/nøytrale hendelsesgrep.
+- Evaluerer lovlige hendelsesvalg med `resolveMatchdayDecision`. Uobserverte
+  krav og negative kanoniske utfall er ikke grunnlag for automatisk forslag.
+  Ved lik kanonisk tone prioriterer trenerne ulike dokumenterte prinsipper;
+  sen ledelse gir forrang til lavere kanonisk risiko mot eget mål.
+- Planbytte forhåndsvurderes med `applyMatchPlanChange` på en ny, uendret
+  kilde-sesjon (ingen persistering). Krever aktuell XI og roller også etter
+  innbytte, kanonisk fit-adapter for både dagens og foreslått plan, maksimum
+  fire lagfit-poeng ned, bedring >0,15 og ikke negativ samlet klarhet/momentum
+  eller netto xG-delta. Maks ett planbytte per pause; manuell lås og eksisterende
+  autonom kampplan-policy har forrang. Forutsetter støttet klubbprofil og
+  samme formasjon; generiske motstandere får hendelsesråd, ikke planbytte.
+- Bruker `liveLoadAdvice` og `evaluateSubstitution` for innbytte. Kritisk
+  projisert belastning >95 eller oppnådd returtidsgrense gir forrang; ingen
+  uverifisert, brukt, skadet eller låst reserve. En forsvarlig innbytter
+  krever dokumentert posisjonsfit, matchfit, tilgjengelig spilletid og
+  belastning. Høyst ett anbefalt innbytte per pause; eksisterende kvote
+  er autoritativ. Ingen ny skaderisikoformel eller skade-rolling.
+- Returnerer ett prioritert forslag, alternativer, kanoniske effekter og en
+  forklarende rapport. `validateCoachLiveProposal` beregner forslaget på nytt
+  og avviser endret save, fixture, sesjon, revisjon, rapport, handling eller
+  lås. Validering returnerer bare én kommando; atomisk anvendelse og revisjons-
+  økning må gjøres av app-adapteren via eksisterende handlingsfunksjon.
+- Terskler, rekkefølge og trenerpreferanser er eksplisitte prototypehypoteser,
+  ikke data om private trenerbeslutninger. Kampresultatene er simulerte, ikke
+  påstander om virkelig kampledelse.
+
+Reproduser: `node scripts/simulate-coach-dna-live-prototype.mjs`.
+Testen bruker reelle kataloger og kampmotor, 18 spilte perioder, en kanonisk
+sluttrapport for hver trener og en headless adapter som validerer hver kommando.
+Separate syntetiske policy/lastscenarier kontrollerer valg, låser, skade,
+foreldet forslag, feil match, uavdekket kampdata og bevart kampfortid.
+
+Neste: 3.0 app-state-adapter for klubbuken, Play/Pause og managerrapport,
+med atomisk revisjonskontroll, faktiske eksisterende app-handlere og
+nettlesertester. Denne pakken aktiverer ingen ny UI, endrer ingen kampmotor
+og skriver ingen save eller database.
