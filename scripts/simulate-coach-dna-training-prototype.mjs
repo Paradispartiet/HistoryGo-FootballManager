@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { planCoachTraining } from "../src/football-coach-dna-training-prototype.js";
+import { getTrainingProgramCompositionIds, getTrainingProgramCompositionById } from "../src/football-training-program-compositions.js";
+import { calculateWeeklyTrainingIntensity, getProgramWeeklyLoad } from "../src/football-training-plan.js";
+import { TRAINING_FOCUSES } from "../src/football-training-week.js";
+import { EXERCISE_DESIGN_CONTROLS, createDefaultExerciseDesign } from "../src/football-training-exercise-design.js";
+const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),"utf8"));
+const catalogue=read("../data/football_individual_training.json");
+const research=read("../docs/research/coach-dna-pilots-v1.json");
+const K="knutsen-glimt", E="eggen-rbk-1990s";
+const players=[
+ {id:"p1",name:"Testspiller 1",roleId:"winger",roleFamiliarity:35,weaknesses:[{attributeId:"passing",roleRelevant:true}]},
+ {id:"p2",name:"Testspiller 2",roleId:"midfielder",roleFamiliarity:30},
+ {id:"p3",name:"Testspiller 3",roleId:"defender",roleFamiliarity:80},
+ {id:"p4",name:"Testspiller 4",roleId:"striker",roleFamiliarity:75},
+ {id:"p5",name:"Testspiller 5",roleId:"keeper",roleFamiliarity:90},
+];
+const base={saveId:"test-save",week:4,revision:7,players,
+ conditions:players.map(p=>({playerId:p.id,load:10,injury:null,returnWeeks:0})),
+ context:{teamFit:{metrics:{balanceScore:65,widthScore:65,depthScore:65,buildUpScore:65,pressScore:61,restDefenseScore:65,roleFitAverage:65}},wearRisk:0.1,injuryRisk:0.1},
+ allowedProgramIds:getTrainingProgramCompositionIds(),allowedFocusIds:TRAINING_FOCUSES.map(f=>f.id),
+ individualCatalogue:catalogue,staffCategories:[],existingAssignments:[],lockedPlayerIds:[],allowedIndividualTrackIds:catalogue.tracks.map(t=>t.id)};
+const plan=(id,patch={})=>planCoachTraining(id,{...base,...patch});
+const k=plan(K),e=plan(E);
+let n=0;
+const check=(name,fn)=>{fn();n++;console.log("OK "+name);};
+check("distinct program preferences in same neutral fixture",()=>{assert.equal(k.proposal.programId,"press_week");assert.equal(e.proposal.programId,"formation_familiarisation");});
+check("distinct individual training tracks",()=>{assert.equal(k.proposal.individual.proposals[0].trackId,"weakness_work");assert.equal(e.proposal.individual.proposals[0].trackId,"role_drills");});
+for(const [id,result] of [[K,k],[E,e]]) {
+ const p=result.proposal;
+ const engine=getTrainingProgramCompositionById(p.programId,{...base.context,fatigueRisk:p.readiness.fatigueRisk});
+ check(id+" canonical program",()=>{assert.equal(p.engineProgramScore,engine.scoring.totalScore);assert.equal(p.weeklyLoad,getProgramWeeklyLoad(engine));assert.equal(p.intensity,calculateWeeklyTrainingIntensity({program:engine,focusId:p.focusId}));assert.ok(engine.relatedTrainingFocusIds.includes(p.focusId));});
+ check(id+" four existing exercises not executed",()=>{assert.equal(p.sessions.length,4);for(const [i,s] of p.sessions.entries()){assert.equal(s.title,engine.sessions[i].title);assert.equal(s.fatigueLoad,engine.sessions[i].fatigueLoad);assert.equal(s.status,"planned-not-executed");for(const [key,value] of Object.entries(s.hypothesis.config))assert.ok(EXERCISE_DESIGN_CONTROLS[key].some(x=>x.id===value));}});
+ check(id+" claims belong to coach",()=>{const ids=new Set(research.profiles.find(x=>x.researchId===id).principles.map(x=>x.id));assert.ok([...p.claimIds,...p.sessions.flatMap(x=>x.claimIds),...p.individual.proposals.flatMap(x=>x.claimIds)].every(x=>ids.has(x)));});
+ check(id+" preference bounded by canonical engine",()=>assert.ok(p.engineBestProgramScore-p.engineProgramScore<=8));
+ check(id+" authored exercise proposals",()=>assert.ok(p.sessions.some((s,i)=>s.designStatus==="coach-inspired-hypothesis"&&JSON.stringify(s.hypothesis.config)!==JSON.stringify(createDefaultExerciseDesign(engine.sessions[i]).config))));
+}
+const strongPress={...base.context,opponent:{id:"high_press_opponent",name:"Testmotstander",matchupStyles:["high_press"]}};
+check("coach adapts to high press",()=>{for(const id of [K,E])assert.equal(plan(id,{context:strongPress}).proposal.programId,"buildup_vs_press");});
+const highLoad=base.conditions.map(c=>({...c,load:82}));
+check("both coaches respect high workload",()=>{for(const id of [K,E]){const p=plan(id,{conditions:highLoad}).proposal;assert.equal(p.programId,"recovery_prevention");assert.equal(p.individual.proposals[0].trackId,"recovery");}});
+check("existing hard program locked under high load => review",()=>assert.equal(plan(K,{conditions:highLoad,lockedProgramId:"press_week"}).status,"manual-review"));
+check("locked safe program retained",()=>assert.equal(plan(K,{lockedProgramId:"balanced_learning"}).proposal.programId,"balanced_learning"));
+check("locked focus restricts program",()=>assert.equal(plan(E,{lockedFocusId:"build_up"}).proposal.focusId,"build_up"));
+check("conflicting locks => review",()=>assert.equal(plan(K,{lockedFocusId:"build_up",lockedProgramId:"press_week"}).status,"manual-review"));
+check("empty legal programs => review",()=>assert.equal(plan(K,{allowedProgramIds:[]}).status,"manual-review"));
+check("unknown allowed IDs not invented",()=>assert.equal(plan(K,{allowedProgramIds:["not_a_program"]}).status,"manual-review"));
+check("missing condition => no proposal",()=>assert.equal(plan(K,{conditions:base.conditions.slice(1)}).status,"insufficient-evidence"));
+check("duplicate roster ID => no proposal",()=>assert.equal(plan(K,{players:[...players.slice(0,4),players[0]]}).status,"insufficient-evidence"));
+check("unknown load => no proposal",()=>assert.equal(plan(E,{conditions:base.conditions.map(c=>({...c,load:null}))}).status,"insufficient-evidence"));
+check("unknown injury => no proposal",()=>assert.equal(plan(K,{conditions:base.conditions.map(c=>({...c,injury:undefined}))}).status,"insufficient-evidence"));
+check("unknown return state => no proposal",()=>assert.equal(plan(E,{conditions:base.conditions.map(c=>({...c,returnWeeks:undefined}))}).status,"insufficient-evidence"));
+check("missing risk => no proposal",()=>assert.equal(plan(K,{context:{...base.context,wearRisk:null}}).status,"insufficient-evidence"));
+check("injury prioritised",()=>assert.equal(plan(E,{conditions:base.conditions.map(c=>c.playerId==="p3"?{...c,injury:{weeksOut:3}}:c)}).proposal.individual.proposals[0].trackId,"rehab"));
+check("returning player prioritised for recovery",()=>assert.equal(plan(K,{conditions:base.conditions.map(c=>c.playerId==="p3"?{...c,returnWeeks:2}:c)}).proposal.individual.proposals[0].trackId,"recovery"));
+check("manual assignment reserves capacity",()=>assert.equal(plan(E,{existingAssignments:[{playerId:"p1",trackId:"role_drills",roleId:"winger"}]}).proposal.individual.proposals.length,0));
+check("oversubscribed assignments require review",()=>assert.equal(plan(E,{existingAssignments:[{playerId:"p1",trackId:"role_drills"},{playerId:"p2",trackId:"role_drills"}]}).proposal.individual.status,"manual-review"));
+check("malformed manual assignment requires review",()=>assert.equal(plan(K,{existingAssignments:[null]}).proposal.individual.status,"manual-review"));
+check("manual player lock",()=>assert.ok(plan(K,{lockedPlayerIds:["p1"]}).proposal.individual.proposals.every(p=>p.playerId!=="p1")));
+check("staff capacity respected",()=>{const x=plan(K,{staffCategories:["assistant_coach"]}).proposal.individual;assert.equal(x.capacity,2);assert.equal(x.proposals.length,2);});
+check("forbidden track omitted",()=>assert.ok(plan(K,{allowedIndividualTrackIds:["role_drills"]}).proposal.individual.proposals.every(x=>x.trackId==="role_drills")));
+check("unknown coach throws",()=>assert.throws(()=>plan("unlisted"),RangeError));
+check("save/week/revision preserved",()=>{assert.equal(k.saveId,base.saveId);assert.equal(k.week,base.week);assert.equal(k.revision,base.revision);});
+check("deterministic, no mutation",()=>{const before=JSON.stringify(base);assert.deepEqual(k,plan(K));plan(E);assert.equal(JSON.stringify(base),before);});
+check("separate save input yields isolated output",()=>{assert.equal(plan(K,{saveId:"other-save"}).saveId,"other-save");assert.equal(plan(K).saveId,"test-save");});
+console.log(JSON.stringify({knutsen:{program:k.proposal.programTitle,focus:k.proposal.focusId,load:k.proposal.weeklyLoad,intensity:k.proposal.intensity,individual:k.proposal.individual.proposals[0].trackId},eggen:{program:e.proposal.programTitle,focus:e.proposal.focusId,load:e.proposal.weeklyLoad,intensity:e.proposal.intensity,individual:e.proposal.individual.proposals[0].trackId}}));
+console.log("Coach DNA training prototype: "+n+"/"+n);
