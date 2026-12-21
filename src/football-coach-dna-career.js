@@ -50,7 +50,7 @@ export function proposeCoachCareerStep(career,c,kind,inputs){
   }else if(kind==="lineup"){
     action={lineup:p.lineup};
     summary={title:p.changes.length?p.changes.length+" endringer i startelleveren":"Behold startelleveren",changes:p.changes,
-      teamScore:p.canonicalTeamScore,previousTeamScore:p.previousTeamScore,claimIds:p.claimIds};
+      teamScore:p.canonicalTeamScore,previousTeamScore:p.previousTeamScore,formEvidence:p.formEvidence,claimIds:p.claimIds};
   }else if(kind==="program"){
     action={programId:p.programId};
     summary={title:p.programTitle,detail:p.selectionReason,focusId:p.focusId,weeklyLoad:p.weeklyLoad,claimIds:p.claimIds};

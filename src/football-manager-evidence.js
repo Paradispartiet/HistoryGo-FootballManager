@@ -30,6 +30,7 @@ function conditionEvidence(c, intensity) {
   const advice = returnToPlayAdvice(c,{intensity});
   const risk = individualInjuryRisk(c,90);
   return { source:"football-player-condition", load:c.load, injured:isInjured(c),
+    form:Number.isFinite(c.form)&&c.form>=-3&&c.form<=3?c.form:null,
     stage:advice.stage, recommendedMinutes:advice.recommendedMinutes,
     simulatedOverloadAndRelapseRisk:risk.total, riskReasons:[...risk.reasons] };
 }

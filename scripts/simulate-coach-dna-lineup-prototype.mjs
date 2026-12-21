@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {calculateTeamFit} from "../src/football-team-fit-engine.js";
 import {buildManagerEvidence} from "../src/football-manager-evidence.js";
-import {createCondition} from "../src/football-player-condition.js";
+import {createCondition,applyMatchForm} from "../src/football-player-condition.js";
 import {createManagerConsultation} from "../src/football-manager-consultation.js";
 import {planCoachLineup} from "../src/football-coach-dna-lineup-prototype.js";
 const read=name=>JSON.parse(readFileSync(new URL("../"+name,import.meta.url),"utf8"));
@@ -71,4 +71,29 @@ check("unknown coach rejected",()=>assert.throws(()=>plan("unknown"),RangeError)
 check("fixture and revision preserved",()=>{assert.equal(k.fixtureId,base.fixtureId);assert.equal(k.revision,7);assert.deepEqual(k.asOf,asOf)});
 check("new save does not change other save",()=>{assert.equal(plan(K,{saveId:"other-save"}).saveId,"other-save");assert.equal(plan(K).saveId,"test-save")});
 check("determinism and input not mutated",()=>{const before=JSON.stringify({players,conditions,base,lineup});assert.deepEqual(k,plan(K));plan(E);assert.equal(JSON.stringify({players,conditions,base,lineup}),before)});
+// 3.3: current form is supplied by the canonical player-condition engine.
+const formConditions=(regular,reserve)=>conditions.map(x=>x.playerId==="p-lcm"?{...x,form:regular}:x.playerId==="press-reserve"?{...x,form:reserve}:x);
+check("neutral form retains coach identity",()=>{assert.equal(k.proposal.formEvidence.status,"comparable");assert.equal(k.proposal.formEvidence.bestTotal,0);assert.equal(e.proposal.formEvidence.chosenTotal,0)});
+check("Eggen can promote in-form reserve within canonical fit window",()=>{
+ const r=plan(E,{snapshot:snapshotFor(formConditions(-3,3))});assert.equal(r.status,"proposal");assert.equal(r.proposal.lineup.lcm.playerId,"press-reserve");assert.equal(r.proposal.formEvidence.chosenTotal,3);assert.ok(r.search.bestTeamScore-r.proposal.canonicalTeamScore<=4);
+});
+check("Knutsen can retain an in-form regular despite specialist tactical preference",()=>{
+ const r=plan(K,{snapshot:snapshotFor(formConditions(3,-3))});assert.equal(r.status,"proposal");assert.equal(r.proposal.lineup.lcm.playerId,"p-lcm");assert.equal(r.proposal.formEvidence.chosenTotal,3);
+});
+check("form cannot override physical exclusion",()=>{
+ const r=plan(E,{snapshot:snapshotFor(formConditions(-3,3).map(x=>x.playerId==="press-reserve"?{...x,injury:{weeksOut:2}}:x))});assert.equal(r.status,"proposal");assert.notEqual(r.proposal.lineup.lcm.playerId,"press-reserve");
+});
+check("form cannot override slot lock",()=>{const r=plan(K,{snapshot:snapshotFor(formConditions(-3,3)),lockedSlotIds:["lcm"]});assert.equal(r.proposal.lineup.lcm.playerId,"p-lcm")});
+for(const invalid of [undefined,null,NaN,4,-4,"3"]){
+ check("missing or invalid form falls back to coach policy: "+String(invalid),()=>{
+  const r=plan(E,{snapshot:snapshotFor(formConditions(-3,3).map(x=>x.playerId==="p-lcm"?{...x,form:invalid}:x))});
+  assert.equal(r.proposal.formEvidence.status,"insufficient-evidence");assert.deepEqual(r.proposal.lineup,e.proposal.lineup);
+ });
+}
+check("canonical match form changes future evidence without altering inputs",()=>{
+ let cs=conditions;const before=JSON.stringify(cs);
+ for(let week=1;week<=8;week++)cs=applyMatchForm(cs,{played:[{playerId:"press-reserve",minutes:90},{playerId:"p-lcm",minutes:90}],goals:[{scorerId:"press-reserve"}],outcome:"loss"});
+ assert.ok(cs.find(x=>x.playerId==="press-reserve").form>cs.find(x=>x.playerId==="p-lcm").form);
+ const r=plan(E,{snapshot:snapshotFor(cs)});assert.equal(r.proposal.lineup.lcm.playerId,"press-reserve");assert.equal(JSON.stringify(conditions),before);
+});
 console.log("Coach DNA lineup prototype: "+n+"/"+n);
