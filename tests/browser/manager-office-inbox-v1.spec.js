@@ -617,6 +617,8 @@ test("AHA FM strategic XI portfolio remains read only",async({page})=>{
 });
 
 test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karrieren",async({page})=>{
+  // This scenario exercises the complete 10.5–12.0 advisor chain and archive lifecycle.
+  test.setTimeout(120000);
   await openOffice(page);
   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
   // Use the actual browser modules and canonical catalogues with a complete, isolated XI.
@@ -644,9 +646,17 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
     const catalogue=normalizeIndividualTrainingCatalogue(await load("football_individual_training.json"));
     let reviewContext={careerId:"isolated-test",seasonKey:"isolated-season",asOf:{season:1,week:2,day:1},
       fixtures:fixtures.map(f=>({fixtureId:f.fixtureId,round:f.round,status:"scheduled",played:false})),matchIds:[],conditions};
-    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,getCareerReviewContext:()=>reviewContext,opponentPlanContext:{plans:tactics,formationId:formation.id,evaluateForPlan:(plan,next)=>calculateTeamFit({lineup:next,formation,tactic:plan,players,roles}),intensityForPlan:plan=>plan.id===tactic.id?1:Math.max(0.8,Math.min(1.3,1+(plan.intensity-60)/100*0.6))},clubContext:{clubName:"Testklubb",season:1,boardExpectation:"Bygg klubbidentitet",seasonObjective:"Stabil utvikling",standing:{position:2,clubCount:8,played:1,points:3,won:1,drawn:0,lost:0,totalRounds:14}},
+    let activeCoach=null;
+    const getCoachBridge=()=>activeCoach?{
+      career:{saveId:"isolated-test",profileId:activeCoach,revision:0,history:[]},
+      context:{active:true,mode:"league",session:null,saveId:"isolated-test",fixtureId:fixture.fixtureId,fixture,season:1,week:2,phase:"analysis",analysisReady:false},
+      getInputs:()=>({strategy:{snapshot,formation,lineup,tactics,allowedPlanIds:tactics.filter(t=>t.formation===formation.id).map(t=>t.id),
+        currentPlanId:tactic.id,maxIntensity:100,evaluate:plan=>calculateTeamFit({lineup,formation,tactic:plan,players,roles})}})
+    }:null;
+    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,getCoachBridge,getCareerReviewContext:()=>reviewContext,opponentPlanContext:{plans:tactics,formationId:formation.id,evaluateForPlan:(plan,next)=>calculateTeamFit({lineup:next,formation,tactic:plan,players,roles}),intensityForPlan:plan=>plan.id===tactic.id?1:Math.max(0.8,Math.min(1.3,1+(plan.intensity-60)/100*0.6))},clubContext:{clubName:"Testklubb",season:1,boardExpectation:"Bygg klubbidentitet",seasonObjective:"Stabil utvikling",standing:{position:2,clubCount:8,played:1,points:3,won:1,drawn:0,lost:0,totalRounds:14}},
       opponentContext:{fixture,plan:tactic},rotationContext:{fixtures,plan:tactic,conditions,matchIntensity:1,trainingIntensity:1},developmentContext:{players,conditions,roles,catalogue,assignments:[],staffCategories:[],roleFamiliarity:{["test-reserve::"+preferred.CB]:25},matchIntensity:1,trainingIntensity:1}}});
     const host=document.querySelector("#managerEvidenceHost");host.replaceChildren(brief);host.hidden=false;
+    host.addEventListener("test:select-coach",event=>{activeCoach=event.detail;});
     // Synthetic completed-match context for the isolated UI fixture, not real career progress.
     host.addEventListener("test:complete-review-period",()=>{
       const saved=JSON.parse(localStorage.getItem("fm-ai-career-review.v1:isolated-test")||"[]")[0];
@@ -730,6 +740,14 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await expect(unifiedResults).toContainText("Manuell manager");
   await expect(unifiedResults.locator("[data-manager-unified-round]")).toHaveCount(4);
   await expect(unifiedResults.getByRole("button",{name:"Lagre råd for karriereevaluering"})).toHaveCount(1);
+  for(const [id,name] of [["knutsen-glimt","Kjetil Knutsen AI"],["eggen-rbk-1990s","Nils Arne Eggen AI"]]){
+    await page.evaluate(profile=>document.querySelector("#managerEvidenceHost").dispatchEvent(new CustomEvent("test:select-coach",{detail:profile})),id);
+    await unified.getByRole("button",{name:"Beregn samlet managerplan"}).click();
+    await expect(unifiedResults).toContainText(name);
+    await expect(unifiedResults).toContainText("strategy · ");
+    await expect(unifiedResults).not.toContainText("Trenerforslaget kunne ikke beregnes.");
+    await expect(unifiedResults.locator("[data-manager-unified-round]")).toHaveCount(4);
+  }
   const earlyClub=brief.locator("[data-manager-club-strategy]");await earlyClub.locator(":scope > summary").click();
   await earlyClub.getByLabel("Klubbens strategiske prioritering").selectOption("development");
   await earlyClub.getByLabel("Klubbstrategiens antall runder").selectOption("4");

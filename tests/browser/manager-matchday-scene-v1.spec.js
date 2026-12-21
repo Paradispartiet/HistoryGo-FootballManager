@@ -58,6 +58,18 @@ async function expectNoHorizontalOverflow(page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+// A period may reach its pause while Playwright is interacting with the live UI.
+ // Never skip a manager decision; only use the skip control when the period is still playing.
+async function reachManagerPause(result) {
+  const choice=result.locator(".matchday-event-card .matchday-decision-button").first();
+  const skip=result.getByRole("button",{name:"Hopp til pausen",exact:true});
+  await expect.poll(async()=>await choice.isEnabled()||await skip.isVisible()).toBe(true);
+  if(!(await choice.isEnabled())){
+    try{await skip.click({timeout:4000});}
+    catch(error){if(!(await choice.isEnabled()))throw error;}
+  }
+  await expect(choice).toBeEnabled();
+}
 async function prepareAndOpenPreMatch(page) {
   await openMatchday(page);
   const play = page.locator("#playMatchdayButton");
@@ -209,9 +221,13 @@ test("kampforberedelsen går videre til eksisterende avspark", async ({ page }) 
 });
 
 test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareAndOpenPreMatch(page);
+  // Freeze playback before kick-off so focus/viewport checks cannot race the timer.
+  const now=Date.now();
+  await page.clock.install({time:new Date(now-10000)});
+  await page.clock.pauseAt(new Date(now));
   await page.locator("#matchdayCommand .matchday-scene-action").click();
   const result = page.locator("#matchdayResult");
   await result.getByRole("button", { name: "Pause", exact: true }).click();
@@ -222,7 +238,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await expect(latest).toHaveCount(0);
   await expect(primary).toHaveText("Gå til kampbildet");
   await expect(result.locator(".matchday-event-card .matchday-decision-button").first()).toBeDisabled();
-  await result.getByRole("button", { name: "Hopp til pausen" }).click();
+  await reachManagerPause(result);
   const choice = result.locator(".matchday-event-card .matchday-decision-button").first();
   await expect(primary).toHaveText("Velg managergrep");
   await primary.click();
@@ -230,7 +246,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await expect(choice).toBeInViewport();
   const chosenLabel = await choice.textContent();
   await choice.click();
-  await result.getByRole("button", { name: "Hopp til pausen" }).click();
+  await reachManagerPause(result);
   await expect(history.locator(":scope > summary")).toHaveText("Se tidligere managergrep (1)");
   const saved = await page.evaluate(() => localStorage.getItem("hgfm.matchday.v1"));
   const recorded = JSON.parse(saved).session.decisions.at(-1);
@@ -278,10 +294,16 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await expect(history.locator(".matchday-decision-entry")).toHaveCount(2);
 
   // Finish the actual third decision rather than injecting a completed report.
-  await result.getByRole("button", { name: "Hopp til pausen" }).click();
+  await reachManagerPause(result);
   await primary.click();
   await choice.click();
+  // The current default clock can require explicit 70–90 minute playback.
+  const finalSkip=result.getByRole("button",{name:"Hopp til full tid",exact:true});
+  const openReport=result.getByRole("button",{name:"Åpne kamprapport",exact:true});
   const scene = page.locator("#matchdayCommand .matchday-scene");
+  await expect.poll(async()=>await scene.getAttribute("data-phase")==="report"||await finalSkip.isVisible()||await openReport.isVisible()).toBe(true);
+  if(await finalSkip.isVisible())await finalSkip.click();
+  if(await openReport.isVisible())await openReport.click();
   await expect(scene).toHaveAttribute("data-phase", "report");
   const reportHeading = scene.locator("#postMatchAnalysisTitle");
   await expect(reportHeading).toBeFocused();
@@ -1064,9 +1086,8 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
 
   const notice = page.getByRole("complementary", { name: "Automatisk kampplanbytte" });
   const result = page.locator("#matchdayResult");
-  const next = result.getByRole("button", { name: "Hopp til pausen" });
   for (let period = 0; period < 2; period++) {
-    await next.click();
+    await reachManagerPause(result);
     await expect(notice).toHaveCount(0);
     await result.locator(".matchday-event-card .matchday-decision-button").first().click();
   }
