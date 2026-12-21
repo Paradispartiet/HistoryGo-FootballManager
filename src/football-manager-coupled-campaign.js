@@ -1,3 +1,4 @@
+import {prepareSeasonPlanCatalogue,chooseOpponentPlan} from "./football-manager-opponent-plan-selection.js";
 // FM AI 11.1: coupled, read-only replay of the same validated campaign.
 import {buildStrategicManagerAdvice} from "./football-manager-strategic-advisor.js";
 import {buildLineupPortfolio} from "./football-manager-lineup-advisor.js";
@@ -21,6 +22,10 @@ export function buildCoupledCampaignAdvice(args={}){
   const {snapshot,teamFit,evaluate,rotationContext:rc,developmentContext:dc,horizon=3}=args;
   const adaptive=args.adaptive===true;
   const seasonPlanning=adaptive&&args.seasonPlanning===true;
+  const clubPriority=seasonPlanning?args.clubPriority??null:null;
+  const opponentCatalogue=seasonPlanning&&args.opponentPlanContext?prepareSeasonPlanCatalogue({...args.opponentPlanContext,currentPlan:rc?.plan,matchIntensity:rc?.matchIntensity}):null;
+  if(seasonPlanning&&args.opponentPlanContext&&!opponentCatalogue)return fail("Gyldig kampplankatalog kreves.");
+  if(clubPriority!==null&&!["sports","sustainability","development"].includes(clubPriority))return fail("Ukjent klubbprioritering.");
   if(!rc||!dc||!Array.isArray(rc.conditions)||!Array.isArray(dc.conditions))return fail("Samordnet fysisk grunnlag og treningsgrunnlag kreves.");
   let seasonFixtures=null;
   if(seasonPlanning){
@@ -153,24 +158,40 @@ export function buildCoupledCampaignAdvice(args={}){
   }
   function run(withExtra,revise=false){
     let conditions=initial,store=initialStore;const weeks=[];let blocked=null;
+    const periodMinutes=Object.create(null);
     for(const original of matches){
       const {match}=original;
       const before=byId(conditions,"playerId");
-      const choice=adaptive?chooseAdaptiveLineup({candidates:revise?[...pool.values()]:[original],conditions,roleFamiliarity:store,matchIntensity,experiencePriorityIds:revise&&weeks.length===0?args.experiencePriorityIds:[]}):null;
+      let choice=adaptive?chooseAdaptiveLineup({candidates:revise?[...pool.values()]:[original],conditions,roleFamiliarity:store,matchIntensity,experiencePriorityIds:revise&&weeks.length===0?args.experiencePriorityIds:[],clubPriority:revise?clubPriority:null,periodMinutes}):null;
       if(adaptive&&!choice){blocked={round:match.round,playerIds:[],reason:"no_eligible_lineup"};break;}
+      let roundIntensity=matchIntensity,planPick=null;
+      if(revise&&opponentCatalogue&&choice){
+        const fixture=rows(rc.fixtures).find(f=>f.fixtureId===match.fixtureId);
+        planPick=chooseOpponentPlan({catalogue:opponentCatalogue,fixture,choice,conditions,roleFamiliarity:store,matchIntensity});
+        if(planPick){
+          const initialChoice=choice;
+          choice={...planPick.choice,eligibleCandidates:initialChoice.eligibleCandidates,evaluatedCandidates:initialChoice.evaluatedCandidates,
+            bestBalanceValue:initialChoice.bestBalanceValue};
+          roundIntensity=planPick.intensity;
+        }
+      }
       const usage=choice?.candidate.usage??original.usage;
       let selection=null;
       if(choice){
         let opponentEdge=null;
         try{const fixture=rows(rc.fixtures).find(f=>f.fixtureId===match.fixtureId);opponentEdge=prepareOpponentAdvice({fixture,plan:rc.plan,allowFuture:fixture?.isCurrent===false})?.assess(choice.candidate.fit)?.edge??null;}catch{/* No unsupported opponent claim. */}
+        if(planPick)opponentEdge=planPick.assessment?.edge??null;
         selection={key:choice.key,teamScore:choice.teamScore,meanPostMatchLoad:choice.meanPostMatchLoad,peakPostMatchLoad:choice.peakPostMatchLoad,
           familiarity:choice.familiarity,balanceValue:choice.balanceValue,bestBalanceValue:choice.bestBalanceValue,eligibleCandidates:choice.eligibleCandidates,
-          evaluatedCandidates:choice.evaluatedCandidates,experienceReviewStarters:choice.experienceReviewStarters,opponentEdge,changes:usage.filter(p=>!original.usage.some(x=>x.slotId===p.slotId&&x.playerId===p.playerId)).length,
+          evaluatedCandidates:choice.evaluatedCandidates,experienceReviewStarters:choice.experienceReviewStarters,
+          ...(planPick?{opponentPlan:planPick.report,matchIntensity:roundIntensity}:{}),
+          ...(clubPriority&&revise?{clubPriority,periodStarterMinutes:choice.periodStarterMinutes??null}:{}),opponentEdge,changes:usage.filter(p=>!original.usage.some(x=>x.slotId===p.slotId&&x.playerId===p.playerId)).length,
           lineup:usage.map(p=>({...p,name:active.get(p.playerId).name}))};
       }
-      const unsafe=usage.filter(p=>{const c=before.get(p.playerId);return !c||isInjured(c)||returnToPlayAdvice(c,{intensity:matchIntensity}).recommendedMinutes<90;});
+      const unsafe=usage.filter(p=>{const c=before.get(p.playerId);return !c||isInjured(c)||returnToPlayAdvice(c,{intensity:roundIntensity}).recommendedMinutes<90;});
       if(unsafe.length){blocked={round:match.round,playerIds:unsafe.map(p=>p.playerId)};break;}
-      conditions=applyMatchLoad(conditions,{played:usage.map(p=>({playerId:p.playerId,minutes:90})),intensity:matchIntensity});
+      for(const p of usage)periodMinutes[p.playerId]=(periodMinutes[p.playerId]??0)+90;
+      conditions=applyMatchLoad(conditions,{played:usage.map(p=>({playerId:p.playerId,minutes:90})),intensity:roundIntensity});
       store=recordMatchRoleUsage(store,usage);
       const postMatch=byId(conditions,"playerId");
       conditions=applyWeeklyRecovery(conditions,{trainingIntensity});

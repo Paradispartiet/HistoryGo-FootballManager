@@ -617,6 +617,9 @@ test("AHA FM strategic XI portfolio remains read only",async({page})=>{
 });
 
 test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karrieren",async({page})=>{
+  // This integrated scenario computes multiple multi-round strategies and checks career memory cleanup.
+  // Keep all assertions; allow a scoped budget for slower CI runners.
+  test.setTimeout(120_000);
   await openOffice(page);
   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
   // Use the actual browser modules and canonical catalogues with a complete, isolated XI.
@@ -628,7 +631,8 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
     const {normalizeIndividualTrainingCatalogue}=await import("/src/football-individual-training.js");
     const load=async file=>(await fetch("/data/"+file)).json();
     const formation=(await load("football_formations.json")).formations.find(f=>f.id==="4-3-3");
-    const tactic=(await load("football_tactics.json")).tactics.find(t=>t.id==="wide_fast_433");
+    const tactics=(await load("football_tactics.json")).tactics;
+    const tactic=tactics.find(t=>t.id==="wide_fast_433");
     const roles=(await load("football_roles.json")).roles;
     const profile=(await load("football_league_club_profiles.json")).profiles.find(p=>p.clubId==="viking");
     const preferred={GK:"sweeperkeeper",LB:"support_fullback",RB:"support_fullback",CB:"ball_playing_centre_back",DM:"balancing_six",CM:"deep_playmaker",AM:"classic_ten",WB:"wingback",LW:"wide_dribbler",RW:"inverted_winger",ST:"channel_runner"};
@@ -643,7 +647,7 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
     const catalogue=normalizeIndividualTrainingCatalogue(await load("football_individual_training.json"));
     let reviewContext={careerId:"isolated-test",seasonKey:"isolated-season",asOf:{season:1,week:2,day:1},
       fixtures:fixtures.map(f=>({fixtureId:f.fixtureId,round:f.round,status:"scheduled",played:false})),matchIds:[],conditions};
-    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,getCareerReviewContext:()=>reviewContext,
+    const brief=renderManagerEvidenceBrief(snapshot,{careerId:"isolated-test",lineupContext:{teamFit,evaluate,getCareerReviewContext:()=>reviewContext,opponentPlanContext:{plans:tactics,formationId:formation.id,evaluateForPlan:(plan,next)=>calculateTeamFit({lineup:next,formation,tactic:plan,players,roles}),intensityForPlan:plan=>plan.id===tactic.id?1:Math.max(0.8,Math.min(1.3,1+(plan.intensity-60)/100*0.6))},clubContext:{clubName:"Testklubb",season:1,boardExpectation:"Bygg klubbidentitet",seasonObjective:"Stabil utvikling",standing:{position:2,clubCount:8,played:1,points:3,won:1,drawn:0,lost:0,totalRounds:14}},
       opponentContext:{fixture,plan:tactic},rotationContext:{fixtures,plan:tactic,conditions,matchIntensity:1,trainingIntensity:1},developmentContext:{players,conditions,roles,catalogue,assignments:[],staffCategories:[],roleFamiliarity:{["test-reserve::"+preferred.CB]:25},matchIntensity:1,trainingIntensity:1}}});
     const host=document.querySelector("#managerEvidenceHost");host.replaceChildren(brief);host.hidden=false;
     // Synthetic completed-match context for the isolated UI fixture, not real career progress.
@@ -720,6 +724,16 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await expect(exp).toContainText("Ingen beholdte erfaringer");
   await exp.getByRole("button",{name:"Sammenlign laguttak med og uten erfaring"}).click();
   await expect(exp).toContainText("Ingen sammenlignbar lagret erfaring");
+  const earlyClub=brief.locator("[data-manager-club-strategy]");await earlyClub.locator(":scope > summary").click();
+  await earlyClub.getByLabel("Klubbens strategiske prioritering").selectOption("development");
+  await earlyClub.getByLabel("Klubbstrategiens antall runder").selectOption("4");
+  await earlyClub.getByRole("button",{name:"Beregn klubbstrategi"}).click();
+  await earlyClub.getByRole("button",{name:"Behold strategisk preferanse"}).click();
+  await expect(earlyClub).toContainText("Strategisk preferanse lagret.");
+  const memoryPanel=brief.locator("[data-manager-career-memory]");await memoryPanel.locator(":scope > summary").click();
+  await expect(memoryPanel).toContainText("1 av 32 arkivplasser brukt");
+  await expect(memoryPanel).toContainText("Bredere kampbruk: 1 valgte prioriteringer");
+  await earlyClub.locator(":scope > summary").click();
   await page.evaluate(()=>document.querySelector("#managerEvidenceHost").dispatchEvent(new Event("test:complete-review-period")));
   await checkpoint.getByRole("button",{name:"Evaluer registrert kampbruk"}).click();
   await expect(checkpoint).toContainText("2970 planlagte / 2970 registrerte minutter");
@@ -729,7 +743,33 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await expect(exp).toContainText("1 sammenlignbare erfaringer");
   await checkpoint.getByRole("button",{name:"Fjern dette kontrollpunktet"}).click();await expect(careerReview).toContainText("Ingen lagrede kontrollpunkter");
   await expect(exp).toContainText("1 sammenlignbare erfaringer");
+  await exp.getByRole("button",{name:"Arkiver erfaring i karrierehukommelsen"}).click();
+  await expect(exp).toContainText("Erfaring arkivert.");
+  await expect(memoryPanel).toContainText("2 av 32 arkivplasser brukt");
   await exp.getByRole("button",{name:"Fjern erfaring"}).click();await expect(exp).toContainText("Ingen beholdte erfaringer");
+  const club=brief.locator("[data-manager-club-strategy]");await club.locator(":scope > summary").click();
+  await expect(club).toContainText("Bygg klubbidentitet");
+  await club.getByLabel("Klubbens strategiske prioritering").selectOption("sustainability");
+  await club.getByLabel("Klubbstrategiens antall runder").selectOption("4");
+  await club.getByRole("button",{name:"Beregn klubbstrategi"}).click();
+  const clubResults=club.locator("[data-manager-club-strategy-results]");
+  await expect(clubResults).toContainText("Faktisk tabellstatus: 2/8 · 3 poeng etter 1 kamper.");
+  await expect(clubResults).toContainText("4/4 sammenlignbare runder");
+  const opponentSeason=brief.locator("[data-manager-opponent-season]");await opponentSeason.locator(":scope > summary").click();
+  await opponentSeason.getByLabel("Motstanderstrategiens antall runder").selectOption("4");
+  await opponentSeason.getByRole("button",{name:"Beregn motstanderstrategi"}).click();
+  const opponentResults=opponentSeason.locator("[data-manager-opponent-season-results]");
+  await expect(opponentResults).toContainText("4/4 sammenlignbare runder");
+  await expect(opponentResults.locator("[data-manager-opponent-season-round]")).toHaveCount(4);
+  await opponentResults.locator("[data-manager-opponent-season-round]").first().locator(":scope > summary").click();
+  await expect(opponentResults).toContainText("Samme XI: motstanderfordel");
+  const memorySeason=memoryPanel.locator("[data-manager-career-memory-season]");await memorySeason.locator(":scope > summary").click();
+  await expect(memorySeason).toContainText("2970 planlagte / 2970 registrerte minutter");
+  await memorySeason.getByRole("button",{name:"Fjern arkivoppføring"}).first().click();
+  await expect(memoryPanel).toContainText("1 av 32 arkivplasser brukt");
+  await memorySeason.locator(":scope > summary").click();
+  await memorySeason.getByRole("button",{name:"Fjern arkivoppføring"}).click();
+  await expect(memoryPanel).toContainText("Ingen arkiverte oppføringer.");
   expect(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()))).toBe(before);
   await page.setViewportSize({width:390,height:844});await expectNoHorizontalOverflow(page);
 });
