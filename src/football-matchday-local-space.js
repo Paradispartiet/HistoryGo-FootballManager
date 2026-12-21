@@ -274,7 +274,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.foulPolicy!==undefined&&!validFoulPolicy(config))||
     (config.penaltyPolicy!==undefined&&!validPenaltyPolicy(config))||
     (config.fatiguePolicy!==undefined&&!validFatiguePolicy(config))||
-    (config.contestEscapePolicy!==undefined&&(!["observed_secondary_press_v1","reachable_secondary_press_v1","stationary_contest_approach_v1"].includes(config.contestEscapePolicy)||
+    (config.contestEscapePolicy!==undefined&&(!["observed_secondary_press_v1","reachable_secondary_press_v1","stationary_contest_approach_v1","bounded_contest_chain_v1"].includes(config.contestEscapePolicy)||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(config)))||
     (config.cornerRestartPolicy!==undefined&&(config.cornerRestartPolicy!=="bounded_corner_retreat_v1"||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||!validGoalLinePolicy(config)))||
@@ -677,6 +677,38 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
     lastTouch.directReceipt.rivalId===poke.evidence.rivalId&&!poke.evidence.directionChoice&&!poke.evidence.dualPressure;
   const receipt=poke.evidence.directionChoice||repeatDirect||poke.evidence.firstContestEscape?resolveExclusivePokeReceipt(config,xi,next,end):null;
   if(receipt&&repeatDirect)receipt.evidence={...receipt.evidence,directRechallenge:{...lastTouch.directReceipt}};
-  return {...next,...(receipt?{result:"controlled_after_contest",terminal:receipt.terminal,space:receipt.space,contestResolution:receipt.evidence}:{}),
-    contestPoke:poke.evidence,priorContest:{seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId}};
+  const priorContest={seconds:race.terminal.seconds,ballPosition:race.ballPosition,contestId:race.contestId};
+  let attained={...next,...(receipt?{result:"controlled_after_contest",terminal:receipt.terminal,space:receipt.space,contestResolution:receipt.evidence}:{}),
+    contestPoke:poke.evidence,priorContest};
+  // V77: actual successive loose contacts, not a fabricated history of
+  // controlled recoveries. A bounded loop calls only a single-race
+  // solver with poke disabled, retaining each independently witnessed step.
+  if(config.contestEscapePolicy!=="bounded_contest_chain_v1"||lastTouch?.disableContestPoke||
+    attained.result!=="contested_recovery"||!attained.space)return attained;
+  const deadline=Math.min(end,race.terminal.seconds+8);
+  const journal=[{prior:priorContest,poke:poke.evidence,terminal:attained.terminal,
+    ballPosition:attained.ballPosition,contestId:attained.contestId,candidates:attained.candidates}];
+  for(let i=1;i<4&&attained.result==="contested_recovery"&&attained.terminal.control==="loose"&&attained.space;i++){
+    const prior={seconds:attained.terminal.seconds,ballPosition:attained.ballPosition,contestId:attained.contestId};
+    const touch=resolveContestPoke(config,xi,attained,deadline,false,null,true);
+    if(!touch||touch.terminal.seconds<=prior.seconds||touch.terminal.seconds>=deadline||
+      !touch.evidence.clearance.every(q=>finite(q.margin)&&q.margin>0))break;
+    // Reject a return to any earlier stationary point within this chain.
+    const visited=[priorContest.ballPosition,...journal.map(q=>q.ballPosition)];
+    if(!touch.boundary&&visited.some(q=>distance(q,touch.ballPosition)<=.05))break;
+    const recovered=touch.boundary?{result:"out_of_play",terminal:touch.terminal,space:touch.space,
+      ballPosition:touch.ballPosition,candidates:[],boundary:touch.boundary}:
+      resolveLooseBallRace(config,xi,touch.space,touch.terminal,touch.ballPosition,{x:0,y:0},deadline,{disableContestPoke:true});
+    if(!recovered?.space||recovered.terminal.seconds<touch.terminal.seconds||
+      recovered.terminal.seconds>deadline||!["controlled_recovery","controlled_after_contest","contested_recovery","out_of_play"].includes(recovered.result))break;
+    const exclusive=touch.evidence.directionChoice||touch.evidence.firstContestEscape?
+      resolveExclusivePokeReceipt(config,xi,recovered,deadline):null;
+    attained={...recovered,...(exclusive?{result:"controlled_after_contest",terminal:exclusive.terminal,space:exclusive.space,contestResolution:exclusive.evidence}:{}),
+      contestPoke:touch.evidence,priorContest:prior};
+    journal.push({prior,poke:touch.evidence,terminal:attained.terminal,ballPosition:attained.ballPosition,
+      contestId:attained.contestId,candidates:attained.candidates,contestResolution:attained.contestResolution});
+  }
+  if(journal.length>1)attained.contestPoke={...attained.contestPoke,contestChain:{
+    basis:"nominal_bounded_stationary_contest_chain",maxContacts:4,maxSeconds:8,contacts:journal}};
+  return attained;
 }
