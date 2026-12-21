@@ -242,6 +242,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   const choice = result.locator(".matchday-event-card .matchday-decision-button").first();
   await expect(primary).toHaveText("Velg managergrep");
   await primary.click();
+  await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
   await expect(choice).toBeFocused();
   await expect(choice).toBeInViewport();
   const chosenLabel = await choice.textContent();
@@ -267,6 +268,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
     expect(bounds.summaryHeight).toBeGreaterThanOrEqual(44);
     await expect(latest).toBeVisible();
     await primary.click();
+    await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
     await expect(choice).toBeFocused();
     await expect(choice).toBeInViewport();
     await history.locator(":scope > summary").focus();
@@ -282,6 +284,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await openMatchday(page);
   await expect(primary).toHaveText("Velg managergrep");
   await primary.click();
+  await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
   await expect(choice).toBeFocused();
   await expect(latest.locator(".matchday-decision-feedback")).toHaveText(recorded.feedback);
   await choice.click();
@@ -296,6 +299,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   // Finish the actual third decision rather than injecting a completed report.
   await reachManagerPause(result);
   await primary.click();
+  await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
   await choice.click();
   // The current default clock can require explicit 70–90 minute playback.
   const finalSkip=result.getByRole("button",{name:"Hopp til full tid",exact:true});
@@ -305,6 +309,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   if(await finalSkip.isVisible())await finalSkip.click();
   if(await openReport.isVisible())await openReport.click();
   await expect(scene).toHaveAttribute("data-phase", "report");
+  await page.clock.runFor(32);
   const reportHeading = scene.locator("#postMatchAnalysisTitle");
   await expect(reportHeading).toBeFocused();
   await expect(reportHeading).toBeInViewport();
@@ -1124,8 +1129,8 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
   await expectNoHorizontalOverflow(page);
 
   // A real decision pause can rebuild the whole card; reading must stay open.
-  await next.click();
-  await expect(next).toHaveCount(0);
+  await reachManagerPause(result);
+  await expect(result.getByRole("button",{name:"Hopp til pausen",exact:true})).toHaveCount(0);
   await expect(reading.locator("p")).toBeVisible();
 
   await page.setViewportSize({ width: 1180, height: 820 });
