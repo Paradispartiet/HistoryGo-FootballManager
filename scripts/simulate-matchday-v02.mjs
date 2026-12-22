@@ -2912,6 +2912,109 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return {...report71(first,second),firstReleaseChoices:choices.length};
       }
       console.log("V82 paired main:",JSON.stringify(run82(direct37)));
+      const experiment83={...experiment82,passWindowPolicy:"bounded_hold_outlet_v1"};
+      assert.equal(shotKey72(experiment83,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run83(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment83,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment83,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const opened=actions.filter(a=>a.openedWindow);
+        for(const a of opened){
+          const w=a.openedWindow;
+          assert.equal(w.startSeconds,a.before.seconds);
+          assert.ok(w.delaySeconds>0&&w.delaySeconds<=5);
+          assert.ok(a.geometry.releaseSeconds>w.scanSeconds&&a.geometry.releaseSeconds<a.pressureSeconds);
+          if(w.runner){
+            assert.ok(w.runner.arrival<=5&&w.runner.d<=12+1e-8);
+            if(w.runner.duty==="hold"){
+              const dir=a.before.control==="for"?1:-1;
+              assert.ok(dir*(a.geometry.start.y-w.runner.target.y)>=1.5-1e-8);
+            }
+          }
+        }
+        return {...report71(first,second),openedWindows:opened.length,holdOutlets:opened.filter(a=>a.openedWindow.runner?.duty==="hold").length};
+      }
+      console.log("V83 paired main:",JSON.stringify(run83(direct37)));
+      const experiment84={...experiment83,touchlineContestPolicy:"bounded_touchline_release_v1"};
+      assert.equal(shotKey72(experiment84,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Reproduce the partial crossing geometry at the V82 B stop.
+      // Other players retain the nominal kickoff fixture and capacities.
+      const ball84={x:67.65211637094626,y:26.06294199968128};
+      const cfg84={...experiment84,players:experiment84.players.map(p=>p.id==="bh8"?{...p,...ball84}:
+        p.id==="d6"?{...p,x:ball84.x-.08,y:ball84.y-.39}:p)};
+      const race84={result:"contested_recovery",contestId:"d6",terminal:{control:"loose",playerId:null,seconds:2973.857691194415},
+        ballPosition:ball84,space:{pos:id=>cfg84.players.find(p=>p.id===id)}};
+      assert.equal(poke54({...cfg84,touchlineContestPolicy:undefined},fullXi36,race84,5400,false),null);
+      const touch84=poke54(cfg84,fullXi36,race84,5400,false);
+      assert.ok(touch84?.evidence.touchlineRelease);
+      assert.equal(touch84.terminal.control,"loose");
+      assert.equal(touch84.boundary.lastTouch.id,"bh8");
+      assert.equal(touch84.boundary.crossing.x,cfg84.width);
+      assert.ok(touch84.boundary.outside.x>cfg84.width+.11);
+      assert.ok(touch84.evidence.clearance.every(q=>q.margin>0));
+      assert.equal(poke54(cfg84,fullXi36,{...race84,space:{pos:id=>id==="d6"?ball84:race84.space.pos(id)}},5400,false),null);
+      function run84(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment84,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment84,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const releases=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[]))
+          .filter(p=>p.touchlineRelease);
+        for(const p of releases){
+          assert.equal(p.boundary.basis,"whole_ball_touchline_clear_poke");
+          assert.equal(p.boundary.lastTouch.id,p.actorId);
+          assert.ok(p.touchlineRelease.distanceToLine<=1);
+          assert.ok(Math.abs(p.boundary.outside.x-p.boundary.crossing.x)>.11);
+          assert.ok(p.clearance.every(q=>q.margin>0));
+        }
+        return {...report71(first,second),touchlineReleases:releases.length};
+      }
+      console.log("V84 paired main:",JSON.stringify(run84(direct37)));
+      const experiment85={...experiment84,touchlineContestPolicy:"bounded_touchline_continuation_v1"};
+      assert.equal(shotKey72(experiment85,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Synthetic, mirrored narrow-strip geometry: no complete crossing
+      // is possible, but a shorter release can remain fully in play.
+      const cap85=speedCap=>({basis:"nominal_task_capacity",evidence:"supported",speedCap,acceleration:3,reactionSeconds:.1,readiness:1});
+      for(const mirror of [false,true]){
+        const x=67.71,y=30,flip=v=>mirror?68-v:v;
+        const mk=(id,side,px,py,speed)=>({id,side,x:flip(px),y:py,capacity:cap85(speed)});
+        const ball={x:flip(x),y};
+        const players=[mk("a","for",x,y,5.5),mk("b","against",x-.4*.12,y-.4*Math.sqrt(1-.12*.12),5.95),
+          mk("c","for",40,50,5),mk("d","against",30,60,5)];
+        const xi=[{playerId:"a",matchFitKnown:true,matchScore:80},{playerId:"c",matchFitKnown:true,matchScore:80}];
+        const cfg={...experiment85,width:68,length:105,players,receiveRadius:.65,
+          model:{...experiment85.model,tackleRadius:.45,contestSeconds:.08}};
+        const race={result:"contested_recovery",contestId:"b",terminal:{control:"loose",playerId:null,seconds:12},
+          ballPosition:ball,space:{pos:id=>players.find(p=>p.id===id)}};
+        assert.equal(poke54({...cfg,touchlineContestPolicy:"bounded_touchline_release_v1"},xi,race,5400,false),null);
+        const touch=poke54(cfg,xi,race,5400,false);
+        assert.ok(touch?.evidence.touchlineContinuation);
+        assert.equal(touch.terminal.control,"loose");
+        assert.equal(touch.terminal.playerId,null);
+        assert.equal(touch.boundary,undefined);
+        assert.ok(touch.ballPosition.x>.11&&touch.ballPosition.x<67.89);
+        assert.ok(touch.evidence.clearance.every(q=>q.margin>0));
+        assert.ok(touch.evidence.touchlineContinuation.lead>cfg.model.contestSeconds);
+        assert.equal(poke54({...cfg,model:{...cfg.model,contestSeconds:.4}},xi,race,5400,false),null);
+        assert.equal(poke54(cfg,xi,{...race,space:{pos:id=>id==="b"?ball:race.space.pos(id)}},5400,false),null);
+      }
+      function run85(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment85,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment85,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const releases=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[]))
+          .filter(p=>p.touchlineContinuation);
+        for(const p of releases){
+          assert.equal(p.boundary,undefined);
+          assert.ok(p.clearance.every(q=>q.margin>0));
+          assert.ok(p.touchlineContinuation.lead>p.touchlineContinuation.threshold);
+          assert.ok(p.target.x>.11&&p.target.x<experiment85.width-.11);
+        }
+        return {...report71(first,second),touchlineContinuations:releases.length};
+      }
+      console.log("V85 paired main:",JSON.stringify(run85(direct37)));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -3007,6 +3110,9 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         console.log("V80 paired alternative:",JSON.stringify({name,...run80(alternative)}));
         console.log("V81 paired alternative:",JSON.stringify({name,...run81(alternative)}));
         console.log("V82 paired alternative:",JSON.stringify({name,...run82(alternative)}));
+        console.log("V83 paired alternative:",JSON.stringify({name,...run83(alternative)}));
+        console.log("V84 paired alternative:",JSON.stringify({name,...run84(alternative)}));
+        console.log("V85 paired alternative:",JSON.stringify({name,...run85(alternative)}));
       }
 
 
