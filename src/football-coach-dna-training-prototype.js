@@ -2,7 +2,7 @@
 // not custom training effects. Coach preferences are authored hypotheses.
 import { getTrainingProgramCompositionIds, getTrainingProgramCompositionById } from "./football-training-program-compositions.js";
 import { calculateWeeklyTrainingIntensity, getProgramWeeklyLoad, evaluateProgramFocusCoherence } from "./football-training-plan.js";
-import { recommendTrainingFocus } from "./football-training-week.js";
+import { recommendTrainingFocus, getMatchupRelevantFocusIds, getWeaknessRelevantFocusId } from "./football-training-week.js";
 import { createDefaultExerciseDesign, createTrainingExerciseHypothesis } from "./football-training-exercise-design.js";
 import { summarizeTrainingReadiness } from "./football-training-session-guidance.js";
 import { normalizeIndividualTrainingCatalogue, calculateIndividualCapacity, getIndividualTrack, evaluateIndividualAssignment } from "./football-individual-training.js";
@@ -149,14 +149,29 @@ export function planCoachTraining(profileId,input) {
   const best=candidates[0].program.scoring.totalScore;
   const shortlist=candidates.filter(c=>c.program.scoring.totalScore>=best-limit);
   function preference(id){ const i=policy.programs.indexOf(id);return i<0?Infinity:i; }
-  const selected=[...shortlist].sort((a,b)=>preference(a.program.id)-preference(b.program.id)||b.program.scoring.totalScore-a.program.scoring.totalScore||compareId(a.program.id,b.program.id))[0];
+  // Explicit match evidence takes precedence over authored style only within
+  // the existing engine shortlist. General advice does not replace coach DNA.
+  const matchupFocusIds=getMatchupRelevantFocusIds(context.formationMatchup);
+  const weaknessFocusId=typeof context.lastMatchWeaknessMetric==="string"?
+    getWeaknessRelevantFocusId(context.lastMatchWeaknessMetric):null;
+  const targetIds=matchupFocusIds.length?matchupFocusIds.slice(0,2):weaknessFocusId?[weaknessFocusId]:[];
+  const targetSource=matchupFocusIds.length?"next-matchup":weaknessFocusId?"last-match":"none";
+  const matching=shortlist.filter(c=>targetIds.includes(c.focusId));
+  const useTarget=!protectLoad&&lockedProgram===null&&lockedFocus===null&&matching.length>0;
+  const eligible=useTarget?matching:shortlist;
+  const selected=[...eligible].sort((a,b)=>preference(a.program.id)-preference(b.program.id)||b.program.scoring.totalScore-a.program.scoring.totalScore||compareId(a.program.id,b.program.id))[0];
+  const adaptation={source:targetSource,targetFocusIds:targetIds,matched:targetIds.includes(selected.focusId),
+    eligiblePrograms:matching.length,applied:useTarget,
+    reason:protectLoad?"load-protection":lockedProgram!==null||lockedFocus!==null?"manual-lock":
+      !targetIds.length?"no-explicit-match-evidence":useTarget?"match-evidence":"outside-legal-shortlist"};
   const {program,focusId}=selected;
   const intensity=calculateWeeklyTrainingIntensity({program,focusId});
   const selectedByStyle=selected!==candidates[0];
   return {...base,status:"proposal",proposal:{
     programId:program.id,focusId,programTitle:program.title,readiness,protectLoad,
     engineProgramScore:program.scoring.totalScore,engineBestProgramScore:best,
-    selectionReason:protectLoad?"Belastningsvern":lockedProgram?"Manually locked program":selectedByStyle?"Coach preference within engine shortlist":"Existing engine ranking",
+    selectionReason:protectLoad?"Belastningsvern":lockedProgram||lockedFocus?"Manually locked program or focus":useTarget?"Kampanalyse: relevant fokus innenfor motorens kvalitetsgrense":selectedByStyle?"Coach preference within engine shortlist":"Existing engine ranking",
+    adaptation,
     claimIds:policy.claims[program.id]??[],coherence:evaluateProgramFocusCoherence(program,focusId),
     intensity,weeklyLoad:getProgramWeeklyLoad(program),
     sessions:program.sessions.map((session,index)=>exerciseProposal(profileId,session,input.week,program,index)),

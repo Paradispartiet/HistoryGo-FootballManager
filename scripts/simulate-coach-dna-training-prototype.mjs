@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { planCoachTraining } from "../src/football-coach-dna-training-prototype.js";
 import { getTrainingProgramCompositionIds, getTrainingProgramCompositionById } from "../src/football-training-program-compositions.js";
 import { calculateWeeklyTrainingIntensity, getProgramWeeklyLoad } from "../src/football-training-plan.js";
-import { TRAINING_FOCUSES } from "../src/football-training-week.js";
+import { TRAINING_FOCUSES, getWeaknessRelevantFocusId } from "../src/football-training-week.js";
+import {createCondition,applyMatchLoad,applyWeeklyRecovery} from "../src/football-player-condition.js";
 import { EXERCISE_DESIGN_CONTROLS, createDefaultExerciseDesign } from "../src/football-training-exercise-design.js";
 const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),"utf8"));
 const catalogue=read("../data/football_individual_training.json");
@@ -65,4 +66,71 @@ check("save/week/revision preserved",()=>{assert.equal(k.saveId,base.saveId);ass
 check("deterministic, no mutation",()=>{const before=JSON.stringify(base);assert.deepEqual(k,plan(K));plan(E);assert.equal(JSON.stringify(base),before);});
 check("separate save input yields isolated output",()=>{assert.equal(plan(K,{saveId:"other-save"}).saveId,"other-save");assert.equal(plan(K).saveId,"test-save");});
 console.log(JSON.stringify({knutsen:{program:k.proposal.programTitle,focus:k.proposal.focusId,load:k.proposal.weeklyLoad,intensity:k.proposal.intensity,individual:k.proposal.individual.proposals[0].trackId},eggen:{program:e.proposal.programTitle,focus:e.proposal.focusId,load:e.proposal.weeklyLoad,intensity:e.proposal.intensity,individual:e.proposal.individual.proposals[0].trackId}}));
+// 3.4a: explicit observed match weakness, never an invented result.
+const weaknessKeys=["restDefenseScore","buildUpScore","pressScore","depthScore","roleFitAverage"];
+for(const id of [K,E]){
+  check(id+" neutral context preserves original style",()=>{assert.equal(plan(id).proposal.adaptation.applied,false);assert.equal(plan(id).proposal.adaptation.source,"none")});
+  for(const metric of weaknessKeys){
+    const ctx={...base.context,lastMatchWeaknessMetric:metric};
+    check(id+" responds to "+metric+" only inside canonical shortlist",()=>{
+      const r=plan(id,{context:ctx}).proposal;
+      const focus=getWeaknessRelevantFocusId(metric);
+      const compatible=r.alternatives.filter(a=>a.focusId===focus&&a.engineScore>=r.engineBestProgramScore-8);
+      assert.equal(r.adaptation.source,"last-match");assert.deepEqual(r.adaptation.targetFocusIds,[focus]);
+      assert.equal(r.adaptation.applied,compatible.length>0);
+      if(compatible.length)assert.equal(r.focusId,focus);
+      assert.ok(r.engineBestProgramScore-r.engineProgramScore<=8);
+    });
+  }
+  check(id+" manual locks take precedence over match feedback",()=>{
+    const p=plan(id,{context:{...base.context,lastMatchWeaknessMetric:"pressScore"},lockedProgramId:"balanced_learning"}).proposal;
+    assert.equal(p.programId,"balanced_learning");assert.equal(p.adaptation.reason,"manual-lock");assert.equal(p.adaptation.applied,false);
+  });
+  check(id+" load protection overrides match feedback",()=>{
+    const p=plan(id,{conditions:highLoad,context:{...base.context,lastMatchWeaknessMetric:"pressScore"}}).proposal;
+    assert.equal(p.programId,"recovery_prevention");assert.equal(p.adaptation.reason,"load-protection");assert.equal(p.adaptation.applied,false);
+  });
+  check(id+" unsupported weakness is not invented evidence",()=>{
+    const p=plan(id,{context:{...base.context,lastMatchWeaknessMetric:"unknown-metric"}}).proposal;
+    assert.equal(p.adaptation.source,"none");assert.equal(p.adaptation.applied,false);
+  });
+}
+// Controlled season training feedback. A small synthetic group with fixed
+// match minutes and scripted analysis signals; no game results or exercises
+// are fabricated as executed. Canonical recovery consumes proposed intensity.
+const seasonStart=n;
+for(const id of [K,E]){
+  let cs=players.map(p=>({...createCondition(p.id,p.name),load:10}));
+  let recent=[],protectedWeeks=0,adaptedWeeks=0;
+  const programs=new Set();
+  for(let week=1;week<=30;week++){
+    const metric=week===1?null:weaknessKeys[(week-2)%weaknessKeys.length];
+    const ctx={...base.context,lastMatchWeaknessMetric:metric,recentTrainingFocusIds:recent.slice(-4)};
+    const args={...base,saveId:"training-season-"+id,week,revision:week,context:ctx,conditions:cs};
+    const before=JSON.stringify(args);
+    const result=planCoachTraining(id,args),p=result.proposal;
+    check(id+" week "+week+" legal training and unchanged input",()=>{
+      assert.equal(result.status,"proposal");assert.equal(result.week,week);assert.equal(JSON.stringify(args),before);
+      assert.ok(base.allowedProgramIds.includes(p.programId));assert.ok(base.allowedFocusIds.includes(p.focusId));
+      assert.ok(p.engineBestProgramScore-p.engineProgramScore<=8);
+    });
+    check(id+" week "+week+" canonical weekly load and intensity",()=>{
+      const engine=getTrainingProgramCompositionById(p.programId,{...ctx,fatigueRisk:p.readiness.fatigueRisk});
+      assert.equal(p.weeklyLoad,getProgramWeeklyLoad(engine));assert.equal(p.intensity,calculateWeeklyTrainingIntensity({program:engine,focusId:p.focusId}));
+      if(p.protectLoad)assert.equal(p.programId,"recovery_prevention");
+      if(p.adaptation.applied)assert.ok(p.adaptation.targetFocusIds.includes(p.focusId));
+    });
+    if(p.protectLoad)protectedWeeks++;
+    if(p.adaptation.applied)adaptedWeeks++;
+    programs.add(p.programId);recent.push(p.programId);
+    const played=players.map(x=>({playerId:x.id,minutes:90}));
+    cs=applyWeeklyRecovery(applyMatchLoad(cs,{played,intensity:1}),{trainingIntensity:p.intensity});
+    check(id+" week "+week+" recovery and actual minutes carried forward",()=>{
+      assert.ok(cs.every(c=>c.load>=0&&c.load<=100&&c.minutesPlayed===week*90));
+    });
+  }
+  check(id+" season minute accounting",()=>assert.equal(cs.reduce((sum,c)=>sum+c.minutesPlayed,0),30*90*players.length));
+  console.log("Coach adaptive training season",JSON.stringify({profile:id,weeks:30,protectedWeeks,adaptedWeeks,programs:[...programs],finalLoads:cs.map(c=>c.load)}));
+}
+console.log("Coach AI 30-week training feedback: "+(n-seasonStart)+"/"+(n-seasonStart));
 console.log("Coach DNA training prototype: "+n+"/"+n);
