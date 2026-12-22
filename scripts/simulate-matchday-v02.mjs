@@ -2971,6 +2971,50 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return {...report71(first,second),touchlineReleases:releases.length};
       }
       console.log("V84 paired main:",JSON.stringify(run84(direct37)));
+      const experiment85={...experiment84,touchlineContestPolicy:"bounded_touchline_continuation_v1"};
+      assert.equal(shotKey72(experiment85,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Synthetic, mirrored narrow-strip geometry: no complete crossing
+      // is possible, but a shorter release can remain fully in play.
+      const cap85=speedCap=>({basis:"nominal_task_capacity",evidence:"supported",speedCap,acceleration:3,reactionSeconds:.1,readiness:1});
+      for(const mirror of [false,true]){
+        const x=67.71,y=30,flip=v=>mirror?68-v:v;
+        const mk=(id,side,px,py,speed)=>({id,side,x:flip(px),y:py,capacity:cap85(speed)});
+        const ball={x:flip(x),y};
+        const players=[mk("a","for",x,y,5.5),mk("b","against",x-.4*.12,y-.4*Math.sqrt(1-.12*.12),5.95),
+          mk("c","for",40,50,5),mk("d","against",30,60,5)];
+        const xi=[{playerId:"a",matchFitKnown:true,matchScore:80},{playerId:"c",matchFitKnown:true,matchScore:80}];
+        const cfg={...experiment85,width:68,length:105,players,receiveRadius:.65,
+          model:{...experiment85.model,tackleRadius:.45,contestSeconds:.08}};
+        const race={result:"contested_recovery",contestId:"b",terminal:{control:"loose",playerId:null,seconds:12},
+          ballPosition:ball,space:{pos:id=>players.find(p=>p.id===id)}};
+        assert.equal(poke54({...cfg,touchlineContestPolicy:"bounded_touchline_release_v1"},xi,race,5400,false),null);
+        const touch=poke54(cfg,xi,race,5400,false);
+        assert.ok(touch?.evidence.touchlineContinuation);
+        assert.equal(touch.terminal.control,"loose");
+        assert.equal(touch.terminal.playerId,null);
+        assert.equal(touch.boundary,undefined);
+        assert.ok(touch.ballPosition.x>.11&&touch.ballPosition.x<67.89);
+        assert.ok(touch.evidence.clearance.every(q=>q.margin>0));
+        assert.ok(touch.evidence.touchlineContinuation.lead>cfg.model.contestSeconds);
+        assert.equal(poke54({...cfg,model:{...cfg.model,contestSeconds:.4}},xi,race,5400,false),null);
+        assert.equal(poke54(cfg,xi,{...race,space:{pos:id=>id==="b"?ball:race.space.pos(id)}},5400,false),null);
+      }
+      function run85(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment85,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment85,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const releases=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[]))
+          .filter(p=>p.touchlineContinuation);
+        for(const p of releases){
+          assert.equal(p.boundary,undefined);
+          assert.ok(p.clearance.every(q=>q.margin>0));
+          assert.ok(p.touchlineContinuation.lead>p.touchlineContinuation.threshold);
+          assert.ok(p.target.x>.11&&p.target.x<experiment85.width-.11);
+        }
+        return {...report71(first,second),touchlineContinuations:releases.length};
+      }
+      console.log("V85 paired main:",JSON.stringify(run85(direct37)));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -3068,6 +3112,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         console.log("V82 paired alternative:",JSON.stringify({name,...run82(alternative)}));
         console.log("V83 paired alternative:",JSON.stringify({name,...run83(alternative)}));
         console.log("V84 paired alternative:",JSON.stringify({name,...run84(alternative)}));
+        console.log("V85 paired alternative:",JSON.stringify({name,...run85(alternative)}));
       }
 
 
