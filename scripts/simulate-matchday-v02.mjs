@@ -2912,6 +2912,30 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return {...report71(first,second),firstReleaseChoices:choices.length};
       }
       console.log("V82 paired main:",JSON.stringify(run82(direct37)));
+      const experiment83={...experiment82,passWindowPolicy:"bounded_hold_outlet_v1"};
+      assert.equal(shotKey72(experiment83,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run83(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment83,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment83,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const opened=actions.filter(a=>a.openedWindow);
+        for(const a of opened){
+          const w=a.openedWindow;
+          assert.equal(w.startSeconds,a.before.seconds);
+          assert.ok(w.delaySeconds>0&&w.delaySeconds<=5);
+          assert.ok(a.geometry.releaseSeconds>w.scanSeconds&&a.geometry.releaseSeconds<a.pressureSeconds);
+          if(w.runner){
+            assert.ok(w.runner.arrival<=5&&w.runner.d<=12+1e-8);
+            if(w.runner.duty==="hold"){
+              const dir=a.before.control==="for"?1:-1;
+              assert.ok(dir*(a.geometry.start.y-w.runner.target.y)>=1.5-1e-8);
+            }
+          }
+        }
+        return {...report71(first,second),openedWindows:opened.length,holdOutlets:opened.filter(a=>a.openedWindow.runner?.duty==="hold").length};
+      }
+      console.log("V83 paired main:",JSON.stringify(run83(direct37)));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -3007,6 +3031,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         console.log("V80 paired alternative:",JSON.stringify({name,...run80(alternative)}));
         console.log("V81 paired alternative:",JSON.stringify({name,...run81(alternative)}));
         console.log("V82 paired alternative:",JSON.stringify({name,...run82(alternative)}));
+        console.log("V83 paired alternative:",JSON.stringify({name,...run83(alternative)}));
       }
 
 

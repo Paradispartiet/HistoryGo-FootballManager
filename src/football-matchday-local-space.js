@@ -194,31 +194,33 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   });
   // V78: select a bounded support run using only the present geometry.
   let supportRun=null;
-  if(coordinated&&config.passWindowPolicy==="bounded_support_run_v1"&&adaptation?.openPassWindow===true){
+  if(coordinated&&["bounded_support_run_v1","bounded_hold_outlet_v1"].includes(config.passWindowPolicy)&&adaptation?.openPassWindow===true){
     const clear=q=>current.filter(p=>p.side!==side).every(p=>{
       const dx=q.x-ball.x,dy=q.y-ball.y,len=dx*dx+dy*dy;
       if(!len)return false;
       const u=clamp(((p.at.x-ball.x)*dx+(p.at.y-ball.y)*dy)/len,0,1);
       return distance(p.at,mix(ball,q,u))>config.contactRadius;
     });
-    const candidates=[];
-    for(const p of current.filter(p=>p.side===side&&p.id!==carrierId&&!p.isKeeper&&["support","width","depth"].includes(p.attackDuty))){
+    const candidates=[],holdOutlet=config.passWindowPolicy==="bounded_hold_outlet_v1";
+    for(const p of current.filter(p=>p.side===side&&p.id!==carrierId&&!p.isKeeper&&
+      (["support","width","depth"].includes(p.attackDuty)||(holdOutlet&&p.attackDuty==="hold")))){
       const cap=localCapacity(config,p.id);
       if(!cap)continue;
-      for(const r of [4,8])for(let i=0;i<12;i++){
+      for(const r of (holdOutlet?[4,8,12]:[4,8]))for(let i=0;i<12;i++){
         const target=bound({x:p.at.x+r*Math.cos(i*Math.PI/6),y:p.at.y+r*Math.sin(i*Math.PI/6)});
         const d=distance(p.at,target),arrival=capacityArrival(cap,d);
-        if(d<2||!finite(arrival)||arrival>3||!clear(target)||
+        if(d<2||!finite(arrival)||arrival>(holdOutlet?5:3)||!clear(target)||
+          (holdOutlet&&p.attackDuty==="hold"&&direction*(ball.y-target.y)<1.5)||
           (direction*(target.y-config.length/2)>0&&direction*(target.y-ball.y)>0)||
           targets.some(q=>q.side===side&&q.id!==p.id&&distance(q.target,target)<organization.spacing-1e-8))continue;
-        candidates.push({id:p.id,from:p.at,target,arrival,d});
+        candidates.push({id:p.id,from:p.at,target,arrival,d,...(holdOutlet?{duty:p.attackDuty}:{})});
       }
     }
     candidates.sort((a,b)=>a.arrival-b.arrival||a.d-b.d||a.id.localeCompare(b.id)||a.target.x-b.target.x||a.target.y-b.target.y);
     if(candidates.length){
       supportRun=candidates[0];
       const runner=targets.find(p=>p.id===supportRun.id);
-      runner.target=supportRun.target;runner.slot="alternate_pass_outlet";
+      runner.target=supportRun.target;runner.slot=holdOutlet&&supportRun.duty==="hold"?"hold_support_outlet":"alternate_pass_outlet";
     }
   }
   const trajectories=targets.map(p=>{
@@ -312,7 +314,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.contestSelectionPolicy!==undefined&&(config.contestSelectionPolicy!=="bounded_first_release_choice_v1"||config.contestEscapePolicy!=="observed_dual_contest_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(config)))||
     (config.keeperRecoveryPolicy!==undefined&&(config.keeperRecoveryPolicy!=="bounded_goalward_recovery_v1"||config.keeperOutletPolicy!=="bounded_keeper_ground_outlet_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"))||
     (config.keeperOutletPolicy!==undefined&&(config.keeperOutletPolicy!=="bounded_keeper_ground_outlet_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.carryPolicy!=="controlled_ground_carry_v1"||!config.capacityPolicy))||
-    (config.passWindowPolicy!==undefined&&(config.passWindowPolicy!=="bounded_support_run_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"||!config.capacityPolicy))||
+    (config.passWindowPolicy!==undefined&&(!["bounded_support_run_v1","bounded_hold_outlet_v1"].includes(config.passWindowPolicy)||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"||!config.capacityPolicy))||
     (config.recyclePressurePolicy!==undefined&&(config.recyclePressurePolicy!=="static_reciprocal_press_v1"||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"))||
     (config.fullMatchPolicy!==undefined&&(config.fullMatchPolicy!=="audited_half_prefix_v1"||!validFatiguePolicy(config))))return null;
@@ -544,13 +546,13 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       if(!next){stop="invalid_reactive_state";break;}
       space=next;continue;
     }
-    if(!a&&config.passWindowPolicy==="bounded_support_run_v1"){
+    if(!a&&["bounded_support_run_v1","bounded_hold_outlet_v1"].includes(config.passWindowPolicy)){
       // Choose one movement plan from the current snapshot. No rollback
       // to another plan after observing future player positions.
       const start=state.seconds;
       const alternate=createReactiveLocalSpace(config,xi,start,end,state.playerId,space,loss,{...adaptation,openPassWindow:true});
       const candidate=alternate?.supportRun?alternate:space;
-      for(const delay of [.5,1,1.5,2,2.5,3]){
+      for(const delay of (config.passWindowPolicy==="bounded_hold_outlet_v1"?[.5,1,1.5,2,2.5,3,3.5,4,4.5,5]:[.5,1,1.5,2,2.5,3])){
         const scan=start+delay;
         if(scan+.5>=end||candidate.pressure(state.playerId,start,scan+.5)!==null)break;
         const window=chooseReactivePassWindow(candidate,config,xi,{...state,seconds:scan},end);
