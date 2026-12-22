@@ -294,7 +294,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  // V76: a stationary ball may be approached from the actual attained
  // reception positions. No possession at the first center arrival.
  // Only a uniquely reached center can use the existing contested touch.
- if(!centered.length&&stationary===true&&c.contestEscapePolicy==="stationary_contest_approach_v1"){
+ if(!centered.length&&stationary===true&&["stationary_contest_approach_v1","bounded_contest_chain_v1","observed_dual_contest_v1"].includes(c.contestEscapePolicy)){
    const arrivals=rows.map(q=>({...q,time:capacityArrival(q.cap,q.d)})).sort((a,b)=>a.time-b.time);
    const first=arrivals[0],second=arrivals[1];
    if(!first||!second||!finite(first.time)||first.time<=0||first.time>1||
@@ -320,6 +320,16 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  const actor=centered[0],near=rows.filter(p=>p!==actor&&p.d<=c.model.tackleRadius+1e-8);
  if(actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
  if(repeatEscape&&near.length===2)return resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end);
+ // V80: two actual opponents in tackle reach may justify the same
+ // physically bounded release on the first contact. This is NOT a
+ // repeated recovery; keep that evidence distinct for later decisions.
+ if(c.contestEscapePolicy==="observed_dual_contest_v1"&&near.length===2){
+   const touch=resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end);
+   if(!touch)return null;
+   const {repeatEscape:selection,...proof}=touch.evidence;
+   return {...touch,evidence:{...proof,observedDualPressure:{
+     ...selection,basis:"nominal_observed_dual_pressure_access_choice",rivalIds:near.map(q=>q.id)}}};
+ }
  if(near.length!==1||near[0].side===actor.side||near[0].d<=.05)return null;
  const rival=near[0],away={x:(ball.x-rival.from.x)/rival.d,y:(ball.y-rival.from.y)/rival.d};
  // V65: a recent narrowly won straight touch can be challenged while
@@ -332,7 +342,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  // V75: a secondary presser just outside the reception circle can
  // still reach it during the longest candidate flight. Use the actual
  // acceleration/reaction budget, not a fixed tolerance or free control.
- const reachAware=["reachable_secondary_press_v1","stationary_contest_approach_v1"].includes(c.contestEscapePolicy);
+ const reachAware=["reachable_secondary_press_v1","stationary_contest_approach_v1","bounded_contest_chain_v1","observed_dual_contest_v1"].includes(c.contestEscapePolicy);
  const observedSecondary=p=>p.d>c.model.tackleRadius&&
    (p.d<=c.receiveRadius||(reachAware&&p.d<=c.receiveRadius+capacityDistance(p.cap,.55)));
  const secondaryCandidates=rows.filter(p=>p!==actor&&p!==rival&&p.side!==actor.side&&observedSecondary(p));
@@ -443,6 +453,40 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
      const {p,own,opp,lead}=evaluated[0];
      return {...p,evidence:{...p.evidence,repeatEscape:{basis:"nominal_repeated_press_access_choice",
        candidateGridSize,clearCandidates:choices.length,candidates:evaluated.length,ownArrival:own,opponentArrival:opp,lead,threshold:c.model.contestSeconds}}};
+   }
+ }
+ // V82: compare physically clear releases before committing when
+ // the ordinary first touch would leave both sides in near-equal reach.
+ // The access estimate is a planning cue only; the next independent
+ // race, not the estimate, determines whether anyone obtains control.
+ if(c.contestSelectionPolicy==="bounded_first_release_choice_v1"&&!repeatEscape&&
+   c.contestEscapePolicy==="observed_dual_contest_v1"){
+   const progress=p=>(actor.side==="for"?1:-1)*(p.evidence.target.y-ball.y);
+   const margin=p=>Math.min(...p.evidence.clearance.map(q=>q.margin));
+   const ordinary=direct??(blockedDirect?[-Math.PI/4,Math.PI/4].map(angle=>attempt(angle,.25)).filter(Boolean)
+     .sort((a,b)=>progress(b)-progress(a)||margin(b)-margin(a)||a.evidence.target.x-b.evidence.target.x)[0]:null);
+   const assess=p=>{
+     if(!p||p.boundary)return null;
+     const access=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>({
+       side:q.side,time:capacityArrival(q.cap,Math.max(0,dist(p.space.pos(q.id),p.ballPosition)-c.receiveRadius))}));
+     const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
+     const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
+     return finite(own)&&finite(opp)?{p,own,opp,lead:opp-own}:null;
+   };
+   const base=assess(ordinary);
+   if(base&&Math.abs(base.lead)<=c.model.contestSeconds+1e-8){
+     const grid=[...repeatPressGrid(),...repeatPressGrid(true)];
+     const choices=grid.map(({duration,degrees})=>assess(attempt(degrees*Math.PI/180,duration)))
+       .filter(q=>q&&q.lead>c.model.contestSeconds+1e-8&&q.p.terminal.seconds+q.own<end);
+     choices.sort((a,b)=>b.lead-a.lead||a.p.terminal.seconds-b.p.terminal.seconds||
+       a.p.ballPosition.x-b.p.ballPosition.x||a.p.ballPosition.y-b.p.ballPosition.y);
+     if(choices.length){
+       const best=choices[0];
+       return {...best.p,evidence:{...best.p.evidence,firstReleaseChoice:{
+         basis:"nominal_first_contest_release_access_comparison",candidateGridSize:grid.length,
+         qualified:choices.length,ordinaryLead:base.lead,ownArrival:best.own,opponentArrival:best.opp,
+         lead:best.lead,threshold:c.model.contestSeconds}}};
+     }
    }
  }
  if(direct||!blockedDirect)return direct;

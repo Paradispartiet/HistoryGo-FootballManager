@@ -2770,6 +2770,148 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const experiment76={...experiment75,contestEscapePolicy:"stationary_contest_approach_v1"};
       assert.equal(shotKey72(experiment76,fullXi36,fullInit36,2700,context72),baseKey72);
       console.log("V76 paired main:",JSON.stringify(run72(direct37,experiment76)));
+      const experiment77={...experiment76,contestEscapePolicy:"bounded_contest_chain_v1"};
+      assert.equal(shotKey72(experiment77,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run77(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment77,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment77,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const chains=actions.filter(a=>a.contestPoke?.contestChain);
+        for(const action of chains){
+          const journal=action.contestPoke.contestChain,steps=journal.contacts;
+          assert.ok(steps.length>=2&&steps.length<=journal.maxContacts);
+          assert.ok(steps.at(-1).terminal.seconds-steps[0].prior.seconds<=journal.maxSeconds+1e-8);
+          for(let i=0;i<steps.length;i++){
+            const p=steps[i];
+            assert.ok(p.poke.startSeconds>=p.prior.seconds&&p.poke.endSeconds>p.poke.startSeconds);
+            assert.ok(p.terminal.seconds>=p.poke.endSeconds&&p.poke.clearance.every(q=>q.margin>0));
+            if(i){assert.equal(p.prior.seconds,steps[i-1].terminal.seconds);
+              assert.equal(steps[i-1].terminal.control,"loose");
+              assert.deepEqual(p.prior.ballPosition,steps[i-1].ballPosition);}
+          }
+          assert.deepEqual(steps.at(-1).terminal,action.after);
+        }
+        return {...report71(first,second),chains:chains.length,contacts:chains.reduce((n,a)=>n+a.contestPoke.contestChain.contacts.length,0)};
+      }
+      console.log("V77 paired main:",JSON.stringify(run77(direct37)));
+      const experiment78={...experiment77,passWindowPolicy:"bounded_support_run_v1"};
+      assert.equal(shotKey72(experiment78,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run78(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment78,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment78,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const opened=actions.filter(a=>a.openedWindow);
+        for(const a of opened){
+          const w=a.openedWindow;
+          assert.equal(a.kind,"pass");
+          assert.equal(w.startSeconds,a.before.seconds);
+          assert.equal(w.carrierId,a.before.playerId);
+          assert.ok(w.delaySeconds>0&&w.delaySeconds<=3);
+          assert.ok(w.scanSeconds>w.startSeconds&&a.geometry.releaseSeconds>w.scanSeconds);
+          assert.ok(a.geometry.releaseSeconds<a.pressureSeconds);
+          if(w.runner){assert.ok(w.runner.arrival<=3&&w.runner.d>=2);}
+        }
+        return {...report71(first,second),openedWindows:opened.length,alternateRuns:opened.filter(a=>a.openedWindow.runner).length,
+          openedReceipts:opened.filter(a=>a.result==="received").length};
+      }
+      console.log("V78 paired main:",JSON.stringify(run78(direct37)));
+      const experiment79={...experiment78,keeperOutletPolicy:"bounded_keeper_ground_outlet_v1"};
+      assert.equal(shotKey72(experiment79,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run79(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment79,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment79,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const outlets=actions.filter(a=>a.geometry?.keeperOutlet);
+        for(const a of outlets){
+          assert.equal(a.kind,"carry");
+          assert.ok(experiment79.players.some(p=>p.id===a.before.playerId&&p.isKeeper));
+          assert.ok(a.geometry.progress>=2&&a.geometry.observedClearance>experiment79.contactRadius+.3);
+          assert.ok(a.after.seconds>=a.before.seconds&&a.after.seconds<=a.geometry.arrivalSeconds);
+          if(a.result==="carry_retained")assert.equal(a.after.playerId,a.before.playerId);
+        }
+        return {...report71(first,second),keeperOutlets:outlets.length,retained:outlets.filter(a=>a.result==="carry_retained").length};
+      }
+      console.log("V79 paired main:",JSON.stringify(run79(direct37)));
+      const experiment80={...experiment79,contestEscapePolicy:"observed_dual_contest_v1"};
+      assert.equal(shotKey72(experiment80,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Recorded V57 geometry, without the repeated-recovery cue.
+      const firstDual80=poke54({...cfg57,contestEscapePolicy:"observed_dual_contest_v1"},fullXi36,race57,2700,false);
+      assert.ok(firstDual80?.evidence.observedDualPressure);
+      assert.equal(firstDual80.evidence.repeatEscape,undefined);
+      assert.equal(firstDual80.terminal.control,"loose");
+      assert.deepEqual(new Set(firstDual80.evidence.observedDualPressure.rivalIds),new Set(["bh5","bh8"]));
+      assert.ok(firstDual80.evidence.clearance.every(q=>q.margin>0));
+      assert.deepEqual(firstDual80.ballPosition,touch57.ballPosition);
+      assert.equal(poke54({...cfg57,contestEscapePolicy:"observed_dual_contest_v1"},fullXi36,{...race57,space:{pos:id=>id==="bh5"?ball57:race57.space.pos(id)}},2700,false),null);
+      function run80(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment80,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment80,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const proofs=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[])).filter(p=>p.observedDualPressure);
+        for(const p of proofs){
+          assert.equal(p.repeatEscape,undefined);
+          assert.equal(p.observedDualPressure.rivalIds.length,2);
+          assert.ok(p.endSeconds>p.startSeconds);
+          assert.ok(p.clearance.every(q=>q.margin>0));
+          assert.ok(p.observedDualPressure.lead>experiment80.model.contestSeconds);
+        }
+        return {...report71(first,second),observedDualReleases:proofs.length};
+      }
+      console.log("V80 paired main:",JSON.stringify(run80(direct37)));
+      const experiment81={...experiment80,keeperRecoveryPolicy:"bounded_goalward_recovery_v1"};
+      assert.equal(shotKey72(experiment81,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Actual terminal geometry of V80 alternative B, 2277.670661 s.
+      const snapshot81=[["bh5",24.34984723019638,20.14061144001741],["bh4",25.300419706361943,15.615151293517222],["bh0",29.835486404968428,31.77721028064397],["d1",26.69209507047933,25.884661551257324],["d2",17.73731737478842,68.98279622027738],["d3",41.90563129861262,70.52776699768415],["bh1",44.0923970719246,7.7659416039176055],["bh2",39.95642688107665,8.660601873011016],["bh3",36.44209665316448,9.632072385502262],["bh6",29.834232384880206,12.237404977677317],["bh7",24.39012317473332,20.213631317425953],["bh8",19.97057276535431,14.854958721440287],["bh9",25.52416473604463,22.09907028606584],["bh10",32.88032398660116,10.841992684449135],["d4",11.89981083586405,69.28956614580504],["d5",54.829471922619504,72.58803086401505],["d6",55.401079535193766,77.19725141904783],["d7",25.701382262053457,22.394619537268984],["d8",6.565241847194019,69.76484428282944],["d9",15.145566135184415,67.61193445065742],["d10",30.986204046091807,66.98797757080239],["d11",36.989389814764074,69.01174050170653]];
+      const actors81=snapshot81.map(([id,x,y])=>({...fullCfg36.players.find(p=>p.id===id),at:{x,y}}));
+      assert.equal(allocate39(experiment80,actors81,"d7",null),null);
+      const shape81=allocate39(experiment81,actors81,"d7",null);
+      assert.ok(shape81);
+      const keeper81=shape81.targets.find(p=>p.id==="d1");
+      assert.equal(keeper81.slot,"keeper_goalward_recovery");
+      assert.deepEqual(keeper81.from,actors81.find(p=>p.id==="d1").at);
+      assert.ok(keeper81.target.y>keeper81.from.y);
+      assert.ok(Math.hypot(keeper81.target.x-keeper81.from.x,keeper81.target.y-keeper81.from.y)<=experiment81.organization.spacing*1.5+1e-8);
+      assert.ok(shape81.targets.every((p,i,rows)=>rows.every((q,j)=>i===j||p.side!==q.side||
+        Math.hypot(p.target.x-q.target.x,p.target.y-q.target.y)>=experiment81.organization.spacing-1e-8)));
+      function run81(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment81,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment81,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const recoveries=actions.flatMap(a=>(a.movement?.targets??[]).filter(p=>p.slot==="keeper_goalward_recovery"));
+        for(const p of recoveries){
+          const goal=p.side==="for"?0:experiment81.length;
+          assert.ok(Math.abs(p.target.y-goal)<Math.abs(p.from.y-goal));
+          assert.ok(Math.hypot(p.target.x-p.from.x,p.target.y-p.from.y)<=experiment81.organization.spacing*1.5+1e-8);
+        }
+        return {...report71(first,second),keeperShapeRecoveries:recoveries.length};
+      }
+      console.log("V81 paired main:",JSON.stringify(run81(direct37)));
+      const experiment82={...experiment81,contestSelectionPolicy:"bounded_first_release_choice_v1"};
+      assert.equal(shotKey72(experiment82,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run82(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment82,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment82,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const choices=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[]))
+          .filter(p=>p.firstReleaseChoice);
+        for(const p of choices){
+          const q=p.firstReleaseChoice;
+          assert.equal(p.repeatEscape,undefined);
+          assert.ok(Math.abs(q.ordinaryLead)<=q.threshold+1e-8);
+          assert.ok(q.lead>q.threshold&&q.qualified>0&&q.qualified<=q.candidateGridSize);
+          assert.ok(Math.abs(q.opponentArrival-q.ownArrival-q.lead)<1e-8);
+          assert.ok(p.clearance.every(r=>r.margin>0));
+          assert.ok(p.endSeconds>p.startSeconds);
+        }
+        return {...report71(first,second),firstReleaseChoices:choices.length};
+      }
+      console.log("V82 paired main:",JSON.stringify(run82(direct37)));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -2859,6 +3001,12 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         console.log("V74 paired alternative:",JSON.stringify({name,...run72(alternative,experiment74)}));
         console.log("V75 paired alternative:",JSON.stringify({name,...run72(alternative,experiment75)}));
         console.log("V76 paired alternative:",JSON.stringify({name,...run72(alternative,experiment76)}));
+        console.log("V77 paired alternative:",JSON.stringify({name,...run77(alternative)}));
+        console.log("V78 paired alternative:",JSON.stringify({name,...run78(alternative)}));
+        console.log("V79 paired alternative:",JSON.stringify({name,...run79(alternative)}));
+        console.log("V80 paired alternative:",JSON.stringify({name,...run80(alternative)}));
+        console.log("V81 paired alternative:",JSON.stringify({name,...run81(alternative)}));
+        console.log("V82 paired alternative:",JSON.stringify({name,...run82(alternative)}));
       }
 
 
