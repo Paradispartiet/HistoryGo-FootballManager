@@ -81,9 +81,18 @@ export function planCoachLiveMatch(profileId,input={}) {
   if(rows.some(r=>!validCondition(byId.get(r.playerId))||isInjured(byId.get(r.playerId))))
     return stop("manual-review","Ukjent fysisk status eller skadd spiller på banen.",{report});
   const load=liveLoadAdvice(conditions,{lineup:rows,minute,intensity:loadIntensity});
-  const urgent=load.filter(r=>r.loadAtFullTime>95||r.returnAdvice?.remainingMinutes===0);
+  // A delegated manager cannot wait until a return limit has already expired:
+  // the next available decision may be 20–25 minutes away. The canonical
+  // schedule and condition engine own both quantities.
+  const nextPause=nextMatchClockBlock(schedule,session.timeline).at(-1).range.to;
+  const untilPause=nextPause-minute;
+  const urgent=load.filter(r=>r.loadAtFullTime>95||
+    (r.returnAdvice&&r.returnAdvice.remainingMinutes<untilPause));
   const blockedLoad=urgent.length>0;
   const bench=availableSubstitutions(session), changes=[];
+  // This adapter permits only one substitution per revealed pause. If two
+  // returning players need immediate removal, do not delegate past the pause.
+  if(urgent.length>1)return stop("manual-review","Flere spillere krever samtidig belastningsvern. Du overtar.",{report,load});
   const locked=new Set(lockedPlayerIds);
   if(bench.remaining>0&&!session.substitutions.some(s=>s.minute===minute)) {
     for(const out of rows) {

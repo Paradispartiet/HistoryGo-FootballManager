@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {calculateTeamFit} from "../src/football-team-fit-engine.js";
-import {createCondition, liveLoadAdvice} from "../src/football-player-condition.js";
+import {createCondition, liveLoadAdvice, returnToPlayAdvice, applyWeeklyRecovery, applyIndividualTrainingEffects} from "../src/football-player-condition.js";
 import {createMatchdaySession, advanceMatchClockBlock, resolveMatchdayDecision, applyMatchdaySubstitution, applyMatchPlanChange, finalizeMatchdaySession} from "../src/football-matchday-engine.js";
 import {planCoachLiveMatch,validateCoachLiveProposal} from "../src/football-coach-dna-live-prototype.js";
 const read=name=>JSON.parse(readFileSync(new URL("../"+name,import.meta.url),"utf8"));
@@ -253,3 +253,54 @@ for(const profile of [K,E]){
   check(profile+" thirty distinct manager fixtures",()=>assert.equal(seen.size,30));
 }
 console.log("Coach AI 30-round canonical season simulation: "+n+"/"+n);
+
+// 3.5a: returning players may not cross their canonical dose before the
+// next available manager pause. Conditions are controlled game fixtures.
+const returnStart=n;
+for(const profile of [K,E]){
+  const limited=conditions.map(c=>c.playerId==="p-lcm"?{...c,load:10,returnWeeks:2}:c);
+  const progressive=conditions.map(c=>c.playerId==="p-lcm"?{...c,load:10,returnWeeks:1}:c);
+  check(profile+" limited return has 30-minute canonical ceiling",()=>assert.equal(returnToPlayAdvice(limited.find(c=>c.playerId==="p-lcm")).recommendedMinutes,30));
+  check(profile+" at minute 20 proactively removes player before minute 45",()=>{
+    const r=run(profile,s20,{conditions:limited,lockPlan:true});
+    assert.equal(r.status,"proposal");assert.equal(r.proposal.kind,"substitution");assert.equal(r.proposal.outPlayerId,"p-lcm");assert.equal(r.proposal.urgent,true);
+    assert.equal(r.proposal.loadWarning.returnAdvice.remainingMinutes,10);
+  });
+  check(profile+" at minute 45 proactively removes 60-minute return before minute 70",()=>{
+    const r=run(profile,s45,{conditions:progressive,lockPlan:true});
+    assert.equal(r.status,"proposal");assert.equal(r.proposal.kind,"substitution");assert.equal(r.proposal.outPlayerId,"p-lcm");assert.equal(r.proposal.urgent,true);
+  });
+  check(profile+" earlier pause may continue within return limit",()=>{
+    const r=run(profile,s20,{conditions:progressive,lockPlan:true});
+    assert.equal(r.status,"proposal");assert.ok(!r.alternatives.substitutions.some(x=>x.outPlayerId==="p-lcm"&&x.urgent));
+  });
+  check(profile+" no legal replacement stops delegation",()=>assert.equal(run(profile,s20,{conditions:limited,allowedSubstituteIds:[]}).status,"manual-review"));
+  check(profile+" manual lock stops unsafe progression",()=>assert.equal(run(profile,s20,{conditions:limited,lockedPlayerIds:["p-lcm"]}).status,"manual-review"));
+  check(profile+" two urgent return players require manual review",()=>{
+    const both=limited.map(c=>c.playerId==="p-rcm"?{...c,load:10,returnWeeks:2}:c);
+    assert.equal(run(profile,s20,{conditions:both}).status,"manual-review");
+  });
+  check(profile+" incoming returning reserve cannot play beyond allowed dose",()=>{
+    const cs=limited.map(c=>c.playerId==="reserve-cm"?{...c,returnWeeks:1}:c);
+    assert.equal(run(profile,s20,{conditions:cs,allowedSubstituteIds:["reserve-cm"]}).status,"manual-review");
+  });
+  check(profile+" late substitute can fit a limited 30-minute dose",()=>{
+    const cs=conditions.map(c=>c.playerId==="p-lcm"?{...c,load:94}:c.playerId==="reserve-cm"?{...c,returnWeeks:2,load:10}:c);
+    const r=run(profile,s70,{conditions:cs,allowedSubstituteIds:["reserve-cm"],lockPlan:true});
+    assert.equal(r.status,"proposal");assert.equal(r.proposal.kind,"substitution");assert.equal(r.proposal.inPlayerId,"reserve-cm");
+    assert.ok(90-s70.liveMinute<=returnToPlayAdvice(cs.find(c=>c.playerId==="reserve-cm")).recommendedMinutes);
+  });
+  check(profile+" changed return guidance invalidates previous proposal",()=>{
+    const r=run(profile,s20,{conditions:limited,lockPlan:true});
+    assert.equal(validateCoachLiveProposal(profile,input(s20,{conditions:progressive,lockPlan:true}),r).status,"stale-or-blocked");
+  });
+  check(profile+" canonical rehab and weekly return stages",()=>{
+    const injured=[{...createCondition("return-test"),injury:{weeksOut:2,kind:"overload"}}];
+    const recovered=applyIndividualTrainingEffects(applyWeeklyRecovery(injured),{rehabWeeks:{"return-test":1}});
+    assert.equal(injured[0].injury.weeksOut,2);
+    assert.equal(recovered[0].injury,null);assert.equal(returnToPlayAdvice(recovered[0]).recommendedMinutes,30);
+    const next=applyWeeklyRecovery(recovered);assert.equal(returnToPlayAdvice(next[0]).recommendedMinutes,60);
+    assert.equal(returnToPlayAdvice(applyWeeklyRecovery(next)[0]).recommendedMinutes,90);
+  });
+}
+console.log("Coach AI return-to-play safety: "+(n-returnStart)+"/"+(n-returnStart));
