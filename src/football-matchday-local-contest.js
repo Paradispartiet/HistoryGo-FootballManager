@@ -494,7 +494,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  // nor fully out. Try bounded alternative release angles/durations.
  // Never award a restart unless the existing whole-ball crossing and
  // all-player clearance witnesses both succeed.
- if(c.touchlineContestPolicy==="bounded_touchline_release_v1"&&!direct&&
+ if(["bounded_touchline_release_v1","bounded_touchline_continuation_v1"].includes(c.touchlineContestPolicy)&&!direct&&
    Math.min(ball.x,c.width-ball.x)<=1&&
    ![-Math.PI/4,Math.PI/4].some(angle=>blockedDirect&&attempt(angle,.25))){
    const grid=[...repeatPressGrid(),...repeatPressGrid(true)];
@@ -509,6 +509,27 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
        basis:"nominal_bounded_clear_touchline_release",candidateGridSize:grid.length,
        qualified:choices.length,distanceToLine:Math.min(ball.x,c.width-ball.x)}}};
    }
+    // V85: if no certified throw-in exists, permit only a clear in-play
+    // release with a measurable access advantage before the independent race.
+    if(c.touchlineContestPolicy==="bounded_touchline_continuation_v1"){
+      const options=grid.map(({duration,degrees})=>attempt(degrees*Math.PI/180,duration))
+        .filter(p=>p&&!p.boundary).map(p=>{
+          const access=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>({
+            side:q.side,time:capacityArrival(q.cap,Math.max(0,dist(p.space.pos(q.id),p.ballPosition)-c.receiveRadius))}));
+          const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
+          const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
+          return {p,own,opp,lead:opp-own};
+        }).filter(q=>finite(q.own)&&finite(q.opp)&&q.lead>c.model.contestSeconds+1e-8&&q.p.terminal.seconds+q.own<end);
+      options.sort((a,b)=>b.lead-a.lead||a.p.terminal.seconds-b.p.terminal.seconds||
+        a.p.ballPosition.x-b.p.ballPosition.x||a.p.ballPosition.y-b.p.ballPosition.y);
+      if(options.length){
+        const best=options[0];
+        return {...best.p,evidence:{...best.p.evidence,touchlineContinuation:{
+          basis:"nominal_clear_touchline_in_play_access_choice",candidateGridSize:grid.length,
+          qualified:options.length,ownArrival:best.own,opponentArrival:best.opp,lead:best.lead,
+          threshold:c.model.contestSeconds,distanceToLine:Math.min(ball.x,c.width-ball.x)}}};
+      }
+    }
  }
  if(direct||!blockedDirect)return direct;
  // Only a blocked direct ray triggers alternatives. Both rays move
