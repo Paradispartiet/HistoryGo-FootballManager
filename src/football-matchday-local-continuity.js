@@ -26,7 +26,7 @@ export function continuityKey(config,xi,initial,end,context){
 // experimental shot stream excludes the two experimental policy switches.
 export function continuousShotKey(config,xi,initial,end,context){
  if(context.pairedRecyclePressureRolls!==true)return continuityKey(config,xi,initial,end,context);
- const {recyclePressurePolicy,escapeCarryPolicy,cornerRestartPolicy,contestEscapePolicy,...baseline}=config;
+ const {recyclePressurePolicy,escapeCarryPolicy,cornerRestartPolicy,contestEscapePolicy,passWindowPolicy,keeperOutletPolicy,...baseline}=config;
  return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false});
 }
 export function continuousShotRoll(key,ordinal){return hash(key+":shot:"+ordinal)/4294967296;}

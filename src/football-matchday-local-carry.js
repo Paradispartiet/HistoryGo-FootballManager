@@ -6,10 +6,10 @@ import {localCapacity,capacityArrival,capacityPath} from "./football-matchday-lo
 const finite=Number.isFinite;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mix=(a,b,u)=>({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u});
-export function chooseLocalCarry(space,config,xi,state,end,pass){
+export function chooseLocalCarry(space,config,xi,state,end,pass,keeperOutlet=false){
  if(config?.carryPolicy!=="controlled_ground_carry_v1"||!["for","against"].includes(state?.control))return null;
  const m=config.model,carrier=config.players.find(p=>p.id===state.playerId&&p.side===state.control);
- if(!carrier||carrier.isKeeper||!finite(m.carrySpeed)||m.carrySpeed<1||m.carrySpeed>6||
+ if(!carrier||(carrier.isKeeper&&!(keeperOutlet&&config.keeperOutletPolicy==="bounded_keeper_ground_outlet_v1"))||!finite(m.carrySpeed)||m.carrySpeed<1||m.carrySpeed>6||
    !finite(m.carryDistance)||m.carryDistance<3||m.carryDistance>8||
    (state.control==="for"&&!xi.some(p=>p.playerId===carrier.id&&p.matchFitKnown===true&&finite(p.matchScore))))return null;
  const capacity=localCapacity(config,carrier.id,m.carrySpeed);
