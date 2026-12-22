@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {calculateTeamFit} from "../src/football-team-fit-engine.js";
 import {buildManagerEvidence} from "../src/football-manager-evidence.js";
-import {createCondition} from "../src/football-player-condition.js";
+import {createCondition,applyMatchForm,applyMatchLoad,applyWeeklyRecovery} from "../src/football-player-condition.js";
+import {createLeagueSeason,completeLeagueRound,getNextLeagueOpponent,createLeagueTable} from "../src/football-league-season.js";
+import {coachCareerSelection,proposeCoachCareerStep,validateCoachCareerStep,recordCoachCareerStep} from "../src/football-coach-dna-career.js";
 import {createManagerConsultation} from "../src/football-manager-consultation.js";
 import {planCoachLineup} from "../src/football-coach-dna-lineup-prototype.js";
 const read=name=>JSON.parse(readFileSync(new URL("../"+name,import.meta.url),"utf8"));
@@ -71,4 +73,119 @@ check("unknown coach rejected",()=>assert.throws(()=>plan("unknown"),RangeError)
 check("fixture and revision preserved",()=>{assert.equal(k.fixtureId,base.fixtureId);assert.equal(k.revision,7);assert.deepEqual(k.asOf,asOf)});
 check("new save does not change other save",()=>{assert.equal(plan(K,{saveId:"other-save"}).saveId,"other-save");assert.equal(plan(K).saveId,"test-save")});
 check("determinism and input not mutated",()=>{const before=JSON.stringify({players,conditions,base,lineup});assert.deepEqual(k,plan(K));plan(E);assert.equal(JSON.stringify({players,conditions,base,lineup}),before)});
+// 3.3: current form is supplied by the canonical player-condition engine.
+const formConditions=(regular,reserve)=>conditions.map(x=>x.playerId==="p-lcm"?{...x,form:regular}:x.playerId==="press-reserve"?{...x,form:reserve}:x);
+check("neutral form retains coach identity",()=>{assert.equal(k.proposal.formEvidence.status,"comparable");assert.equal(k.proposal.formEvidence.bestTotal,0);assert.equal(e.proposal.formEvidence.chosenTotal,0)});
+check("Eggen can promote in-form reserve within canonical fit window",()=>{
+ const r=plan(E,{snapshot:snapshotFor(formConditions(-3,3))});assert.equal(r.status,"proposal");assert.equal(r.proposal.lineup.lcm.playerId,"press-reserve");assert.equal(r.proposal.formEvidence.chosenTotal,3);assert.ok(r.search.bestTeamScore-r.proposal.canonicalTeamScore<=4);
+});
+check("Knutsen can retain an in-form regular despite specialist tactical preference",()=>{
+ const r=plan(K,{snapshot:snapshotFor(formConditions(3,-3))});assert.equal(r.status,"proposal");assert.equal(r.proposal.lineup.lcm.playerId,"p-lcm");assert.equal(r.proposal.formEvidence.chosenTotal,3);
+});
+check("form cannot override physical exclusion",()=>{
+ const r=plan(E,{snapshot:snapshotFor(formConditions(-3,3).map(x=>x.playerId==="press-reserve"?{...x,injury:{weeksOut:2}}:x))});assert.equal(r.status,"proposal");assert.notEqual(r.proposal.lineup.lcm.playerId,"press-reserve");
+});
+check("form cannot override slot lock",()=>{const r=plan(K,{snapshot:snapshotFor(formConditions(-3,3)),lockedSlotIds:["lcm"]});assert.equal(r.proposal.lineup.lcm.playerId,"p-lcm")});
+for(const invalid of [undefined,null,NaN,4,-4,"3"]){
+ check("missing or invalid form falls back to coach policy: "+String(invalid),()=>{
+  const r=plan(E,{snapshot:snapshotFor(formConditions(-3,3).map(x=>x.playerId==="p-lcm"?{...x,form:invalid}:x))});
+  assert.equal(r.proposal.formEvidence.status,"insufficient-evidence");assert.deepEqual(r.proposal.lineup,e.proposal.lineup);
+ });
+}
+check("canonical match form changes future evidence without altering inputs",()=>{
+ let cs=conditions;const before=JSON.stringify(cs);
+ for(let week=1;week<=8;week++)cs=applyMatchForm(cs,{played:[{playerId:"press-reserve",minutes:90},{playerId:"p-lcm",minutes:90}],goals:[{scorerId:"press-reserve"}],outcome:"loss"});
+ assert.ok(cs.find(x=>x.playerId==="press-reserve").form>cs.find(x=>x.playerId==="p-lcm").form);
+ const r=plan(E,{snapshot:snapshotFor(cs)});assert.equal(r.proposal.lineup.lcm.playerId,"press-reserve");assert.equal(JSON.stringify(conditions),before);
+});
 console.log("Coach DNA lineup prototype: "+n+"/"+n);
+
+// 3.3b: a controlled 30-round form-feedback regression, not a browser career.
+// Results are deliberately scripted; the real condition, XI, career and
+// competition engines own all form, load, selection and registration effects.
+const seasonStart=n;
+const seasonRoster=players.filter(p=>!["injured","returning","unknown","overloaded","wrong"].includes(p.id));
+const seasonIds=new Set(seasonRoster.map(p=>p.id));
+const seasonAllowed=Object.fromEntries(Object.entries(allowedPlayerIdsBySlot).map(([slot,ids])=>[slot,ids.filter(id=>seasonIds.has(id))]));
+const clubs=Array.from({length:16},(_,i)=>({id:"form-club-"+i,name:"Formklubb "+i,strength:78+i}));
+const seasonTier={id:"form-regression",name:"Formtest",level:1,groupSize:16,clubCount:16};
+for(const profile of [K,E]){
+  const saveId="form-season-"+profile;
+  let career=coachCareerSelection(null,saveId,profile);
+  let league=createLeagueSeason({managerClub:clubs[0],opponents:clubs.slice(1),tier:seasonTier,seed:profile,seasonNumber:1});
+  let cs=seasonRoster.map(p=>({...createCondition(p.id,p.name),load:10}));
+  let xi=structuredClone(lineup),previous=null,previousInputs=null,changes=0,formEffects=0;
+  const seen=new Set(),appearances=new Map(seasonRoster.map(p=>[p.id,0]));
+  for(let round=1;round<=30;round++){
+    const opponent=getNextLeagueOpponent(league),fixtureId=opponent.matchId;
+    const fixture={isCurrent:true,fixtureId,opponent:{...opponent,isClubProfile:true}};
+    const date={season:1,week:round,day:5};
+    const context={active:true,mode:"league",saveId,fixtureId,fixture,season:1,week:round,phase:"match_prep"};
+    const currentFit=evaluate(xi);
+    const evidenceFor=conditions=>buildManagerEvidence({players:seasonRoster.map(p=>({playerId:p.id,name:p.name})),conditions,asOf:date,matchInput:{teamFit:currentFit,formation}});
+    const snapshot=evidenceFor(cs);
+    const inputs={lineup:{...base,teamFit:currentFit,snapshot,allowedPlayerIdsBySlot:seasonAllowed}};
+    const before=JSON.stringify({cs,career,league,xi});
+    const proposal=proposeCoachCareerStep(career,context,"lineup",inputs);
+    check(profile+" round "+round+" current fixture receives a complete form-aware XI",()=>{
+      assert.equal(opponent.round,round);assert.ok(!seen.has(fixtureId));assert.equal(proposal?.status,"proposal");
+      assert.equal(proposal.summary.formEvidence.status,"comparable");assert.equal(proposal.fixtureId,fixtureId);
+    });
+    const action=validateCoachCareerStep(career,context,proposal,inputs);
+    check(profile+" round "+round+" fresh confirmation is read-only",()=>{
+      assert.deepEqual(action,proposal.action);assert.equal(JSON.stringify({cs,career,league,xi}),before);
+      if(previous)assert.equal(validateCoachCareerStep(career,context,previous,previousInputs),null);
+    });
+    const nextXI=action.lineup,selected=Object.values(nextXI).map(x=>x.playerId);
+    const canonicalFit=evaluate(nextXI);
+    check(profile+" round "+round+" legal canonical lineup and physical coverage",()=>{
+      assert.equal(selected.length,11);assert.equal(new Set(selected).size,11);assert.equal(canonicalFit.teamScore,proposal.summary.teamScore);
+      for(const [slot,x] of Object.entries(nextXI)){
+        assert.ok(seasonAllowed[slot].includes(x.playerId));assert.equal(x.roleId,xi[slot].roleId);
+        const p=createManagerConsultation(snapshot,x.playerId,90).physical;
+        assert.equal(p.injured,false);assert.ok(p.recommendedMinutes>=90);assert.ok(p.alternative.projectedLoad<=95);
+      }
+    });
+    const neutral=proposeCoachCareerStep(career,context,"lineup",{lineup:{...inputs.lineup,snapshot:evidenceFor(cs.map(c=>({...c,form:0})))}});
+    check(profile+" round "+round+" selected form within authored tolerance",()=>{
+      const f=proposal.summary.formEvidence;
+      assert.ok(f.chosenTotal>=f.bestTotal-f.window);assert.equal(neutral.status,"proposal");
+    });
+    if(neutral.action.lineup.lcm.playerId!==nextXI.lcm.playerId)formEffects++;
+    if(xi.lcm.playerId!==nextXI.lcm.playerId)changes++;
+    const oldCareer=career;
+    career=recordCoachCareerStep(career,context,proposal);
+    check(profile+" round "+round+" career records selection exactly once",()=>{
+      assert.equal(career.revision,oldCareer.revision+1);assert.equal(recordCoachCareerStep(career,context,proposal),career);
+    });
+    // A losing run, a winning run, then a second losing run. A fixed healthy
+    // recovery programme isolates form; no injuries or live decisions sampled.
+    const win=round>=11&&round<=20,score={for:win?1:0,against:win?0:1};
+    const report={score,leagueContext:{fixtureId,round}};
+    const nextLeague=completeLeagueRound(league,report);
+    check(profile+" round "+round+" registers one result, never replaying it",()=>{
+      assert.notEqual(nextLeague,league);assert.equal(completeLeagueRound(nextLeague,report),nextLeague);
+      assert.equal(createLeagueTable(nextLeague).find(x=>x.isManager).played,round);
+    });
+    seen.add(fixtureId);league=nextLeague;
+    const played=selected.map(playerId=>({playerId,minutes:90}));
+    const striker=Object.entries(nextXI).find(([slot])=>formation.slots.find(s=>s.slotId===slot)?.position==="ST")?.[1]?.playerId;
+    const oldConditions=cs;
+    for(const id of selected)appearances.set(id,appearances.get(id)+1);
+    cs=applyWeeklyRecovery(applyMatchForm(applyMatchLoad(cs,{played,intensity:1}),{played,goals:win&&striker?[{scorerId:striker}]:[],outcome:win?"win":"loss"}),{trainingIntensity:0.5});
+    check(profile+" round "+round+" canonical form and minutes persist",()=>{
+      for(const row of cs){
+        assert.ok(Number.isFinite(row.form)&&row.form>=-3&&row.form<=3);
+        assert.equal(row.minutesPlayed,appearances.get(row.playerId)*90);
+        assert.ok(row.load>=0&&row.load<=100);
+        if(!selected.includes(row.playerId))assert.equal(row.form,oldConditions.find(c=>c.playerId===row.playerId).form);
+      }
+    });
+    xi=nextXI;previous=proposal;previousInputs=inputs;
+  }
+  check(profile+" completes thirty unique fixtures",()=>{assert.equal(seen.size,30);assert.equal(league.status,"completed");assert.equal(getNextLeagueOpponent(league),null)});
+  check(profile+" season accounts for exactly 29700 player minutes",()=>assert.equal(cs.reduce((sum,c)=>sum+c.minutesPlayed,0),29700));
+  check(profile+" form influences actual selection versus neutral counterfactual",()=>{assert.ok(formEffects>0);assert.ok(changes>0)});
+  console.log("Coach adaptive form season",JSON.stringify({profile,rounds:seen.size,changes,formEffects,minutes:cs.reduce((sum,c)=>sum+c.minutesPlayed,0)}));
+}
+console.log("Coach AI 30-round form feedback: "+(n-seasonStart)+"/"+(n-seasonStart));

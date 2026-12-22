@@ -10,6 +10,8 @@ const policies=Object.freeze({
   "eggen-rbk-1990s":{priorities:["familiarity","relationshipScore","depthScore"],claimIds:["E05","E04","E03"]}
 });
 const FIT_WINDOW=4; // authored shortlist margin, not a learned coach parameter
+const FORM_WINDOW=1; // authored tolerance, in total form points across the XI
+const validForm=x=>Number.isFinite(x)&&x>=-3&&x<=3;
 const LOAD_CEILING=95; // conservative game-policy ceiling on projected 90-min load
 const text=x=>typeof x==="string"&&x.trim().length>0;
 const score=x=>Number.isFinite(x)&&x>=0&&x<=100;
@@ -34,6 +36,7 @@ export function planCoachLineup(profileId,input={}) {
      new Set(rosterRows.map(r=>r.playerId)).size!==rosterRows.length)
     return stop("insufficient-evidence","Ugyldig tropp i evidenssnapshot.");
   const roster=new Set(rosterRows.map(r=>r.playerId));
+  const forms=new Map(rosterRows.filter(r=>r.condition?.source==="football-player-condition"&&validForm(r.condition.form)).map(r=>[r.playerId,r.condition.form]));
   const original=input.teamFit?.assignments;
   if(!Array.isArray(original)||original.length!==11||input.teamFit.completeCount!==11||
      input.teamFit.totalSlots!==11||!Array.isArray(input.teamFit.duplicatePlayers)||input.teamFit.duplicatePlayers.length||
@@ -119,25 +122,37 @@ export function planCoachLineup(profileId,input={}) {
     const familiarity=summarizeLineupFamiliarity(input.roleFamiliarity,record.lineup).averageFamiliarity;
     const metrics={...record.metrics,relationshipScore:record.relationshipScore,familiarity};
     if(!Object.values(metrics).every(score))continue;
-    candidates.push({record,lineup,key,metrics});
+    const values=record.lineup.map(r=>forms.get(r.playerId));
+    const formTotal=values.every(validForm)?Math.round(values.reduce((sum,v)=>sum+v,0)*100)/100:null;
+    candidates.push({record,lineup,key,metrics,formTotal});
   }
   const search={...portfolio.search,canonicalEngineCalls:callCount,legalAlternatives:candidates.length,fitWindow:FIT_WINDOW};
   if(!candidates.length)return stop("manual-review","Ingen lovlig, verifisert ellever ble funnet innen søkebudsjettet.",search);
   const best=Math.max(...candidates.map(x=>x.record.teamScore));
   const policy=policies[profileId];
-  const shortlist=candidates.filter(x=>x.record.teamScore>=best-FIT_WINDOW);
+  const fitShortlist=candidates.filter(x=>x.record.teamScore>=best-FIT_WINDOW);
+  // Compare only complete current evidence across all otherwise eligible XIs.
+  // Missing legacy form never silently counts as zero or penalizes one candidate.
+  const formComparable=fitShortlist.every(x=>x.formTotal!==null);
+  const bestForm=formComparable?Math.max(...fitShortlist.map(x=>x.formTotal)):null;
+  const shortlist=formComparable?fitShortlist.filter(x=>x.formTotal>=bestForm-FORM_WINDOW):fitShortlist;
   shortlist.sort((a,b)=>{
     for(const metric of policy.priorities){const diff=b.metrics[metric]-a.metrics[metric];if(diff)return diff;}
     return b.record.teamScore-a.record.teamScore||a.record.meanProjectedLoad-b.record.meanProjectedLoad||stable(a.key,b.key);
   });
   const chosen=shortlist[0], current=portfolio.current;
+  const previousForms=current.lineup.map(r=>forms.get(r.playerId));
+  const formEvidence={source:"football-player-condition",status:formComparable?"comparable":"insufficient-evidence",
+    fitCandidates:fitShortlist.length,formCandidates:shortlist.length,window:FORM_WINDOW,
+    previousTotal:previousForms.every(validForm)?Math.round(previousForms.reduce((sum,v)=>sum+v,0)*100)/100:null,
+    chosenTotal:chosen.formTotal,bestTotal:bestForm};
   const changes=chosen.record.changes.map(c=>({...c,roleId:slots.get(c.slotId).roleId,
     previousFit:current.lineup.find(r=>r.slotId===c.slotId)?.fit,
     selectedFit:chosen.record.lineup.find(r=>r.slotId===c.slotId)?.fit,
     selectedProjectedLoad:facts.get(c.toId).alternative.projectedLoad}));
   return {...base,status:"proposal",search:{...search,shortlisted:shortlist.length,bestTeamScore:best},proposal:{
     lineup:chosen.lineup,players:chosen.record.lineup.map(r=>({...r,plannedMinutes:90,projectedLoad:facts.get(r.playerId).alternative.projectedLoad})),
-    changes,canonicalTeamScore:chosen.record.teamScore,canonicalMetrics:chosen.metrics,
+    changes,canonicalTeamScore:chosen.record.teamScore,canonicalMetrics:chosen.metrics,formEvidence,
     priorityMetrics:[...policy.priorities],claimIds:[...policy.claimIds],
     meanProjectedLoad:chosen.record.meanProjectedLoad,plannedMinutes:990,
     previousTeamScore:current.teamScore,previousMetrics:{...current.metrics,relationshipScore:current.relationshipScore,
