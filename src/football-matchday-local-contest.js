@@ -489,6 +489,27 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
      }
    }
  }
+ // V84: near a touchline the standard 1.5 m ray may end in the
+ // narrow strip where the ball is neither a certified in-play endpoint
+ // nor fully out. Try bounded alternative release angles/durations.
+ // Never award a restart unless the existing whole-ball crossing and
+ // all-player clearance witnesses both succeed.
+ if(c.touchlineContestPolicy==="bounded_touchline_release_v1"&&!direct&&
+   Math.min(ball.x,c.width-ball.x)<=1&&
+   ![-Math.PI/4,Math.PI/4].some(angle=>blockedDirect&&attempt(angle,.25))){
+   const grid=[...repeatPressGrid(),...repeatPressGrid(true)];
+   const choices=grid.map(({duration,degrees})=>attempt(degrees*Math.PI/180,duration))
+     .filter(p=>p?.boundary?.basis==="whole_ball_touchline_clear_poke");
+   choices.sort((a,b)=>a.terminal.seconds-b.terminal.seconds||
+     Math.abs(a.evidence.directionChoice?.angleDegrees??0)-Math.abs(b.evidence.directionChoice?.angleDegrees??0)||
+     a.ballPosition.y-b.ballPosition.y);
+   if(choices.length){
+     const best=choices[0];
+     return {...best,evidence:{...best.evidence,touchlineRelease:{
+       basis:"nominal_bounded_clear_touchline_release",candidateGridSize:grid.length,
+       qualified:choices.length,distanceToLine:Math.min(ball.x,c.width-ball.x)}}};
+   }
+ }
  if(direct||!blockedDirect)return direct;
  // Only a blocked direct ray triggers alternatives. Both rays move
  // away from the tackler; compare clear routes by progress, clearance,

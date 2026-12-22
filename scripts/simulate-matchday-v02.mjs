@@ -2936,6 +2936,41 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return {...report71(first,second),openedWindows:opened.length,holdOutlets:opened.filter(a=>a.openedWindow.runner?.duty==="hold").length};
       }
       console.log("V83 paired main:",JSON.stringify(run83(direct37)));
+      const experiment84={...experiment83,touchlineContestPolicy:"bounded_touchline_release_v1"};
+      assert.equal(shotKey72(experiment84,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Reproduce the partial crossing geometry at the V82 B stop.
+      // Other players retain the nominal kickoff fixture and capacities.
+      const ball84={x:67.65211637094626,y:26.06294199968128};
+      const cfg84={...experiment84,players:experiment84.players.map(p=>p.id==="bh8"?{...p,...ball84}:
+        p.id==="d6"?{...p,x:ball84.x-.08,y:ball84.y-.39}:p)};
+      const race84={result:"contested_recovery",contestId:"d6",terminal:{control:"loose",playerId:null,seconds:2973.857691194415},
+        ballPosition:ball84,space:{pos:id=>cfg84.players.find(p=>p.id===id)}};
+      assert.equal(poke54({...cfg84,touchlineContestPolicy:undefined},fullXi36,race84,5400,false),null);
+      const touch84=poke54(cfg84,fullXi36,race84,5400,false);
+      assert.ok(touch84?.evidence.touchlineRelease);
+      assert.equal(touch84.terminal.control,"loose");
+      assert.equal(touch84.boundary.lastTouch.id,"bh8");
+      assert.equal(touch84.boundary.crossing.x,cfg84.width);
+      assert.ok(touch84.boundary.outside.x>cfg84.width+.11);
+      assert.ok(touch84.evidence.clearance.every(q=>q.margin>0));
+      assert.equal(poke54(cfg84,fullXi36,{...race84,space:{pos:id=>id==="d6"?ball84:race84.space.pos(id)}},5400,false),null);
+      function run84(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment84,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment84,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const releases=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[]))
+          .filter(p=>p.touchlineRelease);
+        for(const p of releases){
+          assert.equal(p.boundary.basis,"whole_ball_touchline_clear_poke");
+          assert.equal(p.boundary.lastTouch.id,p.actorId);
+          assert.ok(p.touchlineRelease.distanceToLine<=1);
+          assert.ok(Math.abs(p.boundary.outside.x-p.boundary.crossing.x)>.11);
+          assert.ok(p.clearance.every(q=>q.margin>0));
+        }
+        return {...report71(first,second),touchlineReleases:releases.length};
+      }
+      console.log("V84 paired main:",JSON.stringify(run84(direct37)));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -3032,6 +3067,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         console.log("V81 paired alternative:",JSON.stringify({name,...run81(alternative)}));
         console.log("V82 paired alternative:",JSON.stringify({name,...run82(alternative)}));
         console.log("V83 paired alternative:",JSON.stringify({name,...run83(alternative)}));
+        console.log("V84 paired alternative:",JSON.stringify({name,...run84(alternative)}));
       }
 
 
