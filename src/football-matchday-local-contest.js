@@ -294,7 +294,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  // V76: a stationary ball may be approached from the actual attained
  // reception positions. No possession at the first center arrival.
  // Only a uniquely reached center can use the existing contested touch.
- if(!centered.length&&stationary===true&&c.contestEscapePolicy==="stationary_contest_approach_v1"){
+ if(!centered.length&&stationary===true&&["stationary_contest_approach_v1","bounded_contest_chain_v1"].includes(c.contestEscapePolicy)){
    const arrivals=rows.map(q=>({...q,time:capacityArrival(q.cap,q.d)})).sort((a,b)=>a.time-b.time);
    const first=arrivals[0],second=arrivals[1];
    if(!first||!second||!finite(first.time)||first.time<=0||first.time>1||
@@ -332,7 +332,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  // V75: a secondary presser just outside the reception circle can
  // still reach it during the longest candidate flight. Use the actual
  // acceleration/reaction budget, not a fixed tolerance or free control.
- const reachAware=["reachable_secondary_press_v1","stationary_contest_approach_v1"].includes(c.contestEscapePolicy);
+ const reachAware=["reachable_secondary_press_v1","stationary_contest_approach_v1","bounded_contest_chain_v1"].includes(c.contestEscapePolicy);
  const observedSecondary=p=>p.d>c.model.tackleRadius&&
    (p.d<=c.receiveRadius||(reachAware&&p.d<=c.receiveRadius+capacityDistance(p.cap,.55)));
  const secondaryCandidates=rows.filter(p=>p!==actor&&p!==rival&&p.side!==actor.side&&observedSecondary(p));
