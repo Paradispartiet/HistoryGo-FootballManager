@@ -111,12 +111,13 @@ check("different plan observation never treated as same repeated failure",()=>{
 });
 // End-to-end headless adapter exercise: canonical effects are applied only
 // after each validated command. This deliberately does not write a career.
-function playSpecialist(id) {
-  seed=42;let s=advance(create()),rev=0;const actions=[];
+function playSpecialist(id,fixtureId="fixture-1") {
+  seed=42;const initial=create();
+  let s=advance({...initial,opponent:{...initial.opponent,fixtureId}}),rev=0;const actions=[];
   for(let pause=0;pause<3;pause++){
     let answered=false;
     for(let steps=0;steps<4;steps++){
-      const request=input(s,{revision:rev});
+      const request=input(s,{revision:rev,fixtureId});
       const r=planCoachLiveMatch(id,request),validation=validateCoachLiveProposal(id,request,r);
       assert.equal(validation.status,"validated",id+" "+r.reason);
       const c=validation.command;const previous=s.timeline;
@@ -198,3 +199,57 @@ for(const [name,bad] of [['same fixture',{fixtureId:'r2'}],['skipped round',{rou
 check('season next rejects duplicate registration',()=>assert.equal(coachSeasonNextFixture(delegated,nextRound,{...advancedWeek,season:{...advancedWeek.season,completedMatchIds:['r1','r2','r3']}}),false));
 check('season next rejects unchanged club week',()=>assert.equal(coachSeasonNextFixture(delegated,nextRound,registered),false));
 console.log('Coach AI season handoff: '+n+'/'+n);
+
+// 3.2.1: multi-round exercise using the canonical match and league engines.
+// Fixed healthy synthetic squad and known tactical matchup, not a real club career.
+import {createLeagueSeason,completeLeagueRound,getNextLeagueOpponent,createLeagueTable} from '../src/football-league-season.js';
+import {createInitialClubWeekStateFromBrowser,advanceClubWeekPhaseFromBrowser} from '../src/app-manager-engine-bridge.js';
+const syntheticClubs=Array.from({length:16},(_,i)=>({id:"coach-test-"+i,name:"Testklubb "+i,strength:80+i}));
+const tier={id:"coach-test",name:"Testserie",level:1,groupSize:16,clubCount:16};
+for(const profile of [K,E]){
+  let league=createLeagueSeason({managerClub:syntheticClubs[0],opponents:syntheticClubs.slice(1),tier,seed:profile,seasonNumber:1});
+  let week=await createInitialClubWeekStateFromBrowser({week:1,phase:"analysis"});
+  const seen=new Set(),playedReports=[];
+  const career={saveId:"career-1",profileId:profile};
+  for(let round=1;round<=30;round++){
+    const nextOpponent=getNextLeagueOpponent(league);
+    assert.equal(nextOpponent.round,round);
+    assert.ok(!seen.has(nextOpponent.matchId),"fixture not played twice");
+    for(const phase of ["analysis","inbox","training","match_prep"]){
+      assert.equal(week.phase,phase);
+      week=await advanceClubWeekPhaseFromBrowser(week);
+    }
+    assert.equal(week.phase,"matchday");
+    const run={continuous:true,saveId:"career-1",profile,season:1,round,week:week.week,fixtureId:nextOpponent.matchId};
+    const played=playSpecialist(profile,nextOpponent.matchId);
+    const report={...played.result,leagueContext:{fixtureId:run.fixtureId,round},playedInClubWeek:week.week};
+    check(profile+" round "+round+" canonical full time",()=>{assert.equal(played.session.liveMinute,90);assert.equal(played.session.timeline.length,18);assert.equal(played.session.decisions.length,3)});
+    const before=league;
+    if(playedReports.length)check(profile+" round "+round+" rejects previous report before registration",()=>assert.equal(completeLeagueRound(before,playedReports.at(-1)),before));
+    check(profile+" round "+round+" rejects wrong round metadata",()=>assert.equal(completeLeagueRound(before,{...report,leagueContext:{...report.leagueContext,round:round+1}}),before));
+    check(profile+" round "+round+" rejects wrong round without fixture ID",()=>assert.equal(completeLeagueRound(before,{...report,leagueContext:{round:round+1}}),before));
+    check(profile+" round "+round+" rejects wrong fixture without round",()=>assert.equal(completeLeagueRound(before,{...report,leagueContext:{fixtureId:run.fixtureId+"-stale"}}),before));
+    if(round===1){
+      const expected=completeLeagueRound(before,report);
+      check(profile+" valid round-only metadata accepted",()=>assert.deepEqual(completeLeagueRound(before,{...report,leagueContext:{round}}),expected));
+      check(profile+" valid fixture-only metadata accepted",()=>assert.deepEqual(completeLeagueRound(before,{...report,leagueContext:{fixtureId:run.fixtureId}}),expected));
+      const {leagueContext,...legacyReport}=report;
+      check(profile+" legacy report without metadata remains supported",()=>assert.deepEqual(completeLeagueRound(before,legacyReport),expected));
+    }
+    league=completeLeagueRound(league,report);
+    seen.add(run.fixtureId);playedReports.push(report);
+    week=await advanceClubWeekPhaseFromBrowser(week);
+    const snapshot={mode:"league",saveId:"career-1",career,season:league,clubWeek:week,report,session:null};
+    check(profile+" round "+round+" registered once",()=>{assert.notEqual(league,before);assert.equal(createLeagueTable(league).find(r=>r.isManager).played,round);assert.equal(league.completedMatchIds.length,new Set(league.completedMatchIds).size);assert.equal(completeLeagueRound(league,report),league)});
+    if(round===30){
+      check(profile+" season stops at full time",()=>{assert.equal(league.status,"completed");assert.equal(coachSeasonReviewEligible(run,snapshot),false);assert.equal(getNextLeagueOpponent(league),null)});
+    }else{
+      check(profile+" round "+round+" review permits progression",()=>assert.equal(coachSeasonReviewEligible(run,snapshot),true));
+      week=await advanceClubWeekPhaseFromBrowser(week);
+      const next={...run,round:round+1,week:week.week,fixtureId:getNextLeagueOpponent(league).matchId};
+      check(profile+" round "+round+" exact next fixture and week",()=>assert.equal(coachSeasonNextFixture(run,next,{...snapshot,clubWeek:week}),true));
+    }
+  }
+  check(profile+" thirty distinct manager fixtures",()=>assert.equal(seen.size,30));
+}
+console.log("Coach AI 30-round canonical season simulation: "+n+"/"+n);

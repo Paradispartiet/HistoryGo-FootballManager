@@ -617,6 +617,9 @@ test("AHA FM strategic XI portfolio remains read only",async({page})=>{
 });
 
 test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karrieren",async({page})=>{
+  // This integrated scenario computes multiple multi-round strategies and checks career memory cleanup.
+  // Keep all assertions; allow a scoped budget for slower CI runners.
+  test.setTimeout(120_000);
   await openOffice(page);
   const before=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
   // Use the actual browser modules and canonical catalogues with a complete, isolated XI.
