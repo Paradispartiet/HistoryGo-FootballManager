@@ -53,6 +53,23 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
          Math.abs(q.x-config.width/2)<=20.16&&Math.abs(q.y-goalY)<=16.5&&
          inward*(q.y-ball.y)<=0);
      candidates.sort((a,b)=>dist(a,p.at)-dist(b,p.at)||Math.abs(a.x-config.width/2)-Math.abs(b.x-config.width/2)||a.x-b.x||a.y-b.y);
+     // V81: a keeper who has advanced with the ball may be far
+     // outside the box when a teammate regains possession. A target
+     // inside the box may be unreachable within this local step.
+     // Preserve the exact start and choose a bounded goalward retreat.
+     if(!candidates.length&&config.keeperRecoveryPolicy==="bounded_goalward_recovery_v1"&&
+       Math.abs(p.at.y-goalY)>16.5){
+       const retreat=[spacing/2,spacing,spacing*1.5].flatMap(r=>
+         Array.from({length:24},(_,i)=>point(p.at.x+r*Math.cos(i*Math.PI/12),p.at.y+r*Math.sin(i*Math.PI/12))))
+         .filter(q=>dist(p.at,q)<=spacing*1.5+1e-8&&free(p,q)&&
+           Math.abs(q.y-goalY)<Math.abs(p.at.y-goalY)-1e-8&&inward*(q.y-ball.y)<=0);
+       retreat.sort((a,b)=>dist(a,p.at)-dist(b,p.at)||Math.abs(a.y-goalY)-Math.abs(b.y-goalY)||
+         Math.abs(a.x-config.width/2)-Math.abs(b.x-config.width/2)||a.x-b.x||a.y-b.y);
+       if(retreat.length){
+         reserve(p,retreat[0],"keeper","keeper_goalward_recovery");
+         relocated.push(p.id);continue;
+       }
+     }
      if(!candidates.length)return null;
      reserve(p,candidates[0],"keeper","keeper_reorganization");
      relocated.push(p.id);continue;

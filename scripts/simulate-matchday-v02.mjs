@@ -2862,6 +2862,35 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return {...report71(first,second),observedDualReleases:proofs.length};
       }
       console.log("V80 paired main:",JSON.stringify(run80(direct37)));
+      const experiment81={...experiment80,keeperRecoveryPolicy:"bounded_goalward_recovery_v1"};
+      assert.equal(shotKey72(experiment81,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Actual terminal geometry of V80 alternative B, 2277.670661 s.
+      const snapshot81=[["bh5",24.34984723019638,20.14061144001741],["bh4",25.300419706361943,15.615151293517222],["bh0",29.835486404968428,31.77721028064397],["d1",26.69209507047933,25.884661551257324],["d2",17.73731737478842,68.98279622027738],["d3",41.90563129861262,70.52776699768415],["bh1",44.0923970719246,7.7659416039176055],["bh2",39.95642688107665,8.660601873011016],["bh3",36.44209665316448,9.632072385502262],["bh6",29.834232384880206,12.237404977677317],["bh7",24.39012317473332,20.213631317425953],["bh8",19.97057276535431,14.854958721440287],["bh9",25.52416473604463,22.09907028606584],["bh10",32.88032398660116,10.841992684449135],["d4",11.89981083586405,69.28956614580504],["d5",54.829471922619504,72.58803086401505],["d6",55.401079535193766,77.19725141904783],["d7",25.701382262053457,22.394619537268984],["d8",6.565241847194019,69.76484428282944],["d9",15.145566135184415,67.61193445065742],["d10",30.986204046091807,66.98797757080239],["d11",36.989389814764074,69.01174050170653]];
+      const actors81=snapshot81.map(([id,x,y])=>({...fullCfg36.players.find(p=>p.id===id),at:{x,y}}));
+      assert.equal(allocate39(experiment80,actors81,"d7",null),null);
+      const shape81=allocate39(experiment81,actors81,"d7",null);
+      assert.ok(shape81);
+      const keeper81=shape81.targets.find(p=>p.id==="d1");
+      assert.equal(keeper81.slot,"keeper_goalward_recovery");
+      assert.deepEqual(keeper81.from,actors81.find(p=>p.id==="d1").at);
+      assert.ok(keeper81.target.y>keeper81.from.y);
+      assert.ok(Math.hypot(keeper81.target.x-keeper81.from.x,keeper81.target.y-keeper81.from.y)<=experiment81.organization.spacing*1.5+1e-8);
+      assert.ok(shape81.targets.every((p,i,rows)=>rows.every((q,j)=>i===j||p.side!==q.side||
+        Math.hypot(p.target.x-q.target.x,p.target.y-q.target.y)>=experiment81.organization.spacing-1e-8)));
+      function run81(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment81,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment81,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const recoveries=actions.flatMap(a=>(a.movement?.targets??[]).filter(p=>p.slot==="keeper_goalward_recovery"));
+        for(const p of recoveries){
+          const goal=p.side==="for"?0:experiment81.length;
+          assert.ok(Math.abs(p.target.y-goal)<Math.abs(p.from.y-goal));
+          assert.ok(Math.hypot(p.target.x-p.from.x,p.target.y-p.from.y)<=experiment81.organization.spacing*1.5+1e-8);
+        }
+        return {...report71(first,second),keeperShapeRecoveries:recoveries.length};
+      }
+      console.log("V81 paired main:",JSON.stringify(run81(direct37)));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -2955,6 +2984,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         console.log("V78 paired alternative:",JSON.stringify({name,...run78(alternative)}));
         console.log("V79 paired alternative:",JSON.stringify({name,...run79(alternative)}));
         console.log("V80 paired alternative:",JSON.stringify({name,...run80(alternative)}));
+        console.log("V81 paired alternative:",JSON.stringify({name,...run81(alternative)}));
       }
 
 
