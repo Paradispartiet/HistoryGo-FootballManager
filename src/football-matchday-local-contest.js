@@ -455,6 +455,40 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
        candidateGridSize,clearCandidates:choices.length,candidates:evaluated.length,ownArrival:own,opponentArrival:opp,lead,threshold:c.model.contestSeconds}}};
    }
  }
+ // V82: compare physically clear releases before committing when
+ // the ordinary first touch would leave both sides in near-equal reach.
+ // The access estimate is a planning cue only; the next independent
+ // race, not the estimate, determines whether anyone obtains control.
+ if(c.contestSelectionPolicy==="bounded_first_release_choice_v1"&&!repeatEscape&&
+   c.contestEscapePolicy==="observed_dual_contest_v1"){
+   const progress=p=>(actor.side==="for"?1:-1)*(p.evidence.target.y-ball.y);
+   const margin=p=>Math.min(...p.evidence.clearance.map(q=>q.margin));
+   const ordinary=direct??(blockedDirect?[-Math.PI/4,Math.PI/4].map(angle=>attempt(angle,.25)).filter(Boolean)
+     .sort((a,b)=>progress(b)-progress(a)||margin(b)-margin(a)||a.evidence.target.x-b.evidence.target.x)[0]:null);
+   const assess=p=>{
+     if(!p||p.boundary)return null;
+     const access=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>({
+       side:q.side,time:capacityArrival(q.cap,Math.max(0,dist(p.space.pos(q.id),p.ballPosition)-c.receiveRadius))}));
+     const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
+     const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
+     return finite(own)&&finite(opp)?{p,own,opp,lead:opp-own}:null;
+   };
+   const base=assess(ordinary);
+   if(base&&Math.abs(base.lead)<=c.model.contestSeconds+1e-8){
+     const grid=[...repeatPressGrid(),...repeatPressGrid(true)];
+     const choices=grid.map(({duration,degrees})=>assess(attempt(degrees*Math.PI/180,duration)))
+       .filter(q=>q&&q.lead>c.model.contestSeconds+1e-8&&q.p.terminal.seconds+q.own<end);
+     choices.sort((a,b)=>b.lead-a.lead||a.p.terminal.seconds-b.p.terminal.seconds||
+       a.p.ballPosition.x-b.p.ballPosition.x||a.p.ballPosition.y-b.p.ballPosition.y);
+     if(choices.length){
+       const best=choices[0];
+       return {...best.p,evidence:{...best.p.evidence,firstReleaseChoice:{
+         basis:"nominal_first_contest_release_access_comparison",candidateGridSize:grid.length,
+         qualified:choices.length,ordinaryLead:base.lead,ownArrival:best.own,opponentArrival:best.opp,
+         lead:best.lead,threshold:c.model.contestSeconds}}};
+     }
+   }
+ }
  if(direct||!blockedDirect)return direct;
  // Only a blocked direct ray triggers alternatives. Both rays move
  // away from the tackler; compare clear routes by progress, clearance,
