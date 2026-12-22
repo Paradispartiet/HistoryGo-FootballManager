@@ -46,7 +46,7 @@ export function proposeCoachCareerStep(career,c,kind,inputs){
   let action,summary;
   if(kind==="strategy"){
     action={planId:p.plan.planId,analysisPlan:p.analysisPlan};
-    summary={title:p.plan.name,detail:p.analysisPlan.hypothesis,watch:p.analysisPlan.watch,risk:p.analysisPlan.risk,claimIds:p.claimIds,teamScore:p.plan.teamScore};
+    summary={title:p.plan.name,detail:p.analysisPlan.hypothesis,watch:p.analysisPlan.watch,risk:p.analysisPlan.risk,claimIds:p.claimIds,teamScore:p.plan.teamScore,tacticalFeedback:p.tacticalFeedback};
   }else if(kind==="lineup"){
     action={lineup:p.lineup};
     summary={title:p.changes.length?p.changes.length+" endringer i startelleveren":"Behold startelleveren",changes:p.changes,

@@ -8,6 +8,7 @@ import { readOpponentFixtureIdentity } from "./football-opponent-identity.js";
 import { validateFineClockSave, validateAbandonedMatchSave } from "./football-match-clock-save.js";
 import { COACH_PROFILES, coachProfile, coachFixtureId, coachPilotEligible, coachSessionSelection, coachLiveInput, coachLiveProposal, coachCommand, recordCoachAction } from "./football-coach-dna-app-adapter.js";
 import { validCoachCareerContext, coachCareerSelection, coachCareerSteps, proposeCoachCareerStep, validateCoachCareerStep, recordCoachCareerStep, coachCareerHistory, coachSeasonReviewEligible, coachSeasonNextFixture } from "./football-coach-dna-career.js";
+import { previousCoachTacticalFeedback } from "./football-coach-dna-opponent-prototype.js";
 import { reviewLeaguePlans, describePlanEvidence, normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMatch, editChoice, planChoiceEvent, markingChoiceEvent, substitutionChoiceEvent, trainingFocusChoiceEvent } from "./football-manager-choice-register.js";
 import { MATCH_MANAGEMENT_V2_CHAPTERS } from "./football-book-match-management-v2.js";
 import { getSecondBallReading } from "./football-book-second-ball-reading.js";
@@ -13246,7 +13247,10 @@ function coachPrepInputs(context,kind){
       allowedPlayerIdsBySlot:Object.fromEntries((formation?.slots||[]).map(slot=>[slot.slotId,players.map(p=>p.id)])),
       evaluate:xi=>getTeamFit(null,xi),maxEvaluations:120},
       strategy:{snapshot,formation,lineup,tactics,allowedPlanIds:tactics.filter(t=>t.formation===formation?.id).map(t=>t.id),
-      currentPlanId:tactic?.id,maxIntensity:tactic?.intensity,evaluate:t=>getTeamFit(state.tactics.find(x=>x.id===t.id),lineup)}};
+      currentPlanId:tactic?.id,maxIntensity:tactic?.intensity,
+      previousMatch:previousCoachTacticalFeedback({report:state.matchday?.lastMatch,league:state.leagueSeason,
+        saveId:context.saveId,season:context.season,week:context.week,fixtureId:context.fixtureId}),
+      evaluate:t=>getTeamFit(state.tactics.find(x=>x.id===t.id),lineup)}};
   }
   const offPitchState=getOffPitchState(),planned=getPlannedRoleByPlayerId();
   const roleStore=getRoleFamiliarityStore();
