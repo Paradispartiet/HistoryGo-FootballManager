@@ -4,7 +4,9 @@ import { planCoachTraining } from "../src/football-coach-dna-training-prototype.
 import { getTrainingProgramCompositionIds, getTrainingProgramCompositionById } from "../src/football-training-program-compositions.js";
 import { calculateWeeklyTrainingIntensity, getProgramWeeklyLoad } from "../src/football-training-plan.js";
 import { TRAINING_FOCUSES, getWeaknessRelevantFocusId } from "../src/football-training-week.js";
-import {createCondition,applyMatchLoad,applyWeeklyRecovery} from "../src/football-player-condition.js";
+import {createCondition,applyMatchLoad,applyWeeklyRecovery,applyMatchForm,applyIndividualTrainingEffects} from "../src/football-player-condition.js";
+import {normalizeIndividualTrainingCatalogue,resolveIndividualTrainingWeek} from "../src/football-individual-training.js";
+import {applyTrainingRoleGrowth,getRoleFamiliarity} from "../src/football-role-familiarity-engine.js";
 import { EXERCISE_DESIGN_CONTROLS, createDefaultExerciseDesign } from "../src/football-training-exercise-design.js";
 const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url),"utf8"));
 const catalogue=read("../data/football_individual_training.json");
@@ -133,4 +135,68 @@ for(const id of [K,E]){
   console.log("Coach adaptive training season",JSON.stringify({profile:id,weeks:30,protectedWeeks,adaptedWeeks,programs:[...programs],finalLoads:cs.map(c=>c.load)}));
 }
 console.log("Coach AI 30-week training feedback: "+(n-seasonStart)+"/"+(n-seasonStart));
+// 3.4b: apply individual training using the same engines and order as the app.
+const individualStart=n;
+const normalizedCatalogue=normalizeIndividualTrainingCatalogue(catalogue);
+const poorForm=base.conditions.map(c=>({...createCondition(c.playerId),...c,form:c.playerId==="p4"?-2:0}));
+const trackFor=(id,cs,patch={})=>plan(id,{conditions:cs,...patch}).proposal.individual.proposals;
+function resolveWeek(assignments,roster,cs,staffCategories=[]){
+  return resolveIndividualTrainingWeek({catalogue:normalizedCatalogue,assignments,
+    playersById:Object.fromEntries(roster.map(p=>[p.id,p])),
+    conditionsById:Object.fromEntries(cs.map(c=>[c.playerId,c])),
+    staffCategories,playsRoleThisWeek:Object.fromEntries(roster.map(p=>[p.id,p.roleId])),
+    weaknessesByPlayerId:Object.fromEntries(roster.map(p=>[p.id,(p.weaknesses||[]).map(w=>({...w,label:w.label||w.attributeId}))]))});
+}
+for(const id of [K,E]){
+  check(id+" rested poor form prioritizes sharpness",()=>{
+    const p=trackFor(id,poorForm)[0];assert.equal(p.playerId,"p4");assert.equal(p.trackId,"sharpness");assert.equal(p.observedForm,-2);
+  });
+  check(id+" sharpness feeds canonical condition effect",()=>{
+    const before=JSON.stringify(poorForm),resolved=resolveWeek(trackFor(id,poorForm),players,poorForm);
+    const next=applyIndividualTrainingEffects(poorForm,resolved),old=poorForm.find(c=>c.playerId==="p4"),p=next.find(c=>c.playerId==="p4");
+    assert.equal(resolved.reports[0].applied,true);assert.ok(p.form>old.form);assert.ok(p.load>old.load);
+    assert.equal(JSON.stringify(poorForm),before);
+    for(const c of next.filter(c=>c.playerId!=="p4"))assert.deepEqual(c,poorForm.find(x=>x.playerId===c.playerId));
+  });
+  for(const [label,patch] of [["above ceiling",{load:36}],["high load",{load:75}],["returning",{returnWeeks:2}],["injured",{injury:{weeksOut:3}}],["invalid form",{form:-4}],["unknown form",{form:null}]]){
+    check(id+" excludes sharpness: "+label,()=>assert.ok(trackFor(id,poorForm.map(c=>c.playerId==="p4"?{...c,...patch}:c)).every(p=>p.trackId!=="sharpness")));
+  }
+  check(id+" sharpness obeys squad protection",()=>assert.ok(trackFor(id,poorForm,{context:{...base.context,wearRisk:0.8}}).every(p=>p.trackId!=="sharpness")));
+  check(id+" sharpness obeys legal tracks",()=>assert.ok(trackFor(id,poorForm,{allowedIndividualTrackIds:["role_drills"]}).every(p=>p.trackId!=="sharpness")));
+  check(id+" sharpness obeys locked players",()=>assert.ok(trackFor(id,poorForm,{lockedPlayerIds:["p4"]}).every(p=>p.playerId!=="p4")));
+  check(id+" manual assignment keeps capacity",()=>assert.equal(trackFor(id,poorForm,{existingAssignments:[{playerId:"p1",trackId:"role_drills",roleId:"winger"}]}).length,0));
+  let cs=structuredClone(poorForm);
+  let familiarity=Object.fromEntries(players.map(p=>[p.id+"::"+p.roleId,p.roleFamiliarity]));
+  let appliedWeeks=0,sharpnessWeeks=0,roleWeeks=0;
+  const staffCategories=["assistant_coach"];
+  for(let week=1;week<=30;week++){
+    const roster=players.map(p=>({...p,roleFamiliarity:getRoleFamiliarity(familiarity,p.id,p.roleId)}));
+    const result=planCoachTraining(id,{...base,week,revision:week,players:roster,conditions:cs,staffCategories}),p=result.proposal;
+    check(id+" individual week "+week+" respects capacity and unique players",()=>{
+      assert.equal(result.status,"proposal");assert.equal(p.individual.status,"proposal");
+      assert.ok(p.individual.proposals.length<=p.individual.capacity);
+      assert.equal(new Set(p.individual.proposals.map(a=>a.playerId)).size,p.individual.proposals.length);
+    });
+    const played=roster.map(x=>({playerId:x.id,minutes:45}));
+    const recovered=applyWeeklyRecovery(applyMatchForm(applyMatchLoad(cs,{played,intensity:1}),{played,outcome:week%3===0?"win":"loss"}),{trainingIntensity:p.intensity});
+    const effects=resolveWeek(p.individual.proposals,roster,recovered,staffCategories);
+    const next=applyIndividualTrainingEffects(recovered,effects);
+    const nextFamiliarity=applyTrainingRoleGrowth(familiarity,effects.familiarityGains);
+    check(id+" individual week "+week+" canonical effects stay bounded and isolated",()=>{
+      assert.ok(next.every(c=>c.form>=-3&&c.form<=3&&c.load>=0&&c.load<=100&&c.minutesPlayed===week*45));
+      assert.ok(Object.values(nextFamiliarity).every(v=>v>=0&&v<=100));
+      const assigned=new Set(p.individual.proposals.map(a=>a.playerId));
+      for(const c of next.filter(c=>!assigned.has(c.playerId)))assert.deepEqual(c,recovered.find(x=>x.playerId===c.playerId));
+    });
+    if(effects.reports.some(r=>r.applied))appliedWeeks++;
+    if(effects.reports.some(r=>r.applied&&r.trackId==="sharpness"))sharpnessWeeks++;
+    if(effects.familiarityGains.length)roleWeeks++;
+    cs=next;familiarity=nextFamiliarity;
+  }
+  check(id+" individual season applies canonical training and accounts minutes",()=>{
+    assert.ok(appliedWeeks>0&&sharpnessWeeks>0);assert.equal(cs.reduce((sum,c)=>sum+c.minutesPlayed,0),30*45*players.length);
+  });
+  console.log("Coach individual training season",JSON.stringify({profile:id,weeks:30,appliedWeeks,sharpnessWeeks,roleWeeks,minutes:cs.reduce((sum,c)=>sum+c.minutesPlayed,0)}));
+}
+console.log("Coach AI individual training feedback: "+(n-individualStart)+"/"+(n-individualStart));
 console.log("Coach DNA training prototype: "+n+"/"+n);

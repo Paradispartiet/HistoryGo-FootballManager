@@ -73,7 +73,11 @@ function planIndividuals(profileId, policy, input, intensity, protectLoad) {
     const injured=isInjured(condition);
     const returning=returnToPlayAdvice(condition,{intensity});
     const needsRecovery=!injured&&(condition.load>50||returning.stage!=="normal");
-    const choices=injured?["rehab"]:needsRecovery?["recovery"]:protectLoad?[]:policy.individual;
+    // Authored conservative gameplay policy; no new physical model.
+    const needsSharpness=!injured&&!needsRecovery&&!protectLoad&&condition.load<=35&&
+      Number.isFinite(condition.form)&&condition.form>=-3&&condition.form<=-1;
+    const choices=injured?["rehab"]:needsRecovery?["recovery"]:protectLoad?[]:
+      needsSharpness?["sharpness",...policy.individual]:policy.individual;
     for(const trackId of choices) {
       if (!eligible.has(trackId)) continue;
       const track=getIndividualTrack(catalogue,trackId);
@@ -84,10 +88,11 @@ function planIndividuals(profileId, policy, input, intensity, protectLoad) {
       if(trackId==="role_drills"&&(!bounded(player.roleFamiliarity,100)||player.roleFamiliarity>=70)) continue;
       const validity=evaluateIndividualAssignment({track,player,condition,roleId,attributeId,weaknesses});
       if(!validity.valid)continue;
-      const priority=injured?0:needsRecovery?1:2+choices.indexOf(trackId);
+      const priority=injured?0:needsRecovery?1:trackId==="sharpness"?2:3+policy.individual.indexOf(trackId);
       candidates.push({playerId:player.id,trackId,roleId,attributeId,priority,
         observedLoad:condition.load,claimIds:trackId==="role_drills"&&profileId==="eggen-rbk-1990s"?["E04","E05"]:[],
-        reason:injured?"Spilleren er ute med registrert skade.":needsRecovery?"Registrert belastning eller gradvis retur.":validity.reason,
+        reason:injured?"Spilleren er ute med registrert skade.":needsRecovery?"Registrert belastning eller gradvis retur.":trackId==="sharpness"?"Svak midlertidig kampform og lav belastning.":validity.reason,
+        ...(trackId==="sharpness"?{observedForm:condition.form}:{}),
         status:"planned-not-executed"});
       break;
     }
