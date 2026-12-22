@@ -311,7 +311,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       config.fullMatchPolicy!=="audited_half_prefix_v1"||!validGoalLinePolicy(config)))||
     (config.escapeCarryPolicy!==undefined&&(config.escapeCarryPolicy!=="lateral_retreat_v1"||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||config.carryPolicy!=="controlled_ground_carry_v1"))||
-    (config.touchlineContestPolicy!==undefined&&(config.touchlineContestPolicy!=="bounded_touchline_release_v1"||config.contestSelectionPolicy!=="bounded_first_release_choice_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(config)))||
+    (config.touchlineContestPolicy!==undefined&&(!["bounded_touchline_release_v1","bounded_touchline_continuation_v1"].includes(config.touchlineContestPolicy)||config.contestSelectionPolicy!=="bounded_first_release_choice_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(config)))||
     (config.contestSelectionPolicy!==undefined&&(config.contestSelectionPolicy!=="bounded_first_release_choice_v1"||config.contestEscapePolicy!=="observed_dual_contest_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(config)))||
     (config.keeperRecoveryPolicy!==undefined&&(config.keeperRecoveryPolicy!=="bounded_goalward_recovery_v1"||config.keeperOutletPolicy!=="bounded_keeper_ground_outlet_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"))||
     (config.keeperOutletPolicy!==undefined&&(config.keeperOutletPolicy!=="bounded_keeper_ground_outlet_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.carryPolicy!=="controlled_ground_carry_v1"||!config.capacityPolicy))||
