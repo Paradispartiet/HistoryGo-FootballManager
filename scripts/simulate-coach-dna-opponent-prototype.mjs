@@ -4,7 +4,7 @@ import {calculateTeamFit} from "../src/football-team-fit-engine.js";
 import {buildManagerEvidence} from "../src/football-manager-evidence.js";
 import {createCondition} from "../src/football-player-condition.js";
 import {prepareOpponentAdvice} from "../src/football-manager-opponent-advisor.js";
-import {planCoachOpponent} from "../src/football-coach-dna-opponent-prototype.js";
+import {planCoachOpponent,previousCoachTacticalFeedback} from "../src/football-coach-dna-opponent-prototype.js";
 const read=name=>JSON.parse(readFileSync(new URL("../"+name,import.meta.url),"utf8"));
 const formation=read("data/football_formations.json").formations.find(f=>f.id==="4-3-3");
 const roles=read("data/football_roles.json").roles;
@@ -152,3 +152,40 @@ checkCareer("missing physical status blocks training",()=>{
 });
 checkCareer("phase gates reject training on matchday",()=>assert.equal(proposeCoachCareerStep(ca,ctx,"program",trainInput),null));
 console.log("Coach DNA opponent and career: "+n+"/"+n);
+
+// 3.6a: scoped previous-match evidence can only break otherwise safe ties.
+const feedbackStart=n;
+const league={status:"active",seasonNumber:1,currentRound:4,managerClubId:"club-1",tier:{id:"tier-1"},completedMatchIds:["prior-1"]};
+const report={id:"report-1",leagueContext:{fixtureId:"prior-1",round:3},playedInClubWeek:3,
+ clubMailSeasonKey:"save-1:club-1:tier-1:1",exposedWeaknessMetric:"pressScore",exposedWeaknessValue:42};
+const feedbackInput={report,league,saveId:"save-1",season:1,week:4,fixtureId:"fixture-1"};
+const fb=previousCoachTacticalFeedback(feedbackInput);
+check("verified prior report accepted",()=>assert.equal(fb.metric,"pressScore"));
+for(const [label,patch] of [["wrong save",{saveId:"other"}],["wrong season",{season:2}],["wrong week",{week:5}],
+ ["same fixture",{fixtureId:"prior-1"}],["unregistered report",{league:{...league,completedMatchIds:[]}}],
+ ["old round",{report:{...report,leagueContext:{...report.leagueContext,round:2}}}],
+ ["invalid metric",{report:{...report,exposedWeaknessMetric:"unknown"}}],
+ ["missing value",{report:{...report,exposedWeaknessValue:null}}],["abandoned",{report:{...report,abandonment:true}}]]){
+ check("feedback ignores "+label,()=>assert.equal(previousCoachTacticalFeedback({...feedbackInput,...patch}),null));
+}
+for(const id of [K,E]){
+ for(const metric of ["balanceScore","widthScore","depthScore","buildUpScore","pressScore","restDefenseScore"]){
+  const feedback={...fb,metric};
+  check(id+" previous "+metric+" preserves opponent edge and fit",()=>{
+   const original=plan(id).proposal,p=plan(id,{previousMatch:feedback}).proposal;
+   assert.ok(p.tacticalFeedback);assert.equal(p.plan.matchup.edge,original.plan.matchup.edge);
+   assert.equal(p.transitionWarning,original.transitionWarning);assert.ok(p.bestTeamScore-p.plan.teamScore<=4);
+   assert.ok(p.tacticalFeedback.selectedMetric>=p.tacticalFeedback.baselineMetric);
+   assert.equal(p.tacticalFeedback.selectedMetric,p.plan.metrics[metric]);
+   assert.deepEqual(p.plan.matchup,prepareOpponentAdvice({fixture,plan:tactics.find(t=>t.id===p.plan.planId)}).assess(evaluate(tactics.find(t=>t.id===p.plan.planId))));
+  });
+ }
+ check(id+" stale feedback leaves selection unchanged",()=>{const p=plan(id,{previousMatch:{...fb,week:2}}).proposal;assert.equal(p.tacticalFeedback,null);assert.equal(p.plan.planId,plan(id).proposal.plan.planId)});
+ check(id+" tactical feedback cannot override manual plan lock",()=>assert.equal(plan(id,{previousMatch:fb,lockedPlanId:currentPlanId}).proposal.plan.planId,currentPlanId));
+ check(id+" tactical feedback cannot bypass intensity cap",()=>assert.ok(plan(id,{previousMatch:fb,maxIntensity:30}).proposal.plan.intensity<=30));
+ check(id+" transition risk remains primary",()=>{
+   const f=vs({transitionThreat:90}),p=plan(id,{fixture:f,previousMatch:fb}).proposal,baseline=plan(id,{fixture:f}).proposal;
+   assert.equal(p.transitionWarning,baseline.transitionWarning);assert.equal(p.plan.matchup.edge,baseline.plan.matchup.edge);
+ });
+}
+console.log("Coach AI tactical feedback: "+(n-feedbackStart)+"/"+(n-feedbackStart));
