@@ -195,14 +195,14 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   });
   // V78: select a bounded support run using only the present geometry.
   let supportRun=null;
-  if(coordinated&&["bounded_support_run_v1","bounded_hold_outlet_v1","bounded_full_shape_outlet_v1"].includes(config.passWindowPolicy)&&adaptation?.openPassWindow===true){
+  if(coordinated&&["bounded_support_run_v1","bounded_hold_outlet_v1","bounded_full_shape_outlet_v1","bounded_replan_outlet_v1"].includes(config.passWindowPolicy)&&adaptation?.openPassWindow===true){
     const clear=q=>current.filter(p=>p.side!==side).every(p=>{
       const dx=q.x-ball.x,dy=q.y-ball.y,len=dx*dx+dy*dy;
       if(!len)return false;
       const u=clamp(((p.at.x-ball.x)*dx+(p.at.y-ball.y)*dy)/len,0,1);
       return distance(p.at,mix(ball,q,u))>config.contactRadius;
     });
-    const candidates=[],holdOutlet=["bounded_hold_outlet_v1","bounded_full_shape_outlet_v1"].includes(config.passWindowPolicy);
+    const candidates=[],holdOutlet=["bounded_hold_outlet_v1","bounded_full_shape_outlet_v1","bounded_replan_outlet_v1"].includes(config.passWindowPolicy);
     for(const p of current.filter(p=>p.side===side&&p.id!==carrierId&&!p.isKeeper&&
       (["support","width","depth"].includes(p.attackDuty)||(holdOutlet&&p.attackDuty==="hold")))){
       const cap=localCapacity(config,p.id);
@@ -261,7 +261,7 @@ export function chooseReactivePassWindow(space,config,xi,state,end,quick=false,b
     const r=space.pos(p.id,release);
     if(!r)continue;
     const beyondKnown=direction*(r.y-config.length/2)>0&&direction*(r.y-carrier.y)>0;
-    const onsideWitness=beyondKnown&&allowFullShape===true&&config.passWindowPolicy==="bounded_full_shape_outlet_v1"&&!quick&&!ballOrigin?
+    const onsideWitness=beyondKnown&&allowFullShape===true&&["bounded_full_shape_outlet_v1","bounded_replan_outlet_v1"].includes(config.passWindowPolicy)&&!quick&&!ballOrigin?
       witnessFullShapeOnside(space,config,state,p.id,release,carrier):null;
     if(beyondKnown&&!onsideWitness)continue;
     // Lead the receiver along the already selected movement intention.
@@ -320,7 +320,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     (config.contestSelectionPolicy!==undefined&&(config.contestSelectionPolicy!=="bounded_first_release_choice_v1"||config.contestEscapePolicy!=="observed_dual_contest_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(config)))||
     (config.keeperRecoveryPolicy!==undefined&&(config.keeperRecoveryPolicy!=="bounded_goalward_recovery_v1"||config.keeperOutletPolicy!=="bounded_keeper_ground_outlet_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"))||
     (config.keeperOutletPolicy!==undefined&&(config.keeperOutletPolicy!=="bounded_keeper_ground_outlet_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.carryPolicy!=="controlled_ground_carry_v1"||!config.capacityPolicy))||
-    (config.passWindowPolicy!==undefined&&(!["bounded_support_run_v1","bounded_hold_outlet_v1","bounded_full_shape_outlet_v1"].includes(config.passWindowPolicy)||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"||!config.capacityPolicy))||
+    (config.passWindowPolicy!==undefined&&(!["bounded_support_run_v1","bounded_hold_outlet_v1","bounded_full_shape_outlet_v1","bounded_replan_outlet_v1"].includes(config.passWindowPolicy)||config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"||!config.capacityPolicy))||
     (config.recyclePressurePolicy!==undefined&&(config.recyclePressurePolicy!=="static_reciprocal_press_v1"||
       config.fullMatchPolicy!=="audited_half_prefix_v1"||config.organizationPolicy!=="complementary_targets_v1"))||
     (config.fullMatchPolicy!==undefined&&(config.fullMatchPolicy!=="audited_half_prefix_v1"||!validFatiguePolicy(config))))return null;
@@ -552,22 +552,47 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       if(!next){stop="invalid_reactive_state";break;}
       space=next;continue;
     }
-    if(!a&&["bounded_support_run_v1","bounded_hold_outlet_v1","bounded_full_shape_outlet_v1"].includes(config.passWindowPolicy)){
+    if(!a&&["bounded_support_run_v1","bounded_hold_outlet_v1","bounded_full_shape_outlet_v1","bounded_replan_outlet_v1"].includes(config.passWindowPolicy)){
       // Choose one movement plan from the current snapshot. No rollback
       // to another plan after observing future player positions.
       const start=state.seconds;
       const alternate=createReactiveLocalSpace(config,xi,start,end,state.playerId,space,loss,{...adaptation,openPassWindow:true});
       const candidate=alternate?.supportRun?alternate:space;
-      for(const delay of (["bounded_hold_outlet_v1","bounded_full_shape_outlet_v1"].includes(config.passWindowPolicy)?[.5,1,1.5,2,2.5,3,3.5,4,4.5,5]:[.5,1,1.5,2,2.5,3])){
+      let lastSafeScan=null;
+      for(const delay of (["bounded_hold_outlet_v1","bounded_full_shape_outlet_v1","bounded_replan_outlet_v1"].includes(config.passWindowPolicy)?[.5,1,1.5,2,2.5,3,3.5,4,4.5,5]:[.5,1,1.5,2,2.5,3])){
         const scan=start+delay;
         if(scan+.5>=end||candidate.pressure(state.playerId,start,scan+.5)!==null)break;
+        lastSafeScan=scan;
         const window=chooseReactivePassWindow(candidate,config,xi,{...state,seconds:scan},end)??
-          (config.passWindowPolicy==="bounded_full_shape_outlet_v1"?chooseReactivePassWindow(candidate,config,xi,{...state,seconds:scan},end,false,null,true):null);
+          (["bounded_full_shape_outlet_v1","bounded_replan_outlet_v1"].includes(config.passWindowPolicy)?chooseReactivePassWindow(candidate,config,xi,{...state,seconds:scan},end,false,null,true):null);
         if(!window)continue;
         a=window;space=candidate;
         openedWindow={basis:"nominal_delayed_scan_after_support_motion",startSeconds:start,scanSeconds:scan,
           delaySeconds:delay,runner:candidate.supportRun??null,initiallyClosed:true,carrierId:state.playerId};
         break;
+      }
+      // V88: commit the physically observed support run before a single
+      // rescan. Never rewind to the original snapshot or fill time with
+      // repeated stationary actions for the same ball holder.
+      if(!a&&config.passWindowPolicy==="bounded_replan_outlet_v1"&&alternate?.supportRun&&lastSafeScan!==null&&
+        lastSafeScan-start>=1&&lastSafeScan<end&&
+        !actions.slice(actions.findLastIndex(q=>q.before.playerId!==state.playerId||q.after.playerId!==state.playerId)+1)
+          .some(q=>q.geometry?.basis==="simulated_verified_support_replan")){
+        const runner=alternate.supportRun,origin=candidate.pos(state.playerId,start),at=candidate.pos(runner.id,lastSafeScan);
+        const moved=at&&distance(runner.from,at);
+        const carrierEnd=candidate.pos(state.playerId,lastSafeScan);
+        const observedClearance=origin?Math.min(...config.players.filter(p=>p.side!==state.control).map(p=>distance(origin,candidate.pos(p.id,start)))):0;
+        if(origin&&carrierEnd&&distance(origin,carrierEnd)<=1e-8&&moved>=2&&
+          observedClearance>config.contactRadius&&candidate.pressure(state.playerId,start,lastSafeScan)===null&&
+          candidate.traceBall(state.control,origin,origin,start,lastSafeScan)===null){
+          const before={...state};state={...state,seconds:lastSafeScan};space=candidate;
+          pushAction({kind:"carry",before,after:{...state},result:"carry_retained",
+            geometry:{basis:"simulated_verified_support_replan",carrierId:state.playerId,side:state.control,
+              startSeconds:start,releaseSeconds:start+.25,arrivalSeconds:lastSafeScan,origin,target:origin,actualPoint:origin,
+              firstContact:null,progress:0,observedClearance,runner:{...runner,actualPoint:at,moved}}},
+            candidate);
+          const next=replan();if(!next){stop="invalid_reactive_state";break;}space=next;continue;
+        }
       }
     }
     if(!a){stop="no_known_pass_window";break;}
