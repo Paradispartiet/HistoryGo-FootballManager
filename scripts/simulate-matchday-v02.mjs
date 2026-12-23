@@ -3079,6 +3079,33 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return {...report71(first,second),fullShapeWindows:windows.length};
       }
       record86(87,"main",run87(direct37));
+      const experiment88={...experiment87,passWindowPolicy:"bounded_replan_outlet_v1"};
+      assert.equal(shotKey72(experiment88,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run88(context,name){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment88,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment88,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const windows=actions.filter(a=>a.onsideWitness),replans=actions.filter(a=>a.geometry?.basis==="simulated_verified_support_replan");
+        for(const a of replans){
+          const g=a.geometry,r=g.runner;
+          assert.equal(a.kind,"carry");assert.equal(a.result,"carry_retained");
+          assert.equal(a.before.playerId,a.after.playerId);assert.equal(a.before.control,a.after.control);
+          assert.ok(a.after.seconds-a.before.seconds>=1&&a.after.seconds-a.before.seconds<=5+1e-8);
+          assert.equal(g.firstContact,null);assert.deepEqual(g.origin,g.actualPoint);
+          assert.ok(g.observedClearance>experiment88.contactRadius);
+          assert.ok(r.moved>=2&&r.moved<=r.d+1e-8);
+          assert.ok(Math.abs(r.moved-Math.hypot(r.actualPoint.x-r.from.x,r.actualPoint.y-r.from.y))<1e-8);
+        }
+        const result={...report71(first,second),fullShapeWindows:windows.length,supportReplans:replans.length};
+        const baseline=evidence86.find(r=>r.version===87&&r.name===name).report;
+        assert.ok(result.quality.coveredSeconds>=baseline.quality.coveredSeconds-1e-8,"V88 must preserve V87 coverage");
+        if(name==="main"){assert.ok(result.quality.coveredSeconds>4900);assert.ok(replans.length>0);}
+        else {assert.equal(result.complete,true);assert.equal(result.quality.coveredSeconds,5400);}
+        return result;
+      }
+      record86(88,"main",run88(direct37,"main"));
+
 
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
@@ -3179,6 +3206,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         record86(84,name,run84(alternative));
         record86(85,name,run85(alternative));
         record86(87,name,run87(alternative));
+        record86(88,name,run88(alternative,name));
       }
       publishPairedEvidence(evidence86);
 
