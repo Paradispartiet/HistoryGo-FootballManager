@@ -3021,6 +3021,65 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return {...report71(first,second),touchlineContinuations:releases.length};
       }
       record86(85,"main",run85(direct37));
+      const experiment87={...experiment85,passWindowPolicy:"bounded_full_shape_outlet_v1"};
+      assert.equal(shotKey72(experiment87,fullXi36,fullInit36,2700,context72),baseKey72);
+      const {witnessFullShapeOnside:witness87}=await import("../src/football-matchday-local-offside.js");
+      // Full 22-player nominal geometry, mirrored in the other direction.
+      for(const side of ["for","against"]){
+        const other=side==="for"?"against":"for",flip=y=>side==="for"?y:105-y;
+        const at=(x,y)=>({x,y:flip(y)}),cap=cap85(5);
+        const players=[{id:"c",side,...at(10,65),capacity:cap},{id:"r",side,...at(10,80),capacity:cap},
+          ...Array.from({length:9},(_,i)=>({id:"t"+i,side,...at(45+i,66),capacity:cap})),
+          ...Array.from({length:11},(_,i)=>({id:"o"+i,side:other,...at(50+i*.5,i===0?96:i===1?92:68+i*.1),capacity:cap}))];
+        const cfg={...experiment87,width:68,length:105,players};
+        const snapshot={pos:id=>players.find(p=>p.id===id)};
+        const state={control:side,playerId:"c",seconds:12},ball=at(10,65);
+        const witness=witness87(snapshot,cfg,state,"r",12.5,ball);
+        assert.ok(witness&&witness.opponentCount===11&&witness.margin>0);
+        assert.equal(witness.receiverId,"r");
+        assert.equal(witness87(snapshot,{...cfg,players:players.slice(0,-1)},state,"r",12.5,ball),null);
+        assert.equal(witness87(snapshot,cfg,state,"r",12.6,ball),null);
+        assert.equal(witness87(snapshot,cfg,state,"o0",12.5,ball),null);
+        assert.equal(witness87({pos:id=>id==="r"?at(10,95):snapshot.pos(id)},cfg,state,"r",12.5,ball),null);
+        assert.equal(witness87({pos:id=>id==="r"?at(10,91):snapshot.pos(id)},cfg,state,"r",12.5,ball),null);
+        assert.equal(witness87({pos:(id,t)=>id==="o1"&&t>12?at(50,70):snapshot.pos(id)},cfg,state,"r",12.5,ball),null);
+        assert.equal(witness87({pos:id=>id==="o1"?null:snapshot.pos(id)},cfg,state,"r",12.5,ball),null);
+      }
+      // A known forward receiver behind the full observed defender line,
+      // but ahead of the ball: old conservative pilot cannot select it.
+      const lane87Players=[{id:"a",side:"for",x:10,y:65,capacity:cap85(5)},{id:"b",side:"for",x:10,y:80,capacity:cap85(5)},
+        ...Array.from({length:9},(_,i)=>({id:"t"+i,side:"for",x:40+i,y:66,capacity:cap85(5)})),
+        ...Array.from({length:11},(_,i)=>({id:"o"+i,side:"against",x:50+i*.5,y:i===0?96:i===1?92:68+i*.1,capacity:cap85(5)}))];
+      const lane87Xi=lane87Players.filter(p=>p.side==="for").map(p=>({playerId:p.id,matchFitKnown:p.id==="a"||p.id==="b",matchScore:70}));
+      const lane87Cfg={...experiment87,players:lane87Players};
+      const lane87Space=space56({...lane87Cfg,basis:"authored_local_trajectories",players:lane87Players.map(p=>({...p,path:[{x:p.x,y:p.y,seconds:12},{x:p.x,y:p.y,seconds:20}]}))},lane87Xi,12,20);
+      assert.ok(lane87Space);
+      lane87Space.model=lane87Cfg.model;
+      const lane87State={control:"for",playerId:"a",seconds:12};
+      assert.equal(window56(lane87Space,lane87Cfg,lane87Xi,lane87State,20),null);
+      const opened87=window56(lane87Space,lane87Cfg,lane87Xi,lane87State,20,false,null,true);
+      assert.ok(opened87?.forward?.onsideWitness);
+      assert.equal(opened87.forward.receiverId,"b");
+      const physical87=lane87Space.evaluatePass("a","b",opened87.forward.target,opened87.forward.releaseSeconds,opened87.forward.releaseSeconds+opened87.forward.flightSeconds);
+      assert.ok(physical87?.receiverReady&&physical87.firstContact===null);
+      function run87(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment87,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment87,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const windows=actions.filter(a=>a.onsideWitness);
+        for(const a of windows){
+          const w=a.onsideWitness;
+          assert.ok(a.openedWindow&&w.opponentCount===11&&w.margin>=-1e-8);
+          assert.equal(w.scanSeconds,a.openedWindow.scanSeconds);
+          assert.equal(w.releaseSeconds,a.geometry.releaseSeconds);
+          assert.ok(w.releaseSeconds<a.pressureSeconds);
+          assert.ok(w.direction*w.receiverAtRelease.y<=w.actualLine+1e-8);
+        }
+        return {...report71(first,second),fullShapeWindows:windows.length};
+      }
+      record86(87,"main",run87(direct37));
+
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -3119,6 +3178,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         record86(83,name,run83(alternative));
         record86(84,name,run84(alternative));
         record86(85,name,run85(alternative));
+        record86(87,name,run87(alternative));
       }
       publishPairedEvidence(evidence86);
 
