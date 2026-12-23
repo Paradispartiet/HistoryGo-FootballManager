@@ -41,6 +41,7 @@ import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMa
 // ingen filer. Exit code 1 hvis en sjekk feiler, ellers 0.
 
 import { readFileSync } from "node:fs";
+import { publishPairedEvidence } from "./matchday-paired-evidence.mjs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -2911,7 +2912,12 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         }
         return {...report71(first,second),firstReleaseChoices:choices.length};
       }
-      console.log("V82 paired main:",JSON.stringify(run82(direct37)));
+      const evidence86=[];
+      function record86(version,name,report){
+        evidence86.push({version,name,report});
+        console.log("V"+version+" paired "+(name==="main"?"main":"alternative")+":",JSON.stringify(name==="main"?report:{name,...report}));
+      }
+      record86(82,"main",run82(direct37));
       const experiment83={...experiment82,passWindowPolicy:"bounded_hold_outlet_v1"};
       assert.equal(shotKey72(experiment83,fullXi36,fullInit36,2700,context72),baseKey72);
       function run83(context){
@@ -2935,7 +2941,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         }
         return {...report71(first,second),openedWindows:opened.length,holdOutlets:opened.filter(a=>a.openedWindow.runner?.duty==="hold").length};
       }
-      console.log("V83 paired main:",JSON.stringify(run83(direct37)));
+      record86(83,"main",run83(direct37));
       const experiment84={...experiment83,touchlineContestPolicy:"bounded_touchline_release_v1"};
       assert.equal(shotKey72(experiment84,fullXi36,fullInit36,2700,context72),baseKey72);
       // Reproduce the partial crossing geometry at the V82 B stop.
@@ -2970,7 +2976,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         }
         return {...report71(first,second),touchlineReleases:releases.length};
       }
-      console.log("V84 paired main:",JSON.stringify(run84(direct37)));
+      record86(84,"main",run84(direct37));
       const experiment85={...experiment84,touchlineContestPolicy:"bounded_touchline_continuation_v1"};
       assert.equal(shotKey72(experiment85,fullXi36,fullInit36,2700,context72),baseKey72);
       // Synthetic, mirrored narrow-strip geometry: no complete crossing
@@ -3014,7 +3020,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         }
         return {...report71(first,second),touchlineContinuations:releases.length};
       }
-      console.log("V85 paired main:",JSON.stringify(run85(direct37)));
+      record86(85,"main",run85(direct37));
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -3109,11 +3115,12 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         console.log("V79 paired alternative:",JSON.stringify({name,...run79(alternative)}));
         console.log("V80 paired alternative:",JSON.stringify({name,...run80(alternative)}));
         console.log("V81 paired alternative:",JSON.stringify({name,...run81(alternative)}));
-        console.log("V82 paired alternative:",JSON.stringify({name,...run82(alternative)}));
-        console.log("V83 paired alternative:",JSON.stringify({name,...run83(alternative)}));
-        console.log("V84 paired alternative:",JSON.stringify({name,...run84(alternative)}));
-        console.log("V85 paired alternative:",JSON.stringify({name,...run85(alternative)}));
+        record86(82,name,run82(alternative));
+        record86(83,name,run83(alternative));
+        record86(84,name,run84(alternative));
+        record86(85,name,run85(alternative));
       }
+      publishPairedEvidence(evidence86);
 
 
 
