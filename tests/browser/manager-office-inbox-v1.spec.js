@@ -746,6 +746,12 @@ test("AHA FM opposisjonsråd bruker verifisert kampgrunnlag og skriver ikke karr
   await exp.getByRole("button",{name:"Arkiver erfaring i karrierehukommelsen"}).click();
   await expect(exp).toContainText("Erfaring arkivert.");
   await expect(memoryPanel).toContainText("2 av 32 arkivplasser brukt");
+  const selfReview=memoryPanel.locator("[data-manager-strategic-self-review]");
+  await selfReview.locator(":scope > summary").click();
+  await expect(selfReview).toContainText("1 evaluerte kampperioder");
+  await expect(selfReview).toContainText("Samlet absolutt avvik: 0 min");
+  await expect(selfReview).toContainText("For lite aktivt grunnlag");
+  await expect(selfReview.getByRole("button",{name:"Beregn ny plan for to kamper"})).toHaveCount(0);
   await exp.getByRole("button",{name:"Fjern erfaring"}).click();await expect(exp).toContainText("Ingen beholdte erfaringer");
   const club=brief.locator("[data-manager-club-strategy]");await club.locator(":scope > summary").click();
   await expect(club).toContainText("Bygg klubbidentitet");

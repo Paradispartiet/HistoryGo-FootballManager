@@ -1,3 +1,4 @@
+import {buildStrategicSelfReview} from "../football-manager-strategic-self-review.js";
 import {archiveCareerExperience,rememberClubPreference,readCareerMemory,removeCareerMemory,summarizeCareerMemory} from "../football-manager-career-memory.js";
 import {buildOpponentSeasonAdvice} from "../football-manager-opponent-season.js";
 import {buildClubStrategyAdvice} from "../football-manager-club-strategy.js";
@@ -991,6 +992,53 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
       for(const e of r.excluded){const row=careerAdd(excluded,"div","");careerAdd(row,"p","Sesong "+e.asOf.season+" · uke "+e.asOf.week+" · "+(e.kind==="preference"?"Preferanse":"Erfaring"));removeEntry(row,e);}
     }
     careerAdd(memoryList,"small",r.limitation);
+    const audit=buildStrategicSelfReview(entries,c);
+    if(audit.status!=="self_review")return;
+    const panel=careerAdd(memoryList,"details","");panel.dataset.managerStrategicSelfReview="true";
+    careerAdd(panel,"summary","Strategisk selvevaluering · 11.9");
+    const show=(host,m)=>{
+      careerAdd(host,"p",m.periodCount+" evaluerte kampperioder · "+m.coveredObservations+" spillerobservasjoner.");
+      if(!m.periodCount){careerAdd(host,"p","Ingen sammenlignbare kampbruksevalueringer.");return;}
+      careerAdd(host,"p",m.plannedMinutes+" planlagte / "+m.actualMinutes+" registrerte minutter.");
+      careerAdd(host,"p","Samlet absolutt avvik: "+m.absoluteDelta+" min · nettoavvik: "+m.signedDelta+" min.");
+      careerAdd(host,"p","Absolutt periodeavvik per spiller-runde: "+m.meanAbsoluteMinutesPerPlayerRound+" min.");
+      careerAdd(host,"p",m.overObservations+" observasjoner med minst 90 min mer enn planlagt · "+m.underObservations+" med minst 90 min mindre.");
+      const periods=careerAdd(host,"details","");careerAdd(periods,"summary","Avvik per kampperiode");
+      for(const p of m.periods)careerAdd(periods,"p","Runde "+p.firstRound+"–"+p.lastRound+" · "+p.coveredPlayers+" spillere · absolutt avvik "+p.absoluteDelta+" min.");
+      if(m.repeated.length){
+        const repeated=careerAdd(host,"details","");careerAdd(repeated,"summary","Spillere med gjentatte store avvik");
+        for(const p of m.repeated){
+          const name=snapshot.evidence.find(x=>x.playerId===p.playerId)?.name??p.playerId;
+          careerAdd(repeated,"p",name+" · "+p.overPeriods+" perioder over planen · "+p.underPeriods+" under planen.");
+        }
+      }
+    };
+    careerAdd(panel,"h4","Aktiv sesong");show(panel,audit.current);
+    for(const h of audit.historical){
+      const group=careerAdd(panel,"details","");careerAdd(group,"summary","Historisk sesong "+h.season+" · ikke etterprøvd på nytt");show(group,h);
+    }
+    if(audit.cadence.reason==="repeated_period_deviations"){
+      careerAdd(panel,"p","Forslag: nytt kontrollpunkt etter to kamper, fordi store avvik er registrert i flere aktive kampperioder.");
+      const plan=careerAdd(panel,"button","Beregn ny plan for to kamper");plan.type="button";plan.disabled=!lineupContext||fixtures.length<2;
+      const result=careerAdd(panel,"div","");result.setAttribute("aria-live","polite");
+      plan.addEventListener("click",()=>{
+        if(!plan.isConnected||plan.disabled)return;
+        result.replaceChildren();
+        const now=contextNow();
+        if(now?.careerId!==careerId||now?.asOf.season!==snapshot.asOf?.season||now?.asOf.week!==snapshot.asOf?.week||now?.asOf.day!==snapshot.asOf?.day){
+          careerAdd(result,"p","Åpne rådgiveren på nytt med oppdatert karrieregrunnlag.");return;
+        }
+        let fresh;try{fresh=buildStrategicSelfReview(readCareerMemory(localStorage,careerId),now);}catch{return;}
+        if(fresh.status!=="self_review"||fresh.cadence.suggestedRounds!==2){refreshCareerMemory();return;}
+        const a=buildAdaptiveCampaignAdvice({snapshot,teamFit:lineupContext.teamFit,evaluate:lineupContext.evaluate,
+          rotationContext:lineupContext.rotationContext,developmentContext:lineupContext.developmentContext,horizon:2});
+        if(a.status!=="adaptive"){careerAdd(result,"p",a.reason??"Kampplanen kunne ikke beregnes.");return;}
+        careerAdd(result,"p",a.revised.completedRounds+"/2 gjennomførbare runder · "+a.revised.plannedMinutes+" planlagte minutter.");
+        for(const w of a.revised.weeks)careerAdd(result,"p","Runde "+w.round+" · lagfit "+w.selection.teamScore+" · belastning "+w.selection.meanPostMatchLoad);
+        if(a.revised.completedRounds===2)attachCareerCheckpoint(result,a);
+      });
+    }else careerAdd(panel,"p",audit.cadence.reason==="insufficient_current_periods"?"For lite aktivt grunnlag til å anbefale kortere kontrollperiode.":"Behold ordinært kontrollpunkt etter tre kamper.");
+    careerAdd(panel,"small",audit.limitation);
   }
   refreshCareerMemory();
   details.append(careerPanel,experiencePanel,clubPanel,memoryPanel);
