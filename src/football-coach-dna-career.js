@@ -53,7 +53,7 @@ export function proposeCoachCareerStep(career,c,kind,inputs){
       teamScore:p.canonicalTeamScore,previousTeamScore:p.previousTeamScore,formEvidence:p.formEvidence,claimIds:p.claimIds};
   }else if(kind==="program"){
     action={programId:p.programId};
-    summary={title:p.programTitle,detail:p.selectionReason,focusId:p.focusId,weeklyLoad:p.weeklyLoad,claimIds:p.claimIds};
+    summary={title:p.programTitle,detail:p.selectionReason,focusId:p.focusId,weeklyLoad:p.weeklyLoad,adaptation:p.adaptation,claimIds:p.claimIds};
   }else if(kind==="focus"){
     action={focusId:p.focusId};
     summary={title:p.focusId,detail:p.programTitle,claimIds:p.claimIds};
