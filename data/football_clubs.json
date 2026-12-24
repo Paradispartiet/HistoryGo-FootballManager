@@ -131,9 +131,9 @@
       "strength": 78,
       "form": 51,
       "homePlaceId": "aker_stadion",
-      "playerPoolSize": 89,
+      "playerPoolSize": 111,
       "playerPoolStatus": "ready",
-      "playablePlayerPoolSize": 89
+      "playablePlayerPoolSize": 111
     },
     {
       "id": "rosenborg",
