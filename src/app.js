@@ -6364,6 +6364,10 @@ function renderOfficeScene(teamFit) {
     const fixtures=getOpponentAnalysisFixtures(),plan=getTactic();
     const briefing = renderManagerEvidenceBrief(managerEvidence,{conversation:managerConversationSession,careerId:getLeagueSaveModel().activeLeagueSaveId,
       lineupContext:{teamFit,evaluate:lineup=>getTeamFit(null,lineup),
+        getCoachBridge:()=>{
+          const context=coachPrepContext();
+          return {career:state.coachAICareer,context,getInputs:kind=>coachPrepInputs(context,kind)};
+        },
         clubContext:{clubName:getSavedClubName()||getLeagueSaveModel().clubName,season:Number(season?.seasonNumber),
           boardExpectation:state.gameStartState?.boardExpectation||season?.boardExpectation||null,
           seasonObjective:state.gameStartState?.seasonObjective||season?.seasonGoal||null,

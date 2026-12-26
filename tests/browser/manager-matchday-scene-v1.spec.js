@@ -58,6 +58,18 @@ async function expectNoHorizontalOverflow(page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+// A period may reach its pause while Playwright is interacting with the live UI.
+ // Never skip a manager decision; only use the skip control when the period is still playing.
+async function reachManagerPause(result) {
+  const choice=result.locator(".matchday-event-card .matchday-decision-button").first();
+  const skip=result.getByRole("button",{name:"Hopp til pausen",exact:true});
+  await expect.poll(async()=>await choice.isEnabled()||await skip.isVisible()).toBe(true);
+  if(!(await choice.isEnabled())){
+    try{await skip.click({timeout:4000});}
+    catch(error){if(!(await choice.isEnabled()))throw error;}
+  }
+  await expect(choice).toBeEnabled();
+}
 async function prepareAndOpenPreMatch(page) {
   await openMatchday(page);
   const play = page.locator("#playMatchdayButton");
@@ -209,9 +221,13 @@ test("kampforberedelsen går videre til eksisterende avspark", async ({ page }) 
 });
 
 test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareAndOpenPreMatch(page);
+  // Freeze playback before kick-off so focus/viewport checks cannot race the timer.
+  const now=Date.now();
+  await page.clock.install({time:new Date(now-10000)});
+  await page.clock.pauseAt(new Date(now));
   await page.locator("#matchdayCommand .matchday-scene-action").click();
   const result = page.locator("#matchdayResult");
   await result.getByRole("button", { name: "Pause", exact: true }).click();
@@ -222,15 +238,16 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await expect(latest).toHaveCount(0);
   await expect(primary).toHaveText("Gå til kampbildet");
   await expect(result.locator(".matchday-event-card .matchday-decision-button").first()).toBeDisabled();
-  await result.getByRole("button", { name: "Hopp til pausen" }).click();
+  await reachManagerPause(result);
   const choice = result.locator(".matchday-event-card .matchday-decision-button").first();
   await expect(primary).toHaveText("Velg managergrep");
   await primary.click();
+  await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
   await expect(choice).toBeFocused();
   await expect(choice).toBeInViewport();
   const chosenLabel = await choice.textContent();
   await choice.click();
-  await result.getByRole("button", { name: "Hopp til pausen" }).click();
+  await reachManagerPause(result);
   await expect(history.locator(":scope > summary")).toHaveText("Se tidligere managergrep (1)");
   const saved = await page.evaluate(() => localStorage.getItem("hgfm.matchday.v1"));
   const recorded = JSON.parse(saved).session.decisions.at(-1);
@@ -251,6 +268,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
     expect(bounds.summaryHeight).toBeGreaterThanOrEqual(44);
     await expect(latest).toBeVisible();
     await primary.click();
+    await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
     await expect(choice).toBeFocused();
     await expect(choice).toBeInViewport();
     await history.locator(":scope > summary").focus();
@@ -266,6 +284,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await openMatchday(page);
   await expect(primary).toHaveText("Velg managergrep");
   await primary.click();
+  await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
   await expect(choice).toBeFocused();
   await expect(latest.locator(".matchday-decision-feedback")).toHaveText(recorded.feedback);
   await choice.click();
@@ -278,11 +297,19 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await expect(history.locator(".matchday-decision-entry")).toHaveCount(2);
 
   // Finish the actual third decision rather than injecting a completed report.
-  await result.getByRole("button", { name: "Hopp til pausen" }).click();
+  await reachManagerPause(result);
   await primary.click();
+  await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
   await choice.click();
+  // The current default clock can require explicit 70–90 minute playback.
+  const finalSkip=result.getByRole("button",{name:"Hopp til full tid",exact:true});
+  const openReport=result.getByRole("button",{name:"Åpne kamprapport",exact:true});
   const scene = page.locator("#matchdayCommand .matchday-scene");
+  await expect.poll(async()=>await scene.getAttribute("data-phase")==="report"||await finalSkip.isVisible()||await openReport.isVisible()).toBe(true);
+  if(await finalSkip.isVisible())await finalSkip.click();
+  if(await openReport.isVisible())await openReport.click();
   await expect(scene).toHaveAttribute("data-phase", "report");
+  await page.clock.runFor(32);
   const reportHeading = scene.locator("#postMatchAnalysisTitle");
   await expect(reportHeading).toBeFocused();
   await expect(reportHeading).toBeInViewport();
@@ -1064,9 +1091,8 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
 
   const notice = page.getByRole("complementary", { name: "Automatisk kampplanbytte" });
   const result = page.locator("#matchdayResult");
-  const next = result.getByRole("button", { name: "Hopp til pausen" });
   for (let period = 0; period < 2; period++) {
-    await next.click();
+    await reachManagerPause(result);
     await expect(notice).toHaveCount(0);
     await result.locator(".matchday-event-card .matchday-decision-button").first().click();
   }
@@ -1103,8 +1129,8 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
   await expectNoHorizontalOverflow(page);
 
   // A real decision pause can rebuild the whole card; reading must stay open.
-  await next.click();
-  await expect(next).toHaveCount(0);
+  await reachManagerPause(result);
+  await expect(result.getByRole("button",{name:"Hopp til pausen",exact:true})).toHaveCount(0);
   await expect(reading.locator("p")).toBeVisible();
 
   await page.setViewportSize({ width: 1180, height: 820 });
@@ -1673,8 +1699,24 @@ test("bredt kampsenter samler kampbildet og managergrep uten dupliserte kontroll
 });
 
 
-test("Coach AI: eksplisitt trener, synlig pause, godkjent grep og lagring", {tag:"@fine-clock-pilot"}, async ({page})=>{
-  test.setTimeout(120000);
+// Only the injury draw at a revealed pause is controlled by this fixture.
+// The real match engine still generates each preceding block and validates the save.
+async function revealCoachPause(page,result,draw) {
+  await page.evaluate(value=>{
+    window.__coachPauseRandom=Math.random;
+    Math.random=()=>value;
+  },draw);
+  try {
+    await result.getByRole("button",{name:"Hopp til pausen",exact:true}).click();
+  } finally {
+    await page.evaluate(()=>{
+      Math.random=window.__coachPauseRandom;
+      delete window.__coachPauseRandom;
+    });
+  }
+}
+
+async function prepareHealthyCoachMatch(page) {
   await page.clock.install();
   await prepareAndOpenPreMatch(page);
   const result=page.locator("#matchdayResult");
@@ -1696,14 +1738,21 @@ test("Coach AI: eksplisitt trener, synlig pause, godkjent grep og lagring", {tag
   await page.reload();
   await openMatchday(page);
   await expect(select).toHaveValue("knutsen-glimt");
+  return {result,select,read};
+}
+
+test("Coach AI: eksplisitt trener, synlig pause, godkjent grep og lagring", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  test.setTimeout(120000);
+  const {result,select,read}=await prepareHealthyCoachMatch(page);
   await result.locator(".matchday-kickoff-button").click();
   await expect(result.locator("[data-coach-ai-action]")).toHaveCount(0);
-  await result.getByRole("button",{name:"Hopp til pausen"}).click();
+  await revealCoachPause(page,result,0.99);
   const before=(await read()).session;
   expect(before.liveMinute).toBe(20);
   expect(before.decisions).toHaveLength(0);
+  expect(before.pendingMatchInjury).toBeFalsy();
   const action=result.locator("[data-coach-ai-action]");
-  await expect(action).toBeVisible();
+  await expect(action, await result.locator("[data-coach-ai-panel=live]").innerText()).toBeVisible();
   const kind=await action.getAttribute("data-coach-ai-action");
   await action.click();
   const after=(await read()).session;
@@ -1713,7 +1762,7 @@ test("Coach AI: eksplisitt trener, synlig pause, godkjent grep og lagring", {tag
   if(kind==="event"){
     expect(after.decisions).toHaveLength(1);
     expect(after.decisions[0].coachAIProfile).toBe("knutsen-glimt");
-    await result.getByRole("button",{name:"Hopp til pausen"}).click();
+    await revealCoachPause(page,result,0.99);
   }
   await select.selectOption("manual");
   await expect(action).toHaveCount(0);
@@ -1724,7 +1773,7 @@ test("Coach AI: eksplisitt trener, synlig pause, godkjent grep og lagring", {tag
   // Finish via ordinary, manual manager controls; the AI report survives.
   for(let i=(await read()).session.decisions.length;i<3;i++){
     const choice=result.locator(".matchday-event-card .matchday-decision-button").first();
-    if(!(await choice.isEnabled()))await result.getByRole("button",{name:"Hopp til pausen"}).click();
+    if(!(await choice.isEnabled()))await revealCoachPause(page,result,0.99);
     await choice.click();
   }
   await result.getByRole("button",{name:"Hopp til full tid"}).click();
@@ -1734,6 +1783,21 @@ test("Coach AI: eksplisitt trener, synlig pause, godkjent grep og lagring", {tag
   expect(done.lastMatch.coachAIHistory).toEqual(after.coachAIHistory);
   expect(done.lastMatch.timeline).toHaveLength(18);
   await expectNoHorizontalOverflow(page);
+});
+
+test("Coach AI: skade ved første managerpause blokkerer grepet", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  test.setTimeout(120000);
+  const {result,select,read}=await prepareHealthyCoachMatch(page);
+  await result.locator(".matchday-kickoff-button").click();
+  // Force the canonical medical engine to produce its pending injury.
+  await revealCoachPause(page,result,0);
+  const session=(await read()).session;
+  expect(session.liveMinute).toBe(20);
+  expect(session.pendingMatchInjury).toMatchObject({minute:20});
+  expect(session.decisions).toHaveLength(0);
+  expect(session.coachAIHistory??[]).toHaveLength(0);
+  await expect(result.locator("[data-coach-ai-action]")).toHaveCount(0);
+  await expect(select).toBeDisabled();
 });
 
 test("Coach AI klubbuke: karrierevalg gjenopprettes og følger kampøkten", {tag:"@fine-clock-pilot"}, async ({page})=>{
