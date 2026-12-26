@@ -167,7 +167,7 @@ export function buildCoupledCampaignAdvice(args={}){
       let roundIntensity=matchIntensity,planPick=null;
       if(revise&&opponentCatalogue&&choice){
         const fixture=rows(rc.fixtures).find(f=>f.fixtureId===match.fixtureId);
-        planPick=chooseOpponentPlan({catalogue:opponentCatalogue,fixture,choice,conditions,roleFamiliarity:store,matchIntensity});
+        planPick=chooseOpponentPlan({catalogue:opponentCatalogue,fixture,choice,conditions,roleFamiliarity:store,matchIntensity,coachPreference:weeks.length===0?args.coachPlanPreference:null});
         if(planPick){
           const initialChoice=choice;
           choice={...planPick.choice,eligibleCandidates:initialChoice.eligibleCandidates,evaluatedCandidates:initialChoice.evaluatedCandidates,
