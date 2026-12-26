@@ -20,7 +20,23 @@ export function rankOpponentPlanAlternatives(current,alternatives,bestBalance){
     Number.isFinite(a.choice?.balanceValue)&&a.choice.balanceValue>=bestBalance-1)
     .sort((a,b)=>b.assessment.edge-a.assessment.edge||b.choice.balanceValue-a.choice.balanceValue||stable(a.plan.id,b.plan.id))[0]??current;
 }
-export function chooseOpponentPlan({catalogue,fixture,choice,conditions,roleFamiliarity,matchIntensity}={}){
+// A phase-valid coach proposal is eligible only on precisely the XI it evaluated.
+export function resolveCoachPlanPreference({preference,fixture,usage,current,alternatives,bestBalance}={}){
+  if(!preference)return {status:"none",selected:null};
+  const rejected=reason=>({status:"rejected",selected:null,reason,profileId:preference.profileId,planId:preference.planId});
+  if(fixture?.isCurrent!==true||fixture.fixtureId!==preference.fixtureId)return rejected("fixture_mismatch");
+  if(!Array.isArray(usage)||usage.length!==11||Object.keys(preference.lineup??{}).length!==11||
+    !usage.every(p=>preference.lineup[p.slotId]?.playerId===p.playerId&&preference.lineup[p.slotId]?.roleId===p.roleId))
+    return rejected("lineup_mismatch");
+  const selected=[current,...alternatives].find(a=>a?.plan?.id===preference.planId);
+  if(!selected)return rejected("plan_not_eligible");
+  if(!Number.isFinite(current?.assessment?.edge)||!Number.isFinite(selected.assessment?.edge)||selected.assessment.edge<current.assessment.edge)
+    return rejected("opponent_evidence_or_edge");
+  if(!Number.isFinite(bestBalance)||!Number.isFinite(selected.choice?.balanceValue)||selected.choice.balanceValue<bestBalance-1)
+    return rejected("balance_window");
+  return {status:"accepted",selected,profileId:preference.profileId,planId:preference.planId};
+}
+export function chooseOpponentPlan({catalogue,fixture,choice,conditions,roleFamiliarity,matchIntensity,coachPreference=null}={}){
   if(!catalogue||!choice?.candidate||!Array.isArray(choice.candidate.usage))return null;
   const {currentPlan,plans,evaluateForPlan,intensityForPlan}=catalogue;
   const assess=(plan,fit)=>{try{return prepareOpponentAdvice({fixture,plan,allowFuture:fixture?.isCurrent===false})?.assess(fit)??null;}catch{return null;}};
@@ -49,13 +65,16 @@ export function chooseOpponentPlan({catalogue,fixture,choice,conditions,roleFami
       }catch{/* Failed candidates are excluded. */}
     }
   }
-  const selected=rankOpponentPlanAlternatives(current,alternatives,choice.bestBalanceValue),assessment=selected.assessment;
+  const ordinary=rankOpponentPlanAlternatives(current,alternatives,choice.bestBalanceValue);
+  const coach=resolveCoachPlanPreference({preference:coachPreference,fixture,usage:choice.candidate.usage,current,alternatives,bestBalance:choice.bestBalanceValue});
+  const selected=coach.selected??ordinary,assessment=selected.assessment;
   return {choice:selected.choice,intensity:selected.intensity,assessment,report:{
     planId:selected.plan.id,planName:selected.plan.name,currentPlanId:currentPlan.id,currentPlanName:currentPlan.name,
     changed:selected!==current,baselineEdge:baselineAssessment?.edge??null,edge:assessment?.edge??null,
     verdict:assessment?.verdict??null,notes:assessment?.notes??[],opportunities:assessment?.opportunities??[],
     attempted,assessed:alternatives.length,eligible:alternatives.filter(a=>a.choice.balanceValue>=choice.bestBalanceValue-1).length,
     baselineFit:choice.teamScore,baselineLoad:choice.meanPostMatchLoad,baselineBalance:choice.balanceValue,
-    reason:!baselineAssessment?"missing_opponent_evidence":selected===current?"no_verified_improvement":"verified_improvement",
+    reason:coach.status==="accepted"?"coach_preference":!baselineAssessment?"missing_opponent_evidence":selected===current?"no_verified_improvement":"verified_improvement",
+    ...(coachPreference?{coachPreference:{status:coach.status,profileId:coach.profileId,planId:coach.planId,reason:coach.reason??null,ordinaryPlanId:ordinary.plan.id}}:{}),
     styleBasis:baselineAssessment?"authored_game_style_not_observed_lineup":null}};
 }

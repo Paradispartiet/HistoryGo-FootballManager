@@ -10,7 +10,7 @@ import {validCoachCareerContext,coachCareerSteps,proposeCoachCareerStep,coachCar
 const fail=reason=>({status:"unavailable",reason,execution:false});
 const sameDate=(a,b)=>a&&b&&a.season===b.season&&a.week===b.week&&a.day===b.day;
 const phaseDay={analysis:1,inbox:2,training:3,match_prep:5,matchday:6};
-function readCoach(bridge,context,fixture,week){
+function readCoach(bridge,context,fixture){
   const career=bridge?.career,c=bridge?.context;
   const profileId=career?.saveId===context.careerId?coachProfile(career.profileId):null;
   if(!profileId)return {status:"manual",profileId:null,proposals:[],history:[],conflicts:[]};
@@ -18,15 +18,23 @@ function readCoach(bridge,context,fixture,week){
   if(!validCoachCareerContext(c)||c.saveId!==context.careerId||c.fixtureId!==fixture.fixtureId||
     c.season!==context.asOf.season||c.week!==context.asOf.week||phaseDay[c.phase]!==context.asOf.day||
     typeof bridge.getInputs!=="function")return {...header,status:"unavailable",reason:"Trenerprofilen er valgt, men aktiv forberedelsesfase kan ikke bekreftes."};
-  const steps=coachCareerSteps(c,career),proposals=[];
+  const steps=coachCareerSteps(c,career),proposals=[];let strategyPreference=null;
   for(const kind of steps){
     try{
-      const p=proposeCoachCareerStep(career,c,kind,bridge.getInputs(kind));
+      const inputs=bridge.getInputs(kind);
+      const p=proposeCoachCareerStep(career,c,kind,inputs);
       if(p)proposals.push(p);
+      if(kind==="strategy"&&p?.status==="proposal"&&inputs?.strategy?.lineup){
+        strategyPreference={profileId,fixtureId:fixture.fixtureId,planId:p.action.planId,
+          lineup:Object.fromEntries(Object.entries(inputs.strategy.lineup).map(([slot,x])=>[slot,{playerId:x.playerId,roleId:x.roleId}]))};
+      }
     }catch{proposals.push({kind,status:"manual-review",reason:"Trenerforslaget kunne ikke beregnes."});}
   }
+  return {...header,status:"ready",proposals,history:coachCareerHistory(career,c),strategyPreference};
+}
+function coachConflicts(coach,week){
   const conflicts=[];
-  for(const p of proposals.filter(p=>p.status==="proposal")){
+  for(const p of coach.proposals.filter(p=>p.status==="proposal")){
     if(p.kind==="strategy"){
       const expected=week.selection.opponentPlan?.planId;
       if(expected&&p.action.planId!==expected)conflicts.push({kind:"strategy",coach:p.action.planId,scenario:expected});
@@ -38,7 +46,7 @@ function readCoach(bridge,context,fixture,week){
       if(different.length)conflicts.push({kind:"individual",playerIds:different.map(x=>x.playerId)});
     }
   }
-  return {...header,status:"ready",proposals,history:coachCareerHistory(career,c),conflicts};
+  return conflicts;
 }
 export function buildUnifiedManagerAdvice({context,memories=[],experiences=[],coachBridge=null,clubContext,priority=null,...args}={}){
   if(!context||!sameDate(context.asOf,args.snapshot?.asOf)||clubContext?.season!==context.asOf.season)return fail("Oppdatert klubb- og karrieregrunnlag kreves.");
@@ -55,10 +63,12 @@ export function buildUnifiedManagerAdvice({context,memories=[],experiences=[],co
   if(!args.opponentPlanContext)return fail("Kampplankatalogen mangler.");
   const strategic=buildStrategicManagerAdvice({...args,horizon:3});
   if(strategic.status!=="strategic")return fail(strategic.reason??"Samordnet fysisk og taktisk grunnlag mangler.");
-  const scenario=buildSeasonPlanningAdvice({...args,horizon,clubPriority:selected,experiencePriorityIds:experience.priorityPlayerIds});
+  const coach=readCoach(coachBridge,context,fixtures[0]);
+  const scenario=buildSeasonPlanningAdvice({...args,horizon,clubPriority:selected,experiencePriorityIds:experience.priorityPlayerIds,coachPlanPreference:coach.strategyPreference??null});
   if(scenario.status!=="season"||!scenario.revised.weeks.length)return fail(scenario.reason??"Ingen gjennomførbar strategisk kampplan.");
   const first=scenario.revised.weeks[0];
-  const coach=readCoach(coachBridge,context,fixtures[0],first);
+  coach.conflicts=coachConflicts(coach,first);
+  coach.simulationPreference=first.selection.opponentPlan?.coachPreference??null;
   const checkpointRounds=Math.min(audit.cadence.suggestedRounds,scenario.revised.completedRounds);
   const checkpointAdvice=checkpointRounds>=2?{status:"season",execution:false,revised:{weeks:scenario.revised.weeks.slice(0,checkpointRounds)}}:null;
   const warnings=[...strategic.warnings];
@@ -69,5 +79,5 @@ export function buildUnifiedManagerAdvice({context,memories=[],experiences=[],co
     scenario,coach,coverage:strategic.coverage,playerReview:strategic.players.filter(p=>p.reviewReasons.length),
     experience:{used:experience.usedExperiences,signals:experience.signals},memory:{visible:history.visibleCount,suggestedPriority:history.suggestedPriority},
     cadence:audit.cadence,checkpointRounds,checkpointAdvice,warnings,
-    limitation:"Én samordnet sesongsimulering bruker eksisterende klubbprioritet, ferske kampbrukssignaler, motstanderplaner, fysisk tilstand og individuell trening. Coach DNA viser fasegyldige forslag fra den valgte trenerprofilen separat og markerer avvik; forslagene erstatter ikke automatisk lag, kampplan eller trening i scenarioet. Psykologi og løfter er dokumenterte oppfølgingsbehov, ikke prognoser. Gjennomføring skjer fortsatt gjennom eksisterende Coach DNA- og managerkontroller. Ingen nye modellvekter, databaseendringer eller automatiske handlinger."};
+    limitation:"Én samordnet sesongsimulering bruker eksisterende klubbprioritet, ferske kampbrukssignaler, motstanderplaner, fysisk tilstand og individuell trening. Et fasegyldig Coach DNA-kampplanforslag kan inngå i første simulerte kamp ved identisk XI, verifisert fysisk adgang, minst samme motstanderfordel som opprinnelig plan og innenfor eksisterende balansevindu. Senere kamper bruker ordinær motstanderstrategi. Andre trenerforslag vises separat og markerer avvik; de erstatter ikke lag eller trening i scenarioet. Psykologi og løfter er dokumenterte oppfølgingsbehov, ikke prognoser. Gjennomføring skjer fortsatt gjennom eksisterende Coach DNA- og managerkontroller. Ingen nye modellvekter, databaseendringer eller automatiske handlinger."};
 }

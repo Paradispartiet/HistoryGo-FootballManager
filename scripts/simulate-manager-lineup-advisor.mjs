@@ -1,7 +1,7 @@
 import {buildUnifiedManagerAdvice} from "../src/football-manager-unified-advisor.js";
 import {buildStrategicSelfReview} from "../src/football-manager-strategic-self-review.js";
 import {archiveCareerExperience,rememberClubPreference,readCareerMemory,removeCareerMemory,summarizeCareerMemory,careerMemoryStorageKey,CAREER_MEMORY_LIMIT} from "../src/football-manager-career-memory.js";
-import {prepareSeasonPlanCatalogue,rankOpponentPlanAlternatives} from "../src/football-manager-opponent-plan-selection.js";
+import {prepareSeasonPlanCatalogue,rankOpponentPlanAlternatives,resolveCoachPlanPreference} from "../src/football-manager-opponent-plan-selection.js";
 import {buildOpponentSeasonAdvice} from "../src/football-manager-opponent-season.js";
 import {buildClubStrategyAdvice} from "../src/football-manager-club-strategy.js";
 import {createCareerExperience,readCareerExperiences,saveCareerExperience,removeCareerExperience,buildExperiencePriorities,buildExperienceCampaignAdvice,experienceStorageKey} from "../src/football-manager-experience-advisor.js";
@@ -475,3 +475,24 @@ check("unified no remembered choice uses balanced policy",()=>{const r=unified({
 check("unified explicit choice overrides remembered preference",()=>{const p={version:"fm-ai-career-memory.v1",kind:"preference",careerId:reviewContext.careerId,seasonKey:"historic",key:"1",asOf:{season:1,week:1,day:1},matchIds:[],priority:"sports",horizon:4,comparableRounds:4,fixtureId:"historic-fixture",round:1};const entries=[{...p,seasonKey:reviewContext.seasonKey,fixtureId:reviewContext.fixtures[0].fixtureId},{...p,seasonKey:reviewContext.seasonKey,key:"2",asOf:{...p.asOf,week:2},fixtureId:reviewContext.fixtures[0].fixtureId}];assert.equal(unified({memories:entries,priority:null}).priority,"sports");assert.equal(unified({memories:entries,priority:"development"}).priority,"development");});
 check("unified deterministic read-only simulation",()=>{const before=JSON.stringify(unifiedArgs);assert.deepEqual(unified({}),whole);assert.equal(JSON.stringify(unifiedArgs),before);assert.equal(JSON.stringify({snapshot,fit,lineup,players,conditions}),baseline);});
 console.log("FM AI 10.5–12.0 advisor checks: "+checks+"/"+checks);
+
+const coachXI=Object.fromEntries(selectorUsage.map(p=>[p.slotId,{playerId:p.playerId,roleId:p.roleId}]));
+const coachFixture={fixtureId:"coach-fixture",isCurrent:true};
+const coachPref={profileId:"knutsen-glimt",fixtureId:coachFixture.fixtureId,planId:"coach",lineup:coachXI};
+const coachAlt=candidatePlan("coach",2,79);
+const coachGate=over=>resolveCoachPlanPreference({preference:coachPref,fixture:coachFixture,usage:selectorUsage,current:basePlanChoice,alternatives:[coachAlt],bestBalance:80,...over});
+check("coach tactical bridge accepts equally supported coach style",()=>{const r=coachGate({});assert.equal(r.status,"accepted");assert.equal(r.selected,coachAlt);});
+check("coach tactical bridge rejects changed XI or roles",()=>{assert.equal(coachGate({usage:selectorB.usage}).reason,"lineup_mismatch");assert.equal(coachGate({usage:selectorUsage.map((p,i)=>i===0?{...p,roleId:"other"}:p)}).reason,"lineup_mismatch");});
+check("coach tactical bridge never reuses proposal for future match",()=>assert.equal(coachGate({fixture:{...coachFixture,isCurrent:false}}).reason,"fixture_mismatch"));
+check("coach tactical bridge cannot bypass physical candidate filter",()=>assert.equal(coachGate({alternatives:[]}).reason,"plan_not_eligible"));
+check("coach tactical bridge retains nondecreasing opponent edge",()=>assert.equal(coachGate({alternatives:[candidatePlan("coach",1,80)]}).reason,"opponent_evidence_or_edge"));
+check("coach tactical bridge retains balance window",()=>assert.equal(coachGate({alternatives:[candidatePlan("coach",9,78.9)]}).reason,"balance_window"));
+check("coach tactical bridge requires current opponent evidence",()=>assert.equal(coachGate({current:{...basePlanChoice,assessment:null}}).reason,"opponent_evidence_or_edge"));
+check("coach tactical bridge can keep existing plan",()=>assert.equal(coachGate({preference:{...coachPref,planId:"base"}}).selected,basePlanChoice));
+check("coach tactical bridge ordinary season unchanged without proposal",()=>assert.deepEqual(unified({}).scenario,whole.scenario));
+const firstCoachWeek=whole.scenario.revised.weeks[0];
+const actualCoachXI=Object.fromEntries(firstCoachWeek.selection.lineup.map(p=>[p.slotId,{playerId:p.playerId,roleId:p.roleId}]));
+const firstCoachPlan=firstCoachWeek.selection.opponentPlan.planId;
+const replayCoach=buildSeasonPlanningAdvice({...opArgs,clubPriority:"development",experiencePriorityIds:[],coachPlanPreference:{profileId:"knutsen-glimt",fixtureId:firstCoachWeek.fixtureId,planId:firstCoachPlan,lineup:actualCoachXI}});
+check("coach tactical bridge feeds accepted first plan into same season replay",()=>{assert.equal(replayCoach.status,"season");assert.equal(replayCoach.revised.weeks[0].selection.opponentPlan.coachPreference.status,"accepted");assert.equal(replayCoach.revised.weeks[0].selection.matchIntensity,firstCoachWeek.selection.matchIntensity);assert.ok(replayCoach.revised.weeks.slice(1).every(w=>!w.selection.opponentPlan.coachPreference));});
+console.log("FM AI 10.5–12.2 advisor checks: "+checks+"/"+checks);

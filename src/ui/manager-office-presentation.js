@@ -1085,6 +1085,11 @@ export function renderManagerEvidenceBrief(snapshot, {conversation=null,careerId
     }
     careerAdd(unifiedResult,"h4","Coach DNA");
     careerAdd(unifiedResult,"p",r.coach.name||"Manuell manager · ingen aktiv trenerprofil.");
+    if(r.coach.simulationPreference){
+      const p=r.coach.simulationPreference;
+      const reasons={fixture_mismatch:"Kampen samsvarer ikke",lineup_mismatch:"Startelleveren avviker fra trenerens grunnlag",plan_not_eligible:"Kampplanen er ikke fysisk eller taktisk godkjent",opponent_evidence_or_edge:"Motstandergrunnlaget eller fordelen er utilstrekkelig",balance_window:"Utenfor eksisterende balansevindu"};
+      careerAdd(unifiedResult,"p",p.status==="accepted"?"Trenerens kampplan er brukt i første simulerte kamp. Ordinær plan: "+p.ordinaryPlanId+" · trenerens plan: "+p.planId:"Trenerens kampplan er ikke brukt: "+(reasons[p.reason]??"Mangler verifisert grunnlag")+".");
+    }
     if(r.coach.reason)careerAdd(unifiedResult,"p",r.coach.reason);
     for(const p of r.coach.proposals)careerAdd(unifiedResult,"p",p.kind+" · "+(p.summary?.title||p.reason||"Manuell vurdering"));
     for(const p of r.coach.conflicts)careerAdd(unifiedResult,"p","Ulik anbefaling: "+p.kind+" · avklar i trenerens eksisterende kontrollpanel.");
