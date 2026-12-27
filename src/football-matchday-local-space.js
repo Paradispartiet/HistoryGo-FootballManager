@@ -248,7 +248,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
 // Limit this pilot to passes where offside can be excluded from the local
 // geometry alone (own half or not beyond the ball at release). No claim
 // about the unseen second-last opponent in incomplete local snapshots.
-export function chooseReactivePassWindow(space,config,xi,state,end,quick=false,ballOrigin=null,allowFullShape=false){
+export function chooseReactivePassWindow(space,config,xi,state,end,quick=false,ballOrigin=null,allowFullShape=false,returnTo=null){
   const at=state.seconds,decision=at+(quick?.05:.25),release=at+(quick?.10:.5);
   if(release>=end)return null;
   const foot=space.pos(state.playerId,release),carrier=ballOrigin??foot;
@@ -278,6 +278,11 @@ export function chooseReactivePassWindow(space,config,xi,state,end,quick=false,b
     if(observed!=="open")continue;
     candidates.push({receiverId:p.id,target,releaseSeconds:release,flightSeconds:flight,
       offside:"clear",...(onsideWitness?{onsideWitness}:{}),defenderContact:"unknown",progress:direction*(target.y-carrier.y),dist:distance(carrier,target)});
+  }
+  // Prefer a third player only among already observed, legal windows.
+  if(returnTo && candidates.some(p=>p.receiverId!==returnTo)){
+    const index=candidates.findIndex(p=>p.receiverId===returnTo);
+    if(index>=0)candidates.splice(index,1);
   }
   const forward=candidates.filter(p=>p.progress>1).sort((a,b)=>quick?a.dist-b.dist||a.receiverId.localeCompare(b.receiverId):b.progress-a.progress||a.dist-b.dist||a.receiverId.localeCompare(b.receiverId))[0];
   const support=candidates.filter(p=>p.receiverId!==forward?.receiverId&&p.progress<=1)
@@ -468,14 +473,21 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const receipt=config.fullMatchPolicy==="audited_half_prefix_v1"?
       witnessedPressureReceipt(latest,state,adaptation,config):null;
     const receiptOrigin=receipt&&origin&&finite(receipt.x)&&finite(receipt.y)&&distance(origin,receipt)<=config.receiveRadius+1e-8?receipt:null;
+    // Twelve round trips leave short tactical exchanges untouched.
+    const returnTo=config.passWindowPolicy==="bounded_replan_outlet_v1" &&
+      reciprocalPressureCue(actions,state) && actions.length>=24 &&
+      actions.slice(-24).every((p,i)=>p.kind==="pass"&&p.result==="received"&&
+        p.before.playerId===(i%2?latest.before.playerId:state.playerId)&&
+        p.after.playerId===(i%2?state.playerId:latest.before.playerId))
+      ?latest.before.playerId:null;
     const firstTouchWindow=receiptOrigin&&quickRelease<end&&
       !space.traceBall(state.control,receiptOrigin,receiptOrigin,state.seconds,quickRelease,[],config.model.tackleRadius)?
-      chooseReactivePassWindow(space,config,xi,state,end,true,receiptOrigin):null;
-    const quickWindow=firstTouchWindow??(adaptation&&origin?chooseReactivePassWindow(space,config,xi,state,end,true):null);
+      chooseReactivePassWindow(space,config,xi,state,end,true,receiptOrigin,false,returnTo):null;
+    const quickWindow=firstTouchWindow??(adaptation&&origin?chooseReactivePassWindow(space,config,xi,state,end,true,null,false,returnTo):null);
     const teammateReceipt=firstTouchWindow?witnessedTeammateRecovery(latest,state,config):null;
     const quickOrigin=firstTouchWindow?receiptOrigin:origin;
     const quick=!!(quickWindow&&quickRelease<end&&!space.traceBall(state.control,quickOrigin,quickOrigin,state.seconds,quickRelease,[],config.model.tackleRadius));
-    let a=quick?quickWindow:chooseReactivePassWindow(space,config,xi,state,end),openedWindow=null;
+    let a=quick?quickWindow:chooseReactivePassWindow(space,config,xi,state,end,false,null,false,returnTo),openedWindow=null;
     const keeperOutlet=config.keeperOutletPolicy==="bounded_keeper_ground_outlet_v1"&&
       config.players.some(p=>p.id===state.playerId&&p.isKeeper)&&(!a||!!reciprocalPressureCue(actions,state));
     // A keeper can advance with the ball at the feet, just like an
