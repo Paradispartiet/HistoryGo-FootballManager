@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {calculateTeamFit} from "../src/football-team-fit-engine.js";
 import {buildManagerEvidence} from "../src/football-manager-evidence.js";
-import {createCondition,applyMatchForm,applyMatchLoad,applyWeeklyRecovery} from "../src/football-player-condition.js";
+import {createCondition,applyMatchForm,applyMatchLoad,applyWeeklyRecovery,applyMatchToConditions,applyIndividualTrainingEffects,returnToPlayAdvice} from "../src/football-player-condition.js";
+import {planCoachTraining} from "../src/football-coach-dna-training-prototype.js";
+import {normalizeIndividualTrainingCatalogue,resolveIndividualTrainingWeek} from "../src/football-individual-training.js";
+import {getTrainingProgramCompositionIds} from "../src/football-training-program-compositions.js";
+import {TRAINING_FOCUSES} from "../src/football-training-week.js";
 import {createLeagueSeason,completeLeagueRound,getNextLeagueOpponent,createLeagueTable} from "../src/football-league-season.js";
 import {coachCareerSelection,proposeCoachCareerStep,validateCoachCareerStep,recordCoachCareerStep} from "../src/football-coach-dna-career.js";
 import {createManagerConsultation} from "../src/football-manager-consultation.js";
@@ -189,3 +193,80 @@ for(const profile of [K,E]){
   console.log("Coach adaptive form season",JSON.stringify({profile,rounds:seen.size,changes,formEffects,minutes:cs.reduce((sum,c)=>sum+c.minutesPlayed,0)}));
 }
 console.log("Coach AI 30-round form feedback: "+(n-seasonStart)+"/"+(n-seasonStart));
+
+// 3.5b: scripted contact injury events, actual condition/rehab/lineup engines.
+// Full-dose XI policy rests returning players until eligible for 90 minutes.
+// Partial-dose bench use is covered by the separate 3.5a live regression.
+const medicalStart=n;
+const medicalCatalogue=normalizeIndividualTrainingCatalogue(read("data/football_individual_training.json"));
+for(const profile of [K,E]){
+  const saveId="medical-season-"+profile;
+  let league=createLeagueSeason({managerClub:clubs[0],opponents:clubs.slice(1),tier:seasonTier,seed:profile,seasonNumber:1});
+  let cs=seasonRoster.map(p=>({...createCondition(p.id,p.name),load:10}));
+  let xi=structuredClone(lineup),injuries=0,rehabSessions=0,medicalRotations=0,returnStages=0;
+  const seen=new Set(),minutes=new Map(seasonRoster.map(p=>[p.id,0]));
+  for(let round=1;round<=30;round++){
+    const opponent=getNextLeagueOpponent(league),fixtureId=opponent.matchId;
+    const date={season:1,week:round,day:5},currentFit=evaluate(xi);
+    const snapshot=buildManagerEvidence({players:seasonRoster.map(p=>({playerId:p.id,name:p.name})),conditions:cs,asOf:date,matchInput:{teamFit:currentFit,formation}});
+    const proposal=planCoachLineup(profile,{...base,saveId,fixtureId,revision:round,asOf:date,snapshot,teamFit:currentFit,allowedPlayerIdsBySlot:seasonAllowed});
+    const oldIds=Object.values(xi).map(x=>x.playerId);
+    check(profile+" medical round "+round+" legal XI excludes injured and restricted return",()=>{
+      assert.equal(proposal.status,"proposal");assert.equal(proposal.execution,false);
+      const ids=Object.values(proposal.proposal.lineup).map(x=>x.playerId);
+      assert.equal(new Set(ids).size,11);
+      for(const id of ids){const p=createManagerConsultation(snapshot,id,90).physical;assert.equal(p.injured,false);assert.equal(p.recommendedMinutes,90);assert.ok(p.alternative.projectedLoad<=95);}
+    });
+    xi=proposal.proposal.lineup;
+    const selected=Object.values(xi).map(x=>x.playerId);
+    if(cs.some(c=>oldIds.includes(c.playerId)&&returnToPlayAdvice(c).recommendedMinutes<90&&!selected.includes(c.playerId)))medicalRotations++;
+    const restricted=cs.filter(c=>c.returnWeeks>0);
+    returnStages+=restricted.length;
+    check(profile+" medical round "+round+" return guidance preserved",()=>{
+      for(const row of restricted){assert.ok([30,60].includes(returnToPlayAdvice(row).stageLimit));assert.ok(!selected.includes(row.playerId));}
+    });
+    const training=planCoachTraining(profile,{saveId,week:round,revision:round,players:seasonRoster,conditions:cs,
+      context:{teamFit:currentFit,wearRisk:0.1,injuryRisk:0.1},allowedProgramIds:getTrainingProgramCompositionIds(),
+      allowedFocusIds:TRAINING_FOCUSES.map(f=>f.id),individualCatalogue:medicalCatalogue,staffCategories:[],
+      existingAssignments:[],lockedPlayerIds:[],allowedIndividualTrackIds:["rehab"]});
+    const injuredBefore=cs.filter(c=>c.injury);
+    check(profile+" medical round "+round+" rehab assigned only to injured players",()=>{
+      assert.equal(training.status,"proposal");assert.equal(training.proposal.individual.status,"proposal");
+      const assignments=training.proposal.individual.proposals;
+      assert.equal(assignments.length,Math.min(1,injuredBefore.length));
+      assert.ok(assignments.every(x=>x.trackId==="rehab"&&injuredBefore.some(c=>c.playerId===x.playerId)));
+    });
+    const played=selected.map(playerId=>({playerId,minutes:90}));
+    for(const id of selected)minutes.set(id,minutes.get(id)+90);
+    const contact=[4,14,24].includes(round)?[{playerId:xi.lcm.playerId,injury:{weeksOut:3,kind:"contact",reason:"Controlled test injury"}}]:[];
+    const afterMatch=applyMatchToConditions(cs,{played,goals:[],outcome:"draw",intensity:1,rng:()=>1,postMatchContactInjuries:contact,activePlayerIds:selected});
+    check(profile+" medical round "+round+" canonical contact injury recorded once",()=>{
+      assert.equal(afterMatch.reduce((s,c)=>s+c.injuryCount,0),injuries+contact.length);
+      for(const event of contact){const row=afterMatch.find(c=>c.playerId===event.playerId);assert.equal(row.injury.weeksOut,3);assert.equal(row.injuryHistory.at(-1).source,"post-match-contact");}
+    });
+    injuries+=contact.length;
+    // Deliberately generous fixed team recovery isolates medical progression.
+    const recovered=applyWeeklyRecovery(afterMatch,{trainingIntensity:0.5});
+    const effects=resolveIndividualTrainingWeek({catalogue:medicalCatalogue,assignments:training.proposal.individual.proposals,
+      playersById:Object.fromEntries(seasonRoster.map(p=>[p.id,p])),
+      conditionsById:Object.fromEntries(recovered.map(c=>[c.playerId,c]))});
+    const next=applyIndividualTrainingEffects(recovered,effects);
+    rehabSessions+=effects.reports.filter(x=>x.applied&&x.trackId==="rehab").length;
+    check(profile+" medical round "+round+" rehab effects and minutes persist",()=>{
+      for(const row of next){assert.equal(row.minutesPlayed,minutes.get(row.playerId));assert.ok(row.load>=0&&row.load<=100);assert.ok(row.form>=-3&&row.form<=3);}
+      for(const id of Object.keys(effects.rehabWeeks)){const row=next.find(c=>c.playerId===id);assert.equal(row.injury,null);assert.equal(row.returnWeeks,2);}
+    });
+    cs=next;
+    const report={score:{for:0,against:0},leagueContext:{fixtureId,round}};
+    const nextLeague=completeLeagueRound(league,report);
+    check(profile+" medical round "+round+" one canonical league result",()=>{
+      assert.ok(!seen.has(fixtureId));assert.notEqual(nextLeague,league);assert.equal(completeLeagueRound(nextLeague,report),nextLeague);
+      assert.equal(createLeagueTable(nextLeague).find(x=>x.isManager).played,round);
+    });
+    league=nextLeague;seen.add(fixtureId);
+  }
+  check(profile+" medical season has three injury and rehabilitation cycles",()=>{assert.equal(injuries,3);assert.equal(rehabSessions,3);assert.equal(returnStages,6);assert.ok(medicalRotations>=3);});
+  check(profile+" medical season completes all rounds and minutes",()=>{assert.equal(league.status,"completed");assert.equal(seen.size,30);assert.equal(cs.reduce((s,c)=>s+c.minutesPlayed,0),29700);assert.ok(cs.every(c=>!c.injury&&!c.returnWeeks));});
+  console.log("Coach medical season",JSON.stringify({profile,rounds:seen.size,injuries,rehabSessions,medicalRotations,returnStages,minutes:cs.reduce((s,c)=>s+c.minutesPlayed,0)}));
+}
+console.log("Coach AI 30-round medical feedback: "+(n-medicalStart)+"/"+(n-medicalStart));
