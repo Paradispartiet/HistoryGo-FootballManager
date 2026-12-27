@@ -3,14 +3,14 @@ import {pairedEvidenceSummary,publishPairedEvidence} from "./matchday-paired-evi
 import {readFileSync,mkdtempSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-const rows=[82,83,84,85].flatMap(version=>["main","v69-variation-a","v69-variation-b"].map((name,i)=>({version,name,report:{quality:{coveredSeconds:i===0?5400:i===1?3000:0,actions:1,shots:0,longestReciprocalRun:{durationSeconds:4}},complete:i===0,blocker:i===0?null:"contested_recovery",terminal:{seconds:i===0?5400:i===1?3000:0},positions:[{id:"p",x:2,y:3}],tail:[],touchlineContinuations:0}})));
+const rows=[82,83,84,85,87,88].flatMap(version=>["main","v69-variation-a","v69-variation-b"].map((name,i)=>({version,name,report:{quality:{coveredSeconds:i===0?5400:i===1?3000:0,actions:1,shots:0,longestReciprocalRun:{durationSeconds:4}},complete:i===0,blocker:i===0?null:"contested_recovery",terminal:{seconds:i===0?5400:i===1?3000:0},positions:[{id:"p",x:2,y:3}],tail:[],touchlineContinuations:0}})));
 const md=pairedEvidenceSummary(rows);
 assert.ok(md.includes("140:00 / 270:00"));
-assert.equal(md.split("\n").filter(l=>/^\| V\d+ /.test(l)).length,12);
+assert.equal(md.split("\n").filter(l=>/^\| V\d+ /.test(l)).length,18);
 assert.ok(md.includes("contested_recovery"));
 assert.ok(md.includes('"positions":[{"id":"p","x":2,"y":3}]'));
 assert.throws(()=>pairedEvidenceSummary(rows.slice(1)));
-assert.throws(()=>pairedEvidenceSummary([...rows.slice(0,11),rows[0]]));
+assert.throws(()=>pairedEvidenceSummary([...rows.slice(0,17),rows[0]]));
 assert.throws(()=>pairedEvidenceSummary(rows.map((r,i)=>i===0?{...r,report:{...r.report,complete:false}}:r)));
 assert.throws(()=>pairedEvidenceSummary(rows.map((r,i)=>i===0?{...r,report:{...r.report,quality:{...r.report.quality,coveredSeconds:5401}}}:r)));
 const path=join(mkdtempSync(join(tmpdir(),"match-evidence-")),"summary");
