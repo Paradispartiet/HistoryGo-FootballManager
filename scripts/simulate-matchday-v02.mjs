@@ -3098,6 +3098,10 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.ok(Math.abs(r.moved-Math.hypot(r.actualPoint.x-r.from.x,r.actualPoint.y-r.from.y))<1e-8);
         }
         const result={...report71(first,second),fullShapeWindows:windows.length,supportReplans:replans.length};
+        if(name==="v69-variation-b"){
+          assert.ok((result.quality.longestReciprocalRun?.durationSeconds??0)<40,"Avoid prolonged two-player loops");
+          assert.ok(result.quality.reciprocalSeconds<320,"Avoid splitting a loop into many shorter runs");
+        }
         const baseline=evidence86.find(r=>r.version===87&&r.name===name).report;
         assert.ok(result.quality.coveredSeconds>=baseline.quality.coveredSeconds-1e-8,"V88 must preserve V87 coverage");
         if(name==="main"){assert.ok(result.quality.coveredSeconds>4900);assert.ok(replans.length>0);}
