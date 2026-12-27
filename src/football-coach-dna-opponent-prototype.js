@@ -26,6 +26,21 @@ const int = (x,min,max) => Number.isSafeInteger(x)&&x>=min&&x<=max;
 const stable = (a,b) => a<b?-1:a>b?1:0;
 const metricKeys = ["balanceScore","widthScore","depthScore","buildUpScore","pressScore","restDefenseScore"];
 const positions = new Set(["perfekt","god","brukbar"]);
+// Scope the observed report to the previous completed fixture in this career.
+// Missing/legacy reports are deliberately ignored rather than inferred.
+export function previousCoachTacticalFeedback({report,league,saveId,season,week,fixtureId}={}){
+  const ctx=report?.leagueContext;
+  const seasonKey=[saveId,league?.managerClubId,league?.tier?.id||league?.competition?.tierId||"league",season].join(":");
+  if(!text(saveId)||!text(fixtureId)||!text(league?.managerClubId)||league?.status!=="active"||
+    league.seasonNumber!==season||!int(week,2,10000)||!int(league.currentRound,2,10000)||
+    !text(report?.id)||report.abandonment||report.status==="abandoned"||report.clubMailSeasonKey!==seasonKey||
+    report.playedInClubWeek!==week-1||ctx?.round!==league.currentRound-1||
+    !text(ctx?.fixtureId)||ctx.fixtureId===fixtureId||!Array.isArray(league.completedMatchIds)||
+    !league.completedMatchIds.includes(ctx.fixtureId)||!metricKeys.includes(report.exposedWeaknessMetric)||
+    !score(report.exposedWeaknessValue))return null;
+  return {reportId:report.id,fixtureId:ctx.fixtureId,round:ctx.round,week:report.playedInClubWeek,
+    season,saveId,metric:report.exposedWeaknessMetric,value:report.exposedWeaknessValue};
+}
 const rowKey = rows => JSON.stringify([...rows].sort((a,b)=>stable(a[0],b[0])));
 
 // The adapter must supply the canonical catalogue, active fixture, fresh
@@ -104,9 +119,23 @@ export function planCoachOpponent(profileId,input={}) {
   // philosophy breaks ties after transition exposure; no altered engine effects.
   const o=fixture.opponent, t=o.styleTraits;
   const exposedLine=c=>t.transitionThreat>=65&&["medium_high","high"].includes(c.tactic.defensiveLine);
-  shortlist.sort((a,b)=>b.assessment.edge-a.assessment.edge||
+  const feedback=input.previousMatch;
+  const validFeedback=feedback?.saveId===saveId&&feedback.season===asOf.season&&feedback.week===asOf.week-1&&
+    int(fixture.round,2,10000)&&feedback.round===fixture.round-1&&text(feedback.reportId)&&text(feedback.fixtureId)&&
+    feedback.fixtureId!==fixtureId&&metricKeys.includes(feedback.metric)&&score(feedback.value);
+  // Previous match weakness is only a tie-break after opponent edge and
+  // transition safety. No guessed improvement or alteration of engine scores.
+  const ordered=rows=>[...rows].sort((a,b)=>b.assessment.edge-a.assessment.edge||
     Number(exposedLine(a))-Number(exposedLine(b))||
     preference(a.tactic.id)-preference(b.tactic.id)||b.fit.teamScore-a.fit.teamScore||stable(a.tactic.id,b.tactic.id));
+  const baseline=ordered(shortlist)[0];
+  const equivalent=shortlist.filter(c=>c.assessment.edge===baseline.assessment.edge&&exposedLine(c)===exposedLine(baseline));
+  const bestMetric=validFeedback?Math.max(...equivalent.map(c=>c.fit.metrics[feedback.metric])):null;
+  const narrowed=validFeedback&&lock===null?equivalent.filter(c=>c.fit.metrics[feedback.metric]===bestMetric):equivalent;
+  shortlist.splice(0,shortlist.length,...ordered(narrowed));
+  const tacticalFeedback=validFeedback?{...feedback,baselinePlanId:baseline.tactic.id,
+    baselineMetric:baseline.fit.metrics[feedback.metric],selectedMetric:shortlist[0].fit.metrics[feedback.metric],
+    changed:baseline.tactic.id!==shortlist[0].tactic.id,comparablePlans:equivalent.length}:null;
   const chosen=shortlist[0];
   const signal={build_up:t.shortBuildUp>=60,press:t.pressIntensity>=70,
     spaces:t.highLine>=65||t.defensiveCompactness>=65,transition:t.transitionThreat>=65};
@@ -125,7 +154,7 @@ export function planCoachOpponent(profileId,input={}) {
     opponent:chosen.context,profileSignals:Object.fromEntries(["highLine","shortBuildUp","defensiveCompactness","pressIntensity","transitionThreat"].map(k=>[k,t[k]])),
     plan:describe(chosen),previousPlanId:currentPlanId,
     changed:chosen.tactic.id!==currentPlanId,formationId:formation.id,claimIds:[...policy.claims],
-    analysisPlan,signalPresent:signal[focusId],transitionWarning:exposed,
+    analysisPlan,signalPresent:signal[focusId],transitionWarning:exposed,tacticalFeedback,
     alternatives:candidates.map(describe),rejected,bestTeamScore:bestFit,fitWindow:FIT_WINDOW,maxIntensity,
     limitations:"Manuelt definert trenerinspirert prioritering; klubbprofilen er modellert tradisjon, ikke observert lagoppstilling. Kun før kamp, samme ellever/formasjon. Ingen handling utført."
   }};
