@@ -473,10 +473,10 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const receipt=config.fullMatchPolicy==="audited_half_prefix_v1"?
       witnessedPressureReceipt(latest,state,adaptation,config):null;
     const receiptOrigin=receipt&&origin&&finite(receipt.x)&&finite(receipt.y)&&distance(origin,receipt)<=config.receiveRadius+1e-8?receipt:null;
-    // Twelve round trips leave short tactical exchanges untouched.
+    // Ten round trips leave short tactical exchanges untouched.
     const returnTo=config.passWindowPolicy==="bounded_replan_outlet_v1" &&
-      reciprocalPressureCue(actions,state) && actions.length>=24 &&
-      actions.slice(-24).every((p,i)=>p.kind==="pass"&&p.result==="received"&&
+      reciprocalPressureCue(actions,state) && actions.length>=20 &&
+      actions.slice(-20).every((p,i)=>p.kind==="pass"&&p.result==="received"&&
         p.before.playerId===(i%2?latest.before.playerId:state.playerId)&&
         p.after.playerId===(i%2?state.playerId:latest.before.playerId))
       ?latest.before.playerId:null;
@@ -582,6 +582,32 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         openedWindow={basis:"nominal_delayed_scan_after_support_motion",startSeconds:start,scanSeconds:scan,
           delaySeconds:delay,runner:candidate.supportRun??null,initiallyClosed:true,carrierId:state.playerId};
         break;
+      }
+      // V90: a failed half-second scan after a retained carry may leave
+      // a verified closing window. Audit both intervals on the same paths.
+      if(!a&&config.passWindowPolicy==="bounded_replan_outlet_v1"&&
+        latest?.kind==="carry"&&latest.result==="carry_retained"&&
+        latest.after.playerId===state.playerId&&latest.after.seconds===start&&
+        lastSafeScan===start+.5&&alternate?.supportRun&&end-start>1&&end-start<=1.5){
+        const runner=alternate.supportRun,at=candidate.pos(runner.id,end);
+        const moved=at&&distance(runner.from,at);
+        const closing=chooseClosingProtection(candidate,config,xi,{...state,seconds:lastSafeScan},end);
+        const finalPoint=candidate.pos(state.playerId,end);
+        if(closing&&origin&&finalPoint&&moved>0&&moved<=runner.d+1e-8&&
+          distance(origin,closing.origin)<=1e-8&&distance(origin,finalPoint)<=1e-8&&
+          candidate.pressure(state.playerId,start,end)===null&&
+          candidate.traceBall(state.control,origin,origin,start,end)===null){
+          const protection={...closing,startSeconds:start,origin,
+            basis:"simulated_verified_scan_and_protection"};
+          const move=executeLocalCarry(candidate,config,protection);
+          if(move&&move.contact===null&&move.terminal.seconds===end&&move.terminal.playerId===state.playerId){
+            const before={...state};
+            state=move.terminal;space=move.space;
+            pushAction({kind:"carry",before,after:{...state},result:"carry_retained",
+              geometry:{...protection,actualPoint:move.point,firstContact:move.contact,scanSeconds:lastSafeScan,runner:{...runner,actualPoint:at,moved}}},space);
+            stop="episode_end";break;
+          }
+        }
       }
       // V88: commit the physically observed support run before a single
       // rescan. Never rewind to the original snapshot or fill time with
