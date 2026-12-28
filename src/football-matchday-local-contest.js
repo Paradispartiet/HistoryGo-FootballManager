@@ -531,6 +531,17 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
       }
     }
  }
+ // V91: a short straight touch may stop astride the goal line.
+ // Only extend along the same ray, with a fresh swept clearance test.
+ const lineDistance=away.y>0?c.length-ball.y:ball.y;
+ if(!direct&&!blockedDirect&&c.passWindowPolicy==="bounded_replan_outlet_v1"&&
+   Math.abs(lineDistance-speed*.25*Math.abs(away.y))<=.11){
+   const extended=attempt(0,.35);
+   if(extended?.boundary?.basis==="whole_ball_goal_line_clear_poke"){
+     return {...extended,evidence:{...extended.evidence,goalLineRelease:{
+       basis:"verified_straight_goal_line_extension",lineDistance,initialDuration:.25,maxDuration:.35}}};
+   }
+ }
  if(direct||!blockedDirect)return direct;
  // Only a blocked direct ray triggers alternatives. Both rays move
  // away from the tackler; compare clear routes by progress, clearance,

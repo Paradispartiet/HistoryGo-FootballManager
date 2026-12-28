@@ -3119,7 +3119,22 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         }
         const baseline=evidence86.find(r=>r.version===87&&r.name===name).report;
         assert.ok(result.quality.coveredSeconds>=baseline.quality.coveredSeconds-1e-8,"V88 must preserve V87 coverage");
-        if(name==="main"){assert.ok(result.quality.coveredSeconds>4900);assert.ok(replans.length>0);}
+        console.log("Replan shots by half",name,first.result.shots.length,second?.second?.result.shots.length);
+        if(name==="main"){
+          assert.equal(result.complete,true);
+          assert.equal(result.quality.coveredSeconds,5400);
+          assert.ok(replans.length>0);
+          const index=actions.findIndex(a=>a.contestPoke?.goalLineRelease);
+          assert.ok(index>=0);
+          const poke=actions[index].contestPoke,b=poke.boundary;
+          assert.equal(b.basis,"whole_ball_goal_line_clear_poke");
+          assert.ok(poke.endSeconds-poke.startSeconds>.25&&poke.endSeconds-poke.startSeconds<=.35);
+          assert.ok(poke.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          assert.ok(Math.abs(b.outside.y-b.crossing.y)>b.ballRadius);
+          assert.ok(Math.abs(b.crossing.x-experiment88.width/2)>3.9);
+          assert.notEqual(b.lastTouch.side,b.defendingSide);
+          assert.equal(actions[index+1].kind,"goal_kick");
+        }
         else {assert.equal(result.complete,true);assert.equal(result.quality.coveredSeconds,5400);}
         return result;
       }
