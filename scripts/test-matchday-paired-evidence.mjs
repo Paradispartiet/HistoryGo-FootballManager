@@ -3,7 +3,7 @@ import {pairedEvidenceSummary,publishPairedEvidence} from "./matchday-paired-evi
 import {readFileSync,mkdtempSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-const rows=[82,83,84,85,87,88].flatMap(version=>["main","v69-variation-a","v69-variation-b"].map((name,i)=>({version,name,report:{quality:{coveredSeconds:i===0?5400:i===1?3000:0,actions:1,shots:0,longestReciprocalRun:{durationSeconds:4}},complete:i===0,blocker:i===0?null:"contested_recovery",terminal:{seconds:i===0?5400:i===1?3000:0},positions:[{id:"p",x:2,y:3}],tail:[],touchlineContinuations:0}})));
+const rows=[82,83,84,85,87,88].flatMap(version=>["main","v69-variation-a","v69-variation-b"].map((name,i)=>({version,name,report:{quality:{coveredSeconds:i===0?5400:i===1?3000:0,actions:1,shots:0,reciprocalSeconds:i===2?0:8,longestReciprocalRun:i===2?null:{durationSeconds:4}},complete:i===0,blocker:i===0?null:"contested_recovery",terminal:{seconds:i===0?5400:i===1?3000:0},positions:[{id:"p",x:2,y:3}],tail:[],touchlineContinuations:0}})));
 const md=pairedEvidenceSummary(rows);
 assert.ok(md.includes("140:00 / 270:00"));
 assert.equal(md.split("\n").filter(l=>/^\| V\d+ /.test(l)).length,18);
@@ -16,4 +16,16 @@ assert.throws(()=>pairedEvidenceSummary(rows.map((r,i)=>i===0?{...r,report:{...r
 const path=join(mkdtempSync(join(tmpdir(),"match-evidence-")),"summary");
 assert.equal(publishPairedEvidence(rows,path),md);
 assert.equal(readFileSync(path,"utf8"),md);
-console.log("10 evidence assertions passed");
+const nearEnd=structuredClone(rows);
+const report=nearEnd.at(-1).report;
+report.terminal.seconds=report.quality.coveredSeconds=5398.935948724508;
+report.blocker="no_known_pass_window";
+report.quality.longestReciprocalRun={durationSeconds:23.858373422};
+report.quality.reciprocalSeconds=141.932814162;
+assert.ok(pairedEvidenceSummary(nearEnd).includes("| no | no_known_pass_window | 23.858373 | 141.932814 | 1.064051 |"));
+assert.ok(md.includes("| 0.000000 | 0.000000 | 5400.000000 |"));
+for(const invalid of [NaN,20,5400]){
+  report.quality.reciprocalSeconds=invalid;
+  assert.throws(()=>pairedEvidenceSummary(nearEnd));
+}
+console.log("15 evidence assertions passed");
