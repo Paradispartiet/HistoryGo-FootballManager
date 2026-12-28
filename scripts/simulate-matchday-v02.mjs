@@ -3102,6 +3102,21 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.ok((result.quality.longestReciprocalRun?.durationSeconds??0)<40,"Avoid prolonged two-player loops");
           assert.ok(result.quality.reciprocalSeconds<320,"Avoid splitting a loop into many shorter runs");
         }
+        if(name==="v69-variation-b"){
+          assert.ok(result.quality.longestReciprocalRun.durationSeconds<25);
+          assert.ok(result.quality.reciprocalSeconds<150);
+          const last=actions.at(-1),g=last.geometry;
+          assert.equal(g.basis,"simulated_verified_scan_and_protection");
+          assert.equal(last.after.seconds,5400);
+          assert.equal(last.before.playerId,last.after.playerId);
+          assert.equal(last.before.control,last.after.control);
+          assert.equal(g.firstContact,null);
+          assert.deepEqual(g.origin,g.actualPoint);
+          assert.equal(g.scanSeconds,last.before.seconds+.5);
+          assert.ok(last.after.seconds-g.scanSeconds>0&&last.after.seconds-g.scanSeconds<=1);
+          assert.ok(g.runner.moved>0&&g.runner.moved<=g.runner.d+1e-8);
+          assert.ok(Math.abs(g.runner.moved-Math.hypot(g.runner.actualPoint.x-g.runner.from.x,g.runner.actualPoint.y-g.runner.from.y))<1e-8);
+        }
         const baseline=evidence86.find(r=>r.version===87&&r.name===name).report;
         assert.ok(result.quality.coveredSeconds>=baseline.quality.coveredSeconds-1e-8,"V88 must preserve V87 coverage");
         if(name==="main"){assert.ok(result.quality.coveredSeconds>4900);assert.ok(replans.length>0);}
