@@ -3273,6 +3273,40 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       }
       publishPairedEvidence(evidence86);
 
+      // V93: additional fixed contexts, including incomplete prefixes.
+      // Coverage floors protect observed play without claiming completion.
+      const floors93=[3814.283642,4074.520154,2699.684878,4249.058878,5400,5174.592526];
+      const rows93=floors93.map((floor,i)=>{
+        const name="v93-paired-"+(i+1);
+        const ctx={...direct37,eventId:name,continuitySeed:name,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment92,fullXi36,fullInit36,ctx);
+        const second=first.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,first.result,ctx):null;
+        const audit=second??first,quality=dynamics69(audit);
+        assert.ok(quality.coveredSeconds>=floor&&quality.coveredSeconds<=5400,name);
+        assert.equal(quality.shots,audit.shotCount);
+        assert.equal(audit.fullMatchComplete,quality.coveredSeconds===5400);
+        if(!audit.fullMatchComplete)assert.ok(audit.blocker);
+        if(i===0){
+          const receipt=first.result.actions.at(-2),hold=first.result.actions.at(-1);
+          assert.equal(receipt.kind,"pass");
+          assert.equal(receipt.result,"received");
+          assert.equal(hold.geometry.basis,"simulated_verified_scan_and_protection");
+          assert.equal(receipt.after.playerId,hold.after.playerId);
+          assert.deepEqual(receipt.ballPosition,hold.geometry.origin);
+          assert.deepEqual(hold.geometry.actualPoint,hold.geometry.origin);
+          assert.equal(hold.geometry.firstContact,null);
+          assert.ok(hold.geometry.runner.moved>0);
+          assert.equal(hold.after.seconds,2700);
+        }
+        return [name,quality.coveredSeconds.toFixed(6),quality.shots,audit.blocker??"complete"].join(" | ");
+      });
+      console.log("V93 additional contexts",rows93);
+      if(process.env.GITHUB_STEP_SUMMARY){
+        const {appendFileSync}=await import("node:fs");
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+          "\n### V93 additional contexts\n\nMatch | Played (s) | Shots in played interval | Stop\n---|---:|---:|---\n"+rows93.join("\n")+"\n");
+      }
+
 
 
 

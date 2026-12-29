@@ -590,10 +590,15 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
           delaySeconds:delay,runner:candidate.supportRun??null,initiallyClosed:true,carrierId:state.playerId};
         break;
       }
-      // V90: a failed half-second scan after a retained carry may leave
+      // V93: a completed pass also establishes stationary control only
+      // when its witnessed endpoint coincides with the current carrier.
+      const exactReceipt=config.shotSelectionPolicy==="prefer_clear_advance_v1"&&
+        latest?.kind==="pass"&&latest.result==="received"&&latest.after.control===state.control&&
+        latest.ballPosition&&origin&&distance(latest.ballPosition,origin)<=1e-8;
+      // A failed half-second scan after established control may leave
       // a verified closing window. Audit both intervals on the same paths.
       if(!a&&config.passWindowPolicy==="bounded_replan_outlet_v1"&&
-        latest?.kind==="carry"&&latest.result==="carry_retained"&&
+        ((latest?.kind==="carry"&&latest.result==="carry_retained")||exactReceipt)&&
         latest.after.playerId===state.playerId&&latest.after.seconds===start&&
         lastSafeScan===start+.5&&alternate?.supportRun&&end-start>1&&end-start<=1.5){
         const runner=alternate.supportRun,at=candidate.pos(runner.id,end);
