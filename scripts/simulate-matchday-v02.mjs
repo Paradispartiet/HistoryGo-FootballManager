@@ -3275,7 +3275,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
 
       // V93: additional fixed contexts, including incomplete prefixes.
       // Coverage floors protect observed play without claiming completion.
-      const floors93=[4624.973012,5400,5400,4249.058878,5400,5174.592526];
+      const floors93=[5400,5400,5400,4249.058878,5400,5400];
       const rows93=floors93.map((floor,i)=>{
         const name="v93-paired-"+(i+1);
         const ctx={...direct37,eventId:name,continuitySeed:name,pairedRecyclePressureRolls:true};
@@ -3286,6 +3286,27 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(quality.shots,audit.shotCount);
         assert.equal(audit.fullMatchComplete,quality.coveredSeconds===5400);
         if(!audit.fullMatchComplete)assert.ok(audit.blocker);
+        if(i===0||i===5){
+          const poke=second.second.result.actions.find(a=>a.contestPoke?.contestApproach?.brakingRivalId)?.contestPoke;
+          assert.ok(poke);
+          const approach=poke.contestApproach,[actor,rival]=approach.arrivals;
+          assert.equal(actor.id,poke.actorId);
+          assert.equal(rival.id,approach.brakingRivalId);
+          assert.equal(rival.id,poke.rivalId);
+          assert.notEqual(actor.side,rival.side);
+          assert.ok(rival.time-actor.time>1e-8);
+          assert.equal(approach.standOff,experiment92.model.tackleRadius);
+          const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+          assert.ok(distance(rival.from,approach.ball)-rival.travelBudget<=.05);
+          for(const q of approach.arrivals){
+            const at=approach.positions.find(p=>p.id===q.id);
+            assert.ok(distance(q.from,at)<=q.travelBudget+1e-8);
+            if(q===actor)assert.ok(distance(at,approach.ball)<1e-8);
+            if(q===rival)assert.ok(Math.abs(distance(at,approach.ball)-approach.standOff)<1e-8);
+          }
+          assert.equal(approach.randomDraws,0);
+          assert.ok(poke.clearance.length===20&&poke.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        }
         if(i===2){
           const shield=first.result.actions.at(-1);
           assert.equal(shield.kind,"defensive_duel");
