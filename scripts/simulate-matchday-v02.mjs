@@ -3275,7 +3275,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
 
       // V93: additional fixed contexts, including incomplete prefixes.
       // Coverage floors protect observed play without claiming completion.
-      const floors93=[3814.283642,4074.520154,2699.684878,4249.058878,5400,5174.592526];
+      const floors93=[3814.283642,5400,2699.684878,4249.058878,5400,5174.592526];
       const rows93=floors93.map((floor,i)=>{
         const name="v93-paired-"+(i+1);
         const ctx={...direct37,eventId:name,continuitySeed:name,pairedRecyclePressureRolls:true};
@@ -3286,6 +3286,25 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(quality.shots,audit.shotCount);
         assert.equal(audit.fullMatchComplete,quality.coveredSeconds===5400);
         if(!audit.fullMatchComplete)assert.ok(audit.blocker);
+        if(i===1){
+          const actions=[...first.result.actions,...second.second.result.actions];
+          const chain=actions.find(a=>a.contestPoke?.contestChain?.contacts.some(q=>q.poke.repeatedContestPush))
+            ?.contestPoke.contestChain;
+          assert.ok(chain&&chain.contacts.length<=4);
+          const steps=chain.contacts,k=steps.findIndex(q=>q.poke.repeatedContestPush);
+          assert.ok(k>=2);
+          const p=steps[k].poke;
+          for(const q of steps.slice(0,k)){
+            assert.equal(q.poke.actorId,p.actorId);
+            assert.equal(q.poke.rivalId,p.rivalId);
+            assert.equal(q.terminal.control,"loose");
+          }
+          assert.ok(p.clearance.length===20&&p.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          assert.ok(Math.abs(Math.hypot(p.target.x-p.origin.x,p.target.y-p.origin.y)-6)<1e-8);
+          assert.equal(p.endSeconds-p.startSeconds,1);
+          assert.ok(steps.at(-1).terminal.seconds-steps[0].prior.seconds<=8);
+          assert.equal(steps[k].terminal.control,"against");
+        }
         if(i===0){
           const receipt=first.result.actions.at(-2),hold=first.result.actions.at(-1);
           assert.equal(receipt.kind,"pass");

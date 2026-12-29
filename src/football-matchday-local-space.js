@@ -830,7 +830,10 @@ export function resolveLooseBallRace(config,xi,previous,initial,point,velocity,e
     ballPosition:attained.ballPosition,contestId:attained.contestId,candidates:attained.candidates}];
   for(let i=1;i<4&&attained.result==="contested_recovery"&&attained.terminal.control==="loose"&&attained.space;i++){
     const prior={seconds:attained.terminal.seconds,ballPosition:attained.ballPosition,contestId:attained.contestId};
-    const touch=resolveContestPoke(config,xi,attained,deadline,false,null,true);
+    const previous=journal.at(-1).poke;
+    const repeated=config.shotSelectionPolicy==="prefer_clear_advance_v1"&&journal.length>=2&&
+      journal.every(q=>q.poke.actorId===previous.actorId&&q.poke.rivalId===previous.rivalId);
+    const touch=resolveContestPoke(config,xi,attained,deadline,false,null,true,repeated?previous:null);
     if(!touch||touch.terminal.seconds<=prior.seconds||touch.terminal.seconds>=deadline||
       !touch.evidence.clearance.every(q=>finite(q.margin)&&q.margin>0))break;
     // Reject a return to any earlier stationary point within this chain.

@@ -282,7 +282,7 @@ function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end){
    repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
      ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}}};
 }
-export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null,stationary=false){
+export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null,stationary=false,previous=null){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
  const ball=race.ballPosition,start=race.terminal.seconds,speed=6;
@@ -309,7 +309,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
    // An earlier center arrival is not exclusive access. Keep the loose
    // state and require the existing swept clearance and independent race.
    const advanced={...race,terminal:{control:"loose",playerId:null,seconds:start+first.time},space:{pos:at}};
-   const poke=resolveContestPoke(c,xi,advanced,end,false,null,false);
+   const poke=resolveContestPoke(c,xi,advanced,end,false,null,false,previous);
    if(!poke)return null;
    return {...poke,evidence:{...poke.evidence,contestApproach:{
      basis:"nominal_stationary_contest_center_approach",startSeconds:start,endSeconds:advanced.terminal.seconds,
@@ -541,6 +541,15 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
      return {...extended,evidence:{...extended.evidence,goalLineRelease:{
        basis:"verified_straight_goal_line_extension",lineDistance,initialDuration:.25,maxDuration:.35}}};
    }
+ }
+ // V94: after two successive touches against the same rival, try
+ // pushing the ball ahead for a footrace. Keep the full swept check
+ // and the original chain deadline. The next race decides possession.
+ if(c.shotSelectionPolicy==="prefer_clear_advance_v1"&&stationary===false&&
+   previous?.actorId===actor.id&&previous.rivalId===rival.id&&direct&&!direct.boundary){
+   const push=attempt(0,1);
+   if(push&&!push.boundary)return {...push,evidence:{...push.evidence,
+     repeatedContestPush:{priorEndSeconds:previous.endSeconds,distance:speed}}};
  }
  if(direct||!blockedDirect)return direct;
  // Only a blocked direct ray triggers alternatives. Both rays move
