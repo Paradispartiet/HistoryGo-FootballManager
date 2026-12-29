@@ -300,8 +300,12 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
    if(!first||!second||!finite(first.time)||first.time<=0||first.time>1||
      second.time-first.time<=1e-8||first.d>c.receiveRadius+1e-8||
      start+first.time>=end||!rows.some(q=>q.side!==first.side&&q.d<=c.receiveRadius+capacityDistance(q.cap,first.time)))return null;
+   // A late challenger can brake at tackling distance instead of running
+   // through the first player's feet. Never break an equal arrival.
+   const brake=c.shotSelectionPolicy==="prefer_clear_advance_v1"&&second.side!==first.side&&
+     second.d>c.model.tackleRadius&&second.d-capacityDistance(second.cap,first.time)<=.05;
    const positions=rows.map(q=>{
-     const travel=capacityDistance(q.cap,first.time),f=q.d===0?0:Math.min(1,travel/q.d);
+     const travel=brake&&q.id===second.id?q.d-c.model.tackleRadius:capacityDistance(q.cap,first.time),f=q.d===0?0:Math.min(1,travel/q.d);
      return {id:q.id,x:q.from.x+(ball.x-q.from.x)*f,y:q.from.y+(ball.y-q.from.y)*f};
    });
    const at=id=>positions.find(q=>q.id===id)??null;
@@ -313,7 +317,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
    if(!poke)return null;
    return {...poke,evidence:{...poke.evidence,contestApproach:{
      basis:"nominal_stationary_contest_center_approach",startSeconds:start,endSeconds:advanced.terminal.seconds,
-     actorId:first.id,ball:{...ball},arrivals:arrivals.map(q=>({id:q.id,side:q.side,time:q.time,from:q.from,
+     ...(brake?{brakingRivalId:second.id,standOff:c.model.tackleRadius}:{}),actorId:first.id,ball:{...ball},arrivals:arrivals.map(q=>({id:q.id,side:q.side,time:q.time,from:q.from,
        travelBudget:capacityDistance(q.cap,first.time)})),positions,randomDraws:0}}};
  }
  if(centered.length!==1)return null;
