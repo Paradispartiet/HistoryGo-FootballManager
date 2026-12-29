@@ -35,6 +35,14 @@ function summarizePeriod(config,initial,result,start,end){
  for(const a of result.actions){
   if(a.before?.seconds!==prior.seconds||a.before?.control!==prior.control||a.before?.playerId!==prior.playerId||
     !finite(a.after?.seconds)||a.after.seconds<prior.seconds||a.after.seconds>end)return null;
+  if(a.kind==="goal_kick_setup"){
+   const f=result.shots[a.sourceShotOrdinal-1],b=f?.evidence?.geometry?.exit;
+   if(f?.status!=="missed"||result.actions[result.actions.indexOf(a)-1]?.localShotOrdinal!==a.sourceShotOrdinal||
+     b?.basis!=="whole_ball_goal_line_clear_shot"||b.seconds!==a.before.seconds||
+     JSON.stringify(a.geometry?.boundary)!==JSON.stringify(b)||a.result!=="period_end"||
+     a.before.control!=="unknown"||a.after.control!=="unknown"||a.after.playerId!==null||
+     a.after.seconds!==end||!(a.geometry.plannedReleaseSeconds>end)||!finite(a.geometry.plannedReleaseSeconds))return null;
+  }
   if(a.kind==="goal_kick"&&a.sourceShotOrdinal!==undefined){
    const f=result.shots[a.sourceShotOrdinal-1],b=f?.evidence?.geometry?.exit;
    if(f?.status!=="missed"||result.actions[result.actions.indexOf(a)-1]?.localShotOrdinal!==a.sourceShotOrdinal||
@@ -167,7 +175,7 @@ export function buildMatchJournal(config,first,second,halftime){
    if(a.sourceShotOrdinal!==undefined){
     const f=shots.find(s=>s.half===half&&s.localShotOrdinal===a.sourceShotOrdinal);
     if(!f||source.actions[j-1]?.localShotOrdinal!==a.sourceShotOrdinal||
-      (a.kind==="restart"?f.outcome!=="goal":a.kind==="goal_kick"?f.outcome!=="missed":true))return null;
+      (a.kind==="restart"?f.outcome!=="goal":["goal_kick","goal_kick_setup"].includes(a.kind)?f.outcome!=="missed":true))return null;
     entry.sourceShotId=f.id;
    }
    events.push(entry);

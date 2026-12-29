@@ -3275,7 +3275,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
 
       // V93: additional fixed contexts, including incomplete prefixes.
       // Coverage floors protect observed play without claiming completion.
-      const floors93=[5400,5400,5400,4249.058878,5400,5400];
+      const floors93=[5400,5400,5400,5400,5400,5400];
       const rows93=floors93.map((floor,i)=>{
         const name="v93-paired-"+(i+1);
         const ctx={...direct37,eventId:name,continuitySeed:name,pairedRecyclePressureRolls:true};
@@ -3286,6 +3286,24 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(quality.shots,audit.shotCount);
         assert.equal(audit.fullMatchComplete,quality.coveredSeconds===5400);
         if(!audit.fullMatchComplete)assert.ok(audit.blocker);
+        if(i===3){
+          const actions=second.second.result.actions;
+          const poke=actions.find(a=>a.contestPoke?.lineClearance)?.contestPoke;
+          assert.ok(poke&&!poke.boundary&&poke.origin.y>experiment92.length-.11);
+          const proof=poke.lineClearance;
+          assert.ok(proof.projection>0&&proof.reaction>0&&proof.reaction<poke.endSeconds-poke.startSeconds);
+          assert.ok(proof.rate>proof.rivalSpeedCap&&proof.rivalDistance>=experiment92.model.tackleRadius-1e-8);
+          assert.ok(poke.target.y<experiment92.length-.11&&poke.target.y>0);
+          assert.ok(poke.clearance.length===20&&poke.clearance.every(q=>q.margin>0&&Number.isFinite(q.margin)));
+          const setup=actions.at(-1);
+          assert.equal(setup.kind,"goal_kick_setup");
+          assert.equal(actions.at(-2).result,"missed");
+          assert.equal(setup.after.seconds,5400);
+          assert.equal(setup.after.control,"unknown");
+          assert.ok(setup.geometry.plannedReleaseSeconds>5400);
+          assert.equal(setup.geometry.positions.length,22);
+          assert.equal(setup.geometry.randomDraws,0);
+        }
         if(i===0||i===5){
           const poke=second.second.result.actions.find(a=>a.contestPoke?.contestApproach?.brakingRivalId)?.contestPoke;
           assert.ok(poke);
@@ -3360,6 +3378,23 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return [name,quality.coveredSeconds.toFixed(6),quality.shots,audit.blocker??"complete"].join(" | ");
       });
       console.log("V93 additional contexts",rows93);
+      // Separate opt-in sample. Never compare a partial count to a full match total.
+      for(const n of [3,5]){
+        const name="v93-paired-"+n;
+        const ctx={...direct37,eventId:name,continuitySeed:name,pairedRecyclePressureRolls:true,mixedShotRolls:true};
+        const args=[experiment92,fullXi36,fullInit36,2700];
+        assert.notEqual(key72(...args,ctx),key72(...args,{...ctx,mixedShotRolls:false}));
+        const key=shotKey72(...args,ctx);
+        const rolls=Array.from({length:128},(_,k)=>roll72(key,k+1,true));
+        assert.ok(rolls.every((r,k)=>r>=0&&r<1&&r===roll72(key,k+1,true)));
+        assert.ok(rolls.filter((r,k)=>k&&Math.abs(r-rolls[k-1])>.1).length>75);
+        const first=auditFirstHalf(experiment92,fullXi36,fullInit36,ctx);
+        assert.ok(first.firstHalfComplete);
+        const audit=audit63(experiment92,fullXi36,fullInit36,first.result,ctx);
+        assert.ok(audit.coveredSeconds>=(n===3?4748:4790));
+        assert.ok(audit.fullMatchComplete||audit.blocker);
+        console.log("V97 mixed shot sample",name,audit.coveredSeconds,audit.shotCount,audit.score,audit.blocker);
+      }
       if(process.env.GITHUB_STEP_SUMMARY){
         const {appendFileSync}=await import("node:fs");
         appendFileSync(process.env.GITHUB_STEP_SUMMARY,

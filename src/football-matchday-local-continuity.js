@@ -20,6 +20,7 @@ export function continuityKey(config,xi,initial,end,context){
    typeof context.continuitySeed!=="string"||!context.continuitySeed||context.continuitySeed.length>256)return null;
  const parts=[config,xi,initial,end,context.continuitySeed,context.planId??null,context.eventId??null,context.period??null];
  if(context.pairedRecyclePressureRolls===true)parts.push("paired_recycle_pressure_rolls_v1");
+ if(context.mixedShotRolls===true)parts.push("mixed_shot_rolls_v1");
  return JSON.stringify(parts);
 }
 // V72: keep the checkpoint bound to the complete policy, while the
@@ -29,7 +30,15 @@ export function continuousShotKey(config,xi,initial,end,context){
  const {recyclePressurePolicy,escapeCarryPolicy,cornerRestartPolicy,contestEscapePolicy,passWindowPolicy,keeperOutletPolicy,keeperRecoveryPolicy,contestSelectionPolicy,touchlineContestPolicy,shotSelectionPolicy,...baseline}=config;
  return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false});
 }
-export function continuousShotRoll(key,ordinal){return hash(key+":shot:"+ordinal)/4294967296;}
+export function continuousShotRoll(key,ordinal,mixed=false){
+ if(!mixed)return hash(key+":shot:"+ordinal)/4294967296;
+ // Counter-based Mulberry32. Adjacent decimal suffixes in the legacy
+ // hash produce clustered rolls. No mutable RNG state across pauses.
+ let t=(hash(key+":shot")+Math.imul(ordinal,0x6D2B79F5))|0;
+ t=Math.imul(t^(t>>>15),t|1);
+ t^=t+Math.imul(t^(t>>>7),t|61);
+ return ((t^(t>>>14))>>>0)/4294967296;
+}
 export function sealCheckpoint(key,data){
  const payload=clone(data);return {version:1,key,checksum:hash(JSON.stringify(payload)),...payload};
 }
