@@ -3275,7 +3275,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
 
       // V93: additional fixed contexts, including incomplete prefixes.
       // Coverage floors protect observed play without claiming completion.
-      const floors93=[3814.283642,5400,2699.684878,4249.058878,5400,5174.592526];
+      const floors93=[4624.973012,5400,5400,4249.058878,5400,5174.592526];
       const rows93=floors93.map((floor,i)=>{
         const name="v93-paired-"+(i+1);
         const ctx={...direct37,eventId:name,continuitySeed:name,pairedRecyclePressureRolls:true};
@@ -3286,6 +3286,25 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(quality.shots,audit.shotCount);
         assert.equal(audit.fullMatchComplete,quality.coveredSeconds===5400);
         if(!audit.fullMatchComplete)assert.ok(audit.blocker);
+        if(i===2){
+          const shield=first.result.actions.at(-1);
+          assert.equal(shield.kind,"defensive_duel");
+          assert.equal(shield.result,"shielded_retained");
+          assert.equal(shield.geometry.ballContact,null);
+          assert.equal(shield.after.seconds,2700);
+          assert.ok(shield.before.seconds>2699.5);
+          const actions=second.second.result.actions;
+          const k=actions.findIndex(a=>a.contestPoke?.cornerExit);
+          assert.ok(k>=0);
+          const poke=actions[k].contestPoke,b=poke.boundary,w=b.adjacentLineWitness;
+          assert.equal(b.basis,"whole_ball_goal_line_clear_poke");
+          assert.equal(w.axis,"x");
+          assert.ok(w.minimum>=0&&w.maximum<=w.limit);
+          assert.ok(b.outside.y < -b.ballRadius);
+          assert.ok(poke.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          assert.notEqual(b.lastTouch.side,b.defendingSide);
+          assert.equal(actions[k+1].kind,"goal_kick");
+        }
         if(i===1){
           const actions=[...first.result.actions,...second.second.result.actions];
           const chain=actions.find(a=>a.contestPoke?.contestChain?.contacts.some(q=>q.poke.repeatedContestPush))

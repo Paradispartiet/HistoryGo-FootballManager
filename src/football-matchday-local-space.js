@@ -508,10 +508,17 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       // No available pass before a witnessed pressure event: preserve
       // the ball at the current point until that event. Same shield and
       // contact solver as a moving carry; no assumed successful release.
-      if(!hasRelease&&pressure!==null&&pressure<release&&release<end){
+      // V95: after a retained shield, resolve an observed follow-up
+      // challenge even if the period ends before a normal release.
+      const followUp=config.shotSelectionPolicy==="prefer_clear_advance_v1"&&!a&&
+        latest?.kind==="defensive_duel"&&latest.result==="shielded_retained"&&
+        latest.after.playerId===state.playerId&&latest.after.seconds===state.seconds&&
+        pressure!==null&&pressure<end&&pressure-state.seconds<=.75;
+      if(!hasRelease&&pressure!==null&&((pressure<release&&release<end)||followUp)){
+        const until=followUp?Math.min(end,Math.max(release,pressure+.25)):release;
         const origin=space.pos(state.playerId,state.seconds);
         carry={basis:"simulated_stationary_ball_protection",side:state.control,carrierId:state.playerId,
-          startSeconds:state.seconds,releaseSeconds:state.seconds+.25,arrivalSeconds:release,
+          startSeconds:state.seconds,releaseSeconds:state.seconds+Math.min(.25,(until-state.seconds)/2),arrivalSeconds:until,
           origin,target:origin,progress:0,observedClearance:0};
       }
     }

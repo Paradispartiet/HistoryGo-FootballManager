@@ -551,6 +551,15 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
    if(push&&!push.boundary)return {...push,evidence:{...push.evidence,
      repeatedContestPush:{priorEndSeconds:previous.endSeconds,distance:speed}}};
  }
+ // At a corner, the direct ray may cross both lines. Only accept
+ // a rotated release with a single, independently witnessed crossing.
+ if(!direct&&!blockedDirect&&c.shotSelectionPolicy==="prefer_clear_advance_v1"&&
+    Math.min(ball.x,c.width-ball.x)<=.11&&Math.min(ball.y,c.length-ball.y)<=.11){
+   for(const degrees of [15,-15,30,-30,45,-45]){
+     const exit=attempt(degrees*Math.PI/180);
+     if(exit?.boundary?.adjacentLineWitness)return {...exit,evidence:{...exit.evidence,cornerExit:true}};
+   }
+ }
  if(direct||!blockedDirect)return direct;
  // Only a blocked direct ray triggers alternatives. Both rays move
  // away from the tackler; compare clear routes by progress, clearance,

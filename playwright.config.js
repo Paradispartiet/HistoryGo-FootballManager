@@ -15,7 +15,8 @@ export default defineConfig({
     screenshot: "only-on-failure"
   },
   webServer: {
-    command: "python3 -m http.server 4173 --bind 127.0.0.1",
+    // Reuse connections for the module graph during repeated mobile navigations.
+    command: "python3 -m http.server 4173 --bind 127.0.0.1 --protocol HTTP/1.1",
     url: "http://127.0.0.1:4173",
     reuseExistingServer: !process.env.CI,
     timeout: 15_000
