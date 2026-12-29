@@ -3139,6 +3139,34 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return result;
       }
       record86(88,"main",run88(direct37,"main"));
+      const experiment92={...experiment88,shotSelectionPolicy:"prefer_clear_advance_v1"};
+      assert.equal(shotKey72(experiment92,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run92(context,name){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment92,fullXi36,fullInit36,ctx);
+        assert.equal(first.firstHalfComplete,true);
+        const second=audit63(experiment92,fullXi36,fullInit36,first.result,ctx);
+        const result=report71(first,second);
+        assert.equal(result.complete,true);
+        assert.equal(result.quality.coveredSeconds,5400);
+        const actions=[...first.result.actions,...second.second.result.actions];
+        const advances=actions.filter(a=>a.geometry?.deferredShotQuality!==undefined);
+        for(const a of advances){
+          assert.equal(a.kind,"carry");
+          assert.ok(a.geometry.deferredShotQuality>=0&&a.geometry.deferredShotQuality<.20);
+          assert.ok(a.geometry.progress>=2&&a.geometry.observedClearance>experiment92.contactRadius+.3);
+        }
+        const before=evidence86.find(r=>r.version===88&&r.name===name).report.quality;
+        if(name==="v69-variation-b"){
+          assert.ok(advances.length>0);
+          assert.ok(result.quality.shots<before.shots);
+          assert.ok(second.second.result.shots.length<30);
+          assert.ok(result.quality.reciprocalSeconds<=before.reciprocalSeconds);
+        }
+        console.log("V92",name,{advances:advances.length,baseline:before.shots,
+          first:first.result.shots.length,second:second.second.result.shots.length});
+      }
+      run92(direct37,"main");
 
 
       // Two changed deterministic match contexts; keep partial outcomes visible.
@@ -3241,6 +3269,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         record86(85,name,run85(alternative));
         record86(87,name,run87(alternative));
         record86(88,name,run88(alternative,name));
+        run92(alternative,name);
       }
       publishPairedEvidence(evidence86);
 
