@@ -388,7 +388,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       const ordinal=shots.length+1;
       if(ordinal>limits.shots){stop="local_shot_limit";return false;}
       const resolved=resolveLocalShot(space,config,shot,{...context,shotHorizon:end,
-        ...(multi?{rng:()=>resumable?continuousShotRoll(drawKey,ordinal):(context.rng??Math.random)(ordinal)}:{})});
+        ...(multi?{rng:()=>resumable?continuousShotRoll(drawKey,ordinal,context.mixedShotRolls===true):(context.rng??Math.random)(ordinal)}:{})});
       if(!resolved){stop="invalid_shot";return false;}
       finish=resolved;
       if(multi)shots.push({...finish,localShotOrdinal:ordinal});
@@ -419,6 +419,23 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
           const boundary=finish.evidence.geometry.exit;
           const race={result:"out_of_play",terminal:{...state,control:"loose"},boundary,space};
           const restarted=resolveGoalLineRestart(config,xi,race,end);
+          if(!restarted&&config.shotSelectionPolicy==="prefer_clear_advance_v1"&&state.seconds<end){
+            // Only record the portion of a legal setup before the whistle.
+            // Require a verified future release, never infer a reception.
+            const plan=resolveGoalLineRestart(config,xi,race,Infinity);
+            if(plan?.kind==="goal_kick"&&plan.geometry.releaseSeconds>end){
+              const dead={...state},dt=end-state.seconds;
+              const positions=plan.geometry.assignments.map(({id,from,target})=>{
+                const d=distance(from,target),f=d?Math.min(1,capacityDistance(localCapacity(config,id),dt)/d):0;
+                return {id,x:from.x+(target.x-from.x)*f,y:from.y+(target.y-from.y)*f};
+              });
+              state={...dead,seconds:end};
+              pushAction({kind:"goal_kick_setup",before:dead,after:{...state},result:"period_end",
+                sourceShotOrdinal:ordinal,geometry:{boundary,positions,plannedReleaseSeconds:plan.geometry.releaseSeconds,
+                  assignments:plan.geometry.assignments,randomDraws:0}}, {pos:id=>positions.find(p=>p.id===id)});
+              stop="episode_end";return false;
+            }
+          }
           if(!restarted){stop="goal_kick_awarded";return false;}
           const dead={...state};state=restarted.terminal;space=restarted.space;
           pushAction({kind:"goal_kick",before:dead,after:{...state},result:"kick_received",
