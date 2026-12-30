@@ -241,7 +241,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   return {...space,targets,presser:presser??null,model:{...m},
     side,...(supportRun?{supportRun}:{}),...(recyclePresser?{recyclePressure:{...recycle,presserId:recyclePresser}}:{}),...(config.capacityPolicy?{capacityBasis:"declared_effective_task_capacity_not_tracking"}:{}),...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
       presserId:organization.presserId,coverId:organization.coverId,spacing:organization.spacing,
-      unallocated:organization.unallocated,...(organization.relocated?{relocated:organization.relocated}:{}),...(organization.pressSupport?{pressSupport:organization.pressSupport}:{})}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
+      unallocated:organization.unallocated,...(organization.relocated?{relocated:organization.relocated}:{}),...(organization.pressSupport?{pressSupport:organization.pressSupport}:{}),...(organization.boxScreen?{boxScreen:organization.boxScreen}:{})}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
 }
 
 // Generate a choice from actual active teammates, not a scripted receiver.
@@ -358,7 +358,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const support=repeatedPressSupport(actions,state);
     const recycle=config.recyclePressurePolicy==="static_reciprocal_press_v1"?reciprocalPressureCue(actions,state):null;
     const keeperShapeRecovery=context.keeperShapeRecovery===true&&config.keeperRecoveryPolicy==="bounded_goalward_recovery_v1";
-    return keeperShapeRecovery?{...support,...(recycle?{recyclePressure:recycle}:{}),keeperShapeRecovery}:recycle?{...support,recyclePressure:recycle}:support;
+    const boxScreenRecovery=keeperShapeRecovery&&context.boxScreenRecovery===true;
+    return keeperShapeRecovery?{...support,...(recycle?{recyclePressure:recycle}:{}),keeperShapeRecovery,...(boxScreenRecovery?{boxScreenRecovery}:{})}:recycle?{...support,recyclePressure:recycle}:support;
   }
   let space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,previousSnapshot,loss,repeatedPressure());
   if(!space)return null;

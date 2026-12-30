@@ -22,6 +22,7 @@ export function continuityKey(config,xi,initial,end,context){
  if(context.pairedRecyclePressureRolls===true)parts.push("paired_recycle_pressure_rolls_v1");
  if(context.mixedShotRolls===true)parts.push("mixed_shot_rolls_v1");
  if(context.keeperShapeRecovery===true)parts.push("keeper_shape_recovery_v1");
+ if(context.boxScreenRecovery===true)parts.push("box_screen_recovery_v1");
  if(context.distanceWeightedShots===true)parts.push("distance_weighted_shots_v1");
  return JSON.stringify(parts);
 }
@@ -30,7 +31,7 @@ export function continuityKey(config,xi,initial,end,context){
 export function continuousShotKey(config,xi,initial,end,context){
  if(context.pairedRecyclePressureRolls!==true)return continuityKey(config,xi,initial,end,context);
  const {recyclePressurePolicy,escapeCarryPolicy,cornerRestartPolicy,contestEscapePolicy,passWindowPolicy,keeperOutletPolicy,keeperRecoveryPolicy,contestSelectionPolicy,touchlineContestPolicy,shotSelectionPolicy,...baseline}=config;
- return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false,keeperShapeRecovery:false,distanceWeightedShots:false});
+ return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false,keeperShapeRecovery:false,distanceWeightedShots:false,boxScreenRecovery:false});
 }
 export function continuousShotRoll(key,ordinal,mixed=false){
  if(!mixed)return hash(key+":shot:"+ordinal)/4294967296;
