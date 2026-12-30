@@ -3488,6 +3488,50 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
             assert.equal(poke.randomDraws,0);
           }
         }
+        if(n===3){
+          const {createReactiveLocalSpace:space104}=await import("../src/football-matchday-local-space.js");
+          const {allocateLocalOrganization:org104}=await import("../src/football-matchday-local-organization.js");
+          const {localCapacity:cap104,capacityArrival:arrival104}=await import("../src/football-matchday-local-capacity.js");
+          const cfg104={...experiment92,players:experiment92.players.map(p=>p.id==="bh5"?{...p,x:34,y:92}:
+            p.id==="d3"?{...p,x:35.4,y:96.1}:p)};
+          const enabled={keeperShapeRecovery:true,boxScreenRecovery:true};
+          const normal={keeperShapeRecovery:true};
+          const current=cfg104.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+          const org=org104(cfg104,current,"bh5",null,null,enabled);
+          const witness=org.boxScreen;
+          assert.equal(witness.id,"d3");
+          assert.equal(witness.basis,"observed_goal_side_screen_target_not_contact");
+          assert.equal(org.targets.length,22);
+          assert.equal(new Set(org.targets.map(p=>p.id)).size,22);
+          const target=org.targets.find(p=>p.id===witness.id);
+          assert.equal(target.slot,"box_shot_screen");
+          assert.deepEqual(target.from,{x:35.4,y:96.1});
+          assert.deepEqual(target.target,{x:34,y:96});
+          assert.ok(witness.arrival<=1.5&&Math.abs(witness.arrival-arrival104(cap104(cfg104,target.id),witness.travel))<1e-8);
+          assert.ok(org.targets.filter(p=>p.side===target.side&&p.id!==target.id).every(p=>
+            Math.hypot(p.target.x-target.target.x,p.target.y-target.target.y)>=org.spacing-1e-8));
+          const normalSpace=space104(cfg104,fullXi36,0,6,"bh5",null,null,normal);
+          const screenSpace=space104(cfg104,fullXi36,0,6,"bh5",null,null,enabled);
+          assert.deepEqual(screenSpace.organization.boxScreen,witness);
+          assert.deepEqual(screenSpace.pos("d3",0),target.from);
+          assert.deepEqual(screenSpace.pos("d3",2),target.target);
+          // An identical later ray is intercepted only after physical motion.
+          const from={x:34,y:92},to={x:34,y:105},arrival=2+13/cfg104.model.shotSpeed;
+          assert.equal(normalSpace.traceBall("for",from,to,2,arrival,["d1"]),null);
+          const hit=screenSpace.traceBall("for",from,to,2,arrival,["d1"]);
+          assert.deepEqual(hit.unitIds,["d3"]);
+          assert.ok(hit.seconds>2&&hit.seconds<arrival);
+          assert.equal(org104(cfg104,current,"bh5",null,null,normal).boxScreen,undefined);
+          assert.equal(org104(cfg104,current,"bh5",null,null,{boxScreenRecovery:true}).boxScreen,undefined);
+          const mirrored=cfg104.players.map(p=>({...p,side:p.side==="for"?"against":"for",y:cfg104.length-p.y}));
+          const mirror=org104({...cfg104,players:mirrored},mirrored.map(p=>({...p,at:{x:p.x,y:p.y}})),"bh5",null,null,enabled);
+          assert.equal(mirror.boxScreen.id,witness.id);
+          assert.deepEqual(mirror.targets.find(p=>p.id===witness.id).target,{x:34,y:cfg104.length-96});
+          const experimentCtx={...shapeCtx,boxScreenRecovery:true};
+          assert.notEqual(key72(...args,experimentCtx),key72(...args,shapeCtx));
+          assert.equal(shotKey72(...args,experimentCtx),key);
+          console.log("V104 opt-in box screen: verified physical interception",hit.seconds);
+        }
         const weightedCtx={...shapeCtx,distanceWeightedShots:true};
         assert.notEqual(key72(...args,weightedCtx),key72(...args,shapeCtx));
         assert.equal(shotKey72(...args,weightedCtx),key);

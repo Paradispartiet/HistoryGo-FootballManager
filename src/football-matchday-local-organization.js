@@ -1,3 +1,4 @@
+import {localCapacity,capacityArrival} from "./football-matchday-local-capacity.js";
 // V8: coordinated local target allocation, not independent ball attraction.
 // Explicit simulation policy, not historic positional data. Duties constrain
 // the candidate space; only actual motion/receipt can establish control.
@@ -143,6 +144,33 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
      if(slots.length){reserve(p,slots[0],"screen","cover");coverId=p.id;break;}
    }
  }
+ // V104: a goal-side screen protects the observed shooting corridor
+ // rather than following the carrier from behind. Only a reachable,
+ // separated destination is reserved; the ordinary motion/contact
+ // solver still determines whether the defender actually gets there.
+ let boxScreen=null;
+ if(reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.boxScreenRecovery===true&&!transition){
+   const goal={x:config.width/2,y:dir===1?config.length:0},d=dist(ball,goal);
+   if(d<=25&&dir*(goal.y-ball.y)>=spacing+1){
+     const options=[];
+     for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId&&p.defendDuty==="screen"&&dir*(p.at.y-ball.y)>=spacing*.5)){
+       const cap=localCapacity(config,p.id);if(!cap)continue;
+       for(const advance of [spacing,spacing*1.5]){
+         if(advance>=d-1)continue;
+         const q=point(ball.x+(goal.x-ball.x)*advance/d,ball.y+(goal.y-ball.y)*advance/d);
+         const travel=dist(p.at,q),arrival=capacityArrival(cap,travel);
+         if(dir*(q.y-ball.y)<spacing*.75||!free(p,q)||travel<.25||!finite(arrival)||arrival>1.5)continue;
+         options.push({p,q,travel,arrival,advance});
+       }
+     }
+     options.sort((a,b)=>a.arrival-b.arrival||a.advance-b.advance||order(a.p,b.p));
+     if(options.length){
+       const {p,q,travel,arrival,advance}=options[0];
+       reserve(p,q,"screen","box_shot_screen");relocated.push(p.id);
+       boxScreen={basis:"observed_goal_side_screen_target_not_contact",id:p.id,ball:{...ball},goal,travel,arrival,advance};
+     }
+   }
+ }
  // Candidate sets maintain width, depth and angled backwards support.
  // Rank by displacement plus a small cost for swapping natural sides.
  // A joint reservation table means one chosen target constrains all others.
@@ -199,7 +227,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  // Remaining defenders shift as a line around their existing positions.
  // Keep goal-side screens where possible and preserve separation.
- for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId)){
+ for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId&&p.id!==boxScreen?.id)){
    const shift=clamp((ball.x-config.width/2)*.45,-m.shiftLimit,m.shiftLimit);
    const y=transition?.choice==="fall"?clamp(dir===1?Math.max(p.at.y,ball.y+config.transition.fallDepth):Math.min(p.at.y,ball.y-config.transition.fallDepth),0,config.length):
      clamp(p.at.y+clamp((ball.y-p.at.y)*.18,-5,5),0,config.length);
@@ -209,5 +237,5 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  if(targets.length!==current.length)return null;
  return {basis:"simulated_complementary_local_targets_not_tracking",side,carrierId,
-   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{})};
+   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{}),...(boxScreen?{boxScreen}:{})};
 }
