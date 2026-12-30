@@ -357,7 +357,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     if(config.fullMatchPolicy!=="audited_half_prefix_v1")return null;
     const support=repeatedPressSupport(actions,state);
     const recycle=config.recyclePressurePolicy==="static_reciprocal_press_v1"?reciprocalPressureCue(actions,state):null;
-    return recycle?{...support,recyclePressure:recycle}:support;
+    const keeperShapeRecovery=context.keeperShapeRecovery===true&&config.keeperRecoveryPolicy==="bounded_goalward_recovery_v1";
+    return keeperShapeRecovery?{...support,...(recycle?{recyclePressure:recycle}:{}),keeperShapeRecovery}:recycle?{...support,recyclePressure:recycle}:support;
   }
   let space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,previousSnapshot,loss,repeatedPressure());
   if(!space)return null;
@@ -507,7 +508,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const firstTouchWindow=receiptOrigin&&quickRelease<end&&
       !space.traceBall(state.control,receiptOrigin,receiptOrigin,state.seconds,quickRelease,[],config.model.tackleRadius)?
       chooseReactivePassWindow(space,config,xi,state,end,true,receiptOrigin,false,returnTo):null;
-    const quickWindow=firstTouchWindow??(adaptation&&origin?chooseReactivePassWindow(space,config,xi,state,end,true,null,false,returnTo):null);
+    const quickWindow=firstTouchWindow??(adaptation&&(adaptation.carrierId||adaptation.recyclePressure)&&origin?chooseReactivePassWindow(space,config,xi,state,end,true,null,false,returnTo):null);
     const teammateReceipt=firstTouchWindow?witnessedTeammateRecovery(latest,state,config):null;
     const quickOrigin=firstTouchWindow?receiptOrigin:origin;
     const quick=!!(quickWindow&&quickRelease<end&&!space.traceBall(state.control,quickOrigin,quickOrigin,state.seconds,quickRelease,[],config.model.tackleRadius));

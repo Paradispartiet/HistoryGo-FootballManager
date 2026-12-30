@@ -3401,6 +3401,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(poke98({...c,shotSelectionPolicy:undefined},fullXi36,race,102,false,null,true),null);
         assert.equal(poke98(c,fullXi36,race,100.5,false,null,true),null);
       }
+      const {auditTacticalVariation:variation99}=await import("../src/football-matchday-full-match-audit.js");
       // Separate opt-in sample. Never compare a partial count to a full match total.
       for(const n of [3,5]){
         const name="v93-paired-"+n;
@@ -3433,6 +3434,40 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.equal(closing.geometry.firstContact,null);
           assert.deepEqual(closing.geometry.target,closing.geometry.origin);
         }
+        const baseline99=variation99(experiment92,audit);
+        assert.ok(baseline99.complete&&baseline99.coveredSeconds===5400);
+        assert.equal(baseline99.sides.for.shots+baseline99.sides.against.shots,audit.shotCount);
+        assert.ok(baseline99.sides.for.maximumObservedKeeperDepth>100);
+        const shapeCtx={...ctx,keeperShapeRecovery:true};
+        assert.notEqual(key72(...args,shapeCtx),key72(...args,ctx));
+        assert.equal(shotKey72(...args,shapeCtx),key);
+        const shapeFirst=auditFirstHalf(experiment92,fullXi36,fullInit36,shapeCtx);
+        const shapeSecond=shapeFirst.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,shapeFirst.result,shapeCtx):null;
+        const shapeAudit=shapeSecond??shapeFirst,variation=variation99(experiment92,shapeAudit);
+        assert.ok(variation&&variation.coveredSeconds>=(n===3?5400:2453));
+        assert.equal(variation.complete,shapeAudit.fullMatchComplete);
+        assert.equal(variation.sides.for.shots+variation.sides.against.shots,shapeAudit.shotCount);
+        if(!variation.complete)assert.ok(shapeAudit.blocker);
+        const observed=[...shapeFirst.result.actions,...(shapeSecond?.second.result.actions??[])];
+        const recoveries=observed.flatMap(a=>(a.movement?.targets??[]).filter(t=>t.slot==="keeper_shape_recovery").map(t=>({a,t})));
+        assert.ok(recoveries.length>0);
+        for(const {a,t} of recoveries){
+          const player=experiment92.players.find(p=>p.id===t.id);
+          assert.ok(player.isKeeper&&a.before.playerId!==t.id);
+          const goal=player.side==="for"?0:experiment92.length;
+          assert.ok(Math.abs(t.from.y-goal)>16.5&&Math.abs(t.target.y-goal)<Math.abs(t.from.y-goal));
+          assert.ok(Math.hypot(t.target.x-t.from.x,t.target.y-t.from.y)<=experiment92.organization.spacing*1.5+1e-8);
+          for(const peer of a.movement.targets.filter(q=>q.side===t.side&&q.id!==t.id)){
+            assert.ok(Math.hypot(t.target.x-peer.target.x,t.target.y-peer.target.y)>=experiment92.organization.spacing-1e-8);
+          }
+        }
+        for(const side of ["for","against"]){
+          const row=variation.sides[side];
+          assert.ok(row.maximumObservedKeeperDepth<25&&row.maximumObservedKeeperDepth<baseline99.sides[side].maximumObservedKeeperDepth);
+          assert.ok(row.keeperRecoveryObservations>0&&row.advancedKeeperReceipts<=row.keeperReceipts&&row.keeperReceipts<=row.completedPasses);
+          assert.ok(row.longestWithinHalfShotGapSeconds<=2700);
+        }
+        console.log("V99 keeper recovery experiment",name,JSON.stringify({baseline:baseline99,trial:variation,blocker:shapeAudit.blocker}));
         console.log("V98 mixed shot sample",name,audit.coveredSeconds,audit.shotCount,audit.score,audit.blocker);
       }
       if(process.env.GITHUB_STEP_SUMMARY){

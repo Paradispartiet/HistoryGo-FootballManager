@@ -31,6 +31,22 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    if(!free(p,target))return false;
    reserve(p,target,duty,slot);return true;
  };
+ // When an advanced keeper no longer has the ball, choose a bounded
+ // goalward target even if the existing keeper position is uncontested.
+ // Positions remain continuous and the normal capacity solver moves him.
+ const recoverKeeper=p=>{
+   if(!reorganization||adaptation?.keeperShapeRecovery!==true||config.keeperRecoveryPolicy!=="bounded_goalward_recovery_v1"||
+     !p.isKeeper||p.id===carrierId)return false;
+   const goal=p.side==="for"?0:config.length;
+   if(Math.abs(p.at.y-goal)<=16.5)return false;
+   const retreat=[spacing,spacing*1.5].flatMap(r=>Array.from({length:24},(_,i)=>
+     point(p.at.x+r*Math.cos(i*Math.PI/12),p.at.y+r*Math.sin(i*Math.PI/12))))
+     .filter(q=>free(p,q)&&dist(p.at,q)<=spacing*1.5+1e-8&&Math.abs(q.y-goal)<Math.abs(p.at.y-goal)-1e-8);
+   retreat.sort((a,b)=>Math.abs(a.y-goal)-Math.abs(b.y-goal)||Math.abs(a.x-config.width/2)-Math.abs(b.x-config.width/2)||a.x-b.x||a.y-b.y);
+   if(!retreat.length)return false;
+   reserve(p,retreat[0],"keeper","keeper_shape_recovery");
+   relocated.push(p.id);return true;
+ };
  // The carrier, keeper and anchored rest defenders are not displaced by
  // a teammate's greedy assignment. A conflicting initial fixed shape is
  // outside this policy's evidence; fail closed instead of inventing space.
@@ -40,7 +56,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  for(const p of anchors){
    const duty=p.id===carrierId?"carrier":p.isKeeper?"keeper":"hold";
    const slot=p.id===carrierId?"ball":p.isKeeper?"keeper":"anchor";
-   if(fixed(p,duty,slot))continue;
+   if(recoverKeeper(p)||fixed(p,duty,slot))continue;
    if(!reorganization||!["hold","keeper"].includes(duty))return null;
    // V45: possession can be recovered next to the keeper. Preserve
    // the carrier's position and allow a short, goal-side keeper target
@@ -94,7 +110,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    else if(!fixed(supportActor,"hold","anchor"))return null;
  }
  for(const p of defend.filter(p=>p.isKeeper)){
-   if(!fixed(p,"keeper","keeper"))return null;
+   if(!recoverKeeper(p)&&!fixed(p,"keeper","keeper"))return null;
  }
  const presser=defend.find(p=>p.id===presserId&&!p.isKeeper);
  if(presser&&!fixed(presser,"press","first_pressure",point(ball.x,ball.y))){
@@ -103,7 +119,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    // pressure approach; the ordinary contact solver still owns tackles.
    if(!reorganization)return null;
    const keeper=defend.find(p=>p.isKeeper);
-   if(!keeper||dist(keeper.at,ball)>=spacing-1e-8)return null;
+   if(!keeper||dist(targets.find(q=>q.id===keeper.id).target,ball)>=spacing-1e-8)return null;
    const cells=[spacing/2,spacing,spacing*1.5].flatMap(r=>
      Array.from({length:32},(_,i)=>point(ball.x+r*Math.cos(i*Math.PI/16),ball.y+r*Math.sin(i*Math.PI/16))));
    const candidates=cells.filter(q=>dist(q,ball)<=spacing*1.5+1e-8&&free(presser,q));
