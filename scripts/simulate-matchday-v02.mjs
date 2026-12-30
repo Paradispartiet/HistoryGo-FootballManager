@@ -3499,6 +3499,59 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(weighted.blocker,null);
         const shots=[...weightedFirst.result.shots,...(weightedSecond?.second.result.shots??[])];
         assert.equal(shots.length,weighted.shotCount);
+        const {auditShotQuality:shotAudit103}=await import("../src/football-matchday-full-match-audit.js");
+        const quality103=shotAudit103(experiment92,weighted);
+        assert.ok(quality103?.complete&&quality103.coveredSeconds===5400);
+        const totals103=Object.values(quality103.sides);
+        assert.equal(totals103.reduce((sum,r)=>sum+r.all.shots,0),weighted.shotCount);
+        for(const side of ["for","against"]){
+          const row=quality103.sides[side],source=shots.filter(s=>s.side===side);
+          assert.equal(row.all.goals,weighted.score[side]);
+          assert.equal(row.all.shots,row.openPlay.shots+row.penalty.shots);
+          assert.equal(row.openPlay.shots,Object.values(row.distance).reduce((sum,r)=>sum+r.shots,0));
+          assert.equal(row.all.shots,row.all.goals+row.all.saved+row.all.blocked+row.all.missed);
+          assert.equal(row.all.shots,row.all.executionDraws+row.all.initialRayContacts);
+          assert.equal(row.all.saved+row.all.blocked,row.all.initialRayContacts+row.all.missRayContacts);
+          assert.equal(row.all.executionDraws,source.filter(s=>s.evidence.randomDraws===1).length);
+          assert.ok(Math.abs(row.all.drawPriorSum-source.filter(s=>s.evidence.randomDraws===1).reduce((sum,s)=>sum+s.probability,0))<1e-8);
+          assert.equal(row.openPlay.unpressuredShots,source.filter(s=>!s.evidence.geometry.penaltyAward&&s.evidence.geometry.nearestDefenderDistance>=4).length);
+          assert.equal(row.penalty.shots,0);
+          assert.equal(row.distance.from8to14.shots,row.openPlay.shots);
+          assert.equal(row.all.initialRayContacts,0);
+        }
+        assert.equal(shotAudit103(experiment92,{...weighted,score:{...weighted.score,for:weighted.score.for+1}}),null);
+        const prefix103=shotAudit103(experiment92,weightedFirst);
+        assert.ok(prefix103&&!prefix103.complete&&prefix103.coveredSeconds===2700);
+        if(n===3){
+          // Small authored ledger exercises contact and penalty categories,
+          // including a second trace after a wide miss execution draw.
+          const testShot=(i,side,outcome,draw,penalty=false)=>{
+            const geometry=penalty?{basis:"nominal_law14_ground_penalty_not_calibrated",
+              origin:{x:experiment92.width/2,y:11},penaltyAward:{kind:"penalty_awarded"}}:
+              {basis:"simulated_ground_shot_geometry_not_calibrated",origin:{x:experiment92.width/2,y:experiment92.length-18},
+                goalDistance:18,openRays:2,totalRays:7,nearestDefenderDistance:3};
+            const contacted=["saved","blocked"].includes(outcome);
+            geometry.firstContact=contacted?{seconds:i}:null;
+            if(contacted&&draw===1)geometry.execution="nominal_wide_miss_ray";
+            return {side,status:outcome,resolvedSeconds:i,localShotOrdinal:i,
+              evidence:{randomDraws:draw,geometry,duelShot:{side,outcome,quality:penalty ? .75 : .15,scored:outcome==="goal"}}};
+          };
+          const unitShots=[testShot(1,"for","blocked",0),testShot(2,"for","saved",1),testShot(3,"against","goal",1,true)];
+          const unit={basis:"audited_first_half_prefix_not_authoritative_match",coveredSeconds:3,
+            firstHalfComplete:false,fullMatchComplete:false,shotCount:3,score:{for:0,against:1},
+            result:{terminal:{seconds:3},shots:unitShots,actions:unitShots.map(f=>({kind:"finish",result:f.status,
+              localShotOrdinal:f.localShotOrdinal,before:{control:f.side,seconds:f.resolvedSeconds-1},after:{seconds:f.resolvedSeconds}}))}};
+          const measured=shotAudit103(experiment92,unit);
+          assert.equal(measured.sides.for.all.initialRayContacts,1);
+          assert.equal(measured.sides.for.all.missRayContacts,1);
+          assert.equal(measured.sides.for.distance.from14to20.shots,2);
+          assert.equal(measured.sides.against.penalty.goals,1);
+          assert.equal(measured.sides.against.penalty.drawPriorSum,.75);
+          assert.equal(measured.sides.against.openPlay.conversion,null);
+          unitShots[2].evidence.randomDraws=0;
+          assert.equal(shotAudit103(experiment92,unit),null);
+        }
+        console.log("V103 shot quality diagnostic",name,JSON.stringify(quality103));
         const weightedShots=shots.filter(s=>s.evidence.geometry.distancePrior);
         assert.ok(weightedShots.length>0);
         for(const shot of weightedShots){

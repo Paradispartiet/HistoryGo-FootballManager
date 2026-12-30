@@ -307,3 +307,72 @@ export function auditTacticalVariation(config,match){
  return {basis:"audited_tactical_variation_diagnostic",coveredSeconds:quality.coveredSeconds,
    complete:match.fullMatchComplete===true,sides};
 }
+
+// V103: separate open play from penalties and distinguish the nominal
+// shot prior from execution draws that actually occur after interception
+// checks. These are simulated observations, not empirical xG estimates.
+export function auditShotQuality(config,match){
+ const q=auditMatchDynamics(match);
+ if(!q||!finite(config?.width)||config.width<=0||!finite(config?.length)||config.length<=0)return null;
+ const firstOnly=match.basis==="audited_first_half_prefix_not_authoritative_match";
+ const periods=firstOnly?[match.result]:[match.first.result,match.second.result];
+ const blank=()=>({shots:0,goals:0,saved:0,blocked:0,missed:0,executionDraws:0,initialRayContacts:0,missRayContacts:0,nominalPriorSum:0,drawPriorSum:0,
+   distanceSum:0,openRayShareSum:0,openRaySamples:0,nearestDefenderSum:0,defenderSamples:0,unpressuredShots:0});
+ const rows=()=>({all:blank(),openPlay:blank(),penalty:blank(),distance:{
+   under8:blank(),from8to14:blank(),from14to20:blank(),atLeast20:blank()
+ }});
+ const sides={for:rows(),against:rows()};
+ let count=0;
+ for(const p of periods){
+   if(!Array.isArray(p.shots))return null;
+   const finishes=p.actions.filter(a=>a.kind==="finish");
+   if(finishes.length!==p.shots.length)return null;
+   for(const [i,f] of p.shots.entries()){
+     const d=f.evidence?.duelShot,g=f.evidence?.geometry,a=finishes[i],draw=f.evidence?.randomDraws;
+     const row=sides[d?.side],outcome=d?.outcome;
+     if(!row||!["goal","saved","blocked","missed"].includes(outcome)||!finite(d.quality)||d.quality<0||d.quality>1||
+       f.localShotOrdinal!==i+1||a.localShotOrdinal!==i+1||a.before.control!==d.side||
+       a.result!==outcome||f.status!==outcome||d.scored!==(outcome==="goal")||f.resolvedSeconds!==a.after.seconds||
+       ![0,1].includes(draw)||(outcome==="goal"||outcome==="missed")&&draw!==1||
+       !finite(g?.origin?.x)||!finite(g?.origin?.y)||g.origin.x<0||g.origin.x>config.width||
+       g.origin.y<0||g.origin.y>config.length)return null;
+     const distance=dist(g.origin,{x:config.width/2,y:d.side==="for"?config.length:0});
+     const penalty=g.basis==="nominal_law14_ground_penalty_not_calibrated";
+     if(penalty){
+       if(g.penaltyAward?.kind!=="penalty_awarded"||Math.abs(distance-11)>1e-8)return null;
+     }else if(g.basis!=="simulated_ground_shot_geometry_not_calibrated"||
+       !finite(g.goalDistance)||Math.abs(g.goalDistance-distance)>1e-8||
+       !Number.isInteger(g.openRays)||!Number.isInteger(g.totalRays)||g.totalRays<1||g.openRays<1||g.openRays>g.totalRays||
+       !(g.nearestDefenderDistance===null||finite(g.nearestDefenderDistance)&&g.nearestDefenderDistance>=0))return null;
+     const contact=outcome==="saved"||outcome==="blocked";
+     if(contact!==Boolean(g.firstContact)||contact&&draw===1&&g.execution!=="nominal_wide_miss_ray")return null;
+     const bucket=distance<8?"under8":distance<14?"from8to14":distance<20?"from14to20":"atLeast20";
+     for(const r of [row.all,penalty?row.penalty:row.openPlay,...(penalty?[]:[row.distance[bucket]])]){
+       r.shots++;r[outcome==="goal"?"goals":outcome]++;r.nominalPriorSum+=d.quality;
+       r.distanceSum+=distance;
+       if(draw===1){r.executionDraws++;r.drawPriorSum+=d.quality;if(contact)r.missRayContacts++;}
+       else r.initialRayContacts++;
+       if(!penalty){
+         r.openRaySamples++;r.openRayShareSum+=g.openRays/g.totalRays;
+         if(g.nearestDefenderDistance!==null){
+           r.defenderSamples++;r.nearestDefenderSum+=g.nearestDefenderDistance;
+           if(g.nearestDefenderDistance>=4)r.unpressuredShots++;
+         }
+       }
+     }
+     count++;
+   }
+ }
+ if(count!==q.shots||count!==match.shotCount||
+   !["for","against"].every(side=>sides[side].all.goals===match.score?.[side]))return null;
+ for(const side of Object.values(sides))for(const row of [side.all,side.openPlay,side.penalty,...Object.values(side.distance)]){
+   row.conversion=row.shots?row.goals/row.shots:null;
+   row.drawConversion=row.executionDraws?row.goals/row.executionDraws:null;
+   row.meanDrawPrior=row.executionDraws?row.drawPriorSum/row.executionDraws:null;
+   row.meanDistance=row.shots?row.distanceSum/row.shots:null;
+   row.meanOpenRayShare=row.openRaySamples?row.openRayShareSum/row.openRaySamples:null;
+   row.meanNearestDefenderDistance=row.defenderSamples?row.nearestDefenderSum/row.defenderSamples:null;
+ }
+ return {basis:"audited_shot_execution_diagnostic_not_calibrated",coveredSeconds:q.coveredSeconds,
+   complete:match.fullMatchComplete===true,sides};
+}
