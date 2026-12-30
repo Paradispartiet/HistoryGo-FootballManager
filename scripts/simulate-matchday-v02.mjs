@@ -3531,6 +3531,68 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.notEqual(key72(...args,experimentCtx),key72(...args,shapeCtx));
           assert.equal(shotKey72(...args,experimentCtx),key);
           console.log("V104 opt-in box screen: verified physical interception",hit.seconds);
+          // Fotballboka, press_cover_shift/cover: actual 1F–2F–3F roles,
+          // two simultaneous reachable support targets, no new draw.
+          const positions105={d2:[34,35],d4:[44,30],bh5:[34,37],bh4:[30,30.5],bh3:[39,30.2]};
+          const cfg105={...experiment92,players:experiment92.players.map(p=>positions105[p.id]?
+            {...p,x:positions105[p.id][0],y:positions105[p.id][1]}:p)};
+          const current105=cfg105.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+          const enabled105={keeperShapeRecovery:true,defenceTriangle:true};
+          const org105=org104(cfg105,current105,"d2","bh5",null,enabled105);
+          const w105=org105.defenceTriangle;
+          assert.equal(w105.sourceDetailId,"cover");
+          assert.equal(w105.basis,"observed_1f_2f_3f_targets_not_contact");
+          assert.deepEqual([w105.first.id,w105.second.id,w105.third.id],["bh5","bh4","bh3"]);
+          assert.deepEqual(w105.outlet,{id:"d4",point:{x:44,y:30}});
+          assert.equal(org105.targets.length,22);
+          assert.equal(new Set(org105.targets.map(p=>p.id)).size,22);
+          const three=[w105.first,w105.second,w105.third].map(r=>{
+            const q=org105.targets.find(p=>p.id===r.id);
+            assert.ok(Math.abs(r.arrival-arrival104(cap104(cfg105,r.id),Math.hypot(q.target.x-q.from.x,q.target.y-q.from.y)))<1e-8);
+            return q;
+          });
+          assert.ok(w105.first.arrival<=2&&Math.max(w105.second.arrival,w105.third.arrival)<=Math.min(2.5,w105.first.arrival+.5));
+          assert.equal(three[1].slot,"triangle_cover");assert.equal(three[2].slot,"triangle_outlet_screen");
+          assert.ok(three[1].target.x<w105.ball.x&&three[2].target.x>w105.ball.x);
+          assert.ok(three.slice(1).every(q=>q.target.y<w105.ball.y));
+          for(const q of three)assert.ok(org105.targets.filter(p=>p.side===q.side&&p.id!==q.id)
+            .every(p=>Math.hypot(p.target.x-q.target.x,p.target.y-q.target.y)>=org105.spacing-1e-8));
+          const normal105=space104(cfg105,fullXi36,0,6,"d2",null,null,normal);
+          const space105=space104(cfg105,fullXi36,0,6,"d2",null,null,enabled105);
+          assert.deepEqual(space105.organization.defenceTriangle,w105);
+          for(const q of three){
+            assert.deepEqual(space105.pos(q.id,0),q.from);
+            assert.deepEqual(space105.pos(q.id,2),q.target);
+          }
+          // Isolated passing-lane test excludes 1F, so his contact cannot
+          // hide whether 3F's new position closes the observed outlet.
+          const passFrom=w105.ball,passTo=w105.outlet.point,passEnd=2+Math.hypot(10,5)/cfg105.model.ballSpeed;
+          assert.equal(normal105.traceBall("against",passFrom,passTo,2,passEnd,["bh5"]),null);
+          const stopped=space105.traceBall("against",passFrom,passTo,2,passEnd,["bh5"]);
+          assert.deepEqual(stopped.unitIds,["bh3"]);
+          assert.ok(stopped.seconds>2&&stopped.seconds<passEnd);
+          const switched105={...cfg105,players:cfg105.players.map(p=>p.id==="bh5"?{...p,y:33,defendDuty:"screen"}:p)};
+          const reassigned=space104(switched105,fullXi36,0,6,"d2",null,null,enabled105);
+          assert.equal(reassigned.presser,"bh5");
+          assert.equal(reassigned.organization.defenceTriangle.first.id,"bh5");
+          assert.equal(space104(switched105,fullXi36,0,6,"d2",null,null,normal).presser,null);
+          const noCover105={...switched105,players:switched105.players.map(p=>p.id==="bh3"?{...p,x:54,y:14}:p)};
+          const noCoverSpace=space104(noCover105,fullXi36,0,6,"d2",null,null,enabled105);
+          assert.equal(noCoverSpace.presser,null);
+          assert.equal(noCoverSpace.organization.defenceTriangle,undefined);
+          const transition105={choice:"delay",pressId:"bh5",coverId:"bh4"};
+          assert.deepEqual(org104(cfg105,current105,"d2","bh5",transition105,enabled105),
+            org104(cfg105,current105,"d2","bh5",transition105,normal));
+          assert.deepEqual(org104(cfg105,current105.slice().reverse(),"d2","bh5",null,enabled105),org105);
+          const mirrored105=cfg105.players.map(p=>({...p,side:p.side==="for"?"against":"for",y:cfg105.length-p.y}));
+          const mirror105=org104({...cfg105,players:mirrored105},mirrored105.map(p=>({...p,at:{x:p.x,y:p.y}})),"d2","bh5",null,enabled105);
+          assert.equal(mirror105.defenceTriangle.third.id,"bh3");
+          assert.deepEqual(mirror105.targets.find(p=>p.id==="bh3").target,{x:39,y:cfg105.length-32.5});
+          const triangleCtx={...shapeCtx,defenceTriangle:true};
+          assert.notEqual(key72(...args,triangleCtx),key72(...args,shapeCtx));
+          assert.equal(shotKey72(...args,triangleCtx),key);
+          console.log("V105 Fotballboka cover: verified 1F–2F–3F physical interception",stopped.seconds);
+
         }
         const weightedCtx={...shapeCtx,distanceWeightedShots:true};
         assert.notEqual(key72(...args,weightedCtx),key72(...args,shapeCtx));
