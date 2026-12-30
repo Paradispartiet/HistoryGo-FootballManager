@@ -113,8 +113,55 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  for(const p of defend.filter(p=>p.isKeeper)){
    if(!recoverKeeper(p)&&!fixed(p,"keeper","keeper"))return null;
  }
- const presser=defend.find(p=>p.id===presserId&&!p.isKeeper);
- if(presser&&!fixed(presser,"press","first_pressure",point(ball.x,ball.y))){
+ let presser=defend.find(p=>p.id===presserId&&!p.isKeeper);
+ let coverId=null,triangle=null;
+ // Fotballboka: first defender, cover and third defender. A screen
+ // may become first defender only if both complementary screens are
+ // reachable from the same observed frame. Never override transition
+ // or an existing presser. No future pass or awarded ball contact.
+ if(reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.defenceTriangle===true&&!transition&&
+   defend.length>0&&free(defend[0],ball)){
+   const reach=(p,q)=>{const c=localCapacity(config,p.id);return c?capacityArrival(c,dist(p.at,q)):Infinity;};
+   const screens=defend.filter(p=>!p.isKeeper&&p.defendDuty==="screen"&&dir*(p.at.y-ball.y)>=0);
+   const firsts=presser?[presser]:screens;
+   const outlets=attack.filter(p=>p.id!==carrierId&&!p.isKeeper&&dir*(p.at.y-ball.y)>=spacing&&
+     Math.abs(p.at.x-ball.x)>=spacing&&dist(p.at,ball)<=24);
+   const choices=[];
+   for(const first of firsts){
+     const a1=reach(first,ball);
+     if(!finite(a1)||a1>2)continue;
+     for(const outlet of outlets){
+       const d=dist(ball,outlet.at),sign=Math.sign(outlet.at.x-ball.x);
+       const along=Math.min(d*.5,spacing*1.5);
+       if(along<spacing)continue;
+       const third=point(ball.x+(outlet.at.x-ball.x)*along/d,ball.y+(outlet.at.y-ball.y)*along/d);
+       const second=point(ball.x-sign*spacing,ball.y+dir*m.coverDepth);
+       if(dir*(third.y-ball.y)<spacing*.5||dir*(second.y-ball.y)<spacing||
+         sign*(third.x-ball.x)<spacing*.5||sign*(second.x-ball.x)>-spacing+1e-8||
+         dist(third,ball)<spacing-1e-8||dist(second,ball)<spacing-1e-8||
+         dist(second,third)<spacing-1e-8||!free(first,second)||!free(first,third))continue;
+       for(const p2 of screens)for(const p3 of screens){
+         if(p2===p3||p2===first||p3===first)continue;
+         const a2=reach(p2,second),a3=reach(p3,third);
+         if(!finite(a2)||!finite(a3)||Math.max(a2,a3)>Math.min(2.5,a1+.5))continue;
+         choices.push({first,outlet,p2,p3,second,third,a1,a2,a3,d});
+       }
+     }
+   }
+   choices.sort((a,b)=>Math.max(a.a1,a.a2,a.a3)-Math.max(b.a1,b.a2,b.a3)||
+     a.a1+a.a2+a.a3-b.a1-b.a2-b.a3||a.d-b.d||order(a.first,b.first)||order(a.outlet,b.outlet)||order(a.p2,b.p2)||order(a.p3,b.p3));
+   if(choices.length){
+     const q=choices[0];
+     presser=q.first;presserId=q.first.id;
+     reserve(q.first,ball,"press","first_pressure");
+     reserve(q.p2,q.second,"screen","triangle_cover");
+     reserve(q.p3,q.third,"screen","triangle_outlet_screen");
+     coverId=q.p2.id;
+     triangle={basis:"observed_1f_2f_3f_targets_not_contact",sourceDetailId:"cover",ball:{...ball},outlet:{id:q.outlet.id,point:{...q.outlet.at}},
+       first:{id:q.first.id,arrival:q.a1},second:{id:q.p2.id,arrival:q.a2},third:{id:q.p3.id,arrival:q.a3}};
+   }
+ }
+ if(presser&&!triangle&&!fixed(presser,"press","first_pressure",point(ball.x,ball.y))){
    // V68: the keeper's reserved target can overlap the nominal press
    // destination. Preserve that target and choose the closest legal
    // pressure approach; the ordinary contact solver still owns tackles.
@@ -135,8 +182,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  const coverCandidates=defend.filter(p=>!p.isKeeper&&p.id!==presserId&&(!transition||p.id===transition.coverId))
    .sort((a,b)=>dist(a.at,point(ball.x,ball.y+goalSide*m.coverDepth))-
      dist(b.at,point(ball.x,ball.y+goalSide*m.coverDepth))||order(a,b));
- let coverId=null;
- if(presser){
+ if(presser&&!triangle){
    for(const p of coverCandidates){
      const slots=[0,-spacing,spacing,-2*spacing,2*spacing].map(dx=>point(ball.x+dx,ball.y+dir*m.coverDepth))
        .filter(q=>dir*(q.y-ball.y)>=Math.min(spacing,m.coverDepth)-1e-8&&free(p,q));
@@ -149,7 +195,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  // separated destination is reserved; the ordinary motion/contact
  // solver still determines whether the defender actually gets there.
  let boxScreen=null;
- if(reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.boxScreenRecovery===true&&!transition){
+ if(reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.boxScreenRecovery===true&&!transition&&!triangle){
    const goal={x:config.width/2,y:dir===1?config.length:0},d=dist(ball,goal);
    if(d<=25&&dir*(goal.y-ball.y)>=spacing+1){
      const options=[];
@@ -227,7 +273,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  // Remaining defenders shift as a line around their existing positions.
  // Keep goal-side screens where possible and preserve separation.
- for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId&&p.id!==boxScreen?.id)){
+ for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId&&p.id!==boxScreen?.id&&p.id!==triangle?.third.id)){
    const shift=clamp((ball.x-config.width/2)*.45,-m.shiftLimit,m.shiftLimit);
    const y=transition?.choice==="fall"?clamp(dir===1?Math.max(p.at.y,ball.y+config.transition.fallDepth):Math.min(p.at.y,ball.y-config.transition.fallDepth),0,config.length):
      clamp(p.at.y+clamp((ball.y-p.at.y)*.18,-5,5),0,config.length);
@@ -237,5 +283,5 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  if(targets.length!==current.length)return null;
  return {basis:"simulated_complementary_local_targets_not_tracking",side,carrierId,
-   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{}),...(boxScreen?{boxScreen}:{})};
+   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{}),...(boxScreen?{boxScreen}:{}),...(triangle?{defenceTriangle:triangle}:{})};
 }

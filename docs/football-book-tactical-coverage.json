@@ -327,6 +327,12 @@
       "symbol": "resolveLeagueMarkingSystem",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Rollebasert markeringsvalg mot dokumentert spillvending/innlegg uten eksplisitte scenariocues, kildebelagt marking kreves for individuell oppfølging. Én eksisterende boksport."
+    },
+    "TRI": {
+      "file": "src/football-matchday-local-organization.js",
+      "symbol": "allocateLocalOrganization",
+      "test": "scripts/simulate-matchday-v02.mjs",
+      "scope": "V105 opt-in: 1F–2F–3F i felles observert geometri; tre separate spillere, kapasitet og sikring, faktisk avskjæring i avgrenset test. Ingen ekstra trekning eller automatisk ballvinning; standardmotor uendret."
     }
   },
   "entries": [
@@ -398,10 +404,11 @@
         "L",
         "M",
         "DT",
-        "CSS"
+        "CSS",
+        "TRI"
       ],
-      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes. Foreslått avgrenset forsvarstriangel i eksplisitt geometrisk scenario; ingen generell posisjonsmotor. Sideforskyvning og motsatt backs bakre-stolpe-sikring er foreslått med separat scenariotiming i eksisterende innleggsfase.",
-      "nextCheck": "Bekreft CI; utvid til overlevering, andre flankesituasjoner og ordinær kampflyt uten oppdiktede koordinater."
+      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes. Foreslått avgrenset forsvarstriangel i eksplisitt geometrisk scenario; ingen generell posisjonsmotor. Sideforskyvning og motsatt backs bakre-stolpe-sikring er foreslått med separat scenariotiming i eksisterende innleggsfase. V105: tre komplementære målposisjoner ved kjente, nåbare oppgaver, inklusive eventuell lokal overtakelse av førsteforsvareransvar. Fysisk avskjæring verifisert i avgrenset geometrisk scenario; bred kampstabilitet er ikke etablert og funksjonen er eksplisitt eksperimentell.",
+      "nextCheck": "Bekreft full kampdekning med V105-profilen, pressutløsere, overlevering og sideforskyvning. Ikke aktiver som standard før dokumentert stabilitet og forbedret kampdynamikk."
     },
     {
       "id": "duels",
