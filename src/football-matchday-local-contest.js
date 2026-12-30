@@ -282,6 +282,61 @@ function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end){
    repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
      ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}}};
 }
+// At a corner, two tacklers can force a unique centered player to
+// clear a whole ball across just one line. No inferred goal or receipt.
+function resolveDualBoundaryPoke(c,rows,actor,near,ball,start,end){
+ const speed=6;
+ if(c.shotSelectionPolicy!=="prefer_clear_advance_v1"||
+   ball.x<0||ball.x>c.width||ball.y<0||ball.y>c.length||
+   Math.min(ball.x,c.width-ball.x)>1||Math.min(ball.y,c.length-ball.y)>1||
+   near.length!==2||actor.cap.speed>=speed||near.some(q=>q.side===actor.side||q.d<=.05))return null;
+ const options=[];
+ for(let i=0;i<72;i++){
+   const u={x:Math.cos(i*Math.PI/36),y:Math.sin(i*Math.PI/36)};
+   const hits=[["x",0,u.x],["x",c.width,u.x],["y",0,u.y],["y",c.length,u.y]]
+     .filter(([axis,line,v])=>line===0?v<0:v>0)
+     .map(([axis,line,v])=>({axis,line,v,center:(line-ball[axis])/v}))
+     .filter(h=>h.center>=0).sort((a,b)=>a.center-b.center);
+   const h=hits[0];if(!h)continue;
+   const length=h.center+.110001/Math.abs(h.v),duration=length/speed;
+   if(duration>.55||start+duration>=end||hits[1]?.center<=length)continue;
+   const at=t=>({x:ball.x+speed*t*u.x,y:ball.y+speed*t*u.y});
+   const crossing=at(h.center/speed);crossing[h.axis]=h.line;
+   const target=at(duration),other=h.axis==="y"?"x":"y",limit=other==="x"?c.width:c.length;
+   if(Math.min(ball[other],target[other])<0||Math.max(ball[other],target[other])>limit||
+      (h.axis==="y"&&Math.min(crossing.x,target.x)<=c.width/2+3.9&&Math.max(crossing.x,target.x)>=c.width/2-3.9))continue;
+   const close=near.map(q=>{
+     const radialSpeed=speed*((ball.x-q.from.x)*u.x+(ball.y-q.from.y)*u.y)/q.d;
+     const maxRunningSpeed=Math.min(q.cap.speed,q.cap.acceleration*Math.max(0,duration-q.cap.reaction));
+     const deadline=Math.min(duration,q.cap.reaction);
+     const margin=dist(q.from,at(deadline))-capacityDistance(q.cap,deadline)-c.receiveRadius;
+     return {id:q.id,margin,radialSpeed,maxRunningSpeed,deadline,basis:"nominal_dual_tackle_separation"};
+   });
+   if(close.some(q=>q.radialSpeed<=q.maxRunningSpeed+1e-8||q.margin<=1e-8))continue;
+   const clearance=rows.filter(q=>q!==actor&&!near.includes(q)).map(q=>{
+     const along=Math.max(0,Math.min(length,(q.from.x-ball.x)*u.x+(q.from.y-ball.y)*u.y));
+     return {id:q.id,margin:dist(q.from,{x:ball.x+along*u.x,y:ball.y+along*u.y})-capacityDistance(q.cap,duration)-c.receiveRadius};
+   });
+   if(clearance.some(q=>q.margin<=1e-8))continue;
+   const positions=rows.map(q=>{
+     const d=dist(q.from,crossing),f=d?Math.min(1,capacityDistance(q.cap,duration)/d):0;
+     return {id:q.id,x:q.from.x+(crossing.x-q.from.x)*f,y:q.from.y+(crossing.y-q.from.y)*f};
+   });
+   const boundary={basis:h.axis==="y"?"whole_ball_goal_line_clear_poke":"whole_ball_touchline_clear_poke",
+     ...(h.axis==="y"?{defendingSide:h.line===0?"for":"against"}:{}),
+     lastTouch:{id:actor.id,side:actor.side},crossing,outside:target,ballRadius:.11,
+     seconds:start+duration,centerSeconds:start+h.center/speed,
+     adjacentLineWitness:{axis:other,minimum:Math.min(ball[other],target[other]),maximum:Math.max(ball[other],target[other]),limit}};
+   options.push({duration,target,positions,boundary,clearance:[...close,...clearance],separation:Math.min(...close.map(q=>q.radialSpeed-q.maxRunningSpeed))});
+ }
+ options.sort((a,b)=>b.separation-a.separation||a.duration-b.duration||a.target.x-b.target.x||a.target.y-b.target.y);
+ const p=options[0];if(!p)return null;
+ return {terminal:{control:"loose",playerId:null,seconds:start+p.duration},ballPosition:p.boundary.crossing,boundary:p.boundary,
+   space:{pos:id=>p.positions.find(q=>q.id===id)??null},
+   evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:near[0].id,origin:ball,target:p.target,
+     startSeconds:start,endSeconds:start+p.duration,speed,clearance:p.clearance,positions:p.positions,boundary:p.boundary,
+     dualBoundaryRelease:{rivalIds:near.map(q=>q.id)},randomDraws:0}};
+}
 export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null,stationary=false,previous=null){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
@@ -334,7 +389,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  // repeated recovery; keep that evidence distinct for later decisions.
  if(c.contestEscapePolicy==="observed_dual_contest_v1"&&near.length===2){
    const touch=resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end);
-   if(!touch)return null;
+   if(!touch)return resolveDualBoundaryPoke(c,rows,actor,near,ball,start,end);
    const {repeatEscape:selection,...proof}=touch.evidence;
    return {...touch,evidence:{...proof,observedDualPressure:{
      ...selection,basis:"nominal_observed_dual_pressure_access_choice",rivalIds:near.map(q=>q.id)}}};

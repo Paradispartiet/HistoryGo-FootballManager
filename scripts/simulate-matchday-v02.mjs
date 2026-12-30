@@ -3494,7 +3494,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         const weightedFirst=auditFirstHalf(experiment92,fullXi36,fullInit36,weightedCtx);
         const weightedSecond=weightedFirst.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,weightedFirst.result,weightedCtx):null;
         const weighted=weightedSecond??weightedFirst;
-        assert.ok(weighted.coveredSeconds>=(n===3?5400:2470));
+        assert.ok(weighted.coveredSeconds>=(n===3?5400:5025));
         const shots=[...weightedFirst.result.shots,...(weightedSecond?.second.result.shots??[])];
         assert.equal(shots.length,weighted.shotCount);
         const weightedShots=shots.filter(s=>s.evidence.geometry.distancePrior);
@@ -3509,8 +3509,41 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.equal(weighted.fullMatchComplete,true);
           assert.ok(weighted.shotCount<shapeAudit.shotCount);
         }
+        if(n===5){
+          const actions=[...weightedFirst.result.actions,...(weightedSecond?.second.result.actions??[])];
+          const crowded=actions.flatMap(a=>(a.movement?.targets??[]).filter(t=>t.slot==="screen_crowd_recovery").map(t=>({a,t})));
+          assert.ok(crowded.length>0);
+          for(const {a,t} of crowded){
+            assert.equal(t.duty,"screen");
+            assert.ok(Math.hypot(t.target.x-t.from.x,t.target.y-t.from.y)<=5*experiment92.organization.spacing+1e-8);
+            assert.ok(t.target.x>=0&&t.target.x<=experiment92.width&&t.target.y>=0&&t.target.y<=experiment92.length);
+            for(const peer of a.movement.targets.filter(q=>q.id!==t.id&&q.side===t.side)){
+              assert.ok(Math.hypot(peer.target.x-t.target.x,peer.target.y-t.target.y)>=experiment92.organization.spacing-1e-8);
+            }
+          }
+          const k=actions.findIndex(a=>a.contestPoke?.dualBoundaryRelease);
+          assert.ok(k>=0);
+          const a=actions[k],p=a.contestPoke,b=a.boundary;
+          assert.equal(a.after.control,"loose");
+          assert.equal(b.basis,"whole_ball_goal_line_clear_poke");
+          assert.ok(b.outside.y < -b.ballRadius);
+          assert.equal(b.lastTouch.id,p.actorId);
+          assert.equal(b.seconds,a.after.seconds);
+          assert.equal(p.randomDraws,0);
+          assert.ok(p.clearance.length===21&&p.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          const close=p.clearance.filter(q=>q.basis==="nominal_dual_tackle_separation");
+          assert.equal(close.length,2);
+          for(const q of close){
+            assert.ok(p.dualBoundaryRelease.rivalIds.includes(q.id)&&q.radialSpeed>q.maxRunningSpeed);
+          }
+          const w=b.adjacentLineWitness;
+          assert.ok(w.minimum>=0&&w.maximum<=w.limit);
+          assert.equal(actions[k+1].kind,"goal_kick");
+          assert.equal(actions[k+1].after.control,b.defendingSide);
+          assert.ok(actions[k+1].geometry.clearance.every(q=>q.margin>0));
+        }
         if(!weighted.fullMatchComplete)assert.ok(weighted.blocker);
-        console.log("V100 distance weighted experiment",name,weighted.coveredSeconds,weighted.shotCount,weighted.score,weighted.blocker);
+        console.log("V101 distance weighted experiment",name,weighted.coveredSeconds,weighted.shotCount,weighted.score,weighted.blocker);
         console.log("V99 keeper recovery experiment",name,JSON.stringify({baseline:baseline99,trial:variation,blocker:shapeAudit.blocker}));
         console.log("V98 mixed shot sample",name,audit.coveredSeconds,audit.shotCount,audit.score,audit.blocker);
       }

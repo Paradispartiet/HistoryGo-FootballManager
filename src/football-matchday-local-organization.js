@@ -166,6 +166,17 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
      nearby.sort((a,b)=>Math.max(0,dir*(p.at.y-a.y))-Math.max(0,dir*(p.at.y-b.y))||
        score(a)-score(b)||a.x-b.x||a.y-b.y);
      if(nearby.length){reserve(p,nearby[0],duty,"screen_reorganization");relocated.push(p.id);return true;}
+     // A mass recovery race can leave an entire defensive line clustered
+     // near the corner. Keep the same separation and actual start points,
+     // but permit a wider recovery destination if the local grid is full.
+     if(adaptation?.keeperShapeRecovery===true){
+       const wider=[spacing*4,spacing*5].flatMap(r=>Array.from({length:48},(_,i)=>
+         point(p.at.x+r*Math.cos(i*Math.PI/24),p.at.y+r*Math.sin(i*Math.PI/24))))
+         .filter(q=>dist(q,p.at)<=spacing*5+1e-8&&free(p,q));
+       wider.sort((a,b)=>Math.max(0,dir*(p.at.y-a.y))-Math.max(0,dir*(p.at.y-b.y))||
+         score(a)-score(b)||a.x-b.x||a.y-b.y);
+       if(wider.length){reserve(p,wider[0],duty,"screen_crowd_recovery");relocated.push(p.id);return true;}
+     }
    }
    return false;
  }
