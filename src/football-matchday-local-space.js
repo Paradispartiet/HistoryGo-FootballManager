@@ -539,8 +539,15 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
           origin,target:origin,progress:0,observedClearance:0};
       }
     }
-    if(!quick&&!a&&!carry)carry=chooseClosingProtection(space,config,xi,state,end);
-    if(!quick&&!a&&!carry)carry=choosePressureEscapeCarry(space,config,xi,state,end);
+    // A keeper with a witnessed ground receipt may protect the ball
+    // until the whistle. After a shield, allow a bounded escape on foot.
+    // Only the separate mixed-shot trial enables these fallback choices.
+    const keeperFallback=context.mixedShotRolls===true&&keeperOutlet;
+    const retainedGroundBall=(latest?.kind==="carry"&&latest.result==="carry_retained")||
+      (latest?.kind==="pass"&&latest.result==="received"&&origin&&latest.ballPosition&&distance(origin,latest.ballPosition)<=1e-8);
+    if(!quick&&!a&&!carry)carry=chooseClosingProtection(space,config,xi,state,end,keeperFallback&&retainedGroundBall);
+    if(!quick&&!a&&!carry)carry=choosePressureEscapeCarry(space,config,xi,state,end,
+      keeperFallback&&latest?.kind==="defensive_duel"&&latest.result==="shielded_retained");
     if(carry){
       const before={...state},move=executeLocalCarry(space,config,carry);
       const duel=move.contact&&validLocalDuel(config)?resolveLocalDefensiveDuel(space,config,move,before,end):null;

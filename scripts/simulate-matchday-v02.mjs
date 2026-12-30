@@ -3378,6 +3378,29 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         return [name,quality.coveredSeconds.toFixed(6),quality.shots,audit.blocker??"complete"].join(" | ");
       });
       console.log("V93 additional contexts",rows93);
+      // A faster challenger can reach the center from outside reception range.
+      {
+        const {resolveContestPoke:poke98}=await import("../src/football-matchday-local-contest.js");
+        const c={...experiment92,players:experiment92.players.map(p=>p.id==="bh5"?
+          {...p,capacity:{...p.capacity,readiness:.79}}:p)};
+        const ball={x:34,y:52};
+        const positions=c.players.map((p,i)=>({id:p.id,...(p.id==="bh5"?{x:33.25,y:52}:
+          p.id==="d6"?{x:34.94,y:52}:{x:5+i%5*3,y:10+Math.floor(i/5)*3})}));
+        const race={result:"contested_recovery",contestId:"bh5",terminal:{control:"loose",playerId:null,seconds:100},
+          ballPosition:ball,space:{pos:id=>positions.find(p=>p.id===id)}};
+        const released=poke98(c,fullXi36,race,102,false,null,true);
+        assert.ok(released);
+        assert.equal(released.terminal.control,"loose");
+        assert.equal(released.terminal.playerId,null);
+        const proof=released.evidence.contestApproach,[first,second]=proof.arrivals;
+        assert.equal(proof.actorId,"d6");
+        assert.equal(proof.brakingRivalId,"bh5");
+        assert.ok(first.time<second.time&&first.travelBudget>c.receiveRadius);
+        assert.ok(Math.abs(Math.hypot(second.from.x-ball.x,second.from.y-ball.y)-c.receiveRadius)<1e-8);
+        assert.ok(released.evidence.clearance.every(q=>q.margin>0));
+        assert.equal(poke98({...c,shotSelectionPolicy:undefined},fullXi36,race,102,false,null,true),null);
+        assert.equal(poke98(c,fullXi36,race,100.5,false,null,true),null);
+      }
       // Separate opt-in sample. Never compare a partial count to a full match total.
       for(const n of [3,5]){
         const name="v93-paired-"+n;
@@ -3391,9 +3414,26 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         const first=auditFirstHalf(experiment92,fullXi36,fullInit36,ctx);
         assert.ok(first.firstHalfComplete);
         const audit=audit63(experiment92,fullXi36,fullInit36,first.result,ctx);
-        assert.ok(audit.coveredSeconds>=(n===3?4748:4790));
-        assert.ok(audit.fullMatchComplete||audit.blocker);
-        console.log("V97 mixed shot sample",name,audit.coveredSeconds,audit.shotCount,audit.score,audit.blocker);
+        assert.equal(audit.coveredSeconds,5400);
+        assert.equal(audit.fullMatchComplete,true);
+        assert.equal(audit.blocker,null);
+        assert.ok(audit.shotCount<(n===3?69:71));
+        const actions=[...first.result.actions,...audit.second.result.actions];
+        if(n===3){
+          const escape=actions.find(a=>a.geometry?.basis==="simulated_observed_pressure_escape_carry"&&a.before.playerId==="bh0");
+          assert.ok(escape&&escape.geometry.progress<=0&&escape.geometry.observedClearance>0);
+          assert.equal(escape.kind,"carry");
+          assert.ok(escape.after.seconds>escape.before.seconds);
+        }else{
+          const closing=actions.at(-1);
+          assert.equal(closing.kind,"carry");
+          assert.equal(closing.geometry.basis,"simulated_verified_closing_protection");
+          assert.equal(closing.before.playerId,"d1");
+          assert.equal(closing.after.seconds,5400);
+          assert.equal(closing.geometry.firstContact,null);
+          assert.deepEqual(closing.geometry.target,closing.geometry.origin);
+        }
+        console.log("V98 mixed shot sample",name,audit.coveredSeconds,audit.shotCount,audit.score,audit.blocker);
       }
       if(process.env.GITHUB_STEP_SUMMARY){
         const {appendFileSync}=await import("node:fs");

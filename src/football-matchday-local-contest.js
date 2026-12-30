@@ -297,8 +297,13 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  if(!centered.length&&stationary===true&&["stationary_contest_approach_v1","bounded_contest_chain_v1","observed_dual_contest_v1"].includes(c.contestEscapePolicy)){
    const arrivals=rows.map(q=>({...q,time:capacityArrival(q.cap,q.d)})).sort((a,b)=>a.time-b.time);
    const first=arrivals[0],second=arrivals[1];
+   // A faster opponent can reach the center first even when the slower
+   // challenger is the one already within reception reach. Preserve the
+   // one-second approach limit, opposing sides and unique arrival test.
+   const opposingReach=first&&second&&c.shotSelectionPolicy==="prefer_clear_advance_v1"&&
+     second.side!==first.side&&second.d<=c.receiveRadius+1e-8;
    if(!first||!second||!finite(first.time)||first.time<=0||first.time>1||
-     second.time-first.time<=1e-8||first.d>c.receiveRadius+1e-8||
+     second.time-first.time<=1e-8||(first.d>c.receiveRadius+1e-8&&!opposingReach)||
      start+first.time>=end||!rows.some(q=>q.side!==first.side&&q.d<=c.receiveRadius+capacityDistance(q.cap,first.time)))return null;
    // A late challenger can brake at tackling distance instead of running
    // through the first player's feet. Never break an equal arrival.
