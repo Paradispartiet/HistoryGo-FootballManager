@@ -3494,7 +3494,9 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         const weightedFirst=auditFirstHalf(experiment92,fullXi36,fullInit36,weightedCtx);
         const weightedSecond=weightedFirst.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,weightedFirst.result,weightedCtx):null;
         const weighted=weightedSecond??weightedFirst;
-        assert.ok(weighted.coveredSeconds>=(n===3?5400:5025));
+        assert.equal(weighted.coveredSeconds,5400);
+        assert.equal(weighted.fullMatchComplete,true);
+        assert.equal(weighted.blocker,null);
         const shots=[...weightedFirst.result.shots,...(weightedSecond?.second.result.shots??[])];
         assert.equal(shots.length,weighted.shotCount);
         const weightedShots=shots.filter(s=>s.evidence.geometry.distancePrior);
@@ -3541,9 +3543,38 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.equal(actions[k+1].kind,"goal_kick");
           assert.equal(actions[k+1].after.control,b.defendingSide);
           assert.ok(actions[k+1].geometry.clearance.every(q=>q.margin>0));
+          const release=actions.find(a=>a.contestPoke?.opposedGroundClearance);
+          assert.ok(release);
+          const ground=release.contestPoke,e=ground.opposedGroundClearance;
+          assert.equal(ground.randomDraws,0);
+          assert.equal(ground.speed,experiment92.model.ballSpeed);
+          const dt=ground.endSeconds-ground.startSeconds;
+          const dx=ground.target.x-ground.origin.x,dy=ground.target.y-ground.origin.y,D=Math.hypot(dx,dy);
+          assert.ok(dt>0&&dt<=1&&Math.abs(D-ground.speed*dt)<1e-8);
+          assert.ok(ground.target.x>.11&&ground.target.x<experiment92.width-.11&&ground.target.y>.11&&ground.target.y<experiment92.length-.11);
+          assert.equal(ground.clearance.length,21);
+          assert.ok(ground.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          const rivals=ground.clearance.filter(q=>q.basis==="nominal_opposed_clearance_reaction_envelope");
+          assert.equal(rivals.length,2);
+          const rad=e.approaches.map(q=>({x:(ground.origin.x-q.from.x)/q.distance,y:(ground.origin.y-q.from.y)/q.distance}));
+          assert.ok(rad[0].x*rad[1].x+rad[0].y*rad[1].y<-.7);
+          for(const q of rivals){
+            const approach=e.approaches.find(p=>p.id===q.id);
+            assert.ok(approach.distance>.05&&approach.distance<=experiment92.receiveRadius+1e-8);
+            assert.ok(q.projection>0&&q.reactionSeconds>0&&q.reactionSeconds<=dt&&q.rate>q.speedCap);
+            const x=ground.origin.x+dx/D*ground.speed*q.reactionSeconds-approach.from.x;
+            const y=ground.origin.y+dy/D*ground.speed*q.reactionSeconds-approach.from.y;
+            assert.ok(Math.abs(Math.hypot(x,y)-experiment92.receiveRadius-q.margin)<1e-8);
+          }
+          // The original touch remains a loose release. The subsequent
+          // independent race can award control to the opposite side.
+          assert.equal(release.result,"controlled_recovery");
+          assert.ok(release.after.seconds>ground.endSeconds);
+          assert.notEqual(release.after.control,experiment92.players.find(p=>p.id===ground.actorId).side);
+          assert.ok(release.candidates.some(q=>q.id===release.after.playerId));
         }
         if(!weighted.fullMatchComplete)assert.ok(weighted.blocker);
-        console.log("V101 distance weighted experiment",name,weighted.coveredSeconds,weighted.shotCount,weighted.score,weighted.blocker);
+        console.log("V102 distance weighted experiment",name,weighted.coveredSeconds,weighted.shotCount,weighted.score,weighted.blocker);
         console.log("V99 keeper recovery experiment",name,JSON.stringify({baseline:baseline99,trial:variation,blocker:shapeAudit.blocker}));
         console.log("V98 mixed shot sample",name,audit.coveredSeconds,audit.shotCount,audit.score,audit.blocker);
       }
