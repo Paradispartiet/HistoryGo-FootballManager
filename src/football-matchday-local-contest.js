@@ -356,7 +356,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
    (p.d<=c.receiveRadius||(reachAware&&p.d<=c.receiveRadius+capacityDistance(p.cap,.55)));
  const secondaryCandidates=rows.filter(p=>p!==actor&&p!==rival&&p.side!==actor.side&&observedSecondary(p));
  const firstContest=(reachAware||c.contestEscapePolicy==="observed_secondary_press_v1")&&!repeatEscape&&secondaryCandidates.length>0;
- let expandedFirst=false,blockedDirect=false;
+ let expandedFirst=false,blockedDirect=false,teamEnvelope=false;
  function attempt(angle,duration=.25,lateral=false){
  let flight=duration,length=flight*speed,boundary=null;
  if(start+flight>=end)return null;
@@ -426,6 +426,10 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
      p.d>c.model.tackleRadius&&p.d<=c.receiveRadius){
     const witness=secondaryPressClearance(ball,u,speed,flight,p,c.model.tackleRadius,c.receiveRadius);
     if(witness)return {...witness,basis:"nominal_teammate_release_reach_envelope"};
+  }
+  if(teamEnvelope&&margin<=0&&!boundary&&p.side===actor.side&&observedSecondary(p)){
+    const witness=secondaryPressClearance(ball,u,speed,flight,p,c.model.tackleRadius,c.receiveRadius);
+    if(witness)return {...witness,basis:"nominal_observed_teammate_reach_envelope"};
   }
   return {id:p.id,margin};
  });
@@ -602,7 +606,19 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  const progress=p=>(actor.side==="for"?1:-1)*(p.evidence.target.y-ball.y);
  const margin=p=>Math.min(...p.evidence.clearance.map(q=>q.margin));
  options.sort((a,b)=>progress(b)-progress(a)||margin(b)-margin(a)||a.evidence.target.x-b.evidence.target.x);
- if(options.length||!firstContest)return options[0]??null;
+ if(options.length)return options[0];
+ // A nearby teammate may be clear by the time their reaction permits
+ // reception. Prove the complete time-dependent reach envelope before
+ // allowing a release; the independent race still decides control.
+ if(c.shotSelectionPolicy==="prefer_clear_advance_v1"&&rows.some(p=>p!==actor&&p.side===actor.side&&observedSecondary(p))){
+   teamEnvelope=true;
+   const clear=[...repeatPressGrid(),...repeatPressGrid(true)].map(({duration,degrees})=>attempt(degrees*Math.PI/180,duration))
+     .filter(p=>p&&!p.boundary&&p.evidence.clearance.some(q=>q.basis==="nominal_observed_teammate_reach_envelope"));
+   teamEnvelope=false;
+   clear.sort((a,b)=>progress(b)-progress(a)||margin(b)-margin(a)||a.evidence.target.x-b.evidence.target.x);
+   if(clear.length)return {...clear[0],evidence:{...clear[0].evidence,observedTeammateRelease:true}};
+ }
+ if(!firstContest)return null;
  // V74: the second presser is already observable at the first contest.
  // Reuse the time-dependent clearance witness, not fictitious earlier
  // recoveries. All other players retain their existing physical envelope.

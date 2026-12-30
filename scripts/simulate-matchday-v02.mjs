@@ -3444,7 +3444,7 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         const shapeFirst=auditFirstHalf(experiment92,fullXi36,fullInit36,shapeCtx);
         const shapeSecond=shapeFirst.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,shapeFirst.result,shapeCtx):null;
         const shapeAudit=shapeSecond??shapeFirst,variation=variation99(experiment92,shapeAudit);
-        assert.ok(variation&&variation.coveredSeconds>=(n===3?5400:2453));
+        assert.ok(variation&&variation.coveredSeconds===5400&&variation.complete);
         assert.equal(variation.complete,shapeAudit.fullMatchComplete);
         assert.equal(variation.sides.for.shots+variation.sides.against.shots,shapeAudit.shotCount);
         if(!variation.complete)assert.ok(shapeAudit.blocker);
@@ -3463,10 +3463,54 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         }
         for(const side of ["for","against"]){
           const row=variation.sides[side];
-          assert.ok(row.maximumObservedKeeperDepth<25&&row.maximumObservedKeeperDepth<baseline99.sides[side].maximumObservedKeeperDepth);
+          // Preserve the prior bound through the previously audited interval.
+          const prefixEnd=n===3?5400:2453.295284951561;
+          const prefixDepth=observed.filter(a=>a.before.seconds<prefixEnd).flatMap(a=>(a.movement?.targets??[])
+            .filter(t=>t.side===side&&experiment92.players.find(p=>p.id===t.id)?.isKeeper)
+            .map(t=>Math.abs(t.from.y-(side==="for"?0:experiment92.length))));
+          assert.ok(prefixDepth.length&&Math.max(...prefixDepth)<25);
+          assert.ok(row.maximumObservedKeeperDepth<(n===3?25:33)&&row.maximumObservedKeeperDepth<baseline99.sides[side].maximumObservedKeeperDepth);
           assert.ok(row.keeperRecoveryObservations>0&&row.advancedKeeperReceipts<=row.keeperReceipts&&row.keeperReceipts<=row.completedPasses);
           assert.ok(row.longestWithinHalfShotGapSeconds<=2700);
         }
+        if(n===5){
+          const releases=observed.filter(a=>a.contestPoke?.observedTeammateRelease);
+          assert.ok(releases.length>0);
+          for(const action of releases){
+            const poke=action.contestPoke;
+            assert.ok(poke.clearance.length===20&&poke.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+            const witnesses=poke.clearance.filter(q=>q.basis==="nominal_observed_teammate_reach_envelope");
+            assert.ok(witnesses.length>0);
+            for(const q of witnesses){
+              assert.equal(experiment92.players.find(p=>p.id===q.id).side,experiment92.players.find(p=>p.id===poke.actorId).side);
+              assert.ok(q.earlyMargin>0&&q.reactionMargin>0&&q.reactionSeconds>0);
+            }
+            assert.equal(poke.randomDraws,0);
+          }
+        }
+        const weightedCtx={...shapeCtx,distanceWeightedShots:true};
+        assert.notEqual(key72(...args,weightedCtx),key72(...args,shapeCtx));
+        assert.equal(shotKey72(...args,weightedCtx),key);
+        const weightedFirst=auditFirstHalf(experiment92,fullXi36,fullInit36,weightedCtx);
+        const weightedSecond=weightedFirst.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,weightedFirst.result,weightedCtx):null;
+        const weighted=weightedSecond??weightedFirst;
+        assert.ok(weighted.coveredSeconds>=(n===3?5400:2470));
+        const shots=[...weightedFirst.result.shots,...(weightedSecond?.second.result.shots??[])];
+        assert.equal(shots.length,weighted.shotCount);
+        const weightedShots=shots.filter(s=>s.evidence.geometry.distancePrior);
+        assert.ok(weightedShots.length>0);
+        for(const shot of weightedShots){
+          const g=shot.evidence.geometry,p=g.distancePrior;
+          assert.ok(p.weight>0&&p.weight<=1&&Math.abs(p.weight-1/(1+(g.goalDistance/14)**2))<1e-8);
+          assert.equal(g.quality,Math.round(Math.max(.03,Math.min(.65,p.baseQuality*p.weight))*100)/100);
+          assert.ok(g.quality<=p.baseQuality);
+        }
+        if(n===3){
+          assert.equal(weighted.fullMatchComplete,true);
+          assert.ok(weighted.shotCount<shapeAudit.shotCount);
+        }
+        if(!weighted.fullMatchComplete)assert.ok(weighted.blocker);
+        console.log("V100 distance weighted experiment",name,weighted.coveredSeconds,weighted.shotCount,weighted.score,weighted.blocker);
         console.log("V99 keeper recovery experiment",name,JSON.stringify({baseline:baseline99,trial:variation,blocker:shapeAudit.blocker}));
         console.log("V98 mixed shot sample",name,audit.coveredSeconds,audit.shotCount,audit.score,audit.blocker);
       }

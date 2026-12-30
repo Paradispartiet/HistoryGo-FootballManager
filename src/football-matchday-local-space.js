@@ -484,7 +484,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     if(state.seconds>=end){stop="episode_end";break;}
     // V7: shot selection precedes the pass fallback. Only a supported
     // local opening creates a shot; the existing ledger owns its xG.
-    const shot=finish&&!multi?null:chooseLocalShot(space,config,state,end);
+    const shot=finish&&!multi?null:chooseLocalShot(space,config,state,end,context.distanceWeightedShots===true);
     // V92: compare before resolving the shot or drawing its outcome.
     // A visible lane is a proposal only. Moving opponents can still tackle.
     const advance=shot&&config.shotSelectionPolicy==="prefer_clear_advance_v1"&&shot.quality<.20
