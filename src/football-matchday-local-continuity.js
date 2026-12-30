@@ -21,6 +21,7 @@ export function continuityKey(config,xi,initial,end,context){
  const parts=[config,xi,initial,end,context.continuitySeed,context.planId??null,context.eventId??null,context.period??null];
  if(context.pairedRecyclePressureRolls===true)parts.push("paired_recycle_pressure_rolls_v1");
  if(context.mixedShotRolls===true)parts.push("mixed_shot_rolls_v1");
+ if(context.keeperShapeRecovery===true)parts.push("keeper_shape_recovery_v1");
  return JSON.stringify(parts);
 }
 // V72: keep the checkpoint bound to the complete policy, while the
@@ -28,7 +29,7 @@ export function continuityKey(config,xi,initial,end,context){
 export function continuousShotKey(config,xi,initial,end,context){
  if(context.pairedRecyclePressureRolls!==true)return continuityKey(config,xi,initial,end,context);
  const {recyclePressurePolicy,escapeCarryPolicy,cornerRestartPolicy,contestEscapePolicy,passWindowPolicy,keeperOutletPolicy,keeperRecoveryPolicy,contestSelectionPolicy,touchlineContestPolicy,shotSelectionPolicy,...baseline}=config;
- return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false});
+ return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false,keeperShapeRecovery:false});
 }
 export function continuousShotRoll(key,ordinal,mixed=false){
  if(!mixed)return hash(key+":shot:"+ordinal)/4294967296;

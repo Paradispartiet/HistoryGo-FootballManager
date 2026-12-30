@@ -254,3 +254,56 @@ export function auditMatchDynamics(match){
   reciprocalRuns:runs.length,reciprocalPasses:runs.reduce((n,r)=>n+r.passes,0),
   reciprocalSeconds:runs.reduce((n,r)=>n+r.durationSeconds,0),longestReciprocalRun:longest};
 }
+
+// V99: describe the audited play interval, including partial trial runs.
+// Player roles come from the supplied configuration, never player IDs.
+export function auditTacticalVariation(config,match){
+ const quality=auditMatchDynamics(match);
+ if(!quality||!finite(config?.length)||config.length<=0||!Array.isArray(config.players))return null;
+ const players=new Map(config.players.map(p=>[p.id,p]));
+ if(players.size!==config.players.length)return null;
+ const firstOnly=match.basis==="audited_first_half_prefix_not_authoritative_match";
+ const periods=firstOnly?[match.result]:[match.first.result,match.second.result];
+ const sides=Object.fromEntries(["for","against"].map(side=>[side,{
+   completedPasses:0,keeperReceipts:0,advancedKeeperReceipts:0,shots:0,
+   keeperRecoveryObservations:0,maximumObservedKeeperDepth:null,longestWithinHalfShotGapSeconds:0
+ }]));
+ for(const period of periods){
+   const last={for:period.actions[0]?.before.seconds??0,against:period.actions[0]?.before.seconds??0};
+   for(const a of period.actions){
+     const side=a.before?.control;
+     if(a.kind==="pass"&&a.result==="received"){
+       const receiver=players.get(a.after?.playerId),row=sides[side];
+       if(!row||!receiver||receiver.side!==side||!finite(a.ballPosition?.y))return null;
+       row.completedPasses++;
+       if(receiver.isKeeper){
+         row.keeperReceipts++;
+         const depth=side==="for"?a.ballPosition.y:config.length-a.ballPosition.y;
+         if(depth>16.5)row.advancedKeeperReceipts++;
+       }
+     }
+     if(a.kind==="finish"){
+       const row=sides[side];if(!row)return null;
+       row.shots++;
+       row.longestWithinHalfShotGapSeconds=Math.max(row.longestWithinHalfShotGapSeconds,a.after.seconds-last[side]);
+       last[side]=a.after.seconds;
+     }
+     for(const target of a.movement?.targets??[]){
+       const player=players.get(target.id);
+       if(!player?.isKeeper||!finite(target.from?.y))continue;
+       const row=sides[player.side];if(!row)return null;
+       const depth=player.side==="for"?target.from.y:config.length-target.from.y;
+       row.maximumObservedKeeperDepth=Math.max(row.maximumObservedKeeperDepth??0,depth);
+       if(target.slot==="keeper_shape_recovery")row.keeperRecoveryObservations++;
+     }
+   }
+   for(const side of ["for","against"]){
+     sides[side].longestWithinHalfShotGapSeconds=Math.max(sides[side].longestWithinHalfShotGapSeconds,period.terminal.seconds-last[side]);
+   }
+ }
+ for(const row of Object.values(sides)){
+   row.keeperReceiptShare=row.completedPasses?row.keeperReceipts/row.completedPasses:null;
+ }
+ return {basis:"audited_tactical_variation_diagnostic",coveredSeconds:quality.coveredSeconds,
+   complete:match.fullMatchComplete===true,sides};
+}
