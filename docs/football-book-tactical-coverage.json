@@ -4091,7 +4091,7 @@
         "CPT2",
         "CPR"
       ],
-      "implemented": "V106 identifiserer to observerbare signaler fra faktisk kontrollert mottak og åpner eksperimentell pressfelle bare ved gyldig, nåbar 1F–2F–3F-struktur. Ingen automatisk takling eller bonus. Avgrensede tester bekrefter klar returdekning, venting uten sikring og avvisning av foreldet signal. V107 rapporterer årsaken til manglende pressberedskap og kan foreslå to kapasitetsavgrensede sikringsposisjoner uten å utføre bevegelsen.",
+      "implemented": "V106 identifiserer to observerbare signaler fra faktisk kontrollert mottak og åpner eksperimentell pressfelle bare ved gyldig, nåbar 1F–2F–3F-struktur. Ingen automatisk takling eller bonus. Avgrensede tester bekrefter klar returdekning, venting uten sikring og avvisning av foreldet signal. V107 rapporterer årsaken til manglende pressberedskap og kan foreslå to kapasitetsavgrensede sikringsposisjoner uten å utføre bevegelsen. V109 vurderer også et avgrenset sikringspar etter et fullført mottak uten pressignal; begge forslag må passe den uendrede målallokeringen, og de utføres ikke.",
       "nextCheck": "To fulle V107-auditkamper: 214 signaler, 199 førsteforsvarer for langt unna, tre ingen tilgjengelig førsteforsvarer, åtte ingen utvei, tre overgangsprioritet, én ulovlig geometri; 16 posisjonsforslag. Skuddjournalene er identiske med V106. Aktiv posisjonsendring ble forkastet etter ufullførte testkamper. Forbedre forberedende plassering uten å svekke kravene til kapasitet og sikring. Feilvendt mottak og svak berøring krever egen observasjon."
     },
     {

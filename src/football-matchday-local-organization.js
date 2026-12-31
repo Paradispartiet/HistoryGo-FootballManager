@@ -341,7 +341,46 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
      [0,dir*spacing].map(dy=>point(p.at.x+shift+dx,y+dy)));
    if(!allocate(p,"screen",transition?.choice==="fall"?"recovery_depth":"screen",candidates))return null;
  }
+ // V109: after ordinary allocation inspect a jointly feasible pair.
+ // Active trials failed match completion; never replace existing targets.
+ let compactPair=null;
+ if(reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.pressShapeAudit===true&&adaptation?.preCuePreparationAudit===true&&adaptation?.defenceTriangle===true&&
+   adaptation?.pressTriggerRequired===true&&!adaptation.collectivePressCue&&!transition&&!triangle&&!boxScreen&&
+   ball.y>=config.length/3&&ball.y<=config.length*2/3){
+   const screens=defend.filter(p=>!p.isKeeper&&p.defendDuty==="screen"&&dir*(p.at.y-ball.y)>=0&&
+     dist(p.at,ball)<=24&&targets.some(t=>t.id===p.id&&t.slot==="screen"));
+   const pairs=[];
+   const candidate=(p,dest)=>{
+     const base=targets.find(t=>t.id===p.id),c=localCapacity(config,p.id),d=dist(p.at,dest);
+     if(!c||d<.25||dist(base.target,dest)<=.25)return null;
+     const step=Math.min(d,spacing/2,capacityDistance(c,2));
+     if(step<.25)return null;
+     const target=point(p.at.x+(dest.x-p.at.x)*step/d,p.at.y+(dest.y-p.at.y)*step/d);
+     const gain=dist(base.target,dest)-dist(target,dest);
+     if(gain<.5||dir*(target.y-ball.y)<0||dist(target,ball)<spacing-1e-8)return null;
+     return {p,base,target,gain,destination:dest,remaining:dist(target,dest),arrival:capacityArrival(c,step)};
+   };
+   for(const sign of [-1,1]){
+     const near=point(ball.x+sign*spacing*.5,ball.y+dir*spacing);
+     const deep=point(ball.x-sign*spacing,ball.y+dir*(spacing+m.coverDepth));
+     for(const p of screens)for(const q of screens){
+       if(p===q)continue;
+       const a=candidate(p,near),b=candidate(q,deep);
+       if(!a||!b||dist(a.target,b.target)<spacing-1e-8||dir*(b.target.y-a.target.y)<spacing*.5)continue;
+       if(targets.some(t=>t.side!==side&&t.id!==p.id&&t.id!==q.id&&
+         (dist(t.target,a.target)<spacing-1e-8||dist(t.target,b.target)<spacing-1e-8)))continue;
+       pairs.push({a,b});
+     }
+   }
+   pairs.sort((u,v)=>v.a.gain+v.b.gain-u.a.gain-u.b.gain||u.a.arrival+u.b.arrival-v.a.arrival-v.b.arrival||
+     order(u.a.p,v.a.p)||order(u.b.p,v.b.p));
+   if(pairs.length){
+     const {a,b}=pairs[0];
+     const witness=item=>({id:item.p.id,from:{...item.p.at},ordinaryTarget:{...item.base.target},proposedTarget:item.target,destination:item.destination,remaining:item.remaining,arrival:item.arrival,gain:item.gain});
+     compactPair={basis:"proposed_bounded_pre_cue_screen_pair_not_executed",near:witness(a),depth:witness(b),ball:{...ball}};
+   }
+ }
  if(targets.length!==current.length)return null;
  return {basis:"simulated_complementary_local_targets_not_tracking",side,carrierId,
-   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{}),...(boxScreen?{boxScreen}:{}),...(triangle?{defenceTriangle:triangle}:{}),...(readiness?{pressReadiness:{...readiness,...(pressPreparation?{proposal:pressPreparation}:{})}}:{})};
+   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{}),...(boxScreen?{boxScreen}:{}),...(triangle?{defenceTriangle:triangle}:{}),...(compactPair?{compactPair}:{}),...(readiness?{pressReadiness:{...readiness,...(pressPreparation?{proposal:pressPreparation}:{})}}:{})};
 }
