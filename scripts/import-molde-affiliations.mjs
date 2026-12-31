@@ -24,7 +24,7 @@ const restored=structuredClone(result);
 for(let i=0;i<restored.players.length;i++)restored.players[i].clubAffiliations=original.players[i].clubAffiliations;
 assert.deepEqual(restored,original);
 const catalogue=normalizeAttributeCatalogue(read('data/football_attributes.json')), roles=read('data/football_roles.json').roles;
-assert.deepEqual(derivePlayerAttributeIndex(result.players,{catalogue,roles}),derivePlayerAttributeIndex(original.players,{catalogue,roles}));
+assert.deepEqual(derivePlayerAttributeIndex(structuredClone(result.players),{catalogue,roles}),derivePlayerAttributeIndex(structuredClone(original.players),{catalogue,roles}));
 const before=listClubPoolPlayers({clubId:'molde',players:original.players});
 const after=listClubPoolPlayers({clubId:'molde',players:result.players});
 assert.equal(after.length,before.length+added);
