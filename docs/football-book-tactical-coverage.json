@@ -333,6 +333,12 @@
       "symbol": "allocateLocalOrganization",
       "test": "scripts/simulate-matchday-v02.mjs",
       "scope": "V105 opt-in: 1F–2F–3F i felles observert geometri; tre separate spillere, kapasitet og sikring, faktisk avskjæring i avgrenset test. Ingen ekstra trekning eller automatisk ballvinning; standardmotor uendret."
+    },
+    "CPT2": {
+      "file": "src/football-matchday-local-space.js",
+      "symbol": "collectivePressCue",
+      "test": "scripts/simulate-matchday-v02.mjs",
+      "scope": "V106 opt-in: faktisk fullført bakoverpasning eller korridorpasning til sidelinjen; signal bundet til mottaker, tid og mottaksposisjon. V105-trekant og kapasitet må fremdeles være gyldige; aktuell returpasning prioriteres blant mulige utveier."
     }
   },
   "entries": [
@@ -4073,19 +4079,25 @@
       "id": "v2_collective_trigger",
       "chapterId": "v2_collective_press",
       "title": "Pressutløsere – signal og kollektiv beredskap",
-      "status": "pending",
-      "evidence": [],
-      "implemented": "",
-      "nextCheck": ""
+      "status": "partial",
+      "evidence": [
+        "TRI",
+        "CPT2"
+      ],
+      "implemented": "V106 identifiserer to observerbare signaler fra faktisk kontrollert mottak og åpner eksperimentell pressfelle bare ved gyldig, nåbar 1F–2F–3F-struktur. Ingen automatisk takling eller bonus. Avgrensede tester bekrefter klar returdekning, venting uten sikring og avvisning av foreldet signal.",
+      "nextCheck": "To fulle V106-testkamper hadde 214 registrerte signaler, ingen trekantaktiveringer; undersøke kollektiv beredskap og hvorfor signalene ikke gir aktivering. Ikke aktiver som standard før stabilitet og effekt er dokumentert. Feilvendt mottak og svak berøring krever egen observasjon."
     },
     {
       "id": "v2_press_trap_direction",
       "chapterId": "v2_collective_press",
       "title": "Pressfelle – invitere og stenge en utvei",
-      "status": "pending",
-      "evidence": [],
-      "implemented": "",
-      "nextCheck": ""
+      "status": "partial",
+      "evidence": [
+        "TRI",
+        "CPT2"
+      ],
+      "implemented": "Når en gyldig pressutløser og trekant er tilgjengelige, prioriteres observert returspiller blant allerede fysisk nåbare pasningsutveier. Ingen invitasjon til framtidig pasning eller påstått buet pressløp.",
+      "nextCheck": "Utvid til reell kollektiv aktivering i kamp, bred felle og avbrudd ved åpen alternativ utvei; ingen full kampdekning påstått."
     },
     {
       "id": "v2_press_cover_shadow",

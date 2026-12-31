@@ -120,6 +120,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  // reachable from the same observed frame. Never override transition
  // or an existing presser. No future pass or awarded ball contact.
  if(reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.defenceTriangle===true&&!transition&&
+   (adaptation.pressTriggerRequired!==true||adaptation.collectivePressCue)&&
    defend.length>0&&free(defend[0],ball)){
    const reach=(p,q)=>{const c=localCapacity(config,p.id);return c?capacityArrival(c,dist(p.at,q)):Infinity;};
    const screens=defend.filter(p=>!p.isKeeper&&p.defendDuty==="screen"&&dir*(p.at.y-ball.y)>=0);
@@ -148,7 +149,11 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
        }
      }
    }
-   choices.sort((a,b)=>Math.max(a.a1,a.a2,a.a3)-Math.max(b.a1,b.a2,b.a3)||
+   // Prefer the observed return outlet in the triggered variant, but only
+   // among tuples that already satisfy all capacity and spacing gates.
+   const returnId=adaptation.pressTriggerRequired===true?adaptation.collectivePressCue?.passerId:null;
+   choices.sort((a,b)=>(returnId?Number(b.outlet.id===returnId)-Number(a.outlet.id===returnId):0)||
+     Math.max(a.a1,a.a2,a.a3)-Math.max(b.a1,b.a2,b.a3)||
      a.a1+a.a2+a.a3-b.a1-b.a2-b.a3||a.d-b.d||order(a.first,b.first)||order(a.outlet,b.outlet)||order(a.p2,b.p2)||order(a.p3,b.p3));
    if(choices.length){
      const q=choices[0];
@@ -158,7 +163,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
      reserve(q.p3,q.third,"screen","triangle_outlet_screen");
      coverId=q.p2.id;
      triangle={basis:"observed_1f_2f_3f_targets_not_contact",sourceDetailId:"cover",ball:{...ball},outlet:{id:q.outlet.id,point:{...q.outlet.at}},
-       first:{id:q.first.id,arrival:q.a1},second:{id:q.p2.id,arrival:q.a2},third:{id:q.p3.id,arrival:q.a3}};
+       first:{id:q.first.id,arrival:q.a1},second:{id:q.p2.id,arrival:q.a2},third:{id:q.p3.id,arrival:q.a3},...(adaptation.pressTriggerRequired===true?{pressTrigger:{...adaptation.collectivePressCue,returnOutlet:q.outlet.id===returnId}}:{})};
    }
  }
  if(presser&&!triangle&&!fixed(presser,"press","first_pressure",point(ball.x,ball.y))){
