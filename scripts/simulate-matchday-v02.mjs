@@ -3668,6 +3668,20 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.notEqual(key72(...args,auditCtx107),key72(...args,triggerCtx));
           assert.equal(shotKey72(...args,auditCtx107),key);
           console.log("V107 press readiness: observed blockers and bounded non-executed proposals, unchanged movement");
+          // V108: diagnostics must not change the random stream even outside
+          // paired trials. The checkpoint still binds the audit policy.
+          for(const paired of [false,true])for(const mixed of [false,true]){
+            const noAudit={...triggerCtx,pairedRecyclePressureRolls:paired,mixedShotRolls:mixed};
+            const auditOn={...noAudit,pressShapeAudit:true};
+            assert.notEqual(key72(...args,auditOn),key72(...args,noAudit));
+            const baseShotKey=shotKey72(...args,noAudit),auditShotKey=shotKey72(...args,auditOn);
+            assert.equal(auditShotKey,baseShotKey);
+            for(let ordinal=1;ordinal<=128;ordinal++){
+              assert.equal(roll72(auditShotKey,ordinal,mixed),roll72(baseShotKey,ordinal,mixed));
+            }
+          }
+          console.log("V108 press diagnostic shot stream neutrality in all four RNG modes");
+
 
 
         }

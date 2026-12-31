@@ -32,7 +32,8 @@ export function continuityKey(config,xi,initial,end,context){
 // V72: keep the checkpoint bound to the complete policy, while the
 // experimental shot stream excludes the two experimental policy switches.
 export function continuousShotKey(config,xi,initial,end,context){
- if(context.pairedRecyclePressureRolls!==true)return continuityKey(config,xi,initial,end,context);
+ // Read-only diagnostics bind the checkpoint, never the shot stream.
+ if(context.pairedRecyclePressureRolls!==true)return continuityKey(config,xi,initial,end,{...context,pressShapeAudit:false});
  const {recyclePressurePolicy,escapeCarryPolicy,cornerRestartPolicy,contestEscapePolicy,passWindowPolicy,keeperOutletPolicy,keeperRecoveryPolicy,contestSelectionPolicy,touchlineContestPolicy,shotSelectionPolicy,...baseline}=config;
  return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false,keeperShapeRecovery:false,distanceWeightedShots:false,boxScreenRecovery:false,defenceTriangle:false,collectivePressTriggers:false,pressShapeAudit:false});
 }
