@@ -282,13 +282,15 @@ function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end){
    repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
      ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}}};
 }
-// At a corner, two tacklers can force a unique centered player to
-// clear a whole ball across just one line. No inferred goal or receipt.
-function resolveDualBoundaryPoke(c,rows,actor,near,ball,start,end){
+// V110: two tacklers can force a unique centered player to clear a
+// whole ball across one reachable line, not just near a corner. The
+// existing ray proof, time bound, and goal-opening exclusion still apply.
+function resolveDualBoundaryPoke(c,rows,actor,near,ball,start,end,receptionGap=false){
  const speed=6;
  if(c.shotSelectionPolicy!=="prefer_clear_advance_v1"||
    ball.x<0||ball.x>c.width||ball.y<0||ball.y>c.length||
-   Math.min(ball.x,c.width-ball.x)>1||Math.min(ball.y,c.length-ball.y)>1||
+   (receptionGap?Math.min(ball.x,c.width-ball.x,ball.y,c.length-ball.y)+.11>=speed*.55:
+     Math.min(ball.x,c.width-ball.x)>1||Math.min(ball.y,c.length-ball.y)>1)||
    near.length!==2||actor.cap.speed>=speed||near.some(q=>q.side===actor.side||q.d<=.05))return null;
  const options=[];
  for(let i=0;i<72;i++){
@@ -335,7 +337,8 @@ function resolveDualBoundaryPoke(c,rows,actor,near,ball,start,end){
    space:{pos:id=>p.positions.find(q=>q.id===id)??null},
    evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:near[0].id,origin:ball,target:p.target,
      startSeconds:start,endSeconds:start+p.duration,speed,clearance:p.clearance,positions:p.positions,boundary:p.boundary,
-     dualBoundaryRelease:{rivalIds:near.map(q=>q.id)},randomDraws:0}};
+     dualBoundaryRelease:{rivalIds:near.map(q=>q.id),...(receptionGap?{receptionGap:true,
+       contacts:near.map(q=>({id:q.id,distance:q.d})),tackleRadius:c.model.tackleRadius,receptionRadius:c.receiveRadius}: {})},randomDraws:0}};
 }
 // Opposed approaches can leave a narrow corridor between two rivals.
 // A stronger ground clearance is possible only from the unique center
@@ -444,6 +447,16 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
    return {...touch,evidence:{...proof,observedDualPressure:{
      ...selection,basis:"nominal_observed_dual_pressure_access_choice",rivalIds:near.map(q=>q.id)}}};
  }
+ // V110: two opponents may straddle the tackle threshold without
+ // granting exclusive control to the centered player. Only a proven
+ // whole-ball release is allowed in this gap; no in-field receipt.
+ const receptionGapBoundary=()=>{
+   if(repeatEscape||c.contestEscapePolicy!=="observed_dual_contest_v1"||near.length>1)return null;
+   const reachable=rows.filter(q=>q!==actor&&q.d<=c.receiveRadius);
+   return reachable.length===2&&reachable.every(q=>q.side!==actor.side)?
+     resolveDualBoundaryPoke(c,rows,actor,reachable,ball,start,end,true):null;
+ };
+ if(near.length===0)return receptionGapBoundary();
  if(near.length!==1||near[0].side===actor.side||near[0].d<=.05)return null;
  const rival=near[0],away={x:(ball.x-rival.from.x)/rival.d,y:(ball.y-rival.from.y)/rival.d};
  // V65: a recent narrowly won straight touch can be challenged while
@@ -708,7 +721,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
    const clear=resolveOpposedClearance(c,rows,actor,[rival,secondaryCandidates[0]],ball,start,end);
    if(clear)return clear;
  }
- if(direct||!blockedDirect)return direct;
+ if(direct||!blockedDirect)return direct??receptionGapBoundary();
  // Only a blocked direct ray triggers alternatives. Both rays move
  // away from the tackler; compare clear routes by progress, clearance,
  // then coordinates. Unknown/blocked rays remain unmodeled.
@@ -749,7 +762,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  candidates.sort((a,b)=>b.lead-a.lead||a.p.terminal.seconds-b.p.terminal.seconds||
    a.p.ballPosition.x-b.p.ballPosition.x||a.p.ballPosition.y-b.p.ballPosition.y);
  const best=candidates[0];
- if(!best)return null;
+ if(!best)return receptionGapBoundary();
  return {...best.p,evidence:{...best.p.evidence,firstContestEscape:{
    basis:"nominal_observed_secondary_press_access_choice",candidateGridSize:grid.length,
    candidates:candidates.length,secondaryIds:secondaryCandidates.map(q=>q.id),
