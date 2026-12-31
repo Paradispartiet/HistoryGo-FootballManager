@@ -1,0 +1,49 @@
+name: Molde evidence queue review
+on:
+  pull_request:
+    paths:
+      - scripts/audit-molde-evidence-queue.mjs
+      - scripts/molde-affiliation-preview.mjs
+      - scripts/audit-molde-research-preview.mjs
+      - scripts/audit-molde-historical-expansion.mjs
+      - scripts/audit-molde-identity-profiles.mjs
+      - scripts/audit-molde-catalogue-materialization.mjs
+      - docs/research/molde-identity-profiles-2026-12-13.json
+      - docs/research/molde-historical-expansion-2026-12-13.json
+      - docs/research/molde-player-evidence-2026-12-12.json
+      - tests/molde-evidence-queue.test.mjs
+      - .github/workflows/molde-evidence-queue.yml
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test research priority and evidence controls
+        run: node --test tests/molde-evidence-queue.test.mjs
+      - name: Produce named Molde queue from real runtime coverage
+        run: |
+          node scripts/audit-molde-evidence-queue.mjs > "$RUNNER_TEMP/molde-evidence-queue.json"
+          cat "$RUNNER_TEMP/molde-evidence-queue.json"
+          test -z "$(git status --porcelain)"
+      - name: Preview sourced traits and missing affiliations
+        run: node scripts/audit-molde-research-preview.mjs
+      - name: Preview historical expansion
+        run: node scripts/audit-molde-historical-expansion.mjs
+      - name: Validate identity profile research
+        run: node scripts/audit-molde-identity-profiles.mjs
+      - name: Materialize minimal identity prototypes in memory
+        run: node scripts/audit-molde-catalogue-materialization.mjs "$RUNNER_TEMP/molde-import-preview.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: molde-evidence-queue
+          path: |
+            ${{ runner.temp }}/molde-evidence-queue.json
+            ${{ runner.temp }}/molde-import-preview.json
+          if-no-files-found: error
