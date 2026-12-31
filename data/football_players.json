@@ -159,6 +159,12 @@
           "relation": "played_for",
           "status": "elite_career",
           "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -333,7 +339,12 @@
         "movement",
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "finishing",
+        "long_shots",
+        "box_finishing"
+      ],
       "needs": [
         "close_support",
         "central_space",
@@ -2140,7 +2151,9 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "distribution"
+      ],
       "needs": [
         "clear_defensive_line",
         "calm_build_up",
@@ -2192,7 +2205,18 @@
           "status": "elite_career",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "distribution": 15
+      },
+      "attributeSources": {
+        "distribution": {
+          "period": "Rosenborg 2015–2016; sammenligning FIFA 16",
+          "evidenceUrl": "https://www.bt.no/sport/i/K3yxL7/andre-hansen-det-aa-maake-bort-ballen-har-jeg-ikke-sansen-for",
+          "comparisonUrl": "https://fifaindex.com/fr/joueurs/190459-andre-hansen/fifa16",
+          "rationale": "Ingebrigtsen beskrev Hansen som svært god med beina og dyktig til frispilling i januar 2015; Hansen ønsket å bygge opp spillet bakfra. FIFA 16 måler keeper-kicking til 73, som ikke er identisk med kontrollert frispilling. Vår distribution=15 er selvstendig og tar høyde for dette skillet."
+        }
+      }
     },
     {
       "id": "erik_hoftun",
@@ -2221,7 +2245,10 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "leadership"
+      ],
       "needs": [
         "defensive_support",
         "clear_marking_scheme",
@@ -2260,6 +2287,12 @@
           "source": "belagt"
         },
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "rosenborg",
           "relation": "played_for",
           "status": "club_icon",
@@ -2295,7 +2328,10 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "game_reading"
+      ],
       "needs": [
         "width",
         "runners_ahead",
@@ -2339,7 +2375,18 @@
           "status": "academy_export",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "pace": 16
+      },
+      "attributeSources": {
+        "pace": {
+          "period": "Rosenborg 2017–2018; sammenligning FIFA 18",
+          "evidenceUrl": "https://www.eurosport.no/fotball/vm-kvalifisering/2018/birger-melings-strategiske-valg-derfor-satset-jeg-pa-venstrebackenfot_sto6354821/story.shtml",
+          "comparisonUrl": "https://fifaindex.com/es/jugadores/219466-birger-solberg-meling/fifa18",
+          "rationale": "Landslagstrener Lagerbäck trakk spesielt fram Melings fart i oktober 2017; FIFA 18 oppgir acceleration 79 og sprint speed 78 i Rosenborg-perioden. Egen hurtighetsvurdering 16."
+        }
+      }
     },
     {
       "id": "roar_strand",
@@ -2400,6 +2447,12 @@
       },
       "eraSource": "utledet",
       "clubAffiliations": [
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "rosenborg",
           "relation": "played_for",
@@ -2501,7 +2554,11 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "off_ball_runs",
+        "positioning"
+      ],
       "needs": [
         "service",
         "space_behind",
@@ -2636,7 +2693,9 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "service",
         "midfield_support",
@@ -2781,7 +2840,12 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "passing_range",
+        "pace",
+        "leadership"
+      ],
       "needs": [
         "passing_options",
         "time_on_ball",
@@ -2985,7 +3049,9 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "width",
         "isolation_duels",
@@ -3072,7 +3138,10 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "dribbling"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -3134,7 +3203,10 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "duels"
+      ],
       "needs": [
         "defensive_support",
         "clear_marking_scheme",
@@ -3268,7 +3340,9 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "width",
         "runners_ahead",
@@ -3891,7 +3965,10 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "late_runs",
+        "box_presence"
+      ],
       "needs": [
         "space_to_run",
         "midfield_partner",
@@ -3954,7 +4031,9 @@
       "archetypes": [
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "natural_fitness"
+      ],
       "needs": [
         "width",
         "runners_ahead",
@@ -4060,6 +4139,12 @@
           "clubId": "lyn",
           "relation": "academy",
           "status": "academy_export",
+          "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -4223,7 +4308,10 @@
         "leader",
         "club_professional"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "game_reading"
+      ],
       "needs": [
         "clear_task",
         "midfield_partner",
@@ -4293,7 +4381,11 @@
         "link_player",
         "runner"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "teamwork",
+        "off_ball_runs"
+      ],
       "needs": [
         "runners_around",
         "space_behind",
@@ -4363,7 +4455,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [
         "box_service",
         "crosses",
@@ -4442,7 +4536,11 @@
         "creator",
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "set_pieces",
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "runners_inside",
@@ -4598,7 +4696,14 @@
         "tempo_setter",
         "composure"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "agility",
+        "final_pass",
+        "stamina",
+        "game_reading",
+        "work_rate"
+      ],
       "needs": [
         "time_on_ball",
         "passing_options",
@@ -4674,7 +4779,11 @@
         "box_presence",
         "power"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "hold_up_play",
+        "combination_play"
+      ],
       "needs": [
         "crosses",
         "second_ball_support",
@@ -4743,7 +4852,11 @@
         "positioning",
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "finishing",
+        "positioning"
+      ],
       "needs": [
         "close_support",
         "box_service",
@@ -4814,7 +4927,12 @@
         "between_lines",
         "passer"
       ],
-      "strengths": [],
+      "strengths": [
+        "final_pass",
+        "finishing",
+        "leadership",
+        "stamina"
+      ],
       "needs": [
         "time_on_ball",
         "passing_options",
@@ -4885,7 +5003,12 @@
         "crossing",
         "one_vs_one"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "dribbling",
+        "pace",
+        "finishing"
+      ],
       "needs": [
         "wide_lane",
         "isolation_duels",
@@ -4954,7 +5077,10 @@
         "leader",
         "build_up_defender"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "stamina"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -5024,7 +5150,11 @@
         "between_lines",
         "runner"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "set_pieces",
+        "final_pass"
+      ],
       "needs": [
         "central_space",
         "runners_ahead",
@@ -5174,7 +5304,12 @@
         "leader",
         "passer"
       ],
-      "strengths": [],
+      "strengths": [
+        "flair",
+        "vision",
+        "finishing",
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -5262,7 +5397,12 @@
         "movement",
         "one_vs_one"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "one_vs_one",
+        "composure",
+        "finishing"
+      ],
       "needs": [
         "wide_lane",
         "isolation_duels",
@@ -5640,7 +5780,9 @@
         "movement",
         "depth_threat"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "space_behind",
         "early_through_balls",
@@ -5902,7 +6044,9 @@
         "one_vs_one",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "wide_lane",
         "isolation_duels",
@@ -6934,7 +7078,9 @@
         "composure",
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "time_on_ball",
         "passing_options",
@@ -7101,7 +7247,9 @@
         "balance",
         "transition_midfielder"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "midfield_partner",
         "clear_task",
@@ -7258,7 +7406,10 @@
         "positioning",
         "leader"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "finishing"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -7406,7 +7557,10 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "stamina"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -7794,7 +7948,11 @@
         "passer",
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership",
+        "vision",
+        "box_presence"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -7874,7 +8032,11 @@
         "power",
         "depth_threat"
       ],
-      "strengths": [],
+      "strengths": [
+        "box_presence",
+        "first_touch",
+        "long_shots"
+      ],
       "needs": [
         "crosses",
         "space_behind",
@@ -8420,7 +8582,10 @@
         "depth_threat",
         "link_player"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "box_presence"
+      ],
       "needs": [
         "space_behind",
         "box_service",
@@ -8463,6 +8628,12 @@
           "clubId": "hamkam",
           "relation": "played_for",
           "status": "elite_career",
+          "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         },
         {
@@ -8905,7 +9076,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -8993,7 +9166,12 @@
         "finisher",
         "depth_threat"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength",
+        "work_rate",
+        "hold_up_play"
+      ],
       "needs": [
         "space_behind",
         "early_through_balls",
@@ -9323,7 +9501,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -9505,7 +9686,10 @@
         "finisher",
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength"
+      ],
       "needs": [
         "crosses",
         "close_support",
@@ -9583,7 +9767,12 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "aggression",
+        "tackling",
+        "heading"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -9748,7 +9937,12 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "box_presence",
+        "heading",
+        "first_touch",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -9901,7 +10095,13 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "flair",
+        "dribbling",
+        "finishing",
+        "vision"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -9977,7 +10177,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "box_presence"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -10143,7 +10346,11 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "determination",
+        "game_reading",
+        "vision"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -10222,7 +10429,10 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "stamina"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -10305,7 +10515,11 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "leadership",
+        "tempo_control"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -10488,7 +10702,12 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "marking",
+        "tackling",
+        "game_reading"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -10563,7 +10782,9 @@
         "command_of_area",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "protected_box",
         "clear_defensive_line",
@@ -10793,7 +11014,10 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "crossing"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -11013,6 +11237,12 @@
           "source": "belagt"
         },
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "odd",
           "relation": "played_for",
           "status": "elite_career",
@@ -11060,7 +11290,11 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "agility",
+        "work_rate"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -11807,7 +12041,10 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "simple_passing"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -13212,6 +13449,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "skeid",
           "relation": "played_for",
           "status": "elite_career",
@@ -13332,7 +13575,10 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "positioning"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -14413,7 +14659,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "pressing"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -14560,7 +14808,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -14892,7 +15143,10 @@
         "command_of_area",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "reflexes"
+      ],
       "needs": [
         "protected_box",
         "clear_defensive_line",
@@ -15071,6 +15325,12 @@
       "eraSource": "utledet",
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "valerenga",
           "relation": "played_for",
           "status": "squad_profile",
@@ -15220,6 +15480,12 @@
       },
       "eraSource": "utledet",
       "clubAffiliations": [
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "valerenga",
           "relation": "played_for",
@@ -15402,7 +15668,9 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "movement"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -15508,6 +15776,12 @@
       },
       "eraSource": "utledet",
       "clubAffiliations": [
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "valerenga",
           "relation": "played_for",
@@ -15750,7 +16024,10 @@
         "positioning",
         "duel"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "duels"
+      ],
       "needs": [
         "clear_task",
         "midfield_partner",
@@ -15885,7 +16162,9 @@
         "command_of_area",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "reflexes"
+      ],
       "needs": [
         "protected_box",
         "clear_defensive_line",
@@ -16590,7 +16869,10 @@
         "positioning",
         "duel"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "tackling"
+      ],
       "needs": [
         "clear_task",
         "midfield_partner",
@@ -16660,7 +16942,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -16903,7 +17187,11 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "heading",
+        "off_ball_runs"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -16944,6 +17232,12 @@
           "clubId": "honefoss",
           "relation": "played_for",
           "status": "elite_career",
+          "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         },
         {
@@ -17853,7 +18147,12 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "stamina",
+        "finishing",
+        "late_runs"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -18034,7 +18333,14 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "pace",
+        "tackling",
+        "heading",
+        "duels",
+        "aggression"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -18193,7 +18499,11 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling",
+        "off_ball_runs"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -18411,7 +18721,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -18554,7 +18866,10 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "first_touch"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -18631,7 +18946,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -18668,7 +18985,18 @@
           "status": "elite_career",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "crossing": 15
+      },
+      "attributeSources": {
+        "crossing": {
+          "period": "Rosenborg 2008–2011; senere sammenligning FIFA 13",
+          "evidenceUrl": "https://www.rbkweb.no/vis/6250",
+          "comparisonUrl": "https://fifaindex.com/players/176942-mikael-lustig/fifa13",
+          "rationale": "Erik Hamrén beskrev allerede i juli 2008 Lustigs presise innlegg. FIFA 13 registrerer crossing 70, men gjelder Celtic-perioden etter Rosenborg. Vår crossing=15 bygger primært på Hamréns samtidige vurdering, ikke en konvertering av FIFA-tallet."
+        }
+      }
     },
     {
       "id": "alexander_tettey",
@@ -18773,7 +19101,10 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "vision"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -18810,7 +19141,18 @@
           "status": "elite_career",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "stamina": 17
+      },
+      "attributeSources": {
+        "stamina": {
+          "period": "Rosenborg 2005; sammenligning 2014/15",
+          "evidenceUrl": "https://www.rbkweb.no/vis/3653",
+          "comparisonUrl": "https://fifaindex.com/players/152996-per-ciljan-skjelbred/fifa15",
+          "rationale": "Per Joar Hansen beskrev løpskapasitet og en enorm motor i 2005; FIFA 15 brukes som senere kontroll. SNL-styrkene first_touch og vision er uendret."
+        }
+      }
     },
     {
       "id": "harald_petersen",
@@ -18840,7 +19182,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "leadership"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -19039,7 +19384,9 @@
         "command_of_area",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "protected_box",
         "clear_defensive_line",
@@ -19105,7 +19452,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -19173,7 +19522,11 @@
         "final_pass",
         "composure"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces",
+        "vision",
+        "game_reading"
+      ],
       "needs": [
         "time_on_ball",
         "central_space",
@@ -19239,7 +19592,10 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "tackling"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -19307,7 +19663,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -19441,7 +19799,10 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "positioning"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -19710,7 +20071,10 @@
         "final_pass",
         "composure"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "crossing"
+      ],
       "needs": [
         "time_on_ball",
         "central_space",
@@ -19778,7 +20142,9 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -19908,7 +20274,10 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "tempo_control"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -20110,7 +20479,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -20177,7 +20548,9 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -20245,7 +20618,10 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -20312,7 +20688,9 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -20379,7 +20757,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -20455,7 +20835,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -20531,7 +20913,9 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -20598,7 +20982,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "bravery"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -20667,7 +21053,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "ball_carrying"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -20805,7 +21193,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "bravery"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -20872,7 +21262,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -20941,7 +21333,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -21007,7 +21401,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -21075,7 +21471,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -21146,7 +21544,10 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "first_touch"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -21225,7 +21626,11 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "work_rate",
+        "passing_range"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -21383,7 +21788,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -21461,7 +21868,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "long_shots"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -21538,7 +21947,11 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "tackling",
+        "first_touch"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -21622,7 +22035,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -21692,7 +22107,12 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "tackling",
+        "simple_passing",
+        "overlapping_runs"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -21776,7 +22196,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "runs_behind"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -21853,7 +22276,9 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -21945,7 +22370,9 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "one_vs_one"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -22037,7 +22464,9 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "movement"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -22114,7 +22543,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -22195,7 +22626,9 @@
         "command_of_area",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "distribution"
+      ],
       "needs": [
         "protected_box",
         "clear_defensive_line",
@@ -22260,7 +22693,10 @@
         "command_of_area",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "reflexes",
+        "shot_stopping"
+      ],
       "needs": [
         "protected_box",
         "clear_defensive_line",
@@ -22335,7 +22771,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "box_presence"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -22412,7 +22851,11 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength",
+        "dribbling"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -22485,7 +22928,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -22551,7 +22996,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -22588,7 +23035,18 @@
           "status": "squad_profile",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "pace": 16
+      },
+      "attributeSources": {
+        "pace": {
+          "period": "Rosenborg 2012",
+          "evidenceUrl": "https://www.rbkweb.no/spiller/ankersen",
+          "comparisonUrl": "https://fifaindex.com/players/208564-peter-ankersen/fifa16",
+          "rationale": "Erik Hoftun beskrev backen som hurtig og fotrapp i 2012; FIFA 16 er senere kryssjekk."
+        }
+      }
     },
     {
       "id": "vegar_eggen_hedenstad",
@@ -22619,7 +23077,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -22656,7 +23116,18 @@
           "status": "squad_profile",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "set_pieces": 15
+      },
+      "attributeSources": {
+        "set_pieces": {
+          "period": "Rosenborg 2017–2020; FIFA 18",
+          "evidenceUrl": "https://www.rbkweb.no/spiller/hedenstad",
+          "comparisonUrl": "https://fifaindex.com/players/186267-vegar-eggen-hedenstad/fifa18",
+          "rationale": "RBKweb framhever hans farlige dødballer i Rosenborg-perioden; FIFA 18 viser blant annet 71 i frisparkpresisjon. Vår samlede dødballvurdering er 15."
+        }
+      }
     },
     {
       "id": "jorgen_skjelvik",
@@ -22688,7 +23159,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -22755,7 +23228,10 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "positioning"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -22823,7 +23299,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -22898,7 +23376,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -22965,7 +23445,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -23033,7 +23515,11 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "duels",
+        "pace"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -23108,7 +23594,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -23176,7 +23664,9 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -23253,7 +23743,10 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -23335,7 +23828,10 @@
         "command_of_area",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "command_of_area",
+        "shot_stopping"
+      ],
       "needs": [
         "protected_box",
         "clear_defensive_line",
@@ -23407,7 +23903,9 @@
         "command_of_area",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "reflexes"
+      ],
       "needs": [
         "protected_box",
         "clear_defensive_line",
@@ -23542,7 +24040,9 @@
         "positioning",
         "duel"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing"
+      ],
       "needs": [
         "clear_task",
         "midfield_partner",
@@ -23626,7 +24126,10 @@
         "final_pass",
         "composure"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing",
+        "decisions"
+      ],
       "needs": [
         "time_on_ball",
         "central_space",
@@ -23663,7 +24166,25 @@
           "status": "elite_career",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "crossing": 16,
+        "decisions": 15
+      },
+      "attributeSources": {
+        "crossing": {
+          "period": "Rosenborg 2011–2013",
+          "evidenceUrl": "https://www.rbkweb.no/spiller/dockal",
+          "comparisonUrl": "https://fifaindex.com/es-mx/jugadores/181271-borek-dockal/fifa13",
+          "rationale": "Speider Torbjørnsen kalte innleggsfoten hans fremste varemerke; FIFA 13 oppførte crossing 72 i RBK-perioden. Egen vurdering 16."
+        },
+        "decisions": {
+          "period": "Rosenborg 2011–2013",
+          "evidenceUrl": "https://www.rbkweb.no/spiller/dockal",
+          "comparisonUrl": "https://fifaindex.com/es-mx/jugadores/181271-borek-dockal/fifa13",
+          "rationale": "Torbjørnsen kalte ham klok i valgene på banen. FIFA 13 er tidssammenligning, men har ikke en identisk decisions-egenskap; egen vurdering 15."
+        }
+      }
     },
     {
       "id": "mix_diskerud",
@@ -23694,7 +24215,11 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "vision",
+        "composure"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -23770,7 +24295,9 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -23917,7 +24444,10 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "ball_carrying"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -23970,7 +24500,18 @@
           "status": "academy_export",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "work_rate": 16
+      },
+      "attributeSources": {
+        "work_rate": {
+          "period": "Rosenborg fra 2015; FIFA 15",
+          "evidenceUrl": "https://www.rbkweb.no/spiller/konradsen",
+          "comparisonUrl": "https://fifaindex.com/players/187042-anders-konradsen/fifa15",
+          "rationale": "Ingebrigtsen beskrev ham som hardtarbeidende; FIFA 15 oppga høy/høy arbeidsinnsats og stamina 92, uten at utholdenhet likestilles med work_rate. Egen vurdering 16."
+        }
+      }
     },
     {
       "id": "marius_lundemo",
@@ -23999,7 +24540,10 @@
         "positioning",
         "duel"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "work_rate"
+      ],
       "needs": [
         "clear_task",
         "midfield_partner",
@@ -24067,7 +24611,9 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -24119,7 +24665,18 @@
           "status": "club_legend",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "set_pieces": 16
+      },
+      "attributeSources": {
+        "set_pieces": {
+          "period": "Rosenborg 2014–2015; sammenligning FIFA 15",
+          "evidenceUrl": "https://www.bt.no/sport/i/706wno/varsler-rush-av-frisparkmaal",
+          "comparisonUrl": "https://fifaindex.com/players/183336-pal-andre-helland/fifa15",
+          "rationale": "BT dokumenterte bevisste frisparkvalg og to frisparkmål i januar 2014. FIFA 15 viser frisparkpresisjon 72 (topp 5 %), men måler ikke alle typer dødball. Vår 16-er er selvstendig, begrenset til dokumentert spesialkompetanse."
+        }
+      }
     },
     {
       "id": "samuel_adegbenro",
@@ -24149,7 +24706,10 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "one_vs_one",
+        "pace"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -24223,7 +24783,10 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "one_vs_one",
+        "pace"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -24298,7 +24861,9 @@
         "final_pass",
         "composure"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "time_on_ball",
         "central_space",
@@ -24335,7 +24900,18 @@
           "status": "squad_profile",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "finishing": 15
+      },
+      "attributeSources": {
+        "finishing": {
+          "period": "Rosenborg 2006–2009",
+          "evidenceUrl": "https://www.rbkweb.no/spiller/konan",
+          "comparisonUrl": "https://fifaindex.com/players/179589-didier-ya-konan/fifa14",
+          "rationale": "Egen 1–20-kalibrering fra Tørums beskrivelse. FIFA 14 gjelder Hannover-perioden, ikke 2007."
+        }
+      }
     },
     {
       "id": "abdou_razack_traore",
@@ -24366,7 +24942,10 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -24433,7 +25012,9 @@
         "final_pass",
         "composure"
       ],
-      "strengths": [],
+      "strengths": [
+        "chance_creation"
+      ],
       "needs": [
         "time_on_ball",
         "central_space",
@@ -24499,7 +25080,10 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "one_vs_one",
+        "finishing"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -24641,7 +25225,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "hold_up_play"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -24708,7 +25295,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -24776,7 +25365,11 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "hold_up_play",
+        "work_rate"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -24852,7 +25445,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "determination"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -24927,7 +25523,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "heading"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -24964,7 +25563,25 @@
           "status": "elite_career",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "strength": 17,
+        "heading": 17
+      },
+      "attributeSources": {
+        "strength": {
+          "period": "Rosenborg 2018",
+          "evidenceUrl": "https://www.rbk.no/nyheter/rosenborg-knuste-molde",
+          "comparisonUrl": "https://fifaindex.com/players/167706-nicklas-bendtner/fifa18",
+          "rationale": "Klubbens kampomtale beskriver Bendtner som knallsterk; FIFA 18 er samtidig kontroll."
+        },
+        "heading": {
+          "period": "Rosenborg 2018",
+          "evidenceUrl": "https://www.rbk.no/nyheter/rosenborg-knuste-molde",
+          "comparisonUrl": "https://fifaindex.com/players/167706-nicklas-bendtner/fifa18",
+          "rationale": "RBKs samtidige beskrivelse av hodeduell og luftspill, kryssjekket mot FIFA 18."
+        }
+      }
     },
     {
       "id": "tarik_elyounoussi",
@@ -24996,7 +25613,9 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -25162,7 +25781,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -25237,7 +25858,11 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "hold_up_play",
+        "pace"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -25306,7 +25931,10 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "off_ball_runs"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -25379,7 +26007,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -25524,7 +26154,10 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "simple_passing"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -25668,7 +26301,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -25823,7 +26458,10 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "one_vs_one"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -25906,7 +26544,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -26054,7 +26694,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -26123,7 +26765,10 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "positioning"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -26190,7 +26835,10 @@
         "aerial",
         "positioning"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "ball_carrying"
+      ],
       "needs": [
         "clear_defensive_line",
         "covering_partner",
@@ -26256,7 +26904,9 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -26324,7 +26974,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -26407,7 +27059,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "hold_up_play"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -26480,7 +27135,11 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "pressing",
+        "hold_up_play",
+        "work_rate"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -26549,7 +27208,13 @@
         "runner",
         "balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "aggression",
+        "tackling",
+        "finishing",
+        "flair"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options",
@@ -26618,7 +27283,10 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "heading"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -26703,7 +27371,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -26777,7 +27447,10 @@
         "positioning",
         "duel"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "leadership"
+      ],
       "needs": [
         "clear_task",
         "midfield_partner",
@@ -26844,7 +27517,9 @@
         "movement",
         "target"
       ],
-      "strengths": [],
+      "strengths": [
+        "determination"
+      ],
       "needs": [
         "box_service",
         "close_support",
@@ -26910,7 +27585,9 @@
         "stamina",
         "crossing"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind",
@@ -26979,7 +27656,9 @@
         "one_vs_one",
         "pace"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "isolation_duels",
         "wide_lane",
@@ -27129,7 +27808,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "tackling"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -27189,7 +27871,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "flair",
+        "duels"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -27246,7 +27932,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -27380,7 +28068,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "flair"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -27437,7 +28127,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "acceleration"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -27495,7 +28187,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -27557,7 +28252,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "duels",
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -27625,7 +28324,12 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "heading",
+        "tackling",
+        "anticipation"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -27693,7 +28397,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -27755,7 +28461,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "stamina",
+        "crossing"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -27820,7 +28530,12 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength",
+        "heading",
+        "work_rate"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -28017,7 +28732,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -28076,7 +28793,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "game_reading",
+        "teamwork"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -28203,7 +28924,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -28272,7 +28995,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "flair"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -28413,7 +29138,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -28480,7 +29207,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -28610,7 +29339,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling",
+        "teamwork"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -28673,7 +29405,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "strength"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -28865,7 +29600,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -29002,7 +29739,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -29079,7 +29819,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -29207,7 +29949,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -29265,7 +30009,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -29392,7 +30138,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "stamina",
+        "duels"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -29657,7 +30407,11 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "stamina",
+        "duels"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -29785,7 +30539,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -29982,7 +30740,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -30054,7 +30814,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -30113,7 +30875,10 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "command_of_area"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -30171,7 +30936,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -30300,7 +31067,9 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -30573,7 +31342,14 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "finishing",
+        "first_touch",
+        "game_reading",
+        "tackling",
+        "heading"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -30698,7 +31474,13 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "pace",
+        "tackling",
+        "determination",
+        "overlapping_runs"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -30755,7 +31537,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "box_finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -30877,7 +31661,12 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "pace",
+        "finishing",
+        "first_touch"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -30938,7 +31727,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pressing",
+        "work_rate"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -31064,7 +31856,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -31125,7 +31919,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "reflexes"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -31207,7 +32003,12 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "pace",
+        "heading",
+        "simple_passing"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -31267,7 +32068,11 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "vision",
+        "tempo_control"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -31327,7 +32132,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "stamina"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -31686,7 +32494,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -32059,7 +32869,10 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "one_vs_one"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -32121,7 +32934,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "command_of_area"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -32259,7 +33074,11 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "one_vs_one",
+        "pace",
+        "dribbling"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -32328,7 +33147,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "overlapping_runs"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -32388,7 +33209,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "movement"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -32449,7 +33273,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "duels",
+        "set_pieces"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -33863,7 +34691,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "composure",
+        "first_touch"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -33923,7 +34754,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "long_shots",
+        "set_pieces",
+        "finishing"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -34060,7 +34895,10 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "composure"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -34119,7 +34957,14 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "tackling",
+        "heading",
+        "game_reading",
+        "positioning",
+        "interceptions"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -34180,7 +35025,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -34239,7 +35086,13 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "finishing",
+        "passing_range",
+        "game_reading",
+        "leadership"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -34299,7 +35152,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "teamwork",
+        "long_shots"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -34366,7 +35222,11 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "positioning",
+        "tackling"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -34487,7 +35347,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "ball_carrying"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -34547,7 +35410,12 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "overlapping_runs",
+        "crossing",
+        "stamina",
+        "marking"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -34607,7 +35475,12 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "jumping",
+        "pace",
+        "simple_passing"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -34664,7 +35537,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "final_pass"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -34723,7 +35599,10 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "command_of_area"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -34781,7 +35660,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -34907,7 +35789,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -35031,7 +35916,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -35092,7 +35979,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -35152,7 +36041,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -35212,7 +36104,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -35272,7 +36167,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -35331,7 +36228,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -35460,7 +36359,11 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "vision",
+        "simple_passing"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -35582,7 +36485,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -35712,7 +36617,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -35851,7 +36758,11 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "off_ball_runs",
+        "leadership"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -35909,7 +36820,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "agility"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -36026,7 +36939,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -36143,7 +37058,13 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "duels",
+        "tackling",
+        "interceptions",
+        "aggression"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -36316,7 +37237,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -36375,7 +37298,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "chance_creation"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -36436,7 +37362,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -36541,7 +37469,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -36599,7 +37529,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -36726,7 +37658,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "teamwork"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -36857,7 +37792,9 @@
         "wide_support",
         "defensive_balance"
       ],
-      "strengths": [],
+      "strengths": [
+        "wide_support"
+      ],
       "needs": [
         "wide_lane",
         "cover_from_midfield"
@@ -36920,7 +37857,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "composure",
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -37048,7 +37989,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "acceleration",
+        "runs_behind"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -37109,7 +38053,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength",
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -37170,7 +38118,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "game_reading",
+        "composure"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -37417,7 +38369,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -37477,7 +38431,13 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "game_reading",
+        "tackling",
+        "jumping",
+        "duels"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -37854,7 +38814,11 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling",
+        "bravery",
+        "teamwork"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -38167,7 +39131,12 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "game_reading",
+        "long_shots",
+        "teamwork"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -38228,7 +39197,13 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "tackling",
+        "overlapping_runs",
+        "game_reading",
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -39076,7 +40051,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -39251,7 +40229,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -40117,7 +41099,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -41008,7 +41992,9 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -41457,7 +42443,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "hold_up_play",
+        "positioning",
+        "final_pass"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -41518,7 +42508,12 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling",
+        "positioning",
+        "pace",
+        "game_reading"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -41653,7 +42648,11 @@
         "duel_winner"
       ],
       "strengths": [
-        "leadership"
+        "leadership",
+        "marking",
+        "tackling",
+        "heading",
+        "duels"
       ],
       "needs": [
         "covering_partner",
@@ -41796,7 +42795,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -41858,7 +42859,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "jumping",
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -41934,7 +42939,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "reflexes"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -42137,7 +43144,13 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "flair",
+        "dribbling",
+        "final_pass",
+        "chance_creation",
+        "long_shots"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -42197,7 +43210,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "set_pieces"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -42326,7 +43342,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -42385,7 +43403,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -42445,7 +43465,11 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "work_rate",
+        "chance_creation"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -42505,7 +43529,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling",
+        "stamina",
+        "positioning"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -42566,7 +43594,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -42640,7 +43671,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -42699,7 +43732,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -42758,7 +43793,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -42818,7 +43855,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "simple_passing",
+        "first_touch"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -42940,7 +43981,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "passing_range"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -42997,7 +44040,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing",
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -43119,7 +44165,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -43186,7 +44234,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -43248,7 +44298,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "final_pass"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -43325,7 +44377,10 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling",
+        "long_shots"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -43456,7 +44511,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -43585,7 +44642,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "duels"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -43655,7 +44715,11 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "finishing",
+        "chance_creation"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -43856,7 +44920,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -43922,7 +44988,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -43991,7 +45059,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "marking"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -44171,7 +45241,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "reflexes"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -44233,7 +45306,9 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -44336,7 +45411,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -44395,7 +45472,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -44455,7 +45534,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces",
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -44512,7 +45594,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -44573,7 +45657,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -44658,7 +45744,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -44729,7 +45817,10 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "set_pieces"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -44791,7 +45882,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -44855,7 +45948,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -44917,7 +46012,11 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength",
+        "finishing"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -44983,7 +46082,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -45044,7 +46145,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -45168,7 +46271,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -45236,7 +46341,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -45366,7 +46473,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -45428,7 +46537,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -45546,7 +46657,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing",
+        "dribbling"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -45605,7 +46719,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -45671,7 +46787,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -45732,7 +46850,9 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -45848,7 +46968,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -45906,7 +47028,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength",
+        "hold_up_play"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -46032,7 +47158,13 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "game_reading",
+        "vision",
+        "final_pass",
+        "teamwork"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -46226,7 +47358,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "overlapping_runs",
+        "game_reading"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -46284,7 +47419,10 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "distribution"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -46344,7 +47482,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "flair",
+        "determination"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -46471,7 +47612,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -46592,7 +47735,10 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "chance_creation"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -46724,7 +47870,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "finishing",
+        "late_runs"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -46855,7 +48005,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -46942,7 +48095,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -47026,7 +48181,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -47324,7 +48481,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "aggression",
+        "stamina"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -47441,7 +48601,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -47499,7 +48661,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "hold_up_play",
+        "strength"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -47629,7 +48794,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -47699,7 +48866,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -47777,7 +48946,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -47979,7 +49150,11 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling",
+        "simple_passing"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -48041,7 +49216,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "late_runs"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -48307,7 +49485,9 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "chance_creation"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -48518,7 +49698,11 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "ball_carrying",
+        "simple_passing"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -48702,7 +49886,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -50998,7 +52184,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -51578,6 +52766,12 @@
           "relation": "played_for",
           "status": "club_profile",
           "source": "utledet"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -52177,7 +53371,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "ball_carrying",
+        "chance_creation"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -52821,7 +54018,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -52883,7 +54082,10 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "vision"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -52946,7 +54148,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "simple_passing"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -53006,7 +54211,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "balance",
+        "long_shots",
+        "tackling"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -53129,7 +54338,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -53205,7 +54416,12 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling",
+        "duels",
+        "stamina",
+        "long_shots"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -53329,7 +54545,12 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "aggression",
+        "bravery",
+        "leadership",
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -53386,7 +54607,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "balance"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -53446,7 +54670,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "long_shots"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -53507,7 +54734,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "ball_carrying",
+        "vision"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -53566,7 +54796,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "heading",
+        "leadership"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -53694,7 +54928,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "game_reading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -53751,7 +54988,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "combination_play"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -53811,7 +55050,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -53871,7 +55112,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "runs_behind"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -53932,7 +55176,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "finishing"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -54251,7 +55498,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "interceptions",
+        "heading",
+        "leadership"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -54386,7 +55637,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "balance",
+        "passing_range"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -54565,7 +55820,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -55045,7 +56302,11 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "game_reading",
+        "agility"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -55104,7 +56365,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "balance",
+        "one_vs_one",
+        "pace"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -55164,7 +56429,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling",
+        "duels"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -55225,7 +56494,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -55286,7 +56557,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "ball_carrying",
+        "chance_creation"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -55403,7 +56678,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "composure"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -55464,7 +56742,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -55524,7 +56805,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -55584,7 +56867,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "game_reading"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -55702,7 +56988,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "reflexes"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -55761,7 +57049,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "distribution"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -55818,7 +57108,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "distribution",
+        "leadership"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -56529,7 +57822,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "vision",
+        "box_presence"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -56592,7 +57889,10 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "chance_creation"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -56662,7 +57962,11 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "reflexes",
+        "shot_stopping",
+        "command_of_area"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -56730,7 +58034,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -56910,7 +58216,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -57148,7 +58456,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -57272,7 +58582,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -57334,7 +58646,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "stamina",
+        "late_runs"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -57401,7 +58717,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -57480,7 +58799,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -57547,7 +58868,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "duels",
+        "leadership"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -57609,7 +58934,9 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "long_shots"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -57741,7 +59068,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -57810,7 +59139,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -57868,7 +59199,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "hold_up_play",
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -58058,7 +59393,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -58337,7 +59674,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "duels",
+        "simple_passing"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -58405,7 +59746,11 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "tackling",
+        "interceptions"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -58524,7 +59869,10 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "pace"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -58641,7 +59989,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "pace",
+        "one_vs_one"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -58759,7 +60111,14 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "passing_range",
+        "vision",
+        "game_reading",
+        "tempo_control",
+        "duels"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -58819,7 +60178,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "flair"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -58881,7 +60242,11 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "one_vs_one",
+        "pressing"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -58941,7 +60306,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -59002,7 +60369,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -59130,7 +60499,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "leadership"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -59199,7 +60571,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "movement"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -59326,7 +60701,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -59387,7 +60764,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -59520,7 +60899,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "one_vs_one",
+        "pressing"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -59701,7 +61083,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -59762,7 +61146,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -59924,7 +61311,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -59991,7 +61380,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -60040,7 +61431,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -60151,7 +61544,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -60279,7 +61674,13 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "strength",
+        "simple_passing",
+        "heading",
+        "leadership"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -60409,7 +61810,11 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength",
+        "passing_range"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -60470,7 +61875,11 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "finishing",
+        "final_pass"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -61686,7 +63095,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "duels",
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -64177,7 +65590,10 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "composure",
+        "distribution"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -64305,7 +65721,12 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "work_rate",
+        "teamwork",
+        "leadership"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -64375,7 +65796,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -65647,7 +67070,12 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "decisions",
+        "simple_passing",
+        "positioning"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -67222,7 +68650,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -67662,7 +69092,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "composure"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -67723,7 +69155,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -67784,7 +69218,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -67843,7 +69279,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "long_shots",
+        "work_rate"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -67967,7 +69407,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "long_shots",
+        "vision",
+        "passing_range"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -68027,7 +69471,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "final_pass"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -68087,7 +69533,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "bravery"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -68262,7 +69710,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "work_rate"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -68322,7 +69773,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -68382,7 +69835,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "runs_behind"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -68442,7 +69897,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -68740,7 +70197,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -68932,7 +70391,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "long_shots"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -68989,7 +70450,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -69051,7 +70514,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -69118,7 +70583,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -69177,7 +70644,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -69357,7 +70826,9 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "long_shots"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -69417,7 +70888,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -69478,7 +70951,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "determination"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -69659,7 +71134,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -69719,7 +71196,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -69905,7 +71384,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -69965,7 +71446,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -70023,7 +71506,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -70082,7 +71567,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "simple_passing"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -70148,7 +71636,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -70204,7 +71694,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -70265,7 +71757,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "crossing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -70414,7 +71909,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "runs_behind",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -70483,7 +71981,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "final_pass"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -70543,7 +72043,14 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling",
+        "duels",
+        "one_vs_one",
+        "set_pieces",
+        "heading",
+        "aggression"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -70609,7 +72116,10 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "command_of_area",
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -70668,7 +72178,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -70728,7 +72240,11 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "ball_carrying",
+        "vision",
+        "chance_creation"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -70915,7 +72431,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -71085,6 +72603,12 @@
       "eraSource": "belagt",
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "stromsgodset",
           "relation": "academy",
           "status": "academy_export",
@@ -71119,7 +72643,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "one_vs_one"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -71181,7 +72708,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "finishing",
+        "determination"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -71310,7 +72841,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -71369,7 +72902,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "heading",
+        "game_reading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -71428,7 +72965,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "ball_carrying"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -71488,7 +73027,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -71548,7 +73089,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -71616,7 +73159,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -71676,7 +73221,9 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -71737,7 +73284,9 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -71805,7 +73354,10 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "duels"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -71867,7 +73419,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "long_shots"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -71941,7 +73496,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -72003,7 +73560,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "combination_play"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -72071,7 +73630,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "game_reading"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -72129,7 +73691,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -72191,7 +73755,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -72330,7 +73896,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -72466,7 +74034,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -72525,7 +74095,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -72645,7 +74217,9 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "long_shots"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -72770,7 +74344,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "stamina"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -72846,7 +74423,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -72911,7 +74490,11 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "reflexes",
+        "positioning"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -72968,7 +74551,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -73151,7 +74736,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "stamina"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -73219,7 +74807,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -73470,7 +75060,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "duels"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -73666,7 +75259,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -73726,7 +75321,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -73795,7 +75392,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling",
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -73869,7 +75469,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "stamina",
+        "vision"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -73929,7 +75533,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -73990,7 +75596,9 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "chance_creation"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -74051,7 +75659,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -74120,7 +75730,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -74179,7 +75791,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -74240,7 +75854,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "strength"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -74316,7 +75933,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -74797,7 +76416,10 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "stamina"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -75218,7 +76840,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "leadership"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -75278,7 +76903,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -75338,7 +76966,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "work_rate"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -75398,7 +77029,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -75517,7 +77150,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -75556,7 +77191,18 @@
           "status": "squad_profile",
           "source": "belagt"
         }
-      ]
+      ],
+      "attributeValues": {
+        "pace": 18
+      },
+      "attributeSources": {
+        "pace": {
+          "period": "Rosenborg 2012–2014",
+          "evidenceUrl": "https://www.rbkweb.no/spiller/gamboa",
+          "comparisonUrl": "https://fifaindex.com/players/198553-cristian-gamboa/fifa14",
+          "rationale": "Hoftun kalte hurtigheten ekstrem i 2012; FIFA 14 vurderte fart til 88 (topp 5 %). Vår 18-er er selvstendig for RBK-perioden, ikke omregnet fra FIFA."
+        }
+      }
     },
     {
       "id": "brian_west",
@@ -75584,7 +77230,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -77413,7 +79061,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -77472,7 +79122,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -77600,7 +79252,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -77660,7 +79314,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -77838,7 +79494,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "simple_passing",
+        "pace"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -77895,7 +79555,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "hold_up_play",
+        "combination_play"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -78092,7 +79755,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -78152,7 +79817,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "work_rate"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -78269,7 +79937,10 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership",
+        "work_rate"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -78329,7 +80000,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -78396,7 +80069,11 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "stamina",
+        "dribbling"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -78456,7 +80133,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -78518,7 +80197,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "duels"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -78597,7 +80279,11 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "finishing",
+        "heading"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -78680,7 +80366,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -78741,7 +80429,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -78799,7 +80489,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -78866,7 +80559,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "reflexes"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -78985,7 +80680,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "overlapping_runs"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -79354,7 +81052,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "game_reading",
+        "final_pass"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -79750,6 +81452,12 @@
       "eraSource": "belagt",
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "start",
           "relation": "played_for",
           "status": "club_icon",
@@ -79784,7 +81492,13 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "stamina",
+        "first_touch",
+        "final_pass",
+        "late_runs"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -80201,7 +81915,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "jumping",
+        "duels"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -80449,7 +82167,11 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "simple_passing",
+        "game_reading"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -82337,7 +84059,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -82468,7 +84192,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "flair"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -83211,7 +84938,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -83514,7 +85243,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -83644,7 +85375,11 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "simple_passing",
+        "set_pieces"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -83703,7 +85438,9 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -83949,7 +85686,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -84066,7 +85805,13 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "work_rate",
+        "determination",
+        "flair",
+        "leadership"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -86152,7 +87897,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -86215,7 +87962,9 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -87043,7 +88792,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels",
+        "composure"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -87103,7 +88855,11 @@
       "archetypes": [
         "ball_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "simple_passing",
+        "game_reading",
+        "tempo_control"
+      ],
       "needs": [
         "clear_structure",
         "midfield_partner"
@@ -87163,7 +88919,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "first_touch",
+        "vision"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -87220,7 +88979,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "vision"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -87366,6 +89128,12 @@
       },
       "eraSource": "belagt",
       "clubAffiliations": [
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
         {
           "clubId": "odd",
           "relation": "played_for",
@@ -88266,7 +90034,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -88324,7 +90094,10 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "jumping"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -88383,7 +90156,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -88626,7 +90401,10 @@
       "archetypes": [
         "shot_stopper"
       ],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping",
+        "command_of_area"
+      ],
       "needs": [
         "clear_defensive_line",
         "protected_box"
@@ -88686,7 +90464,11 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "passing_range",
+        "chance_creation"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -88868,7 +90650,10 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "set_pieces"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -89344,7 +91129,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -89374,6 +91161,12 @@
           "clubId": "aalesund",
           "relation": "played_for",
           "status": "elite_career",
+          "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -89407,7 +91200,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "off_ball_runs",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -89611,7 +91408,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "dribbling"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -89731,7 +91530,11 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling",
+        "crossing",
+        "set_pieces"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -89934,7 +91737,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "hold_up_play"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -90965,7 +92771,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -91114,6 +92922,12 @@
           "relation": "played_for",
           "status": "club_profile",
           "source": "utledet"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -91144,7 +92958,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "dribbling"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -91718,7 +93535,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -92332,7 +94151,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "heading",
+        "work_rate"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -92392,7 +94215,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -92835,7 +94660,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -92905,7 +94732,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -93105,7 +94934,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -93166,7 +94997,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -93724,7 +95557,10 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "game_reading"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -93782,7 +95618,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -93842,7 +95681,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "work_rate"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -93904,7 +95746,9 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -94152,7 +95996,9 @@
         "creator",
         "between_lines"
       ],
-      "strengths": [],
+      "strengths": [
+        "chance_creation"
+      ],
       "needs": [
         "central_space",
         "passing_options",
@@ -94213,7 +96059,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "finishing",
+        "positioning"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -94410,7 +96259,9 @@
       "archetypes": [
         "dribbler"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "wide_space",
         "isolation_duels"
@@ -94471,7 +96322,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "tackling"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -94531,7 +96384,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "crossing"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -94592,7 +96447,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading",
+        "simple_passing"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -94776,7 +96634,12 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "simple_passing",
+        "passing_range",
+        "stamina"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -94835,7 +96698,9 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -94892,7 +96757,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "movement"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -94953,7 +96820,10 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "aggression",
+        "bravery"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -95325,7 +97195,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -97113,7 +98985,11 @@
       "archetypes": [
         "wide_support"
       ],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "stamina",
+        "combination_play"
+      ],
       "needs": [
         "wide_lane",
         "cover_behind"
@@ -97179,7 +99055,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "heading"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -97373,7 +99251,11 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "pace",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -98791,7 +100673,9 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -98851,7 +100735,12 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "game_reading",
+        "first_touch",
+        "simple_passing",
+        "long_shots"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -99154,7 +101043,10 @@
       "archetypes": [
         "box_presence"
       ],
-      "strengths": [],
+      "strengths": [
+        "long_shots",
+        "finishing"
+      ],
       "needs": [
         "box_service",
         "runners_inside"
@@ -103128,7 +105020,10 @@
       "archetypes": [
         "duel_winner"
       ],
-      "strengths": [],
+      "strengths": [
+        "positioning",
+        "pace"
+      ],
       "needs": [
         "covering_partner",
         "clear_defensive_line"
@@ -111931,6 +113826,12 @@
           "relation": "played_for",
           "status": "elite_career",
           "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -120167,6 +122068,12 @@
           "relation": "played_for",
           "status": "club_profile",
           "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -121175,7 +123082,11 @@
       ],
       "strengths": [
         "natural_fitness",
-        "determination"
+        "determination",
+        "marking",
+        "pace",
+        "aggression",
+        "leadership"
       ],
       "needs": [
         "covering_partner",
@@ -126420,6 +128331,12 @@
       },
       "clubAffiliations": [
         {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
+        },
+        {
           "clubId": "sogndal",
           "relation": "played_for",
           "status": "elite_career",
@@ -131248,6 +133165,12 @@
           "relation": "played_for",
           "status": "club_profile",
           "source": "utledet"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
+          "source": "belagt"
         }
       ]
     },
@@ -151250,7 +153173,9 @@
       "archetypes": [
         "tempo_setter"
       ],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [
         "midfield_partner",
         "passing_options"
@@ -158322,6 +160247,12 @@
           "clubId": "honefoss",
           "relation": "played_for",
           "status": "elite_career",
+          "source": "belagt"
+        },
+        {
+          "clubId": "molde",
+          "relation": "played_for",
+          "status": "squad_profile",
           "source": "belagt"
         }
       ]
@@ -180251,7 +182182,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -180531,7 +182464,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "one_vs_one",
+        "pace"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -181691,7 +183627,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "leadership"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -182029,7 +183967,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -182978,7 +184918,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -183356,7 +185298,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "vision",
+        "decisions"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -183604,7 +185549,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "strength",
+        "pace"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -185172,7 +187120,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "stamina",
+        "work_rate"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -186716,7 +188667,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "finishing"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -186758,7 +188712,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "work_rate",
+        "finishing"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -187088,7 +189045,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "duels"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -187892,7 +189851,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "work_rate"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -188060,7 +190022,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "pace"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -189691,7 +191655,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -189859,7 +191825,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -190746,7 +192714,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "set_pieces"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -190998,7 +192968,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "finishing"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -191250,7 +193222,10 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "pace",
+        "finishing"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -193142,7 +195117,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -194149,7 +196126,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "strength"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -194942,7 +196921,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "stamina"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -196424,7 +198405,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "movement"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -196550,7 +198533,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -203235,7 +205220,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -203659,7 +205646,9 @@
       "poorFits": [],
       "archetypeIds": [],
       "archetypes": [],
-      "strengths": [],
+      "strengths": [
+        "work_rate"
+      ],
       "needs": [],
       "preferredRoles": [],
       "likesTactics": [],
@@ -203693,7 +205682,9 @@
       ],
       "usablePositions": [],
       "poorFits": [],
-      "strengths": [],
+      "strengths": [
+        "shot_stopping"
+      ],
       "archetypeIds": [],
       "archetypes": [],
       "needs": [],
