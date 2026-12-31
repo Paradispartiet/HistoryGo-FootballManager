@@ -143,7 +143,8 @@
         "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1986",
         "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1990",
         "https://www.fotball.no/fotballdata/kamp/?fiksId=3464068",
-        "https://www.besoccer.com/player/geir-sperre-515630"
+        "https://www.besoccer.com/player/geir-sperre-515630",
+        "https://www.kfl.no/kanaripedia/1._divisjon_1990"
       ],
       "scope": "molde",
       "approval": "research_only",
@@ -157,6 +158,10 @@
         {
           "url": "https://www.besoccer.com/player/geir-sperre-515630",
           "detail": "Secondary database labels him CB; this conflicts with the broad flank role in the club's contemporary archive. Do not resolve the natural position from aggregator or shirt number alone."
+        },
+        {
+          "url": "https://www.kfl.no/kanaripedia/1._divisjon_1990",
+          "detail": "Supporter-maintained secondary archive: Molde–Lillestrøm 4 June 1990 lists Sperre last in a four-player defensive line in 4-4-2; Lillestrøm–Molde 2 September 1990 lists him first in a five-player midfield in 3-5-2. Ordering suggests different flank assignments, but does not explicitly label side or natural position. Verify against contemporary reports before assigning LB, RB or wing-back. The June report credits one assist; a single event does not establish durable crossing strength."
         }
       ]
     },
