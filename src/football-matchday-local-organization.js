@@ -1,4 +1,4 @@
-import {localCapacity,capacityArrival} from "./football-matchday-local-capacity.js";
+import {localCapacity,capacityArrival,capacityDistance} from "./football-matchday-local-capacity.js";
 // V8: coordinated local target allocation, not independent ball attraction.
 // Explicit simulation policy, not historic positional data. Duties constrain
 // the candidate space; only actual motion/receipt can establish control.
@@ -115,6 +115,11 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  let presser=defend.find(p=>p.id===presserId&&!p.isKeeper);
  let coverId=null,triangle=null;
+ const auditCue=reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.defenceTriangle===true&&
+   adaptation?.pressTriggerRequired===true&&adaptation?.pressShapeAudit===true?adaptation.collectivePressCue:null;
+ const readiness=auditCue?{basis:"observed_press_readiness_not_contact",sourceDetailId:"v2_collective_trigger",
+   cue:{...auditCue},reason:transition?"transition_priority":"keeper_spacing",firstArrival:null,screenCount:0,outletCount:0,
+   geometryCount:0,reachablePairCount:0}:null;
  // Fotballboka: first defender, cover and third defender. A screen
  // may become first defender only if both complementary screens are
  // reachable from the same observed frame. Never override transition
@@ -128,6 +133,11 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    const outlets=attack.filter(p=>p.id!==carrierId&&!p.isKeeper&&dir*(p.at.y-ball.y)>=spacing&&
      Math.abs(p.at.x-ball.x)>=spacing&&dist(p.at,ball)<=24);
    const choices=[];
+   if(readiness){
+     const arrival=Math.min(...firsts.map(p=>reach(p,ball)));
+     Object.assign(readiness,{firstArrival:finite(arrival)?arrival:null,screenCount:screens.length,outletCount:outlets.length,
+       reason:!firsts.length?"no_first_defender":!finite(arrival)||arrival>2?"first_too_far":!outlets.length?"no_outlet":"no_legal_geometry"});
+   }
    for(const first of firsts){
      const a1=reach(first,ball);
      if(!finite(a1)||a1>2)continue;
@@ -141,10 +151,12 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
          sign*(third.x-ball.x)<spacing*.5||sign*(second.x-ball.x)>-spacing+1e-8||
          dist(third,ball)<spacing-1e-8||dist(second,ball)<spacing-1e-8||
          dist(second,third)<spacing-1e-8||!free(first,second)||!free(first,third))continue;
+       if(readiness){readiness.geometryCount++;readiness.reason="cover_not_ready";}
        for(const p2 of screens)for(const p3 of screens){
          if(p2===p3||p2===first||p3===first)continue;
          const a2=reach(p2,second),a3=reach(p3,third);
          if(!finite(a2)||!finite(a3)||Math.max(a2,a3)>Math.min(2.5,a1+.5))continue;
+         if(readiness)readiness.reachablePairCount++;
          choices.push({first,outlet,p2,p3,second,third,a1,a2,a3,d});
        }
      }
@@ -157,6 +169,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
      a.a1+a.a2+a.a3-b.a1-b.a2-b.a3||a.d-b.d||order(a.first,b.first)||order(a.outlet,b.outlet)||order(a.p2,b.p2)||order(a.p3,b.p3));
    if(choices.length){
      const q=choices[0];
+     if(readiness)readiness.reason="ready";
      presser=q.first;presserId=q.first.id;
      reserve(q.first,ball,"press","first_pressure");
      reserve(q.p2,q.second,"screen","triangle_cover");
@@ -220,6 +233,48 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
        reserve(p,q,"screen","box_shot_screen");relocated.push(p.id);
        boxScreen={basis:"observed_goal_side_screen_target_not_contact",id:p.id,ball:{...ball},goal,travel,arrival,advance};
      }
+   }
+ }
+ // V107: diagnostic only. Offer a bounded goal-side screen-pair
+ // proposal when a cue is not ready. Never reserve these destinations:
+ // full-match trials of active preparation did not reliably complete.
+ let pressPreparation=null;
+ if(reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.defenceTriangle===true&&
+   readiness&&!transition&&!triangle&&!boxScreen){
+   const eligible=defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId&&p.defendDuty==="screen"&&
+     dir*(p.at.y-ball.y)>=0&&dist(p.at,ball)<=24);
+   const plans=[];
+   // The nearer screen prepares on the ball side; a second retains
+   // greater depth. Both must be feasible from the same observed frame.
+   for(const sign of [-1,1]){
+     const near=point(ball.x+sign*spacing,ball.y+dir*spacing);
+     const deep=point(ball.x-sign*spacing,ball.y+dir*(spacing+m.coverDepth));
+     if(dir*(near.y-ball.y)<spacing||dir*(deep.y-near.y)<m.coverDepth-1e-8||
+       dist(near,deep)<spacing||dist(near,ball)<spacing||!free(defend[0],near)||!free(defend[0],deep))continue;
+     const stage=(p,q)=>{
+       const c=localCapacity(config,p.id),d=dist(p.at,q);
+       if(!c||d<.25||dist(p.at,ball)<dist(q,ball)-1e-8)return null;
+       const step=Math.min(d,spacing,capacityDistance(c,2));
+       if(step<.25)return null;
+       const target=point(p.at.x+(q.x-p.at.x)*step/d,p.at.y+(q.y-p.at.y)*step/d);
+       if(dir*(target.y-ball.y)<0||dist(target,ball)<spacing-1e-8||!free(p,target))return null;
+       return {p,target,arrival:capacityArrival(c,step),remaining:dist(target,q),destination:q};
+     };
+     for(const p of eligible)for(const q of eligible){
+       if(p===q)continue;
+       const first=stage(p,near),second=stage(q,deep);
+       if(!first||!second||dist(first.target,second.target)<spacing-1e-8||dir*(second.target.y-first.target.y)<spacing*.5)continue;
+       plans.push({first,second});
+     }
+   }
+   plans.sort((a,b)=>a.first.remaining+a.second.remaining-b.first.remaining-b.second.remaining||
+     a.first.arrival+a.second.arrival-b.first.arrival-b.second.arrival||
+     order(a.first.p,b.first.p)||order(a.second.p,b.second.p)||a.first.target.x-b.first.target.x);
+   if(plans.length){
+     const {first,second}=plans[0];
+     pressPreparation={basis:"proposed_goal_side_screen_pair_not_executed",ball:{...ball},
+       near:{id:first.p.id,from:{...first.p.at},target:first.target,arrival:first.arrival,destination:first.destination},
+       depth:{id:second.p.id,from:{...second.p.at},target:second.target,arrival:second.arrival,destination:second.destination}};
    }
  }
  // Candidate sets maintain width, depth and angled backwards support.
@@ -288,5 +343,5 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  if(targets.length!==current.length)return null;
  return {basis:"simulated_complementary_local_targets_not_tracking",side,carrierId,
-   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{}),...(boxScreen?{boxScreen}:{}),...(triangle?{defenceTriangle:triangle}:{})};
+   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{}),...(boxScreen?{boxScreen}:{}),...(triangle?{defenceTriangle:triangle}:{}),...(readiness?{pressReadiness:{...readiness,...(pressPreparation?{proposal:pressPreparation}:{})}}:{})};
 }

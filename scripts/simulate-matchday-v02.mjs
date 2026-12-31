@@ -3637,6 +3637,37 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.notEqual(key72(...args,triggerCtx),key72(...args,triangleCtx));
           assert.equal(shotKey72(...args,triggerCtx),key);
           console.log("V106 Fotballboka press triggers: actual receipt, return outlet and readiness gates verified");
+          const prepCfg={...switched105,players:switched105.players.map(p=>p.id==="bh5"?{...p,x:20,y:30}:p.id==="bh4"?{...p,x:25,y:29}:p.id==="bh3"?{...p,x:42,y:22}:p)};
+          const prepCurrent=prepCfg.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+          const prepAdapt={...gated106,pressShapeAudit:true};
+          const prep=org104(prepCfg,prepCurrent,"d2",null,null,prepAdapt);
+          const prepNormal=org104(prepCfg,prepCurrent,"d2",null,null,gated106);
+          const {pressReadiness:report107,...unchanged107}=prep;
+          assert.deepEqual(unchanged107,prepNormal);
+          assert.equal(report107.reason,"first_too_far");
+          assert.ok(report107.firstArrival>2);
+          assert.equal(report107.proposal.basis,"proposed_goal_side_screen_pair_not_executed");
+          const pair107=[report107.proposal.near,report107.proposal.depth];
+          assert.equal(new Set(pair107.map(q=>q.id)).size,2);
+          for(const q of pair107){
+            assert.ok(q.arrival<=2+1e-8);
+            assert.ok(Math.hypot(q.target.x-q.from.x,q.target.y-q.from.y)<=prep.spacing+1e-8);
+            assert.ok(q.target.y<=report107.cue.receipt.y);
+          }
+          assert.ok(Math.hypot(pair107[0].target.x-pair107[1].target.x,pair107[0].target.y-pair107[1].target.y)>=prep.spacing-1e-8);
+          const ready107=space104(switched105,fullXi36,2,6,"d2",observed106,null,prepAdapt);
+          assert.equal(ready107.organization.pressReadiness.reason,"ready");
+          assert.ok(ready107.organization.pressReadiness.reachablePairCount>0);
+          assert.deepEqual(ready107.targets,active106.targets);
+          assert.equal(space104(switched105,fullXi36,3,6,"d2",observed106,null,prepAdapt).organization.pressReadiness,undefined);
+          const tr107=org104(prepCfg,prepCurrent,"d2","bh5",transition105,prepAdapt);
+          assert.equal(tr107.pressReadiness.reason,"transition_priority");
+          assert.equal(tr107.pressReadiness.proposal,undefined);
+          assert.deepEqual(tr107.targets,org104(prepCfg,prepCurrent,"d2","bh5",transition105,gated106).targets);
+          const auditCtx107={...triggerCtx,pressShapeAudit:true};
+          assert.notEqual(key72(...args,auditCtx107),key72(...args,triggerCtx));
+          assert.equal(shotKey72(...args,auditCtx107),key);
+          console.log("V107 press readiness: observed blockers and bounded non-executed proposals, unchanged movement");
 
 
         }
