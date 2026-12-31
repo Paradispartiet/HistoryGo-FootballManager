@@ -3681,6 +3681,34 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
             }
           }
           console.log("V108 press diagnostic shot stream neutrality in all four RNG modes");
+          // V109: pre-cue pair is a diagnosis only; active experiments failed.
+          const coords109={d2:[20,36],bh4:[12,32],bh3:[28,27]};
+          const cfg109={...experiment92,players:experiment92.players.map(p=>coords109[p.id]?
+            {...p,x:coords109[p.id][0],y:coords109[p.id][1]}:p)};
+          const current109=cfg109.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+          const audit109={...enabled105,pressTriggerRequired:true,collectivePressCue:null,pressShapeAudit:true,preCuePreparationAudit:true};
+          const diagnosed109=org104(cfg109,current109,"d2",null,null,audit109);
+          const ordinary109=org104(cfg109,current109,"d2",null,null,{...audit109,preCuePreparationAudit:false});
+          const {compactPair:pair109,...unchanged109}=diagnosed109;
+          assert.deepEqual(unchanged109,ordinary109);
+          assert.equal(pair109.basis,"proposed_bounded_pre_cue_screen_pair_not_executed");
+          assert.notEqual(pair109.near.id,pair109.depth.id);
+          for(const w of [pair109.near,pair109.depth]){
+            assert.deepEqual(w.ordinaryTarget,ordinary109.targets.find(t=>t.id===w.id).target);
+            assert.ok(w.gain>=.5&&w.arrival<=2+1e-8);
+            const d=Math.hypot(w.from.x-w.proposedTarget.x,w.from.y-w.proposedTarget.y);
+            assert.ok(d<=ordinary109.spacing/2+1e-8);
+            assert.ok(Math.abs(w.arrival-arrival104(cap104(cfg109,w.id),d))<1e-8);
+            assert.ok(w.proposedTarget.y<=pair109.ball.y&&Math.hypot(w.from.x-pair109.ball.x,w.from.y-pair109.ball.y)<=24+1e-8);
+            assert.ok(ordinary109.targets.filter(t=>t.side==="for"&&t.id!==pair109.near.id&&t.id!==pair109.depth.id)
+              .every(t=>Math.hypot(t.target.x-w.proposedTarget.x,t.target.y-w.proposedTarget.y)>=ordinary109.spacing-1e-8));
+          }
+          assert.ok(Math.hypot(pair109.near.proposedTarget.x-pair109.depth.proposedTarget.x,pair109.near.proposedTarget.y-pair109.depth.proposedTarget.y)>=ordinary109.spacing-1e-8);
+          assert.equal(org104(cfg109,current109,"d2",null,null,{...audit109,pressShapeAudit:false}).compactPair,undefined);
+          assert.equal(org104(cfg109,current109,"d2","bh5",transition105,audit109).compactPair,undefined);
+          assert.equal(org104(cfg109,current109,"d2",null,null,{...audit109,collectivePressCue:cue}).compactPair,undefined);
+          console.log("V109 pre-cue compactness: bounded joint proposal, existing allocation unchanged");
+
 
 
 

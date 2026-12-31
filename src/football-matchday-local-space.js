@@ -281,7 +281,7 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   return {...space,targets,presser:organization?.presserId??presser??null,model:{...m},
     side,...(supportRun?{supportRun}:{}),...(recyclePresser?{recyclePressure:{...recycle,presserId:recyclePresser}}:{}),...(config.capacityPolicy?{capacityBasis:"declared_effective_task_capacity_not_tracking"}:{}),...(transition?{transition}:{}),...(organization?{organization:{basis:organization.basis,carrierId:organization.carrierId,
       presserId:organization.presserId,coverId:organization.coverId,spacing:organization.spacing,
-      unallocated:organization.unallocated,...(organization.relocated?{relocated:organization.relocated}:{}),...(organization.pressSupport?{pressSupport:organization.pressSupport}:{}),...(organization.boxScreen?{boxScreen:organization.boxScreen}:{}),...(organization.defenceTriangle?{defenceTriangle:organization.defenceTriangle}:{}),...(organization.pressReadiness?{pressReadiness:organization.pressReadiness}:{})}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
+      unallocated:organization.unallocated,...(organization.relocated?{relocated:organization.relocated}:{}),...(organization.pressSupport?{pressSupport:organization.pressSupport}:{}),...(organization.boxScreen?{boxScreen:organization.boxScreen}:{}),...(organization.defenceTriangle?{defenceTriangle:organization.defenceTriangle}:{}),...(organization.compactPair?{compactPair:organization.compactPair}:{}),...(organization.pressReadiness?{pressReadiness:organization.pressReadiness}:{})}}:{}),basis:"simulated_reactive_local_movement_not_tracking"};
 }
 
 // Generate a choice from actual active teammates, not a scripted receiver.
@@ -402,7 +402,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const defenceTriangle=keeperShapeRecovery&&context.defenceTriangle===true;
     const pressTriggerRequired=defenceTriangle&&context.collectivePressTriggers===true;
     const cue=pressTriggerRequired?collectivePressCue(config,actions,state):null;
-    return keeperShapeRecovery?{...support,...(recycle?{recyclePressure:recycle}:{}),keeperShapeRecovery,...(boxScreenRecovery?{boxScreenRecovery}:{}),...(defenceTriangle?{defenceTriangle}:{}),...(pressTriggerRequired?{pressTriggerRequired,collectivePressCue:cue,...(context.pressShapeAudit===true?{pressShapeAudit:true}:{})}:{})}:recycle?{...support,recyclePressure:recycle}:support;
+    return keeperShapeRecovery?{...support,...(recycle?{recyclePressure:recycle}:{}),keeperShapeRecovery,...(boxScreenRecovery?{boxScreenRecovery}:{}),...(defenceTriangle?{defenceTriangle}:{}),...(pressTriggerRequired?{pressTriggerRequired,collectivePressCue:cue,...(context.pressShapeAudit===true?{pressShapeAudit:true}:{}),...(context.pressShapeAudit===true&&actions.at(-1)?.kind==="pass"&&actions.at(-1)?.result==="received"&&actions.at(-1)?.after?.seconds===state.seconds&&actions.at(-1)?.after?.playerId===state.playerId&&actions.at(-1)?.geometry?.receiverReady===true&&actions.at(-1)?.geometry?.firstContact===null?{preCuePreparationAudit:true}:{})}:{})}:recycle?{...support,recyclePressure:recycle}:support;
   }
   let space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,previousSnapshot,loss,repeatedPressure());
   if(!space)return null;
