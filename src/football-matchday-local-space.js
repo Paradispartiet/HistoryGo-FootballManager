@@ -142,6 +142,34 @@ export function reciprocalPressureCue(actions,state){
     sinceSeconds:first.before.seconds,untilSeconds:state.seconds,players:[a,b].sort()};
 }
 
+// Fotballboka v2_collective_trigger: use only a completed, observed
+// same-team pass. No inferred body orientation, weak touch or future pass.
+// Distances are explicit nominal scenario thresholds, not empirical rates.
+export function collectivePressCue(config,actions,state){
+  if(config?.fullMatchPolicy!=="audited_half_prefix_v1"||!Array.isArray(actions)||
+    !["for","against"].includes(state?.control)||!finite(state.seconds)||
+    !finite(config.width)||config.width<=12||!finite(config.length)||config.length<=0||
+    !finite(config.receiveRadius)||config.receiveRadius<=0)return null;
+  const a=actions.at(-1),g=a?.geometry,from=a?.before,to=a?.after;
+  const inside=p=>finite(p?.x)&&finite(p?.y)&&p.x>=0&&p.x<=config.width&&p.y>=0&&p.y<=config.length;
+  if(a?.kind!=="pass"||a.result!=="received"||from?.control!==state.control||to?.control!==state.control||
+    to.playerId!==state.playerId||from.playerId===to.playerId||to.seconds!==state.seconds||
+    !finite(from.seconds)||from.seconds>=to.seconds||g?.basis!=="simulated_swept_local_trajectories_not_tracking"||
+    !finite(g.releaseSeconds)||g.releaseSeconds<from.seconds||g.releaseSeconds>=to.seconds||g.arrivalSeconds!==to.seconds||
+    g.receiverReady!==true||g.firstContact!==null||!inside(g.start)||!inside(g.target)||!inside(a.ballPosition)||
+    !inside(g.receiverAtArrival)||distance(g.receiverAtArrival,g.target)>config.receiveRadius+1e-8||
+    distance(a.ballPosition,g.target)>1e-8||!Array.isArray(config.players)||
+    ![from.playerId,to.playerId].every(id=>config.players.some(p=>p.id===id&&p.side===state.control)))return null;
+  const dir=state.control==="for"?1:-1;
+  const backwards=-dir*(g.target.y-g.start.y),edge=p=>Math.min(p.x,config.width-p.x);
+  const wide=edge(g.target)<=6&&edge(g.start)-edge(g.target)>=3&&Math.abs(g.target.x-g.start.x)>=4;
+  const signals=[...(backwards>=3?["backward_receipt"]:[]),...(wide?["touchline_receipt"]:[])];
+  if(!signals.length)return null;
+  return {basis:"observed_completed_pass_press_signal_not_turnover",sourceDetailId:"v2_collective_trigger",
+    side:state.control,carrierId:to.playerId,passerId:from.playerId,seconds:state.seconds,
+    start:{...g.start},receipt:{...g.target},signals};
+}
+
 export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=null,loss=null,adaptation=null){
   const m=config?.model,players=config?.players,twoSided=config?.twoSided===true,
     coordinated=config?.organizationPolicy==="complementary_targets_v1";
@@ -178,6 +206,18 @@ export function createReactiveLocalSpace(config,xi,start,end,carrierId,previous=
   const presser=ordinaryPresser??recyclePresser;
   // One local presser, other defenders screen; supporting runners choose
   // width/depth relative to the current ball and retain their side.
+  // A completed receipt is only a cue at its actual endpoint. Replanning
+  // later or from another carrier cannot reuse it.
+  if(adaptation?.pressTriggerRequired===true){
+    const cue=adaptation.collectivePressCue;
+    if(!cue||cue.basis!=="observed_completed_pass_press_signal_not_turnover"||cue.carrierId!==carrierId||
+      cue.side!==side||cue.seconds!==start||cue.sourceDetailId!=="v2_collective_trigger"||
+      !inside(cue.receipt)||!inside(cue.start)||!Array.isArray(cue.signals)||!cue.signals.length||
+      !cue.signals.every(x=>["backward_receipt","touchline_receipt"].includes(x))||
+      !current.some(p=>p.id===cue.passerId&&p.id!==carrierId&&p.side===side)||
+      distance(cue.receipt,ball)>config.receiveRadius+1e-8)
+      adaptation={...adaptation,collectivePressCue:null};
+  }
   const organization=coordinated?allocateLocalOrganization(config,current,carrierId,presser,transition,adaptation):null;
   if(coordinated&&!organization)return null;
   const targets=organization?.targets??current.map(p=>{
@@ -360,7 +400,9 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const keeperShapeRecovery=context.keeperShapeRecovery===true&&config.keeperRecoveryPolicy==="bounded_goalward_recovery_v1";
     const boxScreenRecovery=keeperShapeRecovery&&context.boxScreenRecovery===true;
     const defenceTriangle=keeperShapeRecovery&&context.defenceTriangle===true;
-    return keeperShapeRecovery?{...support,...(recycle?{recyclePressure:recycle}:{}),keeperShapeRecovery,...(boxScreenRecovery?{boxScreenRecovery}:{}),...(defenceTriangle?{defenceTriangle}:{})}:recycle?{...support,recyclePressure:recycle}:support;
+    const pressTriggerRequired=defenceTriangle&&context.collectivePressTriggers===true;
+    const cue=pressTriggerRequired?collectivePressCue(config,actions,state):null;
+    return keeperShapeRecovery?{...support,...(recycle?{recyclePressure:recycle}:{}),keeperShapeRecovery,...(boxScreenRecovery?{boxScreenRecovery}:{}),...(defenceTriangle?{defenceTriangle}:{}),...(pressTriggerRequired?{pressTriggerRequired,collectivePressCue:cue}:{})}:recycle?{...support,recyclePressure:recycle}:support;
   }
   let space=createReactiveLocalSpace(config,xi,state.seconds,end,state.playerId,previousSnapshot,loss,repeatedPressure());
   if(!space)return null;

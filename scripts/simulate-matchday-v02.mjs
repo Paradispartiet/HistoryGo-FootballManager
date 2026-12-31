@@ -3592,6 +3592,52 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.notEqual(key72(...args,triangleCtx),key72(...args,shapeCtx));
           assert.equal(shotKey72(...args,triangleCtx),key);
           console.log("V105 Fotballboka cover: verified 1F–2F–3F physical interception",stopped.seconds);
+          // Fotballboka: a completed backward or touchline receipt is a
+          // signal, never a guarantee of a successful press.
+          const {collectivePressCue:cue106,createLocalSpace:static106}=await import("../src/football-matchday-local-space.js");
+          const stationary106=cfg=>static106({...cfg,basis:"authored_local_trajectories",players:cfg.players.map(p=>({...p,
+            path:[{x:p.x,y:p.y,seconds:0},{x:p.x,y:p.y,seconds:6}]}))},fullXi36,0,6);
+          const observed106=stationary106(switched105),receipt106={control:"against",playerId:"d2",seconds:2};
+          const pass106=(space,passer,receiver,side,target)=>{
+            const geometry=space.evaluatePass(passer,receiver,target,1,2);
+            assert.ok(geometry?.receiverReady&&geometry.firstContact===null);
+            return {kind:"pass",result:"received",before:{control:side,playerId:passer,seconds:0},
+              after:{control:side,playerId:receiver,seconds:2},ballPosition:geometry.target,geometry};
+          };
+          const back106=pass106(observed106,"d4","d2","against",{x:34,y:35});
+          const cue=cue106(switched105,[back106],receipt106);
+          assert.equal(cue.sourceDetailId,"v2_collective_trigger");
+          assert.deepEqual(cue.signals,["backward_receipt"]);
+          assert.equal(cue.passerId,"d4");
+          const gated106={...enabled105,pressTriggerRequired:true,collectivePressCue:cue};
+          const active106=space104(switched105,fullXi36,2,6,"d2",observed106,null,gated106);
+          assert.equal(active106.presser,"bh5");
+          assert.equal(active106.organization.defenceTriangle.pressTrigger.returnOutlet,true);
+          assert.equal(active106.organization.defenceTriangle.third.id,"bh3");
+          const inactive106=space104(switched105,fullXi36,2,6,"d2",observed106,null,{...gated106,collectivePressCue:null});
+          assert.equal(inactive106.presser,null);
+          assert.equal(inactive106.organization.defenceTriangle,undefined);
+          assert.equal(space104(switched105,fullXi36,3,6,"d2",observed106,null,gated106).presser,null);
+          const wrongPoint={...cue,receipt:{x:5,y:5}};
+          assert.equal(space104(switched105,fullXi36,2,6,"d2",observed106,null,{...gated106,collectivePressCue:wrongPoint}).presser,null);
+          const noCoverObserved=stationary106(noCover105);
+          assert.equal(space104(noCover105,fullXi36,2,6,"d2",noCoverObserved,null,gated106).presser,null);
+          const forward106=pass106(observed106,"d2","d4","against",{x:44,y:30});
+          assert.equal(cue106(switched105,[forward106],forward106.after),null);
+          assert.equal(cue106(switched105,[{...back106,result:"intercepted_controlled"}],receipt106),null);
+          assert.equal(cue106(switched105,[{...back106,geometry:{...back106.geometry,firstContact:{seconds:1.9}}}],receipt106),null);
+          assert.equal(cue106(switched105,[back106],{...receipt106,seconds:3}),null);
+          assert.equal(cue106(switched105,[back106,{kind:"carry"}],receipt106),null);
+          // A separately authored lateral pass ends close to the touchline.
+          const wide106={...switched105,players:switched105.players.map(p=>p.id==="d4"?{...p,x:17,y:50}:
+            p.id==="d2"?{...p,x:5,y:50}:p)};
+          const widePass=pass106(stationary106(wide106),"d4","d2","against",{x:5,y:50});
+          assert.deepEqual(cue106(wide106,[widePass],widePass.after).signals,["touchline_receipt"]);
+          const triggerCtx={...triangleCtx,collectivePressTriggers:true};
+          assert.notEqual(key72(...args,triggerCtx),key72(...args,triangleCtx));
+          assert.equal(shotKey72(...args,triggerCtx),key);
+          console.log("V106 Fotballboka press triggers: actual receipt, return outlet and readiness gates verified");
+
 
         }
         const weightedCtx={...shapeCtx,distanceWeightedShots:true};
@@ -3658,6 +3704,14 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.equal(shotAudit103(experiment92,unit),null);
         }
         console.log("V103 shot quality diagnostic",name,JSON.stringify(quality103));
+        const {collectivePressCue:actualCue106}=await import("../src/football-matchday-local-space.js");
+        const acts106=[...weightedFirst.result.actions,...(weightedSecond?.second.result.actions??[])];
+        const actualCues106=acts106.map(a=>actualCue106(experiment92,[a],a.after)).filter(Boolean);
+        assert.ok(actualCues106.length>0);
+        assert.ok(actualCues106.some(c=>c.signals.includes("backward_receipt")));
+        assert.ok(actualCues106.some(c=>c.signals.includes("touchline_receipt")));
+        assert.ok(acts106.every(a=>!a.movement?.organization?.defenceTriangle?.pressTrigger));
+        console.log("V106 completed-pass signals in unchanged baseline",name,actualCues106.length);
         const weightedShots=shots.filter(s=>s.evidence.geometry.distancePrior);
         assert.ok(weightedShots.length>0);
         for(const shot of weightedShots){
