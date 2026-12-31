@@ -4752,6 +4752,150 @@
       "evidence": [],
       "implemented": "",
       "nextCheck": ""
+    },
+    {
+      "id": "tempo_essay_intro",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Innledning",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_pingpong",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Når fotball blir pingpong",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_technical_limit",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fotballens tekniske tålegrense",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_turf",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Kunstgressets kunstige tempo",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_legal_cheating",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Kunstgressets lovlige juks",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_pitch_philosophy",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Banen er også en fotballfilosofi",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_patterns",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fotballen tvinges inn i mønstre",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_training_constraints",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Når treningsøvelsen overtar for fotballen",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_structure_freedom",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Struktur skal muliggjøre frihet",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_tempo_control",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Kunsten å kontrollere tempoet",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_timing",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Timing er noe annet enn fart",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_athletic_uniformity",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Den atletiske ensrettingen",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_physical_ceiling",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fysisk kapasitet setter et taktisk tak – men er ikke målet",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_cultural_diversity",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fotballens kulturelle mangfold",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_conclusion",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fotballen må få puste",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_editorial_note",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Redaksjonell merknad og teoretisk grunnlag",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
     }
   ]
 }

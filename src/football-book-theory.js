@@ -1126,5 +1126,172 @@ export const THEORY_CHAPTERS = [
         "source": "Fotballdokumentet v1.pdf – Del I – Ungarn på 50-tallet; FIFA, https://www.fifa.com/en/news/articles/hungary-magical-magyars-puskas-hidegkuti-england-wembley-1953-six-three ; https://inside.fifa.com/tournaments/mens/worldcup/qatar2022/news/are-england-s-years-of-hurt-about-to-come-to-an-end"
       }
     ]
+  },
+  {
+    "id": "tempo_football_philosophy",
+    "title": "Når fotballen blir en fitnesskonkurranse",
+    "principles": [
+      "technical_skill_must_survive_pressure",
+      "attacking_patterns_need_timing",
+      "physical_capacity_sets_tactical_ceiling",
+      "guided_discovery_makes_training_stick",
+      "football_culture_shapes_playing_style",
+      "total_football_needs_role_flexibility",
+      "combination_game_beats_isolated_dribbling",
+      "dribbling_needs_purpose_and_cover"
+    ],
+    "clubs": [
+      "rosenborg",
+      "tromso"
+    ],
+    "concept": "Fotballfilosofisk kommentar om forholdet mellom tempo, teknikk, kreativitet, kultur og fysisk kapasitet. Her er hele artikkelen gjengitt som et redaksjonelt tillegg, ikke en ny motorregel.",
+    "dilemma": "Hurtigere spill kan gi bedre gjennombrudd, men et krav om konstant maksimal hastighet kan også redusere handlingsalternativene. Skill mellom hurtig ballflyt og kontrollert tempo.",
+    "manager": "Observer i en kamp om spilleren har reelle valgalternativer etter mottak. Vurder støtte, pressretning, orientering og timing før du tolker balltap som svak individuell teknikk. Klubbeksemplene er sammenligningsinnganger, ikke en påstand om at de praktiserer det kritiserte idealet.",
+    "practice": "Sammenlign korte spillsekvenser med frie berøringer og begrensede berøringer i ellers like øvelser. Observer kontrollerte mottak, valg, driblinger og årsaker til balltap. Drøft når hurtighet hjelper, og når den reduserer mulighetsrommet; ingen bestemt teknisk grense forutsettes.",
+    "diagrams": [
+      {
+        "kind": "flow",
+        "title": "Hurtighet eller kontrollert tempo?",
+        "note": "Pedagogisk beslutningstre, ikke målte data eller motorregel.",
+        "start": "Ballmottak under press",
+        "decision": "Har ballfører tid, rom og støtte til et godt valg?",
+        "branches": [
+          "Ja → vurder gjennombrudd, dribling eller kontroll",
+          "Nei → skap støtte, rom eller en bedre mottakssituasjon"
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "title": "Fotballbokas kildepolicy",
+        "url": "https://github.com/Paradispartiet/HistoryGo-FootballManager/blob/main/data/football_book_source_manifest.json"
+      },
+      {
+        "title": "Teknikk under press og totalfotball",
+        "url": "https://github.com/Paradispartiet/HistoryGo-FootballManager/blob/main/data/footballBook/total_and_technique.json"
+      },
+      {
+        "title": "Kombinasjonsspill og formasjonshistorie",
+        "url": "https://github.com/Paradispartiet/HistoryGo-FootballManager/blob/main/data/footballBook/history_and_systems.json"
+      },
+      {
+        "title": "Angrepsmønstre og timing",
+        "url": "https://github.com/Paradispartiet/HistoryGo-FootballManager/blob/main/data/footballBook/attack_and_communication.json"
+      },
+      {
+        "title": "Treningsmetodikk og fysisk kapasitet",
+        "url": "https://github.com/Paradispartiet/HistoryGo-FootballManager/blob/main/data/footballBook/training_and_physical.json"
+      },
+      {
+        "title": "Fotballkultur og spillestil",
+        "url": "https://github.com/Paradispartiet/HistoryGo-FootballManager/blob/main/data/footballBook/psychology_and_culture.json"
+      },
+      {
+        "title": "Dribling, hensikt og sikring",
+        "url": "https://github.com/Paradispartiet/HistoryGo-FootballManager/blob/main/data/footballBook/dribbling_and_keeper.json"
+      },
+      {
+        "title": "Treningsøvelser og øvelsesdesign",
+        "url": "https://github.com/Paradispartiet/HistoryGo-FootballManager/blob/main/docs/MANAGER_TRAINING_EXERCISE_DESIGN_V1.md"
+      }
+    ],
+    "sourceDetails": [
+      {
+        "id": "tempo_essay_intro",
+        "title": "Innledning",
+        "text": "Fotballens utvikling mot stadig høyere tempo truer det som gjør sporten til en kunstform. Når alt skal gå fortere, forsvinner tiden til å skape, improvisere og beherske ballen.\n\nFotballens kvalitet kan ikke måles i hvor fort spillerne løper, hvor mange sprinter de gjennomfører, eller hvor raskt ballen beveger seg mellom dem.\n\nLikevel synes den moderne fotballen å være besatt av tempo. Intensitet, gjenvinningspress, eksplosivitet og løpskapasitet har blitt idealer i seg selv. Det er som om enhver økning i tempo automatisk representerer en sportslig forbedring.\n\nMen det finnes et punkt hvor tempoet ikke lenger fremmer fotballens kvaliteter, men begynner å ødelegge dem.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: football_book_source_manifest.json"
+      },
+      {
+        "id": "tempo_essay_pingpong",
+        "title": "Når fotball blir pingpong",
+        "text": "Dersom tempoet blir tilstrekkelig høyt, endrer spillet karakter. Ballen blir ikke lenger ordentlig kontrollert, men stusset, avledet og ekspedert videre. Spillerne får stadig mindre anledning til å orientere seg, improvisere eller foreta selvstendige tekniske valg.\n\nVi får en form for slice-ball. Ballen skjæres videre, berøres flyktig og sendes inn i situasjoner hvor neste balltap allerede ligger i kortene.\n\nFotballen blir pingpong.\n\nLaget mister ballen, gjenvinner den, mister den igjen og gjentar prosessen. Intensiteten kan være imponerende, men hvor mye fotballkunst ligger egentlig i det?\n\nHøy intensitet er ikke nødvendigvis det samme som høy kvalitet.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/total_and_technique.json"
+      },
+      {
+        "id": "tempo_essay_technical_limit",
+        "title": "Fotballens tekniske tålegrense",
+        "text": "I Fotballbokas kunnskapsgrunnlag skilles det mellom tekniske ferdigheter i isolasjon og teknikk som fungerer under kampens press. Førsteberøring, mottak, pasning, vending og dribling må forstås i sammenheng med rom, støtte, pressretning og neste valg.\n\nMen dette prinsippet kan også leses motsatt vei: Dersom kravene til tid, rom og hastighet økes tilstrekkelig, kan det oppstå situasjoner der selv dyktige spillere ikke lenger får brukt hele sitt tekniske repertoar.\n\nVi kan kalle dette fotballens tekniske tålegrense. Det er ikke et bestemt antall meter i sekundet eller en universell grense. Det er forholdet mellom situasjonens krav og spillerens muligheter til å beherske den.\n\nEn pasning kan nå medspilleren raskere, men samtidig gi vedkommende dårligere forutsetninger for den neste handlingen. En ballberøring kan bli utført tidligere uten at den er et bedre valg. Når tidspress fjerner handlingsalternativer, kan det som ser ut som effektivisering, i realiteten være teknisk forenkling.\n\nDet er forskjell på å spille hurtig fordi man behersker ballen, og å måtte spille hurtig fordi man ikke får anledning til å beherske den.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/total_and_technique.json"
+      },
+      {
+        "id": "tempo_essay_turf",
+        "title": "Kunstgressets kunstige tempo",
+        "text": "Problemet blir særlig tydelig på enkelte kunstgressbaner. Når et allerede hurtig underlag vannes, kan ballen skli og skyte bortover banen med en hastighet som gjør kontrollen vanskeligere.\n\nSpilleren må innrette teknikken etter underlagets egenskaper. Berøringene blir kortere, pasningene mer mekaniske og marginene for improvisasjon mindre.\n\nVanning av kunstgress er ikke nødvendigvis et regelbrudd. Men det er grunn til å stille spørsmål ved om man manipulerer spillets karakter når underlaget bevisst gjøres så hurtig som mulig.\n\nDet kan oppleves som en form for juks mot selve spillets natur.\n\nHvorfor skal underlaget gjøre det vanskeligere å beherske ballen? Hvorfor er maksimal ballhastighet blitt et ideal?",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/training_and_physical.json"
+      },
+      {
+        "id": "tempo_essay_legal_cheating",
+        "title": "Kunstgressets lovlige juks",
+        "text": "Det er et paradoks at man bevisst vanner et kunstig underlag for å øke ballens hastighet, samtidig som man hevder å fremme fotballens tekniske kvaliteter.\n\nDet er lovlig juks: Man bryter ikke nødvendigvis reglene, men manipulerer spillets fysiske forutsetninger i retning av et bestemt fotballideal.\n\nNår ballen nærmest planer langs kunstgresset, favoriseres reaksjonshastighet fremfor ballbeherskelse. Spillerne tvinges til å reagere snarere enn å skape.\n\nFotballens tempo bør bestemmes av spillernes dyktighet, ikke av banemannskapets vanningsanlegg.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/training_and_physical.json"
+      },
+      {
+        "id": "tempo_essay_pitch_philosophy",
+        "title": "Banen er også en fotballfilosofi",
+        "text": "I Fotballbokas treningsmetodikk er rammebetingelsene – areal, spillerbalanse, retning og berøringsbegrensninger – avgjørende for hvilke handlinger spillerne faktisk får anledning til å utføre.\n\nDet samme perspektivet kan anvendes på banens egenskaper. Underlaget er ikke bare en nøytral scene for fotballen. Det er en del av betingelsene for hvilke ferdigheter som belønnes.\n\nEn bane der ballen ruller svært raskt, kan fremme et hurtig pasningsspill, men kan i bestemte situasjoner også gjøre demping, føring, retningsendringer og ballbeskyttelse vanskeligere. Det avgjørende er ikke om kunstgress i seg selv er dårlig, men om banens egenskaper gir et godt rom for flere former for fotballferdighet.\n\nVanning kan ha andre formål, blant annet knyttet til spilleforhold og banens vedlikehold. Kritikken gjelder idealet om å gjøre underlaget maksimalt hurtig, ikke enhver vanning.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/training_and_physical.json"
+      },
+      {
+        "id": "tempo_essay_patterns",
+        "title": "Fotballen tvinges inn i mønstre",
+        "text": "Når spillerne ikke lenger har tilstrekkelig tid til å vurdere situasjonen, blir de mer avhengige av forhåndsinnøvde handlingsmønstre.\n\n- Automatiserte pasningskombinasjoner.\n- Forhåndsbestemte løpsbaner.\n- Standardiserte pressmekanismer.\n- Umiddelbare pasninger på én berøring.\n- Forutsigbare bevegelser og angrepsmønstre.\n\nDet individuelle fotballintellektet risikerer å bli underordnet systemet. Spilleren skal ikke nødvendigvis oppdage en løsning, men gjennomføre en løsning som allerede er bestemt.\n\nDet som fremstår som stadig mer avansert kollektiv organisering, kan samtidig innebære en innsnevring av spillets kreative mulighetsrom.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/attack_and_communication.json"
+      },
+      {
+        "id": "tempo_essay_training_constraints",
+        "title": "Når treningsøvelsen overtar for fotballen",
+        "text": "Fotballboka behandler læring gjennom rammer og begrensninger, blant annet guided discovery og constraints-led learning. Treneren utformer øvelser som gjør bestemte problemer synlige og lar spilleren oppdage løsninger.\n\nEt krav om maksimalt to berøringer kan være nyttig for å trene orientering og pasningsvalg. Men som permanent fotballideal kan samme krav bli en begrensning på læringen. Dersom man alltid forventer at ballen skal ekspederes umiddelbart, blir det mindre anledning til å øve på å holde den, vende, lokke til seg en motstander eller skape ubalanse ved en dribling.\n\nEn regel som er pedagogisk nyttig i én øvelse, trenger ikke være en god regel for hele fotballen.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/training_and_physical.json"
+      },
+      {
+        "id": "tempo_essay_structure_freedom",
+        "title": "Struktur skal muliggjøre frihet",
+        "text": "Fotballbokas fremstilling av totalfotball understreker at rollefrihet trenger støtte, sikring og felles forståelse. Totalfotballens kollektive organisering skal ikke forveksles med avskaffelse av individuell kreativitet.\n\nKombinasjonsspillet er heller ikke driblingens motsetning. En dribling kan lokke til seg press og frigjøre en medspiller; en støttende medspiller kan gjøre det mulig å drible. Det individuelle og kollektive kan forsterke hverandre.\n\nDet er nettopp dette et velfungerende system bør gjøre: gi den enkelte flere gode handlingsalternativer, ikke nødvendigvis færre.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/total_and_technique.json"
+      },
+      {
+        "id": "tempo_essay_tempo_control",
+        "title": "Kunsten å kontrollere tempoet",
+        "text": "Blant fotballens største kunstnere finner vi spillere som Zidane, Ronaldinho, Riquelme, Iniesta og Bergkamp.\n\nDeres storhet bestod ikke bare i evnen til å utføre tekniske handlinger raskt. Den bestod også i evnen til å bremse, vente, vende, lure motstanderen og bestemme når tempoet skulle økes.\n\nEn pause kunne være like betydningsfull som en akselerasjon.\n\nFotballens eleganse ligger nettopp i kontrastene:\n\n- Akselerasjon og oppbremsing.\n- Bevegelse og stillstand.\n- Eksplosivitet og tålmodighet.\n- Kollektive mønstre og individuell improvisasjon.\n- Fysisk kraft og teknisk finesse.\n\nDersom den ene siden får dominere fullstendig, mister fotballen sin dynamikk.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/attack_and_communication.json"
+      },
+      {
+        "id": "tempo_essay_timing",
+        "title": "Timing er noe annet enn fart",
+        "text": "Et av Fotballbokas sentrale prinsipper handler om timing. Et gjennombruddsløp som starter for tidlig, kan være like mislykket som et som starter for sent. En pasning kan være hurtig og presis, men likevel komme på feil tidspunkt.\n\nDen gode playmakeren skaper ofte et øyeblikk der en løsning blir mulig. Han holder igjen ballen, lokker motstanderen ut av posisjon og spiller først når rommet oppstår.\n\nFotballens tempo er derfor ikke bare hastigheten i enkeltbevegelsene, men også rytmen i samspillet mellom dem. Det er mulig å opptre raskt og likevel spille utålmodig. Det er mulig å holde igjen og likevel gjøre hele laget mer effektivt.\n\nDen virkelig raske spilleren er ikke nødvendigvis den som alltid handler først, men den som handler når situasjonen krever det.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/attack_and_communication.json"
+      },
+      {
+        "id": "tempo_essay_athletic_uniformity",
+        "title": "Den atletiske ensrettingen",
+        "text": "Hva slags spillere vil fremtidens fotball utvikle dersom fysisk kapasitet blir det dominerende seleksjonskriteriet?\n\nDen langsommere, men teknisk begavede spilleren kan bli valgt bort. Den kreative spilleren som trenger et ekstra øyeblikk, kan bli ansett som ineffektiv. Den elegante ballbehandleren kan tape mot spilleren med større løpskapasitet.\n\nSlik risikerer fotballen å utvikle en atletisk monokultur, hvor spillerne i stadig større grad ligner hverandre.\n\nFitnesskonkurransen erstatter fotballkunsten.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/training_and_physical.json"
+      },
+      {
+        "id": "tempo_essay_physical_ceiling",
+        "title": "Fysisk kapasitet setter et taktisk tak – men er ikke målet",
+        "text": "Fotballboka fremhever at den fysiske kapasiteten setter et tak for hva slags taktikk laget kan gjennomføre. Et høyt press, en høy forsvarslinje og stadige overganger må kunne bæres av spillernes utholdenhet, hurtighet, balanse og styrke.\n\nMen det følger ikke av dette at fotballens mål er å presse kroppen opp mot taket hele tiden.\n\nFysikken skal tjene fotballen. Den skal gi spilleren anledning til å utføre en teknisk eller taktisk handling også under krevende betingelser. Hvis den fysiske prestasjonen i seg selv blir utgangspunktet for spillestilen, har vi byttet om på middel og mål.\n\nEt lag som kan løpe mye, trenger ikke nødvendigvis løpe mye hele tiden. Det bør kunne velge når løpene er nødvendige, når presset skal settes inn, og når ballen kan gjøre arbeidet.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/training_and_physical.json"
+      },
+      {
+        "id": "tempo_essay_cultural_diversity",
+        "title": "Fotballens kulturelle mangfold",
+        "text": "Fotballboka betrakter spillestil som identitet og kulturelt uttrykk. Futebol d'arte, totalfotball, catenaccio og britiske tradisjoner representerer ulike fotballidealer og forståelser av rom, risiko, frihet og kollektiv organisering.\n\nDe er ikke bare variasjoner av samme tekniske problem. De representerer ulike forestillinger om hva god fotball kan være.\n\nDersom ett fysisk ideal blir en universell målestokk, risikerer fotballen å miste deler av sitt kulturelle mangfold. Kampene kan bli like, spillerne mer ensartede og fotballskolene mer opptatt av å produsere den samme typen spiller.\n\nDet er ikke bare elegansen i én kamp som står på spill, men mangfoldet av måter å spille fotball på.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/psychology_and_culture.json"
+      },
+      {
+        "id": "tempo_essay_conclusion",
+        "title": "Fotballen må få puste",
+        "text": "Dette er ikke et argument mot fysisk kapasitet, hurtighet eller moderne taktikk. Det er et argument mot forestillingen om at høyere tempo alltid betyr bedre fotball.\n\nFotballen bør være en konkurranse i å beherske ballen, forstå rommet, overliste motstanderen og skape noe uventet.\n\nDen må gi plass til finter, vendinger, temposkifter, improvisasjon og individuelle særpreg.\n\nDet vakreste i fotballen er ikke nødvendigvis det som skjer raskest, men det som ingen andre hadde forestilt seg kunne skje.\n\nFotballen må ikke bli en konkurranse i hvem som kan løpe fortest etter en ball ingen lenger klarer å kontrollere.",
+        "source": "Redaksjonelt tillegg – Paradisavisa, «Når fotballen blir en fitnesskonkurranse» (kommentarutkast). Teoretisk kobling: footballBook/psychology_and_culture.json"
+      },
+      {
+        "id": "tempo_essay_editorial_note",
+        "title": "Redaksjonell merknad og teoretisk grunnlag",
+        "text": "Kommentarartikkel. De nye begrepene «teknisk tålegrense», «slice-ball» og «lovlig juks» er analytiske og polemiske formuleringer, ikke etablerte vitenskapelige definisjoner eller påstander om regelbrudd. Sammenhengen mellom bane, ballhastighet, teknikk og spillerseleksjon er en hypotese som bør undersøkes empirisk. Teorigrunnlaget er det tilgjengelige kapittelutkastet og det kanoniske kunnskapsuttrekket fra Fotballboka; hele originalmanuskriptet Fotballboka.pages var ikke tilgjengelig.\n\nGrunnlag: Fotballboka – les spillet, tren problemet (kapittelutkast); de eksisterende importerte prinsippene om teknikk under press, totalfotball, dribling og kombinasjonsspill, timing, treningsmetodikk, fysisk kapasitet og fotballkultur. Se også dokumentet om øvelsesdesign.",
+        "source": "Fotballbokas kildepolicy: https://github.com/Paradispartiet/HistoryGo-FootballManager/blob/main/data/football_book_source_manifest.json"
+      }
+    ]
   }
 ];
