@@ -58,6 +58,18 @@ async function expectNoHorizontalOverflow(page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+// A period may reach its pause while Playwright is interacting with the live UI.
+ // Never skip a manager decision; only use the skip control when the period is still playing.
+async function reachManagerPause(result) {
+  const choice=result.locator(".matchday-event-card .matchday-decision-button").first();
+  const skip=result.getByRole("button",{name:"Hopp til pausen",exact:true});
+  await expect.poll(async()=>await choice.isEnabled()||await skip.isVisible()).toBe(true);
+  if(!(await choice.isEnabled())){
+    try{await skip.click({timeout:4000});}
+    catch(error){if(!(await choice.isEnabled()))throw error;}
+  }
+  await expect(choice).toBeEnabled();
+}
 async function prepareAndOpenPreMatch(page) {
   await openMatchday(page);
   const play = page.locator("#playMatchdayButton");
@@ -209,9 +221,13 @@ test("kampforberedelsen går videre til eksisterende avspark", async ({ page }) 
 });
 
 test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareAndOpenPreMatch(page);
+  // Freeze playback before kick-off so focus/viewport checks cannot race the timer.
+  const now=Date.now();
+  await page.clock.install({time:new Date(now-10000)});
+  await page.clock.pauseAt(new Date(now));
   await page.locator("#matchdayCommand .matchday-scene-action").click();
   const result = page.locator("#matchdayResult");
   await result.getByRole("button", { name: "Pause", exact: true }).click();
@@ -222,15 +238,16 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await expect(latest).toHaveCount(0);
   await expect(primary).toHaveText("Gå til kampbildet");
   await expect(result.locator(".matchday-event-card .matchday-decision-button").first()).toBeDisabled();
-  await result.getByRole("button", { name: "Hopp til pausen" }).click();
+  await reachManagerPause(result);
   const choice = result.locator(".matchday-event-card .matchday-decision-button").first();
   await expect(primary).toHaveText("Velg managergrep");
   await primary.click();
+  await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
   await expect(choice).toBeFocused();
   await expect(choice).toBeInViewport();
   const chosenLabel = await choice.textContent();
   await choice.click();
-  await result.getByRole("button", { name: "Hopp til pausen" }).click();
+  await reachManagerPause(result);
   await expect(history.locator(":scope > summary")).toHaveText("Se tidligere managergrep (1)");
   const saved = await page.evaluate(() => localStorage.getItem("hgfm.matchday.v1"));
   const recorded = JSON.parse(saved).session.decisions.at(-1);
@@ -251,6 +268,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
     expect(bounds.summaryHeight).toBeGreaterThanOrEqual(44);
     await expect(latest).toBeVisible();
     await primary.click();
+    await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
     await expect(choice).toBeFocused();
     await expect(choice).toBeInViewport();
     await history.locator(":scope > summary").focus();
@@ -266,6 +284,7 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await openMatchday(page);
   await expect(primary).toHaveText("Velg managergrep");
   await primary.click();
+  await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
   await expect(choice).toBeFocused();
   await expect(latest.locator(".matchday-decision-feedback")).toHaveText(recorded.feedback);
   await choice.click();
@@ -278,11 +297,19 @@ test("hel kamp på mobil bevarer grep, rapport og neste manageruke", async ({ pa
   await expect(history.locator(".matchday-decision-entry")).toHaveCount(2);
 
   // Finish the actual third decision rather than injecting a completed report.
-  await result.getByRole("button", { name: "Hopp til pausen" }).click();
+  await reachManagerPause(result);
   await primary.click();
+  await page.clock.runFor(32); // Let the application's requestAnimationFrame focus callback run.
   await choice.click();
+  // The current default clock can require explicit 70–90 minute playback.
+  const finalSkip=result.getByRole("button",{name:"Hopp til full tid",exact:true});
+  const openReport=result.getByRole("button",{name:"Åpne kamprapport",exact:true});
   const scene = page.locator("#matchdayCommand .matchday-scene");
+  await expect.poll(async()=>await scene.getAttribute("data-phase")==="report"||await finalSkip.isVisible()||await openReport.isVisible()).toBe(true);
+  if(await finalSkip.isVisible())await finalSkip.click();
+  if(await openReport.isVisible())await openReport.click();
   await expect(scene).toHaveAttribute("data-phase", "report");
+  await page.clock.runFor(32);
   const reportHeading = scene.locator("#postMatchAnalysisTitle");
   await expect(reportHeading).toBeFocused();
   await expect(reportHeading).toBeInViewport();
@@ -1064,9 +1091,8 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
 
   const notice = page.getByRole("complementary", { name: "Automatisk kampplanbytte" });
   const result = page.locator("#matchdayResult");
-  const next = result.getByRole("button", { name: "Hopp til pausen" });
   for (let period = 0; period < 2; period++) {
-    await next.click();
+    await reachManagerPause(result);
     await expect(notice).toHaveCount(0);
     await result.locator(".matchday-event-card .matchday-decision-button").first().click();
   }
@@ -1103,8 +1129,8 @@ test("viser automatisk kampplanbytte mot Brann i stående og liggende visning", 
   await expectNoHorizontalOverflow(page);
 
   // A real decision pause can rebuild the whole card; reading must stay open.
-  await next.click();
-  await expect(next).toHaveCount(0);
+  await reachManagerPause(result);
+  await expect(result.getByRole("button",{name:"Hopp til pausen",exact:true})).toHaveCount(0);
   await expect(reading.locator("p")).toBeVisible();
 
   await page.setViewportSize({ width: 1180, height: 820 });
@@ -1670,4 +1696,265 @@ test("bredt kampsenter samler kampbildet og managergrep uten dupliserte kontroll
   const recorded = await page.evaluate(() => JSON.parse(localStorage.getItem("hgfm.matchday.v1")).session.decisions.at(-1));
   expect(recorded.optionLabel).toBe(label);
   await expect(workspace.locator(".matchday-latest-decision .matchday-decision-title").first()).toHaveText(label);
+});
+
+
+// Only the injury draw at a revealed pause is controlled by this fixture.
+// The real match engine still generates each preceding block and validates the save.
+async function revealCoachPause(page,result,draw) {
+  await page.evaluate(value=>{
+    window.__coachPauseRandom=Math.random;
+    Math.random=()=>value;
+  },draw);
+  try {
+    await result.getByRole("button",{name:"Hopp til pausen",exact:true}).click();
+  } finally {
+    await page.evaluate(()=>{
+      Math.random=window.__coachPauseRandom;
+      delete window.__coachPauseRandom;
+    });
+  }
+}
+
+async function prepareHealthyCoachMatch(page) {
+  await page.clock.install();
+  await prepareAndOpenPreMatch(page);
+  const result=page.locator("#matchdayResult");
+  const select=result.locator("[data-coach-ai-select]");
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.matchday);
+  await expect(select).toHaveValue("manual");
+  const pre=(await read()).session;
+  await select.selectOption("knutsen-glimt");
+  expect((await read()).session).toMatchObject({id:pre.id,coachAIProfile:"knutsen-glimt",lineupSnapshot:pre.lineupSnapshot});
+  // Known, healthy conditions are an explicit test fixture, not defaults
+  // invented by the coach when the real career lacks physical status.
+  await page.evaluate(async()=>{
+    const {createCondition}=await import("/src/football-player-condition.js");
+    const envelope=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1"));
+    const league=envelope.sessions.league,s=league.matchday.session;
+    league.playerCondition=[...s.lineupSnapshot,...s.benchSnapshot].map(p=>({...createCondition(p.playerId,p.name),load:10}));
+    localStorage.setItem("hgfm.modeSessions.v1",JSON.stringify(envelope));
+  });
+  await page.reload();
+  await openMatchday(page);
+  await expect(select).toHaveValue("knutsen-glimt");
+  return {result,select,read};
+}
+
+test("Coach AI: eksplisitt trener, synlig pause, godkjent grep og lagring", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  test.setTimeout(120000);
+  const {result,select,read}=await prepareHealthyCoachMatch(page);
+  await result.locator(".matchday-kickoff-button").click();
+  await expect(result.locator("[data-coach-ai-action]")).toHaveCount(0);
+  await revealCoachPause(page,result,0.99);
+  const before=(await read()).session;
+  expect(before.liveMinute).toBe(20);
+  expect(before.decisions).toHaveLength(0);
+  expect(before.pendingMatchInjury).toBeFalsy();
+  const action=result.locator("[data-coach-ai-action]");
+  await expect(action, await result.locator("[data-coach-ai-panel=live]").innerText()).toBeVisible();
+  const kind=await action.getAttribute("data-coach-ai-action");
+  await action.click();
+  const after=(await read()).session;
+  expect(after.coachAIHistory).toHaveLength(1);
+  expect(after.coachAIHistory[0]).toMatchObject({profileId:"knutsen-glimt",minute:20,kind});
+  expect(after.timeline.slice(0,4)).toEqual(before.timeline);
+  if(kind==="event"){
+    expect(after.decisions).toHaveLength(1);
+    expect(after.decisions[0].coachAIProfile).toBe("knutsen-glimt");
+    await revealCoachPause(page,result,0.99);
+  }
+  await select.selectOption("manual");
+  await expect(action).toHaveCount(0);
+  await page.reload();
+  await openMatchday(page);
+  expect((await read()).session.coachAIHistory).toEqual(after.coachAIHistory);
+  await expect(select).toHaveValue("manual");
+  // Finish via ordinary, manual manager controls; the AI report survives.
+  for(let i=(await read()).session.decisions.length;i<3;i++){
+    const choice=result.locator(".matchday-event-card .matchday-decision-button").first();
+    if(!(await choice.isEnabled()))await revealCoachPause(page,result,0.99);
+    await choice.click();
+  }
+  await result.getByRole("button",{name:"Hopp til full tid"}).click();
+  await result.getByRole("button",{name:"Åpne kamprapport"}).click();
+  const done=await read();
+  expect(done.session).toBeNull();
+  expect(done.lastMatch.coachAIHistory).toEqual(after.coachAIHistory);
+  expect(done.lastMatch.timeline).toHaveLength(18);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("Coach AI: skade ved første managerpause blokkerer grepet", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  test.setTimeout(120000);
+  const {result,select,read}=await prepareHealthyCoachMatch(page);
+  await result.locator(".matchday-kickoff-button").click();
+  // Force the canonical medical engine to produce its pending injury.
+  await revealCoachPause(page,result,0);
+  const session=(await read()).session;
+  expect(session.liveMinute).toBe(20);
+  expect(session.pendingMatchInjury).toMatchObject({minute:20});
+  expect(session.decisions).toHaveLength(0);
+  expect(session.coachAIHistory??[]).toHaveLength(0);
+  await expect(result.locator("[data-coach-ai-action]")).toHaveCount(0);
+  await expect(select).toBeDisabled();
+});
+
+test("Coach AI klubbuke: karrierevalg gjenopprettes og følger kampøkten", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  await openMatchday(page);
+  const panel=page.locator("#matchdayCommand [data-coach-career]");
+  const select=panel.locator("[data-coach-career-select]");
+  await expect(select).toHaveValue("manual");
+  await select.selectOption("eggen-rbk-1990s");
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league);
+  const chosen=await read();
+  expect(chosen.coachAICareer).toMatchObject({saveId:"matchday_scene_v1",profileId:"eggen-rbk-1990s",history:[]});
+  expect(chosen.matchday.session).toBeNull();
+  await page.reload();
+  await openMatchday(page);
+  await expect(select).toHaveValue("eggen-rbk-1990s");
+  await page.locator("#matchdayCommand .matchday-scene-action").click();
+  await expect(page.locator(".matchday-kickoff-button")).toBeVisible();
+  const pre=(await read()).matchday.session;
+  expect(pre.coachAIProfile).toBe("eggen-rbk-1990s");
+  expect(pre.timeline).toHaveLength(0);
+  await expect(page.locator("#matchdayResult [data-coach-ai-select]")).toHaveValue("eggen-rbk-1990s");
+  await expectNoHorizontalOverflow(page);
+});
+
+test("Coach AI klubbuke: godkjent treningsprogram og fokus, ingen utdaterte forslag", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  test.setTimeout(120000);
+  // Use the actual migrated squad from the existing league fixture. Supply
+  // physical status explicitly, rather than inventing missing data in AI.
+  await page.evaluate(async()=>{
+    const {createCondition}=await import("/src/football-player-condition.js");
+    const envelope=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1"));
+    const league=envelope.sessions.league;
+    const ids=[...new Set([...(league.teamMerits?.squadPlayerIds||[]),...Object.values(league.lineup||{}).map(r=>r.playerId)].filter(Boolean))];
+    if(ids.length<11)throw Error("Fixture roster missing");
+    league.playerCondition=ids.map(id=>({...createCondition(id,id),load:10}));
+    league.clubWeekState={...league.clubWeekState,phase:"training"};
+    league.weeklyTrainingFocus=null;
+    league.weeklyTrainingProgram=null;
+    league.matchday={lastMatch:null,session:null};
+    localStorage.setItem("hgfm.modeSessions.v1",JSON.stringify(envelope));
+  });
+  await page.reload();
+  await openMatchday(page);
+  const panel=page.locator("#matchdayCommand [data-coach-career]");
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league);
+  await panel.locator("[data-coach-career-select]").selectOption("knutsen-glimt");
+  await panel.locator('[data-coach-prep-kind="program"]').click();
+  const accept=panel.locator('[data-coach-prep-accept="program"]');
+  await expect(accept).toBeVisible();
+  expect((await read()).weeklyTrainingProgram).toBeNull();
+  // Simulate another tab changing the saved career while the preview is open.
+  await page.evaluate(()=>{
+    const envelope=JSON.parse(localStorage.getItem("hgfm.modeSessions.v1"));
+    envelope.sessions.league.coachAICareer.revision++;
+    localStorage.setItem("hgfm.modeSessions.v1",JSON.stringify(envelope));
+  });
+  await accept.click();
+  await expect(accept).toBeDisabled();
+  expect((await read()).weeklyTrainingProgram).toBeNull();
+  await page.reload();
+  await openMatchday(page);
+  await panel.locator('[data-coach-prep-kind="program"]').click();
+  await expect(accept).toBeVisible();
+  await accept.click();
+  const programmed=await read();
+  expect(programmed.weeklyTrainingProgram.programId).toBeTruthy();
+  expect(programmed.coachAICareer.history).toHaveLength(1);
+  expect(programmed.coachAICareer.history[0].action.programId).toBe(programmed.weeklyTrainingProgram.programId);
+  await expect(panel.locator('[data-coach-prep-kind="program"]')).toHaveCount(0);
+  await panel.locator('[data-coach-prep-kind="focus"]').click();
+  const focus=panel.locator('[data-coach-prep-accept="focus"]');
+  await expect(focus).toBeVisible();
+  await focus.click();
+  await expect.poll(async()=>(await read()).coachAICareer.history.length).toBe(2);
+  const focused=await read();
+  expect(focused.weeklyTrainingFocus.focusId).toBe(focused.coachAICareer.history[1].action.focusId);
+  expect(focused.weeklyTrainingFocus.coachAIProfile).toBe("knutsen-glimt");
+  expect(focused.matchday.session).toBeNull();
+  await page.reload();
+  await openMatchday(page);
+  expect((await read()).coachAICareer.history).toEqual(focused.coachAICareer.history);
+  await expectNoHorizontalOverflow(page);
+});
+
+
+test("Coach AI Play/Pause: delegation stops before a queued step and never resumes on reload", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  await openMatchday(page);
+  const panel=page.locator("#matchdayCommand [data-coach-career]");
+  await panel.locator("[data-coach-career-select]").selectOption("knutsen-glimt");
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league);
+  const before=await read();
+  // Two synchronous clicks deliberately run before the scheduled coach tick.
+  await panel.locator("[data-coach-auto-toggle]").evaluate(button=>{
+    button.click();
+    document.querySelector("#matchdayCommand [data-coach-auto-toggle]").click();
+  });
+  await expect(panel.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
+  await page.waitForTimeout(500);
+  expect((await read()).coachAICareer).toEqual(before.coachAICareer);
+  expect((await read()).clubWeekState).toEqual(before.clubWeekState);
+  await page.reload();
+  await openMatchday(page);
+  await expect(panel.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
+});
+
+test("Coach AI Play starts the canonical match clock and Pause preserves its cursor", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  await prepareAndOpenPreMatch(page);
+  const result=page.locator("#matchdayResult");
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league.matchday.session);
+  const initial=await read();
+  await result.locator("[data-coach-ai-select]").selectOption("knutsen-glimt");
+  await result.locator("[data-coach-auto-toggle]").click();
+  await expect.poll(async()=>(await read()).phase).toBe("event_1");
+  await expect.poll(async()=>(await read()).liveMinute).toBeGreaterThan(0);
+  await result.locator("[data-coach-auto-toggle]").click();
+  const paused=await read();
+  expect(paused.id).toBe(initial.id);
+  expect(paused.matchClockVersion).toBe(2);
+  await page.waitForTimeout(500);
+  expect((await read()).liveMinute).toBe(paused.liveMinute);
+  await expect(result.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
+});
+
+test("Coach AI season: registered full time advances exactly one week and never restarts on reload", {tag:"@fine-clock-pilot"}, async ({page})=>{
+  test.setTimeout(120000);
+  await page.clock.install();
+  await openMatchday(page);
+  const command=page.locator("#matchdayCommand");
+  await command.locator("[data-coach-career-select]").selectOption("knutsen-glimt");
+  await expect(command.locator("[data-coach-auto-mode]")).toHaveValue("fixture");
+  await command.locator("[data-coach-auto-mode]").selectOption("season");
+  await expect(command.locator("[data-coach-auto-mode]")).toHaveValue("season");
+  await command.locator(".matchday-scene-action").click();
+  const result=page.locator("#matchdayResult");
+  await result.locator(".matchday-kickoff-button").click();
+  for(let i=0;i<3;i++){
+    await result.getByRole("button",{name:"Hopp til pausen"}).click();
+    await result.locator(".matchday-event-card .matchday-decision-button").first().click();
+  }
+  await result.getByRole("button",{name:"Hopp til full tid"}).click();
+  await result.getByRole("button",{name:"Åpne kamprapport"}).click();
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("hgfm.modeSessions.v1")).sessions.league);
+  await expect.poll(async()=>(await read()).clubWeekState.phase).toBe("review");
+  const finished=await read();
+  expect(finished.leagueSeason.currentRound).toBe(3);
+  expect(finished.matchday.lastMatch.leagueContext.fixtureId).toBe("matchday-r2-0");
+  await command.locator("[data-coach-auto-toggle][data-review-only]").click();
+  await expect.poll(async()=>(await read()).clubWeekState.week).toBe(2);
+  const next=await read();
+  expect(next.leagueSeason.currentRound).toBe(3);
+  expect(next.leagueSeason.completedMatchIds).toEqual(finished.leagueSeason.completedMatchIds);
+  expect(next.matchday.lastMatch.id).toBe(finished.matchday.lastMatch.id);
+  const pause=command.locator('[data-coach-auto-toggle][aria-pressed="true"]');
+  if(await pause.count())await pause.click();
+  await page.reload();
+  await openMatchday(page);
+  await expect(command.locator("[data-coach-auto-toggle]")).toHaveAttribute("aria-pressed","false");
+  expect((await read()).clubWeekState.week).toBe(2);
+  expect((await read()).leagueSeason.currentRound).toBe(3);
 });

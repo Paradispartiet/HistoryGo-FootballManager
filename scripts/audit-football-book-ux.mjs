@@ -134,7 +134,7 @@ check(clubChapters.reduce((sum,c)=>sum+c.diagrams.length,0)===26,"Fotballboka ma
 for(const chapter of clubChapters)for(const d of chapter.diagrams){check(Boolean(d.title&&d.note),chapter.name+": mangler figurtekst");if(d.kind==="pitch"){check(d.players.every(([x,y,label,side])=>[x,y].every(n=>Number.isFinite(n)&&n>=0&&n<=100)&&label&&["a","d"].includes(side)),chapter.name+": ugyldig spillerposisjon");check(d.arrows.every(a=>a.length===4&&a.every(n=>Number.isFinite(n)&&n>=0&&n<=100)),chapter.name+": ugyldig pil");}}
 const bookHtml=readFileSync(join(root,"index.html"),"utf8");
 check(bookHtml.includes('id="footballBookClubChapters"')&&bookHtml.includes('src="src/football-book-club-chapters.js"'),"Klubbkapitler ikke tilgjengelige i spillet");
-check(THEORY_CHAPTERS.length===7,"Teorikapitler mangler");
+check(THEORY_CHAPTERS.length===8,"Teorikapitler mangler");
 const defenceDetails=THEORY_CHAPTERS.find(c=>c.id==="press_cover_shift")?.sourceDetails||[];
 check(defenceDetails.map(d=>d.id).join(",")==="first_defender,steering,marking,blocking,cover,duels,back_to_goal,interception","Originalmanusets forsvarsteknikk mangler");
 for(const d of defenceDetails)check(d.title&&d.text.length>100&&d.source.startsWith("Fotballdokumentet v1.pdf"),d.id+": mangler fagtekst eller kilde");
@@ -147,7 +147,7 @@ for(const c of THEORY_CHAPTERS){
   check(c.clubs.length>0&&c.clubs.every(id=>clubChapters.some(p=>p.id===id)),c.id+": ukjent klubbeksempel");
   check(c.diagrams.length>0&&c.diagrams.every(d=>d.title&&d.note),c.id+": mangler illustrasjoner");
 }
-check(THEORY_CHAPTERS.reduce((n,c)=>n+c.diagrams.length,0)===12,"Teorifigurer mangler");
+check(THEORY_CHAPTERS.reduce((n,c)=>n+c.diagrams.length,0)===13,"Teorifigurer mangler");
 check(bookHtml.includes('id="footballBookTheory"'),"Teoridelen er ikke tilgjengelig i spillet");
 check(SCHOOL_CHAPTERS.length===6,"Fotballskoler mangler");
 for(const [id,expected] of Object.entries({"formations":["portrait_pozzo","portrait_chapman","portrait_tuchel","portrait_ferguson"],"gegenpress":["portrait_rangnick"],"catenaccio":["portrait_mourinho"],"third_man":["portrait_wenger"],"transition_attack":["portrait_ranieri"]})){
@@ -372,9 +372,9 @@ check(detailRenderer.includes("...FORMATIONS_V2_CHAPTERS"),"Formasjonskapitlene 
 check(detailRenderer.includes("...MATCH_MANAGEMENT_V2_CHAPTERS"),"Kampstyringskapitlene må være tilgjengelige i appen");
 const allBookChapters=[...THEORY_CHAPTERS,...SPACE_V2_CHAPTERS,...BUILD_V2_CHAPTERS,...FINAL_THIRD_V2_CHAPTERS,...DEFENCE_V2_CHAPTERS,...TRANSITIONS_V2_CHAPTERS,...SETPLAYS_V2_CHAPTERS,...FORMATIONS_V2_CHAPTERS,...MATCH_MANAGEMENT_V2_CHAPTERS,...SCHOOL_CHAPTERS,...ROLE_CHAPTERS,...PHASE_CHAPTERS,...SET_PIECE_CHAPTERS,...TRAINING_CHAPTERS,...clubChapters];
 const allBookDetails=allBookChapters.flatMap(c=>c.sourceDetails||[]);
-check(allBookChapters.length===81,"Fotballboka: feil samlet kapitteltall");
-check(allBookChapters.reduce((n,c)=>n+c.diagrams.length,0)===147,"Fotballboka: feil samlet figurtall");
-check(allBookDetails.length===409&&new Set(allBookDetails.map(d=>d.id)).size===409,"Fotballboka: manglende eller duplikate fagavsnitt");
+check(allBookChapters.length===82,"Fotballboka: feil samlet kapitteltall");
+check(allBookChapters.reduce((n,c)=>n+c.diagrams.length,0)===148,"Fotballboka: feil samlet figurtall");
+check(allBookDetails.length===425&&new Set(allBookDetails.map(d=>d.id)).size===425,"Fotballboka: manglende eller duplikate fagavsnitt");
 // Every added book detail must have a review entry; new details cannot silently disappear.
 const coverage=readJson(join(root,"docs/football-book-tactical-coverage.json"));
 const detailIndex=new Map(allBookChapters.flatMap(c=>(c.sourceDetails||[]).map(d=>[d.id,{chapterId:c.id,title:d.title}])));
@@ -396,6 +396,13 @@ for(const [key,ref] of Object.entries(coverage.evidence)){
   if(ref.test)check(/(?:^|\n)\s*(?:assert(?:\.[A-Za-z]+)?|check|(?:await\s+)?expect)\s*\(/.test(readFileSync(join(root,ref.test),"utf8")),key+": regresjonstest mangler");
 }
 const searchable=allBookChapters.map(c=>({c}));
+const tempoEssay=THEORY_CHAPTERS.find(c=>c.id==="tempo_football_philosophy");
+check(tempoEssay?.sourceDetails?.length===16,"Hele Paradisavisa-artikkelen må være tilgjengelig i Fotballboka");
+for(const [query,id] of [["slice-ball","tempo_essay_pingpong"],["lovlig juks","tempo_essay_legal_cheating"],["tekniske tålegrense","tempo_essay_technical_limit"],["fitnesskonkurranse","tempo_essay_intro"],["Timing er noe annet enn fart","tempo_essay_timing"]]){
+  check(searchFootballBookEntries(searchable,query).some(hit=>hit.matching.some(d=>d.id===id)),query+": artikkelavsnittet kan ikke finnes");
+}
+check(tempoEssay.sourceDetails.every(d=>coverage.entries.some(e=>e.id===d.id&&e.status==="explanatory")),"Kommentarstoff må ikke påstå motorstøtte");
+
 for(const [query,id] of [["Godfoten","method_eggen"],["Seirullo","method_seirullo"],["Pirlo","onenote_directors"],["droppunkt",""],["stormpress","onenote_selective_press"]]){
   if(!id)continue;
   check(searchFootballBookEntries(searchable,query).some(hit=>hit.matching.some(d=>d.id===id)),query+": globalt søk finner ikke fagavsnitt");

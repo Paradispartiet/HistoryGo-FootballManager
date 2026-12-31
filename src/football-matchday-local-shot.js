@@ -11,7 +11,7 @@ function lineDistance(p,a,b){
  const u=den===0?0:clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/den,0,1);
  return distance(p,{x:a.x+u*dx,y:a.y+u*dy});
 }
-export function chooseLocalShot(space,config,state,end){
+export function chooseLocalShot(space,config,state,end,distanceWeighted=false){
  if(config?.shotPolicy!=="ground_shot_v1"||!["for","against"].includes(state?.control))return null;
  const m=config.model,side=state.control,other=side==="for"?"against":"for";
  if(!finite(m.shotSpeed)||m.shotSpeed<10||m.shotSpeed>40||
@@ -52,9 +52,15 @@ export function chooseLocalShot(space,config,state,end){
  // The shot must have been chosen from a real observed opening first.
  const releaseDistance=distance(releasePoint,center);
  const nearest=defenders.length?Math.min(...defenders.map(p=>distance(space.pos(p.id,release),releasePoint))):Infinity;
- const quality=round(clamp(.04+.36*Math.min(1,angle/.8)+.13*(1-releaseDistance/m.shotRange)
+ const baseQuality=round(clamp(.04+.36*Math.min(1,angle/.8)+.13*(1-releaseDistance/m.shotRange)
    +.09*open.length/options.length-(nearest<2?.11:nearest<4?.05:0),.03,.65));
+ // Optional uncalibrated distance prior. Preserve the same set of
+ // geometrically legal shots and lower the execution prior for longer
+ // rays. The normal decision can prefer a clear advance instead.
+ const weight=distanceWeighted?1/(1+(releaseDistance/14)**2):1;
+ const quality=distanceWeighted?round(clamp(baseQuality*weight,.03,.65)):baseQuality;
  return {basis:"simulated_ground_shot_geometry_not_calibrated",side,shooterId:state.playerId,
+   ...(distanceWeighted?{distancePrior:{baseQuality,weight,basis:"provisional_distance_weighted_shot"}}:{}),
    keeperId:keepers[0].id,decisionSeconds:now,releaseSeconds:release,arrivalSeconds:arrival,
    origin:releasePoint,target,goalDistance:releaseDistance,angleRadians:angle,
    openRays:open.length,totalRays:options.length,options,nearestDefenderDistance:finite(nearest)?nearest:null,quality};

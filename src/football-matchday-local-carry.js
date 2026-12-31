@@ -6,10 +6,10 @@ import {localCapacity,capacityArrival,capacityPath} from "./football-matchday-lo
 const finite=Number.isFinite;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const mix=(a,b,u)=>({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u});
-export function chooseLocalCarry(space,config,xi,state,end,pass){
+export function chooseLocalCarry(space,config,xi,state,end,pass,keeperOutlet=false){
  if(config?.carryPolicy!=="controlled_ground_carry_v1"||!["for","against"].includes(state?.control))return null;
  const m=config.model,carrier=config.players.find(p=>p.id===state.playerId&&p.side===state.control);
- if(!carrier||carrier.isKeeper||!finite(m.carrySpeed)||m.carrySpeed<1||m.carrySpeed>6||
+ if(!carrier||(carrier.isKeeper&&!(keeperOutlet&&config.keeperOutletPolicy==="bounded_keeper_ground_outlet_v1"))||!finite(m.carrySpeed)||m.carrySpeed<1||m.carrySpeed>6||
    !finite(m.carryDistance)||m.carryDistance<3||m.carryDistance>8||
    (state.control==="for"&&!xi.some(p=>p.playerId===carrier.id&&p.matchFitKnown===true&&finite(p.matchScore))))return null;
  const capacity=localCapacity(config,carrier.id,m.carrySpeed);
@@ -45,7 +45,7 @@ export function chooseLocalCarry(space,config,xi,state,end,pass){
 // when no complete pass or carry is feasible before the period boundary.
 // The same continuous opponent-contact solver must witness the entire
 // interval, not just the start/end points. Never pad unknown time.
-export function chooseClosingProtection(space,config,xi,state,end){
+export function chooseClosingProtection(space,config,xi,state,end,keeperOutlet=false){
  if(config?.fullMatchPolicy!=="audited_half_prefix_v1"||
    config.carryPolicy!=="controlled_ground_carry_v1"||
    !(end===2700&&config.halftimeCarryover===undefined||end===5400&&config.halftimeCarryover!==undefined)||
@@ -53,7 +53,7 @@ export function chooseClosingProtection(space,config,xi,state,end){
  const remaining=end-state.seconds;
  if(remaining<=1e-6||remaining>1||!Array.isArray(config.players))return null;
  const p=config.players.find(p=>p.id===state.playerId&&p.side===state.control);
- if(!p||p.isKeeper||state.control==="for"&&!xi.some(q=>q.playerId===p.id&&q.matchFitKnown===true&&finite(q.matchScore)))return null;
+ if(!p||(p.isKeeper&&!(keeperOutlet&&config.keeperOutletPolicy==="bounded_keeper_ground_outlet_v1"))||state.control==="for"&&!xi.some(q=>q.playerId===p.id&&q.matchFitKnown===true&&finite(q.matchScore)))return null;
  const origin=space.pos(p.id,state.seconds);
  if(!finite(origin?.x)||!finite(origin?.y)||origin.x<0||origin.x>config.width||
    origin.y<0||origin.y>config.length||!finite(config.contactRadius)||config.contactRadius<=0||
@@ -92,12 +92,12 @@ export function executeLocalCarry(space,config,cue){
 
 // V72: an optional escape when forward play and a known pass are absent.
 // A retreat is not a successful dribble: the normal swept contact solver
-// and defender duel still own the result. No keeper or invented receiver.
-export function choosePressureEscapeCarry(space,config,xi,state,end){
+// and defender duel still own the result. Keeper escape requires the explicit ground outlet policy.
+export function choosePressureEscapeCarry(space,config,xi,state,end,keeperOutlet=false){
  if(config?.escapeCarryPolicy!=="lateral_retreat_v1"||config.fullMatchPolicy!=="audited_half_prefix_v1"||
   config.carryPolicy!=="controlled_ground_carry_v1"||!["for","against"].includes(state?.control))return null;
  const p=config.players.find(q=>q.id===state.playerId&&q.side===state.control);
- if(!p||p.isKeeper||state.control==="for"&&!xi.some(q=>q.playerId===p.id&&q.matchFitKnown===true&&finite(q.matchScore)))return null;
+ if(!p||(p.isKeeper&&!(keeperOutlet&&config.keeperOutletPolicy==="bounded_keeper_ground_outlet_v1"))||state.control==="for"&&!xi.some(q=>q.playerId===p.id&&q.matchFitKnown===true&&finite(q.matchScore)))return null;
  const speed=config.model.carrySpeed,cap=localCapacity(config,p.id,speed);
  const start=state.seconds,release=start+.25,origin=space.pos(p.id,start),dir=state.control==="for"?1:-1;
  if(!cap||!finite(origin?.x)||!finite(origin?.y)||release>=end)return null;

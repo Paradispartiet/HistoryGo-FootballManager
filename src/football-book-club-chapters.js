@@ -1223,7 +1223,16 @@ function theoryCard(chapter,principles,clubs,roles=[]){
     const heading=el("h5",detail.title);heading.dataset.bookDetail=detail.id;heading.tabIndex=-1;
     const source=el("details",null,"book-detail-source");
     source.append(el("summary","Kilde"),el("p",detail.source,"muted-text"));
-    section.append(heading,el("p",detail.text),source);
+    section.append(heading);
+    for(const paragraph of detail.text.split(/\n\s*\n/)){
+      const lines=paragraph.split("\n");
+      if(lines.every(line=>line.startsWith("- "))){
+        const list=el("ul");
+        for(const line of lines)list.append(el("li",line.slice(2)));
+        section.append(list);
+      }else section.append(el("p",paragraph));
+    }
+    section.append(source);
   }
   if(chapter.roles?.length){
     section.append(el("h5","Rollene i spillet"));

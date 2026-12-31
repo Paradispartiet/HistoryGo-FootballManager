@@ -196,3 +196,8 @@ Tromsøs eksisterende `wingback_pin_false_nine`-fase skiller bredde, sentralt mo
 ## Motorutvidelse – markeringsansvar i Stabæks tre rom
 
 Samme eksisterende åpnings- og pasningsport; markeringsvalg påvirker kun bakromsløpet og det separate sene løpet. Sone beholder grunnmodellen. Mannsorientering krever to kildebelagte markører og separat defensiv midtbane: mindre bakromsrisiko (0,02–0,06), men større risiko for sent løp (0,012–0,06). Hybrid sammenligner samlet betinget risiko inklusive eksisterende dribleforskyvning. Ingen ekstra trekning, xG, identitet eller tracking. Vektene er foreløpig spillkalibrering. Regresjoner skrevet; CI og faktiske laguttak gjenstår.
+
+
+## Redaksjonelt tillegg – tempo og fotballfilosofi
+
+16 avsnitt fra «Når fotballen blir en fitnesskonkurranse» er indeksert som `explanatory` (pedagogikk, kultur, kritikk og åpne hypoteser, ikke motorevidens). Ingen ny mekanikk eller endring i tidligere vurderinger. Totalt 425 avsnitt i registeret.

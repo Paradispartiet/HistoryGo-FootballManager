@@ -1,5 +1,15 @@
-# Molde research queue 4.1
-Separate branch from current main (09d4c8a2f1e409f4165f66e28f24056e5aa04682). Direct inspection: 89 Molde affiliations, 23 raw profiles with strengths, 66 raw without. Effective coverage includes P1/P2/source-depth and must be computed before any new claims. Reuse the verified Viking queue contract to prioritize missing individual traits in the base squad, remaining playable pool, unresolved positions and strengths without explicit provenance. Do not confuse raw and effective strengths. Do not infer skills from position or goals. Source review and identity expansion follow the named queue, no arbitrary 99-player target. No canonical writes, ratings approval or publication. Five-club receipt and combined review still queued at time of creation; no dependency on those provisional outputs. Main has 3,453 identities, not the older 3,448 base used by earlier integration runs; a future six-club integration needs fresh baseline reconciliation.
+# Molde – kildekø og importforhåndsvisning
 
-## 5.1 — release reconciliation
-The research preview accepts an already-materialized affiliation only if its complete canonical entry is identical to the verified claim. Pending entries are added in memory; existing entries are preserved and counted separately. Conflicts and duplicate claims fail closed. This allows the same research controls to run both before and after the 22-affiliation production import (#866). The twelve identity candidates remain research-only; no new ratings or positions are approved by this change.
+Rapportene beregner dekningen fra gjeldende spillerregister og de aktive P1-, P2- og kildefordypningsregistrene. Rå katalogstyrker og effektive, kildeunderstøttede styrker telles separat. Kampstatistikk alene dokumenterer ikke en individuell ferdighet.
+
+Kjør `node scripts/audit-molde-evidence-queue.mjs` for den prioriterte køen. Spillere i grunnstallen uten individuelle styrker kommer først, deretter resten av den spillbare troppen, uavklarte profiler og eksisterende styrker uten eksplisitt kildepåstand.
+
+## Dokumenterte klubbtilknytninger
+
+De to forskningspakkene inneholder 22 Molde-tilknytninger for eksisterende identiteter. `audit-molde-historical-expansion.mjs` prøver dem i minnet. En allerede importert tilknytning godtas bare når hele oppføringen er identisk; motstridende eller doble oppføringer avvises. Rapporten skiller mellom ventende og allerede importerte oppføringer, slik at en eldre statusrapport ikke forveksles med dagens produksjonsdata.
+
+## Nye identiteter og ferdighetskandidater
+
+Tolv nye identiteter ligger i forskningspakken. Sju har posisjonskandidater; fem mangler avklart posisjon. `audit-molde-catalogue-materialization.mjs` lager minimale prøveprofiler i minnet og kontrollerer at eksisterende ferdighetsprofiler bevares. Prøveprofilene er ikke komplette produksjonsprofiler og har ingen godkjente numeriske nivåer.
+
+Alle disse verktøyene er skrivebeskyttede mot produksjonsregisteret. Import av klubbtilknytninger, nye identiteter og godkjenning av ferdigheter er egne endringer. Antall spillere er et resultat av dokumentasjonen, ikke et forhåndsbestemt mål.

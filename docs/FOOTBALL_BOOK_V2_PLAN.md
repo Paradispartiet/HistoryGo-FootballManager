@@ -51,3 +51,8 @@ Fire kapitler, 16 fagavsnitt og åtte figurer: bakre firer, smale systemer, tree
 ## Bolk 8
 
 Fire kapitler, 16 fagavsnitt og åtte figurer: kampdiagnose, taktiske motgrep, stillingsstyring, bytter og numerisk ubalanse. Samlet 81 kapitler, 409 fagavsnitt og 147 figurer ved integrasjon av bolk 1–8. Kildegrunnlag: UEFA-tekniske analyser, FIFA Training Centre og IFAB regel 3. Nye kapitler er redaksjonell syntese; ingen motorregler endret. Neste bolk er kampanalyse og samlet prinsippregister.
+
+
+## Redaksjonelt tillegg – tempo og fotballfilosofi
+
+Artikkelen «Når fotballen blir en fitnesskonkurranse» er innlemmet i sin helhet som kapittel `tempo_football_philosophy` i teoridelen: 16 søkbare fagavsnitt inklusiv redaksjonell merknad og én pedagogisk figur. Samlet 82 kapitler, 425 registrerte fagavsnitt og 148 figurer. Dette er en kommentar med teoretiske koblinger, ikke dokumenterte måleresultater eller nye motorregler. Alle tidligere kapitler, figurer og avsnitt er bevart.

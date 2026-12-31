@@ -1,0 +1,13 @@
+# AHA FM AI 12.0 — unified manager advisory
+
+One manager-office entry combines a single existing 4–9-round season replay with explicit or remembered club priority, current-season experience signals, opponent-specific tactical alternatives, existing match/recovery/training engines and career review cadence. Same current fixture IDs and date required. Retain physical and psychological evidence coverage, documented player follow-up, board goals and a checkpoint over the first two or three completed simulated rounds. The fixed reference and revised arm retain their documented limitations.
+
+Coach DNA is a real read-only bridge to the active career and phase: call existing coachCareerSteps, proposeCoachCareerStep and coachCareerHistory with current canonical app inputs. Display the chosen Knutsen or Eggen profile, its available proposals and mismatches against the scenario's first match. Coach proposals are NOT automatically used as simulation inputs: strategy, lineup, individual and team-training decisions remain separately validated through existing Coach DNA controls. No automatic execution, new match engine, model training or database changes. Existing individual and team-training assumptions are retained. 13 new simulator checks and expanded manual-mode browser scenario. CI pending; active-coach end-to-end verification remains a release requirement.
+
+## 12.1 release stabilization
+
+The first 12.0 CI run passed all 295 adviser simulator checks and the historical Glimt browser matrix, but ordinary browser testing had 324 passed and two failures. 11.9 passed all 282 adviser checks but had one failed and one flaky ordinary browser test. Browser tests now freeze playback for the mobile decision/focus sequence, accept a period only when its decision is actually enabled, explicitly finish final playback where present, and retain all existing result and persistence assertions. The extended isolated manager-office scenario gets a 120-second test budget and additionally calls the canonical Coach DNA strategy proposal bridge for both selected profiles. No match engine changes. This is not a verified full-season run with either profile; fresh CI and actual career tests still required.
+
+### 12.1.1
+
+CI 50786519848: 295/295 adviser checks, historical Glimt matrix passed, extended manager-office scenario including both Coach DNA profiles passed. The remaining two browser failures were a stale `next` locator in the Brann test and the frozen test clock preventing requestAnimationFrame focus in the mobile match test. Restore pause locator and advance virtual time by 32 ms after focus-triggering actions. Keep all result, focus, and persistence assertions. Fresh CI required.

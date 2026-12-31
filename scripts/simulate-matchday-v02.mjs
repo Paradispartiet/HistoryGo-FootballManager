@@ -41,6 +41,7 @@ import { normalizeChoiceRegister, choiceDecision, recordChoice, completeChoiceMa
 // ingen filer. Exit code 1 hvis en sjekk feiler, ellers 0.
 
 import { readFileSync } from "node:fs";
+import { publishPairedEvidence } from "./matchday-paired-evidence.mjs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -2764,6 +2765,410 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
       const experiment74={...experiment73,contestEscapePolicy:"observed_secondary_press_v1"};
       assert.equal(shotKey72(experiment74,fullXi36,fullInit36,2700,context72),baseKey72);
       console.log("V74 paired main:",JSON.stringify(run72(direct37,experiment74)));
+      const experiment75={...experiment74,contestEscapePolicy:"reachable_secondary_press_v1"};
+      assert.equal(shotKey72(experiment75,fullXi36,fullInit36,2700,context72),baseKey72);
+      console.log("V75 paired main:",JSON.stringify(run72(direct37,experiment75)));
+      const experiment76={...experiment75,contestEscapePolicy:"stationary_contest_approach_v1"};
+      assert.equal(shotKey72(experiment76,fullXi36,fullInit36,2700,context72),baseKey72);
+      console.log("V76 paired main:",JSON.stringify(run72(direct37,experiment76)));
+      const experiment77={...experiment76,contestEscapePolicy:"bounded_contest_chain_v1"};
+      assert.equal(shotKey72(experiment77,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run77(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment77,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment77,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const chains=actions.filter(a=>a.contestPoke?.contestChain);
+        for(const action of chains){
+          const journal=action.contestPoke.contestChain,steps=journal.contacts;
+          assert.ok(steps.length>=2&&steps.length<=journal.maxContacts);
+          assert.ok(steps.at(-1).terminal.seconds-steps[0].prior.seconds<=journal.maxSeconds+1e-8);
+          for(let i=0;i<steps.length;i++){
+            const p=steps[i];
+            assert.ok(p.poke.startSeconds>=p.prior.seconds&&p.poke.endSeconds>p.poke.startSeconds);
+            assert.ok(p.terminal.seconds>=p.poke.endSeconds&&p.poke.clearance.every(q=>q.margin>0));
+            if(i){assert.equal(p.prior.seconds,steps[i-1].terminal.seconds);
+              assert.equal(steps[i-1].terminal.control,"loose");
+              assert.deepEqual(p.prior.ballPosition,steps[i-1].ballPosition);}
+          }
+          assert.deepEqual(steps.at(-1).terminal,action.after);
+        }
+        return {...report71(first,second),chains:chains.length,contacts:chains.reduce((n,a)=>n+a.contestPoke.contestChain.contacts.length,0)};
+      }
+      console.log("V77 paired main:",JSON.stringify(run77(direct37)));
+      const experiment78={...experiment77,passWindowPolicy:"bounded_support_run_v1"};
+      assert.equal(shotKey72(experiment78,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run78(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment78,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment78,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const opened=actions.filter(a=>a.openedWindow);
+        for(const a of opened){
+          const w=a.openedWindow;
+          assert.equal(a.kind,"pass");
+          assert.equal(w.startSeconds,a.before.seconds);
+          assert.equal(w.carrierId,a.before.playerId);
+          assert.ok(w.delaySeconds>0&&w.delaySeconds<=3);
+          assert.ok(w.scanSeconds>w.startSeconds&&a.geometry.releaseSeconds>w.scanSeconds);
+          assert.ok(a.geometry.releaseSeconds<a.pressureSeconds);
+          if(w.runner){assert.ok(w.runner.arrival<=3&&w.runner.d>=2);}
+        }
+        return {...report71(first,second),openedWindows:opened.length,alternateRuns:opened.filter(a=>a.openedWindow.runner).length,
+          openedReceipts:opened.filter(a=>a.result==="received").length};
+      }
+      console.log("V78 paired main:",JSON.stringify(run78(direct37)));
+      const experiment79={...experiment78,keeperOutletPolicy:"bounded_keeper_ground_outlet_v1"};
+      assert.equal(shotKey72(experiment79,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run79(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment79,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment79,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const outlets=actions.filter(a=>a.geometry?.keeperOutlet);
+        for(const a of outlets){
+          assert.equal(a.kind,"carry");
+          assert.ok(experiment79.players.some(p=>p.id===a.before.playerId&&p.isKeeper));
+          assert.ok(a.geometry.progress>=2&&a.geometry.observedClearance>experiment79.contactRadius+.3);
+          assert.ok(a.after.seconds>=a.before.seconds&&a.after.seconds<=a.geometry.arrivalSeconds);
+          if(a.result==="carry_retained")assert.equal(a.after.playerId,a.before.playerId);
+        }
+        return {...report71(first,second),keeperOutlets:outlets.length,retained:outlets.filter(a=>a.result==="carry_retained").length};
+      }
+      console.log("V79 paired main:",JSON.stringify(run79(direct37)));
+      const experiment80={...experiment79,contestEscapePolicy:"observed_dual_contest_v1"};
+      assert.equal(shotKey72(experiment80,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Recorded V57 geometry, without the repeated-recovery cue.
+      const firstDual80=poke54({...cfg57,contestEscapePolicy:"observed_dual_contest_v1"},fullXi36,race57,2700,false);
+      assert.ok(firstDual80?.evidence.observedDualPressure);
+      assert.equal(firstDual80.evidence.repeatEscape,undefined);
+      assert.equal(firstDual80.terminal.control,"loose");
+      assert.deepEqual(new Set(firstDual80.evidence.observedDualPressure.rivalIds),new Set(["bh5","bh8"]));
+      assert.ok(firstDual80.evidence.clearance.every(q=>q.margin>0));
+      assert.deepEqual(firstDual80.ballPosition,touch57.ballPosition);
+      assert.equal(poke54({...cfg57,contestEscapePolicy:"observed_dual_contest_v1"},fullXi36,{...race57,space:{pos:id=>id==="bh5"?ball57:race57.space.pos(id)}},2700,false),null);
+      function run80(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment80,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment80,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const proofs=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[])).filter(p=>p.observedDualPressure);
+        for(const p of proofs){
+          assert.equal(p.repeatEscape,undefined);
+          assert.equal(p.observedDualPressure.rivalIds.length,2);
+          assert.ok(p.endSeconds>p.startSeconds);
+          assert.ok(p.clearance.every(q=>q.margin>0));
+          assert.ok(p.observedDualPressure.lead>experiment80.model.contestSeconds);
+        }
+        return {...report71(first,second),observedDualReleases:proofs.length};
+      }
+      console.log("V80 paired main:",JSON.stringify(run80(direct37)));
+      const experiment81={...experiment80,keeperRecoveryPolicy:"bounded_goalward_recovery_v1"};
+      assert.equal(shotKey72(experiment81,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Actual terminal geometry of V80 alternative B, 2277.670661 s.
+      const snapshot81=[["bh5",24.34984723019638,20.14061144001741],["bh4",25.300419706361943,15.615151293517222],["bh0",29.835486404968428,31.77721028064397],["d1",26.69209507047933,25.884661551257324],["d2",17.73731737478842,68.98279622027738],["d3",41.90563129861262,70.52776699768415],["bh1",44.0923970719246,7.7659416039176055],["bh2",39.95642688107665,8.660601873011016],["bh3",36.44209665316448,9.632072385502262],["bh6",29.834232384880206,12.237404977677317],["bh7",24.39012317473332,20.213631317425953],["bh8",19.97057276535431,14.854958721440287],["bh9",25.52416473604463,22.09907028606584],["bh10",32.88032398660116,10.841992684449135],["d4",11.89981083586405,69.28956614580504],["d5",54.829471922619504,72.58803086401505],["d6",55.401079535193766,77.19725141904783],["d7",25.701382262053457,22.394619537268984],["d8",6.565241847194019,69.76484428282944],["d9",15.145566135184415,67.61193445065742],["d10",30.986204046091807,66.98797757080239],["d11",36.989389814764074,69.01174050170653]];
+      const actors81=snapshot81.map(([id,x,y])=>({...fullCfg36.players.find(p=>p.id===id),at:{x,y}}));
+      assert.equal(allocate39(experiment80,actors81,"d7",null),null);
+      const shape81=allocate39(experiment81,actors81,"d7",null);
+      assert.ok(shape81);
+      const keeper81=shape81.targets.find(p=>p.id==="d1");
+      assert.equal(keeper81.slot,"keeper_goalward_recovery");
+      assert.deepEqual(keeper81.from,actors81.find(p=>p.id==="d1").at);
+      assert.ok(keeper81.target.y>keeper81.from.y);
+      assert.ok(Math.hypot(keeper81.target.x-keeper81.from.x,keeper81.target.y-keeper81.from.y)<=experiment81.organization.spacing*1.5+1e-8);
+      assert.ok(shape81.targets.every((p,i,rows)=>rows.every((q,j)=>i===j||p.side!==q.side||
+        Math.hypot(p.target.x-q.target.x,p.target.y-q.target.y)>=experiment81.organization.spacing-1e-8)));
+      function run81(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment81,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment81,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const recoveries=actions.flatMap(a=>(a.movement?.targets??[]).filter(p=>p.slot==="keeper_goalward_recovery"));
+        for(const p of recoveries){
+          const goal=p.side==="for"?0:experiment81.length;
+          assert.ok(Math.abs(p.target.y-goal)<Math.abs(p.from.y-goal));
+          assert.ok(Math.hypot(p.target.x-p.from.x,p.target.y-p.from.y)<=experiment81.organization.spacing*1.5+1e-8);
+        }
+        return {...report71(first,second),keeperShapeRecoveries:recoveries.length};
+      }
+      console.log("V81 paired main:",JSON.stringify(run81(direct37)));
+      const experiment82={...experiment81,contestSelectionPolicy:"bounded_first_release_choice_v1"};
+      assert.equal(shotKey72(experiment82,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run82(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment82,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment82,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const choices=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[]))
+          .filter(p=>p.firstReleaseChoice);
+        for(const p of choices){
+          const q=p.firstReleaseChoice;
+          assert.equal(p.repeatEscape,undefined);
+          assert.ok(Math.abs(q.ordinaryLead)<=q.threshold+1e-8);
+          assert.ok(q.lead>q.threshold&&q.qualified>0&&q.qualified<=q.candidateGridSize);
+          assert.ok(Math.abs(q.opponentArrival-q.ownArrival-q.lead)<1e-8);
+          assert.ok(p.clearance.every(r=>r.margin>0));
+          assert.ok(p.endSeconds>p.startSeconds);
+        }
+        return {...report71(first,second),firstReleaseChoices:choices.length};
+      }
+      const evidence86=[];
+      function record86(version,name,report){
+        evidence86.push({version,name,report});
+        console.log("V"+version+" paired "+(name==="main"?"main":"alternative")+":",JSON.stringify(name==="main"?report:{name,...report}));
+      }
+      record86(82,"main",run82(direct37));
+      const experiment83={...experiment82,passWindowPolicy:"bounded_hold_outlet_v1"};
+      assert.equal(shotKey72(experiment83,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run83(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment83,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment83,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const opened=actions.filter(a=>a.openedWindow);
+        for(const a of opened){
+          const w=a.openedWindow;
+          assert.equal(w.startSeconds,a.before.seconds);
+          assert.ok(w.delaySeconds>0&&w.delaySeconds<=5);
+          assert.ok(a.geometry.releaseSeconds>w.scanSeconds&&a.geometry.releaseSeconds<a.pressureSeconds);
+          if(w.runner){
+            assert.ok(w.runner.arrival<=5&&w.runner.d<=12+1e-8);
+            if(w.runner.duty==="hold"){
+              const dir=a.before.control==="for"?1:-1;
+              assert.ok(dir*(a.geometry.start.y-w.runner.target.y)>=1.5-1e-8);
+            }
+          }
+        }
+        return {...report71(first,second),openedWindows:opened.length,holdOutlets:opened.filter(a=>a.openedWindow.runner?.duty==="hold").length};
+      }
+      record86(83,"main",run83(direct37));
+      const experiment84={...experiment83,touchlineContestPolicy:"bounded_touchline_release_v1"};
+      assert.equal(shotKey72(experiment84,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Reproduce the partial crossing geometry at the V82 B stop.
+      // Other players retain the nominal kickoff fixture and capacities.
+      const ball84={x:67.65211637094626,y:26.06294199968128};
+      const cfg84={...experiment84,players:experiment84.players.map(p=>p.id==="bh8"?{...p,...ball84}:
+        p.id==="d6"?{...p,x:ball84.x-.08,y:ball84.y-.39}:p)};
+      const race84={result:"contested_recovery",contestId:"d6",terminal:{control:"loose",playerId:null,seconds:2973.857691194415},
+        ballPosition:ball84,space:{pos:id=>cfg84.players.find(p=>p.id===id)}};
+      assert.equal(poke54({...cfg84,touchlineContestPolicy:undefined},fullXi36,race84,5400,false),null);
+      const touch84=poke54(cfg84,fullXi36,race84,5400,false);
+      assert.ok(touch84?.evidence.touchlineRelease);
+      assert.equal(touch84.terminal.control,"loose");
+      assert.equal(touch84.boundary.lastTouch.id,"bh8");
+      assert.equal(touch84.boundary.crossing.x,cfg84.width);
+      assert.ok(touch84.boundary.outside.x>cfg84.width+.11);
+      assert.ok(touch84.evidence.clearance.every(q=>q.margin>0));
+      assert.equal(poke54(cfg84,fullXi36,{...race84,space:{pos:id=>id==="d6"?ball84:race84.space.pos(id)}},5400,false),null);
+      function run84(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment84,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment84,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const releases=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[]))
+          .filter(p=>p.touchlineRelease);
+        for(const p of releases){
+          assert.equal(p.boundary.basis,"whole_ball_touchline_clear_poke");
+          assert.equal(p.boundary.lastTouch.id,p.actorId);
+          assert.ok(p.touchlineRelease.distanceToLine<=1);
+          assert.ok(Math.abs(p.boundary.outside.x-p.boundary.crossing.x)>.11);
+          assert.ok(p.clearance.every(q=>q.margin>0));
+        }
+        return {...report71(first,second),touchlineReleases:releases.length};
+      }
+      record86(84,"main",run84(direct37));
+      const experiment85={...experiment84,touchlineContestPolicy:"bounded_touchline_continuation_v1"};
+      assert.equal(shotKey72(experiment85,fullXi36,fullInit36,2700,context72),baseKey72);
+      // Synthetic, mirrored narrow-strip geometry: no complete crossing
+      // is possible, but a shorter release can remain fully in play.
+      const cap85=speedCap=>({basis:"nominal_task_capacity",evidence:"supported",speedCap,acceleration:3,reactionSeconds:.1,readiness:1});
+      for(const mirror of [false,true]){
+        const x=67.71,y=30,flip=v=>mirror?68-v:v;
+        const mk=(id,side,px,py,speed)=>({id,side,x:flip(px),y:py,capacity:cap85(speed)});
+        const ball={x:flip(x),y};
+        const players=[mk("a","for",x,y,5.5),mk("b","against",x-.4*.12,y-.4*Math.sqrt(1-.12*.12),5.95),
+          mk("c","for",40,50,5),mk("d","against",30,60,5)];
+        const xi=[{playerId:"a",matchFitKnown:true,matchScore:80},{playerId:"c",matchFitKnown:true,matchScore:80}];
+        const cfg={...experiment85,width:68,length:105,players,receiveRadius:.65,
+          model:{...experiment85.model,tackleRadius:.45,contestSeconds:.08}};
+        const race={result:"contested_recovery",contestId:"b",terminal:{control:"loose",playerId:null,seconds:12},
+          ballPosition:ball,space:{pos:id=>players.find(p=>p.id===id)}};
+        assert.equal(poke54({...cfg,touchlineContestPolicy:"bounded_touchline_release_v1"},xi,race,5400,false),null);
+        const touch=poke54(cfg,xi,race,5400,false);
+        assert.ok(touch?.evidence.touchlineContinuation);
+        assert.equal(touch.terminal.control,"loose");
+        assert.equal(touch.terminal.playerId,null);
+        assert.equal(touch.boundary,undefined);
+        assert.ok(touch.ballPosition.x>.11&&touch.ballPosition.x<67.89);
+        assert.ok(touch.evidence.clearance.every(q=>q.margin>0));
+        assert.ok(touch.evidence.touchlineContinuation.lead>cfg.model.contestSeconds);
+        assert.equal(poke54({...cfg,model:{...cfg.model,contestSeconds:.4}},xi,race,5400,false),null);
+        assert.equal(poke54(cfg,xi,{...race,space:{pos:id=>id==="b"?ball:race.space.pos(id)}},5400,false),null);
+      }
+      function run85(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment85,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment85,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const releases=actions.flatMap(a=>a.contestPoke?.contestChain?.contacts.map(q=>q.poke)??(a.contestPoke?[a.contestPoke]:[]))
+          .filter(p=>p.touchlineContinuation);
+        for(const p of releases){
+          assert.equal(p.boundary,undefined);
+          assert.ok(p.clearance.every(q=>q.margin>0));
+          assert.ok(p.touchlineContinuation.lead>p.touchlineContinuation.threshold);
+          assert.ok(p.target.x>.11&&p.target.x<experiment85.width-.11);
+        }
+        return {...report71(first,second),touchlineContinuations:releases.length};
+      }
+      record86(85,"main",run85(direct37));
+      const experiment87={...experiment85,passWindowPolicy:"bounded_full_shape_outlet_v1"};
+      assert.equal(shotKey72(experiment87,fullXi36,fullInit36,2700,context72),baseKey72);
+      const {witnessFullShapeOnside:witness87}=await import("../src/football-matchday-local-offside.js");
+      // Full 22-player nominal geometry, mirrored in the other direction.
+      for(const side of ["for","against"]){
+        const other=side==="for"?"against":"for",flip=y=>side==="for"?y:105-y;
+        const at=(x,y)=>({x,y:flip(y)}),cap=cap85(5);
+        const players=[{id:"c",side,...at(10,65),capacity:cap},{id:"r",side,...at(10,80),capacity:cap},
+          ...Array.from({length:9},(_,i)=>({id:"t"+i,side,...at(45+i,66),capacity:cap})),
+          ...Array.from({length:11},(_,i)=>({id:"o"+i,side:other,...at(50+i*.5,i===0?96:i===1?92:68+i*.1),capacity:cap}))];
+        const cfg={...experiment87,width:68,length:105,players};
+        const snapshot={pos:id=>players.find(p=>p.id===id)};
+        const state={control:side,playerId:"c",seconds:12},ball=at(10,65);
+        const witness=witness87(snapshot,cfg,state,"r",12.5,ball);
+        assert.ok(witness&&witness.opponentCount===11&&witness.margin>0);
+        assert.equal(witness.receiverId,"r");
+        assert.equal(witness87(snapshot,{...cfg,players:players.slice(0,-1)},state,"r",12.5,ball),null);
+        assert.equal(witness87(snapshot,cfg,state,"r",12.6,ball),null);
+        assert.equal(witness87(snapshot,cfg,state,"o0",12.5,ball),null);
+        assert.equal(witness87({pos:id=>id==="r"?at(10,95):snapshot.pos(id)},cfg,state,"r",12.5,ball),null);
+        assert.equal(witness87({pos:id=>id==="r"?at(10,91):snapshot.pos(id)},cfg,state,"r",12.5,ball),null);
+        assert.equal(witness87({pos:(id,t)=>id==="o1"&&t>12?at(50,70):snapshot.pos(id)},cfg,state,"r",12.5,ball),null);
+        assert.equal(witness87({pos:id=>id==="o1"?null:snapshot.pos(id)},cfg,state,"r",12.5,ball),null);
+      }
+      // A known forward receiver behind the full observed defender line,
+      // but ahead of the ball: old conservative pilot cannot select it.
+      const lane87Players=[{id:"a",side:"for",x:10,y:65,capacity:cap85(5)},{id:"b",side:"for",x:10,y:80,capacity:cap85(5)},
+        ...Array.from({length:9},(_,i)=>({id:"t"+i,side:"for",x:40+i,y:66,capacity:cap85(5)})),
+        ...Array.from({length:11},(_,i)=>({id:"o"+i,side:"against",x:50+i*.5,y:i===0?96:i===1?92:68+i*.1,capacity:cap85(5)}))];
+      const lane87Xi=lane87Players.filter(p=>p.side==="for").map(p=>({playerId:p.id,matchFitKnown:p.id==="a"||p.id==="b",matchScore:70}));
+      const lane87Cfg={...experiment87,players:lane87Players};
+      const lane87Space=space56({...lane87Cfg,basis:"authored_local_trajectories",players:lane87Players.map(p=>({...p,path:[{x:p.x,y:p.y,seconds:12},{x:p.x,y:p.y,seconds:20}]}))},lane87Xi,12,20);
+      assert.ok(lane87Space);
+      lane87Space.model=lane87Cfg.model;
+      const lane87State={control:"for",playerId:"a",seconds:12};
+      assert.equal(window56(lane87Space,lane87Cfg,lane87Xi,lane87State,20),null);
+      const opened87=window56(lane87Space,lane87Cfg,lane87Xi,lane87State,20,false,null,true);
+      assert.ok(opened87?.forward?.onsideWitness);
+      assert.equal(opened87.forward.receiverId,"b");
+      const physical87=lane87Space.evaluatePass("a","b",opened87.forward.target,opened87.forward.releaseSeconds,opened87.forward.releaseSeconds+opened87.forward.flightSeconds);
+      assert.ok(physical87?.receiverReady&&physical87.firstContact===null);
+      function run87(context){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment87,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment87,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const windows=actions.filter(a=>a.onsideWitness);
+        for(const a of windows){
+          const w=a.onsideWitness;
+          assert.ok(a.openedWindow&&w.opponentCount===11&&w.margin>=-1e-8);
+          assert.equal(w.scanSeconds,a.openedWindow.scanSeconds);
+          assert.equal(w.releaseSeconds,a.geometry.releaseSeconds);
+          assert.ok(w.releaseSeconds<a.pressureSeconds);
+          assert.ok(w.direction*w.receiverAtRelease.y<=w.actualLine+1e-8);
+        }
+        return {...report71(first,second),fullShapeWindows:windows.length};
+      }
+      record86(87,"main",run87(direct37));
+      const experiment88={...experiment87,passWindowPolicy:"bounded_replan_outlet_v1"};
+      assert.equal(shotKey72(experiment88,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run88(context,name){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment88,fullXi36,fullInit36,ctx);
+        const second=first?.firstHalfComplete?audit63(experiment88,fullXi36,fullInit36,first.result,ctx):null;
+        const actions=[...(first?.result?.actions??[]),...(second?.second?.result?.actions??[])];
+        const windows=actions.filter(a=>a.onsideWitness),replans=actions.filter(a=>a.geometry?.basis==="simulated_verified_support_replan");
+        for(const a of replans){
+          const g=a.geometry,r=g.runner;
+          assert.equal(a.kind,"carry");assert.equal(a.result,"carry_retained");
+          assert.equal(a.before.playerId,a.after.playerId);assert.equal(a.before.control,a.after.control);
+          assert.ok(a.after.seconds-a.before.seconds>=1&&a.after.seconds-a.before.seconds<=5+1e-8);
+          assert.equal(g.firstContact,null);assert.deepEqual(g.origin,g.actualPoint);
+          assert.ok(g.observedClearance>experiment88.contactRadius);
+          assert.ok(r.moved>=2&&r.moved<=r.d+1e-8);
+          assert.ok(Math.abs(r.moved-Math.hypot(r.actualPoint.x-r.from.x,r.actualPoint.y-r.from.y))<1e-8);
+        }
+        const result={...report71(first,second),fullShapeWindows:windows.length,supportReplans:replans.length};
+        if(name==="v69-variation-b"){
+          assert.ok((result.quality.longestReciprocalRun?.durationSeconds??0)<40,"Avoid prolonged two-player loops");
+          assert.ok(result.quality.reciprocalSeconds<320,"Avoid splitting a loop into many shorter runs");
+        }
+        if(name==="v69-variation-b"){
+          assert.ok(result.quality.longestReciprocalRun.durationSeconds<25);
+          assert.ok(result.quality.reciprocalSeconds<150);
+          const last=actions.at(-1),g=last.geometry;
+          assert.equal(g.basis,"simulated_verified_scan_and_protection");
+          assert.equal(last.after.seconds,5400);
+          assert.equal(last.before.playerId,last.after.playerId);
+          assert.equal(last.before.control,last.after.control);
+          assert.equal(g.firstContact,null);
+          assert.deepEqual(g.origin,g.actualPoint);
+          assert.equal(g.scanSeconds,last.before.seconds+.5);
+          assert.ok(last.after.seconds-g.scanSeconds>0&&last.after.seconds-g.scanSeconds<=1);
+          assert.ok(g.runner.moved>0&&g.runner.moved<=g.runner.d+1e-8);
+          assert.ok(Math.abs(g.runner.moved-Math.hypot(g.runner.actualPoint.x-g.runner.from.x,g.runner.actualPoint.y-g.runner.from.y))<1e-8);
+        }
+        const baseline=evidence86.find(r=>r.version===87&&r.name===name).report;
+        assert.ok(result.quality.coveredSeconds>=baseline.quality.coveredSeconds-1e-8,"V88 must preserve V87 coverage");
+        console.log("Replan shots by half",name,first.result.shots.length,second?.second?.result.shots.length);
+        if(name==="main"){
+          assert.equal(result.complete,true);
+          assert.equal(result.quality.coveredSeconds,5400);
+          assert.ok(replans.length>0);
+          const index=actions.findIndex(a=>a.contestPoke?.goalLineRelease);
+          assert.ok(index>=0);
+          const poke=actions[index].contestPoke,b=poke.boundary;
+          assert.equal(b.basis,"whole_ball_goal_line_clear_poke");
+          assert.ok(poke.endSeconds-poke.startSeconds>.25&&poke.endSeconds-poke.startSeconds<=.35);
+          assert.ok(poke.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          assert.ok(Math.abs(b.outside.y-b.crossing.y)>b.ballRadius);
+          assert.ok(Math.abs(b.crossing.x-experiment88.width/2)>3.9);
+          assert.notEqual(b.lastTouch.side,b.defendingSide);
+          assert.equal(actions[index+1].kind,"goal_kick");
+        }
+        else {assert.equal(result.complete,true);assert.equal(result.quality.coveredSeconds,5400);}
+        return result;
+      }
+      record86(88,"main",run88(direct37,"main"));
+      const experiment92={...experiment88,shotSelectionPolicy:"prefer_clear_advance_v1"};
+      assert.equal(shotKey72(experiment92,fullXi36,fullInit36,2700,context72),baseKey72);
+      function run92(context,name){
+        const ctx={...context,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment92,fullXi36,fullInit36,ctx);
+        assert.equal(first.firstHalfComplete,true);
+        const second=audit63(experiment92,fullXi36,fullInit36,first.result,ctx);
+        const result=report71(first,second);
+        assert.equal(result.complete,true);
+        assert.equal(result.quality.coveredSeconds,5400);
+        const actions=[...first.result.actions,...second.second.result.actions];
+        const advances=actions.filter(a=>a.geometry?.deferredShotQuality!==undefined);
+        for(const a of advances){
+          assert.equal(a.kind,"carry");
+          assert.ok(a.geometry.deferredShotQuality>=0&&a.geometry.deferredShotQuality<.20);
+          assert.ok(a.geometry.progress>=2&&a.geometry.observedClearance>experiment92.contactRadius+.3);
+        }
+        const before=evidence86.find(r=>r.version===88&&r.name===name).report.quality;
+        if(name==="v69-variation-b"){
+          assert.ok(advances.length>0);
+          assert.ok(result.quality.shots<before.shots);
+          assert.ok(second.second.result.shots.length<30);
+          assert.ok(result.quality.reciprocalSeconds<=before.reciprocalSeconds);
+        }
+        console.log("V92",name,{advances:advances.length,baseline:before.shots,
+          first:first.result.shots.length,second:second.second.result.shots.length});
+      }
+      run92(direct37,"main");
+
+
       // Two changed deterministic match contexts; keep partial outcomes visible.
       for(const name of ["v69-variation-a","v69-variation-b"]){
         const alternative={...direct37,eventId:name,continuitySeed:name};
@@ -2802,8 +3207,594 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
           assert.equal(poke74(config74,fullXi36,race74,race74.terminal.seconds),null);
           console.log("V74 observed first contest:",JSON.stringify({seconds:race74.terminal.seconds,
             ball:race74.ballPosition,oldRelease:old74?.evidence??null,release:released74?.evidence??null}));
+          // Replay the actual V74 B terminal, including the fatigue state.
+          const stopped74=auditFirstHalf(experiment74,fullXi36,fullInit36,{...alternative,pairedRecyclePressureRolls:true});
+          const stop=stopped74.result.actions.at(-1);
+          assert.equal(stop.result,"contested_recovery");
+          const at74=apply74(experiment74,stopped74.result.fatigue);
+          const positions74=stopped74.result.terminalPositions;
+          const actual75={result:stop.result,contestId:stop.contestId,terminal:stop.after,ballPosition:stop.ballPosition,
+            space:{pos:id=>positions74.find(p=>p.id===id)??null}};
+          const before75=poke74(at74,fullXi36,actual75,2700);
+          const after75=poke74({...at74,contestEscapePolicy:experiment75.contestEscapePolicy},fullXi36,actual75,2700);
+          if(before75)assert.deepEqual(after75?.terminal,before75.terminal);
+          if(after75&&!before75){
+            assert.equal(after75.terminal.control,"loose");
+            assert.equal(after75.terminal.playerId,null);
+            assert.ok(after75.evidence.clearance.every(q=>q.margin>0));
+            const proof=after75.evidence.firstContestEscape;
+            assert.ok(proof?.reachAware&&proof.lead>at74.model.contestSeconds);
+            assert.ok(proof.secondaryReach.some(q=>q.distance>q.receptionRadius&&q.distance<=q.receptionRadius+q.maximumTravel));
+          }
+          assert.equal(poke74({...at74,contestEscapePolicy:experiment75.contestEscapePolicy},fullXi36,actual75,actual75.terminal.seconds),null);
+          console.log("V75 observed V74 stop:",JSON.stringify({seconds:actual75.terminal.seconds,
+            before:before75?.evidence??null,after:after75?.evidence??null}));
+          const stopped75=auditFirstHalf(experiment75,fullXi36,fullInit36,{...alternative,pairedRecyclePressureRolls:true});
+          const stop75=stopped75.result.actions.at(-1);
+          assert.equal(stop75.result,"contested_recovery");
+          const previous75=stopped75.result.actions.at(-2);
+          assert.equal(previous75.result,"deflected_or_contested");
+          const cfg76=apply74(experiment76,stopped75.result.fatigue);
+          const actual76={result:stop75.result,contestId:stop75.contestId,terminal:stop75.after,ballPosition:stop75.ballPosition,
+            space:{pos:id=>stopped75.result.terminalPositions.find(p=>p.id===id)??null}};
+          const old76=poke74(cfg76,fullXi36,actual76,2700,false,null,false);
+          const new76=poke74(cfg76,fullXi36,actual76,2700,false,null,true);
+          assert.equal(old76,null);
+          if(new76){
+            const proof=new76.evidence.contestApproach;
+            assert.ok(proof&&proof.endSeconds>proof.startSeconds&&proof.endSeconds<=new76.evidence.startSeconds);
+            assert.equal(new76.terminal.control,"loose");
+            assert.equal(new76.terminal.playerId,null);
+            assert.ok(new76.evidence.clearance.every(q=>q.margin>0));
+            assert.equal(proof.positions.length,22);
+            for(const q of proof.arrivals){
+              const at=proof.positions.find(p=>p.id===q.id);
+              assert.ok(Math.hypot(at.x-q.from.x,at.y-q.from.y)<=q.travelBudget+1e-8);
+            }
+          }
+          assert.equal(poke74(cfg76,fullXi36,actual76,actual76.terminal.seconds,false,null,true),null);
+          console.log("V76 actual V75 stop:",JSON.stringify({seconds:actual76.terminal.seconds,approach:new76?.evidence??null}));
         }
         console.log("V74 paired alternative:",JSON.stringify({name,...run72(alternative,experiment74)}));
+        console.log("V75 paired alternative:",JSON.stringify({name,...run72(alternative,experiment75)}));
+        console.log("V76 paired alternative:",JSON.stringify({name,...run72(alternative,experiment76)}));
+        console.log("V77 paired alternative:",JSON.stringify({name,...run77(alternative)}));
+        console.log("V78 paired alternative:",JSON.stringify({name,...run78(alternative)}));
+        console.log("V79 paired alternative:",JSON.stringify({name,...run79(alternative)}));
+        console.log("V80 paired alternative:",JSON.stringify({name,...run80(alternative)}));
+        console.log("V81 paired alternative:",JSON.stringify({name,...run81(alternative)}));
+        record86(82,name,run82(alternative));
+        record86(83,name,run83(alternative));
+        record86(84,name,run84(alternative));
+        record86(85,name,run85(alternative));
+        record86(87,name,run87(alternative));
+        record86(88,name,run88(alternative,name));
+        run92(alternative,name);
+      }
+      publishPairedEvidence(evidence86);
+
+      // V93: additional fixed contexts, including incomplete prefixes.
+      // Coverage floors protect observed play without claiming completion.
+      const floors93=[5400,5400,5400,5400,5400,5400];
+      const rows93=floors93.map((floor,i)=>{
+        const name="v93-paired-"+(i+1);
+        const ctx={...direct37,eventId:name,continuitySeed:name,pairedRecyclePressureRolls:true};
+        const first=auditFirstHalf(experiment92,fullXi36,fullInit36,ctx);
+        const second=first.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,first.result,ctx):null;
+        const audit=second??first,quality=dynamics69(audit);
+        assert.ok(quality.coveredSeconds>=floor&&quality.coveredSeconds<=5400,name);
+        assert.equal(quality.shots,audit.shotCount);
+        assert.equal(audit.fullMatchComplete,quality.coveredSeconds===5400);
+        if(!audit.fullMatchComplete)assert.ok(audit.blocker);
+        if(i===3){
+          const actions=second.second.result.actions;
+          const poke=actions.find(a=>a.contestPoke?.lineClearance)?.contestPoke;
+          assert.ok(poke&&!poke.boundary&&poke.origin.y>experiment92.length-.11);
+          const proof=poke.lineClearance;
+          assert.ok(proof.projection>0&&proof.reaction>0&&proof.reaction<poke.endSeconds-poke.startSeconds);
+          assert.ok(proof.rate>proof.rivalSpeedCap&&proof.rivalDistance>=experiment92.model.tackleRadius-1e-8);
+          assert.ok(poke.target.y<experiment92.length-.11&&poke.target.y>0);
+          assert.ok(poke.clearance.length===20&&poke.clearance.every(q=>q.margin>0&&Number.isFinite(q.margin)));
+          const setup=actions.at(-1);
+          assert.equal(setup.kind,"goal_kick_setup");
+          assert.equal(actions.at(-2).result,"missed");
+          assert.equal(setup.after.seconds,5400);
+          assert.equal(setup.after.control,"unknown");
+          assert.ok(setup.geometry.plannedReleaseSeconds>5400);
+          assert.equal(setup.geometry.positions.length,22);
+          assert.equal(setup.geometry.randomDraws,0);
+        }
+        if(i===0||i===5){
+          const poke=second.second.result.actions.find(a=>a.contestPoke?.contestApproach?.brakingRivalId)?.contestPoke;
+          assert.ok(poke);
+          const approach=poke.contestApproach,[actor,rival]=approach.arrivals;
+          assert.equal(actor.id,poke.actorId);
+          assert.equal(rival.id,approach.brakingRivalId);
+          assert.equal(rival.id,poke.rivalId);
+          assert.notEqual(actor.side,rival.side);
+          assert.ok(rival.time-actor.time>1e-8);
+          assert.equal(approach.standOff,experiment92.model.tackleRadius);
+          const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+          assert.ok(distance(rival.from,approach.ball)-rival.travelBudget<=.05);
+          for(const q of approach.arrivals){
+            const at=approach.positions.find(p=>p.id===q.id);
+            assert.ok(distance(q.from,at)<=q.travelBudget+1e-8);
+            if(q===actor)assert.ok(distance(at,approach.ball)<1e-8);
+            if(q===rival)assert.ok(Math.abs(distance(at,approach.ball)-approach.standOff)<1e-8);
+          }
+          assert.equal(approach.randomDraws,0);
+          assert.ok(poke.clearance.length===20&&poke.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        }
+        if(i===2){
+          const shield=first.result.actions.at(-1);
+          assert.equal(shield.kind,"defensive_duel");
+          assert.equal(shield.result,"shielded_retained");
+          assert.equal(shield.geometry.ballContact,null);
+          assert.equal(shield.after.seconds,2700);
+          assert.ok(shield.before.seconds>2699.5);
+          const actions=second.second.result.actions;
+          const k=actions.findIndex(a=>a.contestPoke?.cornerExit);
+          assert.ok(k>=0);
+          const poke=actions[k].contestPoke,b=poke.boundary,w=b.adjacentLineWitness;
+          assert.equal(b.basis,"whole_ball_goal_line_clear_poke");
+          assert.equal(w.axis,"x");
+          assert.ok(w.minimum>=0&&w.maximum<=w.limit);
+          assert.ok(b.outside.y < -b.ballRadius);
+          assert.ok(poke.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          assert.notEqual(b.lastTouch.side,b.defendingSide);
+          assert.equal(actions[k+1].kind,"goal_kick");
+        }
+        if(i===1){
+          const actions=[...first.result.actions,...second.second.result.actions];
+          const chain=actions.find(a=>a.contestPoke?.contestChain?.contacts.some(q=>q.poke.repeatedContestPush))
+            ?.contestPoke.contestChain;
+          assert.ok(chain&&chain.contacts.length<=4);
+          const steps=chain.contacts,k=steps.findIndex(q=>q.poke.repeatedContestPush);
+          assert.ok(k>=2);
+          const p=steps[k].poke;
+          for(const q of steps.slice(0,k)){
+            assert.equal(q.poke.actorId,p.actorId);
+            assert.equal(q.poke.rivalId,p.rivalId);
+            assert.equal(q.terminal.control,"loose");
+          }
+          assert.ok(p.clearance.length===20&&p.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          assert.ok(Math.abs(Math.hypot(p.target.x-p.origin.x,p.target.y-p.origin.y)-6)<1e-8);
+          assert.equal(p.endSeconds-p.startSeconds,1);
+          assert.ok(steps.at(-1).terminal.seconds-steps[0].prior.seconds<=8);
+          assert.equal(steps[k].terminal.control,"against");
+        }
+        if(i===0){
+          const receipt=first.result.actions.at(-2),hold=first.result.actions.at(-1);
+          assert.equal(receipt.kind,"pass");
+          assert.equal(receipt.result,"received");
+          assert.equal(hold.geometry.basis,"simulated_verified_scan_and_protection");
+          assert.equal(receipt.after.playerId,hold.after.playerId);
+          assert.deepEqual(receipt.ballPosition,hold.geometry.origin);
+          assert.deepEqual(hold.geometry.actualPoint,hold.geometry.origin);
+          assert.equal(hold.geometry.firstContact,null);
+          assert.ok(hold.geometry.runner.moved>0);
+          assert.equal(hold.after.seconds,2700);
+        }
+        return [name,quality.coveredSeconds.toFixed(6),quality.shots,audit.blocker??"complete"].join(" | ");
+      });
+      console.log("V93 additional contexts",rows93);
+      // A faster challenger can reach the center from outside reception range.
+      {
+        const {resolveContestPoke:poke98}=await import("../src/football-matchday-local-contest.js");
+        const c={...experiment92,players:experiment92.players.map(p=>p.id==="bh5"?
+          {...p,capacity:{...p.capacity,readiness:.79}}:p)};
+        const ball={x:34,y:52};
+        const positions=c.players.map((p,i)=>({id:p.id,...(p.id==="bh5"?{x:33.25,y:52}:
+          p.id==="d6"?{x:34.94,y:52}:{x:5+i%5*3,y:10+Math.floor(i/5)*3})}));
+        const race={result:"contested_recovery",contestId:"bh5",terminal:{control:"loose",playerId:null,seconds:100},
+          ballPosition:ball,space:{pos:id=>positions.find(p=>p.id===id)}};
+        const released=poke98(c,fullXi36,race,102,false,null,true);
+        assert.ok(released);
+        assert.equal(released.terminal.control,"loose");
+        assert.equal(released.terminal.playerId,null);
+        const proof=released.evidence.contestApproach,[first,second]=proof.arrivals;
+        assert.equal(proof.actorId,"d6");
+        assert.equal(proof.brakingRivalId,"bh5");
+        assert.ok(first.time<second.time&&first.travelBudget>c.receiveRadius);
+        assert.ok(Math.abs(Math.hypot(second.from.x-ball.x,second.from.y-ball.y)-c.receiveRadius)<1e-8);
+        assert.ok(released.evidence.clearance.every(q=>q.margin>0));
+        assert.equal(poke98({...c,shotSelectionPolicy:undefined},fullXi36,race,102,false,null,true),null);
+        assert.equal(poke98(c,fullXi36,race,100.5,false,null,true),null);
+      }
+      const {auditTacticalVariation:variation99}=await import("../src/football-matchday-full-match-audit.js");
+      // Separate opt-in sample. Never compare a partial count to a full match total.
+      for(const n of [3,5]){
+        const name="v93-paired-"+n;
+        const ctx={...direct37,eventId:name,continuitySeed:name,pairedRecyclePressureRolls:true,mixedShotRolls:true};
+        const args=[experiment92,fullXi36,fullInit36,2700];
+        assert.notEqual(key72(...args,ctx),key72(...args,{...ctx,mixedShotRolls:false}));
+        const key=shotKey72(...args,ctx);
+        const rolls=Array.from({length:128},(_,k)=>roll72(key,k+1,true));
+        assert.ok(rolls.every((r,k)=>r>=0&&r<1&&r===roll72(key,k+1,true)));
+        assert.ok(rolls.filter((r,k)=>k&&Math.abs(r-rolls[k-1])>.1).length>75);
+        const first=auditFirstHalf(experiment92,fullXi36,fullInit36,ctx);
+        assert.ok(first.firstHalfComplete);
+        const audit=audit63(experiment92,fullXi36,fullInit36,first.result,ctx);
+        assert.equal(audit.coveredSeconds,5400);
+        assert.equal(audit.fullMatchComplete,true);
+        assert.equal(audit.blocker,null);
+        assert.ok(audit.shotCount<(n===3?69:71));
+        const actions=[...first.result.actions,...audit.second.result.actions];
+        if(n===3){
+          const escape=actions.find(a=>a.geometry?.basis==="simulated_observed_pressure_escape_carry"&&a.before.playerId==="bh0");
+          assert.ok(escape&&escape.geometry.progress<=0&&escape.geometry.observedClearance>0);
+          assert.equal(escape.kind,"carry");
+          assert.ok(escape.after.seconds>escape.before.seconds);
+        }else{
+          const closing=actions.at(-1);
+          assert.equal(closing.kind,"carry");
+          assert.equal(closing.geometry.basis,"simulated_verified_closing_protection");
+          assert.equal(closing.before.playerId,"d1");
+          assert.equal(closing.after.seconds,5400);
+          assert.equal(closing.geometry.firstContact,null);
+          assert.deepEqual(closing.geometry.target,closing.geometry.origin);
+        }
+        const baseline99=variation99(experiment92,audit);
+        assert.ok(baseline99.complete&&baseline99.coveredSeconds===5400);
+        assert.equal(baseline99.sides.for.shots+baseline99.sides.against.shots,audit.shotCount);
+        assert.ok(baseline99.sides.for.maximumObservedKeeperDepth>100);
+        const shapeCtx={...ctx,keeperShapeRecovery:true};
+        assert.notEqual(key72(...args,shapeCtx),key72(...args,ctx));
+        assert.equal(shotKey72(...args,shapeCtx),key);
+        const shapeFirst=auditFirstHalf(experiment92,fullXi36,fullInit36,shapeCtx);
+        const shapeSecond=shapeFirst.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,shapeFirst.result,shapeCtx):null;
+        const shapeAudit=shapeSecond??shapeFirst,variation=variation99(experiment92,shapeAudit);
+        assert.ok(variation&&variation.coveredSeconds===5400&&variation.complete);
+        assert.equal(variation.complete,shapeAudit.fullMatchComplete);
+        assert.equal(variation.sides.for.shots+variation.sides.against.shots,shapeAudit.shotCount);
+        if(!variation.complete)assert.ok(shapeAudit.blocker);
+        const observed=[...shapeFirst.result.actions,...(shapeSecond?.second.result.actions??[])];
+        const recoveries=observed.flatMap(a=>(a.movement?.targets??[]).filter(t=>t.slot==="keeper_shape_recovery").map(t=>({a,t})));
+        assert.ok(recoveries.length>0);
+        for(const {a,t} of recoveries){
+          const player=experiment92.players.find(p=>p.id===t.id);
+          assert.ok(player.isKeeper&&a.before.playerId!==t.id);
+          const goal=player.side==="for"?0:experiment92.length;
+          assert.ok(Math.abs(t.from.y-goal)>16.5&&Math.abs(t.target.y-goal)<Math.abs(t.from.y-goal));
+          assert.ok(Math.hypot(t.target.x-t.from.x,t.target.y-t.from.y)<=experiment92.organization.spacing*1.5+1e-8);
+          for(const peer of a.movement.targets.filter(q=>q.side===t.side&&q.id!==t.id)){
+            assert.ok(Math.hypot(t.target.x-peer.target.x,t.target.y-peer.target.y)>=experiment92.organization.spacing-1e-8);
+          }
+        }
+        for(const side of ["for","against"]){
+          const row=variation.sides[side];
+          // Preserve the prior bound through the previously audited interval.
+          const prefixEnd=n===3?5400:2453.295284951561;
+          const prefixDepth=observed.filter(a=>a.before.seconds<prefixEnd).flatMap(a=>(a.movement?.targets??[])
+            .filter(t=>t.side===side&&experiment92.players.find(p=>p.id===t.id)?.isKeeper)
+            .map(t=>Math.abs(t.from.y-(side==="for"?0:experiment92.length))));
+          assert.ok(prefixDepth.length&&Math.max(...prefixDepth)<25);
+          assert.ok(row.maximumObservedKeeperDepth<(n===3?25:33)&&row.maximumObservedKeeperDepth<baseline99.sides[side].maximumObservedKeeperDepth);
+          assert.ok(row.keeperRecoveryObservations>0&&row.advancedKeeperReceipts<=row.keeperReceipts&&row.keeperReceipts<=row.completedPasses);
+          assert.ok(row.longestWithinHalfShotGapSeconds<=2700);
+        }
+        if(n===5){
+          const releases=observed.filter(a=>a.contestPoke?.observedTeammateRelease);
+          assert.ok(releases.length>0);
+          for(const action of releases){
+            const poke=action.contestPoke;
+            assert.ok(poke.clearance.length===20&&poke.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+            const witnesses=poke.clearance.filter(q=>q.basis==="nominal_observed_teammate_reach_envelope");
+            assert.ok(witnesses.length>0);
+            for(const q of witnesses){
+              assert.equal(experiment92.players.find(p=>p.id===q.id).side,experiment92.players.find(p=>p.id===poke.actorId).side);
+              assert.ok(q.earlyMargin>0&&q.reactionMargin>0&&q.reactionSeconds>0);
+            }
+            assert.equal(poke.randomDraws,0);
+          }
+        }
+        if(n===3){
+          const {createReactiveLocalSpace:space104}=await import("../src/football-matchday-local-space.js");
+          const {allocateLocalOrganization:org104}=await import("../src/football-matchday-local-organization.js");
+          const {localCapacity:cap104,capacityArrival:arrival104}=await import("../src/football-matchday-local-capacity.js");
+          const cfg104={...experiment92,players:experiment92.players.map(p=>p.id==="bh5"?{...p,x:34,y:92}:
+            p.id==="d3"?{...p,x:35.4,y:96.1}:p)};
+          const enabled={keeperShapeRecovery:true,boxScreenRecovery:true};
+          const normal={keeperShapeRecovery:true};
+          const current=cfg104.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+          const org=org104(cfg104,current,"bh5",null,null,enabled);
+          const witness=org.boxScreen;
+          assert.equal(witness.id,"d3");
+          assert.equal(witness.basis,"observed_goal_side_screen_target_not_contact");
+          assert.equal(org.targets.length,22);
+          assert.equal(new Set(org.targets.map(p=>p.id)).size,22);
+          const target=org.targets.find(p=>p.id===witness.id);
+          assert.equal(target.slot,"box_shot_screen");
+          assert.deepEqual(target.from,{x:35.4,y:96.1});
+          assert.deepEqual(target.target,{x:34,y:96});
+          assert.ok(witness.arrival<=1.5&&Math.abs(witness.arrival-arrival104(cap104(cfg104,target.id),witness.travel))<1e-8);
+          assert.ok(org.targets.filter(p=>p.side===target.side&&p.id!==target.id).every(p=>
+            Math.hypot(p.target.x-target.target.x,p.target.y-target.target.y)>=org.spacing-1e-8));
+          const normalSpace=space104(cfg104,fullXi36,0,6,"bh5",null,null,normal);
+          const screenSpace=space104(cfg104,fullXi36,0,6,"bh5",null,null,enabled);
+          assert.deepEqual(screenSpace.organization.boxScreen,witness);
+          assert.deepEqual(screenSpace.pos("d3",0),target.from);
+          assert.deepEqual(screenSpace.pos("d3",2),target.target);
+          // An identical later ray is intercepted only after physical motion.
+          const from={x:34,y:92},to={x:34,y:105},arrival=2+13/cfg104.model.shotSpeed;
+          assert.equal(normalSpace.traceBall("for",from,to,2,arrival,["d1"]),null);
+          const hit=screenSpace.traceBall("for",from,to,2,arrival,["d1"]);
+          assert.deepEqual(hit.unitIds,["d3"]);
+          assert.ok(hit.seconds>2&&hit.seconds<arrival);
+          assert.equal(org104(cfg104,current,"bh5",null,null,normal).boxScreen,undefined);
+          assert.equal(org104(cfg104,current,"bh5",null,null,{boxScreenRecovery:true}).boxScreen,undefined);
+          const mirrored=cfg104.players.map(p=>({...p,side:p.side==="for"?"against":"for",y:cfg104.length-p.y}));
+          const mirror=org104({...cfg104,players:mirrored},mirrored.map(p=>({...p,at:{x:p.x,y:p.y}})),"bh5",null,null,enabled);
+          assert.equal(mirror.boxScreen.id,witness.id);
+          assert.deepEqual(mirror.targets.find(p=>p.id===witness.id).target,{x:34,y:cfg104.length-96});
+          const experimentCtx={...shapeCtx,boxScreenRecovery:true};
+          assert.notEqual(key72(...args,experimentCtx),key72(...args,shapeCtx));
+          assert.equal(shotKey72(...args,experimentCtx),key);
+          console.log("V104 opt-in box screen: verified physical interception",hit.seconds);
+          // Fotballboka, press_cover_shift/cover: actual 1F–2F–3F roles,
+          // two simultaneous reachable support targets, no new draw.
+          const positions105={d2:[34,35],d4:[44,30],bh5:[34,37],bh4:[30,30.5],bh3:[39,30.2]};
+          const cfg105={...experiment92,players:experiment92.players.map(p=>positions105[p.id]?
+            {...p,x:positions105[p.id][0],y:positions105[p.id][1]}:p)};
+          const current105=cfg105.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+          const enabled105={keeperShapeRecovery:true,defenceTriangle:true};
+          const org105=org104(cfg105,current105,"d2","bh5",null,enabled105);
+          const w105=org105.defenceTriangle;
+          assert.equal(w105.sourceDetailId,"cover");
+          assert.equal(w105.basis,"observed_1f_2f_3f_targets_not_contact");
+          assert.deepEqual([w105.first.id,w105.second.id,w105.third.id],["bh5","bh4","bh3"]);
+          assert.deepEqual(w105.outlet,{id:"d4",point:{x:44,y:30}});
+          assert.equal(org105.targets.length,22);
+          assert.equal(new Set(org105.targets.map(p=>p.id)).size,22);
+          const three=[w105.first,w105.second,w105.third].map(r=>{
+            const q=org105.targets.find(p=>p.id===r.id);
+            assert.ok(Math.abs(r.arrival-arrival104(cap104(cfg105,r.id),Math.hypot(q.target.x-q.from.x,q.target.y-q.from.y)))<1e-8);
+            return q;
+          });
+          assert.ok(w105.first.arrival<=2&&Math.max(w105.second.arrival,w105.third.arrival)<=Math.min(2.5,w105.first.arrival+.5));
+          assert.equal(three[1].slot,"triangle_cover");assert.equal(three[2].slot,"triangle_outlet_screen");
+          assert.ok(three[1].target.x<w105.ball.x&&three[2].target.x>w105.ball.x);
+          assert.ok(three.slice(1).every(q=>q.target.y<w105.ball.y));
+          for(const q of three)assert.ok(org105.targets.filter(p=>p.side===q.side&&p.id!==q.id)
+            .every(p=>Math.hypot(p.target.x-q.target.x,p.target.y-q.target.y)>=org105.spacing-1e-8));
+          const normal105=space104(cfg105,fullXi36,0,6,"d2",null,null,normal);
+          const space105=space104(cfg105,fullXi36,0,6,"d2",null,null,enabled105);
+          assert.deepEqual(space105.organization.defenceTriangle,w105);
+          for(const q of three){
+            assert.deepEqual(space105.pos(q.id,0),q.from);
+            assert.deepEqual(space105.pos(q.id,2),q.target);
+          }
+          // Isolated passing-lane test excludes 1F, so his contact cannot
+          // hide whether 3F's new position closes the observed outlet.
+          const passFrom=w105.ball,passTo=w105.outlet.point,passEnd=2+Math.hypot(10,5)/cfg105.model.ballSpeed;
+          assert.equal(normal105.traceBall("against",passFrom,passTo,2,passEnd,["bh5"]),null);
+          const stopped=space105.traceBall("against",passFrom,passTo,2,passEnd,["bh5"]);
+          assert.deepEqual(stopped.unitIds,["bh3"]);
+          assert.ok(stopped.seconds>2&&stopped.seconds<passEnd);
+          const switched105={...cfg105,players:cfg105.players.map(p=>p.id==="bh5"?{...p,y:33,defendDuty:"screen"}:p)};
+          const reassigned=space104(switched105,fullXi36,0,6,"d2",null,null,enabled105);
+          assert.equal(reassigned.presser,"bh5");
+          assert.equal(reassigned.organization.defenceTriangle.first.id,"bh5");
+          assert.equal(space104(switched105,fullXi36,0,6,"d2",null,null,normal).presser,null);
+          const noCover105={...switched105,players:switched105.players.map(p=>p.id==="bh3"?{...p,x:54,y:14}:p)};
+          const noCoverSpace=space104(noCover105,fullXi36,0,6,"d2",null,null,enabled105);
+          assert.equal(noCoverSpace.presser,null);
+          assert.equal(noCoverSpace.organization.defenceTriangle,undefined);
+          const transition105={choice:"delay",pressId:"bh5",coverId:"bh4"};
+          assert.deepEqual(org104(cfg105,current105,"d2","bh5",transition105,enabled105),
+            org104(cfg105,current105,"d2","bh5",transition105,normal));
+          assert.deepEqual(org104(cfg105,current105.slice().reverse(),"d2","bh5",null,enabled105),org105);
+          const mirrored105=cfg105.players.map(p=>({...p,side:p.side==="for"?"against":"for",y:cfg105.length-p.y}));
+          const mirror105=org104({...cfg105,players:mirrored105},mirrored105.map(p=>({...p,at:{x:p.x,y:p.y}})),"d2","bh5",null,enabled105);
+          assert.equal(mirror105.defenceTriangle.third.id,"bh3");
+          assert.deepEqual(mirror105.targets.find(p=>p.id==="bh3").target,{x:39,y:cfg105.length-32.5});
+          const triangleCtx={...shapeCtx,defenceTriangle:true};
+          assert.notEqual(key72(...args,triangleCtx),key72(...args,shapeCtx));
+          assert.equal(shotKey72(...args,triangleCtx),key);
+          console.log("V105 Fotballboka cover: verified 1F–2F–3F physical interception",stopped.seconds);
+          // Fotballboka: a completed backward or touchline receipt is a
+          // signal, never a guarantee of a successful press.
+          const {collectivePressCue:cue106,createLocalSpace:static106}=await import("../src/football-matchday-local-space.js");
+          const stationary106=cfg=>static106({...cfg,basis:"authored_local_trajectories",players:cfg.players.map(p=>({...p,
+            path:[{x:p.x,y:p.y,seconds:0},{x:p.x,y:p.y,seconds:6}]}))},fullXi36,0,6);
+          const observed106=stationary106(switched105),receipt106={control:"against",playerId:"d2",seconds:2};
+          const pass106=(space,passer,receiver,side,target)=>{
+            const geometry=space.evaluatePass(passer,receiver,target,1,2);
+            assert.ok(geometry?.receiverReady&&geometry.firstContact===null);
+            return {kind:"pass",result:"received",before:{control:side,playerId:passer,seconds:0},
+              after:{control:side,playerId:receiver,seconds:2},ballPosition:geometry.target,geometry};
+          };
+          const back106=pass106(observed106,"d4","d2","against",{x:34,y:35});
+          const cue=cue106(switched105,[back106],receipt106);
+          assert.equal(cue.sourceDetailId,"v2_collective_trigger");
+          assert.deepEqual(cue.signals,["backward_receipt"]);
+          assert.equal(cue.passerId,"d4");
+          const gated106={...enabled105,pressTriggerRequired:true,collectivePressCue:cue};
+          const active106=space104(switched105,fullXi36,2,6,"d2",observed106,null,gated106);
+          assert.equal(active106.presser,"bh5");
+          assert.equal(active106.organization.defenceTriangle.pressTrigger.returnOutlet,true);
+          assert.equal(active106.organization.defenceTriangle.third.id,"bh3");
+          const inactive106=space104(switched105,fullXi36,2,6,"d2",observed106,null,{...gated106,collectivePressCue:null});
+          assert.equal(inactive106.presser,null);
+          assert.equal(inactive106.organization.defenceTriangle,undefined);
+          assert.equal(space104(switched105,fullXi36,3,6,"d2",observed106,null,gated106).presser,null);
+          const wrongPoint={...cue,receipt:{x:5,y:5}};
+          assert.equal(space104(switched105,fullXi36,2,6,"d2",observed106,null,{...gated106,collectivePressCue:wrongPoint}).presser,null);
+          const noCoverObserved=stationary106(noCover105);
+          assert.equal(space104(noCover105,fullXi36,2,6,"d2",noCoverObserved,null,gated106).presser,null);
+          const forward106=pass106(observed106,"d2","d4","against",{x:44,y:30});
+          assert.equal(cue106(switched105,[forward106],forward106.after),null);
+          assert.equal(cue106(switched105,[{...back106,result:"intercepted_controlled"}],receipt106),null);
+          assert.equal(cue106(switched105,[{...back106,geometry:{...back106.geometry,firstContact:{seconds:1.9}}}],receipt106),null);
+          assert.equal(cue106(switched105,[back106],{...receipt106,seconds:3}),null);
+          assert.equal(cue106(switched105,[back106,{kind:"carry"}],receipt106),null);
+          // A separately authored lateral pass ends close to the touchline.
+          const wide106={...switched105,players:switched105.players.map(p=>p.id==="d4"?{...p,x:17,y:50}:
+            p.id==="d2"?{...p,x:5,y:50}:p)};
+          const widePass=pass106(stationary106(wide106),"d4","d2","against",{x:5,y:50});
+          assert.deepEqual(cue106(wide106,[widePass],widePass.after).signals,["touchline_receipt"]);
+          const triggerCtx={...triangleCtx,collectivePressTriggers:true};
+          assert.notEqual(key72(...args,triggerCtx),key72(...args,triangleCtx));
+          assert.equal(shotKey72(...args,triggerCtx),key);
+          console.log("V106 Fotballboka press triggers: actual receipt, return outlet and readiness gates verified");
+
+
+        }
+        const weightedCtx={...shapeCtx,distanceWeightedShots:true};
+        assert.notEqual(key72(...args,weightedCtx),key72(...args,shapeCtx));
+        assert.equal(shotKey72(...args,weightedCtx),key);
+        const weightedFirst=auditFirstHalf(experiment92,fullXi36,fullInit36,weightedCtx);
+        const weightedSecond=weightedFirst.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,weightedFirst.result,weightedCtx):null;
+        const weighted=weightedSecond??weightedFirst;
+        assert.equal(weighted.coveredSeconds,5400);
+        assert.equal(weighted.fullMatchComplete,true);
+        assert.equal(weighted.blocker,null);
+        const shots=[...weightedFirst.result.shots,...(weightedSecond?.second.result.shots??[])];
+        assert.equal(shots.length,weighted.shotCount);
+        const {auditShotQuality:shotAudit103}=await import("../src/football-matchday-full-match-audit.js");
+        const quality103=shotAudit103(experiment92,weighted);
+        assert.ok(quality103?.complete&&quality103.coveredSeconds===5400);
+        const totals103=Object.values(quality103.sides);
+        assert.equal(totals103.reduce((sum,r)=>sum+r.all.shots,0),weighted.shotCount);
+        for(const side of ["for","against"]){
+          const row=quality103.sides[side],source=shots.filter(s=>s.side===side);
+          assert.equal(row.all.goals,weighted.score[side]);
+          assert.equal(row.all.shots,row.openPlay.shots+row.penalty.shots);
+          assert.equal(row.openPlay.shots,Object.values(row.distance).reduce((sum,r)=>sum+r.shots,0));
+          assert.equal(row.all.shots,row.all.goals+row.all.saved+row.all.blocked+row.all.missed);
+          assert.equal(row.all.shots,row.all.executionDraws+row.all.initialRayContacts);
+          assert.equal(row.all.saved+row.all.blocked,row.all.initialRayContacts+row.all.missRayContacts);
+          assert.equal(row.all.executionDraws,source.filter(s=>s.evidence.randomDraws===1).length);
+          assert.ok(Math.abs(row.all.drawPriorSum-source.filter(s=>s.evidence.randomDraws===1).reduce((sum,s)=>sum+s.probability,0))<1e-8);
+          assert.equal(row.openPlay.unpressuredShots,source.filter(s=>!s.evidence.geometry.penaltyAward&&s.evidence.geometry.nearestDefenderDistance>=4).length);
+          assert.equal(row.penalty.shots,0);
+          assert.equal(row.distance.from8to14.shots,row.openPlay.shots);
+          assert.equal(row.all.initialRayContacts,0);
+        }
+        assert.equal(shotAudit103(experiment92,{...weighted,score:{...weighted.score,for:weighted.score.for+1}}),null);
+        const prefix103=shotAudit103(experiment92,weightedFirst);
+        assert.ok(prefix103&&!prefix103.complete&&prefix103.coveredSeconds===2700);
+        if(n===3){
+          // Small authored ledger exercises contact and penalty categories,
+          // including a second trace after a wide miss execution draw.
+          const testShot=(i,side,outcome,draw,penalty=false)=>{
+            const geometry=penalty?{basis:"nominal_law14_ground_penalty_not_calibrated",
+              origin:{x:experiment92.width/2,y:11},penaltyAward:{kind:"penalty_awarded"}}:
+              {basis:"simulated_ground_shot_geometry_not_calibrated",origin:{x:experiment92.width/2,y:experiment92.length-18},
+                goalDistance:18,openRays:2,totalRays:7,nearestDefenderDistance:3};
+            const contacted=["saved","blocked"].includes(outcome);
+            geometry.firstContact=contacted?{seconds:i}:null;
+            if(contacted&&draw===1)geometry.execution="nominal_wide_miss_ray";
+            return {side,status:outcome,resolvedSeconds:i,localShotOrdinal:i,
+              evidence:{randomDraws:draw,geometry,duelShot:{side,outcome,quality:penalty ? .75 : .15,scored:outcome==="goal"}}};
+          };
+          const unitShots=[testShot(1,"for","blocked",0),testShot(2,"for","saved",1),testShot(3,"against","goal",1,true)];
+          const unit={basis:"audited_first_half_prefix_not_authoritative_match",coveredSeconds:3,
+            firstHalfComplete:false,fullMatchComplete:false,shotCount:3,score:{for:0,against:1},
+            result:{terminal:{seconds:3},shots:unitShots,actions:unitShots.map(f=>({kind:"finish",result:f.status,
+              localShotOrdinal:f.localShotOrdinal,before:{control:f.side,seconds:f.resolvedSeconds-1},after:{seconds:f.resolvedSeconds}}))}};
+          const measured=shotAudit103(experiment92,unit);
+          assert.equal(measured.sides.for.all.initialRayContacts,1);
+          assert.equal(measured.sides.for.all.missRayContacts,1);
+          assert.equal(measured.sides.for.distance.from14to20.shots,2);
+          assert.equal(measured.sides.against.penalty.goals,1);
+          assert.equal(measured.sides.against.penalty.drawPriorSum,.75);
+          assert.equal(measured.sides.against.openPlay.conversion,null);
+          unitShots[2].evidence.randomDraws=0;
+          assert.equal(shotAudit103(experiment92,unit),null);
+        }
+        console.log("V103 shot quality diagnostic",name,JSON.stringify(quality103));
+        const {collectivePressCue:actualCue106}=await import("../src/football-matchday-local-space.js");
+        const acts106=[...weightedFirst.result.actions,...(weightedSecond?.second.result.actions??[])];
+        const actualCues106=acts106.map(a=>actualCue106(experiment92,[a],a.after)).filter(Boolean);
+        assert.ok(actualCues106.length>0);
+        assert.ok(actualCues106.some(c=>c.signals.includes("backward_receipt")));
+        assert.ok(actualCues106.some(c=>c.signals.includes("touchline_receipt")));
+        assert.ok(acts106.every(a=>!a.movement?.organization?.defenceTriangle?.pressTrigger));
+        console.log("V106 completed-pass signals in unchanged baseline",name,actualCues106.length);
+        const weightedShots=shots.filter(s=>s.evidence.geometry.distancePrior);
+        assert.ok(weightedShots.length>0);
+        for(const shot of weightedShots){
+          const g=shot.evidence.geometry,p=g.distancePrior;
+          assert.ok(p.weight>0&&p.weight<=1&&Math.abs(p.weight-1/(1+(g.goalDistance/14)**2))<1e-8);
+          assert.equal(g.quality,Math.round(Math.max(.03,Math.min(.65,p.baseQuality*p.weight))*100)/100);
+          assert.ok(g.quality<=p.baseQuality);
+        }
+        if(n===3){
+          assert.equal(weighted.fullMatchComplete,true);
+          assert.ok(weighted.shotCount<shapeAudit.shotCount);
+        }
+        if(n===5){
+          const actions=[...weightedFirst.result.actions,...(weightedSecond?.second.result.actions??[])];
+          const crowded=actions.flatMap(a=>(a.movement?.targets??[]).filter(t=>t.slot==="screen_crowd_recovery").map(t=>({a,t})));
+          assert.ok(crowded.length>0);
+          for(const {a,t} of crowded){
+            assert.equal(t.duty,"screen");
+            assert.ok(Math.hypot(t.target.x-t.from.x,t.target.y-t.from.y)<=5*experiment92.organization.spacing+1e-8);
+            assert.ok(t.target.x>=0&&t.target.x<=experiment92.width&&t.target.y>=0&&t.target.y<=experiment92.length);
+            for(const peer of a.movement.targets.filter(q=>q.id!==t.id&&q.side===t.side)){
+              assert.ok(Math.hypot(peer.target.x-t.target.x,peer.target.y-t.target.y)>=experiment92.organization.spacing-1e-8);
+            }
+          }
+          const k=actions.findIndex(a=>a.contestPoke?.dualBoundaryRelease);
+          assert.ok(k>=0);
+          const a=actions[k],p=a.contestPoke,b=a.boundary;
+          assert.equal(a.after.control,"loose");
+          assert.equal(b.basis,"whole_ball_goal_line_clear_poke");
+          assert.ok(b.outside.y < -b.ballRadius);
+          assert.equal(b.lastTouch.id,p.actorId);
+          assert.equal(b.seconds,a.after.seconds);
+          assert.equal(p.randomDraws,0);
+          assert.ok(p.clearance.length===21&&p.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          const close=p.clearance.filter(q=>q.basis==="nominal_dual_tackle_separation");
+          assert.equal(close.length,2);
+          for(const q of close){
+            assert.ok(p.dualBoundaryRelease.rivalIds.includes(q.id)&&q.radialSpeed>q.maxRunningSpeed);
+          }
+          const w=b.adjacentLineWitness;
+          assert.ok(w.minimum>=0&&w.maximum<=w.limit);
+          assert.equal(actions[k+1].kind,"goal_kick");
+          assert.equal(actions[k+1].after.control,b.defendingSide);
+          assert.ok(actions[k+1].geometry.clearance.every(q=>q.margin>0));
+          const release=actions.find(a=>a.contestPoke?.opposedGroundClearance);
+          assert.ok(release);
+          const ground=release.contestPoke,e=ground.opposedGroundClearance;
+          assert.equal(ground.randomDraws,0);
+          assert.equal(ground.speed,experiment92.model.ballSpeed);
+          const dt=ground.endSeconds-ground.startSeconds;
+          const dx=ground.target.x-ground.origin.x,dy=ground.target.y-ground.origin.y,D=Math.hypot(dx,dy);
+          assert.ok(dt>0&&dt<=1&&Math.abs(D-ground.speed*dt)<1e-8);
+          assert.ok(ground.target.x>.11&&ground.target.x<experiment92.width-.11&&ground.target.y>.11&&ground.target.y<experiment92.length-.11);
+          assert.equal(ground.clearance.length,21);
+          assert.ok(ground.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+          const rivals=ground.clearance.filter(q=>q.basis==="nominal_opposed_clearance_reaction_envelope");
+          assert.equal(rivals.length,2);
+          const rad=e.approaches.map(q=>({x:(ground.origin.x-q.from.x)/q.distance,y:(ground.origin.y-q.from.y)/q.distance}));
+          assert.ok(rad[0].x*rad[1].x+rad[0].y*rad[1].y<-.7);
+          for(const q of rivals){
+            const approach=e.approaches.find(p=>p.id===q.id);
+            assert.ok(approach.distance>.05&&approach.distance<=experiment92.receiveRadius+1e-8);
+            assert.ok(q.projection>0&&q.reactionSeconds>0&&q.reactionSeconds<=dt&&q.rate>q.speedCap);
+            const x=ground.origin.x+dx/D*ground.speed*q.reactionSeconds-approach.from.x;
+            const y=ground.origin.y+dy/D*ground.speed*q.reactionSeconds-approach.from.y;
+            assert.ok(Math.abs(Math.hypot(x,y)-experiment92.receiveRadius-q.margin)<1e-8);
+          }
+          // The original touch remains a loose release. The subsequent
+          // independent race can award control to the opposite side.
+          assert.equal(release.result,"controlled_recovery");
+          assert.ok(release.after.seconds>ground.endSeconds);
+          assert.notEqual(release.after.control,experiment92.players.find(p=>p.id===ground.actorId).side);
+          assert.ok(release.candidates.some(q=>q.id===release.after.playerId));
+        }
+        if(!weighted.fullMatchComplete)assert.ok(weighted.blocker);
+        console.log("V102 distance weighted experiment",name,weighted.coveredSeconds,weighted.shotCount,weighted.score,weighted.blocker);
+        console.log("V99 keeper recovery experiment",name,JSON.stringify({baseline:baseline99,trial:variation,blocker:shapeAudit.blocker}));
+        console.log("V98 mixed shot sample",name,audit.coveredSeconds,audit.shotCount,audit.score,audit.blocker);
+      }
+      if(process.env.GITHUB_STEP_SUMMARY){
+        const {appendFileSync}=await import("node:fs");
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+          "\n### V93 additional contexts\n\nMatch | Played (s) | Shots in played interval | Stop\n---|---:|---:|---\n"+rows93.join("\n")+"\n");
       }
 
 

@@ -1,3 +1,4 @@
+import {localCapacity,capacityArrival} from "./football-matchday-local-capacity.js";
 // V8: coordinated local target allocation, not independent ball attraction.
 // Explicit simulation policy, not historic positional data. Duties constrain
 // the candidate space; only actual motion/receipt can establish control.
@@ -31,6 +32,22 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    if(!free(p,target))return false;
    reserve(p,target,duty,slot);return true;
  };
+ // When an advanced keeper no longer has the ball, choose a bounded
+ // goalward target even if the existing keeper position is uncontested.
+ // Positions remain continuous and the normal capacity solver moves him.
+ const recoverKeeper=p=>{
+   if(!reorganization||adaptation?.keeperShapeRecovery!==true||config.keeperRecoveryPolicy!=="bounded_goalward_recovery_v1"||
+     !p.isKeeper||p.id===carrierId)return false;
+   const goal=p.side==="for"?0:config.length;
+   if(Math.abs(p.at.y-goal)<=16.5)return false;
+   const retreat=[spacing,spacing*1.5].flatMap(r=>Array.from({length:24},(_,i)=>
+     point(p.at.x+r*Math.cos(i*Math.PI/12),p.at.y+r*Math.sin(i*Math.PI/12))))
+     .filter(q=>free(p,q)&&dist(p.at,q)<=spacing*1.5+1e-8&&Math.abs(q.y-goal)<Math.abs(p.at.y-goal)-1e-8);
+   retreat.sort((a,b)=>Math.abs(a.y-goal)-Math.abs(b.y-goal)||Math.abs(a.x-config.width/2)-Math.abs(b.x-config.width/2)||a.x-b.x||a.y-b.y);
+   if(!retreat.length)return false;
+   reserve(p,retreat[0],"keeper","keeper_shape_recovery");
+   relocated.push(p.id);return true;
+ };
  // The carrier, keeper and anchored rest defenders are not displaced by
  // a teammate's greedy assignment. A conflicting initial fixed shape is
  // outside this policy's evidence; fail closed instead of inventing space.
@@ -40,7 +57,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  for(const p of anchors){
    const duty=p.id===carrierId?"carrier":p.isKeeper?"keeper":"hold";
    const slot=p.id===carrierId?"ball":p.isKeeper?"keeper":"anchor";
-   if(fixed(p,duty,slot))continue;
+   if(recoverKeeper(p)||fixed(p,duty,slot))continue;
    if(!reorganization||!["hold","keeper"].includes(duty))return null;
    // V45: possession can be recovered next to the keeper. Preserve
    // the carrier's position and allow a short, goal-side keeper target
@@ -53,6 +70,23 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
          Math.abs(q.x-config.width/2)<=20.16&&Math.abs(q.y-goalY)<=16.5&&
          inward*(q.y-ball.y)<=0);
      candidates.sort((a,b)=>dist(a,p.at)-dist(b,p.at)||Math.abs(a.x-config.width/2)-Math.abs(b.x-config.width/2)||a.x-b.x||a.y-b.y);
+     // V81: a keeper who has advanced with the ball may be far
+     // outside the box when a teammate regains possession. A target
+     // inside the box may be unreachable within this local step.
+     // Preserve the exact start and choose a bounded goalward retreat.
+     if(!candidates.length&&config.keeperRecoveryPolicy==="bounded_goalward_recovery_v1"&&
+       Math.abs(p.at.y-goalY)>16.5){
+       const retreat=[spacing/2,spacing,spacing*1.5].flatMap(r=>
+         Array.from({length:24},(_,i)=>point(p.at.x+r*Math.cos(i*Math.PI/12),p.at.y+r*Math.sin(i*Math.PI/12))))
+         .filter(q=>dist(p.at,q)<=spacing*1.5+1e-8&&free(p,q)&&
+           Math.abs(q.y-goalY)<Math.abs(p.at.y-goalY)-1e-8&&inward*(q.y-ball.y)<=0);
+       retreat.sort((a,b)=>dist(a,p.at)-dist(b,p.at)||Math.abs(a.y-goalY)-Math.abs(b.y-goalY)||
+         Math.abs(a.x-config.width/2)-Math.abs(b.x-config.width/2)||a.x-b.x||a.y-b.y);
+       if(retreat.length){
+         reserve(p,retreat[0],"keeper","keeper_goalward_recovery");
+         relocated.push(p.id);continue;
+       }
+     }
      if(!candidates.length)return null;
      reserve(p,candidates[0],"keeper","keeper_reorganization");
      relocated.push(p.id);continue;
@@ -77,16 +111,68 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
    else if(!fixed(supportActor,"hold","anchor"))return null;
  }
  for(const p of defend.filter(p=>p.isKeeper)){
-   if(!fixed(p,"keeper","keeper"))return null;
+   if(!recoverKeeper(p)&&!fixed(p,"keeper","keeper"))return null;
  }
- const presser=defend.find(p=>p.id===presserId&&!p.isKeeper);
- if(presser&&!fixed(presser,"press","first_pressure",point(ball.x,ball.y))){
+ let presser=defend.find(p=>p.id===presserId&&!p.isKeeper);
+ let coverId=null,triangle=null;
+ // Fotballboka: first defender, cover and third defender. A screen
+ // may become first defender only if both complementary screens are
+ // reachable from the same observed frame. Never override transition
+ // or an existing presser. No future pass or awarded ball contact.
+ if(reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.defenceTriangle===true&&!transition&&
+   (adaptation.pressTriggerRequired!==true||adaptation.collectivePressCue)&&
+   defend.length>0&&free(defend[0],ball)){
+   const reach=(p,q)=>{const c=localCapacity(config,p.id);return c?capacityArrival(c,dist(p.at,q)):Infinity;};
+   const screens=defend.filter(p=>!p.isKeeper&&p.defendDuty==="screen"&&dir*(p.at.y-ball.y)>=0);
+   const firsts=presser?[presser]:screens;
+   const outlets=attack.filter(p=>p.id!==carrierId&&!p.isKeeper&&dir*(p.at.y-ball.y)>=spacing&&
+     Math.abs(p.at.x-ball.x)>=spacing&&dist(p.at,ball)<=24);
+   const choices=[];
+   for(const first of firsts){
+     const a1=reach(first,ball);
+     if(!finite(a1)||a1>2)continue;
+     for(const outlet of outlets){
+       const d=dist(ball,outlet.at),sign=Math.sign(outlet.at.x-ball.x);
+       const along=Math.min(d*.5,spacing*1.5);
+       if(along<spacing)continue;
+       const third=point(ball.x+(outlet.at.x-ball.x)*along/d,ball.y+(outlet.at.y-ball.y)*along/d);
+       const second=point(ball.x-sign*spacing,ball.y+dir*m.coverDepth);
+       if(dir*(third.y-ball.y)<spacing*.5||dir*(second.y-ball.y)<spacing||
+         sign*(third.x-ball.x)<spacing*.5||sign*(second.x-ball.x)>-spacing+1e-8||
+         dist(third,ball)<spacing-1e-8||dist(second,ball)<spacing-1e-8||
+         dist(second,third)<spacing-1e-8||!free(first,second)||!free(first,third))continue;
+       for(const p2 of screens)for(const p3 of screens){
+         if(p2===p3||p2===first||p3===first)continue;
+         const a2=reach(p2,second),a3=reach(p3,third);
+         if(!finite(a2)||!finite(a3)||Math.max(a2,a3)>Math.min(2.5,a1+.5))continue;
+         choices.push({first,outlet,p2,p3,second,third,a1,a2,a3,d});
+       }
+     }
+   }
+   // Prefer the observed return outlet in the triggered variant, but only
+   // among tuples that already satisfy all capacity and spacing gates.
+   const returnId=adaptation.pressTriggerRequired===true?adaptation.collectivePressCue?.passerId:null;
+   choices.sort((a,b)=>(returnId?Number(b.outlet.id===returnId)-Number(a.outlet.id===returnId):0)||
+     Math.max(a.a1,a.a2,a.a3)-Math.max(b.a1,b.a2,b.a3)||
+     a.a1+a.a2+a.a3-b.a1-b.a2-b.a3||a.d-b.d||order(a.first,b.first)||order(a.outlet,b.outlet)||order(a.p2,b.p2)||order(a.p3,b.p3));
+   if(choices.length){
+     const q=choices[0];
+     presser=q.first;presserId=q.first.id;
+     reserve(q.first,ball,"press","first_pressure");
+     reserve(q.p2,q.second,"screen","triangle_cover");
+     reserve(q.p3,q.third,"screen","triangle_outlet_screen");
+     coverId=q.p2.id;
+     triangle={basis:"observed_1f_2f_3f_targets_not_contact",sourceDetailId:"cover",ball:{...ball},outlet:{id:q.outlet.id,point:{...q.outlet.at}},
+       first:{id:q.first.id,arrival:q.a1},second:{id:q.p2.id,arrival:q.a2},third:{id:q.p3.id,arrival:q.a3},...(adaptation.pressTriggerRequired===true?{pressTrigger:{...adaptation.collectivePressCue,returnOutlet:q.outlet.id===returnId}}:{})};
+   }
+ }
+ if(presser&&!triangle&&!fixed(presser,"press","first_pressure",point(ball.x,ball.y))){
    // V68: the keeper's reserved target can overlap the nominal press
    // destination. Preserve that target and choose the closest legal
    // pressure approach; the ordinary contact solver still owns tackles.
    if(!reorganization)return null;
    const keeper=defend.find(p=>p.isKeeper);
-   if(!keeper||dist(keeper.at,ball)>=spacing-1e-8)return null;
+   if(!keeper||dist(targets.find(q=>q.id===keeper.id).target,ball)>=spacing-1e-8)return null;
    const cells=[spacing/2,spacing,spacing*1.5].flatMap(r=>
      Array.from({length:32},(_,i)=>point(ball.x+r*Math.cos(i*Math.PI/16),ball.y+r*Math.sin(i*Math.PI/16))));
    const candidates=cells.filter(q=>dist(q,ball)<=spacing*1.5+1e-8&&free(presser,q));
@@ -101,13 +187,39 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  const coverCandidates=defend.filter(p=>!p.isKeeper&&p.id!==presserId&&(!transition||p.id===transition.coverId))
    .sort((a,b)=>dist(a.at,point(ball.x,ball.y+goalSide*m.coverDepth))-
      dist(b.at,point(ball.x,ball.y+goalSide*m.coverDepth))||order(a,b));
- let coverId=null;
- if(presser){
+ if(presser&&!triangle){
    for(const p of coverCandidates){
      const slots=[0,-spacing,spacing,-2*spacing,2*spacing].map(dx=>point(ball.x+dx,ball.y+dir*m.coverDepth))
        .filter(q=>dir*(q.y-ball.y)>=Math.min(spacing,m.coverDepth)-1e-8&&free(p,q));
      slots.sort((a,b)=>dist(a,p.at)-dist(b,p.at)||a.x-b.x);
      if(slots.length){reserve(p,slots[0],"screen","cover");coverId=p.id;break;}
+   }
+ }
+ // V104: a goal-side screen protects the observed shooting corridor
+ // rather than following the carrier from behind. Only a reachable,
+ // separated destination is reserved; the ordinary motion/contact
+ // solver still determines whether the defender actually gets there.
+ let boxScreen=null;
+ if(reorganization&&adaptation?.keeperShapeRecovery===true&&adaptation?.boxScreenRecovery===true&&!transition&&!triangle){
+   const goal={x:config.width/2,y:dir===1?config.length:0},d=dist(ball,goal);
+   if(d<=25&&dir*(goal.y-ball.y)>=spacing+1){
+     const options=[];
+     for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId&&p.defendDuty==="screen"&&dir*(p.at.y-ball.y)>=spacing*.5)){
+       const cap=localCapacity(config,p.id);if(!cap)continue;
+       for(const advance of [spacing,spacing*1.5]){
+         if(advance>=d-1)continue;
+         const q=point(ball.x+(goal.x-ball.x)*advance/d,ball.y+(goal.y-ball.y)*advance/d);
+         const travel=dist(p.at,q),arrival=capacityArrival(cap,travel);
+         if(dir*(q.y-ball.y)<spacing*.75||!free(p,q)||travel<.25||!finite(arrival)||arrival>1.5)continue;
+         options.push({p,q,travel,arrival,advance});
+       }
+     }
+     options.sort((a,b)=>a.arrival-b.arrival||a.advance-b.advance||order(a.p,b.p));
+     if(options.length){
+       const {p,q,travel,arrival,advance}=options[0];
+       reserve(p,q,"screen","box_shot_screen");relocated.push(p.id);
+       boxScreen={basis:"observed_goal_side_screen_target_not_contact",id:p.id,ball:{...ball},goal,travel,arrival,advance};
+     }
    }
  }
  // Candidate sets maintain width, depth and angled backwards support.
@@ -133,6 +245,17 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
      nearby.sort((a,b)=>Math.max(0,dir*(p.at.y-a.y))-Math.max(0,dir*(p.at.y-b.y))||
        score(a)-score(b)||a.x-b.x||a.y-b.y);
      if(nearby.length){reserve(p,nearby[0],duty,"screen_reorganization");relocated.push(p.id);return true;}
+     // A mass recovery race can leave an entire defensive line clustered
+     // near the corner. Keep the same separation and actual start points,
+     // but permit a wider recovery destination if the local grid is full.
+     if(adaptation?.keeperShapeRecovery===true){
+       const wider=[spacing*4,spacing*5].flatMap(r=>Array.from({length:48},(_,i)=>
+         point(p.at.x+r*Math.cos(i*Math.PI/24),p.at.y+r*Math.sin(i*Math.PI/24))))
+         .filter(q=>dist(q,p.at)<=spacing*5+1e-8&&free(p,q));
+       wider.sort((a,b)=>Math.max(0,dir*(p.at.y-a.y))-Math.max(0,dir*(p.at.y-b.y))||
+         score(a)-score(b)||a.x-b.x||a.y-b.y);
+       if(wider.length){reserve(p,wider[0],duty,"screen_crowd_recovery");relocated.push(p.id);return true;}
+     }
    }
    return false;
  }
@@ -155,7 +278,7 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  // Remaining defenders shift as a line around their existing positions.
  // Keep goal-side screens where possible and preserve separation.
- for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId)){
+ for(const p of defend.filter(p=>!p.isKeeper&&p.id!==presserId&&p.id!==coverId&&p.id!==boxScreen?.id&&p.id!==triangle?.third.id)){
    const shift=clamp((ball.x-config.width/2)*.45,-m.shiftLimit,m.shiftLimit);
    const y=transition?.choice==="fall"?clamp(dir===1?Math.max(p.at.y,ball.y+config.transition.fallDepth):Math.min(p.at.y,ball.y-config.transition.fallDepth),0,config.length):
      clamp(p.at.y+clamp((ball.y-p.at.y)*.18,-5,5),0,config.length);
@@ -165,5 +288,5 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
  }
  if(targets.length!==current.length)return null;
  return {basis:"simulated_complementary_local_targets_not_tracking",side,carrierId,
-   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{})};
+   presserId:presser?.id??null,coverId,spacing,unallocated,targets,...(reorganization?{relocated}: {}),...(pressSupport?{pressSupport}:{}),...(boxScreen?{boxScreen}:{}),...(triangle?{defenceTriangle:triangle}:{})};
 }

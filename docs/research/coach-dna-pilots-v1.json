@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "status": "research_only_not_runtime",
+  "reviewDate": "2026-12-18",
+  "sources": [
+    {
+      "id": "K1",
+      "url": "https://www.glimt.no/nyheter/se-video-fra-treningsfeltet",
+      "date": "2021-03-14",
+      "type": "club_primary"
+    },
+    {
+      "id": "K2",
+      "url": "https://www.uefa.com/uefachampionsleague/news/02a3-201ad22ed67b-ce4ac24ab0e9-1000--champions-league-performance-insights-the-importance-of-coun/",
+      "date": "2026-03-09",
+      "type": "technical_analysis_with_coach_statements"
+    },
+    {
+      "id": "K3",
+      "url": "https://learning.coachesvoice.com/cv/kjetil-knutsen-tactics-bodo-glimt/",
+      "date": null,
+      "type": "technical_analysis"
+    },
+    {
+      "id": "K4",
+      "url": "https://www.uefa.com/uefaeuropaleague/news/0298-1d85459a6efb-99cb86f79928-1000--europa-league-performance-insights-how-bodo-glimt-control/",
+      "date": null,
+      "type": "technical_match_analysis"
+    },
+    {
+      "id": "E1",
+      "url": "https://fotballtreneren.no/2022/08/10/nils-arne-eggen-og-fokus-pa-fotballferdigheter/",
+      "date": "2022-08-10",
+      "type": "secondary_research_citing_eggen_1999"
+    },
+    {
+      "id": "E2",
+      "url": "https://snl.no/Nils_Arne_Eggen",
+      "date": null,
+      "type": "reference"
+    }
+  ],
+  "profiles": [
+    {
+      "researchId": "knutsen-glimt",
+      "name": "Kjetil Knutsen",
+      "club": "Bodø/Glimt",
+      "period": "Separate 2020–24 domestic observations, 2021 training, 2024/25 and 2025/26 European observations; no assertion about current December 2026 settings",
+      "principles": [
+        {
+          "id": "K01",
+          "domain": "formation",
+          "claim": "4-3-3 som gjennomgående grunnstruktur i ligaen 2020–24.",
+          "sourceIds": [
+            "K3"
+          ],
+          "evidence": "observed",
+          "proposedMapping": "formation"
+        },
+        {
+          "id": "K02",
+          "domain": "build_up",
+          "claim": "Kontrollert kortpasningsspill; vent på rom og spill framover når åpningen oppstår.",
+          "sourceIds": [
+            "K3",
+            "K4"
+          ],
+          "evidence": "observed",
+          "proposedMapping": "buildUp"
+        },
+        {
+          "id": "K03",
+          "domain": "attack",
+          "claim": "Kantspillere utfordrer og kombinerer med støtte fra nærliggende spillere.",
+          "sourceIds": [
+            "K3"
+          ],
+          "evidence": "observed",
+          "proposedMapping": "chanceCreation / roles"
+        },
+        {
+          "id": "K04",
+          "domain": "defence",
+          "claim": "Kollektivt aktivt press; avstander og støtte rundt ballen er sentrale.",
+          "sourceIds": [
+            "K2",
+            "K4"
+          ],
+          "evidence": "observed_and_coach_statement",
+          "proposedMapping": "pressing / roles"
+        },
+        {
+          "id": "K05",
+          "domain": "transition",
+          "claim": "Hurtig framdrift og flere deltakere ved gjenvinning i gunstige rom.",
+          "sourceIds": [
+            "K2"
+          ],
+          "evidence": "observed_and_coach_statement",
+          "proposedMapping": "buildUp / chanceCreation"
+        },
+        {
+          "id": "K06",
+          "domain": "training",
+          "claim": "Treningssyklus med styrke, utholdenhet og hurtighet; storbane på utholdenhetsdagen.",
+          "sourceIds": [
+            "K1"
+          ],
+          "evidence": "coach_statement",
+          "proposedMapping": "training plan / area"
+        },
+        {
+          "id": "K07",
+          "domain": "training",
+          "claim": "Funksjonelt arbeid med høy intensitet og økt styrkearbeid i utviklingen fram mot 2025/26.",
+          "sourceIds": [
+            "K2"
+          ],
+          "evidence": "coach_statement",
+          "proposedMapping": "training plan; existing load engine only"
+        }
+      ],
+      "unknowns": [
+        "Nøyaktig ukedag, belastningsdose og øvelsesplan for dagens stall",
+        "Eksakte taktikkinnstillinger og private beslutningsregler"
+      ]
+    },
+    {
+      "researchId": "eggen-rbk-1990s",
+      "name": "Nils Arne Eggen",
+      "club": "Rosenborg",
+      "period": "1990-tallet, særlig postulatene gjengitt i 1999; ikke alle Eggen-perioder",
+      "principles": [
+        {
+          "id": "E01",
+          "domain": "formation",
+          "claim": "4-3-3 som fast grunnstruktur fra slutten av 1980-tallet.",
+          "sourceIds": [
+            "E2"
+          ],
+          "evidence": "secondary_documentation",
+          "proposedMapping": "formation"
+        },
+        {
+          "id": "E02",
+          "domain": "transition",
+          "claim": "Søk hurtig angrep når ballen er vunnet.",
+          "sourceIds": [
+            "E2"
+          ],
+          "evidence": "secondary_documentation",
+          "proposedMapping": "buildUp"
+        },
+        {
+          "id": "E03",
+          "domain": "attack",
+          "claim": "Koordinerte første-, andre- og tredjebevegelser for gjennombrudd.",
+          "sourceIds": [
+            "E1"
+          ],
+          "evidence": "secondary_documentation",
+          "proposedMapping": "roles / chanceCreation"
+        },
+        {
+          "id": "E04",
+          "domain": "squad",
+          "claim": "Sett sammen ulike individuelle styrker slik at de utfyller hverandre.",
+          "sourceIds": [
+            "E1"
+          ],
+          "evidence": "secondary_documentation",
+          "proposedMapping": "existing role and relationship views"
+        },
+        {
+          "id": "E05",
+          "domain": "training",
+          "claim": "Repetisjon av bestemte samhandlingssituasjoner, med rollefasthet og tilpasset areal.",
+          "sourceIds": [
+            "E1"
+          ],
+          "evidence": "secondary_documentation",
+          "proposedMapping": "exercise design / area"
+        },
+        {
+          "id": "E06",
+          "domain": "training",
+          "claim": "Småspill og tidvis spill uten motstandere for å innarbeide bevegelsesmønstre.",
+          "sourceIds": [
+            "E1"
+          ],
+          "evidence": "secondary_documentation",
+          "proposedMapping": "exercise design; shadow play may require explicit support"
+        },
+        {
+          "id": "E07",
+          "domain": "pedagogy",
+          "claim": "Konkret læringsfokus og konstruktiv oppmerksomhet mot individuelle og kollektive ferdigheter.",
+          "sourceIds": [
+            "E1"
+          ],
+          "evidence": "secondary_documentation",
+          "proposedMapping": "manager feedback; no bonus"
+        }
+      ],
+      "unknowns": [
+        "Full ukesyklus for valgt historisk sesong",
+        "Presis intensitet og spillerbelastning per økt",
+        "Eksakte innstillinger for presshøyde og forsvarslinje"
+      ]
+    }
+  ]
+}

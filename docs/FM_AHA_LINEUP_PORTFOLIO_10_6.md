@@ -1,0 +1,7 @@
+# FM AI 10.6 — strategic XI portfolio
+
+A local, read-only bounded search evaluates complete starting elevens against the unchanged team-fit engine. Revalidates the active XI first. By default at most 120 engine calls (hard maximum 180), with up to two replacements from the original bench. Keeps roles, formation and tactics fixed. Not exhaustive or a predicted match outcome.
+
+Only XIs with all eleven documented 90-minute projections and no injured, unknown or above-guidance starters enter the rankings. Current XI can win. Priorities: team fit (then weakest tactical dimension), lowest mean projected starter load, documented player follow-up (not talent or growth prediction), and transparent weighted balance. Follow-up requires complete decision history; missing history removes its weight in balance. Motivation is shown separately, not treated as causal. No promises are fulfilled, no changes are written, no external calls, and no match approval. Different XI means concern different groups; no sum of injury probabilities.
+
+Manager office groups identical winners, explains coverage and shows the complete XI and all seven tactical values. Existing one-swap functionality is preserved. Added 21 regression assertions in the existing CI script and one browser scenario. Run npm run sim:manager-lineup-advisor. Browser and full CI results required before merge. Stacked on #992 to isolate parallel engine work.

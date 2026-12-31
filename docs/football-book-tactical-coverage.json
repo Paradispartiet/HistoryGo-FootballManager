@@ -327,6 +327,18 @@
       "symbol": "resolveLeagueMarkingSystem",
       "test": "scripts/simulate-own-press-v6.mjs",
       "scope": "Rollebasert markeringsvalg mot dokumentert spillvending/innlegg uten eksplisitte scenariocues, kildebelagt marking kreves for individuell oppfølging. Én eksisterende boksport."
+    },
+    "TRI": {
+      "file": "src/football-matchday-local-organization.js",
+      "symbol": "allocateLocalOrganization",
+      "test": "scripts/simulate-matchday-v02.mjs",
+      "scope": "V105 opt-in: 1F–2F–3F i felles observert geometri; tre separate spillere, kapasitet og sikring, faktisk avskjæring i avgrenset test. Ingen ekstra trekning eller automatisk ballvinning; standardmotor uendret."
+    },
+    "CPT2": {
+      "file": "src/football-matchday-local-space.js",
+      "symbol": "collectivePressCue",
+      "test": "scripts/simulate-matchday-v02.mjs",
+      "scope": "V106 opt-in: faktisk fullført bakoverpasning eller korridorpasning til sidelinjen; signal bundet til mottaker, tid og mottaksposisjon. V105-trekant og kapasitet må fremdeles være gyldige; aktuell returpasning prioriteres blant mulige utveier."
     }
   },
   "entries": [
@@ -398,10 +410,11 @@
         "L",
         "M",
         "DT",
-        "CSS"
+        "CSS",
+        "TRI"
       ],
-      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes. Foreslått avgrenset forsvarstriangel i eksplisitt geometrisk scenario; ingen generell posisjonsmotor. Sideforskyvning og motsatt backs bakre-stolpe-sikring er foreslått med separat scenariotiming i eksisterende innleggsfase.",
-      "nextCheck": "Bekreft CI; utvid til overlevering, andre flankesituasjoner og ordinær kampflyt uten oppdiktede koordinater."
+      "implemented": "Press- og sikringskjede, dedikert skjerm, feil korridor og individuelle reaksjonsvinduer kan påvirke utfall når underlaget finnes. Foreslått avgrenset forsvarstriangel i eksplisitt geometrisk scenario; ingen generell posisjonsmotor. Sideforskyvning og motsatt backs bakre-stolpe-sikring er foreslått med separat scenariotiming i eksisterende innleggsfase. V105: tre komplementære målposisjoner ved kjente, nåbare oppgaver, inklusive eventuell lokal overtakelse av førsteforsvareransvar. Fysisk avskjæring verifisert i avgrenset geometrisk scenario; bred kampstabilitet er ikke etablert og funksjonen er eksplisitt eksperimentell.",
+      "nextCheck": "Bekreft full kampdekning med V105-profilen, pressutløsere, overlevering og sideforskyvning. Ikke aktiver som standard før dokumentert stabilitet og forbedret kampdynamikk."
     },
     {
       "id": "duels",
@@ -4066,19 +4079,25 @@
       "id": "v2_collective_trigger",
       "chapterId": "v2_collective_press",
       "title": "Pressutløsere – signal og kollektiv beredskap",
-      "status": "pending",
-      "evidence": [],
-      "implemented": "",
-      "nextCheck": ""
+      "status": "partial",
+      "evidence": [
+        "TRI",
+        "CPT2"
+      ],
+      "implemented": "V106 identifiserer to observerbare signaler fra faktisk kontrollert mottak og åpner eksperimentell pressfelle bare ved gyldig, nåbar 1F–2F–3F-struktur. Ingen automatisk takling eller bonus. Avgrensede tester bekrefter klar returdekning, venting uten sikring og avvisning av foreldet signal.",
+      "nextCheck": "To fulle V106-testkamper hadde 214 registrerte signaler, ingen trekantaktiveringer; undersøke kollektiv beredskap og hvorfor signalene ikke gir aktivering. Ikke aktiver som standard før stabilitet og effekt er dokumentert. Feilvendt mottak og svak berøring krever egen observasjon."
     },
     {
       "id": "v2_press_trap_direction",
       "chapterId": "v2_collective_press",
       "title": "Pressfelle – invitere og stenge en utvei",
-      "status": "pending",
-      "evidence": [],
-      "implemented": "",
-      "nextCheck": ""
+      "status": "partial",
+      "evidence": [
+        "TRI",
+        "CPT2"
+      ],
+      "implemented": "Når en gyldig pressutløser og trekant er tilgjengelige, prioriteres observert returspiller blant allerede fysisk nåbare pasningsutveier. Ingen invitasjon til framtidig pasning eller påstått buet pressløp.",
+      "nextCheck": "Utvid til reell kollektiv aktivering i kamp, bred felle og avbrudd ved åpen alternativ utvei; ingen full kampdekning påstått."
     },
     {
       "id": "v2_press_cover_shadow",
@@ -4745,6 +4764,150 @@
       "evidence": [],
       "implemented": "",
       "nextCheck": ""
+    },
+    {
+      "id": "tempo_essay_intro",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Innledning",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_pingpong",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Når fotball blir pingpong",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_technical_limit",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fotballens tekniske tålegrense",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_turf",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Kunstgressets kunstige tempo",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_legal_cheating",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Kunstgressets lovlige juks",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_pitch_philosophy",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Banen er også en fotballfilosofi",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_patterns",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fotballen tvinges inn i mønstre",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_training_constraints",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Når treningsøvelsen overtar for fotballen",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_structure_freedom",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Struktur skal muliggjøre frihet",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_tempo_control",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Kunsten å kontrollere tempoet",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_timing",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Timing er noe annet enn fart",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_athletic_uniformity",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Den atletiske ensrettingen",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_physical_ceiling",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fysisk kapasitet setter et taktisk tak – men er ikke målet",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_cultural_diversity",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fotballens kulturelle mangfold",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_conclusion",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Fotballen må få puste",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
+    },
+    {
+      "id": "tempo_essay_editorial_note",
+      "chapterId": "tempo_football_philosophy",
+      "title": "Redaksjonell merknad og teoretisk grunnlag",
+      "status": "explanatory",
+      "evidence": [],
+      "implemented": "Redaksjonell fotballfilosofi og pedagogisk refleksjon; ingen egen kampmotormekanikk påstått.",
+      "nextCheck": "Undersøk eventuelle empiriske hypoteser separat; ingen spillmotorendring kreves for bokkapitlet."
     }
   ]
 }

@@ -1,0 +1,5 @@
+# FM AI 11.7 — opponent-adapted season tactics
+
+Compare an ordinary adaptive season with a second 4–9-round trajectory in which the selected XI's pre-match plan can change per fixture. Use existing catalogue alternatives matching the current formation and registered for level game state. Re-evaluate the same player/slot/role assignments with the actual fit engine and existing opponent assessment. Require complete authored opponent profile evidence, strictly higher edge than the current tactic on that XI, physical eligibility and balance no more than one point below the best original XI. Unknown evidence or failed candidate evaluations retain the current plan. Exact selected plan intensity feeds match load; verified role statuses feed familiarity and training. No new formation, joint exhaustive lineup/plan optimization, opponent XI claims, win predictions, auto-selection, persistence or database changes. Compare common fixtures only. Existing app intensity conversion is reused via optional tactic parameter; ordinary callers unchanged.
+
+17 new regression checks and extended isolated browser scenario. Tests pending. Stacked on 11.6.
