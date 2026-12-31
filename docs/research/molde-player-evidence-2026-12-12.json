@@ -1,0 +1,191 @@
+{
+  "schema": "molde-research-preview-v1",
+  "mode": "research_only",
+  "traits": [
+    {
+      "playerId": "dennis_schiller",
+      "name": "Dennis Schiller",
+      "strengthCandidates": [
+        "chance_creation"
+      ],
+      "source": "https://www.eliteserien.no/nyheter/han-som-fikk-jentene-til-tribunen",
+      "supportingSources": [
+        "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1997-host"
+      ],
+      "claim": "Eliteserien's retrospective describes an unusually offensive, consistent fullback and suggests he would have ranked high for assists had they been recorded. Conservative chance_creation candidate, no exact assist count or inferred crossing token.",
+      "scope": "Lillestrøm 1987–1996, not direct Molde-period evidence.",
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "bjarki_gunnlaugsson",
+      "name": "Bjarki Gunnlaugsson",
+      "strengthCandidates": [
+        "vision"
+      ],
+      "source": "https://www.asigurslod.is/leikmenn-nuverandi/karlar-fra-upphafi/bjarki_gunnlausson",
+      "supportingSources": [
+        "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024",
+        "https://www.uefa.com/uefaeuropaleague/news/01cf-0e6f89f601dc-306526bc64b9-1000--gunnlaugsson-twins-ride-to-ia-s-rescue/"
+      ],
+      "claim": "ÍA historical profile describes his resourcefulness in midfield and ability to supply teammates; vision is a conservative mapping, no specific passing range inferred.",
+      "scope": "ÍA retrospective, not specific to Molde; Molde archive confirms 18 top-flight games 1997–98.",
+      "approval": "research_only",
+      "publicationAllowed": false
+    }
+  ],
+  "insufficient": [
+    {
+      "playerId": "roger_nilsen",
+      "name": "Roger Nilsen",
+      "source": "https://snl.no/Roger_Nilsen",
+      "reason": "Senior career and international record, not a specific skill.",
+      "strengthCandidates": [],
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "knut_bjorna",
+      "name": "Knut Bjørnå",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-flest-kamper-for-a-laget",
+      "reason": "395 A-team games in the club's broader count; no specific trait.",
+      "strengthCandidates": [],
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "stal_kapsto_bjorkly",
+      "name": "Stål Kapstø Bjørkly",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/1970-1979/1971",
+      "reason": "Excellent fullback performance against Rosenborg, one match does not identify a durable specific trait.",
+      "strengthCandidates": [],
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "tor_gunnar_hagbo",
+      "name": "Tor Gunnar Hagbø",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/25-pa-topp-med-flest-kamper-for-a-laget",
+      "reason": "359 A-team games, no specific skill in this source.",
+      "strengthCandidates": [],
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "berdon_sonderland",
+      "name": "Berdon Sønderland",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1993",
+      "reason": "First-team appearances and match events, no stable trait inferred from a red card or a single shot.",
+      "strengthCandidates": [],
+      "approval": "research_only",
+      "publicationAllowed": false
+    }
+  ],
+  "affiliations": [
+    {
+      "playerId": "karl_oskar_fjortoft",
+      "name": "Karl Oskar Fjørtoft",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-offisielle-kamper-totalt-1934-2024-numerisk",
+      "evidence": "180 official games, 1997–2002.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "erik_hoftun",
+      "name": "Erik Hoftun",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1993",
+      "evidence": "Named in Molde lineup and match ratings in 1993.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "roar_strand",
+      "name": "Roar Strand",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1993",
+      "evidence": "Named in Molde match lineups, scored for Molde in 1993.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "pal_lydersen",
+      "name": "Pål Lydersen",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/1990-1999/1997-host",
+      "evidence": "Named in Molde's 1997 match ratings.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "ardian_gashi",
+      "name": "Ardian Gashi",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024",
+      "evidence": "Four top-flight appearances, 2001.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    },
+    {
+      "playerId": "oyvind_gjerde",
+      "name": "Øyvind Gjerde",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/adelskalendere-i-mfk/antall-kamper-i-overste-divisjon-1957-2024",
+      "evidence": "66 top-flight appearances, 2004–06 and 2008–10.",
+      "affiliation": {
+        "clubId": "molde",
+        "relation": "played_for",
+        "status": "squad_profile",
+        "source": "belagt"
+      },
+      "approval": "research_only",
+      "publicationAllowed": false
+    }
+  ],
+  "positionReview": [
+    {
+      "playerId": "stal_kapsto_bjorkly",
+      "current": [
+        "CB"
+      ],
+      "possible": "fullback, side unknown",
+      "source": "https://www.moldefk.no/om-klubben/var-historie/1970-1979/1977",
+      "status": "review_required"
+    },
+    {
+      "playerId": "bjarki_gunnlaugsson",
+      "current": [
+        "AM"
+      ],
+      "possible": "ST/central midfield; exact role not resolved",
+      "source": "https://www.asigurslod.is/leikmenn-nuverandi/karlar-fra-upphafi/bjarki_gunnlausson",
+      "status": "review_required"
+    }
+  ],
+  "publicationAllowed": false
+}
