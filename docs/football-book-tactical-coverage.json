@@ -339,6 +339,12 @@
       "symbol": "collectivePressCue",
       "test": "scripts/simulate-matchday-v02.mjs",
       "scope": "V106 opt-in: faktisk fullført bakoverpasning eller korridorpasning til sidelinjen; signal bundet til mottaker, tid og mottaksposisjon. V105-trekant og kapasitet må fremdeles være gyldige; aktuell returpasning prioriteres blant mulige utveier."
+    },
+    "CPR": {
+      "file": "src/football-matchday-local-organization.js",
+      "symbol": "allocateLocalOrganization",
+      "test": "scripts/simulate-matchday-v02.mjs",
+      "scope": "V107 opt-in: dokumenterer faktisk avvisningsgrunn for verifisert pressignal og foreslår avgrenset sikringsposisjon for to separate spillere uten å reservere eller endre bevegelse. Kontrollert test verifiserer uendret målallokering og overgangsprioritet."
     }
   },
   "entries": [
@@ -4082,10 +4088,11 @@
       "status": "partial",
       "evidence": [
         "TRI",
-        "CPT2"
+        "CPT2",
+        "CPR"
       ],
-      "implemented": "V106 identifiserer to observerbare signaler fra faktisk kontrollert mottak og åpner eksperimentell pressfelle bare ved gyldig, nåbar 1F–2F–3F-struktur. Ingen automatisk takling eller bonus. Avgrensede tester bekrefter klar returdekning, venting uten sikring og avvisning av foreldet signal.",
-      "nextCheck": "To fulle V106-testkamper hadde 214 registrerte signaler, ingen trekantaktiveringer; undersøke kollektiv beredskap og hvorfor signalene ikke gir aktivering. Ikke aktiver som standard før stabilitet og effekt er dokumentert. Feilvendt mottak og svak berøring krever egen observasjon."
+      "implemented": "V106 identifiserer to observerbare signaler fra faktisk kontrollert mottak og åpner eksperimentell pressfelle bare ved gyldig, nåbar 1F–2F–3F-struktur. Ingen automatisk takling eller bonus. Avgrensede tester bekrefter klar returdekning, venting uten sikring og avvisning av foreldet signal. V107 rapporterer årsaken til manglende pressberedskap og kan foreslå to kapasitetsavgrensede sikringsposisjoner uten å utføre bevegelsen.",
+      "nextCheck": "To fulle V107-auditkamper: 214 signaler, 199 førsteforsvarer for langt unna, tre ingen tilgjengelig førsteforsvarer, åtte ingen utvei, tre overgangsprioritet, én ulovlig geometri; 16 posisjonsforslag. Skuddjournalene er identiske med V106. Aktiv posisjonsendring ble forkastet etter ufullførte testkamper. Forbedre forberedende plassering uten å svekke kravene til kapasitet og sikring. Feilvendt mottak og svak berøring krever egen observasjon."
     },
     {
       "id": "v2_press_trap_direction",

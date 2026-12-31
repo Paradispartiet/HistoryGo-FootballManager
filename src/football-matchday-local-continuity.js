@@ -22,6 +22,7 @@ export function continuityKey(config,xi,initial,end,context){
  if(context.pairedRecyclePressureRolls===true)parts.push("paired_recycle_pressure_rolls_v1");
  if(context.mixedShotRolls===true)parts.push("mixed_shot_rolls_v1");
  if(context.keeperShapeRecovery===true)parts.push("keeper_shape_recovery_v1");
+ if(context.pressShapeAudit===true)parts.push("press_shape_audit_v1");
  if(context.collectivePressTriggers===true)parts.push("collective_press_triggers_v1");
  if(context.defenceTriangle===true)parts.push("defence_triangle_v1");
  if(context.boxScreenRecovery===true)parts.push("box_screen_recovery_v1");
@@ -31,9 +32,10 @@ export function continuityKey(config,xi,initial,end,context){
 // V72: keep the checkpoint bound to the complete policy, while the
 // experimental shot stream excludes the two experimental policy switches.
 export function continuousShotKey(config,xi,initial,end,context){
- if(context.pairedRecyclePressureRolls!==true)return continuityKey(config,xi,initial,end,context);
+ // Read-only diagnostics bind the checkpoint, never the shot stream.
+ if(context.pairedRecyclePressureRolls!==true)return continuityKey(config,xi,initial,end,{...context,pressShapeAudit:false});
  const {recyclePressurePolicy,escapeCarryPolicy,cornerRestartPolicy,contestEscapePolicy,passWindowPolicy,keeperOutletPolicy,keeperRecoveryPolicy,contestSelectionPolicy,touchlineContestPolicy,shotSelectionPolicy,...baseline}=config;
- return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false,keeperShapeRecovery:false,distanceWeightedShots:false,boxScreenRecovery:false,defenceTriangle:false,collectivePressTriggers:false});
+ return continuityKey(baseline,xi,initial,end,{...context,pairedRecyclePressureRolls:false,keeperShapeRecovery:false,distanceWeightedShots:false,boxScreenRecovery:false,defenceTriangle:false,collectivePressTriggers:false,pressShapeAudit:false});
 }
 export function continuousShotRoll(key,ordinal,mixed=false){
  if(!mixed)return hash(key+":shot:"+ordinal)/4294967296;
