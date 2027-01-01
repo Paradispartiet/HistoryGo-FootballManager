@@ -87,6 +87,23 @@ export function allocateLocalOrganization(config,current,carrierId,presserId,tra
          relocated.push(p.id);continue;
        }
      }
+     // V116: a keeper may be within penalty-area depth but outside its
+     // width after a ground possession. If the legal box is beyond the
+     // existing reach bound, move goal-side and inward without snapping.
+     if(!candidates.length&&adaptation?.keeperShapeRecovery===true&&
+       config.keeperRecoveryPolicy==="bounded_goalward_recovery_v1"&&
+       Math.abs(p.at.y-goalY)<=16.5&&Math.abs(p.at.x-config.width/2)>20.16){
+       const inwardRecovery=[spacing/2,spacing,spacing*1.5].flatMap(r=>
+         Array.from({length:24},(_,i)=>point(p.at.x+r*Math.cos(i*Math.PI/12),p.at.y+r*Math.sin(i*Math.PI/12))))
+         .filter(q=>dist(p.at,q)<=spacing*1.5+1e-8&&free(p,q)&&
+           Math.abs(q.x-config.width/2)<Math.abs(p.at.x-config.width/2)-1e-8&&
+           Math.abs(q.y-goalY)<=Math.abs(p.at.y-goalY)+1e-8&&inward*(q.y-ball.y)<=0);
+       inwardRecovery.sort((a,b)=>dist(a,p.at)-dist(b,p.at)||Math.abs(a.x-config.width/2)-Math.abs(b.x-config.width/2)||a.x-b.x||a.y-b.y);
+       if(inwardRecovery.length){
+         reserve(p,inwardRecovery[0],"keeper","keeper_lateral_recovery");
+         relocated.push(p.id);continue;
+       }
+     }
      if(!candidates.length)return null;
      reserve(p,candidates[0],"keeper","keeper_reorganization");
      relocated.push(p.id);continue;

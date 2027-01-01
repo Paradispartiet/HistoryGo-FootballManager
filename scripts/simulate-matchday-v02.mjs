@@ -3807,6 +3807,110 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(close115(space,{...c,shotSelectionPolicy:undefined},fullXi36,state,end,latest),null);
         console.log("V115 witnessed closing receipt: ball point preserved through period end");
       }
+      // V116: replay the observed shield endpoint with the same authored
+      // shape and nominal capacity policy. A quick outlet is a proposal;
+      // actual receiver and swept ball path still determine reception.
+      {
+        const {chooseShieldedQuickWindow:shield116,chooseReactivePassWindow:window116,createReactiveLocalSpace:react116}=await import("../src/football-matchday-local-space.js");
+        const coordinates={
+          d5:[67.10322023033179,31.969362845887556],
+          d1:[29.137516493550724,97.54466953830864],
+          d10:[29.246791844439265,89.61247944209425],
+          d11:[67.91874333322471,82.6718246913893],
+          d2:[63.2260716314431,82.96083536964228],
+          d3:[27.260400707320883,81.78138684958516],
+          d4:[1.7771351936825126,83.81696962957832],
+          d6:[57.837793214362335,85.79301131856693],
+          d7:[54.921323100291616,81.88477411390157],
+          d8:[23.240755058451644,83.74124330249651],
+          d9:[17.789217883677523,82.90919528605943],
+          bh0:[35.48816679042623,6.913649770251733],
+          bh5:[66.9399801608937,36.00586430164301],
+          bh10:[67.83728607477765,23.012132656619556],
+          bh1:[25.507866892076354,12.204086008744968],
+          bh2:[25.93025834011853,55.862909099441104],
+          bh3:[62.64209655461657,22.83920718804579],
+          bh4:[42.749198603344816,20.5188991678815],
+          bh6:[66.47580659462993,32.82493230539785],
+          bh7:[16.63632454274748,58.23640267360155],
+          bh8:[27.270696538804216,19.417779237590867],
+          bh9:[34.29000821627644,56.169210374137236],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,x:coordinates[p.id][0],y:coordinates[p.id][1]}))};
+        const state={"control":"against","playerId":"d5","seconds":2333.8860663850055},end=2700;
+        const latest={"kind":"defensive_duel","result":"shielded_retained","after":{"control":"against","playerId":"d5","seconds":2333.8860663850055},"geometry":{"basis":"simulated_pressure_shield_ball_access_not_tracking","challengerId":"bh6","pressureUnitIds":["bh6"],"startSeconds":2333.3860663850055,"plannedEndSeconds":2333.8860663850055,"origin":{"x":67.01381653118433,"y":32.19615404103718},"target":{"x":67.10322023033179,"y":31.969362845887556},"point":{"x":67.10322023033179,"y":31.969362845887556},"pressureDistance":0.7514530223331767,"tackleRadius":0.45,"ballContact":null}};
+        const shape={keeperShapeRecovery:true,defenceTriangle:true,pressTriggerRequired:true,pressShapeAudit:true};
+        const space=react116(c,fullXi36,state.seconds,end,state.playerId,null,null,shape);
+        assert.ok(space);
+        assert.equal(window116(space,c,fullXi36,state,end),null);
+        const window=shield116(space,c,fullXi36,state,end,latest);
+        assert.equal(window?.support?.receiverId,"d6");
+        assert.equal(window.support.releaseSeconds,state.seconds+.10);
+        const g=space.evaluatePass(state.playerId,window.support.receiverId,window.support.target,
+          window.support.releaseSeconds,window.support.releaseSeconds+window.support.flightSeconds,c.model.tackleRadius,latest.geometry.point);
+        assert.ok(g?.receiverReady&&g.firstContact===null);
+        assert.deepEqual(g.start,latest.geometry.point);
+        assert.equal(shield116(space,c,fullXi36,state,state.seconds+.05,latest),null);
+        assert.equal(shield116(space,c,fullXi36,state,end,{...latest,after:{...state,seconds:state.seconds-.01}}),null);
+        assert.equal(shield116(space,c,fullXi36,state,end,{...latest,geometry:{...latest.geometry,ballContact:{seconds:state.seconds}}}),null);
+        assert.equal(shield116(space,c,fullXi36,state,end,{...latest,geometry:{...latest.geometry,point:{x:0,y:0}}}),null);
+        assert.equal(shield116(space,{...c,shotSelectionPolicy:undefined},fullXi36,state,end,latest),null);
+        // The real trace rejects an opponent already at the ball point.
+        const blocked={...c,players:c.players.map(p=>p.id==="bh6"?{...p,...latest.geometry.point}:p)};
+        const blockedSpace=react116(blocked,fullXi36,state.seconds,end,state.playerId,null,null,shape);
+        assert.ok(blockedSpace);
+        assert.equal(shield116(blockedSpace,blocked,fullXi36,state,end,latest),null);
+        console.log("V116 retained shield: witnessed quick outlet, no forced reception");
+      }
+      // V116: exact second-half formation conflict with keeper outside
+      // the box width. A bounded goal-side inward target preserves starts.
+      {
+        const {allocateLocalOrganization:org116}=await import("../src/football-matchday-local-organization.js");
+        const coordinates={
+          bh2:[0.9999999999999999,13.398434240289287],
+          bh0:[3.634307389008243,11.880189986533706],
+          bh1:[12.283879052054735,10.312423515710744],
+          bh10:[11.32246739435534,3.3453599350120813],
+          bh3:[19.993900305682804,97.47106388606704],
+          bh4:[8.351776495148163,0],
+          bh5:[2.6576754562423672,1.1941896672638057],
+          bh6:[18.126573413417944,104],
+          bh7:[1,104],
+          bh8:[6.727567804816065,7.324798480390672],
+          bh9:[17.72061044853454,8.60227966400345],
+          d1:[17.68995581588299,93.55867080572864],
+          d10:[21.889252582518083,96.36349249206708],
+          d11:[11.378430796821538,96.36107618348552],
+          d2:[0,96.22481130019321],
+          d3:[7.476605261263668,97.31158178110766],
+          d4:[16.044313266345824,103],
+          d5:[10.669285190040975,90.38311682761383],
+          d6:[33.40587332536411,97.59383235396778],
+          d7:[53.60507084432809,96.42875058685692],
+          d8:[23.371360421274375,88.92244559518946],
+          d9:[3.1300398205250177,93.61066136129661],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,x:coordinates[p.id][0],y:coordinates[p.id][1]}))};
+        const actors=c.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+        assert.equal(org116(c,actors,"bh2",null),null);
+        const shape=org116(c,actors,"bh2",null,null,{keeperShapeRecovery:true});
+        assert.ok(shape);
+        const keeper=shape.targets.find(p=>p.id==="bh0"),carrier=shape.targets.find(p=>p.id==="bh2");
+        assert.equal(keeper.slot,"keeper_lateral_recovery");
+        assert.deepEqual(keeper.from,actors.find(p=>p.id==="bh0").at);
+        assert.deepEqual(carrier.from,carrier.target);
+        assert.ok(Math.abs(keeper.target.x-c.width/2)<Math.abs(keeper.from.x-c.width/2));
+        assert.ok(keeper.target.y<=keeper.from.y&&keeper.target.y<=carrier.target.y);
+        assert.ok(Math.hypot(keeper.target.x-keeper.from.x,keeper.target.y-keeper.from.y)<=c.organization.spacing*1.5+1e-8);
+        assert.ok(shape.targets.filter(p=>p.side==="for"&&p.id!=="bh0").every(p=>
+          Math.hypot(p.target.x-keeper.target.x,p.target.y-keeper.target.y)>=c.organization.spacing-1e-8));
+        assert.equal(shape.targets.length,22);
+        assert.equal(org116({...c,keeperRecoveryPolicy:undefined},actors,"bh2",null,null,{keeperShapeRecovery:true}),null);
+        const space=createReactiveLocalSpace(c,fullXi36,3986.371027486344,5400,"bh2",null,null,{keeperShapeRecovery:true});
+        assert.deepEqual(space.pos("bh0",3986.371027486344),keeper.from);
+        assert.deepEqual(space.pos("bh2",3986.371027486344),carrier.from);
+        console.log("V116 keeper lateral recovery: continuous bounded goal-side target");
+      }
       const {auditTacticalVariation:variation99}=await import("../src/football-matchday-full-match-audit.js");
       // Separate opt-in sample. Never compare a partial count to a full match total.
       for(const n of [3,5]){
