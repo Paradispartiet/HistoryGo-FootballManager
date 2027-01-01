@@ -366,17 +366,18 @@ function resolveDualBoundaryPoke(c,rows,actor,near,ball,start,end,receptionGap=f
 // Opposed approaches can leave a narrow corridor between two rivals.
 // A stronger ground clearance is possible only from the unique center
 // and with positive separation until the independent recovery race.
-function resolveOpposedClearance(c,rows,actor,rivals,ball,start,end){
+function resolveOpposedClearance(c,rows,actor,rivals,ball,start,end,collective=false,xi=[]){
  const speed=c.model.ballSpeed;
  if(!finite(speed)||speed<=6||speed>40||ball.x<0||ball.x>c.width||ball.y<0||ball.y>c.length||
-   rivals.length!==2||actor.cap.speed>=speed||
+   (collective?rivals.length<4:rivals.length!==2)||actor.cap.speed>=speed||
    rivals.some(q=>q.side===actor.side||q.d<=.05||q.d>c.receiveRadius+1e-8))return null;
  const radial=rivals.map(q=>({q,x:(ball.x-q.from.x)/q.d,y:(ball.y-q.from.y)/q.d}));
- if(radial[0].x*radial[1].x+radial[0].y*radial[1].y>=-.7)return null;
+ if(!collective&&radial[0].x*radial[1].x+radial[0].y*radial[1].y>=-.7)return null;
  const sx=radial[0].x+radial[1].x,sy=radial[0].y+radial[1].y;
- if(Math.hypot(sx,sy)<1e-8)return null;
+ if(!collective&&Math.hypot(sx,sy)<1e-8)return null;
  const base=Math.atan2(sy,sx),options=[];
- for(const duration of [.25,.5,.75,1])for(let degrees=-30;degrees<=30;degrees+=2.5){
+ const angles=collective?Array.from({length:72},(_,i)=>i*5):Array.from({length:25},(_,i)=>-30+i*2.5);
+ for(const duration of [.25,.5,.75,1])for(const degrees of angles){
    if(start+duration>=end)continue;
    const angle=base+degrees*Math.PI/180,u={x:Math.cos(angle),y:Math.sin(angle)};
    const length=speed*duration,at=t=>({x:ball.x+speed*t*u.x,y:ball.y+speed*t*u.y});
@@ -387,7 +388,7 @@ function resolveOpposedClearance(c,rows,actor,rivals,ball,start,end){
      const dx=point.x-q.from.x,dy=point.y-q.from.y,d=Math.hypot(dx,dy);
      const rate=speed*(dx*u.x+dy*u.y)/d;
      return {id:q.id,projection,reactionSeconds:t,rate,speedCap:q.cap.speed,margin:d-c.receiveRadius,
-       basis:"nominal_opposed_clearance_reaction_envelope"};
+       basis:collective?"nominal_collective_clearance_reaction_envelope":"nominal_opposed_clearance_reaction_envelope"};
    });
    // Distance to each rival increases from release until reaction;
    // convexity gives a lower bound on its derivative thereafter.
@@ -402,16 +403,29 @@ function resolveOpposedClearance(c,rows,actor,rivals,ball,start,end){
      const d=dist(q.from,target),f=d?Math.min(1,capacityDistance(q.cap,duration)/d):0;
      return {id:q.id,x:q.from.x+(target.x-q.from.x)*f,y:q.from.y+(target.y-q.from.y)*f};
    });
-   options.push({duration,target,positions,clearance:[...close,...clearance]});
+   let access=null;
+   if(collective){
+     const arrivals=rows.filter(q=>q.side==="against"||xi.some(x=>x.playerId===q.id&&x.matchFitKnown===true&&finite(x.matchScore))).map(q=>({
+       side:q.side,time:capacityArrival(q.cap,Math.max(0,dist(positions.find(p=>p.id===q.id),target)-c.receiveRadius))
+     }));
+     const own=Math.min(...arrivals.filter(q=>q.side===actor.side).map(q=>q.time));
+     const opp=Math.min(...arrivals.filter(q=>q.side!==actor.side).map(q=>q.time));
+     if(!finite(own)||!finite(opp)||start+duration+Math.min(own,opp)>=end||Math.abs(opp-own)<=c.model.contestSeconds+1e-8)continue;
+     access={own,opp,lead:opp-own};
+   }
+   options.push({duration,target,positions,clearance:[...close,...clearance],access});
  }
  const margin=p=>Math.min(...p.clearance.map(q=>q.margin));
- options.sort((a,b)=>b.duration-a.duration||margin(b)-margin(a)||a.target.x-b.target.x||a.target.y-b.target.y);
+ options.sort((a,b)=>(collective?Number(b.access.lead>0)-Number(a.access.lead>0):0)||b.duration-a.duration||margin(b)-margin(a)||a.target.x-b.target.x||a.target.y-b.target.y);
  const p=options[0];if(!p)return null;
  return {terminal:{control:"loose",playerId:null,seconds:start+p.duration},ballPosition:p.target,
    space:{pos:id=>p.positions.find(q=>q.id===id)??null},
    evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:rivals[0].id,
      origin:ball,target:p.target,startSeconds:start,endSeconds:start+p.duration,speed,clearance:p.clearance,positions:p.positions,
-     opposedGroundClearance:{rivalIds:rivals.map(q=>q.id),approaches:rivals.map(q=>({id:q.id,from:q.from,distance:q.d}))},randomDraws:0}};
+     ...(collective?{observedCollectivePressure:{basis:"nominal_all_challenger_ground_clearance",
+       rivalIds:rivals.map(q=>q.id),approaches:rivals.map(q=>({id:q.id,from:q.from,distance:q.d})),
+       tackleRadius:c.model.tackleRadius,receptionRadius:c.receiveRadius,candidateGridSize:288,candidates:options.length,ownArrival:p.access.own,opponentArrival:p.access.opp,lead:p.access.lead,threshold:c.model.contestSeconds}}:
+       {opposedGroundClearance:{rivalIds:rivals.map(q=>q.id),approaches:rivals.map(q=>({id:q.id,from:q.from,distance:q.d}))}}),randomDraws:0}};
 }
 export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null,stationary=false,previous=null,approached=false){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
@@ -459,6 +473,18 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  if(centered.length!==1)return null;
  const actor=centered[0],near=rows.filter(p=>p!==actor&&p.d<=c.model.tackleRadius+1e-8);
  if(actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
+ // V114: a larger observed cluster is one physical clearance problem,
+ // not a separate exception for each additional challenger. All nearby
+ // actors must be opponents and at least two are in actual tackle reach.
+ // Use the established nominal ground-ball speed and bounded ray proof.
+ if(!repeatEscape&&(stationary||approached)&&c.contestEscapePolicy==="observed_dual_contest_v1"&&
+   c.shotSelectionPolicy==="prefer_clear_advance_v1"&&near.length>=2){
+   const cluster=rows.filter(q=>q!==actor&&q.d<=c.receiveRadius+1e-8);
+   if(cluster.length>=4&&cluster.every(q=>q.side!==actor.side)){
+     const clearance=resolveOpposedClearance(c,rows,actor,cluster,ball,start,end,true,xi);
+     if(clearance)return clearance;
+   }
+ }
  if(!repeatEscape&&(stationary||approached)&&c.contestEscapePolicy==="observed_dual_contest_v1"&&
    c.shotSelectionPolicy==="prefer_clear_advance_v1"&&near.length===3&&
    near.every(q=>q.side!==actor.side)&&rows.filter(q=>q!==actor&&!near.includes(q)&&q.d<=c.receiveRadius).length===0){
