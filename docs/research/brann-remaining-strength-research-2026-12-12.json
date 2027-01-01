@@ -1,0 +1,151 @@
+{
+  "schema": "hgfm.brann.remaining-strength-research.v1",
+  "reviewedOn": "2026-12-12",
+  "scope": "Five preview players without individual strengths. Dated evidence only; no production approval, no rating changes. Historical evaluations and small samples cannot establish current superiority.",
+  "records": [
+    {
+      "id": "jonas_torsvik",
+      "sources": [
+        {
+          "url": "https://tipsbladet.no/hordalands-storste-talenter/",
+          "kind": "historical_journalist_assessment",
+          "year": 2023,
+          "observation": "Pamer describes good tempo and capacity and a tactically intelligent fullback."
+        },
+        {
+          "url": "https://www.brann.no/resultater/kamp?id=8986338",
+          "kind": "official_match_event",
+          "year": 2026,
+          "observation": "Official match record credits a goal and assist against KFUM."
+        }
+      ],
+      "claims": [
+        {
+          "token": "work_rate",
+          "status": "historical_pending",
+          "reason": "Capacity is not identical to work rate."
+        },
+        {
+          "token": "game_reading",
+          "status": "historical_pending",
+          "reason": "Historical qualitative description of intelligent fullback."
+        },
+        {
+          "token": "composure",
+          "status": "insufficient_for_now"
+        }
+      ],
+      "additionalHypotheses": [
+        "pace",
+        "stamina"
+      ]
+    },
+    {
+      "id": "kristall_mani_ingason",
+      "sources": [
+        {
+          "url": "https://www.brann.no/resultater/kamp?id=8986266",
+          "kind": "official_match_events",
+          "observation": "Two assists against HamKam, for Soltvedt and Holm."
+        },
+        {
+          "url": "https://www.eliteserienstat.no/spillere/k-ingason-89768/",
+          "kind": "secondary_statistics_snapshot",
+          "observation": "18 key passes in 1481 reported club competition minutes; coverage differs from club snapshot and must not be merged."
+        },
+        {
+          "url": "https://www.brann.no/lag/kristall-ingason",
+          "kind": "official_season_snapshot",
+          "observation": "10 league goals and 3 assists over 1669 minutes in 24 matches; snapshot not final."
+        }
+      ],
+      "claims": [
+        {
+          "token": "chance_creation",
+          "status": "candidate_for_preview_review",
+          "reason": "Specific assists and secondary key-pass evidence support creation activity, but no comparative superiority established."
+        }
+      ]
+    },
+    {
+      "id": "nana_kwame_boakye",
+      "sources": [
+        {
+          "url": "https://www.footymetrics.com/players/2831/nana-kwame-boakye",
+          "kind": "secondary_small_sample",
+          "observation": "Three tackles, two interceptions, ten clearances, four of thirteen duels won in 135 implied minutes; too small for stable player strength."
+        },
+        {
+          "url": "https://ghanaguardian.com/nana-kwame-boakye-makes-long-awaited-return-after-five-month-injury-lay-off/",
+          "kind": "secondary_qualitative_description",
+          "observation": "General description of strong and committed defensive presence; not a measured rating."
+        },
+        {
+          "url": "https://www.brann.no/nyheter/mister-resten-av-sesongen-",
+          "kind": "official_availability_context",
+          "observation": "Club announced prolonged absence in March 2026; limited recent evidence should not be treated as weakness."
+        }
+      ],
+      "claims": [
+        {
+          "token": "pace",
+          "status": "insufficient_for_now"
+        },
+        {
+          "token": "strength",
+          "status": "candidate_for_preview_review",
+          "reason": "Secondary qualitative description only; seek independent confirmation."
+        },
+        {
+          "token": "duels",
+          "status": "insufficient_for_now",
+          "reason": "Very small event sample does not establish strength."
+        }
+      ]
+    },
+    {
+      "id": "niklas_jensen_wassberg",
+      "sources": [
+        {
+          "url": "https://www.brann.no/nyheter/niklas-16-har-signert-ny-kontrakt--tas-opp-pa-a-laget",
+          "kind": "historical_coach_description",
+          "year": 2021,
+          "observation": "Ingebrigtsen describes running capacity, rapid play and ball skills."
+        },
+        {
+          "url": "https://www.aftenbladet.no/sport/i/8QPVr2/17-aaringen-hylles-etter-superkamp",
+          "kind": "historical_match_assessment",
+          "year": 2021,
+          "observation": "Commentator describes running capacity and dribbling; coach praises attacking courage and defensive handling."
+        }
+      ],
+      "claims": [
+        {
+          "token": "stamina",
+          "status": "historical_pending",
+          "reason": "Corroborated historically, no recent running measurement."
+        }
+      ]
+    },
+    {
+      "id": "hakon_melas_hellesoy",
+      "sources": [
+        {
+          "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=3888000",
+          "kind": "official_federation_snapshot",
+          "observation": "FIKS 3888000; 18 Brann 2 appearances in available snapshot."
+        },
+        {
+          "url": "https://www.brann.no/lag/hakon-melas-hellesoy",
+          "kind": "official_club_snapshot",
+          "observation": "18 starts, 1620 minutes for Brann 2; no senior league minutes in this snapshot."
+        }
+      ],
+      "claims": [],
+      "reason": "No save-type, distribution or goalkeeper action sample adequate for a qualitative strength."
+    }
+  ],
+  "publicationAllowed": false,
+  "approvedNumericRatings": 0,
+  "canonicalWrites": 0
+}

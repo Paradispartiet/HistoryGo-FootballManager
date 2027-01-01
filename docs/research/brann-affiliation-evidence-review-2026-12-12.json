@@ -1,0 +1,174 @@
+{
+  "schema": "hgfm.brann.affiliation-evidence-review.v1",
+  "reviewedOn": "2026-12-12",
+  "fixtureDate": "2026-12-10",
+  "scope": "24 added identities/affiliations in PR816. Lineup announcement supports selection, not actual minutes. Injury listing is not a match appearance. Do not infer current loan status from January announcement. No new ratings or production permission.",
+  "fixtureCounts": {
+    "starting": 11,
+    "bench": 4,
+    "injury_absence": 7,
+    "not_listed": 2
+  },
+  "records": [
+    {
+      "id": "simen_vidtun_nilsen",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "leo_cornic",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "neraysho_kasanwirjo",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "vetle_dragsnes",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "joachim_soltvedt",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "ulrik_mathisen",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "niklas_jensen_wassberg",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "eggert_aron_gudmundsson",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "kristall_mani_ingason",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "noah_jean_holm",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "niklas_castro",
+      "fixtureStatus": "starting",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "hakon_melas_hellesoy",
+      "fixtureStatus": "bench",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false,
+      "seniorMatchAppearance": "not established by bench listing",
+      "reviewFlag": "academy_and_senior_bench_distinct"
+    },
+    {
+      "id": "kristian_eriksen",
+      "fixtureStatus": "bench",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "saevar_atli_magnusson",
+      "fixtureStatus": "bench",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "julian_laegreid",
+      "fixtureStatus": "bench",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "jonas_torsvik",
+      "fixtureStatus": "injury_absence",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "thore_pedersen",
+      "fixtureStatus": "injury_absence",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "jacob_lungi_sorensen",
+      "fixtureStatus": "injury_absence",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "kjartan_mar_kjartansson",
+      "fixtureStatus": "injury_absence",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "nana_kwame_boakye",
+      "fixtureStatus": "injury_absence",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "sakarias_opsahl",
+      "fixtureStatus": "injury_absence",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false
+    },
+    {
+      "id": "sondre_tronstad",
+      "fixtureStatus": "injury_absence",
+      "source": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-braga",
+      "matchAppearanceVerifiedByThisSource": false,
+      "contractThrough": 2028,
+      "contractSource": "https://www.brann.no/nyheter/sondre-tronstad-er-klar-for-brann",
+      "seniorMatchAppearance": "unverified",
+      "reviewFlag": "contract_affiliation_not_proof_of_played_for"
+    },
+    {
+      "id": "tom_bramel",
+      "fixtureStatus": "not_listed",
+      "source": "https://www.brann.no/nyheter/lanes-ut-til-nederlandsk-klubb",
+      "contractThrough": 2028,
+      "priorSeniorAppearance": "Cup match against Mjøndalen in September 2025, reported by club on 2026-01-08",
+      "loan": "RKC Waalwijk until summer 2026 as announced 2026-01-08",
+      "currentLoanStatus": "unverified"
+    },
+    {
+      "id": "chinedu_cyprain_ononogbo",
+      "fixtureStatus": "not_listed",
+      "source": "https://www.brann.no/nyheter/nigeriansk-18-aring-har-signert-proffkontrakt",
+      "contractThrough": 2029,
+      "contractType": "senior_contract",
+      "seniorMatchAppearance": "unverified",
+      "clubCorrectionDate": "2026-02-13"
+    }
+  ],
+  "modelLimit": "Existing relation enum only allows played_for, academy, origin_club, predecessor_club. Contract-only players must not be represented as proven senior appearances; distinguish evidence before release.",
+  "approvedNumericRatings": 0,
+  "publicationAllowed": false,
+  "canonicalWrites": 0
+}
