@@ -161,7 +161,7 @@
         },
         {
           "url": "https://www.kfl.no/kanaripedia/1._divisjon_1990",
-          "detail": "Supporter-maintained secondary archive: Molde–Lillestrøm 4 June 1990 lists Sperre last in a four-player defensive line in 4-4-2; Lillestrøm–Molde 2 September 1990 lists him first in a five-player midfield in 3-5-2. Ordering suggests different flank assignments, but does not explicitly label side or natural position. Verify against contemporary reports before assigning LB, RB or wing-back. The June report credits one assist; a single event does not establish durable crossing strength."
+          "detail": "Secondary archive: Molde–LSK 4 June 1990 places Sperre in the defensive line of a 4-4-2; LSK–Molde 2 September places him in the midfield line of a 3-5-2. Ordering alone does not establish side or natural position."
         }
       ]
     },
@@ -213,7 +213,8 @@
       "supportingSources": [
         "https://www.moldefk.no/om-klubben/var-historie/1970-1979/1977",
         "https://www.moldefk.no/om-klubben/var-historie/aeresmedlemskap-klubbens-hoyeste-utmerkelse",
-        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3391732&p=n"
+        "https://www.fotball.no/fotballdata/person/profil/?fiksId=3391732&p=n",
+        "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1986"
       ],
       "scope": "molde",
       "approval": "research_only",
@@ -223,6 +224,10 @@
         {
           "url": "https://www.fotball.no/fotballdata/person/profil/?fiksId=3391732&p=n",
           "detail": "NFF records 39 senior appearances in 1985–86 and five Norway U19 appearances. Molde's own article confirms 127 official A matches across two spells. Neither resolves his natural tactical slot."
+        },
+        {
+          "url": "https://www.moldefk.no/om-klubben/var-historie/1980-1989/1986",
+          "detail": "GODT SPILL, SPOLERTE SJANSER, Molde–Mjøndalen 31 August 1986: club archive explicitly calls Moen a fullback. Side and natural position remain unresolved. One described assist does not establish a durable strength."
         }
       ]
     }
