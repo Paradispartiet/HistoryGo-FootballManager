@@ -3401,6 +3401,44 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(poke98({...c,shotSelectionPolicy:undefined},fullXi36,race,102,false,null,true),null);
         assert.equal(poke98(c,fullXi36,race,100.5,false,null,true),null);
       }
+      // V110: one challenger just outside tackle reach must not prevent
+      // a physically witnessed whole-ball clearance. This reproduces the
+      // three-player local geometry of a stopped active-press experiment;
+      // the other actors occupy synthetic distant positions.
+      {
+        const {resolveContestPoke:poke110}=await import("../src/football-matchday-local-contest.js");
+        const ball={x:11.596441619262698,y:1.4284834464095502};
+        const positions=experiment92.players.map((p,i)=>({id:p.id,...(p.id==="d4"?ball:
+          p.id==="bh2"?{x:11.712739986560928,y:1.863218343729995}:
+          p.id==="bh5"?{x:11.712734318166678,y:1.863197154706882}:{x:10+i*2,y:20+i*2})}));
+        const start=817.8238437255233;
+        const race={result:"contested_recovery",contestId:"d4",terminal:{control:"loose",playerId:null,seconds:start},
+          ballPosition:ball,space:{pos:id=>positions.find(p=>p.id===id)}};
+        const release=poke110(experiment92,fullXi36,race,820,false,null,true);
+        assert.ok(release?.evidence.dualBoundaryRelease?.receptionGap);
+        const proof=release.evidence,contacts=proof.dualBoundaryRelease.contacts;
+        assert.equal(contacts.length,2);
+        assert.ok(contacts.some(q=>q.distance<=experiment92.model.tackleRadius+1e-8));
+        assert.ok(contacts.some(q=>q.distance>experiment92.model.tackleRadius&&q.distance<=experiment92.receiveRadius));
+        assert.equal(release.terminal.control,"loose");
+        assert.equal(release.terminal.playerId,null);
+        assert.equal(release.boundary.basis,"whole_ball_goal_line_clear_poke");
+        assert.equal(release.boundary.lastTouch.id,"d4");
+        assert.ok(release.boundary.outside.y < -release.boundary.ballRadius);
+        assert.ok(release.terminal.seconds>start&&release.terminal.seconds-start<=.55);
+        assert.equal(proof.randomDraws,0);
+        assert.equal(proof.clearance.length,experiment92.players.length-1);
+        assert.ok(proof.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        assert.equal(poke110(experiment92,fullXi36,race,start+.15,false,null,true),null);
+        assert.equal(poke110({...experiment92,shotSelectionPolicy:undefined},fullXi36,race,820,false,null,true)?.evidence.dualBoundaryRelease?.receptionGap,undefined);
+        const obstructed={...race,space:{pos:id=>id==="d5"?{x:ball.x,y:ball.y-.3}:race.space.pos(id)}};
+        assert.equal(poke110(experiment92,fullXi36,obstructed,820,false,null,true)?.evidence.dualBoundaryRelease?.receptionGap,undefined);
+        const goalBall={x:34,y:ball.y},goalRace={...race,ballPosition:goalBall,space:{pos:id=>{
+          const p=race.space.pos(id);return ["d4","bh2","bh5"].includes(id)?{x:p.x+34-ball.x,y:p.y}:p;
+        }}};
+        assert.equal(poke110(experiment92,fullXi36,goalRace,820,false,null,true)?.evidence.dualBoundaryRelease?.receptionGap,undefined);
+        console.log("V110 dual-pressure reception gap: lawful whole-ball release, no forced possession");
+      }
       const {auditTacticalVariation:variation99}=await import("../src/football-matchday-full-match-audit.js");
       // Separate opt-in sample. Never compare a partial count to a full match total.
       for(const n of [3,5]){
