@@ -3496,6 +3496,65 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(poke111(c,fullXi36,race,start+.2,false,null,true),null);
         console.log("V111 dual-pressure clearance: independent opponent recovery, no forced possession");
       }
+      // V112: actual touchline holding restart from the active pressure replay.
+      // Keep the foul and full retreat distance, rather than move the ball.
+      {
+        const {classifyHolding:hold112,resolveHoldingRestart:restart112}=await import("../src/football-matchday-local-foul.js");
+        const coordinates={
+          bh5:[66.76571752090764,38.223328743198465,0.95729797613889],
+          bh4:[61.70979152215438,36.56377283807788,0.928816518399298],
+          bh0:[38.065560825515874,9.04143101786836,1],
+          d1:[31.30622790938938,95.20470200569538,1],
+          d2:[66.93734214802338,37.544694093798576,0.9911634407382891],
+          d3:[46.70968439306242,90.62758995327724,1],
+          bh1:[20.402983374273383,26.963082790071983,1],
+          bh2:[27.810829848211043,26.99382325050884,1],
+          bh3:[67.90041275742053,28.057310378785452,1],
+          bh6:[67.96670613195015,17.703274746859623,1],
+          bh7:[32.68888802263299,27.062288165782853,1],
+          bh8:[40.17955409777728,26.634605187242233,1],
+          bh9:[63.218987861888095,16.780115168033262,1],
+          bh10:[60.745232499103714,27.138845009457757,0.9952237210374498],
+          d4:[31.487741202002056,91.18437971006568,1],
+          d5:[42.250007052224476,90.68672668029058,1],
+          d6:[62.50578293758697,90.92121564466834,1],
+          d7:[57.828791484811504,90.88437560268014,1],
+          d8:[21.49016838024061,91.32495532764985,1],
+          d9:[67.95233855441158,47.77518115273236,0.9761440223592773],
+          d10:[67.12596349160033,90.8287044625356,1],
+          d11:[51.5835127024204,90.57507443012264,1],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,capacity:{...p.capacity,readiness:coordinates[p.id][2]}}))};
+        const ball={x:66.76571752090764,y:38.223328743198465},start=4450.159542198816;
+        const victim={control:"for",playerId:"bh5",seconds:4450.064901602604};
+        const foul=hold112(c,victim,{seconds:start,unitIds:["d2"]},{seconds:4450.236930192744},ball);
+        assert.equal(foul.kind,"direct_free_kick");
+        const state={control:"unknown",playerId:null,seconds:start};
+        const space={pos:id=>({x:coordinates[id][0],y:coordinates[id][1]})};
+        const result=restart112(c,fullXi36,space,state,foul,5400);
+        assert.ok(result);
+        const g=result.geometry;
+        assert.equal(g.selection.basis,"nominal_in_field_free_kick_retreat");
+        assert.deepEqual(g.selection.repairedIds,["d2"]);
+        assert.deepEqual(g.ball,ball);
+        assert.equal(g.kickerId,"bh5");
+        assert.equal(result.terminal.control,"for");
+        assert.equal(result.terminal.playerId,"bh3");
+        assert.equal(g.receiverId,result.terminal.playerId);
+        assert.equal(g.randomDraws,0);
+        assert.equal(g.assignments.length,c.players.length);
+        assert.ok(g.assignments.every(q=>q.target.x>=0&&q.target.x<=c.width&&q.target.y>=0&&q.target.y<=c.length));
+        assert.ok(g.assignments.filter(q=>q.side==="against").every(q=>Math.hypot(q.target.x-ball.x,q.target.y-ball.y)>=9.15));
+        assert.ok(g.releaseSeconds>=Math.max(...g.assignments.map(q=>q.readySeconds))+2);
+        assert.equal(g.arrivalSeconds,g.releaseSeconds+.5);
+        assert.ok(g.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        const d2=g.assignments.find(q=>q.id==="d2");
+        assert.ok(g.assignments.filter(q=>q!==d2).every(q=>Math.hypot(q.target.x-d2.target.x,q.target.y-d2.target.y)>=c.contactRadius));
+        assert.equal(restart112({...c,shotSelectionPolicy:undefined},fullXi36,space,state,foul,5400),null);
+        assert.equal(restart112(c,fullXi36,space,state,foul,start+2),null);
+        assert.equal(restart112(c,fullXi36,space,{...state,control:"for"},foul,5400),null);
+        console.log("V112 touchline free kick: in-field retreat, full legal distance, actual short receipt");
+      }
       const {auditTacticalVariation:variation99}=await import("../src/football-matchday-full-match-audit.js");
       // Separate opt-in sample. Never compare a partial count to a full match total.
       for(const n of [3,5]){
