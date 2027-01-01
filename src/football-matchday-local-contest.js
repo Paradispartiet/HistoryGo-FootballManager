@@ -230,9 +230,9 @@ export function repeatPressGrid(refine=false){
 // V57: nominal simultaneous two-presser release. Unique centered
 // actor may touch, but both rivals must be separating throughout flight.
 // Their initial tackle proximity is NOT evidence of exclusive control.
-function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,allowRelinquishment=false){
+function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,allowRelinquishment=false,third=null){
  const speed=6;
- if(near.length!==2||actor.cap.speed>=speed||near.some(q=>q.side===actor.side||q.d<=.05))return null;
+ if((near.length!==2&&!(third&&near.length===3&&near.includes(third)))||actor.cap.speed>=speed||near.some(q=>q.side===actor.side||q.d<=.05))return null;
  const rad=near.map(q=>({q,x:(ball.x-q.from.x)/q.d,y:(ball.y-q.from.y)/q.d}));
  const sum={x:rad.reduce((v,r)=>v+r.x,0),y:rad.reduce((v,r)=>v+r.y,0)};
  if(Math.hypot(sum.x,sum.y)<1e-8)return null;
@@ -249,14 +249,20 @@ function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,allowRelinqu
      const deadline=Math.min(duration,q.cap.reaction);
      const margin=dist(q.from,at(deadline))-capacityDistance(q.cap,deadline)-c.receiveRadius;
      return {id:q.id,margin,radialSpeed,maxRunningSpeed,deadline,
-       basis:"nominal_dual_tackle_separation"};
+       basis:near.length===3?"nominal_triple_tackle_separation":"nominal_dual_tackle_separation"};
    });
    // Positive radial derivative and increasing distance minus reachable
    // radius prove no re-entry after the reaction/endpoint deadline.
    if(close.some(q=>q.radialSpeed<=q.maxRunningSpeed+1e-8||q.margin<=1e-8))continue;
    const clearance=rows.filter(q=>q!==actor&&!near.includes(q)).map(q=>{
      const along=Math.max(0,Math.min(speed*duration,(q.from.x-ball.x)*u.x+(q.from.y-ball.y)*u.y));
-     return {id:q.id,margin:dist(q.from,{x:ball.x+along*u.x,y:ball.y+along*u.y})-capacityDistance(q.cap,duration)-c.receiveRadius};
+     const margin=dist(q.from,{x:ball.x+along*u.x,y:ball.y+along*u.y})-capacityDistance(q.cap,duration)-c.receiveRadius;
+     // V113: a third challenger starts outside tackle reach, but inside
+     // reception reach. A whole-flight reach envelope is required;
+     // positive separation of the two tacklers does not clear this actor.
+     if(q===third&&margin<=1e-8)
+       return secondaryPressClearance(ball,u,speed,duration,q,c.model.tackleRadius,c.receiveRadius)??{id:q.id,margin};
+     return {id:q.id,margin};
    });
    if(clearance.some(q=>q.margin<=1e-8))continue;
    const positions=rows.map(q=>{
@@ -275,7 +281,9 @@ function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,allowRelinqu
    // Only after the observed stationary approach; no predicted possession.
    else if(allowRelinquishment&&own-opp>c.model.contestSeconds+1e-8)relinquishments.push(candidate);
  }
- options.sort((a,b)=>b.lead-a.lead||a.duration-b.duration||a.target.x-b.target.x||a.target.y-b.target.y);
+ // A crowded release should create distance, not repeatedly select a
+ // minimal touch with slightly better predicted access.
+ options.sort((a,b)=>(third?b.duration-a.duration:0)||b.lead-a.lead||a.duration-b.duration||a.target.x-b.target.x||a.target.y-b.target.y);
  // Prefer the existing own-access options. If none, select the smallest
  // qualified disadvantage, then shorter flight and stable coordinates.
  relinquishments.sort((a,b)=>b.lead-a.lead||a.duration-b.duration||a.target.x-b.target.x||a.target.y-b.target.y);
@@ -286,8 +294,13 @@ function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,allowRelinqu
   evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:near[0].id,
    startSeconds:start,endSeconds:start+p.duration,origin:ball,target:p.target,speed,
    clearance:p.clearance,positions:p.positions,randomDraws:0,
-   dualPressure:{basis:"nominal_dual_tackle_separation",rivalIds:near.map(q=>q.id),angleDegrees:p.degrees},
-   ...(relinquished?{observedDualRelinquishment:{basis:"nominal_dual_pressure_clearance_without_retention",candidateGridSize:85,
+   ...(near.length===2?{dualPressure:{basis:"nominal_dual_tackle_separation",rivalIds:near.map(q=>q.id),angleDegrees:p.degrees}}:{}),
+   ...(third?{observedThirdPressure:{basis:near.length===3?"nominal_triple_tackle_clearance":"nominal_dual_tackle_and_third_reach_clearance",thirdId:third.id,
+     tackleIds:near.map(q=>q.id),angleDegrees:p.degrees,
+     thirdDistance:third.d,tackleRadius:c.model.tackleRadius,receptionRadius:c.receiveRadius,
+     candidateGridSize:85,candidates:relinquished?relinquishments.length:options.length,
+     ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}}:
+     relinquished?{observedDualRelinquishment:{basis:"nominal_dual_pressure_clearance_without_retention",candidateGridSize:85,
      candidates:relinquishments.length,ownArrival:p.own,opponentArrival:p.opp,opponentLead:-p.lead,threshold:c.model.contestSeconds}}:
      {repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
      ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}})}};
@@ -446,6 +459,12 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  if(centered.length!==1)return null;
  const actor=centered[0],near=rows.filter(p=>p!==actor&&p.d<=c.model.tackleRadius+1e-8);
  if(actor.side==="for"&&!xi.some(x=>x.playerId===actor.id&&x.matchFitKnown===true&&finite(x.matchScore)))return null;
+ if(!repeatEscape&&(stationary||approached)&&c.contestEscapePolicy==="observed_dual_contest_v1"&&
+   c.shotSelectionPolicy==="prefer_clear_advance_v1"&&near.length===3&&
+   near.every(q=>q.side!==actor.side)&&rows.filter(q=>q!==actor&&!near.includes(q)&&q.d<=c.receiveRadius).length===0){
+   const third=[...near].sort((a,b)=>b.d-a.d||a.id.localeCompare(b.id))[0];
+   return resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,true,third);
+ }
  if(repeatEscape&&near.length===2)return resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end);
  // V80: two actual opponents in tackle reach may justify the same
  // physically bounded release on the first contact. This is NOT a
@@ -455,8 +474,18 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
    if(!touch){
      const boundary=resolveDualBoundaryPoke(c,rows,actor,near,ball,start,end);
      if(boundary)return boundary;
-     if(approached&&c.shotSelectionPolicy==="prefer_clear_advance_v1")
-       return resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,true);
+     if(approached&&c.shotSelectionPolicy==="prefer_clear_advance_v1"){
+       const relinquished=resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,true);
+       if(relinquished)return relinquished;
+     }
+     // V113 is a last resort for a stationary, uniquely centered touch.
+     // Exactly one additional opponent in the existing reception circle
+     // is eligible for the time-dependent clearance proof.
+     if((stationary||approached)&&c.shotSelectionPolicy==="prefer_clear_advance_v1"){
+       const secondary=rows.filter(q=>q!==actor&&!near.includes(q)&&q.d<=c.receiveRadius);
+       if(secondary.length===1&&secondary[0].side!==actor.side&&secondary[0].d>c.model.tackleRadius)
+         return resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,true,secondary[0]);
+     }
      return null;
    }
    const {repeatEscape:selection,...proof}=touch.evidence;
