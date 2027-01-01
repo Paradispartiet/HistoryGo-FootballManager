@@ -91,7 +91,8 @@ export function resolveShortThrow(c,xi,race,end){
      }).filter(q=>q.x>=0&&q.x<=c.width&&q.y>=0&&q.y<=c.length);
      return points.sort((a,b)=>dist(a,p.from)-dist(b,p.from)||a.y-b.y)[0];
    };
-   for(const depth of [3,5,7])for(const dy of [-8,-5,0,5,8]){
+   const scan=(depths,offsets)=>{
+   for(const depth of depths)for(const dy of offsets){
      const dest={x:ball.x+inward*depth,y:ball.y+dy};
      if(dest.y<.11||dest.y>c.length-.11)continue;
      const flight=dist(ball,dest)/10;
@@ -114,6 +115,16 @@ export function resolveShortThrow(c,xi,race,end){
        candidates.push({t,recv,dest,assignments,releaseSeconds,arrivalSeconds,clearance});
      }
    }
+   };
+   scan([3,5,7],[-8,-5,0,5,8]);
+   // V117: a congested corner-side throw may need a shorter target
+   // than the normal 3m grid. Keep the exact crossing, legal retreat,
+   // independent capacity clearance and existing flight speed. Only
+   // after the ordinary scan fails, look for an in-field short receipt.
+   const compactSearch=!candidates.length&&c.shotSelectionPolicy==="prefer_clear_advance_v1"&&
+     c.touchlineContestPolicy==="bounded_touchline_continuation_v1"&&
+     Math.min(ball.y,c.length-ball.y)<=8;
+   if(compactSearch)scan([1.5,2,2.5],[-3,-2,-1,0,1,2,3]);
    candidates.sort((a,b)=>a.arrivalSeconds-b.arrivalSeconds||a.t.id.localeCompare(b.t.id)||a.recv.id.localeCompare(b.recv.id)||a.dest.x-b.dest.x||a.dest.y-b.dest.y);
    const selected=candidates[0];
    if(!selected)return null;
@@ -123,6 +134,7 @@ export function resolveShortThrow(c,xi,race,end){
      geometry:{basis:"nominal_legal_short_throw_clear_receipt",boundary:b,restartSide:side,
        throwerId:t.id,receiverId:recv.id,ball,target:dest,releaseSeconds,arrivalSeconds,assignments,clearance,
        selection:{basis:"nominal_legal_throw_options",feasibleCount:candidates.length,
+         ...(compactSearch?{compactCornerOutlet:true}:{}),
          retreatedIds:assignments.filter(p=>p.side!==side&&dist(p.from,p.target)>0).map(p=>p.id)},randomDraws:0}};
  };
  const thrower=nearest(own,ball),receiver=nearest(own.filter(p=>p!==thrower),target);
