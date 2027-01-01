@@ -9,7 +9,7 @@ import {continuityLimits,continuityKey,continuousShotKey,continuousShotRoll,seal
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
 import {validTransitionPolicy,chooseLossResponse} from "./football-matchday-local-transition.js";
 import {validLocalDuel,resolveLocalDefensiveDuel} from "./football-matchday-local-duel.js";
-import {chooseLocalCarry,chooseClosingProtection,choosePressureEscapeCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
+import {chooseLocalCarry,chooseClosingProtection,chooseClosingReceiptProtection,choosePressureEscapeCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
 import {allocateLocalOrganization} from "./football-matchday-local-organization.js";
 import {chooseLocalShot,resolveLocalShot} from "./football-matchday-local-shot.js";
 // Local, explicitly simulated movement in metres and seconds. One shared
@@ -591,6 +591,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const retainedGroundBall=(latest?.kind==="carry"&&latest.result==="carry_retained")||
       (latest?.kind==="pass"&&latest.result==="received"&&origin&&latest.ballPosition&&distance(origin,latest.ballPosition)<=1e-8);
     if(!quick&&!a&&!carry)carry=chooseClosingProtection(space,config,xi,state,end,keeperFallback&&retainedGroundBall);
+    if(!quick&&!a&&!carry)carry=chooseClosingReceiptProtection(space,config,xi,state,end,latest);
     if(!quick&&!a&&!carry)carry=choosePressureEscapeCarry(space,config,xi,state,end,
       keeperFallback&&latest?.kind==="defensive_duel"&&latest.result==="shielded_retained");
     if(carry){

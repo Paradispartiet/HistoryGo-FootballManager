@@ -3699,6 +3699,114 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(poke114(c,fullXi36,opposed,5400,false,null,true),null);
         console.log("V114 collective release: all challengers independently cleared; no forced receipt");
       }
+      // V115: exact touchline contest from the additional n1 replay.
+      {
+        const {resolveContestPoke:poke115}=await import("../src/football-matchday-local-contest.js");
+        const coordinates={
+          bh5:[33.57609123816948,30.070342039131774,0.9497097143434168],
+          bh4:[43.34991733623718,35.886417660971986,1],
+          bh0:[20.731587745459123,32.532922428510076,1],
+          d1:[17.285752067383747,77.1894726458824,1],
+          d2:[41.09518121443886,60.37559660682832,1],
+          d3:[30.564036243813035,69.92511089570412,1],
+          bh1:[5.1177807766837065,43.435209749352076,1],
+          bh2:[1.4649103961342353,64.58659374016825,1],
+          bh3:[37.030080031024035,26.979698778624087,1],
+          bh6:[43.66552344672801,32.36492361732852,1],
+          bh7:[28.743405710730244,37.86271525787712,1],
+          bh8:[29.078468542509967,32.26750355696363,0.9894022046411087],
+          bh9:[38.75388937264427,38.11082763727504,1],
+          bh10:[48.062222169438385,32.927371704971215,1],
+          d4:[5.276204954136159,66.0809368459388,1],
+          d5:[24.647839687299403,69.56130325984356,1],
+          d6:[36.458742595299896,60.765581167122676,0.9987862499760497],
+          d7:[38.06982133084017,62.66910268024363,1],
+          d8:[1.7543275726918113,64.7019162170429,1],
+          d9:[24.525128407939093,72.85487792019269,1],
+          d10:[38.315812700212064,70.51638781577323,1],
+          d11:[40.10110163467967,73.66760106177851,1],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,capacity:{...p.capacity,readiness:coordinates[p.id][2]}}))};
+        const ball={x:1.4649103961342353,y:64.58659374016825},start=859.983838773775;
+        const race={result:"contested_recovery",contestId:"d8",terminal:{control:"loose",playerId:null,seconds:start},
+          ballPosition:ball,space:{pos:id=>({x:coordinates[id][0],y:coordinates[id][1]})}};
+        const prior={carrierId:"bh2",rivalId:"d8",priorLead:.2065276617364471};
+        const release=poke115(c,fullXi36,race,2700,false,prior,true);
+        assert.equal(release?.evidence.touchlineRelease.basis,"verified_straight_touchline_extension");
+        assert.equal(release.boundary.basis,"whole_ball_touchline_clear_poke");
+        assert.equal(release.boundary.lastTouch.id,"bh2");
+        assert.ok(release.boundary.outside.x<-release.boundary.ballRadius);
+        assert.equal(release.terminal.control,"loose");
+        assert.equal(release.terminal.playerId,null);
+        assert.ok(release.terminal.seconds>start+.25&&release.terminal.seconds<=start+.35);
+        assert.ok(release.evidence.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        assert.equal(release.evidence.randomDraws,0);
+        assert.equal(poke115(c,fullXi36,race,start+.25,false,prior,true),null);
+        assert.equal(poke115({...c,touchlineContestPolicy:undefined},fullXi36,race,2700,false,prior,true)?.evidence.touchlineRelease?.basis,undefined);
+        console.log("V115 straight touchline extension: whole-ball crossing, no artificial control");
+      }
+      // V115: recorded start/end positions from the n2 closing receipt.
+      // Use linear fixture trajectories; the full replay verifies the
+      // actual capacity paths. Carrier center and ball are distinct.
+      {
+        const {chooseClosingReceiptProtection:close115,executeLocalCarry:execute115}=await import("../src/football-matchday-local-carry.js");
+        const {createLocalSpace:space115}=await import("../src/football-matchday-local-space.js");
+        const coordinates={
+          bh5:[6.416460747771382,42.30425740989526,6.405419760940322,42.23927196917833],
+          bh4:[5.959955811932956,61.57804182556329,5.959955811932956,61.51058239141607],
+          bh0:[25.992713426604144,18.863993887925016,25.992713426604144,18.796507034257036],
+          d1:[25.294490130730274,92.75807173269857,25.294490130730274,92.75807173269857],
+          d2:[20.079164624220127,85.41945050994549,20.079164624220127,85.41945050994549],
+          d3:[2.7738977992414746,84.66423929387383,2.770067898841625,84.59686120187851],
+          bh1:[19.345331708308553,25.60066107118985,19.345331708308553,25.53317421752187],
+          bh2:[2.198328865374955,28.57942030856118,2.198328865374955,28.5119334548932],
+          bh3:[6.515202932010873,42.2841994216474,6.513071806111029,42.21792279977016],
+          bh6:[38.062763381242576,27.783681092169484,38.062763381242576,27.716194238501505],
+          bh7:[2.8114309322076214,61.902595204064546,2.77148160913772,61.851328077146206],
+          bh8:[5.800870528197022,26.48411780084686,5.800870528197022,26.55160465451484],
+          bh9:[11.240041306488095,16.75148230295139,11.240041306488095,16.81896915661937],
+          bh10:[21.411928195185837,29.591420598521083,21.411928195185837,29.658907452189062],
+          d4:[15.591173034789776,84.9793410183401,15.591173034789776,84.9793410183401],
+          d5:[1.0735505920393373,89.604186849012,1.0735505920393373,89.604186849012],
+          d6:[41.65382669656777,86.6264999850765,41.65382669656777,86.6264999850765],
+          d7:[11.658485491871703,85.35503254667027,11.61076508000213,85.3073121348007],
+          d8:[7.936078228314381,85.18682332558633,7.888357816444809,85.23454373745591],
+          d9:[6.340742425832811,41.858591764530885,6.340742425832811,41.858591764530885],
+          d10:[25.372140463665534,85.72634550913827,25.372140463665534,85.72634550913827],
+          d11:[32.29535845191275,86.0746433243732,32.29535845191275,86.0746433243732],
+        };
+        const c=experiment92,start=2699.6663061600543,end=2700;
+        const state={control:"against",playerId:"d9",seconds:start};
+        const ball={x:6.215118106867839,y:41.11918759191327};
+        const latest={kind:"loose_ball",result:"controlled_recovery",after:state,ballPosition:ball,contestPoke:{target:ball}};
+        const makeSpace=(blocked=false,moving=false)=>{
+          const players=c.players.map(p=>{
+            const [x,y,X,Y]=coordinates[p.id],target=blocked&&p.id==="bh5"?ball:
+              moving&&p.id==="d9"?{x:X+.1,y:Y}:{x:X,y:Y};
+            return {id:p.id,side:p.side,path:[{seconds:start,x,y},{seconds:end,...target}]};
+          });
+          const local=space115({...c,basis:"authored_local_trajectories",players},fullXi36,start,end);
+          return {...local,targets:players.map(p=>({id:p.id,from:p.path[0],target:p.path[1]}))};
+        };
+        const space=makeSpace(),origin=space.pos("d9",start);
+        assert.ok(space.traceBall("against",origin,origin,start,end));
+        assert.equal(space.traceBall("against",ball,ball,start,end),null);
+        const cue=close115(space,c,fullXi36,state,end,latest);
+        assert.ok(cue);
+        assert.deepEqual(cue.origin,ball);
+        assert.deepEqual(cue.carrierPoint,origin);
+        const held=execute115(space,c,cue);
+        assert.equal(held.result,"carry_retained");
+        assert.equal(held.terminal.seconds,end);
+        assert.deepEqual(held.point,ball);
+        assert.deepEqual(held.space.pos("d9",end),origin);
+        assert.equal(held.contact,null);
+        assert.equal(close115(makeSpace(true),c,fullXi36,state,end,latest),null);
+        assert.equal(close115(makeSpace(false,true),c,fullXi36,state,end,latest),null);
+        assert.equal(close115(space,c,fullXi36,state,end,{...latest,ballPosition:origin}),null);
+        assert.equal(close115(space,{...c,shotSelectionPolicy:undefined},fullXi36,state,end,latest),null);
+        console.log("V115 witnessed closing receipt: ball point preserved through period end");
+      }
       const {auditTacticalVariation:variation99}=await import("../src/football-matchday-full-match-audit.js");
       // Separate opt-in sample. Never compare a partial count to a full match total.
       for(const n of [3,5]){

@@ -65,8 +65,38 @@ export function chooseClosingProtection(space,config,xi,state,end,keeperOutlet=f
    arrivalSeconds:end,origin,target:{...origin},progress:0,observedClearance:0};
 }
 
+// V115: a witnessed stationary loose-ball recovery can leave the ball
+// within reach but not at the player's center. Near the whistle, verify
+// the *actual* ball point throughout the remaining interval. The carrier's
+// authored path must be stationary, and must not be moved onto the ball.
+export function chooseClosingReceiptProtection(space,config,xi,state,end,latest){
+ if(config?.fullMatchPolicy!=="audited_half_prefix_v1"||config.shotSelectionPolicy!=="prefer_clear_advance_v1"||
+   config.carryPolicy!=="controlled_ground_carry_v1"||
+   !(end===2700&&config.halftimeCarryover===undefined||end===5400&&config.halftimeCarryover!==undefined)||
+   !["for","against"].includes(state?.control)||!finite(config.receiveRadius)||config.receiveRadius<=0||!finite(state.seconds)||end-state.seconds<=1e-6||end-state.seconds>1||
+   latest?.kind!=="loose_ball"||latest.result!=="controlled_recovery"||
+   latest.after?.seconds!==state.seconds||latest.after?.playerId!==state.playerId||latest.after?.control!==state.control)return null;
+ const ball=latest.ballPosition,touch=latest.contestPoke?.target;
+ if(!finite(ball?.x)||!finite(ball?.y)||ball.x<0||ball.x>config.width||ball.y<0||ball.y>config.length||
+   !finite(touch?.x)||!finite(touch?.y)||distance(ball,touch)>1e-8)return null;
+ const carrier=config.players.find(p=>p.id===state.playerId&&p.side===state.control&&!p.isKeeper);
+ if(!carrier||state.control==="for"&&!xi.some(q=>q.playerId===carrier.id&&q.matchFitKnown===true&&finite(q.matchScore)))return null;
+ const at=space.pos(carrier.id,state.seconds),last=space.pos(carrier.id,end),plan=space.targets?.find(q=>q.id===carrier.id);
+ if(!at||!last||!plan?.from||!plan?.target||distance(plan.from,at)>1e-8||distance(plan.target,at)>1e-8||
+   distance(last,at)>1e-8||distance(at,ball)>config.receiveRadius+1e-8||
+   distance(at,ball)<=1e-8||space.traceBall(state.control,ball,ball,state.seconds,end))return null;
+ return {basis:"simulated_verified_receipt_closing_protection",carrierId:carrier.id,side:state.control,
+   startSeconds:state.seconds,releaseSeconds:state.seconds+Math.min(.25,(end-state.seconds)/2),
+   arrivalSeconds:end,origin:{...ball},target:{...ball},carrierPoint:{...at},progress:0,observedClearance:0};
+}
 export function executeLocalCarry(space,config,cue){
  if(!cue)return null;
+ if(cue.basis==="simulated_verified_receipt_closing_protection"){
+   const {side,carrierId,origin,startSeconds,arrivalSeconds}=cue;
+   const contact=space.traceBall(side,origin,origin,startSeconds,arrivalSeconds);
+   return {result:contact?"carry_challenged":"carry_retained",terminal:{control:contact?"loose":side,
+     playerId:contact?null:carrierId,seconds:contact?.seconds??arrivalSeconds},point:origin,contact,space};
+ }
  // The carrier waits until committing, then follows a continuous bounded
  // trajectory. Other actors keep their existing intentions until replan.
  const {origin,target,startSeconds,releaseSeconds,arrivalSeconds,carrierId,side}=cue;
