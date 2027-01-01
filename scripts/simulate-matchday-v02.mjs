@@ -3555,6 +3555,150 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(restart112(c,fullXi36,space,{...state,control:"for"},foul,5400),null);
         console.log("V112 touchline free kick: in-field retreat, full legal distance, actual short receipt");
       }
+      // V113: two tacklers and one opponent in reception reach at a
+      // witnessed stationary midfield contest. Each gets a separate proof.
+      {
+        const {resolveContestPoke:poke113}=await import("../src/football-matchday-local-contest.js");
+        const {resolveLooseBallRace:race113}=await import("../src/football-matchday-local-space.js");
+        const coordinates={
+          bh5:[34.99617675236966,67.56045354766026,1],
+          bh4:[33.73980391956169,52.25076050388053,1],
+          bh0:[35.99900216956273,27.287263543355685,1],
+          d1:[34.9137965380539,87.08619997174354,1],
+          d2:[36.560770858276726,73.93478517361648,1],
+          d3:[34.8820159862242,67.14323945120233,1],
+          bh1:[41.44988961986373,55.908922120270375,1],
+          bh2:[39.88104113011619,64.16367272287168,1],
+          bh3:[48.90013298660361,77.32194316045808,1],
+          bh6:[34.9990973051248,67.56915041610677,1],
+          bh7:[33.96695265197226,60.86222655034351,1],
+          bh8:[38.766441779100916,61.39752729072178,1],
+          bh9:[35.61252009248392,67.2396663727609,1],
+          bh10:[48.952640083138455,51.61979866096228,1],
+          d4:[41.93227126302496,77.11327894251055,1],
+          d5:[33.34491273412497,76.66064623348854,1],
+          d6:[31.458911571080005,80.20694019873781,1],
+          d7:[37.81357322448276,74.7078768414026,1],
+          d8:[26.402855112628785,82.53662240573489,1],
+          d9:[40.17300979835049,79.28962850410736,1],
+          d10:[29.284251666364778,77.52504900968162,1],
+          d11:[35.200486962420136,79.13996581907034,1],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,capacity:{...p.capacity,readiness:coordinates[p.id][2]}}))};
+        const ball={x:34.8820159862242,y:67.14323945120233},start=4971.400393811145;
+        const race={result:"contested_recovery",contestId:"d3",terminal:{control:"loose",playerId:null,seconds:start},
+          ballPosition:ball,space:{pos:id=>({x:coordinates[id][0],y:coordinates[id][1]})}};
+        const release=poke113(c,fullXi36,race,5400,false,null,true);
+        assert.ok(release);
+        const proof=release.evidence,third=proof.observedThirdPressure;
+        assert.equal(third.basis,"nominal_dual_tackle_and_third_reach_clearance");
+        assert.equal(third.thirdId,"bh9");
+        assert.deepEqual(third.tackleIds,["bh5","bh6"]);
+        assert.ok(third.thirdDistance>c.model.tackleRadius&&third.thirdDistance<=c.receiveRadius);
+        assert.equal(release.terminal.control,"loose");
+        assert.equal(release.terminal.playerId,null);
+        assert.equal(proof.randomDraws,0);
+        assert.equal(proof.repeatEscape,undefined);
+        assert.equal(proof.clearance.length,c.players.length-1);
+        assert.ok(proof.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        const witness=proof.clearance.find(q=>q.id==="bh9");
+        assert.equal(witness.basis,"nominal_secondary_press_reach_envelope");
+        assert.ok(witness.earlyMargin>0&&witness.reactionMargin>0);
+        const receipt=race113(c,fullXi36,release.space,release.terminal,release.ballPosition,{x:0,y:0},5400,{disableContestPoke:true});
+        assert.equal(receipt.result,"controlled_recovery");
+        assert.equal(receipt.terminal.playerId,"d3");
+        assert.ok(receipt.terminal.seconds>release.terminal.seconds);
+        assert.equal(poke113(c,fullXi36,race,5400,false,null,false),null);
+        assert.equal(poke113({...c,shotSelectionPolicy:undefined},fullXi36,race,5400,false,null,true)?.evidence.observedThirdPressure,undefined);
+        assert.equal(poke113(c,fullXi36,race,start+.1,false,null,true),null);
+        // Synthetic companion: the third challenger advances radially
+        // into tackle reach. Three separate monotone separation proofs.
+        const p=race.space.pos("bh9"),d=Math.hypot(p.x-ball.x,p.y-ball.y);
+        const tripleRace={...race,space:{pos:id=>id==="bh9"?{x:ball.x+(p.x-ball.x)*.44/d,y:ball.y+(p.y-ball.y)*.44/d}:race.space.pos(id)}};
+        const triple=poke113(c,fullXi36,tripleRace,5400,false,null,true);
+        assert.equal(triple?.evidence.observedThirdPressure.basis,"nominal_triple_tackle_clearance");
+        assert.equal(triple.terminal.control,"loose");
+        assert.equal(triple.evidence.clearance.filter(q=>q.basis==="nominal_triple_tackle_separation").length,3);
+        assert.ok(triple.evidence.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        const fourth={...tripleRace,space:{pos:id=>id==="bh7"?{x:ball.x+.65,y:ball.y}:tripleRace.space.pos(id)}};
+        const collective=poke113(c,fullXi36,fourth,5400,false,null,true);
+        assert.equal(collective?.evidence.observedCollectivePressure?.rivalIds.length,4);
+        assert.equal(collective.terminal.control,"loose");
+        assert.equal(collective.evidence.observedThirdPressure,undefined);
+        assert.ok(collective.evidence.clearance.every(q=>q.margin>0));
+        console.log("V113 three challengers: individual clearance proof, independent race");
+      }
+      // V114: a cluster is checked as a set, with no count-specific
+      // increase in reach or assignment of possession.
+      {
+        const {resolveContestPoke:poke114}=await import("../src/football-matchday-local-contest.js");
+        const {resolveLooseBallRace:race114}=await import("../src/football-matchday-local-space.js");
+        const coordinates={
+          bh5:[32.91719528397381,64.84398668841752,1],
+          bh4:[33.5749414517677,55.83714968442103,1],
+          bh0:[35.738330214795454,30.876958939462195,1],
+          d1:[34.64877252994552,83.49832772033226,1],
+          d2:[35.3262264625434,70.56557603667419,1],
+          d3:[32.65545324640576,64.64256483270164,1],
+          bh1:[38.99651857340026,58.5304523927463,1],
+          bh2:[36.30282375841054,64.44393874364131,1],
+          bh3:[46.0954711917209,75.06581121102175,1],
+          bh6:[32.92267580545587,64.84906589184197,1],
+          bh7:[32.84568667265213,63.999432950763406,1],
+          bh8:[35.67656876851439,63.1820960299111,1],
+          bh9:[33.048580993988324,64.85395502412959,1],
+          bh10:[46.19328865992035,53.9279127881546,1],
+          d4:[39.86539466710471,74.16867374261135,1],
+          d5:[33.30010748038729,73.07155096921132,1],
+          d6:[31.86650363151379,76.6362259951543,1],
+          d7:[36.308042399322915,71.44622601750747,1],
+          d8:[27.691800201147306,79.17964475397659,1],
+          d9:[38.62720108925636,76.04171946476059,1],
+          d10:[30.333573001268586,74.09099834880202,1],
+          d11:[34.71296087612098,75.57911412528574,1],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,capacity:{...p.capacity,readiness:coordinates[p.id][2]}}))};
+        const ball={x:32.65545324640576,y:64.64256483270164},start=4978.774873674785;
+        const race={result:"contested_recovery",contestId:"d3",terminal:{control:"loose",playerId:null,seconds:start},
+          ballPosition:ball,space:{pos:id=>({x:coordinates[id][0],y:coordinates[id][1]})}};
+        const release=poke114(c,fullXi36,race,5400,false,null,true);
+        assert.ok(release);
+        const proof=release.evidence,cluster=proof.observedCollectivePressure;
+        assert.equal(cluster.basis,"nominal_all_challenger_ground_clearance");
+        assert.deepEqual(cluster.rivalIds,["bh5","bh6","bh7","bh9"]);
+        assert.equal(proof.speed,c.model.ballSpeed);
+        assert.equal(cluster.candidateGridSize,288);
+        assert.ok(Math.abs(cluster.lead)>c.model.contestSeconds);
+        assert.equal(release.terminal.control,"loose");
+        assert.equal(release.terminal.playerId,null);
+        assert.equal(proof.randomDraws,0);
+        assert.equal(proof.clearance.length,c.players.length-1);
+        assert.ok(proof.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        const witnessed=proof.clearance.filter(q=>q.basis==="nominal_collective_clearance_reaction_envelope");
+        assert.equal(witnessed.length,4);
+        assert.ok(witnessed.every(q=>q.projection>0&&q.rate>q.speedCap&&q.reactionSeconds>0));
+        assert.ok(proof.endSeconds-proof.startSeconds<=1);
+        const receipt=race114(c,fullXi36,release.space,release.terminal,release.ballPosition,{x:0,y:0},5400,{disableContestPoke:true});
+        assert.equal(receipt.result,"controlled_recovery");
+        assert.equal(receipt.terminal.playerId,"d10");
+        assert.equal(receipt.terminal.control,"against");
+        assert.ok(receipt.terminal.seconds>release.terminal.seconds);
+        assert.equal(poke114(c,fullXi36,race,5400,false,null,false),null);
+        assert.equal(poke114({...c,shotSelectionPolicy:undefined},fullXi36,race,5400,false,null,true),null);
+        assert.equal(poke114(c,fullXi36,race,start+.1,false,null,true),null);
+        // Synthetic fifth challenger in the same pressure cone.
+        const p=race.space.pos("bh7"),d=Math.hypot(p.x-ball.x,p.y-ball.y);
+        const five={...race,space:{pos:id=>id==="bh8"?{x:ball.x+(p.x-ball.x)*.62/d,y:ball.y+(p.y-ball.y)*.62/d}:race.space.pos(id)}};
+        const fifth=poke114(c,fullXi36,five,5400,false,null,true);
+        assert.equal(fifth?.evidence.observedCollectivePressure.rivalIds.length,5);
+        assert.equal(fifth.evidence.clearance.filter(q=>q.basis==="nominal_collective_clearance_reaction_envelope").length,5);
+        assert.ok(fifth.evidence.clearance.every(q=>q.margin>0));
+        // Diametrically opposed challengers leave no separating ray.
+        const t=race.space.pos("bh5"),D=Math.hypot(t.x-ball.x,t.y-ball.y);
+        const opposed={...race,space:{pos:id=>id==="bh7"?{x:ball.x-(t.x-ball.x)*.65/D,y:ball.y-(t.y-ball.y)*.65/D}:race.space.pos(id)}};
+        assert.equal(poke114(c,fullXi36,opposed,5400,false,null,true),null);
+        console.log("V114 collective release: all challengers independently cleared; no forced receipt");
+      }
       const {auditTacticalVariation:variation99}=await import("../src/football-matchday-full-match-audit.js");
       // Separate opt-in sample. Never compare a partial count to a full match total.
       for(const n of [3,5]){
