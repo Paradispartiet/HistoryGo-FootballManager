@@ -230,13 +230,13 @@ export function repeatPressGrid(refine=false){
 // V57: nominal simultaneous two-presser release. Unique centered
 // actor may touch, but both rivals must be separating throughout flight.
 // Their initial tackle proximity is NOT evidence of exclusive control.
-function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end){
+function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,allowRelinquishment=false){
  const speed=6;
  if(near.length!==2||actor.cap.speed>=speed||near.some(q=>q.side===actor.side||q.d<=.05))return null;
  const rad=near.map(q=>({q,x:(ball.x-q.from.x)/q.d,y:(ball.y-q.from.y)/q.d}));
  const sum={x:rad.reduce((v,r)=>v+r.x,0),y:rad.reduce((v,r)=>v+r.y,0)};
  if(Math.hypot(sum.x,sum.y)<1e-8)return null;
- const base=Math.atan2(sum.y,sum.x),options=[];
+ const base=Math.atan2(sum.y,sum.x),options=[],relinquishments=[];
  for(const duration of [.15,.25,.35,.45,.55])for(let degrees=-60;degrees<=60;degrees+=7.5){
    if(start+duration>=end)continue;
    const angle=base+degrees*Math.PI/180,u={x:Math.cos(angle),y:Math.sin(angle)};
@@ -268,19 +268,29 @@ function resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end){
    }));
    const own=Math.min(...access.filter(q=>q.side===actor.side).map(q=>q.time));
    const opp=Math.min(...access.filter(q=>q.side!==actor.side).map(q=>q.time));
-   if(!finite(own)||!finite(opp)||start+duration+own>=end||opp-own<=c.model.contestSeconds+1e-8)continue;
-   options.push({duration,degrees,target,positions,clearance:[...close,...clearance],own,opp,lead:opp-own});
+   if(!finite(own)||!finite(opp)||start+duration+Math.min(own,opp)>=end)continue;
+   const candidate={duration,degrees,target,positions,clearance:[...close,...clearance],own,opp,lead:opp-own};
+   if(opp-own>c.model.contestSeconds+1e-8)options.push(candidate);
+   // V111: a pressured player may clear safely without retaining the ball.
+   // Only after the observed stationary approach; no predicted possession.
+   else if(allowRelinquishment&&own-opp>c.model.contestSeconds+1e-8)relinquishments.push(candidate);
  }
  options.sort((a,b)=>b.lead-a.lead||a.duration-b.duration||a.target.x-b.target.x||a.target.y-b.target.y);
- const p=options[0];if(!p)return null;
+ // Prefer the existing own-access options. If none, select the smallest
+ // qualified disadvantage, then shorter flight and stable coordinates.
+ relinquishments.sort((a,b)=>b.lead-a.lead||a.duration-b.duration||a.target.x-b.target.x||a.target.y-b.target.y);
+ const p=options[0]??relinquishments[0];if(!p)return null;
+ const relinquished=!options.length;
  return {terminal:{control:"loose",playerId:null,seconds:start+p.duration},ballPosition:p.target,
   space:{pos:id=>p.positions.find(q=>q.id===id)??null},
   evidence:{basis:"nominal_contested_toe_poke_not_tracking",actorId:actor.id,rivalId:near[0].id,
    startSeconds:start,endSeconds:start+p.duration,origin:ball,target:p.target,speed,
    clearance:p.clearance,positions:p.positions,randomDraws:0,
    dualPressure:{basis:"nominal_dual_tackle_separation",rivalIds:near.map(q=>q.id),angleDegrees:p.degrees},
-   repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
-     ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}}};
+   ...(relinquished?{observedDualRelinquishment:{basis:"nominal_dual_pressure_clearance_without_retention",candidateGridSize:85,
+     candidates:relinquishments.length,ownArrival:p.own,opponentArrival:p.opp,opponentLead:-p.lead,threshold:c.model.contestSeconds}}:
+     {repeatEscape:{basis:"nominal_repeated_press_access_choice",candidateGridSize:85,candidates:options.length,
+     ownArrival:p.own,opponentArrival:p.opp,lead:p.lead,threshold:c.model.contestSeconds}})}};
 }
 // V110: two tacklers can force a unique centered player to clear a
 // whole ball across one reachable line, not just near a corner. The
@@ -390,7 +400,7 @@ function resolveOpposedClearance(c,rows,actor,rivals,ball,start,end){
      origin:ball,target:p.target,startSeconds:start,endSeconds:start+p.duration,speed,clearance:p.clearance,positions:p.positions,
      opposedGroundClearance:{rivalIds:rivals.map(q=>q.id),approaches:rivals.map(q=>({id:q.id,from:q.from,distance:q.d}))},randomDraws:0}};
 }
-export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null,stationary=false,previous=null){
+export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceipt=null,stationary=false,previous=null,approached=false){
  if(c.fullMatchPolicy!=="audited_half_prefix_v1"||!validContestContinuation(c)||
   race?.result!=="contested_recovery"||!race.contestId||!race.space)return null;
  const ball=race.ballPosition,start=race.terminal.seconds,speed=6;
@@ -426,7 +436,7 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
    // An earlier center arrival is not exclusive access. Keep the loose
    // state and require the existing swept clearance and independent race.
    const advanced={...race,terminal:{control:"loose",playerId:null,seconds:start+first.time},space:{pos:at}};
-   const poke=resolveContestPoke(c,xi,advanced,end,false,null,false,previous);
+   const poke=resolveContestPoke(c,xi,advanced,end,false,null,false,previous,true);
    if(!poke)return null;
    return {...poke,evidence:{...poke.evidence,contestApproach:{
      basis:"nominal_stationary_contest_center_approach",startSeconds:start,endSeconds:advanced.terminal.seconds,
@@ -442,7 +452,13 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
  // repeated recovery; keep that evidence distinct for later decisions.
  if(c.contestEscapePolicy==="observed_dual_contest_v1"&&near.length===2){
    const touch=resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end);
-   if(!touch)return resolveDualBoundaryPoke(c,rows,actor,near,ball,start,end);
+   if(!touch){
+     const boundary=resolveDualBoundaryPoke(c,rows,actor,near,ball,start,end);
+     if(boundary)return boundary;
+     if(approached&&c.shotSelectionPolicy==="prefer_clear_advance_v1")
+       return resolveDoublePressPoke(c,xi,rows,actor,near,ball,start,end,true);
+     return null;
+   }
    const {repeatEscape:selection,...proof}=touch.evidence;
    return {...touch,evidence:{...proof,observedDualPressure:{
      ...selection,basis:"nominal_observed_dual_pressure_access_choice",rivalIds:near.map(q=>q.id)}}};

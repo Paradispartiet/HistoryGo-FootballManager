@@ -3439,6 +3439,63 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(poke110(experiment92,fullXi36,goalRace,820,false,null,true)?.evidence.dualBoundaryRelease?.receptionGap,undefined);
         console.log("V110 dual-pressure reception gap: lawful whole-ball release, no forced possession");
       }
+      // V111: an actual stationary midfield duel from the active
+      // pressure experiment. Clearance must not imply retained possession.
+      {
+        const {resolveContestPoke:poke111}=await import("../src/football-matchday-local-contest.js");
+        const {resolveLooseBallRace:race111}=await import("../src/football-matchday-local-space.js");
+        const coordinates={
+          bh5:[18.660468414721418,38.348572355539346,0.9778786308314567],
+          bh4:[18.215655919967578,38.12742718788759,1],
+          bh0:[27.259187543256353,22.725864099054206,1],
+          d1:[25.21741410066612,81.1924308674559,1],
+          d2:[48.72701131733913,74.82938274631042,1],
+          d3:[42.99655861081324,75.740460432426,1],
+          bh1:[15.223169793007118,39.29717586085713,1],
+          bh2:[14.160071751728076,36.21211806963674,1],
+          bh3:[25.20296395774823,35.60187651708933,1],
+          bh6:[16.585522149500306,37.116590399334314,1],
+          bh7:[10.196880851945055,60.56909100461621,1],
+          bh8:[13.251309681350103,59.40689151080569,1],
+          bh9:[16.91363717478622,58.13718858738401,1],
+          bh10:[19.060969492574547,40.921226612276506,0.9904071939663202],
+          d4:[24.832013358736717,72.31796443713858,1],
+          d5:[37.09277915856887,74.49010583441026,1],
+          d6:[22.930336148674613,68.1248189534731,1],
+          d7:[39.548256747998245,69.33556994770024,1],
+          d8:[19.051257383914066,69.1279621141545,1],
+          d9:[18.375107570877347,38.89114352184827,1],
+          d10:[54.009980297666594,77.89672928701063,1],
+          d11:[53.13506557736681,73.99516927571966,1],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,capacity:{...p.capacity,readiness:coordinates[p.id][2]}}))};
+        const ball={x:17.640804171419273,y:38.738505002645404},start=2070.2760290620254;
+        const race={result:"contested_recovery",contestId:"bh4",terminal:{control:"loose",playerId:null,seconds:start},
+          ballPosition:ball,space:{pos:id=>({x:coordinates[id][0],y:coordinates[id][1]})}};
+        const release=poke111(c,fullXi36,race,2700,false,null,true);
+        assert.ok(release?.evidence.observedDualRelinquishment);
+        const proof=release.evidence,decision=proof.observedDualRelinquishment;
+        assert.equal(proof.contestApproach.actorId,"d9");
+        assert.equal(proof.actorId,"d9");
+        assert.equal(release.terminal.control,"loose");
+        assert.equal(release.terminal.playerId,null);
+        assert.equal(proof.randomDraws,0);
+        assert.equal(proof.repeatEscape,undefined);
+        assert.equal(proof.observedDualPressure,undefined);
+        assert.ok(decision.opponentLead>c.model.contestSeconds);
+        assert.ok(Math.abs(decision.ownArrival-decision.opponentArrival-decision.opponentLead)<1e-8);
+        assert.equal(proof.clearance.length,c.players.length-1);
+        assert.ok(proof.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        const recovered=race111(c,fullXi36,release.space,release.terminal,release.ballPosition,{x:0,y:0},2700,{disableContestPoke:true});
+        assert.equal(recovered.result,"controlled_recovery");
+        assert.equal(recovered.terminal.control,"for");
+        assert.equal(recovered.terminal.playerId,"bh1");
+        assert.ok(recovered.terminal.seconds>release.terminal.seconds);
+        assert.equal(poke111(c,fullXi36,race,2700,false,null,false),null);
+        assert.equal(poke111({...c,shotSelectionPolicy:undefined},fullXi36,race,2700,false,null,true)?.evidence.observedDualRelinquishment,undefined);
+        assert.equal(poke111(c,fullXi36,race,start+.2,false,null,true),null);
+        console.log("V111 dual-pressure clearance: independent opponent recovery, no forced possession");
+      }
       const {auditTacticalVariation:variation99}=await import("../src/football-matchday-full-match-audit.js");
       // Separate opt-in sample. Never compare a partial count to a full match total.
       for(const n of [3,5]){
