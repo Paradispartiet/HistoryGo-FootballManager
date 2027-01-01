@@ -1,0 +1,151 @@
+{
+  "schema": "hgfm.brann.season-evidence.v1",
+  "reviewedOn": "2026-12-12",
+  "scope": "Supplemental research kept off PR 807 so existing CI can finish. Provider snapshots are separate; no production approval or numerical game ratings.",
+  "records": [
+    {
+      "id": "kristall_mani_ingason",
+      "sources": [
+        {
+          "url": "https://www.fotmob.com/players/856936/kristall-ingason",
+          "competition": "Eliteserien 2026",
+          "minutes": 1648,
+          "appearances": 24,
+          "goals": 10,
+          "assists": 3,
+          "xg": 6.54,
+          "shots": 34,
+          "shotsOnTarget": 21,
+          "chancesCreated": 22,
+          "xa": 2.76,
+          "comparison": "Provider trait indicators: goals 99%, shots 81%, chances created 57% versus midfielders. Method and sample may differ from season totals."
+        },
+        {
+          "url": "https://www.brann.no/lag/kristall-ingason",
+          "competition": "Eliteserien 2026",
+          "minutes": 1669,
+          "appearances": 24,
+          "goals": 10,
+          "assists": 3
+        },
+        {
+          "url": "https://underdogfi.com/players/p_1eni1S?period=p_1eni1S_2026",
+          "comparison": "Winger comparison: chance-creation rate 4.4/10, shooting accuracy 7.2/10; different positional cohort."
+        }
+      ],
+      "recommendation": {
+        "finishing": "new candidate for preview; 10 goals from 6.54 xG is observed performance, not stable finishing ability",
+        "chance_creation": "retain pending; 22 created chances but comparative evidence mixed",
+        "position": "CM and RW corroborated; AM secondary provider designation only"
+      }
+    },
+    {
+      "id": "jonas_torsvik",
+      "sources": [
+        {
+          "url": "https://www.fotmob.com/players/1377429/jonas-torsvik",
+          "competition": "2026 snapshot",
+          "matches": [
+            {
+              "date": "2026-11-01",
+              "opponent": "Molde",
+              "position": "RB",
+              "minutes": 69
+            },
+            {
+              "date": "2026-10-25",
+              "opponent": "Lillestrøm",
+              "position": "RB",
+              "minutes": 69
+            },
+            {
+              "date": "2026-10-22",
+              "opponent": "Kauno Žalgiris",
+              "position": "RB",
+              "minutes": 75
+            },
+            {
+              "date": "2026-11-05",
+              "opponent": "St.Truiden",
+              "position": "LB",
+              "minutes": 62
+            }
+          ]
+        }
+      ],
+      "recommendation": {
+        "RB": "corroborated match use; candidate for supported position, not preferred flank",
+        "work_rate": "pending",
+        "game_reading": "historical pending",
+        "composure": "insufficient"
+      }
+    },
+    {
+      "id": "nana_kwame_boakye",
+      "sources": [
+        {
+          "url": "https://www.fotmob.com/players/1659878/nana-boakye",
+          "competition": "Eliteserien 2026",
+          "minutes": 134,
+          "duelsWon": 4,
+          "duelWinPct": 33.3,
+          "clearances": 10
+        },
+        {
+          "url": "https://www.brann.no/lag/nana-boakye",
+          "competition": "Eliteserien 2026",
+          "minutes": 135,
+          "appearances": 2
+        },
+        {
+          "url": "https://campaigns.supersport.com/football/players/5ead6c47-9869-4497-b133-d7548022ee12",
+          "competition": "UEFA Europa League 2025 provider label",
+          "appearances": 5,
+          "duelsWon": 22,
+          "duelsLost": 17,
+          "clearances": 27,
+          "interceptions": 8
+        }
+      ],
+      "recommendation": {
+        "strength": "pending; duels are not physical strength measurement",
+        "duels": "mixed competition evidence; no current superiority claim",
+        "blocking": "possible research lead, no approval"
+      }
+    },
+    {
+      "id": "niklas_jensen_wassberg",
+      "sources": [
+        {
+          "url": "https://www.fotmob.com/players/1233201/niklas-jensen-wassberg",
+          "competition": "Eliteserien 2026",
+          "minutes": 1402,
+          "starts": 16,
+          "appearances": 23,
+          "observation": "Ten successive listed 90-minute club matches across competitions. Match exposure is not tracking distance or stamina measurement."
+        }
+      ],
+      "recommendation": {
+        "stamina": "historical qualitative assessment plus current match-duration evidence; candidate for further review, not measured endurance"
+      }
+    },
+    {
+      "id": "hakon_melas_hellesoy",
+      "sources": [
+        {
+          "url": "https://www.brann.no/lag/hakon-melas-hellesoy",
+          "competition": "3. divisjon 2026",
+          "minutes": 1620,
+          "starts": 18,
+          "observation": "Club snapshot has no keeper action metrics."
+        }
+      ],
+      "recommendation": {
+        "individualStrengths": "none approved; keep empty"
+      }
+    }
+  ],
+  "publicationAllowed": false,
+  "canonicalWrites": 0,
+  "approvedNumericRatings": 0
+}

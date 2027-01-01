@@ -1,0 +1,35 @@
+{
+  "schema": "hgfm.brann.secondary-position-review.v1",
+  "reviewedOn": "2026-12-12",
+  "scope": "Documented use, not preferred position or new strength. Both observations are from one match.",
+  "sources": [
+    {
+      "url": "https://www.brann.no/nyheter/her-er-laget-som-starter-mot-sint-truiden",
+      "date": "2026-11-05",
+      "kind": "official_lineup"
+    },
+    {
+      "url": "https://www.brann.no/nyheter/mathisen-headet-brann-til-uavgjort-i-belgia",
+      "date": "2026-11-05",
+      "kind": "official_match_report"
+    }
+  ],
+  "records": [
+    {
+      "id": "neraysho_kasanwirjo",
+      "position": "DM",
+      "observed": "Started as holding midfielder; moved to centre-back after half-time substitution.",
+      "proposed": "usable",
+      "publicationAllowed": false
+    },
+    {
+      "id": "niklas_jensen_wassberg",
+      "position": "DM",
+      "observed": "Started as left-sided central midfielder; moved to holding midfield at half-time.",
+      "proposed": "usable",
+      "publicationAllowed": false
+    }
+  ],
+  "approvedNumericRatings": 0,
+  "canonicalWrites": 0
+}
