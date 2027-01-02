@@ -9,7 +9,7 @@ import {continuityLimits,continuityKey,continuousShotKey,continuousShotRoll,seal
 import {validateLocalCapacity,localCapacity,capacityArrival,capacityDistance,capacityLinearDistance,capacityKnots,capacityPath} from "./football-matchday-local-capacity.js";
 import {validTransitionPolicy,chooseLossResponse} from "./football-matchday-local-transition.js";
 import {validLocalDuel,resolveLocalDefensiveDuel} from "./football-matchday-local-duel.js";
-import {chooseLocalCarry,chooseClosingProtection,choosePressureEscapeCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
+import {chooseLocalCarry,chooseClosingProtection,chooseClosingReceiptProtection,choosePressureEscapeCarry,executeLocalCarry} from "./football-matchday-local-carry.js";
 import {allocateLocalOrganization} from "./football-matchday-local-organization.js";
 import {chooseLocalShot,resolveLocalShot} from "./football-matchday-local-shot.js";
 // Local, explicitly simulated movement in metres and seconds. One shared
@@ -336,6 +336,26 @@ export function chooseReactivePassWindow(space,config,xi,state,end,quick=false,b
 }
 
 
+// V116: a retained shield proves access to the actual ball point, not a
+// completed pass. The caller has exhausted ordinary exits. The existing
+// quick release uses the tackle radius and the usual swept pass solver.
+export function chooseShieldedQuickWindow(space,config,xi,state,end,latest){
+  if(config?.shotSelectionPolicy!=="prefer_clear_advance_v1"||
+    config.fullMatchPolicy!=="audited_half_prefix_v1"||!validLocalDuel(config)||
+    !["for","against"].includes(state?.control)||!finite(state.seconds)||
+    latest?.kind!=="defensive_duel"||latest.result!=="shielded_retained"||
+    latest.after?.control!==state.control||latest.after?.playerId!==state.playerId||
+    latest.after?.seconds!==state.seconds||
+    latest.geometry?.basis!=="simulated_pressure_shield_ball_access_not_tracking"||
+    latest.geometry.ballContact!==null||latest.geometry.plannedEndSeconds!==state.seconds||
+    !finite(latest.geometry.point?.x)||!finite(latest.geometry.point?.y))return null;
+  const origin=space.pos(state.playerId,state.seconds),release=state.seconds+.10;
+  if(!origin||distance(latest.geometry.point,origin)>1e-8||release>=end||
+    space.traceBall(state.control,origin,origin,state.seconds,release,[],config.model.tackleRadius))return null;
+  return chooseReactivePassWindow(space,config,xi,state,end,true,origin);
+}
+
+
 // V5: both sides share the same contact solver and direction-aware pass
 // choice. Contact alone never awards possession. This deliberately simple
 // ground-ball control rule is a declared simulation convention, not a
@@ -555,8 +575,8 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const quickWindow=firstTouchWindow??(adaptation&&(adaptation.carrierId||adaptation.recyclePressure)&&origin?chooseReactivePassWindow(space,config,xi,state,end,true,null,false,returnTo):null);
     const teammateReceipt=firstTouchWindow?witnessedTeammateRecovery(latest,state,config):null;
     const quickOrigin=firstTouchWindow?receiptOrigin:origin;
-    const quick=!!(quickWindow&&quickRelease<end&&!space.traceBall(state.control,quickOrigin,quickOrigin,state.seconds,quickRelease,[],config.model.tackleRadius));
-    let a=quick?quickWindow:chooseReactivePassWindow(space,config,xi,state,end,false,null,false,returnTo),openedWindow=null;
+    let quick=!!(quickWindow&&quickRelease<end&&!space.traceBall(state.control,quickOrigin,quickOrigin,state.seconds,quickRelease,[],config.model.tackleRadius));
+    let a=quick?quickWindow:chooseReactivePassWindow(space,config,xi,state,end,false,null,false,returnTo),openedWindow=null,shieldRelease=false;
     const keeperOutlet=config.keeperOutletPolicy==="bounded_keeper_ground_outlet_v1"&&
       config.players.some(p=>p.id===state.playerId&&p.isKeeper)&&(!a||!!reciprocalPressureCue(actions,state));
     // A keeper can advance with the ball at the feet, just like an
@@ -591,6 +611,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
     const retainedGroundBall=(latest?.kind==="carry"&&latest.result==="carry_retained")||
       (latest?.kind==="pass"&&latest.result==="received"&&origin&&latest.ballPosition&&distance(origin,latest.ballPosition)<=1e-8);
     if(!quick&&!a&&!carry)carry=chooseClosingProtection(space,config,xi,state,end,keeperFallback&&retainedGroundBall);
+    if(!quick&&!a&&!carry)carry=chooseClosingReceiptProtection(space,config,xi,state,end,latest);
     if(!quick&&!a&&!carry)carry=choosePressureEscapeCarry(space,config,xi,state,end,
       keeperFallback&&latest?.kind==="defensive_duel"&&latest.result==="shielded_retained");
     if(carry){
@@ -721,6 +742,10 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
         }
       }
     }
+    if(!a){
+      const window=chooseShieldedQuickWindow(space,config,xi,state,end,latest);
+      if(window){a=window;quick=true;shieldRelease=true;}
+    }
     if(!a){stop="no_known_pass_window";break;}
     const pressure=quick?(space.traceBall(state.control,quickOrigin,quickOrigin,state.seconds,end,[],config.model.tackleRadius)?.seconds??end):(space.pressure(state.playerId,state.seconds,end)??end);
     const chosen=[a.forward,a.support].find(p=>p&&p.releaseSeconds<pressure);
@@ -744,7 +769,7 @@ export function resolveReactiveExchange(config,xi,initial,end,context={}){
       state={control:"loose",playerId:null,seconds:arrival};result="unresolved_receipt";ballPosition=geometry.target;
     }
     pushAction({kind:"pass",route:chosen===a.forward?"forward":"support",before,after:{...state},
-      result,ballPosition,geometry,pressureSeconds:pressure,...(chosen.onsideWitness?{onsideWitness:chosen.onsideWitness}:{}),...(openedWindow?{openedWindow}:{}),...(quick?{pressureAdaptation:{...adaptation,...(firstTouchWindow&&latest.contestResolution?.directRechallenge?{directRechallenge:{...latest.contestResolution.directRechallenge}}:{}),basis:firstTouchWindow?"nominal_witnessed_receipt_quick_release":"nominal_prepared_quick_release",contactRadius:config.model.tackleRadius,...(firstTouchWindow?{receiptOrigin:{...receiptOrigin},carrierOrigin:{...origin},...(teammateReceipt?{teammateRelease:{actorId:latest.contestPoke.actorId,rivalId:latest.contestPoke.rivalId,releaseEndSeconds:latest.contestPoke.endSeconds,receiptSeconds:before.seconds,witnessIds:latest.contestPoke.clearance.filter(q=>q.basis==="nominal_teammate_release_reach_envelope").map(q=>q.id)}}:{})}:{})}}:{}),
+      result,ballPosition,geometry,pressureSeconds:pressure,...(chosen.onsideWitness?{onsideWitness:chosen.onsideWitness}:{}),...(openedWindow?{openedWindow}:{}),...(quick?{pressureAdaptation:{...adaptation,...(firstTouchWindow&&latest.contestResolution?.directRechallenge?{directRechallenge:{...latest.contestResolution.directRechallenge}}:{}),basis:shieldRelease?"nominal_witnessed_shield_quick_release":firstTouchWindow?"nominal_witnessed_receipt_quick_release":"nominal_prepared_quick_release",contactRadius:config.model.tackleRadius,...(firstTouchWindow?{receiptOrigin:{...receiptOrigin},carrierOrigin:{...origin},...(teammateReceipt?{teammateRelease:{actorId:latest.contestPoke.actorId,rivalId:latest.contestPoke.rivalId,releaseEndSeconds:latest.contestPoke.endSeconds,receiptSeconds:before.seconds,witnessIds:latest.contestPoke.clearance.filter(q=>q.basis==="nominal_teammate_release_reach_envelope").map(q=>q.id)}}:{})}:{})}}:{}),
       movement:{basis:space.basis,side:space.side,presser:space.presser,targets:space.targets,...(space.organization?{organization:space.organization}:{}),...(space.transition?{transition:space.transition}:{}),...(space.recyclePressure?{recyclePressure:space.recyclePressure}:{})}},space);
     if(state.control==="loose"){
       if(config.looseBallPolicy!=="bounded_ground_roll_v1"){stop="unresolved_ball_contact";break;}

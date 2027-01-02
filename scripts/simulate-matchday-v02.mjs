@@ -3699,6 +3699,364 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         assert.equal(poke114(c,fullXi36,opposed,5400,false,null,true),null);
         console.log("V114 collective release: all challengers independently cleared; no forced receipt");
       }
+      // V115: exact touchline contest from the additional n1 replay.
+      {
+        const {resolveContestPoke:poke115}=await import("../src/football-matchday-local-contest.js");
+        const coordinates={
+          bh5:[33.57609123816948,30.070342039131774,0.9497097143434168],
+          bh4:[43.34991733623718,35.886417660971986,1],
+          bh0:[20.731587745459123,32.532922428510076,1],
+          d1:[17.285752067383747,77.1894726458824,1],
+          d2:[41.09518121443886,60.37559660682832,1],
+          d3:[30.564036243813035,69.92511089570412,1],
+          bh1:[5.1177807766837065,43.435209749352076,1],
+          bh2:[1.4649103961342353,64.58659374016825,1],
+          bh3:[37.030080031024035,26.979698778624087,1],
+          bh6:[43.66552344672801,32.36492361732852,1],
+          bh7:[28.743405710730244,37.86271525787712,1],
+          bh8:[29.078468542509967,32.26750355696363,0.9894022046411087],
+          bh9:[38.75388937264427,38.11082763727504,1],
+          bh10:[48.062222169438385,32.927371704971215,1],
+          d4:[5.276204954136159,66.0809368459388,1],
+          d5:[24.647839687299403,69.56130325984356,1],
+          d6:[36.458742595299896,60.765581167122676,0.9987862499760497],
+          d7:[38.06982133084017,62.66910268024363,1],
+          d8:[1.7543275726918113,64.7019162170429,1],
+          d9:[24.525128407939093,72.85487792019269,1],
+          d10:[38.315812700212064,70.51638781577323,1],
+          d11:[40.10110163467967,73.66760106177851,1],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,capacity:{...p.capacity,readiness:coordinates[p.id][2]}}))};
+        const ball={x:1.4649103961342353,y:64.58659374016825},start=859.983838773775;
+        const race={result:"contested_recovery",contestId:"d8",terminal:{control:"loose",playerId:null,seconds:start},
+          ballPosition:ball,space:{pos:id=>({x:coordinates[id][0],y:coordinates[id][1]})}};
+        const prior={carrierId:"bh2",rivalId:"d8",priorLead:.2065276617364471};
+        const release=poke115(c,fullXi36,race,2700,false,prior,true);
+        assert.equal(release?.evidence.touchlineRelease.basis,"verified_straight_touchline_extension");
+        assert.equal(release.boundary.basis,"whole_ball_touchline_clear_poke");
+        assert.equal(release.boundary.lastTouch.id,"bh2");
+        assert.ok(release.boundary.outside.x<-release.boundary.ballRadius);
+        assert.equal(release.terminal.control,"loose");
+        assert.equal(release.terminal.playerId,null);
+        assert.ok(release.terminal.seconds>start+.25&&release.terminal.seconds<=start+.35);
+        assert.ok(release.evidence.clearance.every(q=>Number.isFinite(q.margin)&&q.margin>0));
+        assert.equal(release.evidence.randomDraws,0);
+        assert.equal(poke115(c,fullXi36,race,start+.25,false,prior,true),null);
+        assert.equal(poke115({...c,touchlineContestPolicy:undefined},fullXi36,race,2700,false,prior,true)?.evidence.touchlineRelease?.basis,undefined);
+        console.log("V115 straight touchline extension: whole-ball crossing, no artificial control");
+      }
+      // V115: recorded start/end positions from the n2 closing receipt.
+      // Use linear fixture trajectories; the full replay verifies the
+      // actual capacity paths. Carrier center and ball are distinct.
+      {
+        const {chooseClosingReceiptProtection:close115,executeLocalCarry:execute115}=await import("../src/football-matchday-local-carry.js");
+        const {createLocalSpace:space115}=await import("../src/football-matchday-local-space.js");
+        const coordinates={
+          bh5:[6.416460747771382,42.30425740989526,6.405419760940322,42.23927196917833],
+          bh4:[5.959955811932956,61.57804182556329,5.959955811932956,61.51058239141607],
+          bh0:[25.992713426604144,18.863993887925016,25.992713426604144,18.796507034257036],
+          d1:[25.294490130730274,92.75807173269857,25.294490130730274,92.75807173269857],
+          d2:[20.079164624220127,85.41945050994549,20.079164624220127,85.41945050994549],
+          d3:[2.7738977992414746,84.66423929387383,2.770067898841625,84.59686120187851],
+          bh1:[19.345331708308553,25.60066107118985,19.345331708308553,25.53317421752187],
+          bh2:[2.198328865374955,28.57942030856118,2.198328865374955,28.5119334548932],
+          bh3:[6.515202932010873,42.2841994216474,6.513071806111029,42.21792279977016],
+          bh6:[38.062763381242576,27.783681092169484,38.062763381242576,27.716194238501505],
+          bh7:[2.8114309322076214,61.902595204064546,2.77148160913772,61.851328077146206],
+          bh8:[5.800870528197022,26.48411780084686,5.800870528197022,26.55160465451484],
+          bh9:[11.240041306488095,16.75148230295139,11.240041306488095,16.81896915661937],
+          bh10:[21.411928195185837,29.591420598521083,21.411928195185837,29.658907452189062],
+          d4:[15.591173034789776,84.9793410183401,15.591173034789776,84.9793410183401],
+          d5:[1.0735505920393373,89.604186849012,1.0735505920393373,89.604186849012],
+          d6:[41.65382669656777,86.6264999850765,41.65382669656777,86.6264999850765],
+          d7:[11.658485491871703,85.35503254667027,11.61076508000213,85.3073121348007],
+          d8:[7.936078228314381,85.18682332558633,7.888357816444809,85.23454373745591],
+          d9:[6.340742425832811,41.858591764530885,6.340742425832811,41.858591764530885],
+          d10:[25.372140463665534,85.72634550913827,25.372140463665534,85.72634550913827],
+          d11:[32.29535845191275,86.0746433243732,32.29535845191275,86.0746433243732],
+        };
+        const c=experiment92,start=2699.6663061600543,end=2700;
+        const state={control:"against",playerId:"d9",seconds:start};
+        const ball={x:6.215118106867839,y:41.11918759191327};
+        const latest={kind:"loose_ball",result:"controlled_recovery",after:state,ballPosition:ball,contestPoke:{target:ball}};
+        const makeSpace=(blocked=false,moving=false)=>{
+          const players=c.players.map(p=>{
+            const [x,y,X,Y]=coordinates[p.id],target=blocked&&p.id==="bh5"?ball:
+              moving&&p.id==="d9"?{x:X+.1,y:Y}:{x:X,y:Y};
+            return {id:p.id,side:p.side,path:[{seconds:start,x,y},{seconds:end,...target}]};
+          });
+          const local=space115({...c,basis:"authored_local_trajectories",players},fullXi36,start,end);
+          return {...local,targets:players.map(p=>({id:p.id,from:p.path[0],target:p.path[1]}))};
+        };
+        const space=makeSpace(),origin=space.pos("d9",start);
+        assert.ok(space.traceBall("against",origin,origin,start,end));
+        assert.equal(space.traceBall("against",ball,ball,start,end),null);
+        const cue=close115(space,c,fullXi36,state,end,latest);
+        assert.ok(cue);
+        assert.deepEqual(cue.origin,ball);
+        assert.deepEqual(cue.carrierPoint,origin);
+        const held=execute115(space,c,cue);
+        assert.equal(held.result,"carry_retained");
+        assert.equal(held.terminal.seconds,end);
+        assert.deepEqual(held.point,ball);
+        assert.deepEqual(held.space.pos("d9",end),origin);
+        assert.equal(held.contact,null);
+        assert.equal(close115(makeSpace(true),c,fullXi36,state,end,latest),null);
+        assert.equal(close115(makeSpace(false,true),c,fullXi36,state,end,latest),null);
+        assert.equal(close115(space,c,fullXi36,state,end,{...latest,ballPosition:origin}),null);
+        assert.equal(close115(space,{...c,shotSelectionPolicy:undefined},fullXi36,state,end,latest),null);
+        console.log("V115 witnessed closing receipt: ball point preserved through period end");
+      }
+      // V116: replay the observed shield endpoint with the same authored
+      // shape and nominal capacity policy. A quick outlet is a proposal;
+      // actual receiver and swept ball path still determine reception.
+      {
+        const {chooseShieldedQuickWindow:shield116,chooseReactivePassWindow:window116,createReactiveLocalSpace:react116}=await import("../src/football-matchday-local-space.js");
+        const coordinates={
+          d5:[67.10322023033179,31.969362845887556],
+          d1:[29.137516493550724,97.54466953830864],
+          d10:[29.246791844439265,89.61247944209425],
+          d11:[67.91874333322471,82.6718246913893],
+          d2:[63.2260716314431,82.96083536964228],
+          d3:[27.260400707320883,81.78138684958516],
+          d4:[1.7771351936825126,83.81696962957832],
+          d6:[57.837793214362335,85.79301131856693],
+          d7:[54.921323100291616,81.88477411390157],
+          d8:[23.240755058451644,83.74124330249651],
+          d9:[17.789217883677523,82.90919528605943],
+          bh0:[35.48816679042623,6.913649770251733],
+          bh5:[66.9399801608937,36.00586430164301],
+          bh10:[67.83728607477765,23.012132656619556],
+          bh1:[25.507866892076354,12.204086008744968],
+          bh2:[25.93025834011853,55.862909099441104],
+          bh3:[62.64209655461657,22.83920718804579],
+          bh4:[42.749198603344816,20.5188991678815],
+          bh6:[66.47580659462993,32.82493230539785],
+          bh7:[16.63632454274748,58.23640267360155],
+          bh8:[27.270696538804216,19.417779237590867],
+          bh9:[34.29000821627644,56.169210374137236],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,x:coordinates[p.id][0],y:coordinates[p.id][1]}))};
+        const state={"control":"against","playerId":"d5","seconds":2333.8860663850055},end=2700;
+        const latest={"kind":"defensive_duel","result":"shielded_retained","after":{"control":"against","playerId":"d5","seconds":2333.8860663850055},"geometry":{"basis":"simulated_pressure_shield_ball_access_not_tracking","challengerId":"bh6","pressureUnitIds":["bh6"],"startSeconds":2333.3860663850055,"plannedEndSeconds":2333.8860663850055,"origin":{"x":67.01381653118433,"y":32.19615404103718},"target":{"x":67.10322023033179,"y":31.969362845887556},"point":{"x":67.10322023033179,"y":31.969362845887556},"pressureDistance":0.7514530223331767,"tackleRadius":0.45,"ballContact":null}};
+        const shape={keeperShapeRecovery:true,defenceTriangle:true,pressTriggerRequired:true,pressShapeAudit:true};
+        const space=react116(c,fullXi36,state.seconds,end,state.playerId,null,null,shape);
+        assert.ok(space);
+        assert.equal(window116(space,c,fullXi36,state,end),null);
+        const window=shield116(space,c,fullXi36,state,end,latest);
+        assert.equal(window?.support?.receiverId,"d6");
+        assert.equal(window.support.releaseSeconds,state.seconds+.10);
+        const g=space.evaluatePass(state.playerId,window.support.receiverId,window.support.target,
+          window.support.releaseSeconds,window.support.releaseSeconds+window.support.flightSeconds,c.model.tackleRadius,latest.geometry.point);
+        assert.ok(g?.receiverReady&&g.firstContact===null);
+        assert.deepEqual(g.start,latest.geometry.point);
+        assert.equal(shield116(space,c,fullXi36,state,state.seconds+.05,latest),null);
+        assert.equal(shield116(space,c,fullXi36,state,end,{...latest,after:{...state,seconds:state.seconds-.01}}),null);
+        assert.equal(shield116(space,c,fullXi36,state,end,{...latest,geometry:{...latest.geometry,ballContact:{seconds:state.seconds}}}),null);
+        assert.equal(shield116(space,c,fullXi36,state,end,{...latest,geometry:{...latest.geometry,point:{x:0,y:0}}}),null);
+        assert.equal(shield116(space,{...c,shotSelectionPolicy:undefined},fullXi36,state,end,latest),null);
+        // The real trace rejects an opponent already at the ball point.
+        const blocked={...c,players:c.players.map(p=>p.id==="bh6"?{...p,...latest.geometry.point}:p)};
+        const blockedSpace=react116(blocked,fullXi36,state.seconds,end,state.playerId,null,null,shape);
+        assert.ok(blockedSpace);
+        assert.equal(shield116(blockedSpace,blocked,fullXi36,state,end,latest),null);
+        console.log("V116 retained shield: witnessed quick outlet, no forced reception");
+      }
+      // V116: exact second-half formation conflict with keeper outside
+      // the box width. A bounded goal-side inward target preserves starts.
+      {
+        const {allocateLocalOrganization:org116}=await import("../src/football-matchday-local-organization.js");
+        const coordinates={
+          bh2:[0.9999999999999999,13.398434240289287],
+          bh0:[3.634307389008243,11.880189986533706],
+          bh1:[12.283879052054735,10.312423515710744],
+          bh10:[11.32246739435534,3.3453599350120813],
+          bh3:[19.993900305682804,97.47106388606704],
+          bh4:[8.351776495148163,0],
+          bh5:[2.6576754562423672,1.1941896672638057],
+          bh6:[18.126573413417944,104],
+          bh7:[1,104],
+          bh8:[6.727567804816065,7.324798480390672],
+          bh9:[17.72061044853454,8.60227966400345],
+          d1:[17.68995581588299,93.55867080572864],
+          d10:[21.889252582518083,96.36349249206708],
+          d11:[11.378430796821538,96.36107618348552],
+          d2:[0,96.22481130019321],
+          d3:[7.476605261263668,97.31158178110766],
+          d4:[16.044313266345824,103],
+          d5:[10.669285190040975,90.38311682761383],
+          d6:[33.40587332536411,97.59383235396778],
+          d7:[53.60507084432809,96.42875058685692],
+          d8:[23.371360421274375,88.92244559518946],
+          d9:[3.1300398205250177,93.61066136129661],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,x:coordinates[p.id][0],y:coordinates[p.id][1]}))};
+        const actors=c.players.map(p=>({...p,at:{x:p.x,y:p.y}}));
+        assert.equal(org116(c,actors,"bh2",null),null);
+        const shape=org116(c,actors,"bh2",null,null,{keeperShapeRecovery:true});
+        assert.ok(shape);
+        const keeper=shape.targets.find(p=>p.id==="bh0"),carrier=shape.targets.find(p=>p.id==="bh2");
+        assert.equal(keeper.slot,"keeper_lateral_recovery");
+        assert.deepEqual(keeper.from,actors.find(p=>p.id==="bh0").at);
+        assert.deepEqual(carrier.from,carrier.target);
+        assert.ok(Math.abs(keeper.target.x-c.width/2)<Math.abs(keeper.from.x-c.width/2));
+        assert.ok(keeper.target.y<=keeper.from.y&&keeper.target.y<=carrier.target.y);
+        assert.ok(Math.hypot(keeper.target.x-keeper.from.x,keeper.target.y-keeper.from.y)<=c.organization.spacing*1.5+1e-8);
+        assert.ok(shape.targets.filter(p=>p.side==="for"&&p.id!=="bh0").every(p=>
+          Math.hypot(p.target.x-keeper.target.x,p.target.y-keeper.target.y)>=c.organization.spacing-1e-8));
+        assert.equal(shape.targets.length,22);
+        assert.equal(org116({...c,keeperRecoveryPolicy:undefined},actors,"bh2",null,null,{keeperShapeRecovery:true}),null);
+        const space=createReactiveLocalSpace(c,fullXi36,3986.371027486344,5400,"bh2",null,null,{keeperShapeRecovery:true});
+        assert.deepEqual(space.pos("bh0",3986.371027486344),keeper.from);
+        assert.deepEqual(space.pos("bh2",3986.371027486344),carrier.from);
+        console.log("V116 keeper lateral recovery: continuous bounded goal-side target");
+      }
+      // V117: exact whole-ball touchline exit from the diagnostic n2
+      // replay. Ordinary throw options are too crowded near the corner.
+      {
+        const {resolveShortThrow:throw117}=await import("../src/football-matchday-local-throw.js");
+        const {localCapacity:cap117,capacityArrival:arrival117,capacityDistance:reach117}=await import("../src/football-matchday-local-capacity.js");
+        const coordinates={
+          bh5:[0.5092651990338273,4.175408819885463,0.9988656636468001],
+          bh4:[7.493988624047001,3.7147843710664175,1],
+          bh0:[5.104001126730925,13.080324617069248,1],
+          d1:[17.250474446065105,91.08726488772373,1],
+          d2:[0.16463302810547945,44.77543149236277,1],
+          d3:[8.187767245879003,43.13321933261959,1],
+          bh1:[14.901869134728841,82.4066830172838,0.9970610130816178],
+          bh2:[3.948430621792128,80.77602101433196,0.9970610130816178],
+          bh3:[19.469294540846924,80.90421334325289,0.9970610130816178],
+          bh6:[9.196280898506396,83.46367408722112,0.9970610130816178],
+          bh7:[0.06808716934503856,95.3798877700153,0.9994903382812328],
+          bh8:[10.900367516003099,0.4047076408484167,0.9992481401431617],
+          bh9:[15.357938798465117,3.4982051678452155,0.9993085516065846],
+          bh10:[3.480446981061018,1.3748722639914648,0.9988656636468003],
+          d4:[4.731544158166499,46.48870951891205,1],
+          d5:[0.3884805786847426,3.749572040589303,0.9941060660434934],
+          d6:[29.689817290759233,47.21501951175119,1],
+          d7:[56.65571002125992,45.81536881977029,1],
+          d8:[4.8954149066048,39.18637453800512,1],
+          d9:[10.949046615618917,19.359197423652528,0.9972378896363631],
+          d10:[25.676665561828592,45.129420266014904,1],
+          d11:[11.873421322324841,44.83796199599118,1],
+        };
+        const c={...experiment92,players:experiment92.players.map(p=>({...p,capacity:{...p.capacity,readiness:coordinates[p.id][2]}}))};
+        const pos=id=>({x:coordinates[id][0],y:coordinates[id][1]});
+        const boundary={"basis":"whole_ball_touchline_clear_poke","lastTouch":{"id":"d5","side":"against"},"crossing":{"x":0,"y":3.5327732849721607},"outside":{"x":-0.11000100000000002,"y":3.471385197059549},"ballRadius":0.11,"seconds":4185.071232090782,"centerSeconds":4185.0502369079095};
+        const race={result:"out_of_play",terminal:{control:"loose",playerId:null,seconds:boundary.seconds},
+          boundary,space:{pos}};
+        assert.equal(throw117({...c,shotSelectionPolicy:undefined},fullXi36,race,5400),null);
+        const next=throw117(c,fullXi36,race,5400);
+        assert.ok(next);
+        assert.equal(next.terminal.control,"for");
+        assert.equal(next.geometry.throwerId,"bh5");
+        assert.equal(next.geometry.receiverId,"bh10");
+        assert.equal(next.terminal.playerId,next.geometry.receiverId);
+        assert.equal(next.geometry.selection.compactCornerOutlet,true);
+        assert.deepEqual(next.geometry.ball,boundary.crossing);
+        assert.ok(next.geometry.target.x>=1.5&&next.geometry.target.x<=2.5);
+        assert.ok(next.geometry.target.y>=.11&&next.geometry.target.y<=c.length-.11);
+        assert.equal(next.geometry.assignments.length,22);
+        const flight=next.geometry.arrivalSeconds-next.geometry.releaseSeconds;
+        assert.ok(Math.abs(flight-Math.hypot(next.geometry.target.x-boundary.crossing.x,next.geometry.target.y-boundary.crossing.y)/10)<1e-8);
+        const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+        const margin=(p,from,to)=>{
+          const dx=to.x-from.x,dy=to.y-from.y;
+          const u=Math.min(1,Math.max(0,((p.x-from.x)*dx+(p.y-from.y)*dy)/(dx*dx+dy*dy)));
+          return distance(p,{x:from.x+u*dx,y:from.y+u*dy});
+        };
+        for(const p of next.geometry.assignments){
+          assert.deepEqual(p.from,pos(p.id));
+          assert.ok(Math.abs(p.readySeconds-boundary.seconds-arrival117(cap117(c,p.id),distance(p.from,p.target)))<1e-8);
+          assert.ok(p.readySeconds+2<=next.geometry.releaseSeconds+1e-8);
+          assert.deepEqual(next.space.pos(p.id),p.target);
+          if(p.side!=="for")assert.ok(distance(p.target,boundary.crossing)>=2);
+          if([next.geometry.throwerId,next.geometry.receiverId].includes(p.id))continue;
+          const clearance=next.geometry.clearance.find(q=>q.id===p.id);
+          assert.ok(clearance.margin>0);
+          assert.ok(Math.abs(clearance.margin-(margin(p.target,next.geometry.ball,next.geometry.target)-reach117(cap117(c,p.id),flight)-c.contactRadius))<1e-8);
+        }
+        assert.equal(next.geometry.randomDraws,0);
+        assert.equal(throw117(c,fullXi36,race,boundary.seconds+.5),null);
+        assert.equal(throw117({...c,touchlineContestPolicy:undefined},fullXi36,race,5400),null);
+        // Reflect the same evidence to the opposite touchline.
+        const mirror=p=>({x:c.width-p.x,y:p.y});
+        const mirrored={...race,boundary:{...boundary,crossing:mirror(boundary.crossing),outside:mirror(boundary.outside)},
+          space:{pos:id=>mirror(pos(id))}};
+        const other=throw117(c,fullXi36,mirrored,5400);
+        assert.ok(other?.geometry.selection.compactCornerOutlet);
+        assert.equal(other.geometry.receiverId,next.geometry.receiverId);
+        assert.ok(Math.abs(other.geometry.target.x-(c.width-next.geometry.target.x))<1e-8);
+        assert.ok(Math.abs(other.geometry.target.y-next.geometry.target.y)<1e-8);
+        console.log("V117 compact touchline outlet: whole-ball exit, legal retreat, verified clearance and actual receipt");
+      }
+      // V117: pressure reaches the witnessed ball before the whistle,
+      // but the holder remains between the opponent and ball. The exact
+      // tackler sweep and hold-reach sweep stay clear. Use recorded
+      // endpoints as a linear fixture; the replay uses capacity paths.
+      {
+        const {chooseClosingReceiptProtection:close117,executeLocalCarry:execute117}=await import("../src/football-matchday-local-carry.js");
+        const {createLocalSpace:space117}=await import("../src/football-matchday-local-space.js");
+        const coordinates={
+          bh5:[59.78759549387773,69.78363405840074,59.946145902048215,69.90117693739072],
+          bh4:[59.65653560026786,69.6864715379105,59.853900191503726,69.68780512652016],
+          bh0:[40.33190815445743,38.685595809673956,40.33190815445743,38.488226712973685],
+          d1:[50.04438680717445,71.45309360145278,50.04438680717445,71.65046269815305],
+          d2:[43.279958583993746,71.53599513940829,43.41951961066717,71.39643411273487],
+          d3:[34.42805157165757,76.69478444182414,34.28849054498414,76.83434546849756],
+          bh1:[43.75850844318187,50.158792649531286,43.75850844318187,49.961423552831015],
+          bh2:[42.2295120641566,56.9553460237426,42.42279179023313,56.91537718813206],
+          bh3:[58.81620072840626,69.06369134618892,58.873862629494226,68.87493312651306],
+          bh6:[31.593373394933014,52.58962928615213,31.593373394933014,52.39226018945186],
+          bh7:[54.51160467251627,65.51546035576033,54.51160467251627,65.7128294524606],
+          bh8:[49.328112606113876,61.04619644459477,49.328112606113876,61.24356554129504],
+          bh9:[35.25178193034227,43.14738105900556,35.25178193034227,43.34475015570583],
+          bh10:[45.148778707698476,58.61845565374247,45.148778707698476,58.4210865570422],
+          d4:[28.177986633853298,78.00268715368738,28.038425607179875,78.1422481803608],
+          d5:[44.17685930229093,73.1031552365577,44.10132941892287,73.28550050534932],
+          d6:[60.06161593479104,69.98678176327716,60.06161593479104,69.98678176327716],
+          d7:[55.36971950775223,68.30303244593213,55.43182474789115,68.49037571236988],
+          d8:[48.60488564304545,69.02997228107536,48.744446669718876,68.89041125440194],
+          d9:[49.89699190348154,69.47996594525534,50.03655293015497,69.61952697192876],
+          d10:[40.44456534709341,72.16015813304064,40.44456534709341,72.16015813304064],
+          d11:[33.408062109556745,74.14766651390549,33.408062109556745,74.14766651390549],
+        };
+        const c={...experiment92,halftimeCarryover:{}},state={"control":"against","playerId":"d6","seconds":5399.535859031086},start=state.seconds,end=5400;
+        const latest={"kind":"loose_ball","result":"controlled_recovery","after":{"control":"against","playerId":"d6","seconds":5399.535859031086},"ballPosition":{"x":60.66410542334822,"y":70.43344317439168},"contestPoke":{"basis":"nominal_contested_toe_poke_not_tracking","actorId":"d6","rivalId":"bh5","endSeconds":5399.111997752334,"target":{"x":60.66410542334822,"y":70.43344317439168},"clearance":[{"id":"bh4","margin":0.054258176807467084,"earlyMargin":0.054258176807467084,"reactionMargin":0.6542581768074662,"reactionSeconds":0.15,"basis":"nominal_secondary_press_reach_envelope"},{"id":"bh0","margin":36.2605548982083},{"id":"d1","margin":9.417981599662406},{"id":"d2","margin":16.14144769671456},{"id":"d3","margin":25.802985426350066},{"id":"bh1","margin":24.924324949680702},{"id":"bh2","margin":21.336249173406788},{"id":"bh3","margin":0.8002112620547455},{"id":"bh6","margin":32.61378085108419},{"id":"bh7","margin":6.37720728515613},{"id":"bh8","margin":13.219570888662801},{"id":"bh9","margin":35.80232640787914},{"id":"bh10","margin":18.00185484079772},{"id":"d4","margin":32.18092814463767},{"id":"d5","margin":15.486782212187673},{"id":"d7","margin":4.241311391642165},{"id":"d8","margin":10.769259320099541},{"id":"d9","margin":9.452637020986424},{"id":"d10","margin":19.027346392719224},{"id":"d11","margin":26.27127103733936}],"firstContestEscape":{"basis":"nominal_observed_secondary_press_access_choice","candidateGridSize":65,"candidates":20,"secondaryIds":["bh4"],"reachAware":true,"secondaryReach":[{"id":"bh4","distance":0.5042581768074671,"receptionRadius":0.75,"maximumTravel":0.32000000000000006}],"ownArrival":0.4238612787525824,"opponentArrival":0.6455351826222462,"lead":0.2216739038696638,"threshold":0.12}}};
+        const ball=latest.ballPosition;
+        const makeSpace=mode=>{
+          const players=c.players.map(p=>{
+            const [x,y,X,Y]=coordinates[p.id];
+            const from=mode==="front"&&p.id==="bh5"?{x:ball.x+.95,y:ball.y}: {x,y};
+            const to=mode==="tackle"&&p.id==="bh5"?ball:mode==="front"&&p.id==="bh5"?from:{x:X,y:Y};
+            return {id:p.id,side:p.side,path:[{seconds:start,...from},{seconds:end,...to}]};
+          });
+          const local=space117({...c,basis:"authored_local_trajectories",players},fullXi36,start,end);
+          return {...local,targets:players.map(p=>({id:p.id,from:p.path[0],target:p.path[1]}))};
+        };
+        const space=makeSpace(),carrier=space.pos(state.playerId,start);
+        assert.ok(space.traceBall(state.control,ball,ball,start,end));
+        assert.equal(space.traceBall(state.control,ball,ball,start,end,[],c.model.tackleRadius),null);
+        assert.equal(space.traceBall(state.control,ball,ball,start,end,[],c.model.holdReach),null);
+        const cue=close117(space,c,fullXi36,state,end,latest);
+        assert.equal(cue?.basis,"simulated_verified_shielded_receipt_closing_protection");
+        assert.deepEqual(cue.pressureContact.unitIds,["bh5"]);
+        assert.ok(cue.shieldWitness.opponents.every(q=>q.minimumProjection>=cue.shieldWitness.carrierProjection));
+        assert.deepEqual(cue.origin,ball);
+        assert.deepEqual(cue.carrierPoint,carrier);
+        const held=execute117(space,c,cue);
+        assert.equal(held.result,"carry_retained");
+        assert.equal(held.terminal.seconds,end);
+        assert.deepEqual(held.space.pos(state.playerId,end),carrier);
+        assert.deepEqual(held.point,ball);
+        assert.equal(held.contact,null);
+        assert.equal(close117(makeSpace("tackle"),c,fullXi36,state,end,latest),null);
+        assert.equal(close117(makeSpace("front"),c,fullXi36,state,end,latest),null);
+        assert.equal(close117(space,{...c,duelPolicy:undefined},fullXi36,state,end,latest),null);
+        assert.equal(close117(space,c,fullXi36,state,end,{...latest,contestPoke:{...latest.contestPoke,firstContestEscape:undefined}}),null);
+        assert.equal(close117(space,c,fullXi36,state,end,{...latest,contestPoke:{...latest.contestPoke,clearance:latest.contestPoke.clearance.slice(1)}}),null);
+        console.log("V117 closing receipt: proximity pressure distinguished from actual tackle, position preserved");
+      }
       const {auditTacticalVariation:variation99}=await import("../src/football-matchday-full-match-audit.js");
       // Separate opt-in sample. Never compare a partial count to a full match total.
       for(const n of [3,5]){
@@ -4162,10 +4520,44 @@ console.log(failures === 0 ? "\nAlle sjekker besto." : `\n${failures} sjekk(er) 
         console.log("V99 keeper recovery experiment",name,JSON.stringify({baseline:baseline99,trial:variation,blocker:shapeAudit.blocker}));
         console.log("V98 mixed shot sample",name,audit.coveredSeconds,audit.shotCount,audit.score,audit.blocker);
       }
+      // V117: broaden the press-readiness regression beyond the two
+      // earlier weighted samples. This is a deterministic diagnostic
+      // matrix, never an activation of the proposed movement targets.
+      const pressMatrix117=[];
+      for(const n of [1,2,3,4,5,6,7,8]){
+        const name="v93-paired-"+n;
+        const context={...direct37,eventId:name,continuitySeed:name,pairedRecyclePressureRolls:true,mixedShotRolls:true,
+          keeperShapeRecovery:true,defenceTriangle:true,collectivePressTriggers:true,pressShapeAudit:true,distanceWeightedShots:true};
+        const first=auditFirstHalf(experiment92,fullXi36,fullInit36,context);
+        assert.ok(first);
+        const match=first.firstHalfComplete?audit63(experiment92,fullXi36,fullInit36,first.result,context):null;
+        if(first.firstHalfComplete)assert.ok(match);
+        const audit=match??first,result=match?.second.result??first.result;
+        const actions=[...first.result.actions,...(match?.second.result.actions??[])];
+        const complete=audit.fullMatchComplete===true;
+        assert.equal(audit.coveredSeconds,result.terminal.seconds);
+        assert.equal(complete,audit.coveredSeconds===5400);
+        assert.equal(audit.shotCount,(first.result.shots?.length??0)+(match?.second.result.shots?.length??0));
+        if([1,2,3,5,6].includes(n))assert.ok(complete,"previously completed press diagnostic "+name);
+        if(!complete)assert.ok(audit.blocker,"partial result must retain its blocker");
+        if(n===1)assert.ok(actions.some(a=>a.pressureAdaptation?.basis==="nominal_witnessed_shield_quick_release"));
+        if(n===2){
+          assert.ok(actions.some(a=>a.geometry?.selection?.compactCornerOutlet));
+          assert.equal(actions.at(-1).geometry?.basis,"simulated_verified_shielded_receipt_closing_protection");
+        }
+        const pairs=actions.filter(a=>a.movement?.organization?.compactPair);
+        assert.ok(pairs.every(a=>a.movement.organization.compactPair.basis==="proposed_bounded_pre_cue_screen_pair_not_executed"));
+        const traps=actions.filter(a=>a.movement?.organization?.defenceTriangle?.pressTrigger);
+        pressMatrix117.push({name,complete,coveredSeconds:audit.coveredSeconds,actions:actions.length,shots:audit.shotCount,
+          proposals:pairs.length,observedPressTriggers:traps.length,blocker:complete?null:audit.blocker});
+      }
+      console.log("V117 eight-seed press diagnostic matrix",JSON.stringify(pressMatrix117));
       if(process.env.GITHUB_STEP_SUMMARY){
         const {appendFileSync}=await import("node:fs");
         appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-          "\n### V93 additional contexts\n\nMatch | Played (s) | Shots in played interval | Stop\n---|---:|---:|---\n"+rows93.join("\n")+"\n");
+          "\n### V93 additional contexts\n\nMatch | Played (s) | Shots in played interval | Stop\n---|---:|---:|---\n"+rows93.join("\n")+"\n"+
+          "\n### V117 press-readiness diagnostics (no active pre-cue movements)\n\nSample | Played (s) | Shots | Proposals | Observed press triggers | Stop\n---|---:|---:|---:|---:|---\n"+
+          pressMatrix117.map(q=>[q.name,q.coveredSeconds,q.shots,q.proposals,q.observedPressTriggers,q.blocker??"complete"].join(" | ")).join("\n")+"\n");
       }
 
 

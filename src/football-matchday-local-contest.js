@@ -755,6 +755,18 @@ export function resolveContestPoke(c,xi,race,end,repeatEscape=false,directReceip
        basis:"verified_straight_goal_line_extension",lineDistance,initialDuration:.25,maxDuration:.35}}};
    }
  }
+ // V115: the corresponding short straight touch may finish in the
+ // touchline strip. Extend only that ray, preserving the full crossing
+ // and every actor's clearance witness (no wider reach).
+ const touchlineDistance=away.x>0?c.width-ball.x:ball.x;
+ if(!direct&&!blockedDirect&&c.shotSelectionPolicy==="prefer_clear_advance_v1"&&
+   c.touchlineContestPolicy==="bounded_touchline_continuation_v1"&&
+   Math.abs(touchlineDistance-speed*.25*Math.abs(away.x))<=.11){
+   const extended=attempt(0,.35);
+   if(extended?.boundary?.basis==="whole_ball_touchline_clear_poke")
+     return {...extended,evidence:{...extended.evidence,touchlineRelease:{
+       basis:"verified_straight_touchline_extension",distanceToLine:touchlineDistance,initialDuration:.25,maxDuration:.35}}};
+ }
  // V94: after two successive touches against the same rival, try
  // pushing the ball ahead for a footrace. Keep the full swept check
  // and the original chain deadline. The next race decides possession.

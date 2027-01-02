@@ -1,4 +1,5 @@
 import {localCapacity,capacityArrival,capacityPath} from "./football-matchday-local-capacity.js";
+import {validLocalDuel} from "./football-matchday-local-duel.js";
 // V24: bounded controlled ground carry in the shared local geometry.
 // Uses current observation for the decision, actual moving defenders for
 // contact. No historical dribbling ratings, successful feint assumption,
@@ -65,8 +66,75 @@ export function chooseClosingProtection(space,config,xi,state,end,keeperOutlet=f
    arrivalSeconds:end,origin,target:{...origin},progress:0,observedClearance:0};
 }
 
+// V115: a witnessed stationary loose-ball recovery can leave the ball
+// within reach but not at the player's center. Near the whistle, verify
+// the *actual* ball point throughout the remaining interval. The carrier's
+// authored path must be stationary, and must not be moved onto the ball.
+export function chooseClosingReceiptProtection(space,config,xi,state,end,latest){
+ if(config?.fullMatchPolicy!=="audited_half_prefix_v1"||config.shotSelectionPolicy!=="prefer_clear_advance_v1"||
+   config.carryPolicy!=="controlled_ground_carry_v1"||
+   !(end===2700&&config.halftimeCarryover===undefined||end===5400&&config.halftimeCarryover!==undefined)||
+   !["for","against"].includes(state?.control)||!finite(config.receiveRadius)||config.receiveRadius<=0||!finite(state.seconds)||end-state.seconds<=1e-6||end-state.seconds>1||
+   latest?.kind!=="loose_ball"||latest.result!=="controlled_recovery"||
+   latest.after?.seconds!==state.seconds||latest.after?.playerId!==state.playerId||latest.after?.control!==state.control)return null;
+ const ball=latest.ballPosition,touch=latest.contestPoke?.target;
+ if(!finite(ball?.x)||!finite(ball?.y)||ball.x<0||ball.x>config.width||ball.y<0||ball.y>config.length||
+   !finite(touch?.x)||!finite(touch?.y)||distance(ball,touch)>1e-8)return null;
+ const carrier=config.players.find(p=>p.id===state.playerId&&p.side===state.control&&!p.isKeeper);
+ if(!carrier||state.control==="for"&&!xi.some(q=>q.playerId===carrier.id&&q.matchFitKnown===true&&finite(q.matchScore)))return null;
+ const at=space.pos(carrier.id,state.seconds),last=space.pos(carrier.id,end),plan=space.targets?.find(q=>q.id===carrier.id);
+ if(!at||!last||!plan?.from||!plan?.target||distance(plan.from,at)>1e-8||distance(plan.target,at)>1e-8||
+   distance(last,at)>1e-8||distance(at,ball)>config.receiveRadius+1e-8||
+   distance(at,ball)<=1e-8)return null;
+ const pressure=space.traceBall(state.control,ball,ball,state.seconds,end);
+ const cue={basis:"simulated_verified_receipt_closing_protection",carrierId:carrier.id,side:state.control,
+   startSeconds:state.seconds,releaseSeconds:state.seconds+Math.min(.25,(end-state.seconds)/2),
+   arrivalSeconds:end,origin:{...ball},target:{...ball},carrierPoint:{...at},progress:0,observedClearance:0};
+ if(!pressure)return cue;
+ // V117: a verified toe-poke receipt can be within the established
+ // shielding interval even if proximity pressure reaches the ball.
+ // Require the actual ball to remain on the far side of every pressing
+ // opponent, and prove no tackle/holding reach over the whole interval.
+ const m=config.model,poke=latest.contestPoke,access=poke.firstContestEscape;
+ const rival=config.players.find(p=>p.id===poke.rivalId&&p.side!==carrier.side);
+ if(!validLocalDuel(config)||end-state.seconds>m.shieldSeconds||
+   poke.actorId!==carrier.id||poke.basis!=="nominal_contested_toe_poke_not_tracking"||!rival||
+   !finite(poke.endSeconds)||poke.endSeconds>state.seconds||
+   access?.basis!=="nominal_observed_secondary_press_access_choice"||
+   !finite(access.ownArrival)||!finite(access.opponentArrival)||
+   access.opponentArrival-access.ownArrival<=m.contestSeconds+1e-8||
+   !Array.isArray(poke.clearance)||poke.clearance.length!==config.players.length-2||
+   !config.players.filter(p=>p.id!==carrier.id&&p.id!==rival.id).every(p=>
+     poke.clearance.some(q=>q.id===p.id&&finite(q.margin)&&q.margin>0))||
+   space.traceBall(state.control,ball,ball,state.seconds,end,[],m.tackleRadius)||
+   (config.foulPolicy!==undefined&&(!finite(m.holdReach)||space.traceBall(state.control,ball,ball,state.seconds,end,[],m.holdReach))))return null;
+ const opponents=config.players.filter(q=>q.side!==state.control);
+ const d=distance(at,ball),projection=q=>((q.x-ball.x)*(at.x-ball.x)+(q.y-ball.y)*(at.y-ball.y))/d;
+ const behind=[];
+ for(const q of opponents){
+   const hit=space.traceBall(state.control,ball,ball,state.seconds,end,opponents.filter(p=>p!==q).map(p=>p.id));
+   if(!hit)continue;
+   const from=space.pos(q.id,state.seconds),to=space.pos(q.id,end),target=space.targets?.find(p=>p.id===q.id);
+   // Reactive capacity paths follow a single segment, even when speed
+   // varies. The start and elapsed endpoint bound the linear projection.
+   if(!from||!to||!target?.from||!target?.target||distance(target.from,from)>1e-8||
+     distance(from,to)+distance(to,target.target)>distance(from,target.target)+1e-8||
+     Math.min(projection(from),projection(to))<d-1e-8)return null;
+   behind.push({id:q.id,pressureSeconds:hit.seconds,minimumProjection:Math.min(projection(from),projection(to))});
+ }
+ if(!behind.length)return null;
+ return {...cue,basis:"simulated_verified_shielded_receipt_closing_protection",pressureContact:pressure,
+   tackleRadius:m.tackleRadius,shieldWitness:{carrierProjection:d,opponents:behind}};
+}
 export function executeLocalCarry(space,config,cue){
  if(!cue)return null;
+ if(["simulated_verified_receipt_closing_protection","simulated_verified_shielded_receipt_closing_protection"].includes(cue.basis)){
+   const {side,carrierId,origin,startSeconds,arrivalSeconds}=cue;
+   const shielded=cue.basis==="simulated_verified_shielded_receipt_closing_protection";
+   const contact=space.traceBall(side,origin,origin,startSeconds,arrivalSeconds,[],shielded?config.model.tackleRadius:undefined);
+   return {result:contact?"carry_challenged":"carry_retained",terminal:{control:contact?"loose":side,
+     playerId:contact?null:carrierId,seconds:contact?.seconds??arrivalSeconds},point:origin,contact,space};
+ }
  // The carrier waits until committing, then follows a continuous bounded
  // trajectory. Other actors keep their existing intentions until replan.
  const {origin,target,startSeconds,releaseSeconds,arrivalSeconds,carrierId,side}=cue;
